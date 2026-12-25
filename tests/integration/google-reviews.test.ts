@@ -11,6 +11,7 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addReview, saveReply } from "@/lib/services/marketing/reputation";
 import { saveReputationPolicy } from "@/lib/services/marketing/reputation-policy";
+import { CHANGE_AVANT_ENVOI, versionTexte } from "@/lib/marketing/version-vue";
 import { setPaused } from "@/lib/services/steering/automations";
 import {
   GOOGLE_ACCOUNT_PROVIDER,
@@ -29,15 +30,10 @@ import {
   setEstablishmentLocation,
   syncGoogleReviews,
 } from "@/lib/services/marketing/google-business";
-import {
-  cancelScheduledReply,
-  editScheduledReply,
-  getAutopublish,
-  publishDueReplies,
-  publishNow,
-  saveAutopublish,
-  scheduleAutoReplies,
-} from "@/lib/services/marketing/review-autopublish";
+import { cancelScheduledReply, editScheduledReply, publishNow } from "@/lib/services/marketing/avis-auto-actions";
+import { getAutopublish, saveAutopublish } from "@/lib/services/marketing/review-autopublish";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
+import { scheduleAutoReplies } from "@/lib/services/marketing/avis-auto-programmation";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -177,7 +173,8 @@ function gReview(loc: string, rating: number, createTime: Date, extra: Partial<G
     reviewId: id,
     starRating: STAR[rating]!,
     reviewer: { displayName: `Client ${seq}` },
-    comment: `Avis numéro ${seq}`,
+    // Reproche ordinaire : un avis 1 à 3 ★ avec un mot inhabituel attendrait une relecture (CA21-05).
+    comment: `Repas correct, service un peu long (${seq})`,
     createTime: createTime.toISOString(),
     updateTime: createTime.toISOString(),
     ...extra,
@@ -236,9 +233,9 @@ beforeAll(async () => {
     throw new Error("Appel réseau réel interdit dans les tests");
   });
   await resetTestDatabase();
-  A = await makeTenant("Google");
-  B = await makeTenant("Autre");
-  D = await makeTenant("Demo");
+  A = await makeTenant("Google", "owner", ["marketing"]);
+  B = await makeTenant("Autre", "owner", ["marketing"]);
+  D = await makeTenant("Demo", "owner", ["marketing"]);
   await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, D.ctx.organizationId));
   const co = await createCompany(A.ctx, { legalName: "Avis SAS" });
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
@@ -477,7 +474,7 @@ describe("publication automatique", () => {
     const p5 = (await pubOf(n5.reviewId))!;
     expect(p5).toMatchObject({ status: "scheduled", scheduledFor: new Date(now.getTime() + 3_600_000) });
     expect(p5.text).toMatch(/^Bonjour Marie,/);
-    expect(p5.text).toMatch(/L'équipe de Le Bistrot$/);
+    expect(p5.text).toMatch(/L'équipe du Bistrot$/);
     expect((await pubOf(n1.reviewId))!.scheduledFor).toEqual(new Date(now.getTime() + 48 * 3_600_000));
     // Avant le délai : rien.
     await publishDueReplies(A.ctx.organizationId, at("2026-11-30T09:50:00Z"), db, fake);
@@ -497,6 +494,43 @@ describe("publication automatique", () => {
     await syncGoogleReviews(A.ctx, est1, at("2026-11-30T10:40:00Z"), db, fake);
     await publishDueReplies(A.ctx.organizationId, at("2026-11-30T10:45:00Z"), db, fake);
     expect(puts()).toBe(1);
+  });
+
+  it("avis dans une autre langue : réponse dans cette langue, programmée sans relecture ; les anciennes attentes repartent", async () => {
+    calls.length = 0;
+    const now = at("2026-12-01T10:00:00Z");
+    const it5 = gReview(LOC10, 5, at("2026-12-01T09:50:00Z"), {
+      reviewer: { displayName: "Giulia Neri" },
+      comment: "Ottima cucina, camerieri gentilissimi, torneremo",
+    });
+    const grave = gReview(LOC10, 5, at("2026-12-01T09:51:00Z"), {
+      comment: "Ottima cucina ma mi hanno rubato la borsa",
+    });
+    expect(await syncGoogleReviews(A.ctx, est1, now, db, fake)).toMatchObject({ added: 2, scheduled: 1, blocked: 1 });
+    expect(await pubOf(it5.reviewId)).toMatchObject({ status: "scheduled", lastError: null });
+    expect((await pubOf(it5.reviewId))!.text).toMatch(/^Buongiorno Giulia,/);
+    expect((await pubOf(grave.reviewId))!.lastError).toMatch(/^À relire/);
+
+    // Réponse retenue par l'ancienne règle : réécrite et programmée au passage suivant ; le fait grave attend toujours.
+    const P = schema.reviewPublications;
+    const old = "À relire : avis en anglais, réponse en français.";
+    for (const r of [it5, grave])
+      await db
+        .update(P)
+        .set({ status: "blocked", text: "Bonjour", scheduledFor: null, nextAttemptAt: null, lastError: old })
+        .where(eq(P.id, (await pubOf(r.reviewId))!.id));
+    const later = at("2026-12-01T10:10:00Z");
+    expect(await syncGoogleReviews(A.ctx, est1, later, db, fake)).toMatchObject({ added: 0, scheduled: 1 });
+    expect(await pubOf(it5.reviewId)).toMatchObject({
+      status: "scheduled",
+      lastError: null,
+      scheduledFor: new Date(later.getTime() + 3_600_000),
+    });
+    expect((await pubOf(it5.reviewId))!.text).toMatch(/^Buongiorno Giulia,/);
+    expect(await pubOf(grave.reviewId)).toMatchObject({ status: "blocked" });
+    expect((await pubOf(grave.reviewId))!.lastError).not.toBe(old);
+    expect(puts()).toBe(0);
+    await db.delete(P).where(inArray(P.id, [(await pubOf(it5.reviewId))!.id, (await pubOf(grave.reviewId))!.id]));
   });
 
   it("mot interdit ajouté après la programmation : bloqué, alerte, 0 PUT ; programmé avec un mot interdit : bloqué d'emblée", async () => {
@@ -648,7 +682,14 @@ describe("publication automatique", () => {
     await expect(publishNow({ ...A.ctx, role: "viewer" }, ida)).rejects.toThrow(PermissionDeniedError);
     await expect(publishNow({ ...A.ctx, establishmentIds: [est2] }, ida)).rejects.toThrow(PermissionDeniedError);
     await cancelScheduledReply(A.ctx, ida);
-    await publishNow(A.ctx, idb, at("2026-12-10T09:02:00Z"));
+    // Texte réécrit par un collègue depuis l'affichage : rien ne part sans relecture.
+    const lue = versionTexte(
+      (await db.select().from(schema.reviewPublications).where(eq(schema.reviewPublications.reviewId, idb)))[0]!.text,
+    );
+    await expect(publishNow(A.ctx, idb, at("2026-12-10T09:02:00Z"), db, versionTexte("ancien texte"))).rejects.toThrow(
+      CHANGE_AVANT_ENVOI,
+    );
+    await publishNow(A.ctx, idb, at("2026-12-10T09:02:00Z"), db, lue);
     await publishDueReplies(B.ctx.organizationId, at("2026-12-10T09:03:00Z"), db, fake);
     expect(puts()).toBe(0);
     await publishDueReplies(A.ctx.organizationId, at("2026-12-10T09:03:00Z"), db, fake);

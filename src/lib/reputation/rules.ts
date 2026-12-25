@@ -3,14 +3,20 @@
  * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.132, ADR-141),
  * une fois l'accès à l'API Business Profile accordé par Google (K-221) ; ailleurs, la réponse se copie.
  */
-import Papa from "papaparse";
+import { FOREIGN, isForeign, type ReplyKind } from "./replies-foreign";
+import type { ReplyLanguage } from "./review-language";
+import { memoize } from "@/lib/cache/memo";
+import { aLieu, deLieu } from "@/lib/format/lieu";
+import { personalize } from "@/lib/marketing/rules";
+import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { z } from "zod";
 import { D } from "@/lib/finance";
 import { findForbiddenWords, normalizeWord } from "./words";
 
 export { findForbiddenWords } from "./words";
 import { leftoverMarkers, ratingMismatch } from "./reply-safety";
-import { insertTouch, personalTouch } from "./personal-touch";
+import { insertTouch, personalTouch, reviewPlain } from "./personal-touch";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const REVIEW_SOURCES = [
   { code: "google", label: "Google" },
@@ -406,42 +412,71 @@ const THEME_PHRASE_EN: Record<ReviewTheme, string> = {
 const joinEn = (xs: string[]) =>
   xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-export const firstNameOf = (author: string | null) => {
-  const first = author?.trim().split(/\s+/)[0];
-  return first && !/anonyme|utilisateur|client|anonymous|guest|user/i.test(first) ? first : null;
+/** Mots qui ouvrent un pseudonyme, un titre ou un nom d'entreprise : jamais un prénom. */
+const NOT_A_FIRST_NAME =
+  /^(?:m|mr|mrs|ms|mme|mlle|monsieur|madame|mademoiselle|dr|docteur|le|la|les|l|un|une|des|du|de|the|a|famille|family|restaurant|hotel|hôtel|agence|societe|société|sarl|sas|local|guide|google)$/i;
+/**
+ * Début d'un prénom composé, jamais un prénom à lui seul : « عبد الرحمن » donnait « Bonjour عبد », c'est-à-dire « Bonjour
+ * serviteur » (appli MARKETING, tour 27). « Abou » et « Ben » sont aussi des prénoms : gardés.
+ */
+const HALF_A_FIRST_NAME = /^(?:abd|abdul|ibn|bin|umm|oum|el|al|عبد|أبو|ابو|أم|ام|ابن|بن|آل|ال)$/iu;
+const isUpper = (w: string) => w.length > 1 && !/\p{Ll}/u.test(w);
+/**
+ * Prénom de l'auteur d'un avis, ou null quand rien n'y ressemble. « LE GALL Pierre » → Pierre, « MARIE » → Marie ;
+ * « M. Dupont », « J. Martin », « jean75 », « La gourmande » → null : « Bonjour, » vaut mieux que « Bonjour M., » (C04-137).
+ */
+export const firstNameOf = (author: string | null): string | null => {
+  const words = (author ?? "")
+    .replace(/[^\p{L}\p{M}\p{N}\s.'’_@-]+/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  // Nom de famille en capitales écrit d'abord : le prénom est le premier mot en minuscules.
+  const mixed = words.find((w) => /^\p{Lu}[\p{Ll}\p{M}]+(?:[-'’]\p{L}+)*$/u.test(w));
+  const first = words[0] && isUpper(words[0]) && !words[0].endsWith(".") && mixed ? mixed : words[0];
+  if (!first || !/^\p{L}[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*$/u.test(first)) return null;
+  if (
+    NOT_A_FIRST_NAME.test(first) ||
+    HALF_A_FIRST_NAME.test(first) ||
+    /anonyme|utilisateur|client|anonymous|guest|user/i.test(first)
+  )
+    return null;
+  const base = isUpper(first) ? first.toLocaleLowerCase("fr-FR") : first;
+  return base.replace(/(^|-)(\p{Ll})/gu, (_, sep: string, c: string) => sep + c.toLocaleUpperCase("fr-FR"));
 };
 
 type BodyCtx = { est: string; about: string };
-type Bodies = Record<"negatif" | "retour" | "inviter" | "remercier", (c: BodyCtx) => string>;
+type Bodies = Record<ReplyKind, (c: BodyCtx) => string>;
 const BODIES: Record<Lang, Record<Tone, Bodies>> = {
   fr: {
     chaleureux: {
       negatif: (c) =>
-        `Merci d'avoir pris le temps de nous écrire, et nous sommes sincèrement désolés que votre passage à ${c.est} n'ait pas été à la hauteur. ${c.about} Si vous le souhaitez, contactez-nous directement : nous aimerions en parler avec vous et vous faire revenir dans de meilleures conditions.`,
+        `Merci d'avoir pris le temps de nous écrire, et nous sommes sincèrement désolés que votre passage ${aLieu(c.est)} n'ait pas été à la hauteur. ${c.about} Si vous le souhaitez, contactez-nous directement : nous aimerions en parler avec vous et vous faire revenir dans de meilleures conditions.`,
       retour: (c) =>
-        `Merci d'avoir pris le temps de partager votre expérience à ${c.est}. Vos remarques nous aident à progresser ; nous espérons vous montrer bientôt le meilleur de notre maison. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite.`,
+        `Merci d'avoir pris le temps de partager votre expérience ${aLieu(c.est)}. Vos remarques nous aident à progresser ; nous espérons vous montrer bientôt le meilleur de notre maison. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite.`,
       inviter: (c) =>
-        `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe de ${c.est}. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte ou par un autre service, midi ou soir.`,
+        `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe ${deLieu(c.est)}. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte ou par un autre service, midi ou soir.`,
       remercier: (c) =>
-        `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe de ${c.est}. Nous serons ravis de vous accueillir à nouveau très bientôt.`,
+        `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe ${deLieu(c.est)}. Nous serons ravis de vous accueillir à nouveau très bientôt.`,
     },
     formel: {
       negatif: (c) =>
-        `Nous vous remercions d'avoir pris le temps de nous faire part de votre expérience et vous prions de bien vouloir nous excuser : votre visite à ${c.est} n'a pas été à la hauteur de vos attentes. ${c.about} Nous vous invitons à nous contacter directement afin que nous puissions en échanger avec vous.`,
+        `Nous vous remercions d'avoir pris le temps de nous faire part de votre expérience et vous prions de bien vouloir nous excuser : votre visite ${aLieu(c.est)} n'a pas été à la hauteur de vos attentes. ${c.about} Nous vous invitons à nous contacter directement afin que nous puissions en échanger avec vous.`,
       retour: (c) =>
-        `Nous vous remercions d'avoir partagé votre expérience à ${c.est}. Vos remarques nous sont précieuses pour progresser. Nous serions heureux de savoir ce qui aurait rendu votre visite parfaite, si vous souhaitez nous l'indiquer directement.`,
+        `Nous vous remercions d'avoir partagé votre expérience ${aLieu(c.est)}. Vos remarques nous sont précieuses pour progresser. Nous serions heureux de savoir ce qui aurait rendu votre visite parfaite, si vous souhaitez nous l'indiquer directement.`,
       inviter: (c) =>
-        `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe de ${c.est}. Nous serions honorés de vous accueillir de nouveau et de vous faire découvrir un autre plat de notre carte ou un autre service.`,
+        `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe ${deLieu(c.est)}. Nous serions honorés de vous accueillir de nouveau et de vous faire découvrir un autre plat de notre carte ou un autre service.`,
       remercier: (c) =>
-        `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe de ${c.est}. Nous serons heureux de vous accueillir de nouveau.`,
+        `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe ${deLieu(c.est)}. Nous serons heureux de vous accueillir de nouveau.`,
     },
     sobre: {
       negatif: (c) =>
-        `Merci pour votre retour. Nous regrettons que votre visite à ${c.est} vous ait déçu. ${c.about} Contactez-nous directement pour en parler.`,
+        `Merci pour votre retour. Nous regrettons que votre visite ${aLieu(c.est)} vous ait déçu. ${c.about} Contactez-nous directement pour en parler.`,
       retour: (c) =>
         `Merci pour votre retour sur ${c.est}. Qu'est-ce qui aurait rendu votre visite parfaite ? Dites-le-nous directement.`,
-      inviter: (c) => `Merci pour votre avis. À bientôt à ${c.est}, pour découvrir un autre plat ou un autre service.`,
-      remercier: (c) => `Merci pour votre avis. À bientôt à ${c.est}.`,
+      inviter: (c) =>
+        `Merci pour votre avis. À bientôt ${aLieu(c.est)}, pour découvrir un autre plat ou un autre service.`,
+      remercier: (c) => `Merci pour votre avis. À bientôt ${aLieu(c.est)}.`,
     },
   },
   en: {
@@ -475,6 +510,71 @@ const BODIES: Record<Lang, Record<Tone, Bodies>> = {
     },
   },
 };
+/**
+ * Note laissée sans un mot (fréquent sur Google) : rien à citer. « Merci pour ces mots » et « nous avons partagé vos remarques »
+ * répondaient à un texte que le client n'a pas écrit (C21-145).
+ */
+const SILENT: Record<Lang, Record<Tone, Record<ReplyKind, (est: string) => string>>> = {
+  fr: {
+    chaleureux: {
+      negatif: (e) =>
+        `Nous sommes sincèrement désolés que votre passage ${aLieu(e)} n'ait pas été à la hauteur. Si vous le souhaitez, contactez-nous directement et dites-nous ce qui n'allait pas : nous aimerions vous faire revenir dans de meilleures conditions.`,
+      retour: (e) =>
+        `Merci d'avoir noté votre passage ${aLieu(e)}. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite : cela nous aidera à progresser.`,
+      inviter: (e) =>
+        `Merci beaucoup pour votre note, qui fait plaisir à toute l'équipe ${deLieu(e)}. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte ou par un autre service, midi ou soir.`,
+      remercier: (e) =>
+        `Merci beaucoup pour votre note, qui fait plaisir à toute l'équipe ${deLieu(e)}. Nous serons ravis de vous accueillir à nouveau très bientôt.`,
+    },
+    formel: {
+      negatif: (e) =>
+        `Nous vous prions de bien vouloir nous excuser : votre visite ${aLieu(e)} n'a pas été à la hauteur de vos attentes. Nous vous invitons à nous contacter directement afin que nous puissions comprendre ce qui n'a pas convenu.`,
+      retour: (e) =>
+        `Nous vous remercions d'avoir noté votre visite ${aLieu(e)}. Nous serions heureux de savoir ce qui l'aurait rendue parfaite, si vous souhaitez nous l'indiquer directement.`,
+      inviter: (e) =>
+        `Nous vous remercions pour votre note, à laquelle l'équipe ${deLieu(e)} est très sensible. Nous serions honorés de vous accueillir de nouveau et de vous faire découvrir un autre plat de notre carte ou un autre service.`,
+      remercier: (e) =>
+        `Nous vous remercions pour votre note, à laquelle l'équipe ${deLieu(e)} est très sensible. Nous serons heureux de vous accueillir de nouveau.`,
+    },
+    sobre: {
+      negatif: (e) =>
+        `Nous regrettons que votre visite ${aLieu(e)} vous ait déçu. Contactez-nous directement pour nous dire ce qui n'allait pas.`,
+      retour: (e) =>
+        `Merci pour votre note. Qu'est-ce qui aurait rendu votre visite ${aLieu(e)} parfaite ? Dites-le-nous directement.`,
+      inviter: (e) => `Merci pour votre note. À bientôt ${aLieu(e)}, pour découvrir un autre plat ou un autre service.`,
+      remercier: (e) => `Merci pour votre note. À bientôt ${aLieu(e)}.`,
+    },
+  },
+  en: {
+    chaleureux: {
+      negatif: (e) =>
+        `We are truly sorry that your visit to ${e} did not live up to expectations. If you wish, please contact us directly and tell us what went wrong: we would love to welcome you back in better conditions.`,
+      retour: (e) =>
+        `Thank you for rating your visit to ${e}. If you like, tell us directly what would have made it perfect: it will help us improve.`,
+      inviter: (e) =>
+        `Thank you so much for your rating: it means a lot to the whole team at ${e}. We would love to welcome you back: next time, why not try another dish from the menu or come for another service.`,
+      remercier: (e) =>
+        `Thank you so much for your rating: it means a lot to the whole team at ${e}. We look forward to welcoming you back very soon.`,
+    },
+    formel: {
+      negatif: (e) =>
+        `Please accept our apologies: your visit to ${e} did not meet your expectations. We would welcome the opportunity to hear directly from you what went wrong.`,
+      retour: (e) =>
+        `Thank you for rating your visit to ${e}. We would be grateful to hear what would have made it perfect.`,
+      inviter: (e) =>
+        `Thank you for your rating, which the team at ${e} greatly appreciates. We would be delighted to welcome you again and to introduce you to another dish or another service.`,
+      remercier: (e) =>
+        `Thank you for your rating, which the team at ${e} greatly appreciates. We look forward to welcoming you again.`,
+    },
+    sobre: {
+      negatif: (e) => `We are sorry your visit to ${e} was disappointing. Please contact us directly to tell us why.`,
+      retour: (e) =>
+        `Thank you for your rating. What would have made your visit to ${e} perfect? Let us know directly.`,
+      inviter: (e) => `Thank you for your rating. See you soon at ${e} to try another dish or service.`,
+      remercier: (e) => `Thank you for your rating. See you soon at ${e}.`,
+    },
+  },
+};
 const CLOSING: Record<Lang, Partial<Record<Tone, string>>> = {
   fr: { formel: "Nous vous prions d'agréer nos salutations distinguées." },
   en: { formel: "Yours sincerely," },
@@ -496,13 +596,31 @@ function greeting(first: string | null, tone: Tone, lang: Lang) {
   return first ? `Bonjour ${first},` : "Bonjour,";
 }
 
+/** Signature quand le restaurant n'en a pas choisi, dans la langue de la réponse. */
+export const defaultSignature = (establishment: string, lang: ReplyLanguage) =>
+  isForeign(lang)
+    ? FOREIGN[lang].signature(establishment.trim())
+    : lang === "en"
+      ? `The team at ${establishment.trim()}`
+      : `L'équipe ${deLieu(establishment)}`;
+
+/**
+ * Signature de la réponse. « L'équipe de la Brasserie » se dit dans la langue du client ; un prénom ou un nom propre écrit
+ * dans les réglages est gardé tel quel.
+ */
+export const signatureFor = (custom: string | null | undefined, establishment: string, lang: ReplyLanguage) =>
+  custom &&
+  (lang === "fr" || !/^\s*(?:toute\s+)?(?:l['’]\s*[ée]quipe|la direction|le patron|le g[ée]rant)/i.test(custom))
+    ? custom
+    : defaultSignature(establishment, lang);
+
 export interface DraftOptions {
   establishment: string;
   signature: string;
   action: ReplyAction;
   template: string | null;
   tone: Tone;
-  language: Lang;
+  language: ReplyLanguage;
   forbiddenWords: readonly string[];
   keywords?: readonly string[];
 }
@@ -511,6 +629,32 @@ export interface ReplyDraft {
   blocked: string[];
   method: "modele";
 }
+
+/** Modèle sans la phrase qui attend un mot-clé ; tel quel s'il ne resterait rien. */
+export function withoutKeywordSentence(template: string): string {
+  if (!template.includes("{motcle}")) return template;
+  const kept = template
+    .split("\n")
+    .map((l) =>
+      l.includes("{motcle}")
+        ? (l.match(/[^.!?…]+(?:[.!?…]+|$)\s*/g) ?? [l])
+            .filter((p) => !p.includes("{motcle}"))
+            .join("")
+            .trimEnd()
+        : l,
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return /\p{L}/u.test(kept.replace(/\{[^}]*\}/g, "")) ? kept : template;
+}
+
+const replyKind = (a: ReplyAction, rating: number): ReplyKind => {
+  // La note passe avant l'action choisie : « merci pour vos mots aimables » ne répond jamais à un avis de 1 à 3 ★.
+  if (rating <= 2 || a === "alerte" || a === "transmettre") return "negatif";
+  if (rating === 3 || a === "demander_retour") return "retour";
+  return a === "remercier_inviter" ? "inviter" : "remercier";
+};
 
 /**
  * Brouillon de réponse, entièrement déterministe (modèles, sans IA) : salutation selon le ton et la langue, corps selon
@@ -522,10 +666,17 @@ export function buildReplyDraft(
   r: { rating: number; author: string | null; text: string | null },
   o: DraftOptions,
 ): ReplyDraft {
+  const first = firstNameOf(r.author);
+  if (isForeign(o.language)) {
+    const f = FOREIGN[o.language];
+    const text = `${f.hello(first)}\n\n${f.bodies[replyKind(o.action, r.rating)](o.establishment.trim())}\n\n${o.signature}`;
+    return { text, blocked: findForbiddenWords(text, o.forbiddenWords), method: "modele" };
+  }
   const lang = o.language,
     tone = o.tone;
-  const first = firstNameOf(r.author);
-  const themes = themesOf(r.text);
+  // « une bonne table », « petit déjeuner complet » : jamais « vos remarques sur la réservation ».
+  const booking = / (?:reservation|reserve|booking) /.test(reviewPlain(r.text ?? ""));
+  const themes = themesOf(r.text).filter((t) => t !== "reservation" || booking);
   const fr = themes.map((t) => THEME_PHRASE[t]).slice(0, 3),
     en = themes.map((t) => THEME_PHRASE_EN[t]).slice(0, 3);
   const about =
@@ -544,9 +695,17 @@ export function buildReplyDraft(
   if (o.template) {
     const themePhrase =
       lang === "en" ? (en.length ? joinEn(en) : "your visit") : fr.length ? joinFr(fr) : "votre visite";
-    body = o.template
-      .split("{prenom}")
-      .join(first ?? "")
+    const article = /^les?\s+\S/i.test(o.establishment.trim());
+    // Sans mot-clé pour cette note, la phrase qui l'attend s'en va : « Venez pour {motcle} ! » donnait « Venez pour ! ».
+    body = personalize(kw ? o.template : withoutKeywordSentence(o.template), first)
+      .replace(/(^|\s)à \{etablissement\}/g, (_, avant: string) => `${avant}${aLieu(o.establishment)}`)
+      // « au {etablissement} », « de {etablissement} » : jamais « au Le Bistrot » ni « de Le Bistrot ».
+      .replace(/(^|\s)(?:au|aux) \{etablissement\}/g, (m, avant: string) =>
+        article ? `${avant}${aLieu(o.establishment)}` : m,
+      )
+      .replace(/(^|\s)(?:de|du|des) \{etablissement\}/g, (m, avant: string) =>
+        article || / de \{/.test(` ${m.trim()}`) ? `${avant}${deLieu(o.establishment)}` : m,
+      )
       .split("{etablissement}")
       .join(o.establishment)
       .split("{themes}")
@@ -561,28 +720,23 @@ export function buildReplyDraft(
     if (!o.template.includes("{themes}") || o.template.includes("{perso}")) body = insertTouch(body, touch);
   } else {
     const b = BODIES[lang][tone];
-    const key =
-      o.action === "alerte" || o.action === "transmettre"
-        ? "negatif"
-        : o.action === "demander_retour"
-          ? "retour"
-          : o.action === "remercier_inviter"
-            ? "inviter"
-            : "remercier";
-    body = b[key]({ est: o.establishment, about });
+    const key = replyKind(o.action, r.rating);
+    const silent = !/\p{L}/u.test(r.text ?? "");
+    body = silent ? SILENT[lang][tone][key](o.establishment) : b[key]({ est: o.establishment, about });
     if (touch && key !== "negatif") body = insertTouch(body, touch);
     // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.
+    // Après deux-points, un mot-clé tel quel (« terrasse », « restaurant Paris 11e ») reste du français correct.
     // v0.287 : deux mots-clés quand il y en a deux (réponses riches en mots-clés, demande du porteur).
     if (kw && (key === "remercier" || key === "inviter")) {
       const [a, b] = kws;
       body +=
         lang === "en"
           ? b
-            ? ` We look forward to welcoming you back for ${a}, and see you soon for ${b}!`
-            : ` We look forward to welcoming you back for ${a}!`
+            ? ` We look forward to welcoming you back: ${a}, ${b}.`
+            : ` We look forward to welcoming you back: ${a}.`
           : b
-            ? ` Au plaisir de vous retrouver pour ${a}, et à très vite pour ${b} !`
-            : ` Au plaisir de vous retrouver pour ${a} !`;
+            ? ` Au plaisir de vous retrouver : ${a}, ${b}.`
+            : ` Au plaisir de vous retrouver : ${a}.`;
     }
   }
   // v0.329 (Jonas, 11/12/2026) : « une réponse type par note […] celle que j'aurais mise » : son texte est publié tel quel,
@@ -707,12 +861,11 @@ function parseDay(raw: string): string | null {
 /** Import CSV (« ; » ou « , ») : date, note (1 à 5), auteur, texte, source (facultative). 2 000 lignes au plus. */
 export function parseReviewsCsv(content: string, defaultSource: ReviewSource, today: string): ReviewImport {
   const errors: ReviewImport["errors"] = [];
-  const parsed = Papa.parse<Record<string, string>>(content.replace(/^﻿/, ""), {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(content.replace(/^﻿/, ""), errors, {
     delimitersToGuess: [";", ",", "\t"],
-    transformHeader: (h) => HEADERS[norm(h)] ?? `?${h}`,
+    transformHeader: (h) => valeurDe(HEADERS, norm(h)) ?? `?${h}`,
   });
+  if (!parsed) return { rows: [], errors };
   const fields = parsed.meta.fields ?? [];
   for (const req of ["reviewedOn", "rating"])
     if (!fields.includes(req))
@@ -785,16 +938,30 @@ export const REVIEW_THEMES = [
     words: [
       "service",
       "serveur",
+      "serveurs",
       "serveuse",
+      "serveuses",
       "accueil",
       "accueillant",
+      "accueillante",
+      "accueillants",
       "personnel",
       "equipe",
       "aimable",
+      "aimables",
       "souriant",
+      "souriants",
+      "souriante",
+      "souriantes",
       "sympathique",
+      "sympathiques",
+      "sympa",
+      "sympas",
       "desagreable",
+      "desagreables",
       "impoli",
+      "impolis",
+      "impolie",
       "staff",
       "waiter",
       "friendly",
@@ -810,10 +977,15 @@ export const REVIEW_THEMES = [
       "attendre",
       "long",
       "longue",
+      "longs",
+      "longues",
       "lent",
       "lente",
+      "lents",
+      "lentes",
       "lenteur",
       "rapide",
+      "rapides",
       "rapidement",
       "retard",
       "oublie",
@@ -828,25 +1000,41 @@ export const REVIEW_THEMES = [
     words: [
       "plat",
       "plats",
+      "nourriture",
       "cuisine",
       "delicieux",
       "delicieuse",
+      "delicieuses",
       "savoureux",
+      "savoureuse",
+      "savoureuses",
       "gout",
       "fade",
-      "trop sale",
+      "fades",
+      "salee",
       "tiede",
+      "tiedes",
       "repas",
       "froid",
       "froide",
+      "froids",
+      "froides",
       "cuisson",
       "cuit",
+      "cuits",
+      "cuite",
+      "cuites",
       "frais",
       "fraiche",
+      "fraiches",
       "dessert",
+      "desserts",
       "entree",
+      "entrees",
       "viande",
+      "viandes",
       "poisson",
+      "poissons",
       "food",
       "tasty",
       "delicious",
@@ -859,6 +1047,8 @@ export const REVIEW_THEMES = [
       "prix",
       "cher",
       "chere",
+      "chers",
+      "cheres",
       "addition",
       "tarif",
       "tarifs",
@@ -880,8 +1070,10 @@ export const REVIEW_THEMES = [
       "quantite",
       "copieux",
       "copieuse",
+      "copieuses",
       "genereux",
       "genereuse",
+      "genereuses",
       "petite assiette",
       "faim",
     ],
@@ -900,6 +1092,7 @@ export const REVIEW_THEMES = [
       "musique",
       "calme",
       "chaleureux",
+      "chaleureuse",
       "terrasse",
       "atmosphere",
       "noisy",
@@ -921,21 +1114,16 @@ export type ReviewTheme = (typeof REVIEW_THEMES)[number]["code"];
 export const themeLabel = (c: string) => REVIEW_THEMES.find((t) => t.code === c)?.label ?? c;
 export const isTheme = (c: string): c is ReviewTheme => REVIEW_THEMES.some((t) => t.code === c);
 
-const plain = (s: string) =>
-  ` ${s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()} `;
 const THEME_PATTERNS = REVIEW_THEMES.map((t) => ({ code: t.code as ReviewTheme, words: t.words.map((w) => ` ${w} `) }));
 
-/** Thèmes abordés par un texte (ordre de la liste). « trop salé » compte aussi pour la propreté (accents retirés) : limite connue. */
-export function themesOf(text: string | null): ReviewTheme[] {
-  if (!text) return [];
-  const p = plain(text);
-  return THEME_PATTERNS.filter((t) => t.words.some((w) => p.includes(w))).map((t) => t.code);
-}
+/** Relus à chaque ouverture de l'accueil pour tous les avis de l'année : 0,05 s de calcul pour 4 000 avis (C10-056). */
+const themesOfText = memoize((text: string): readonly ReviewTheme[] => {
+  const p = reviewPlain(text);
+  return Object.freeze(THEME_PATTERNS.filter((t) => t.words.some((w) => p.includes(w))).map((t) => t.code));
+}, 20_000);
+
+/** Thèmes abordés par un texte (ordre de la liste). « trop salé » parle de la cuisine, pas de la propreté. */
+export const themesOf = (text: string | null): readonly ReviewTheme[] => (text ? themesOfText(text) : []);
 
 /** Par thème : nombre d'avis, dont négatifs (1-2 ★) et positifs (4-5 ★), sur les avis qui ont un texte. Thèmes jamais cités exclus ; les plus critiqués d'abord. */
 export function themeStats(reviews: { rating: number; text: string | null }[]) {

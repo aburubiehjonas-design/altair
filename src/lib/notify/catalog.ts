@@ -3,9 +3,12 @@
  * Module pur (sans base) : testé seul, lu par le service `notification-center` et par les pages.
  */
 
+import { cutText } from "@/lib/format/couper";
+import type { Permission } from "@/lib/auth/permissions";
+
 export const CHANNELS = [
   { code: "in_app", label: "Dans ALTAIR", hint: "La cloche en haut de l'écran." },
-  { code: "email", label: "E-mail", hint: "Envoyé par la boîte Gmail connectée de l'organisation." },
+  { code: "email", label: "E-mail", hint: "À l'adresse de votre compte." },
   {
     code: "push",
     label: "Téléphone / ordinateur",
@@ -34,6 +37,8 @@ export interface Category {
   channels: Record<Channel, ChannelRule>;
   /** Modules du registre concernés : le sujet n'est montré que si l'un d'eux est ouvert (audit Réglages RG-06, 16/12/2026). */
   modules?: readonly string[];
+  /** Droits qui font recevoir ce sujet (un seul suffit) : sans aucun, il n'est pas proposé. Absent : tout le monde. */
+  needs?: readonly Permission[];
   /** Fonction retirée à la demande du porteur (boîte à idées) : sujet jamais montré. */
   retired?: boolean;
 }
@@ -46,17 +51,25 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "planning",
     label: "Planning",
-    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage.",
-    kinds: ["planning", "oubli_pointage"],
+    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage, planning jamais reçu par un salarié.",
+    kinds: ["planning", "oubli_pointage", "planning_non_remis"],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
   {
     code: "absences",
-    label: "Congés et absences",
+    label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, fiche complétée par un salarié ou correction demandée.",
-    kinds: ["absence_demande", "absence_reponse", "fiche_completee", "fiche_correction"],
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, demande d'acompte et sa réponse, document déposé, fiche complétée par un salarié ou correction demandée.",
+    kinds: [
+      "absence_demande",
+      "absence_reponse",
+      "fiche_completee",
+      "fiche_correction",
+      "document_salarie",
+      "acompte_demande",
+      "acompte_reponse",
+    ],
     modules: ["rh", "planning"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -64,8 +77,16 @@ export const CATEGORIES: readonly Category[] = [
     code: "documents_rh",
     label: "Bulletins de paie et documents",
     description:
-      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer, justificatif de transport à déposer ou déposé.",
-    kinds: ["bulletin_disponible", "document_a_signer", "justificatif_transport", "transport_depose"],
+      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer, document signé, refusé ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
+    kinds: [
+      "bulletin_disponible",
+      "document_a_signer",
+      "document_signe",
+      "document_refuse",
+      "signature_non_remise",
+      "justificatif_transport",
+      "transport_depose",
+    ],
     modules: ["rh", "planning"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
@@ -111,10 +132,12 @@ export const CATEGORIES: readonly Category[] = [
   },
   {
     code: "commandes",
-    label: "Commandes récurrentes",
-    description: "Brouillon de commande récurrente prêt à relire, les jours choisis.",
-    kinds: ["commandes_du_jour", "commande_recurrente"],
+    label: "Commandes récurrentes et mercuriales reçues",
+    description:
+      "Brouillon de commande récurrente prêt à relire, les jours choisis ; mercuriale reçue par e-mail, avec les hausses ou les lignes à vérifier.",
+    kinds: ["commandes_du_jour", "commande_recurrente", "mercuriale_recue"],
     modules: ["achats"],
+    needs: ["purchases.manage", "stock.manage"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
   // Lot 3 de l'audit Achats (A-19, 18/12/2026) : ce qui arrive ou n'arrive pas, jamais un rappel de commande (Jonas, 15/12/2026).
@@ -122,7 +145,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "achats",
     label: "Achats : livraisons, écarts et commandes à valider",
     description:
-      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, commande à valider (dépassement du budget), commande validée ou refusée.",
+      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, demande d'avoir que le fournisseur n'a pas reçue, commande à valider (dépassement du budget), commande validée ou refusée.",
     kinds: [
       "livraison_du_jour",
       "livraison_en_retard",
@@ -130,9 +153,22 @@ export const CATEGORIES: readonly Category[] = [
       "commande_a_valider",
       "commande_validee",
       "commande_refusee",
+      "demande_prix_reponse",
+      "avoir_non_remis",
     ],
     modules: ["achats"],
+    needs: ["purchases.manage", "purchases.approve"],
     channels: { in_app: on, email: off, push: on, sms: off },
+  },
+  // C16-117 : le réglage du seuil promettait de prévenir. Une hausse n'est pas urgente, une fois par semaine suffit.
+  {
+    code: "hausses_prix",
+    label: "Hausses de prix",
+    description: "Produits dont le prix payé vient de dépasser votre seuil de hausse. Une fois par semaine au plus.",
+    kinds: ["hausse_prix"],
+    modules: ["achats"],
+    needs: ["purchases.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
   },
   // Lot 6 Achats (13/12/2026) : sur demande seulement (tout est désactivé par défaut), envoyé chaque lundi matin.
   {
@@ -142,6 +178,7 @@ export const CATEGORIES: readonly Category[] = [
       "Chaque lundi matin : achats de la semaine par établissement, écarts de livraison, pertes, hausses de prix et avoirs en attente.",
     kinds: ["resume_achats"],
     modules: ["achats"],
+    needs: ["purchases.view"],
     channels: { in_app: off, email: off, push: off, sms: none },
   },
   // H-14 (audit HACCP v0.429) : activé d'office pour les responsables HACCP, désactivable ici.
@@ -152,14 +189,23 @@ export const CATEGORIES: readonly Category[] = [
       "Chaque lundi matin : ce qui a été fait sur ce qui était attendu la semaine dernière (relevés, nettoyage, listes, livraisons) et les jours incomplets.",
     kinds: ["resume_haccp"],
     modules: ["haccp"],
+    needs: ["haccp.manage"],
     channels: { in_app: on, email: on, push: off, sms: none },
   },
   {
     code: "reservations",
     label: "Réservations en ligne",
-    description: "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client.",
-    kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client"],
+    description:
+      "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client, réponse jamais reçue par le client, page de réservation coupée.",
+    kinds: [
+      "reservation_en_ligne",
+      "groupe_en_ligne",
+      "reservation_annulee_client",
+      "reservation_non_remise",
+      "page_reservation_coupee",
+    ],
     modules: ["reservations-google"],
+    needs: ["reservations.manage", "reservations.settings"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {
@@ -168,6 +214,7 @@ export const CATEGORIES: readonly Category[] = [
     description: "Avis à traiter selon vos règles de réponse, avis transmis, actualités Google à valider.",
     kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
     modules: ["reputation"],
+    needs: ["reviews.view", "reviews.manage"],
     channels: {
       in_app: on,
       email: { mode: "elsewhere", where: "dans les règles de réponse aux avis", href: "/reputation" },
@@ -188,6 +235,17 @@ export const CATEGORIES: readonly Category[] = [
       "xiaohongshu_commentaires",
     ],
     modules: ["xiaohongshu", "instagram", "facebook"],
+    needs: ["marketing.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
+  // C16-116 : la page Publicité promettait de prévenir à 80 % et 100 % du budget, rien ne partait.
+  {
+    code: "publicite",
+    label: "Budget de publicité",
+    description: "Publicité Meta : 80 % du budget du mois dépensés, puis budget dépassé. Une fois chacun par mois.",
+    kinds: ["publicite_budget"],
+    modules: ["marketing-aujourdhui"],
+    needs: ["marketing.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
   {
@@ -197,23 +255,36 @@ export const CATEGORIES: readonly Category[] = [
       "Chaque lundi matin : téléphone, horaires, adresse ou site différents ou absents sur Google ou Facebook, sites à revérifier.",
     kinds: ["presence_a_corriger"],
     modules: ["reputation"],
+    needs: ["marketing.manage"],
     channels: { in_app: on, email: on, push: off, sms: none },
   },
   {
     code: "maintenance",
     label: "Pannes et réparations",
-    description: "Panne signalée, devis à valider, devis validé ou refusé, facture rattachée, panne réparée.",
-    kinds: ["panne_signalee", "devis_a_valider", "devis_decide", "facture_rattachee", "panne_reparee"],
-    modules: [],
+    description:
+      "Panne signalée (une petite panne attend le matin), devis à valider, devis validé ou refusé, facture rattachée, panne réparée ou rouverte, entretien à prévoir ou en retard.",
+    kinds: [
+      "panne_signalee",
+      "petite_panne",
+      "devis_a_valider",
+      "devis_decide",
+      "facture_rattachee",
+      "panne_reparee",
+      "panne_rouverte",
+      "entretien_a_suivre",
+    ],
+    // Pannes : pour toutes les offres (Administratif › Pannes et entretien). « modules: [] » cachait le sujet : impossible à couper.
+    needs: ["maintenance.report", "maintenance.manage", "maintenance.approve"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
   {
     code: "hygiene",
     label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
     description:
-      "Température relevée hors plage, tâche HACCP du jour en retard (relevé, nettoyage, liste de contrôle), produit acheté rappelé par l'État (RappelConso), nuisibles signalés lors d'un passage du prestataire, thermomètre à vérifier dans l'eau glacée, huile, température produit ou refroidissement non conforme, relevé saisi en retard, écart HACCP ouvert, à valider ou toujours ouvert.",
+      "Température hors plage, sonde qui n'envoie plus de mesure, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider, formation hygiène à renouveler. Les rappels de retard : un e-mail par jour au plus.",
     kinds: [
       "temperature_hors_plage",
+      "sonde_muette",
       "haccp_en_retard",
       "rappel_produit",
       "nuisibles_activite",
@@ -222,12 +293,61 @@ export const CATEGORIES: readonly Category[] = [
       "huile_non_conforme",
       "temperature_produit_non_conforme",
       "refroidissement_non_conforme",
+      "liste_controle_non_conforme",
+      "rappel_fournisseur",
+      "tiac",
       "ecart_ouvert",
       "ecart_a_valider",
       "ecart_en_retard",
+      "formation_hygiene",
     ],
     modules: ["haccp"],
+    needs: ["haccp.record", "haccp.manage", "members.manage"],
     channels: { in_app: on, email: on, push: on, sms: off },
+  },
+  // Audit 360°, chantier 06 : la sécurité n'avait plus aucun rappel depuis le retrait de la page Alertes.
+  {
+    code: "securite_restaurant",
+    label: "Sécurité du restaurant",
+    description:
+      "Une fois par semaine au plus : contrôle de sécurité de plus d'un an, document unique (DUERP) à relire, action de prévention dépassée.",
+    kinds: ["securite_a_jour"],
+    modules: ["administratif"],
+    needs: ["documents.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
+  // v0.897 (audit 360°) : une fois par étape, jamais chaque jour. L'e-mail reste au choix de la personne.
+  {
+    code: "papiers",
+    label: "Papiers à renouveler",
+    description:
+      "Assurance, bail, licence, contrôle, contrat : l'échéance ou la date de préavis approche (délai du document, 30 jours, 7 jours) ou vient de passer.",
+    kinds: ["document_echeance"],
+    modules: ["administratif"],
+    needs: ["documents.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
+  // C16-112 : RH › À faire les montrait, rien ne prévenait. Une notification par restaurant, seulement quand quelque chose change.
+  {
+    code: "echeances_rh",
+    label: "Échéances de l'équipe",
+    description:
+      "Fin de période d'essai ou de contrat, DPAE à faire, titre de séjour ou visite médicale à renouveler : quand la date approche, jamais chaque jour.",
+    kinds: ["echeance_rh"],
+    modules: ["rh"],
+    needs: ["team.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
+  // C16-114 : le seuil d'alerte de la Trésorerie n'alertait plus personne depuis le retrait des règles automatiques.
+  {
+    code: "tresorerie",
+    label: "Trésorerie et factures en retard",
+    description:
+      "Solde prévu sous votre seuil dans les deux semaines, TVA à payer cette semaine, facture fournisseur ou client en retard. Sans aucun montant dans la notification, seulement quand c'est nouveau.",
+    kinds: ["tresorerie_alerte"],
+    modules: ["banque"],
+    needs: ["bank.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
   },
   {
     code: "courrier",
@@ -236,6 +356,16 @@ export const CATEGORIES: readonly Category[] = [
     kinds: ["facture_recue", "document_recu", "boite_mail_erreur", "reponse_a_valider"],
     modules: [],
     channels: { in_app: on, email: on, push: on, sms: off },
+  },
+  // Audit 360° C07-048 : une connexion coupée ne se voyait que sur la page Connexions.
+  {
+    code: "connexions",
+    label: "Comptes reliés",
+    description:
+      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne.",
+    kinds: ["connexion_coupee"],
+    needs: ["connect.manage"],
+    channels: { in_app: on, email: on, push: on, sms: none },
   },
   {
     code: "idees",
@@ -249,7 +379,14 @@ export const CATEGORIES: readonly Category[] = [
     // Reçu par les administrateurs ALTAIR seulement (Admin ALTAIR › Demandes) : jamais proposé aux restaurants.
     label: "Demandes des restaurants",
     description: "Une idée, une demande ou un message d'un restaurant arrive dans Admin ALTAIR › Demandes.",
-    kinds: ["feedback_nouveau", "feedback_commentaire", "feedback_fusion", "feedback_testeurs", "feedback_testeur"],
+    kinds: [
+      "feedback_nouveau",
+      "feedback_commentaire",
+      "feedback_fusion",
+      "feedback_testeurs",
+      "feedback_testeur",
+      "incident_site",
+    ],
     retired: true,
     channels: { in_app: on, email: on, push: on, sms: none },
   },
@@ -257,8 +394,30 @@ export const CATEGORIES: readonly Category[] = [
     code: "securite",
     label: "Sécurité du compte",
     description:
-      "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; nombreux essais de mot de passe sur votre compte ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation.",
-    kinds: ["connexion_nouvel_appareil", "essais_mot_de_passe", "journal_altere", "conservation_preavis"],
+      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant, e-mail ou accès changé, IBAN de votre fiche changé. Pour le propriétaire : fermeture du compte, suppression d'un restaurant ou d'une société, direction transférée, archive complète téléchargée, accès de direction donné. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données. Quand votre mot de passe, identifiant ou e-mail change, et pour ce qui concerne le propriétaire, l'e-mail part toujours.",
+    kinds: [
+      "connexion_nouvel_appareil",
+      "appareil_relie",
+      "boite_envoi_changee",
+      "essais_mot_de_passe",
+      "journal_altere",
+      "conservation_preavis",
+      "acces_conserve",
+      "compte_supprime",
+      "compte_mot_de_passe",
+      "compte_identifiant",
+      "compte_email",
+      "iban_modifie",
+      "fermeture_demandee",
+      "fermeture_annulee",
+      "fermeture_rappel",
+      "restaurant_supprime",
+      "societe_supprimee",
+      "direction_transferee",
+      "archive_telechargee",
+      "acces_change",
+      "acces_direction",
+    ],
     channels: { in_app: { mode: "always" }, email: on, push: on, sms: off },
   },
   {
@@ -280,9 +439,40 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "systeme",
     label: "Tests et messages d'ALTAIR",
-    description: "Notifications d'essai envoyées depuis cette page.",
-    kinds: ["test", "systeme"],
+    description:
+      "Notifications d'essai envoyées depuis cette page, invitation que vous avez envoyée sans qu'elle arrive, et adresse e-mail à corriger.",
+    kinds: ["test", "systeme", "invitation_non_remise", "adresse_refusee"],
     channels: { in_app: { mode: "always" }, email: off, push: on, sms: off },
+  },
+];
+
+/**
+ * Réglages rangés par domaine (C16-133) : vingt-trois sujets à la suite faisaient plus de cinq écrans au téléphone. Chaque
+ * sujet est dans un seul groupe (un test l'impose).
+ */
+export const TOPIC_GROUPS: readonly { label: string; codes: readonly string[] }[] = [
+  { label: "Équipe", codes: ["planning", "absences", "documents_rh", "echeances_rh", "challenges"] },
+  {
+    label: "Hygiène, sécurité et pannes",
+    codes: ["hygiene", "resume_haccp", "maintenance", "securite_restaurant", "papiers"],
+  },
+  {
+    label: "Achats et finances",
+    codes: [
+      "achats",
+      "commandes",
+      "hausses_prix",
+      "resume_achats",
+      "tresorerie",
+      "courrier",
+      "rapports",
+      "resume_groupe",
+    ],
+  },
+  { label: "Clients et communication", codes: ["reservations", "avis", "publications", "publicite", "presence"] },
+  {
+    label: "Mon compte et ALTAIR",
+    codes: ["securite", "connexions", "idees", "systeme", "automatisations", "validations", "entraide"],
   },
 ];
 
@@ -360,10 +550,9 @@ export function unknownVars(tpl: string): string[] {
 /** Rendu d'un modèle avec ses limites de longueur (SMS : 2 messages au plus). */
 export function renderFor(channel: TemplateChannel, tpl: Template, vars: TemplateVars): Template {
   const lim = TEMPLATE_LIMITS[channel];
-  const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(0, n - 1))}…` : s);
   return {
-    subject: lim.subject ? cut(renderTemplate(tpl.subject, vars), lim.subject) : "",
-    body: cut(renderTemplate(tpl.body, vars), lim.body),
+    subject: lim.subject ? cutText(renderTemplate(tpl.subject, vars), lim.subject) : "",
+    body: cutText(renderTemplate(tpl.body, vars), lim.body),
   };
 }
 
@@ -371,11 +560,20 @@ export function renderFor(channel: TemplateChannel, tpl: Template, vars: Templat
 export function normalizePhone(raw: string): string | null {
   const s = raw.replace(/[\s.()-]/g, "");
   if (/^0[1-9]\d{8}$/.test(s)) return `+33${s.slice(1)}`;
+  // « +33 (0)6 12… » : le zéro entre parenthèses ne se compose pas.
+  const fr = /^(?:\+|00)330([1-9]\d{8})$/.exec(s);
+  if (fr) return `+33${fr[1]}`;
   if (/^\+[1-9]\d{7,14}$/.test(s)) return s;
   if (/^00[1-9]\d{7,14}$/.test(s)) return `+${s.slice(2)}`;
   return null;
 }
 
-/** Sujets montrés dans « Mes préférences » : modules ouverts seulement, jamais les fonctions retirées. */
-export const topicShown = (c: Pick<Category, "modules" | "retired">, isOpen: (slug: string) => boolean): boolean =>
-  !c.retired && (!c.modules || c.modules.some(isOpen));
+/**
+ * Sujets montrés dans « Mes préférences » : modules ouverts seulement, jamais les fonctions retirées, et seulement ce que la
+ * personne peut recevoir (`can`) : un serveur voyait Achats, Avis clients et Papiers à renouveler.
+ */
+export const topicShown = (
+  c: Pick<Category, "modules" | "retired" | "needs">,
+  isOpen: (slug: string) => boolean,
+  can: (p: Permission) => boolean = () => true,
+): boolean => !c.retired && (!c.modules || c.modules.some(isOpen)) && (!c.needs || c.needs.some(can));

@@ -11,19 +11,22 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { countAll } from "@/lib/services/core/auth";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
-import { cleanAssistanceReason } from "@/lib/platform/assistance";
+import { cleanAssistanceReason } from "@/lib/platform/texte";
 
 /** Événements suivis, dans l'ordre d'affichage : [action du journal, libellé, à surveiller si plus de N en 7 jours]. */
 const SECURITY_EVENTS: readonly [string, string, number][] = [
   ["auth.login_burst", "Rafales d'échecs de connexion sur la plateforme", 0],
   ["auth.account_targeted", "Comptes visés par des essais répétés", 0],
   ["auth.mfa_failed", "Codes de double authentification refusés", 3],
-  ["auth.suspended", "Comptes suspendus", 0],
+  ["auth.recovery_code_used", "Codes de secours utilisés", 0],
+  ["account.mfa_disabled", "Doubles authentifications désactivées", 0],
+  ["auth.suspended", "Connexions refusées à un compte suspendu", 0],
   ["auth.new_device", "Connexions depuis un nouvel appareil", 50],
   ["member.permissions", "Droits d'un membre changés", 20],
   ["member.transfer_ownership", "Propriété d'un compte transférée", 0],
   ["member.remove", "Membres retirés", 20],
   ["organization.export", "Exports complets d'un compte", 2],
+  ["file.infected", "Fichiers refusés par l'antivirus", 0],
   ["employee.reveal_sensitive", "NIR ou IBAN affichés en clair", 30],
   ["platform.assistance_start", "Assistances ALTAIR ouvertes", 20],
 ];

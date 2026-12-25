@@ -3,6 +3,7 @@
  * Node n'utilise qu'un cœur, saturé en rush. ALTAIR_APP_WORKERS copies du serveur Next partagent le port 3000.
  * - Planificateur : chaque copie le démarre, le verrou PostgreSQL (TEC-010) n'en laisse passer qu'une à la fois ;
  *   l'état de la dernière passe est relayé à toutes les copies (console de supervision juste, quelle que soit la copie).
+ * - Caches en mémoire : une copie qui écrit prévient les autres d'oublier la valeur (src/lib/cache/oubli-partage.ts).
  * - Une copie qui s'arrête est relancée (délai croissant) ; SIGTERM arrête proprement toutes les copies.
  * ALTAIR_APP_WORKERS=1 : comportement d'avant (server.js seul, sans processus parent).
  */
@@ -51,13 +52,18 @@ if (require.main !== module) {
   stripInternalHeaders(require("node:http"));
   require(path.join(__dirname, "server.js"));
 } else {
-  if (heapMb > 0) cluster.setupPrimary({ execArgv: [...process.execArgv, `--max-old-space-size=${heapMb}`] });
+  // Mémoire des objets de courte durée doublée (16 → 32 Mo, audit vitesse 360°, lot 7) : une page en crée beaucoup, le
+  // nettoyage passe moins souvent. Au plus une centaine de Mo par copie, compris dans la limite du conteneur (2 Go).
+  if (heapMb > 0)
+    cluster.setupPrimary({
+      execArgv: [...process.execArgv, `--max-old-space-size=${heapMb}`, "--max-semi-space-size=32"],
+    });
   let stopping = false;
   const restarts = new Map();
   const start = (slot) => {
     const w = cluster.fork({ ALTAIR_WORKER_SLOT: String(slot) });
     w.on("message", (m) => {
-      if (m && typeof m === "object" && "altairSchedulerTick" in m) {
+      if (m && typeof m === "object" && ("altairSchedulerTick" in m || "altairOubli" in m)) {
         for (const other of Object.values(cluster.workers ?? {})) if (other && other.id !== w.id) other.send(m);
       }
     });

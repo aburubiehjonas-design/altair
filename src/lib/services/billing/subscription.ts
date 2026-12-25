@@ -1,568 +1,602 @@
-/**
- * Abonnement d'un compte chez Stripe, côté membre : moyen de paiement (carte ou prélèvement SEPA), changement de modules,
- * résiliation, facture à régler, espace de facturation. Seul le propriétaire du compte y accède.
- *
- * Chaque établissement a son abonnement et sa facture, au nom de sa société. Une société donne son moyen de paiement une
- * fois, sur la page de Stripe ; il sert à tous ses établissements.
- *
- * Chaque action verrouille la fiche du compte, agit chez Stripe, puis relit l'état (`subscription-sync.ts`). Aucune donnée
- * de carte ni d'IBAN ne passe par ALTAIR.
- */
-import { eq } from "drizzle-orm";
-import { z } from "zod";
+/** Abonnement côté membre : ce qu'il va signer, sa signature, son compte bancaire, l'arrêt, ses factures. */
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
-import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
-import { groupEligible, priceLabel, quote } from "@/lib/billing/pricing";
-import { MARK, disputedSince, isLive } from "@/lib/billing/state";
-import { StripeError, paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
-import { Money } from "@/lib/finance/money";
+import { writeAudit } from "@/lib/services/core/audit";
 import { isValidSiren } from "@/lib/structure/identifiers";
-import { einvoiceFailed, einvoicesOf } from "./einvoices";
-import type { BillingAccount } from "./offer";
-import { formerDebts, rememberTrial } from "./trials";
+import { checkIban } from "@/lib/billing/sepa";
 import {
-  ensurePayer,
-  invoiceSubscription,
-  openSubscriptions,
-  stopSubscription,
-  unpaidInvoices,
-  type Invoice,
-  type List,
-  type Session,
-} from "./stripe-objects";
+  ADDED_PLACE_DAYS,
+  commitmentEnd,
+  firstBilling,
+  parisDay,
+  renewedUntil,
+  stopLimit,
+  type FirstBilling,
+} from "@/lib/billing/calendar";
+import { contractSections, contractText, type ContractInput, type Section } from "@/lib/billing/contract";
+import { PRICE_CENTS, groupEligible, monthQuote, periodQuote, quoteCents } from "@/lib/billing/pricing";
+import { MARK } from "@/lib/billing/state";
 import {
   BillingError,
-  alignDiscounts,
-  applyTarget,
-  coverPlaces,
-  currentChoice,
-  isSessionId,
-  linesOf,
-  payersOf,
+  accountWithState,
+  coversDay,
+  liveSubscriptions,
   placesOf,
   raiseAlert,
-  reload,
-  settleSession,
-  summarize,
-  syncLocked,
   uncovered,
   withAccount,
-  type Line,
+  type BillingAccount,
+  type Place,
+  type Subscription,
   type Tx,
-} from "./subscription-sync";
+} from "./accounts";
+import {
+  activeMandate,
+  activeMandates,
+  byTransferOnly,
+  invoicesOf,
+  issueInvoice,
+  owedBy,
+  settleAccess,
+  type Invoice,
+  type Mandate,
+} from "./invoices";
+import { creditor } from "./settings";
+import { formerDebts } from "./trials";
 
-export { BillingError };
+const S = schema.billingSubscriptions;
+const M = schema.billingMandates;
+const B = schema.billingAccounts;
 
-const P = schema.billingPayers;
-const PATH = "/administration/abonnement";
-const choiceSchema = z.object({
-  packs: z.array(z.enum(PACK_CODES)).min(1, "Choisissez au moins un module.").max(PACK_CODES.length),
-  /** Moyen de paiement choisi sur la page d'ALTAIR : la page de Stripe ne demande que celui-là. */
-  method: z.enum(["sepa_debit", "card"]).optional(),
-});
-export type SubscriptionChoice = z.input<typeof choiceSchema>;
-
-/** Seul le propriétaire engage une dépense, et jamais l'équipe ALTAIR à sa place pendant une assistance. */
+/** Seul le propriétaire engage sa société : ni un gérant, ni l'équipe ALTAIR en assistance. */
+export const canSubscribe = (ctx: AccessContext) => ctx.role === "owner" && ctx.establishmentIds === null;
 function guard(ctx: AccessContext) {
   assertPermission(ctx, "structure.manage");
-  if (ctx.role !== "owner" || ctx.establishmentIds !== null) throw new PermissionDeniedError("structure.manage");
+  if (!canSubscribe(ctx)) throw new PermissionDeniedError("structure.manage");
   assertNotAssistance((m) => new BillingError(m));
-  if (!paymentReady())
-    throw new BillingError("Le paiement en ligne n'est pas encore ouvert. Rien ne vous est demandé.");
 }
 
-/** Vérifie le droit, puis exécute `fn` avec la fiche du compte verrouillée. */
-async function locked<T>(ctx: AccessContext, dbx: DB, fn: (tx: Tx, account: BillingAccount) => Promise<T>): Promise<T> {
-  guard(ctx);
-  const r = await withAccount(ctx.organizationId, dbx, async (tx, account) => ({ value: await fn(tx, account) }));
-  if (!r) throw new BillingError("Votre compte n'est pas concerné par l'abonnement pour le moment.");
-  return r.value;
+export type Debtor = ContractInput["debtor"] & { email: string };
+
+/** Coordonnées déjà connues de la société, à compléter par le membre s'il en manque. */
+async function debtorOf(dbx: DB | Tx, organizationId: string, place: Place, email: string): Promise<Debtor> {
+  const known = await activeMandate(dbx, organizationId, place.companyId);
+  if (known)
+    return {
+      name: place.company,
+      siren: place.siren ?? known.siren,
+      address: known.address,
+      postalCode: known.postalCode,
+      city: known.city,
+      email: known.email,
+    };
+  return {
+    name: place.company,
+    siren: isValidSiren(place.siren) ? place.siren! : "",
+    address: place.address ?? "",
+    postalCode: place.postalCode ?? "",
+    city: place.city ?? "",
+    email,
+  };
 }
 
-const lockedLive = <T>(
+export type Offer = {
+  companyId: string;
+  debtor: Debtor;
+  places: { id: string; name: string; from: string; to: string; firstTtcCents: number; engagedUntil: string }[];
+  first: FirstBilling;
+  group: boolean;
+  monthTtcCents: number;
+  /** Compte bancaire déjà connu : le membre peut le garder sans le retaper. */
+  knownIban: string | null;
+};
+
+/** Ce que le membre signerait aujourd'hui pour cette société : ses restaurants sans abonnement, dates et montants. */
+function offerFor(
+  companyId: string,
+  all: Place[],
+  live: Subscription[],
+  account: BillingAccount,
+  mandate: Mandate | null,
+  debtor: Debtor,
+  now: Date,
+): Offer {
+  const mine = uncovered(all, live).filter((p) => p.companyId === companyId);
+  const first = firstBilling(parisDay(now), parisDay(account.freeUntil));
+  const group = groupEligible(live.filter(coversDay(first.from)).length + mine.length);
+  if (mandate && byTransferOnly(mandate)) first.by = "virement";
+  return {
+    companyId,
+    debtor,
+    first,
+    group,
+    monthTtcCents: quoteCents(monthQuote(group)).ttc,
+    knownIban: mandate?.ibanLast4 ?? null,
+    places: mine.map((p) => ({
+      id: p.id,
+      name: p.name,
+      from: first.from,
+      to: first.to,
+      firstTtcCents: quoteCents(periodQuote(first.from, first.to, group)).ttc,
+      engagedUntil: commitmentEnd(first.from),
+    })),
+  };
+}
+
+const BLANK_RUM = "attribuée à la signature et envoyée avec ce document";
+const BLANK_IBAN = "celui que vous indiquez dans le formulaire";
+
+/** Texte montré avant la signature, et son empreinte : une date ou un prix qui change entre-temps se relit. */
+export function preview(o: Offer, creditorId: string): { sections: Section[]; terms: string } {
+  const input: ContractInput = {
+    debtor: { name: "", siren: "", address: "", postalCode: "", city: "" },
+    iban: BLANK_IBAN,
+    rum: BLANK_RUM,
+    creditorId,
+    places: o.places,
+    priceCents: PRICE_CENTS,
+    group: o.group,
+  };
+  return {
+    sections: contractSections({ ...input, debtor: o.debtor }).map((s) => ({
+      ...s,
+      items: s.items.map((i) =>
+        i.startsWith("Débiteur : ") ? `Débiteur : ${o.debtor.name}, avec le SIREN et l'adresse du formulaire` : i,
+      ),
+    })),
+    terms: createHash("sha256").update(contractText(input)).digest("hex"),
+  };
+}
+
+/** Tout ce qu'affiche Réglages › Abonnement ; null : compte pas concerné. */
+export async function memberBilling(ctx: AccessContext, email: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  if (!canSubscribe(ctx)) throw new PermissionDeniedError("structure.manage");
+  const org = ctx.organizationId;
+  const known = await accountWithState(org, now, dbx);
+  if (!known) return null;
+  const { account, state } = known;
+  const [live, places, mandates, invoices, owed, editor] = await Promise.all([
+    liveSubscriptions(dbx, org, now),
+    placesOf(dbx, org),
+    activeMandates(dbx, org),
+    invoicesOf(dbx, org),
+    owedBy(dbx, org),
+    creditor(dbx),
+  ]);
+  const missing = uncovered(places, live);
+  const next = missing[0];
+  const debt = !!account.reminders[MARK.debt] && !account.reminders[MARK.debtAllowed];
+  const offer =
+    next && editor
+      ? offerFor(
+          next.companyId,
+          places,
+          live,
+          account,
+          mandates.find((m) => m.companyId === next.companyId) ?? null,
+          await debtorOf(dbx, org, next, email),
+          now,
+        )
+      : null;
+  return {
+    account,
+    state,
+    live,
+    places,
+    missing,
+    mandates,
+    invoices,
+    owed,
+    offer,
+    contract: offer && editor ? preview(offer, editor.creditorId) : null,
+    /** Compte où virer une facture à régler. */
+    payTo: editor && owed.length ? editor.iban : null,
+    open: !!editor,
+    // Relu à chaque fois : une fois l'ancienne facture réglée, l'abonnement est de nouveau possible.
+    blockedByDebt: debt && (await withoutTenant(() => formerDebts(dbx, org))).length > 0,
+  };
+}
+
+export type SignInput = {
+  companyId: string;
+  iban: string;
+  siren: string;
+  address: string;
+  postalCode: string;
+  city: string;
+  email: string;
+  accepted: boolean;
+  terms: string;
+};
+type Meta = { ip: string | null; userAgent: string | null };
+
+const newRum = (day: string) => `ALT${day.replaceAll("-", "")}${randomBytes(5).toString("hex").toUpperCase()}`;
+
+/** Coordonnées relues : elles vont sur le mandat et sur chaque facture. */
+function readDebtor(name: string, i: SignInput): Debtor {
+  const line = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
+  const d: Debtor = {
+    name,
+    siren: i.siren.replace(/\D/g, ""),
+    address: line(i.address, 120),
+    postalCode: i.postalCode.replace(/\s/g, ""),
+    city: line(i.city, 80),
+    email: i.email.trim().toLowerCase(),
+  };
+  if (!isValidSiren(d.siren)) throw new BillingError("Ce SIREN n'est pas bon : ce sont les 9 chiffres de votre Kbis.");
+  if (d.address.length < 4 || d.city.length < 2) throw new BillingError("Complétez l'adresse de votre société.");
+  if (!/^\d{5}$/.test(d.postalCode)) throw new BillingError("Le code postal a 5 chiffres.");
+  // Outre-mer : autre taux de TVA, autre facture.
+  if (/^9[78]/.test(d.postalCode))
+    throw new BillingError("Pour une société d'outre-mer, la TVA est différente : écrivez-nous pour vous abonner.");
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(d.email) || d.email.length > 200)
+    throw new BillingError("Cette adresse e-mail n'est pas bonne.");
+  return d;
+}
+
+/** Enregistre un mandat signé et ferme le précédent. */
+async function saveMandate(
+  tx: Tx,
   ctx: AccessContext,
-  dbx: DB,
-  fn: (tx: Tx, account: BillingAccount, live: Line[]) => Promise<T>,
-): Promise<T> =>
-  locked(ctx, dbx, async (tx, account) => {
-    const live = (await linesOf(tx, ctx.organizationId)).filter((l) => isLive(l.status));
-    if (!live.length) throw new BillingError("Aucun abonnement en cours.");
-    return fn(tx, account, live);
+  a: {
+    companyId: string;
+    debtor: Debtor;
+    iban: string;
+    refusals: number;
+    contract: Omit<ContractInput, "debtor" | "iban" | "rum">;
+  },
+  signer: string,
+  meta: Meta,
+  now: Date,
+): Promise<Mandate> {
+  const rum = newRum(parisDay(now));
+  const text = contractText({
+    ...a.contract,
+    debtor: a.debtor,
+    iban: a.iban.replace(/(.{4})/g, "$1 ").trim(),
+    rum,
   });
-
-function checked(input: SubscriptionChoice): { packs: PackCode[]; method: "sepa_debit" | "card" | undefined } {
-  const parsed = choiceSchema.safeParse(input);
-  if (!parsed.success) throw new BillingError(parsed.error.issues[0]?.message ?? "Choix invalide.");
-  return { packs: PACK_CODES.filter((c) => parsed.data.packs.includes(c)), method: parsed.data.method };
-}
-
-const audit = (tx: Tx, ctx: AccessContext, action: string, change: { before?: object; after?: object }) =>
-  writeAudit(tx, {
+  await tx
+    .update(M)
+    .set({ endedAt: now })
+    .where(and(eq(M.organizationId, ctx.organizationId), eq(M.companyId, a.companyId), isNull(M.endedAt)));
+  const [m] = await tx
+    .insert(M)
+    .values({
+      organizationId: ctx.organizationId,
+      companyId: a.companyId,
+      rum,
+      debtorName: a.debtor.name,
+      siren: a.debtor.siren,
+      address: a.debtor.address,
+      postalCode: a.debtor.postalCode,
+      city: a.debtor.city,
+      email: a.debtor.email,
+      ibanEnc: seal(a.iban),
+      ibanLast4: a.iban.slice(-4),
+      creditorId: a.contract.creditorId,
+      signedAt: now,
+      signerName: signer,
+      signerUserId: ctx.userId,
+      ip: meta.ip,
+      userAgent: meta.userAgent?.slice(0, 300) ?? null,
+      // Chiffré : le texte signé contient l'IBAN entier.
+      signedTextEnc: seal(text),
+      signedHash: createHash("sha256").update(text).digest("hex"),
+      refusals: a.refusals,
+    })
+    .returning();
+  await writeAudit(tx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
-    action,
-    entityType: "billing_account",
-    entityId: ctx.organizationId,
-    ...change,
+    action: "billing.mandate_signed",
+    entityType: "billing_mandate",
+    entityId: m!.id,
+    after: { rum, iban: m!.ibanLast4, places: a.contract.places.map((p) => p.name) },
+    ip: meta.ip,
   });
-
-/**
- * Même geste sur plusieurs abonnements : une panne sur l'un n'empêche pas les autres, et ce qui a été fait est relu et
- * enregistré. L'erreur est rendue, à lever après l'enregistrement.
- */
-async function eachLine(tx: Tx, account: BillingAccount, lines: Line[], fn: (l: Line, i: number) => Promise<void>) {
-  let error: unknown = null;
-  for (const [i, l] of lines.entries())
-    try {
-      await fn(l, i);
-    } catch (e) {
-      error ??= e;
-      console.error("[abonnement] un établissement en échec", l.stripeSubscriptionId, e);
-    }
-  await syncLocked(
-    tx,
-    account,
-    lines.map((l) => l.stripeSubscriptionId),
-  );
-  return error;
+  return m!;
 }
-const PARTIAL = "Le service de paiement n'a pas répondu jusqu'au bout. Rechargez la page, puis réessayez.";
 
-/* ----------------------------------------------------- S'abonner ----------------------------------------------------- */
-
-const DEBT = "Une facture reste à régler : réglez-la d'abord avec le bouton « Régler la facture ».";
-const FORMER_DEBT =
-  "Une facture d'un ancien compte de votre entreprise reste à régler. Payez-la avec le lien reçu par e-mail, puis réessayez. Lien introuvable ou erreur : écrivez à l'assistance.";
-const DISPUTE = "Un paiement a été contesté auprès de votre banque : écrivez à l'assistance pour le régler.";
-const CANCELLED = "Une résiliation est prévue : annulez-la d'abord.";
-const day = (d: Date) =>
-  d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
-
-/** Client Stripe d'un ancien compte de la même entreprise qui doit encore de l'argent, relu chez Stripe ; sinon null. */
-async function formerDebt(tx: Tx, account: BillingAccount): Promise<string | null> {
-  if (account.reminders[MARK.debtAllowed]) return null;
-  const own = (await payersOf(tx, account.organizationId)).map((p) => p.stripeCustomerId);
-  const debts = await formerDebts(tx, account.organizationId, own);
-  for (const [customer, kind] of Object.entries(debts))
-    if (kind === "litige" || (await unpaidInvoices(customer)).length) return customer;
-  return null;
+/** IBAN tapé, ou celui déjà connu quand le champ est laissé vide. */
+function chooseIban(raw: string, before: Mandate | null): { iban: string; refusals: number } {
+  if (!raw.trim() && before) return { iban: open(before.ibanEnc), refusals: before.refusals };
+  const c = checkIban(raw);
+  if ("error" in c) throw new BillingError(c.error);
+  // Le même compte retapé garde ses refus : ils ne s'effacent qu'avec un paiement réussi ou un autre compte.
+  return { iban: c.iban, refusals: before && open(before.ibanEnc) === c.iban ? before.refusals : 0 };
 }
 
 /**
- * Abonne tous les établissements du compte. Une société sans moyen de paiement passe d'abord par la page de Stripe (une
- * adresse est rendue) ; il n'y a plus de page à ouvrir quand toutes en ont un (`url` vide). Pendant la période gratuite,
- * le premier paiement attend sa fin.
+ * Signature : mandat, abonnement de chaque restaurant de la société, et première facture si elle se règle par virement.
+ * Tout ou rien, dans une seule transaction ; un double clic ne crée qu'un abonnement.
  */
-export async function startCheckout(
+export async function subscribe(
   ctx: AccessContext,
-  input: SubscriptionChoice,
-  appUrl: string,
-  dbx: DB = defaultDb,
+  signer: string,
+  input: SignInput,
+  meta: Meta,
   now = new Date(),
-): Promise<{ url: string | null }> {
-  // « deja » : un paiement fait dans un autre onglet vient d'être repris ; il doit être enregistré avant le message.
-  const r = await locked(ctx, dbx, async (tx, first) => {
-    const org = ctx.organizationId;
-    if (disputedSince(first.disputes)) throw new BillingError(DISPUTE);
-    const wanted = checked(input);
-    const places = await placesOf(tx, org);
-    if (!places.length) throw new BillingError("Créez d'abord votre établissement.");
-    const missing = async () => uncovered(places, await linesOf(tx, org));
-    const before = (await missing()).length;
-    if (!before) throw new BillingError("Vous avez déjà un abonnement : modifiez-le ci-dessous.");
-    if (first.cancelAt) throw new BillingError(CANCELLED);
-    const anonymous = uncovered(places, await linesOf(tx, org)).find((p) => !isValidSiren(p.siren));
-    if (anonymous)
-      throw new BillingError(
-        anonymous.siren
-          ? `Le SIREN de ${anonymous.company} n'est pas valide : corrigez-le dans Mes restaurants, il est obligatoire sur la facture.`
-          : `Ajoutez d'abord le SIREN de ${anonymous.company} dans Mes restaurants : il est obligatoire sur la facture.`,
-      );
+  dbx: DB = defaultDb,
+): Promise<{ toTransfer: Invoice[] }> {
+  guard(ctx);
+  if (!input.accepted) throw new BillingError("Cochez la case pour accepter les conditions et le prélèvement.");
+  if (!encryptionAvailable()) throw new BillingError("L'abonnement n'est pas disponible pour le moment.");
+  const org = ctx.organizationId;
+  // Les empreintes et la numérotation des factures sont communes à tous les comptes (ADR-180).
+  const done = await withoutTenant(() =>
+    withAccount(org, dbx, async (tx, account) => {
+      const editor = await creditor(tx);
+      if (!editor) throw new BillingError("Les abonnements ne sont pas encore ouverts. Votre accès continue.");
+      const [o] = await tx
+        .select({ demo: schema.organizations.isDemo, test: schema.organizations.isTest })
+        .from(schema.organizations)
+        .where(eq(schema.organizations.id, org));
+      if (!o || o.demo || o.test) throw new BillingError("Ce compte n'est pas concerné par l'abonnement.");
+      const places = await placesOf(tx, org);
+      const live = await liveSubscriptions(tx, org, now);
+      const place = places.find((p) => p.companyId === input.companyId);
+      if (!place || !uncovered(places, live).some((p) => p.companyId === input.companyId))
+        throw new BillingError("Ces restaurants sont déjà abonnés. Rechargez la page.");
+      const debtor = readDebtor(place.company, input);
+      if (place.siren !== debtor.siren) {
+        const c = schema.companies;
+        // SIREN absent ou faux dans la fiche : complété par celui qui vient d'être signé, avant la recherche d'une dette.
+        if (isValidSiren(place.siren))
+          throw new BillingError(
+            `Le SIREN de ${place.company} est ${place.siren} dans ALTAIR. Corrigez-le d'abord dans Mes restaurants.`,
+          );
+        await tx
+          .update(c)
+          .set({ siren: debtor.siren })
+          .where(and(eq(c.id, place.companyId), eq(c.organizationId, org)));
+      }
+      if (!account.reminders[MARK.debtAllowed] && (await formerDebts(tx, org)).length) return "dette" as const;
 
-    // Fermer son compte et en ouvrir un autre n'efface pas ce qui est dû.
-    const former = await formerDebt(tx, first);
-    if (former) {
+      const before = await activeMandate(tx, org, input.companyId);
+      const { iban, refusals } = chooseIban(input.iban, before);
+      const offer = offerFor(
+        input.companyId,
+        places,
+        live,
+        account,
+        before && refusals ? { ...before, refusals } : null,
+        debtor,
+        now,
+      );
+      if (preview(offer, editor.creditorId).terms !== input.terms)
+        throw new BillingError(
+          "Une date ou un montant a changé depuis l'ouverture de la page. Rechargez-la et relisez.",
+        );
+      const mandate = await saveMandate(
+        tx,
+        ctx,
+        {
+          companyId: input.companyId,
+          debtor,
+          iban,
+          refusals,
+          contract: {
+            creditorId: editor.creditorId,
+            places: offer.places,
+            priceCents: PRICE_CENTS,
+            group: offer.group,
+          },
+        },
+        signer,
+        meta,
+        now,
+      );
+      // Restaurant ajouté à un compte ouvert : l'équipe déjà abonnée garde son accès le temps du virement.
+      const upToDate = live.length > 0 && (await accountWithState(org, now, tx))?.state.kind !== "coupe";
+      const graceDays = upToDate ? ADDED_PLACE_DAYS : 0;
+      const toTransfer: Invoice[] = [];
+      for (const p of offer.places) {
+        const [s] = await tx
+          .insert(S)
+          .values({
+            organizationId: org,
+            companyId: input.companyId,
+            establishmentId: p.id,
+            place: p.name,
+            priceCents: PRICE_CENTS,
+            startsOn: p.from,
+            engagedUntil: p.engagedUntil,
+          })
+          .returning();
+        await writeAudit(tx, {
+          organizationId: org,
+          userId: ctx.userId,
+          action: "billing.subscribed",
+          entityType: "billing_subscription",
+          entityId: s!.id,
+          after: { place: p.name, priceCents: PRICE_CENTS, from: p.from, engagedUntil: p.engagedUntil },
+          ip: meta.ip,
+        });
+        if (offer.first.by === "virement")
+          toTransfer.push(
+            await issueInvoice(
+              tx,
+              s!,
+              mandate,
+              { from: p.from, to: p.to, by: "virement", group: offer.group, graceDays },
+              now,
+            ),
+          );
+      }
+      await settleAccess(tx, org, now);
+      return { toTransfer };
+    }),
+  );
+  if (!done) throw new BillingError("Ce compte n'est pas concerné par l'abonnement.");
+  if (done === "dette") {
+    await noteFormerDebt(org, now, dbx);
+    throw new BillingError(
+      "Votre société doit encore une facture d'un ancien compte ALTAIR. Écrivez à l'assistance pour la régler et vous abonner.",
+    );
+  }
+  return done;
+}
+
+/** Refus gardé pour l'éditeur : il peut autoriser ce compte (société rachetée, erreur). */
+const noteFormerDebt = (org: string, now: Date, dbx: DB) =>
+  withoutTenant(() =>
+    withAccount(org, dbx, async (tx, a) => {
+      if (a.reminders[MARK.debt]) return;
       await tx
-        .update(schema.billingAccounts)
-        .set({ reminders: { ...first.reminders, [MARK.debt]: now.toISOString() } })
-        .where(eq(schema.billingAccounts.organizationId, org));
+        .update(B)
+        .set({ reminders: { ...a.reminders, [MARK.debt]: now.toISOString() } })
+        .where(eq(B.organizationId, org));
       await raiseAlert(
         tx,
         org,
-        `Abonnement refusé : cette entreprise doit encore de l'argent avec un ancien compte (${former}). Une facture réglée ou annulée dans Stripe débloque le compte toute seule ; sinon, cliquez sur « Autoriser l'abonnement ».`,
+        "Cette société a voulu s'abonner, mais elle doit encore une facture d'un ancien compte (voir Impayés). Une fois la facture réglée, elle peut s'abonner. Si c'est une erreur, autorisez l'abonnement ici.",
       );
-      return { kind: "dette" as const };
-    }
-    await rememberTrial(tx, org, first.freeUntil);
+    }),
+  );
 
-    // Une seule page de paiement à la fois ; et rien de fait ailleurs qui n'aurait pas encore été enregistré.
-    for (const p of await payersOf(tx, org)) {
-      await settleSession(tx, first, p, true, now);
-      const open = await openSubscriptions(p.stripeCustomerId);
-      await syncLocked(
+/** Nouveau compte bancaire d'une société déjà abonnée : un nouveau mandat, les mêmes conditions. */
+export async function changeIban(
+  ctx: AccessContext,
+  signer: string,
+  input: { companyId: string; iban: string; accepted: boolean },
+  meta: Meta,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<void> {
+  guard(ctx);
+  if (!input.accepted) throw new BillingError("Cochez la case pour autoriser le prélèvement sur ce compte.");
+  if (!input.iban.trim()) throw new BillingError("Écrivez le nouvel IBAN.");
+  await withoutTenant(() =>
+    withAccount(ctx.organizationId, dbx, async (tx) => {
+      const editor = await creditor(tx);
+      const before = await activeMandate(tx, ctx.organizationId, input.companyId);
+      if (!editor || !before) throw new BillingError("Cette société n'a pas encore d'abonnement.");
+      const { iban, refusals } = chooseIban(input.iban, before);
+      if (iban === open(before.ibanEnc)) throw new BillingError("C'est déjà le compte utilisé pour vos prélèvements.");
+      const { debtorName: name, siren, address, postalCode, city, email } = before;
+      await saveMandate(
         tx,
-        first,
-        open.map((s) => s.id),
+        ctx,
+        {
+          companyId: input.companyId,
+          debtor: { name, siren, address, postalCode, city, email },
+          iban,
+          refusals,
+          contract: { creditorId: editor.creditorId, places: [], priceCents: PRICE_CENTS, group: false },
+        },
+        signer,
+        meta,
         now,
       );
-    }
-    let todo = await missing();
-    if (todo.length < before) return { kind: "deja" as const };
-    const payers = await payersOf(tx, org);
-    // Premier débit refusé il y a moins d'un jour : sa facture se règle, elle n'est pas demandée une seconde fois.
-    const lines = await linesOf(tx, org);
-    // Une dette se règle avant de reprendre : arrêter de payer puis se réabonner n'efface rien. Un prélèvement encore en
-    // route chez la banque n'est pas une dette.
-    const { pastDueSince } = await summarize(tx, org, now);
-    if (lines.some((l) => l.status === "incomplete") || pastDueSince) throw new BillingError(DEBT);
-
-    const choice = await currentChoice(tx, org, {
-      packs: wanted.packs,
-      chosenAt: Math.floor(now.getTime() / 1000),
-    });
-    const next = todo.find((p) => !payers.some((x) => x.companyId === p.companyId && x.method));
-    if (!next) {
-      await coverPlaces(tx, first, choice, { auto: false }, now);
-      await alignDiscounts(tx, first, now);
-      await summarize(tx, org, now);
-      await audit(tx, ctx, "billing.subscribe", { after: { packs: choice.packs, establishments: todo.length } });
-      return { kind: "ouvert" as const, url: null };
-    }
-
-    // Ce qui sera abonné au retour : cette société, et celles qui ont déjà leur moyen de paiement.
-    todo = todo.filter(
-      (p) => p.companyId === next.companyId || payers.some((x) => x.companyId === p.companyId && x.method),
-    );
-    const renewing = lines.filter((l) => isLive(l.status) && !l.cancelAt).length;
-    const payer = await ensurePayer(tx, org, next.companyId, ctx.userId);
-    const q = quote(choice.packs, todo.length, groupEligible(renewing + todo.length));
-    const free = first.freeUntil > now;
-    const session = (types: string[]) => ({
-      mode: "setup",
-      locale: "fr",
-      currency: "eur",
-      customer: payer.stripeCustomerId,
-      customer_update: { address: "auto" },
-      client_reference_id: org,
-      allowed_payment_method_types: types,
-      billing_address_collection: "required",
-      // Le montant n'apparaît pas tout seul sur cette page : il est écrit au-dessus du bouton.
-      custom_text: {
-        submit: {
-          message:
-            `${next.company} : ${priceLabel(q.ht)} HT, soit ${priceLabel(q.ttc)} TTC par mois pour ${todo.map((p) => p.name).join(", ")}. ${free ? `Premier paiement le ${day(first.freeUntil)}.` : "Premier paiement aujourd'hui."} Sans engagement.`.slice(
-              0,
-              1200,
-            ),
-        },
-      },
-      metadata: {
-        organization_id: org,
-        company_id: next.companyId,
-        packs: choice.packs.join(","),
-        choisi_le: choice.chosenAt,
-      },
-      success_url: `${appUrl}${PATH}?paiement=ok&session={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appUrl}${PATH}?paiement=abandon`,
-    });
-    const open = (types: string[]) => stripeRequest<Session>("POST", "/checkout/sessions", session(types));
-    // Moyen refusé par Stripe (prélèvement pas encore activé sur le compte d'AJM) : la page propose les deux.
-    const both = ["card", "sepa_debit"];
-    const s = wanted.method
-      ? await open([wanted.method]).catch((e) => {
-          if (e instanceof StripeError && e.status === 400) return open(both);
-          throw e;
-        })
-      : await open(both);
-    if (!s.url) throw new BillingError("La page de paiement ne s'est pas ouverte. Réessayez.");
-    await tx.update(P).set({ checkoutSessionId: s.id }).where(eq(P.id, payer.id));
-    await audit(tx, ctx, "billing.checkout", {
-      after: { company: next.company, packs: choice.packs, establishments: todo.length, ht: q.ht.toFixed() },
-    });
-    return { kind: "ouvert" as const, url: s.url };
-  });
-  if (r.kind === "dette") throw new BillingError(FORMER_DEBT);
-  if (r.kind === "deja")
-    throw new BillingError("Votre paiement est déjà enregistré : rechargez cette page pour voir votre abonnement.");
-  return { url: r.url };
+    }),
+  );
 }
 
-/** Retour de la page de paiement : l'état est relu tout de suite, sans attendre l'événement de Stripe. */
-export async function finishCheckout(ctx: AccessContext, sessionId: string, dbx: DB = defaultDb): Promise<boolean> {
-  if (!isSessionId(sessionId)) return false;
-  return locked(ctx, dbx, async (tx, account) => {
-    const payer = (await payersOf(tx, ctx.organizationId)).find((p) => p.checkoutSessionId === sessionId);
-    if (payer && (await settleSession(tx, account, payer, false))) {
-      await alignDiscounts(tx, account, new Date());
-      await summarize(tx, ctx.organizationId, new Date());
-    }
-    return isLive((await reload(tx, ctx.organizationId)).status);
-  });
-}
-
-/* ------------------------------------------------ Modifier et résilier ------------------------------------------------ */
-
-/**
- * Change les modules, les mêmes pour tous les établissements. Le premier débit refusé annule tout ; une fois qu'un
- * établissement a payé, les autres suivent et une facture refusée reste due (quatorze jours pour la régler).
- */
-export async function changeSubscription(ctx: AccessContext, input: SubscriptionChoice, dbx: DB = defaultDb) {
-  await lockedLive(ctx, dbx, async (tx, account, live) => {
-    if (account.pastDueSince || account.status === "past_due") throw new BillingError(DEBT);
-    if (disputedSince(account.disputes)) throw new BillingError(DISPUTE);
-    if (account.cancelAt) throw new BillingError(CANCELLED);
-    const { packs } = checked(input);
-    const chosenAt = Math.max(
-      Math.floor(Date.now() / 1000),
-      ...live.map((l) => Math.floor(l.chosenAt.getTime() / 1000) + 1),
-    );
-    const lines = live.filter((l) => !l.cancelAt);
-    await applyTarget(lines[0]!.stripeSubscriptionId, packs, { strict: true, chosenAt });
-    // Le choix est enregistré chez Stripe : en cas de panne ici, la passe automatique termine les autres établissements.
-    await eachLine(tx, account, lines, (l, i) =>
-      i ? applyTarget(l.stripeSubscriptionId, packs, { strict: false, chosenAt }) : Promise.resolve(),
-    );
-    await audit(tx, ctx, "billing.change", { before: { packs: account.packs }, after: { packs } });
-  });
-}
-
-/** Résilie tous les établissements : fin de la période gratuite ou du mois déjà payé, sans frais. */
-export async function cancelSubscription(ctx: AccessContext, dbx: DB = defaultDb): Promise<Date | null> {
-  const r = await lockedLive(ctx, dbx, async (tx, account, live) => {
-    const error = await eachLine(tx, account, live, async (l) => {
-      await stripeRequest("POST", `/subscriptions/${l.stripeSubscriptionId}`, {
-        cancel_at_period_end: true,
-        metadata: { resilie: "oui" },
-      });
-    });
-    const { cancelAt } = await reload(tx, ctx.organizationId);
-    await audit(tx, ctx, "billing.cancel", { after: { cancelAt: cancelAt?.toISOString() ?? null } });
-    return { error, cancelAt };
-  });
-  if (r.error) throw new BillingError(PARTIAL);
-  return r.cancelAt;
-}
-
-/** Annule la résiliation prévue : les abonnements des établissements toujours là continuent comme avant. */
-export async function resumeSubscription(ctx: AccessContext, dbx: DB = defaultDb) {
-  const error = await lockedLive(ctx, dbx, async (tx, account, live) => {
-    const places = await placesOf(tx, ctx.organizationId);
-    const back = live.filter((l) => l.resigned && places.some((p) => p.id === l.establishmentId));
-    const failed = await eachLine(tx, account, back, async (l) => {
-      await stripeRequest("POST", `/subscriptions/${l.stripeSubscriptionId}`, {
-        cancel_at_period_end: false,
-        metadata: { resilie: "" },
-      });
-    });
-    await audit(tx, ctx, "billing.resume", { before: { cancelAt: account.cancelAt?.toISOString() ?? null } });
-    return failed;
-  });
-  if (error) throw new BillingError(PARTIAL);
-}
-
-/* ------------------------------------------------------ Factures ------------------------------------------------------ */
-
-/** Facture refusée : page de paiement de cette facture, la plus ancienne d'abord. Changer de carte ne suffit pas à la régler. */
-export async function openUnpaidInvoice(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ url: string } | null> {
-  return locked(ctx, dbx, async (tx, account) => {
-    const payers = await payersOf(tx, ctx.organizationId);
-    if (!payers.length) throw new BillingError("Aucune facture pour le moment.");
-    const owed = (await Promise.all(payers.map((p) => unpaidInvoices(p.stripeCustomerId)))).flat();
-    const url = owed.sort((a, b) => a.created - b.created).find((i) => i.hosted_invoice_url)?.hosted_invoice_url;
-    if (url) return { url };
-    // Réglée entre-temps : l'état est relu et l'accès rouvert.
-    const lines = await linesOf(tx, ctx.organizationId);
-    await syncLocked(
-      tx,
-      account,
-      lines.map((l) => l.stripeSubscriptionId),
-    );
-    return null;
-  });
-}
-
-export type InvoiceRow = {
-  id: string;
-  number: string | null;
-  date: Date;
-  place: string;
-  ttc: Money;
-  /** « En cours » : prélèvement envoyé à la banque, réponse sous quelques jours ouvrés. */
-  state: "payee" | "en-cours" | "a-regler" | "annulee";
-  pdf: string | null;
-  /** Transmise aussi en facture électronique par la plateforme agréée. */
-  electronic: boolean;
+/** Le rappel de reprise est parti assez tôt pour que l'engagement reprenne un an. */
+export const renewalKey = (s: Pick<Subscription, "id" | "engagedUntil">) => `reprise:${s.id}:${s.engagedUntil}`;
+export const warnedInTime = (
+  s: Pick<Subscription, "id" | "engagedUntil">,
+  reminders: Readonly<Record<string, string>>,
+) => {
+  const sent = reminders[renewalKey(s)];
+  return !!sent && parisDay(new Date(sent)) <= stopLimit(s.engagedUntil);
 };
 
-/** Dernières factures de toutes les sociétés du compte, lues chez Stripe, chacune avec son établissement. */
-export async function recentInvoices(
+/** Jour où un arrêt demandé aujourd'hui prendrait effet. */
+export function stopDay(s: Subscription, reminders: Readonly<Record<string, string>>, today: string): string {
+  if (today <= stopLimit(s.engagedUntil)) return s.engagedUntil;
+  if (warnedInTime(s, reminders)) return renewedUntil(s.engagedUntil);
+  // Rappel jamais parti : de mois en mois, jusqu'à la fin du dernier mois déjà facturé.
+  return s.invoicedUntil && s.invoicedUntil > s.engagedUntil ? s.invoicedUntil : s.engagedUntil;
+}
+
+/** Demande d'arrêt (`stop`), ou retour en arrière tant que l'abonnement court. Rend la date de fin. */
+export async function setStop(
   ctx: AccessContext,
-  max = 12,
-  dbx: DB = defaultDb,
+  subscriptionId: string,
+  stop: boolean,
+  meta: Meta,
   now = new Date(),
-): Promise<InvoiceRow[]> {
-  guard(ctx);
-  const org = ctx.organizationId;
-  const [payers, lines, places, sent] = await Promise.all([
-    payersOf(dbx, org),
-    linesOf(dbx, org),
-    placesOf(dbx, org),
-    einvoicesOf(dbx, org),
-  ]);
-  const lists = await Promise.all(
-    payers.map((p) =>
-      stripeRequest<List<Invoice>>("GET", "/invoices", { customer: p.stripeCustomerId, limit: max }).then((l) =>
-        l.data.map((i) => ({ i, payer: p })),
-      ),
-    ),
-  );
-  return lists
-    .flat()
-    .filter(({ i }) => i.status !== "draft" && i.total > 0)
-    .sort((a, b) => b.i.created - a.i.created)
-    .slice(0, max)
-    .map(({ i, payer }) => {
-      const line = lines.find((l) => l.stripeSubscriptionId === invoiceSubscription(i));
-      const running =
-        i.status === "open" && line?.status === "active" && now.getTime() / 1000 - i.created < 15 * 86_400;
-      return {
-        id: i.id,
-        number: i.number,
-        date: new Date(i.created * 1000),
-        place: places.find((p) => p.id === line?.establishmentId)?.name ?? payer.name,
-        ttc: Money.fromMinor(i.total),
-        state: i.status === "paid" ? "payee" : i.status === "void" ? "annulee" : running ? "en-cours" : "a-regler",
-        pdf: i.invoice_pdf,
-        electronic: sent.some((e) => e.id === i.id && e.sentAt && !einvoiceFailed(e.status)),
-      };
-    });
-}
-
-/** Espace de facturation de Stripe d'une société : factures PDF, carte ou IBAN, adresse. La résiliation reste dans ALTAIR. */
-export async function openBillingPortal(
-  ctx: AccessContext,
-  payerId: string,
-  appUrl: string,
   dbx: DB = defaultDb,
-): Promise<{ url: string }> {
+): Promise<string | null> {
   guard(ctx);
-  const payer = (await payersOf(dbx, ctx.organizationId)).find((p) => p.id === payerId);
-  if (!payer) throw new BillingError("Aucune facture pour le moment.");
-  const list = await stripeRequest<List<{ id: string; metadata: Record<string, string> | null }>>(
-    "GET",
-    "/billing_portal/configurations",
-    { active: true, limit: 100 },
-  );
-  const configuration =
-    list.data.find((x) => x.metadata?.altair === "v1")?.id ??
-    (
-      await stripeRequest<{ id: string }>("POST", "/billing_portal/configurations", {
-        metadata: { altair: "v1" },
-        features: {
-          invoice_history: { enabled: true },
-          payment_method_update: { enabled: true },
-          customer_update: { enabled: true, allowed_updates: ["email", "address", "tax_id"] },
-          subscription_cancel: { enabled: false },
-        },
-      })
-    ).id;
-  return stripeRequest<{ url: string }>("POST", "/billing_portal/sessions", {
-    customer: payer.stripeCustomerId,
-    configuration,
-    locale: "fr",
-    return_url: `${appUrl}${PATH}`,
-  });
-}
-
-/* ------------------------------------------------ Passe automatique ------------------------------------------------ */
-
-/**
- * Les abonnements suivent les établissements. Supprimé : son abonnement s'arrête à la fin du mois payé. Ajouté : abonné
- * tout de suite avec le moyen de paiement de sa société, au jour près. Modules différents après une panne : alignés sur le
- * dernier choix. Rien n'est facturé tant qu'une facture est en retard ou un paiement contesté.
- */
-export async function syncEstablishments(tx: Tx, account: BillingAccount, now: Date): Promise<number | null> {
-  const organizationId = account.organizationId;
-  const places = await placesOf(tx, organizationId);
-  const live = async () => (await linesOf(tx, organizationId)).filter((l) => isLive(l.status));
-  const start = await live();
-  if (!start.length) return null;
-  const gone = start.filter((l) => !l.cancelAt && !places.some((p) => p.id === l.establishmentId));
-  let changed = gone.length;
-
-  const blocked = account.pastDueSince || account.collectionPaused || disputedSince(account.disputes);
-  if (!blocked && start.some((l) => !l.resigned)) {
-    const choice = await currentChoice(tx, organizationId, { packs: [], chosenAt: 0 });
-    if (choice.packs.length) {
-      for (const l of start.filter((x) => !x.cancelAt && !gone.includes(x) && x.packs.join() !== choice.packs.join())) {
-        await applyTarget(l.stripeSubscriptionId, choice.packs, { strict: false, chosenAt: choice.chosenAt });
-        await syncLocked(tx, account, [l.stripeSubscriptionId], now);
-      }
-      changed += await coverPlaces(tx, account, choice, { auto: true }, now);
-    }
-  }
-  // Après les rattachements : ce qui reste sans établissement s'arrête à la fin du mois payé.
-  for (const l of (await live()).filter((x) => !x.cancelAt && !places.some((p) => p.id === x.establishmentId))) {
-    await stripeRequest("POST", `/subscriptions/${l.stripeSubscriptionId}`, { cancel_at_period_end: true });
-    await syncLocked(tx, account, [l.stripeSubscriptionId], now);
-  }
-  await alignDiscounts(tx, account, now);
-  const after = await summarize(tx, organizationId, now);
-  if (!changed) return null;
-  await writeAudit(tx, {
-    organizationId,
-    userId: null,
-    action: "billing.establishments",
-    entityType: "billing_account",
-    entityId: organizationId,
-    before: { establishments: account.establishments },
-    after: { establishments: after.establishments },
-  });
-  return after.establishments;
-}
-
-/** Compte suspendu par ALTAIR : plus aucun mois facturé pendant la suspension ; reprise au retour. */
-export async function pauseCollection(tx: Tx, account: BillingAccount, paused: boolean, now: Date): Promise<void> {
-  const lines = (await linesOf(tx, account.organizationId)).filter((l) => isLive(l.status) && l.paused !== paused);
-  for (const l of lines) {
-    await stripeRequest("POST", `/subscriptions/${l.stripeSubscriptionId}`, {
-      pause_collection: paused ? { behavior: "void" } : "",
+  const today = parisDay(now);
+  const r = await withAccount(ctx.organizationId, dbx, async (tx, account) => {
+    const s = (await liveSubscriptions(tx, ctx.organizationId, now)).find((x) => x.id === subscriptionId);
+    if (!s) throw new BillingError("Cet abonnement est introuvable ou déjà terminé.");
+    if (stop === !!s.endsOn) return { day: s.endsOn };
+    const day = stop ? stopDay(s, account.reminders, today) : null;
+    await tx.update(S).set({ endsOn: day }).where(eq(S.id, s.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: stop ? "billing.stop_requested" : "billing.stop_cancelled",
+      entityType: "billing_subscription",
+      entityId: s.id,
+      after: { place: s.place, endsOn: day },
+      ip: meta.ip,
     });
-    await syncLocked(tx, account, [l.stripeSubscriptionId], now);
-  }
-}
-
-/** Arrête tout de suite tous les abonnements du compte. Les factures déjà émises restent dues. */
-export async function stopAll(tx: Tx, account: BillingAccount, now: Date): Promise<void> {
-  const live = (await linesOf(tx, account.organizationId)).filter((l) => isLive(l.status));
-  for (const l of live) await stopSubscription(l.stripeSubscriptionId);
-  await syncLocked(
-    tx,
-    account,
-    live.map((l) => l.stripeSubscriptionId),
-    now,
-  );
-}
-
-/** Fermeture définitive du compte : plus aucun prélèvement ne doit partir après l'effacement des données. */
-export async function endSubscriptionForErasure(organizationId: string, dbx: DB = defaultDb): Promise<void> {
-  await withAccount(organizationId, dbx, async (tx, account) => {
-    const payers = await payersOf(tx, organizationId);
-    // Sans clé de paiement ni abonnement en cours, il n'y a rien à arrêter : l'effacement ne doit pas rester bloqué.
-    if (!payers.length || (!paymentReady() && !isLive(account.status))) return;
-    for (const p of payers) {
-      // Page de paiement encore ouverte dans un onglet : fermée, elle ne peut plus créer d'abonnement.
-      await settleSession(tx, account, p, true);
-      const open = await openSubscriptions(p.stripeCustomerId);
-      for (const s of open) await stopSubscription(s.id);
-      await syncLocked(
-        tx,
-        account,
-        open.map((s) => s.id),
-      );
-    }
+    return { day };
   });
+  return r?.day ?? null;
+}
+
+/** « J'ai fait le virement » : l'éditeur est prévenu ; l'accès ne rouvre qu'une fois l'argent reçu. */
+export async function declareTransfer(
+  ctx: AccessContext,
+  invoiceId: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<void> {
+  guard(ctx);
+  const I = schema.billingInvoices;
+  await withAccount(ctx.organizationId, dbx, async (tx) => {
+    const [i] = await tx
+      .update(I)
+      .set({ declaredAt: now })
+      .where(
+        and(
+          eq(I.id, invoiceId),
+          eq(I.organizationId, ctx.organizationId),
+          eq(I.status, "a-regler"),
+          isNull(I.declaredAt),
+        ),
+      )
+      .returning({ number: I.number });
+    if (!i) return;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "billing.transfer_declared",
+      entityType: "billing_invoice",
+      entityId: invoiceId,
+      after: { number: i.number },
+    });
+  });
+}
+
+/** Facture ou document signé, pour le propriétaire du compte seulement. */
+export async function memberInvoice(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<Invoice | null> {
+  if (!canSubscribe(ctx)) throw new PermissionDeniedError("structure.manage");
+  const I = schema.billingInvoices;
+  const [i] = await dbx
+    .select()
+    .from(I)
+    .where(and(eq(I.id, id), eq(I.organizationId, ctx.organizationId)));
+  return i ?? null;
+}
+export async function memberMandate(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<Mandate | null> {
+  if (!canSubscribe(ctx)) throw new PermissionDeniedError("structure.manage");
+  const [m] = await dbx
+    .select()
+    .from(M)
+    .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
+  return m ?? null;
 }

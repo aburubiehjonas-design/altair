@@ -1,16 +1,19 @@
 "use client";
+import { useHeureServeur } from "@/lib/haccp/heure-serveur";
+import { dureeEcoulee, dureeMinutes } from "@/lib/haccp/service-time";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { finishProductTempAction, startProductTempAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
+import { temperatureTapee } from "@/lib/haccp/offline-queue";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à la saisie uniquement : la conformité officielle est recalculée par le serveur. */
-const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
+const num = temperatureTapee;
 const big = "h-12 text-base";
 const signBtn = "h-12 w-12 shrink-0 rounded-btn border border-border bg-surface-2 text-xl font-semibold text-fg";
 const tempInput = "h-12 w-full min-w-0 rounded-btn border bg-field px-3 text-base text-fg shadow-xs";
@@ -29,7 +32,7 @@ export function StartForm({
   kinds: readonly Kind[];
   products: string[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(startProductTempAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(startProductTempAction, { uneFois: true }), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(kinds[0]!.code);
   const [temp, setTemp] = useState("");
@@ -53,14 +56,14 @@ export function StartForm({
       <input type="hidden" name="kind" value={kind} />
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Contrôle</legend>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {kinds.map((k) => (
             <button
               key={k.code}
               type="button"
               aria-pressed={kind === k.code}
               onClick={() => setKind(k.code)}
-              className={`flex min-h-16 flex-col items-start justify-start rounded-btn border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
+              className={`flex min-h-14 flex-col sm:min-h-16 items-start justify-start rounded-btn border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
             >
               <span className="block font-semibold">{k.label}</span>
               <span className="mt-0.5 block text-xs leading-snug text-muted">{k.rule}</span>
@@ -125,8 +128,8 @@ export function StartForm({
       </div>
       {def.twoStep && (
         <p className="text-xs text-muted">
-          L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin : la durée est calculée
-          automatiquement.
+          L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin&nbsp;: la durée est
+          calculée automatiquement.
         </p>
       )}
       <div aria-live="polite">
@@ -148,20 +151,19 @@ export function FinishForm({
   kind,
   startAt,
   establishmentId,
+  depart,
 }: {
   id: string;
   kind: string;
   startAt: string;
   establishmentId: string;
+  /** Heure du serveur à la préparation de la page (voir useHeureServeur). */
+  depart: number;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(finishProductTempAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useHeureServeur(30_000, depart);
   const minutes = Math.round((now - Date.parse(startAt)) / 60_000);
   const limit = kind === "refroidissement" ? 120 : 60;
   const late = minutes > limit;
@@ -172,10 +174,11 @@ export function FinishForm({
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="e" value={establishmentId} />
       <p className={`text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>
-        {minutes} min écoulées sur {limit}
+        {dureeEcoulee(minutes)} sur {dureeMinutes(limit)}
         {late ? " : délai dépassé" : ""}
       </p>
-      <div className="flex gap-2">
+      {/* Petit écran : le bouton passe dessous, le champ ne montrait plus que deux chiffres. */}
+      <div className="flex flex-wrap gap-2">
         <TemperatureInput
           required
           ariaLabel="Température de fin (°C)"
@@ -184,13 +187,13 @@ export function FinishForm({
           onChange={(n, d) => setTemp(join(n, d))}
           invalid={bad && temp !== ""}
           buttonClassName={signBtn}
-          inputClassName={`${tempInput} flex-1`}
+          inputClassName={`${tempInput} min-w-24 flex-1`}
         />
         <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
         <button
           type="submit"
           disabled={pending}
-          className="h-12 shrink-0 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50"
+          className="h-12 shrink-0 max-[359px]:w-full rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50"
         >
           {pending ? "…" : "Terminer"}
         </button>

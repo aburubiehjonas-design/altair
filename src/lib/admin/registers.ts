@@ -125,6 +125,18 @@ export const TOPICS: Record<RegisterKind, Topic[]> = {
       source: `Règlement de sécurité ERP, art. EC 15${TO_VALIDATE}`,
     },
     {
+      code: "trousse_secours",
+      label: "Contenu de la trousse de secours",
+      months: null,
+      source: "Selon les dates de péremption des produits (à noter comme prochaine date)",
+    },
+    {
+      code: "defibrillateur",
+      label: "Maintenance du défibrillateur",
+      months: null,
+      source: "Selon le fabricant : date des électrodes et de la batterie (à noter comme prochaine date)",
+    },
+    {
       code: "commission_securite",
       label: "Visite de la commission de sécurité",
       months: null,
@@ -177,9 +189,15 @@ export const REGISTER_REMINDER_DAYS = 30;
 
 export interface DatedEntry {
   topic: string;
+  /** Sépare les « autres contrôles » : un ascenseur et un monte-charge ne se remplacent pas. */
+  title?: string;
   performedOn: string;
   nextDueOn: string | null;
 }
+
+/** Ce que suit une ligne : son type, ou son nom pour un « autre contrôle ». */
+export const topicKey = (e: { topic: string; title?: string }) =>
+  e.topic === "autre" && e.title ? `autre:${e.title.trim().toLocaleLowerCase("fr")}` : e.topic;
 
 /**
  * Dernière réalisation par type et son échéance (la plus récente compte, même si une ancienne échéance reste ouverte).
@@ -188,16 +206,16 @@ export interface DatedEntry {
 export function latestByTopic<T extends DatedEntry>(entries: readonly T[], expected: readonly string[], today: string) {
   const latest = new Map<string, T>();
   for (const e of entries) {
-    const cur = latest.get(e.topic);
-    if (!cur || e.performedOn > cur.performedOn) latest.set(e.topic, e);
+    const cur = latest.get(topicKey(e));
+    if (!cur || e.performedOn > cur.performedOn) latest.set(topicKey(e), e);
   }
   const topics = [...new Set([...expected, ...latest.keys()])];
-  return topics.map((topic) => {
-    const last = latest.get(topic) ?? null;
+  return topics.map((key) => {
+    const last = latest.get(key) ?? null;
     const due = last
       ? dueState(last.nextDueOn, REGISTER_REMINDER_DAYS, today)
       : { state: "expired" as DueState, days: null };
-    return { topic, last, state: last ? due.state : ("never" as const), days: due.days };
+    return { key, topic: last?.topic ?? key, last, state: last ? due.state : ("never" as const), days: due.days };
   });
 }
 

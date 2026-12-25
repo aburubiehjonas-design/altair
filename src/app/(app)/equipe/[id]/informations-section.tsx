@@ -48,14 +48,23 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                 <Row label="Prénom">{e.firstName}</Row>
                 <Row label="Nom de naissance">{e.birthName}</Row>
                 {e.lastName !== e.birthName && <Row label="Nom d'usage">{e.lastName}</Row>}
-                <Row label="Genre">{e.gender ? GENDER[e.gender] : null}</Row>
-                <Row label="Naissance">
-                  {e.birthDate
-                    ? `${day(e.birthDate)}${e.birthPlace ? ` à ${e.birthPlace}` : ""}${e.birthDepartment ? ` [${e.birthDepartment}]` : ""}${e.birthCountry ? ` (${e.birthCountry})` : ""}`
-                    : null}
-                </Row>
-                <Row label="Nationalité">{e.nationality}</Row>
-                <Row label="Situation familiale">{e.familySituation}</Row>
+                {!data.canSeeCivil && (
+                  <Row label="Autres informations">
+                    Réservées aux personnes qui gèrent les dossiers de l&apos;équipe
+                  </Row>
+                )}
+                {data.canSeeCivil && (
+                  <>
+                    <Row label="Genre">{e.gender ? GENDER[e.gender] : null}</Row>
+                    <Row label="Naissance">
+                      {e.birthDate
+                        ? `${day(e.birthDate)}${e.birthPlace ? ` à ${e.birthPlace}` : ""}${e.birthDepartment ? ` [${e.birthDepartment}]` : ""}${e.birthCountry ? ` (${e.birthCountry})` : ""}`
+                        : null}
+                    </Row>
+                    <Row label="Nationalité">{e.nationality}</Row>
+                    <Row label="Situation familiale">{e.familySituation}</Row>
+                  </>
+                )}
                 {data.canSeeSensitive &&
                   employeeWorkPermits(e).map((p, i) => (
                     <Row key={i} label={i === 0 ? "Autorisation de travail" : ""}>
@@ -97,57 +106,61 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                     </a>
                   )}
                 </Row>
-                <Row label="Adresse">
-                  {e.addressLine || e.city
-                    ? [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")
-                    : null}
-                </Row>
+                {data.canSeeCivil && (
+                  <Row label="Adresse">
+                    {e.addressLine || e.city
+                      ? [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")
+                      : null}
+                  </Row>
+                )}
               </dl>
             </Card>
-            <Card>
-              <CardTitle
-                hint="Chiffrées sur le serveur"
-                action={
-                  (data.canSeeSensitive && (data.socialSecurity || data.iban)) || data.assistanceMasked ? (
-                    sp.voir === "1" ? (
-                      <Link href={`/equipe/${e.id}`} className="text-xs text-muted hover:text-fg">
-                        Masquer
-                      </Link>
-                    ) : (
-                      <Link href={`/equipe/${e.id}?voir=1`} className="text-xs text-accent hover:underline">
-                        Afficher en clair
-                      </Link>
-                    )
-                  ) : undefined
-                }
-              >
-                Sécurité sociale et banque
-              </CardTitle>
-              {data.assistanceMasked && (
-                <p className="mb-2 text-xs text-muted" data-assistance-masque>
-                  Assistance ALTAIR : NIR, IBAN, titre de séjour et santé sont masqués. « Afficher en clair » est
-                  inscrit au journal du restaurant.
-                </p>
-              )}
-              <dl>
-                <Row label="N° de sécurité sociale">
-                  {data.socialSecurity && <span className="num">{data.socialSecurity}</span>}
-                </Row>
-                <Row label="IBAN">
-                  {data.iban && (
-                    <span className="num">
-                      {sp.voir === "1" && data.canSeeSensitive ? formatIban(data.iban) : data.iban}
-                    </span>
-                  )}
-                </Row>
-                <Row label="BIC">{e.bic}</Row>
-                <Row label="Titulaire du compte">{e.accountHolder}</Row>
-              </dl>
-              {sp.voir === "1" && data.canSeeSensitive && (
-                <p className="mt-2 text-xs text-muted">Cette consultation est inscrite au journal d&apos;audit.</p>
-              )}
-            </Card>
-            <Card>
+            {data.canSeeCivil && (
+              <Card>
+                <CardTitle
+                  hint="Chiffrées sur le serveur"
+                  action={
+                    (data.canSeeSensitive && (data.socialSecurity || data.iban)) || data.assistanceMasked ? (
+                      sp.voir === "1" ? (
+                        <Link href={`/equipe/${e.id}`} className="text-xs text-muted hover:text-fg">
+                          Masquer
+                        </Link>
+                      ) : (
+                        <Link href={`/equipe/${e.id}?voir=1`} className="text-xs text-accent hover:underline">
+                          Afficher en clair
+                        </Link>
+                      )
+                    ) : undefined
+                  }
+                >
+                  Sécurité sociale et banque
+                </CardTitle>
+                {data.assistanceMasked && (
+                  <p className="mb-2 text-xs text-muted" data-assistance-masque>
+                    Assistance ALTAIR : NIR, IBAN, titre de séjour et santé sont masqués. « Afficher en clair » est
+                    inscrit au journal du restaurant.
+                  </p>
+                )}
+                <dl>
+                  <Row label="N° de sécurité sociale">
+                    {data.socialSecurity && <span className="num">{data.socialSecurity}</span>}
+                  </Row>
+                  <Row label="IBAN">
+                    {data.iban && (
+                      <span className="num">
+                        {sp.voir === "1" && data.canSeeSensitive ? formatIban(data.iban) : data.iban}
+                      </span>
+                    )}
+                  </Row>
+                  <Row label="BIC">{e.bic}</Row>
+                  <Row label="Titulaire du compte">{e.accountHolder}</Row>
+                </dl>
+                {sp.voir === "1" && data.canSeeSensitive && (
+                  <p className="mt-2 text-xs text-muted">Cette consultation est inscrite au journal d&apos;audit.</p>
+                )}
+              </Card>
+            )}
+            <Card id="sante" className="scroll-mt-24">
               <CardTitle>Santé et urgence</CardTitle>
               <dl>
                 {(data.canSeeSensitive || data.assistanceMasked) && (

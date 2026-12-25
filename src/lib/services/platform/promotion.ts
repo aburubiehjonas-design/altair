@@ -6,6 +6,9 @@
  * Réglage commun à toute la plateforme : aucune organisation visée ; écriture réservée à l'administrateur ALTAIR,
  * journalisée (writeAudit).
  */
+import { lireOuSecours } from "@/lib/site/sans-base";
+import { isDeepStrictEqual } from "node:util";
+import { todayParis } from "@/lib/web/scope";
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -28,13 +31,17 @@ async function readPromotionUnscoped(dbx: DB = defaultDb): Promise<Promotion> {
 /** Lecture des réglages (sans isolation des restaurants : réglage de la plateforme, ADR-180). */
 export const readPromotion = (dbx: DB = defaultDb) => withoutTenant(() => readPromotionUnscoped(dbx));
 
+/** Suivi de clic, langue et ancre retirés. Le numéro d'une page Facebook sans nom reste : sans lui, le lien ne mène nulle part. */
+function cleanProfileUrl(network: Network, v: string): string {
+  const id = network === "facebook" ? /\/profile\.php\?(?:[^#]*&)?id=(\d+)/i.exec(v)?.[1] : undefined;
+  const bare = v.replace(/[?#].*$/, "");
+  return id ? `${bare}?id=${id}` : bare;
+}
+
 /** Contrôle d'une adresse de profil : vide (= retirée) ou adresse https du bon réseau. */
 export function normalizeSocialUrl(network: Network, raw: string): string | null {
   const n = NETWORKS.find((x) => x.key === network)!;
-  const v = raw
-    .trim()
-    .replace(/^http:\/\//i, "https://")
-    .replace(/\?.*$/, "");
+  const v = cleanProfileUrl(network, raw.trim().replace(/^http:\/\//i, "https://"));
   if (!v) return null;
   const url = /^https:\/\//i.test(v) ? v : `https://${v}`;
   if (!n.host.test(url)) {
@@ -54,15 +61,21 @@ async function write(
 ): Promise<Promotion> {
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
+    // Ligne unique relue sous verrou : deux coches simultanées ne s'effacent plus l'une l'autre.
+    await tx.insert(schema.platformSettings).values({ id: 1 }).onConflictDoNothing();
+    await tx
+      .select({ id: schema.platformSettings.id })
+      .from(schema.platformSettings)
+      .where(eq(schema.platformSettings.id, 1))
+      .for("no key update");
     const before = await readPromotionUnscoped(tx as unknown as DB);
     const after = next(before);
+    // Rien de nouveau (page restée ouverte, double appui) : ni écriture ni ligne de journal (C14-093).
+    if (isDeepStrictEqual(before, after)) return before;
     await tx
-      .insert(schema.platformSettings)
-      .values({ id: 1, promotion: after, updatedBy: adminUserId, updatedAt: new Date() })
-      .onConflictDoUpdate({
-        target: schema.platformSettings.id,
-        set: { promotion: after, updatedBy: adminUserId, updatedAt: new Date() },
-      });
+      .update(schema.platformSettings)
+      .set({ promotion: after, updatedBy: adminUserId, updatedAt: new Date() })
+      .where(eq(schema.platformSettings.id, 1));
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
@@ -99,7 +112,7 @@ export async function setActionDone(
   done: boolean,
   meta: Meta = { ip: null },
   dbx: DB = defaultDb,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = todayParis(),
 ) {
   if (!GOOGLE_ACTIONS.some((a) => a.id === actionId && !a.doneOn && !a.auto)) {
     throw new PlatformActionError("Action inconnue.");
@@ -110,7 +123,8 @@ export async function setActionDone(
       done ? "platform.promotion_done" : "platform.promotion_undone",
       (p) => {
         const d = { ...p.done };
-        if (done) d[actionId] = today;
+        // Déjà cochée : la date où elle a été faite reste.
+        if (done) d[actionId] ??= today;
         else delete d[actionId];
         return { ...p, done: d };
       },
@@ -126,18 +140,19 @@ let cached: { at: number; socials: { key: Network; label: string; url: string }[
 /** Comptes d'ALTAIR pour le site public (pied de page, données structurées), gardés une minute en mémoire. */
 export async function publicSocials(now: number = Date.now()) {
   if (cached && now - cached.at < TTL_MS) return cached.socials;
-  let socials: { key: Network; label: string; url: string }[] = [];
-  try {
-    const p = await readPromotion();
-    socials = NETWORKS.filter((n) => p.socials[n.key]).map((n) => ({
-      key: n.key,
-      label: n.label,
-      url: p.socials[n.key]!,
-    }));
-  } catch (e) {
-    // Le site public s'affiche même si la base ne répond pas : sans les liens des réseaux.
-    console.error("[promotion] lecture des réseaux impossible", e);
-  }
+  // Le site public s'affiche même si la base ne répond pas : avec les derniers liens connus, sinon sans eux.
+  const socials = await lireOuSecours(
+    "réseaux d'ALTAIR",
+    async () => {
+      const p = await readPromotion();
+      return NETWORKS.filter((n) => p.socials[n.key]).map((n) => ({
+        key: n.key,
+        label: n.label,
+        url: p.socials[n.key]!,
+      }));
+    },
+    cached?.socials ?? [],
+  );
   cached = { at: now, socials };
   return socials;
 }

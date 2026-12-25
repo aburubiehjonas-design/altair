@@ -5,6 +5,7 @@
  * Interne : l'appelant a vérifié les droits et l'établissement.
  */
 import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween } from "@/lib/db/service-day";
 import { sql } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -12,7 +13,10 @@ import { HaccpError } from "@/lib/haccp/errors";
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export type HaccpShareCount = { label: string; total: number; nonConform: number | null };
-/** Refroidissements terminés : combien mesurés sous la cible, durée médiane et maximale de sortie de zone de danger, hors délai. */
+/**
+ * Refroidissements terminés : combien mesurés sous la cible, durée médiane et maximale de sortie de zone de danger, hors
+ * délai (C01-021 : le jugement gardé au registre, à la seconde, et non la durée arrondie à la minute).
+ */
 export type HaccpCoolingSummary = {
   done: number;
   measured: number;
@@ -30,7 +34,10 @@ export async function haccpPeriodSummary(
 ) {
   if (!DAY_RE.test(period.from) || !DAY_RE.test(period.to)) throw new HaccpError("Période invalide.");
   // Noms de colonnes fixes (ci-dessous) ; dates passées en paramètres (vérifiées au format AAAA-MM-JJ juste au-dessus).
-  const between = (col: string) => parisDayBetween(sql.raw(col), period.from, period.to);
+  // Mêmes jours que les registres : la journée HACCP (4 h à 4 h), sauf l'historique importé.
+  const CALENDAR = ["occurred_at"];
+  const between = (col: string) =>
+    (CALENDAR.includes(col) ? parisDayBetween : serviceDayBetween)(sql.raw(col), period.from, period.to);
   const q = async (table: string, at: string, nc: string | null, extra: string | null) => {
     const r =
       await dbx.execute(sql`SELECT count(*)::int AS total, ${nc ? sql.raw(`count(*) FILTER (WHERE ${nc})::int`) : sql`NULL::int`} AS nc
@@ -58,7 +65,7 @@ export async function haccpPeriodSummary(
   const co =
     await dbx.execute(sql`SELECT count(*)::int AS done, count(danger_minutes)::int AS measured, max(danger_minutes)::int AS max,
       percentile_disc(0.5) WITHIN GROUP (ORDER BY danger_minutes)::int AS median,
-      count(*) FILTER (WHERE danger_minutes IS NULL OR danger_minutes > coalesce(max_minutes, 120))::int AS late
+      count(*) FILTER (WHERE conform = false)::int AS late
     FROM product_temperatures WHERE organization_id = ${organizationId} AND establishment_id = ${establishmentId} AND cancelled_at IS NULL
       AND kind = 'refroidissement' AND status = 'termine' AND ${between("start_at")}`);
   const cr = co.rows[0] as { done: number; measured: number; max: number | null; median: number | null; late: number };

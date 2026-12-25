@@ -10,25 +10,29 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
+import {
+  beginGoogleConnect,
+  disconnectGoogleAccount,
+  finishGoogleConnect,
+  type HttpFetcher,
+} from "@/lib/services/account/google-account";
 import { setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
 import { addReview } from "@/lib/services/marketing/reputation";
 import { saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
+import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
+import { REVIEW_GONE } from "@/lib/google/moderation";
+import { getAutopublish, saveAutopublish } from "@/lib/services/marketing/review-autopublish";
 import {
-  AUTOPUBLISH_CONFIRMATION,
   BULK_PER_MINUTE,
   brokenPublishedReplies,
   correctionProgress,
   correctPublishedReplies,
-  editScheduledReply,
-  getAutopublish,
   oldReviewsPreview,
   oldReviewsState,
-  publishDueReplies,
   replyToOldReviews,
-  REVIEW_GONE,
-  saveAutopublish,
-} from "@/lib/services/marketing/review-autopublish";
+} from "@/lib/services/marketing/avis-auto-anciens";
+import { cancelScheduledReply, editScheduledReply } from "@/lib/services/marketing/avis-auto-actions";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
@@ -222,7 +226,7 @@ describe("répondre à tous les anciens avis", () => {
       status: "blocked",
       lastError: expect.stringMatching(/1 ou 2 ★/),
     });
-    expect(pubs.some((p) => p.text === "Merci, à bientôt à Le Soleil.")).toBe(true);
+    expect(pubs.some((p) => p.text === "Merci, à bientôt au Soleil.")).toBe(true);
     // Deuxième appui : rien de nouveau.
     await expect(replyToOldReviews(A.ctx, est1, T0)).rejects.toThrow(/Aucun ancien avis/);
 
@@ -235,6 +239,25 @@ describe("répondre à tous les anciens avis", () => {
     expect(new Set(puts.map((p) => p.name)).size).toBe(89);
     expect(puts.find((p) => p.name === one)).toBeUndefined();
     expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ unanswered: 0, pending: 0, published: 89 });
+    // Envoi commencé entre la lecture et l'enregistrement : la personne est prévenue, rien n'est noté comme fait (C04-083).
+    const R = schema.reviewPublications;
+    for (const gesture of [
+      () => editScheduledReply(A.ctx, v1.id, "Un texte qui arrive trop tard.", later(3)),
+      () => cancelScheduledReply(A.ctx, v1.id, later(3)),
+    ]) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("UPDATE review_publications SET status = 'publishing' WHERE review_id = $1", [v1.id]);
+        const late = expect(gesture()).rejects.toThrow(/en train de partir ou déjà partie/);
+        await new Promise((r) => setTimeout(r, 300));
+        await client.query("COMMIT");
+        await late;
+      } finally {
+        client.release();
+      }
+      await db.update(R).set({ status: "blocked" }).where(eq(R.reviewId, v1.id));
+    }
     // La personne relit le 1 ★ et le publie.
     await editScheduledReply(A.ctx, v1.id, "Toutes nos excuses Paul, nous vous rappelons.", later(3));
     expect(await publishDueReplies(A.ctx.organizationId, later(3), db, fake)).toMatchObject({ published: 1 });
@@ -313,7 +336,7 @@ describe("répondre à tous les anciens avis", () => {
     });
   });
 
-  it("v0.611.4 : aperçu avant envoi ; les avis anglais, sensibles et 1-2 ★ attendent une personne", async () => {
+  it("v0.611.4 : aperçu avant envoi ; les avis sensibles et 1-2 ★ attendent une personne, un avis anglais reçoit sa réponse en anglais", async () => {
     const en = add(3, new Date("2026-07-01T10:00:00Z"), "John Smith");
     store.find((r) => r.reviewId === en)!.comment = "The food was fine but the service was very slow and we waited";
     const bill = add(3, new Date("2026-07-02T10:00:00Z"), "Marc Petit");
@@ -325,10 +348,11 @@ describe("répondre à tous les anciens avis", () => {
     const t = new Date("2026-12-12T10:00:00Z");
     await syncGoogleReviews(A.ctx, est1, t, db, fake);
     const p = await oldReviewsPreview(A.ctx, est1);
-    expect(p).toMatchObject({ total: 4, ready: 1, held: 3 });
+    expect(p).toMatchObject({ total: 4, ready: 2, held: 2 });
     const why = (ext: string) =>
       p.items.find((i) => i.author === store.find((r) => r.reviewId === ext)!.reviewer.displayName)!.hold;
-    expect(why(en)).toMatch(/anglais/);
+    expect(why(en)).toBeNull();
+    expect(p.items.find((i) => i.author === "John Smith")!.reply).toMatch(/^Hello John,/);
     expect(why(bill)).toMatch(/facturation/);
     expect(why(two)).toMatch(/1 ou 2 ★/);
     expect(why(fine)).toBeNull();
@@ -451,5 +475,27 @@ describe("répondre à tous les anciens avis", () => {
     expect(pub).toMatchObject({ status: "skipped", lastError: REVIEW_GONE, nextAttemptAt: null });
     expect(puts.some((x) => x.name === gid)).toBe(false);
     expect(await mine()).toBeUndefined();
+  });
+
+  it("compte Google déconnecté pendant une lecture : les avis retirés ne reviennent pas (C12-017)", async () => {
+    const lus = () =>
+      db.$count(
+        schema.reviews,
+        and(eq(schema.reviews.organizationId, A.ctx.organizationId), isNotNull(schema.reviews.externalId)),
+      );
+    expect(await lus()).toBeGreaterThan(0);
+    add(5, later(60 * 24 * 20));
+    let coupe = false;
+    const pendant: GoogleFetcher = async (url, init) => {
+      const r = await fake(url, init);
+      if (!coupe && url.includes("/reviews")) {
+        coupe = true;
+        await disconnectGoogleAccount(A.ctx, db, http);
+      }
+      return r;
+    };
+    await syncGoogleReviews(A.ctx, est1, later(60 * 24 * 20 + 5), db, pendant);
+    expect(coupe).toBe(true);
+    expect(await lus()).toBe(0);
   });
 });

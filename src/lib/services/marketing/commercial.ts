@@ -5,12 +5,12 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { LEAD_ACTIVITY_KIND_CODES } from "@/lib/db/value-lists";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { EVENT_KINDS } from "@/lib/quotes/rules";
-import { LEAD_SOURCES, OPEN_STAGES } from "@/lib/commercial/rules";
+import { LEAD_SOURCES, LEAD_STAGES, OPEN_STAGES, type LeadStage } from "@/lib/commercial/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -20,8 +20,8 @@ export class LeadError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const opt = (max: number) =>
   z
     .string()
@@ -67,7 +67,7 @@ export const leadSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .email("E-mail invalide")
+    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
     .max(200)
     .optional()
     .nullable()
@@ -145,6 +145,7 @@ export async function dueFollowUps(ctx: AccessContext, establishmentIds: string[
       id: schema.leads.id,
       title: schema.leads.title,
       contactName: schema.leads.contactName,
+      establishmentId: schema.leads.establishmentId,
       nextActionOn: schema.leads.nextActionOn,
       nextAction: schema.leads.nextAction,
     })
@@ -158,4 +159,84 @@ export async function dueFollowUps(ctx: AccessContext, establishmentIds: string[
       ),
     )
     .orderBy(asc(schema.leads.nextActionOn));
+}
+
+/** Durée d'affichage d'une demande classée (acceptée ou sans suite) dans Groupes ; au-delà elle reste en base. */
+export const CLOSED_LEAD_DAYS = 30;
+
+/** Demandes de groupe d'un établissement : toutes celles en cours, puis celles classées depuis moins de 30 jours. */
+export async function listLeads(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "quotes.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const l = schema.leads;
+  const rows = await dbx
+    .select({
+      id: l.id,
+      title: l.title,
+      eventKind: l.eventKind,
+      eventDate: l.eventDate,
+      guests: l.guests,
+      contactName: l.contactName,
+      company: l.company,
+      email: l.email,
+      phone: l.phone,
+      notes: l.notes,
+      source: l.source,
+      stage: l.stage,
+      createdAt: l.createdAt,
+    })
+    .from(l)
+    .where(
+      and(
+        eq(l.organizationId, ctx.organizationId),
+        eq(l.establishmentId, establishmentId),
+        or(inArray(l.stage, OPEN_STAGES), gte(l.closedAt, new Date(now.getTime() - CLOSED_LEAD_DAYS * 86_400_000))),
+      ),
+    )
+    .orderBy(desc(l.createdAt), asc(l.id));
+  const rank = (s: string) => (s === "nouveau" ? 0 : OPEN_STAGES.includes(s as LeadStage) ? 1 : 2);
+  return rows.map((r) => ({ ...r, stage: r.stage as LeadStage })).sort((a, b) => rank(a.stage) - rank(b.stage));
+}
+export type LeadItem = Awaited<ReturnType<typeof listLeads>>[number];
+
+/** Change l'étape d'une demande. Rien n'est envoyé au client : l'équipe l'appelle ou lui écrit. */
+export async function setLeadStage(ctx: AccessContext, id: string, stage: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "quotes.manage");
+  const next = LEAD_STAGES.find((s) => s.code === stage);
+  if (!next) throw new LeadError("Étape inconnue.");
+  if (!z.string().uuid().safeParse(id).success) throw new LeadError("Demande introuvable.", { code: "introuvable" });
+  return dbx.transaction(async (tx) => {
+    const l = schema.leads;
+    const [cur] = await tx
+      .select({ id: l.id, stage: l.stage, establishmentId: l.establishmentId })
+      .from(l)
+      .where(and(eq(l.id, id), eq(l.organizationId, ctx.organizationId)))
+      .for("update");
+    if (!cur) throw new LeadError("Demande introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, cur.establishmentId, tx as unknown as DB);
+    if (cur.stage === next.code) return next;
+    const closed = !OPEN_STAGES.includes(next.code);
+    await tx
+      .update(l)
+      .set({
+        stage: next.code,
+        closedAt: closed ? new Date() : null,
+        // La relance « répondre à la demande » est faite dès que l'équipe a pris la demande en main.
+        nextActionOn: null,
+        nextAction: null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(l.id, id), eq(l.organizationId, ctx.organizationId)));
+    await log(tx, ctx.organizationId, id, "etape", `Étape : ${next.label}.`, ctx.userId);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "lead.stage",
+      entityType: "lead",
+      entityId: id,
+      before: { stage: cur.stage },
+      after: { stage: next.code },
+    });
+    return next;
+  });
 }

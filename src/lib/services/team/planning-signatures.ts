@@ -8,20 +8,27 @@
  * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
+import { groupBy } from "@/lib/cache/memo";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, not, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { absenceLabel, addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { frDate } from "@/lib/team/documents";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
+import { chacun } from "@/lib/ops/chacun";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class PlanningSignatureError extends DomainError {}
 export type SignPeriod = "semaine" | "mois";
@@ -29,7 +36,8 @@ type Meta = { ip?: string | null; userAgent?: string | null };
 
 /** Bornes d'une période : la semaine du lundi de `anyDate`, ou le mois de `anyDate`. */
 export function periodBounds(period: SignPeriod, anyDate: string): { start: string; end: string } {
-  if (!isCalendarDay(anyDate)) throw new PlanningSignatureError("Date invalide.");
+  if (!isCalendarDay(anyDate))
+    throw new PlanningSignatureError("Date incomplète : choisissez le jour, le mois et l'année.");
   if (period === "semaine") {
     const start = mondayOf(anyDate);
     return { start, end: addDays(start, 6) };
@@ -88,7 +96,11 @@ async function periodContent(dbx: DB, organizationId: string, employeeId: string
   return { shifts, absences, hash: weekContentHash(shifts, absences) };
 }
 
-type PeriodContent = Awaited<ReturnType<typeof periodContent>>;
+interface PeriodContent {
+  shifts: (ShiftLike & { id: string })[];
+  absences: AbsenceLike[];
+  hash: string;
+}
 type ContentOf = (employeeId: string, start: string, end: string) => Promise<PeriodContent>;
 
 /**
@@ -106,7 +118,14 @@ async function contentLoader(
   const [shifts, absences] = ids.length
     ? await Promise.all([
         dbx
-          .select()
+          .select({
+            id: schema.shifts.id,
+            employeeId: schema.shifts.employeeId,
+            date: schema.shifts.date,
+            startTime: schema.shifts.startTime,
+            endTime: schema.shifts.endTime,
+            breakMinutes: schema.shifts.breakMinutes,
+          })
           .from(schema.shifts)
           .where(
             and(
@@ -118,7 +137,12 @@ async function contentLoader(
           )
           .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
         dbx
-          .select()
+          .select({
+            employeeId: schema.planningAbsences.employeeId,
+            date: schema.planningAbsences.date,
+            kind: schema.planningAbsences.kind,
+            part: schema.planningAbsences.part,
+          })
           .from(schema.planningAbsences)
           .where(
             and(
@@ -131,12 +155,15 @@ async function contentLoader(
           .orderBy(asc(schema.planningAbsences.date)),
       ])
     : [[], []];
+  // Rangés une fois par salarié (avant : tout l'établissement refiltré pour chaque salarié et chaque semaine).
+  const shiftsBy = groupBy(shifts, (x) => String(x.employeeId)),
+    absencesBy = groupBy(absences, (x) => x.employeeId);
   return async (employeeId, start, end) => {
     // Hors de la plage chargée : lecture directe (jamais une empreinte fausse).
     if (!ids.includes(employeeId) || start < from || end > to)
       return periodContent(dbx, organizationId, employeeId, start, end);
-    const sh = shifts.filter((x) => x.employeeId === employeeId && x.date >= start && x.date <= end);
-    const ab = absences.filter((x) => x.employeeId === employeeId && x.date >= start && x.date <= end);
+    const sh = (shiftsBy.get(employeeId) ?? []).filter((x) => x.date >= start && x.date <= end);
+    const ab = (absencesBy.get(employeeId) ?? []).filter((x) => x.date >= start && x.date <= end);
     return { shifts: sh, absences: ab, hash: weekContentHash(sh, ab) };
   };
 }
@@ -197,12 +224,14 @@ export async function myAutoInitials(ctx: AccessContext, dbx: DB = defaultDb) {
  * Mon planning › Ma signature (v0.286) : le salarié trace ou refait sa signature et règle son paraphe. La même signature sert
  * au planning et à tous ses documents (contrats, avenants…) ; le paraphe figure en bas de chaque page des contrats.
  */
-export async function saveMySignature(
+export const saveMySignature = recommenceSiDoublon(saveMySignatureUneFois);
+async function saveMySignatureUneFois(
   ctx: AccessContext,
   input: { drawing?: string | null; initials?: string | null },
   meta: Meta = {},
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new PlanningSignatureError(m));
   const e = await me(ctx, dbx);
   let png: Uint8Array | null, initials: string | null;
   try {
@@ -262,9 +291,19 @@ export interface PendingSignature {
   upToDate: boolean;
   days: { date: string; text: string }[];
   total: string;
+  /** Empreinte des horaires montrés : renvoyée à la signature, pour ne jamais signer autre chose que ce qui a été lu. */
+  hash: string;
 }
 
-/** Périodes envoyées à signer au salarié connecté (les plus récentes d'abord), ses horaires et l'état de sa signature. */
+/** Un an de semaines et de mois : une période jamais signée ne sort plus de la liste au bout de trois mois (tour 62). */
+const MY_REQUESTS = 70;
+/** Périodes déjà signées gardées à l'écran, les plus récentes. */
+const MY_SIGNED = 12;
+
+/**
+ * Périodes envoyées à signer au salarié connecté (les plus récentes d'abord), ses horaires et l'état de sa signature. Une
+ * semaine dont les mois sont signés tels quels est signée, comme pour le responsable (`stateFor`).
+ */
 export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultDb): Promise<PendingSignature[]> {
   const e = await me(ctx, dbx);
   const R = schema.planningSignatureRequests,
@@ -274,24 +313,69 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
     .from(R)
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, e.id)))
     .orderBy(desc(R.periodStart))
-    .limit(12);
+    .limit(MY_REQUESTS);
   const sigs = reqs.length
     ? await dbx
         .select({ period: P.period, start: P.weekStart, hash: P.contentHash, signedAt: P.signedAt })
         .from(P)
         .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id)))
     : [];
+  const idle = new Set(
+    reqs.length
+      ? (
+          await dbx
+            .select({ id: schema.shifts.id })
+            .from(schema.shifts)
+            .where(
+              and(
+                eq(schema.shifts.organizationId, ctx.organizationId),
+                eq(schema.shifts.employeeId, e.id),
+                gte(schema.shifts.date, reqs[reqs.length - 1]!.periodStart),
+                not(expectedShift()),
+              ),
+            )
+        ).map((x) => x.id)
+      : [],
+  );
   const out: PendingSignature[] = [];
+  if (!reqs.length) return out;
+  // Toutes les périodes en 2 requêtes : cette liste est lue à chaque ouverture de Mon planning.
+  const { from, to } = coveringRange(
+    reqs.reduce((d, r) => (r.periodStart < d ? r.periodStart : d), reqs[0]!.periodStart),
+    reqs.reduce((d, r) => (r.periodEnd > d ? r.periodEnd : d), reqs[0]!.periodEnd),
+  );
+  const content = await contentLoader(dbx, ctx.organizationId, [e.id], from, to);
+  /** Date à laquelle les mois d'une semaine ont été signés, si leurs horaires n'ont pas changé depuis. */
+  const signedByMonths = async (start: string, end: string): Promise<Date | null> => {
+    let at: Date | null = null;
+    for (const m of new Set([start.slice(0, 7), end.slice(0, 7)])) {
+      const b = periodBounds("mois", `${m}-01`);
+      const s = sigs.find((x) => x.period === "mois" && x.start === b.start);
+      if (!s || (await content(e.id, b.start, b.end)).hash !== s.hash) return null;
+      if (!at || s.signedAt > at) at = s.signedAt;
+    }
+    return at;
+  };
+  let signed = 0;
   for (const r of reqs) {
-    const c = await periodContent(dbx, ctx.organizationId, e.id, r.periodStart, r.periodEnd);
+    const c = await content(e.id, r.periodStart, r.periodEnd);
+    // L'empreinte garde tout le planning ; on ne montre pas à signer un service prévu un jour d'absence (C02-050).
+    const planned = c.shifts.filter((s) => !idle.has(s.id));
     const sig = sigs.find((s) => s.period === r.period && s.start === r.periodStart);
+    const own = !!sig && sig.hash === c.hash;
+    const byMonths = !own && r.period === "semaine" ? await signedByMonths(r.periodStart, r.periodEnd) : null;
+    if ((own || byMonths) && ++signed > MY_SIGNED) continue;
     const byDay = new Map<string, string[]>();
-    for (const s of c.shifts)
+    for (const s of planned)
       byDay.set(s.date, [
         ...(byDay.get(s.date) ?? []),
         `${s.startTime.slice(0, 5)} – ${s.endTime.slice(0, 5)}${s.breakMinutes ? ` (pause ${s.breakMinutes} min)` : ""}`,
       ]);
-    for (const a of c.absences) byDay.set(a.date, [...(byDay.get(a.date) ?? []), absenceLabel(a.kind)]);
+    for (const a of c.absences)
+      byDay.set(a.date, [
+        ...(byDay.get(a.date) ?? []),
+        `${absenceLabel(a.kind)}${a.part === "matin" ? " (matin)" : a.part === "apres_midi" ? " (après-midi)" : ""}`,
+      ]);
     const days: { date: string; text: string }[] = [];
     for (let d = r.periodStart; d <= r.periodEnd; d = addDays(d, 1))
       days.push({ date: d, text: byDay.get(d)?.join(", ") ?? "Repos" });
@@ -301,10 +385,11 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
       end: r.periodEnd,
       label: periodLabel(r.period as SignPeriod, r.periodStart, r.periodEnd),
       sentAt: r.sentAt,
-      signedAt: sig?.signedAt ?? null,
-      upToDate: !!sig && sig.hash === c.hash,
+      signedAt: byMonths ?? sig?.signedAt ?? null,
+      upToDate: own || !!byMonths,
+      hash: c.hash,
       days,
-      total: fmtHours(c.shifts.reduce((t, s) => t + workedMinutes(s), 0)),
+      total: fmtHours(planned.reduce((t, s) => t + workedMinutes(s), 0)),
     });
   }
   return out;
@@ -321,7 +406,10 @@ export async function signMyPeriod(
   drawing: string | null,
   meta: Meta = {},
   dbx: DB = defaultDb,
+  /** Empreinte des horaires lus par le salarié : si le planning a changé depuis, rien n'est signé. */
+  seenHash?: string | null,
 ) {
+  assertNotAssistance((m) => new PlanningSignatureError(m));
   const period = asPeriod(periodIn);
   const e = await me(ctx, dbx);
   const b = periodBounds(period, start);
@@ -360,6 +448,10 @@ export async function signMyPeriod(
     png = drawn;
   }
   const { hash } = await periodContent(dbx, ctx.organizationId, e.id, b.start, b.end);
+  if (seenHash && seenHash !== hash)
+    throw new PlanningSignatureError(
+      "Vos horaires viennent d'être modifiés : rien n'est signé. Relisez-les ci-dessus, puis signez.",
+    );
   const ip = meta.ip?.slice(0, 64) ?? null,
     userAgent = meta.userAgent?.slice(0, 300) ?? null;
   const T = schema.planningSignatures;
@@ -425,7 +517,7 @@ export interface SignatureState {
 
 /** Salariés de l'établissement avec au moins un shift ou une absence sur la période. */
 async function periodEmployees(ctx: AccessContext, establishmentId: string, start: string, end: string, dbx: DB) {
-  const [sh, ab] = await Promise.all([
+  const [sh, ab, transfers] = await Promise.all([
     dbx
       .selectDistinct({ id: schema.shifts.employeeId })
       .from(schema.shifts)
@@ -439,19 +531,25 @@ async function periodEmployees(ctx: AccessContext, establishmentId: string, star
         ),
       ),
     dbx
-      .selectDistinct({ id: schema.planningAbsences.employeeId })
+      .selectDistinct({
+        id: schema.planningAbsences.employeeId,
+        date: schema.planningAbsences.date,
+        establishmentId: schema.employees.establishmentId,
+      })
       .from(schema.planningAbsences)
       .innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
       .where(
         and(
           eq(schema.planningAbsences.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, establishmentId),
           gte(schema.planningAbsences.date, start),
           lte(schema.planningAbsences.date, end),
         ),
       ),
+    employeeTransfers(ctx.organizationId, dbx),
   ]);
-  const ids = [...new Set([...sh.map((x) => x.id!), ...ab.map((x) => x.id)])];
+  // Une absence appartient au restaurant de rattachement ce jour-là, pas à l'actuel (C02-110).
+  const away = ab.filter((x) => homeOn(transfers, x, x.date) === establishmentId);
+  const ids = [...new Set([...sh.map((x) => x.id!), ...away.map((x) => x.id)])];
   if (!ids.length) return [];
   return dbx
     .select({
@@ -563,7 +661,9 @@ async function stateFor(
     }
   }
   const sentAt = reqs.reduce<Date | null>((a, r) => (!a || r.sentAt > a ? r.sentAt : a), null);
-  if (sigs.length) return { status: "a_resigner", signedAt: sigs[0]!.signedAt, sentAt, via: null };
+  // « À re-signer » seulement si une signature ne correspond plus au planning. Une semaine à cheval sur deux mois dont un seul
+  // est signé, sans changement, attend simplement l'autre signature (C02-065).
+  for (const s of sigs) if (!(await fresh(s))) return { status: "a_resigner", signedAt: s.signedAt, sentAt, via: null };
   return { status: sentAt ? "envoye" : "non_envoye", signedAt: null, sentAt, via: null };
 }
 
@@ -748,7 +848,7 @@ export async function signatureCandidates(
     dbx,
   );
   for (const e of people) {
-    const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "pas d'e-mail (accès Mon planning à ouvrir)" : null;
+    const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "accès à Mon espace pas encore ouvert" : null;
     candidates.push({
       id: e.id,
       name: `${e.firstName} ${e.lastName}`.trim(),
@@ -841,7 +941,10 @@ export async function sendForSignature(
   return { sent: emps.length, label };
 }
 
-/** Journal de preuve des signatures de planning d'un salarié : période, date, compte, IP, appareil, empreinte. */
+/**
+ * Journal de preuve des signatures de planning d'un salarié : période, date, compte, IP, appareil, empreinte. L'adresse de
+ * connexion et l'appareil personnel ne servent qu'à prouver : ils sont réservés à ceux qui tiennent les dossiers (C02-133).
+ */
 export async function signatureLog(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   // Adresse e-mail, IP et appareil : seulement pour les salariés d'un établissement accessible.
@@ -867,7 +970,12 @@ export async function signatureLog(ctx: AccessContext, employeeId: string, dbx: 
     .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, employeeId)))
     .orderBy(desc(P.signedAt))
     .limit(60);
-  return rows.map((r) => ({ ...r, label: periodLabel(r.period as SignPeriod, r.start, r.end ?? addDays(r.start, 6)) }));
+  const proof = seesCivilStatus(ctx);
+  return rows.map((r) => ({
+    ...r,
+    ...(proof ? {} : { ip: null, userAgent: null, account: null }),
+    label: periodLabel(r.period as SignPeriod, r.start, r.end ?? addDays(r.start, 6)),
+  }));
 }
 
 /* ──────────────── Envoi automatique (v0.322, demande du porteur du 11/12) ──────────────── */
@@ -912,8 +1020,12 @@ export async function setSignatureAuto(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const mode: SignatureAuto = modeIn === "" || modeIn === "aucun" ? null : asPeriod(modeIn);
-  if (!isCalendarDay(today)) throw new PlanningSignatureError("Date invalide.");
+  if (!isCalendarDay(today))
+    throw new PlanningSignatureError("Date incomplète : choisissez le jour, le mois et l'année.");
   const before = await signatureAutoSetting(ctx, establishmentId, dbx);
+  // « Enregistrer » sans rien changer un lundi avant 9 h marquait la semaine passée comme déjà envoyée : elle ne partait
+  // jamais (C07-094).
+  if (mode === before) return mode;
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.establishments)
@@ -967,10 +1079,11 @@ export async function runPlanningSignatureAuto(
     .where(and(eq(schema.organizations.isDemo, false), isNotNull(E.planningSignatureAuto)));
   let sent = 0,
     done = 0;
-  for (const e of ests) {
+  const suite = chacun("plannings à signer");
+  const one = async (e: (typeof ests)[number]) => {
     const mode = e.mode === "mois" ? "mois" : "semaine";
     const start = duePeriodStart(mode, today);
-    if (e.last && e.last >= start) continue;
+    if (e.last && e.last >= start) return;
     let ctx: AccessContext | null = null;
     for (const u of await membersWith(dbx, e.organizationId, "team.manage", e.id)) {
       const c = await loadAccessContext(u, e.organizationId, dbx);
@@ -979,7 +1092,7 @@ export async function runPlanningSignatureAuto(
         break;
       }
     }
-    if (!ctx) continue;
+    if (!ctx) return;
     try {
       const { candidates } = await signatureCandidates(ctx, e.id, mode, start, dbx);
       const ids = candidates
@@ -991,6 +1104,9 @@ export async function runPlanningSignatureAuto(
     }
     await dbx.update(E).set({ planningSignatureAutoLast: start }).where(eq(E.id, e.id));
     done += 1;
-  }
+  };
+  // Une erreur dans un restaurant n'arrête plus l'envoi des suivants (C02-066).
+  for (const e of ests) await suite.essayer(`établissement ${e.id}`, () => one(e));
+  suite.conclure();
   return { sent, establishments: done };
 }

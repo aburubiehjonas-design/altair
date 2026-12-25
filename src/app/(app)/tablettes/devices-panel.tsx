@@ -40,7 +40,7 @@ export async function DevicesPanel({
     "h-10 rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs disabled:opacity-50";
   return (
     <>
-      <div className="max-w-xl">
+      <div className="lg:max-w-2xl">
         <Card>
           <CardTitle>Ajouter un appareil</CardTitle>
           <PairingForm action={addDeviceAction} hidden={{ establishmentId, mode }} submit="Créer le code d'appairage">
@@ -69,10 +69,12 @@ export async function DevicesPanel({
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent">
                   <Tablet className="h-5 w-5" aria-hidden />
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-48">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
-                    {t.name}
-                    {t.paired ? (
+                    <span className="min-w-0 break-words">{t.name}</span>
+                    {t.stopped ? (
+                      <Badge tone="danger">Arrêté</Badge>
+                    ) : t.paired ? (
                       online(t.lastSeenAt, now) ? (
                         <Badge tone="success">En ligne</Badge>
                       ) : (
@@ -85,8 +87,13 @@ export async function DevicesPanel({
                     )}
                   </p>
                   {t.paired && <p className="text-xs text-muted">Vu le {when(t.lastSeenAt)}</p>}
+                  {t.stopped && (
+                    <p className="text-xs text-danger" data-device-stopped>
+                      {t.createdByName} l&apos;avait ajouté et n&apos;a plus ce droit : touchez « Nouveau code ».
+                    </p>
+                  )}
                 </div>
-                <div className="flex flex-wrap items-start gap-2">
+                <div className="flex flex-wrap items-start gap-2 max-sm:w-full max-sm:pl-13">
                   <PairingForm
                     action={renewDeviceAction}
                     hidden={{ id: t.id, mode }}
@@ -98,7 +105,7 @@ export async function DevicesPanel({
                     action={revokeDeviceAction}
                     hidden={{ id: t.id, mode }}
                     submit="Retirer"
-                    confirm={`Retirer « ${t.name} » ?`}
+                    confirm={`Retirer « ${t.name} » ? L'appareil est déconnecté aussitôt. Ce qui y a été saisi est gardé. Pour le relier de nouveau, il faudra l'ajouter comme un nouvel appareil.`}
                     className="space-y-0"
                     buttonClass={`${btn} text-muted hover:border-danger hover:text-danger`}
                   />

@@ -3,17 +3,20 @@
  * résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles.
  * Un passage n'est jamais effacé : il s'annule avec un motif ; seul le résultat se complète quand le rapport arrive.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { estAdresseMail } from "@/lib/format/adresse-mail";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { HaccpError } from "@/lib/haccp/errors";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { REGISTRE_LABO_JOURS, nextContractVisit, passageTropAncien } from "@/lib/haccp/contrat-passages";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 const C = schema.labContracts,
   V = schema.labVisits,
@@ -32,7 +35,7 @@ const optDay = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -61,7 +64,10 @@ export const labContractSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+      .refine(
+        (v) => v === null || estAdresseMail(v, 160),
+        "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+      ),
     startsOn: optDay,
     endsOn: optDay,
     visitsPerYear: z
@@ -79,6 +85,17 @@ export const labContractSchema = z
     message: "La fin du contrat précède son début",
     path: ["endsOn"],
   });
+
+/** Contrat en cours d'un restaurant : un deuxième contrat le range, la personne doit le savoir avant (C12-058). */
+export async function activeLabContractId(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx
+    .select({ id: C.id })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)));
+  return row?.id ?? "";
+}
 
 /** Crée ou modifie le contrat (un seul actif par établissement : le précédent est archivé). */
 export async function saveLabContract(
@@ -100,6 +117,8 @@ export async function saveLabContract(
           and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)),
         );
       if (!before) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
+      // Écran resté ouvert pendant un changement de prestataire : la modification partait dans l'ancien contrat, sans le dire.
+      if (before.archivedAt) throw new HaccpError("Ce contrat a été remplacé depuis. Rechargez la page.");
       const [after] = await tx
         .update(C)
         .set({ ...data, updatedAt: new Date() })
@@ -116,6 +135,8 @@ export async function saveLabContract(
       });
       return after!;
     }
+    // C01-200 : deux nouveaux contrats au même instant restaient tous les deux actifs, avec des rappels en double.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`lab_contract:${data.establishmentId}`}))`);
     await tx
       .update(C)
       .set({ archivedAt: new Date() })
@@ -157,6 +178,44 @@ export const labVisitSchema = z.object({
   resultNote: optText(2000),
 });
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Analyse non conforme : un écart au registre, responsables et direction prévenus. Vaut aussi quand le résultat est connu
+ * dès la saisie du passage (C01-075). Un écart encore ouvert suffit ; s'il a été clos entre-temps, un nouveau s'ouvre (C01-076).
+ */
+async function openForResultTx(tx: Tx, ctx: AccessContext, v: typeof V.$inferSelect) {
+  const CA = schema.haccpCorrectiveActions;
+  const known = await tx
+    .select({ closedAt: CA.closedAt })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.source, "laboratoire"), eq(CA.sourceId, v.id)));
+  if (!known.some((x) => !x.closedAt))
+    await openCorrectiveActionTx(tx, {
+      organizationId: ctx.organizationId,
+      establishmentId: v.establishmentId,
+      source: "laboratoire",
+      sourceId: v.id,
+      dedupKey: known.length ? `labo:${v.id}#${known.length + 1}` : `labo:${v.id}`,
+      title: `Analyse du laboratoire non conforme (prélèvement du ${v.visitOn.split("-").reverse().join("/")})`,
+      detail: `${v.resultNote ?? "Voir le rapport du laboratoire."} Prélevé : ${v.samples ?? "—"}. Retirer les produits concernés, refaire le nettoyage visé et demander une nouvelle analyse.`,
+      createdBy: ctx.userId,
+    });
+  const who = [
+    ...new Set([
+      ...(await membersWith(tx, ctx.organizationId, "haccp.manage", v.establishmentId, ctx.userId)),
+      ...(await membersWith(tx, ctx.organizationId, "members.manage", v.establishmentId, ctx.userId)),
+    ]),
+  ];
+  await dispatchNotification(tx, ctx.organizationId, who, {
+    category: "hygiene",
+    kind: "ecart_ouvert",
+    title: "Analyse du laboratoire non conforme",
+    body: (v.resultNote ?? v.samples ?? "Voir le rapport du laboratoire.").slice(0, 300),
+    href: `/haccp/actions-correctives?e=${v.establishmentId}`,
+  });
+}
+
 export async function recordLabVisit(
   ctx: AccessContext,
   input: z.input<typeof labVisitSchema>,
@@ -167,6 +226,8 @@ export async function recordLabVisit(
   const data = labVisitSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if (data.visitOn > parisDay(now)) throw new HaccpError("Le passage ne peut pas être dans le futur.");
+  const ancien = passageTropAncien(data.visitOn, addDays(parisDay(now), -REGISTRE_LABO_JOURS));
+  if (ancien) throw new HaccpError(ancien);
   const [contract] = await dbx
     .select({ id: C.id })
     .from(C)
@@ -192,6 +253,7 @@ export async function recordLabVisit(
       entityId: row!.id,
       after: row!,
     });
+    if (row!.result === "non_conforme") await openForResultTx(tx, ctx, row!);
     return row!;
   });
 }
@@ -223,7 +285,8 @@ export async function setLabResult(
   const v = await loadVisit(ctx, visitId, dbx);
   const result = resultEnum.parse(input.result);
   const resultNote = optText(2000).parse(input.resultNote);
-  const changing = v.result !== "en_attente" && result !== v.result;
+  // Le commentaire fait partie du résultat rendu : il se vidait sans droit ni motif (C01-151).
+  const changing = v.result !== "en_attente" && (result !== v.result || resultNote !== v.resultNote);
   const reason = (input.correctionReason ?? "").trim();
   if (changing) {
     if (!hasPermission(ctx, "haccp.manage"))
@@ -234,6 +297,14 @@ export async function setLabResult(
       );
   }
   await dbx.transaction(async (tx) => {
+    // C01-198 : deux personnes rendent le résultat en même temps ; la seconde effaçait le premier sans motif.
+    const [cur] = await tx
+      .select({ result: V.result, resultNote: V.resultNote, cancelledAt: V.cancelledAt })
+      .from(V)
+      .where(eq(V.id, v.id))
+      .for("update");
+    if (!cur || cur.cancelledAt || cur.result !== v.result || cur.resultNote !== v.resultNote)
+      throw new HaccpError("Un collègue vient de modifier ce passage : rechargez la page pour voir son résultat.");
     await tx
       .update(V)
       .set({ result, resultNote, ...(changing ? { resultCorrectionReason: reason.slice(0, 500) } : {}) })
@@ -248,36 +319,14 @@ export async function setLabResult(
       after: { result, resultNote, ...(changing ? { correctionReason: reason } : {}) },
     });
     if (result === "non_conforme" && v.result !== "non_conforme") {
-      await openCorrectiveActionTx(tx, {
-        organizationId: ctx.organizationId,
-        establishmentId: v.establishmentId,
-        source: "laboratoire",
-        sourceId: v.id,
-        dedupKey: `labo:${v.id}`,
-        title: `Analyse du laboratoire non conforme (prélèvement du ${v.visitOn.split("-").reverse().join("/")})`,
-        detail: `${resultNote ?? "Voir le rapport du laboratoire."} Prélevé : ${v.samples ?? "—"}. Retirer les produits concernés, refaire le nettoyage visé et demander une nouvelle analyse.`,
-        createdBy: ctx.userId,
-      });
-      const who = [
-        ...new Set([
-          ...(await membersWith(tx, ctx.organizationId, "haccp.manage", v.establishmentId, ctx.userId)),
-          ...(await membersWith(tx, ctx.organizationId, "members.manage", v.establishmentId, ctx.userId)),
-        ]),
-      ];
-      await dispatchNotification(tx, ctx.organizationId, who, {
-        category: "hygiene",
-        kind: "ecart_ouvert",
-        title: "Analyse du laboratoire non conforme",
-        body: (resultNote ?? v.samples ?? "Voir le rapport du laboratoire.").slice(0, 300),
-        href: `/haccp/actions-correctives?e=${v.establishmentId}`,
-      });
+      await openForResultTx(tx, ctx, { ...v, resultNote });
     }
   });
 }
 
 export async function cancelLabVisit(ctx: AccessContext, visitId: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   const v = await loadVisit(ctx, visitId, dbx);
   await dbx.transaction(async (tx) => {
@@ -295,6 +344,7 @@ export async function cancelLabVisit(ctx: AccessContext, visitId: string, reason
       entityId: v.id,
       after: { cancelReason: why },
     });
+    await closeForCancelledSourceTx(tx, ctx, { source: "laboratoire", sourceIds: [v.id], why });
   });
 }
 
@@ -320,6 +370,19 @@ async function docTarget(ctx: AccessContext, kind: LabDocKind, id: string, dbx: 
   return { establishmentId: v.establishmentId, contractId: null, visitId: id };
 }
 
+/** Fichiers relus avant toute écriture : un refus après l'enregistrement ferait saisir le passage deux fois (C01-077). */
+export function checkLabFiles(files: LabDocFile[]) {
+  const list = files.filter((f) => f.bytes.length > 0);
+  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
+  if (list.length > MAX_LAB_DOCS) throw new HaccpError(`${MAX_LAB_DOCS} fichiers au maximum.`);
+  return list.map((f) => {
+    if (f.bytes.length > MAX_LAB_FILE_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
+    const mime = sniffMime(f.bytes);
+    if (!mime || !DOC_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
+    return { ...f, mime };
+  });
+}
+
 /** Joindre des fichiers (photo ou PDF, 5 Mo chacun ; type lu dans le fichier). */
 export async function addLabDocuments(
   ctx: AccessContext,
@@ -329,14 +392,7 @@ export async function addLabDocuments(
   dbx: DB = defaultDb,
 ) {
   const t = await docTarget(ctx, kind, targetId, dbx);
-  const list = files.filter((f) => f.bytes.length > 0);
-  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
-  const checked = list.map((f) => {
-    if (f.bytes.length > MAX_LAB_FILE_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
-    const mime = sniffMime(f.bytes);
-    if (!mime || !DOC_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
-    return { ...f, mime };
-  });
+  const checked = checkLabFiles(files);
   return dbx.transaction(async (tx) => {
     const owner = kind === "contrat" ? eq(D.contractId, targetId) : eq(D.visitId, targetId);
     const [{ n }] = (await tx
@@ -412,17 +468,7 @@ export async function readLabDocument(ctx: AccessContext, docId: string, dbx: DB
   return { bytes: d.data, mime: d.mime, name: d.name };
 }
 
-/** Prochain passage prévu : dernier passage (ou début du contrat) + 365 / passages par an. */
-export function nextLabVisitDue(
-  lastVisitOn: string | null,
-  startsOn: string | null,
-  visitsPerYear: number | null,
-): string | null {
-  if (!visitsPerYear) return null;
-  const base = lastVisitOn ?? startsOn;
-  if (!base) return null;
-  return addDays(base, Math.round(365 / visitsPerYear));
-}
+export { nextContractVisit as nextLabVisitDue } from "@/lib/haccp/contrat-passages";
 
 export async function labOverview(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
@@ -442,13 +488,27 @@ export async function labOverview(ctx: AccessContext, establishmentId: string, n
       and(
         eq(V.organizationId, ctx.organizationId),
         eq(V.establishmentId, establishmentId),
-        gte(V.visitOn, addDays(today, -1095)),
+        gte(V.visitOn, addDays(today, -REGISTRE_LABO_JOURS)),
       ),
     )
     .orderBy(desc(V.visitOn), desc(V.createdAt));
-  const ids = visits.map((x) => x.v.id);
+  const former = await dbx
+    .select({
+      id: C.id,
+      providerName: C.providerName,
+      startsOn: C.startsOn,
+      endsOn: C.endsOn,
+      archivedAt: C.archivedAt,
+    })
+    .from(C)
+    .where(
+      and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNotNull(C.archivedAt)),
+    )
+    .orderBy(desc(C.archivedAt));
+  const ids = visits.map((x) => x.v.id),
+    contractIds = [...(c ? [c.id] : []), ...former.map((x) => x.id)];
   const docs =
-    c || ids.length
+    contractIds.length || ids.length
       ? await dbx
           .select({ id: D.id, contractId: D.contractId, visitId: D.visitId, mime: D.mime, name: D.fileName })
           .from(D)
@@ -456,7 +516,10 @@ export async function labOverview(ctx: AccessContext, establishmentId: string, n
             and(
               eq(D.organizationId, ctx.organizationId),
               isNull(D.removedAt),
-              or(c ? eq(D.contractId, c.id) : sql`false`, ids.length ? inArray(D.visitId, ids) : sql`false`),
+              or(
+                contractIds.length ? inArray(D.contractId, contractIds) : sql`false`,
+                ids.length ? inArray(D.visitId, ids) : sql`false`,
+              ),
             ),
           )
           .orderBy(asc(D.createdAt), asc(D.id))
@@ -467,13 +530,16 @@ export async function labOverview(ctx: AccessContext, establishmentId: string, n
     by.set(k, [...(by.get(k) ?? []), { id: d.id, mime: d.mime, name: d.name }]);
   }
   const live = visits.filter((x) => !x.v.cancelledAt);
-  const due = c ? nextLabVisitDue(live[0]?.v.visitOn ?? null, c.startsOn, c.visitsPerYear) : null;
+  const due = c ? nextContractVisit(live[0]?.v.visitOn ?? null, c.startsOn, c.visitsPerYear) : null;
   return {
     contract: c ? { ...c, documents: by.get(c.id) ?? [] } : null,
+    formerContracts: former.map((x) => ({ ...x, documents: by.get(x.id) ?? [] })),
     visits: visits.map(({ v, by: name }) => ({ ...v, recordedByName: name, documents: by.get(v.id) ?? [] })),
     nextDue: due,
     late: !!due && due < today,
     contractExpired: !!c?.endsOn && c.endsOn < today,
+    // C01-055 : prévenir 30 jours avant la fin, pas le lendemain.
+    contractEndsSoon: !!c?.endsOn && c.endsOn >= today && c.endsOn <= addDays(today, 30),
     last12: live.filter((x) => x.v.visitOn >= addDays(today, -365)).length,
     nonConform: live.filter((x) => x.v.result === "non_conforme" && x.v.visitOn >= addDays(today, -365)).length,
     pending: live.filter((x) => x.v.result === "en_attente").length,

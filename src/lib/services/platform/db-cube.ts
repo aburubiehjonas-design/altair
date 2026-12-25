@@ -9,6 +9,8 @@
  * v0.525 (audit admin AD-08) : les sujets « Achats commandés », « Relevés HACCP » et « Heures planifiées » sont retirés.
  * Le fondateur ne suit pas les restaurants au quotidien : le cube ne montre plus que l'activité (volumes d'usage).
  */
+import { todayParis } from "@/lib/web/scope";
+import { parisInstant } from "@/lib/reservations/rules";
 import { sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
@@ -16,18 +18,27 @@ import { domainLabel, domainOf } from "@/lib/platform/db-catalog";
 import { Money, formatEUR, formatQuantity } from "@/lib/finance";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { writeAudit } from "@/lib/services/core/audit";
+import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
 import { assertDbAdmin, readOnly } from "@/lib/services/platform/db-explorer";
+import { auditChannel } from "@/lib/services/platform/data-room";
 
-type Dim = { key: string; label: string; expr: SQL; display?: (v: string) => string };
+/** Colonnes du journal lues par une dimension ou une mesure, en plus de l'organisation et de la date. */
+type Column = "establishment_id" | "entity_type" | "action" | "source" | "user_id";
+type Dim = { key: string; label: string; expr: SQL; cols?: Column[]; display?: (v: string) => string };
 /** `input` : valeur lue sur chaque ligne ; `agg` : agrégat appliqué à la colonne `mi` de la sous-requête. */
-type Measure = { key: string; label: string; input: SQL; agg: SQL; kind: "nombre" | "euros" | "heures" };
+type Measure = {
+  key: string;
+  label: string;
+  input: SQL;
+  cols?: Column[];
+  agg: SQL;
+  kind: "nombre" | "euros" | "heures";
+};
 type Subject = {
   key: string;
   label: string;
   hint: string;
   from: SQL;
-  date: SQL;
-  org: SQL;
   dims: Dim[];
   measures: Measure[];
 };
@@ -40,11 +51,14 @@ const month = (v: string) => {
   const [y, m] = v.split("-");
   return MONTHS[Number(m) - 1] ? `${MONTHS[Number(m) - 1]} ${y}` : v;
 };
-const CHANNEL: Record<string, string> = {
+export const CUBE_CHANNEL: Record<string, string> = {
   web: "Site",
   systeme: "Automatique",
+  planificateur: "Automatique",
   assistance: "Assistance ALTAIR",
   tablette: "Tablette",
+  api: "API",
+  import: "Import",
 };
 const VERB: Record<string, string> = {
   create: "Création",
@@ -55,28 +69,46 @@ const VERB: Record<string, string> = {
   login: "Connexion",
 };
 
+/** Nom et identifiant : deux clients ou deux restaurants du même nom ne s'additionnent plus en une seule ligne (C14-092). */
+const SEP = "\u001f";
+const named = (v: string) => v.split(SEP)[0]!;
 const common = (date: SQL): Dim[] => [
-  { key: "client", label: "Client", expr: sql`coalesce(o.name, 'Plateforme')` },
+  {
+    key: "client",
+    label: "Client",
+    expr: sql`coalesce(o.name || ${SEP}::text || o.id::text, 'Plateforme')`,
+    display: named,
+  },
   { key: "mois", label: "Mois", expr: sql`to_char(${date} AT TIME ZONE ${PARIS}, 'YYYY-MM')`, display: month },
   { key: "jour", label: "Jour de la semaine", expr: sql`to_char(${date} AT TIME ZONE ${PARIS}, 'ID')`, display: day },
-  { key: "etablissement", label: "Restaurant", expr: sql`coalesce(e.name, 'Sans restaurant')` },
+  {
+    key: "etablissement",
+    label: "Restaurant",
+    expr: sql`coalesce(e.name || ${SEP}::text || e.id::text, 'Sans restaurant')`,
+    cols: ["establishment_id"],
+    display: named,
+  },
 ];
 
 /** Domaine d'un type du journal (« employee » → RH et planning), calculé à partir du catalogue des tables. */
 export function domainOfEntity(entityType: string): string {
   const e = entityType.toLowerCase();
-  for (const t of [e, `${e}s`, e.replace(/y$/, "ies"), `${e}es`]) {
+  // Le pluriel d'abord : c'est le nom de la table (« sales_guide » est rangé avec les fiches de poste, pas avec les ventes).
+  for (const t of [`${e}s`, e.replace(/y$/, "ies"), `${e}es`, e]) {
     const d = domainOf(t);
     if (d) return domainLabel(d);
   }
   if (/^(auth|platform|account|session|user|privacy|retention|db_)/.test(e)) return domainLabel("securite");
   const NAMED: Record<string, Parameters<typeof domainLabel>[0]> = {
+    accident_stop: "rh",
     campaign: "clients",
+    contract_trame: "rh",
     document: "outils",
     expense: "finance",
     fee_rule: "structure",
     feedback: "outils",
     integration: "outils",
+    pdf_studio: "outils",
     report: "finance",
   };
   if (NAMED[e]) return domainLabel(NAMED[e]);
@@ -90,31 +122,46 @@ function subjects(entityDomain: SQL): Subject[] {
       key: "activite",
       label: "Activité (journal)",
       hint: "Chaque écriture inscrite au journal « qui a fait quoi ».",
-      from: sql`audit_log l LEFT JOIN organizations o ON o.id = l.organization_id LEFT JOIN establishments e ON e.id = l.establishment_id
-        LEFT JOIN memberships m ON m.user_id = l.user_id AND m.organization_id = l.organization_id`,
-      date: auditDate,
-      org: sql`l.organization_id`,
+      from: sql`l LEFT JOIN organizations o ON o.id = l.organization_id LEFT JOIN establishments e ON e.id = l.establishment_id
+        LEFT JOIN memberships m ON m.user_id = l.user_id AND m.organization_id = l.organization_id ${tabletPeopleJoin("l")}`,
       dims: [
         ...common(auditDate),
-        { key: "domaine", label: "Domaine", expr: entityDomain },
+        { key: "domaine", label: "Domaine", expr: entityDomain, cols: ["entity_type"] },
         {
           key: "action",
           label: "Action",
           expr: sql`split_part(l.action, '.', array_length(string_to_array(l.action, '.'), 1))`,
+          cols: ["action"],
           display: (v) => VERB[v] ?? v,
         },
-        { key: "type", label: "Type de fiche", expr: sql`l.entity_type` },
-        { key: "canal", label: "Canal", expr: sql`coalesce(l.source, 'non précisé')`, display: (v) => CHANNEL[v] ?? v },
+        { key: "type", label: "Type de fiche", expr: sql`l.entity_type`, cols: ["entity_type"] },
+        {
+          key: "canal",
+          label: "Canal",
+          expr: sql`coalesce(${auditChannel("l")}, 'non précisé')`,
+          cols: ["source"],
+          display: (v) => CUBE_CHANNEL[v] ?? v,
+        },
         {
           key: "role",
           label: "Rôle",
-          expr: sql`coalesce(m.role::text, 'aucun')`,
-          display: (v) => ROLE_LABEL[v as Role] ?? (v === "aucun" ? "Système ou plateforme" : v),
+          expr: sql`coalesce(m.role::text, CASE WHEN tp.id IS NULL THEN 'aucun' ELSE 'tablette' END)`,
+          cols: ["user_id"],
+          display: (v) =>
+            ROLE_LABEL[v as Role] ??
+            (v === "aucun" ? "Système ou plateforme" : v === "tablette" ? "Tablette partagée" : v),
         },
       ],
       measures: [
-        { key: "evenements", label: "Écritures", input: sql`1`, agg: sql`count(*)`, kind: "nombre" },
-        { key: "personnes", label: "Personnes", input: sql`l.user_id`, agg: sql`count(DISTINCT x.mi)`, kind: "nombre" },
+        { key: "evenements", label: "Écritures", input: sql`1`, agg: sql`coalesce(sum(x.n), 0)`, kind: "nombre" },
+        {
+          key: "personnes",
+          label: "Personnes",
+          input: personOf("l"),
+          cols: ["user_id"],
+          agg: sql`count(DISTINCT x.mi)`,
+          kind: "nombre",
+        },
       ],
     },
   ];
@@ -157,12 +204,61 @@ export function formatMeasure(kind: Measure["kind"], v: string | null): string {
   return v.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
+const chooseRow = (s: Subject, q: CubeQuery): Dim =>
+  s.dims.find((d) => d.key === q.lignes) ??
+  s.dims.find((d) => d.key === (s.key === "activite" ? "domaine" : "etablissement"))!;
+function chooseColumn(s: Subject, q: CubeQuery): Dim {
+  const row = chooseRow(s, q);
+  return (
+    s.dims.find((d) => d.key === q.colonnes && d.key !== row.key) ??
+    s.dims.find((d) => d.key === "mois" && d.key !== row.key) ??
+    s.dims.find((d) => d.key !== row.key)!
+  );
+}
+
+/**
+ * Types de fiche présents au journal : l'index est lu de saut en saut, entreprise par entreprise. Relire les millions de lignes
+ * pour une quarantaine de mots dépassait les 5 secondes accordées, et la page ne s'ouvrait plus (C12-110).
+ */
+const TYPES_DU_JOURNAL = sql`
+  WITH RECURSIVE s AS (
+    (SELECT organization_id AS o, entity_type AS t FROM audit_log WHERE organization_id IS NOT NULL ORDER BY 1, 2 LIMIT 1)
+    UNION ALL
+    SELECT n.o, n.t FROM s, LATERAL (
+      SELECT organization_id AS o, entity_type AS t FROM audit_log
+      WHERE (organization_id, entity_type) > (s.o, s.t) ORDER BY 1, 2 LIMIT 1) n
+  ), p AS (
+    (SELECT entity_type AS t FROM audit_log WHERE organization_id IS NULL ORDER BY 1 LIMIT 1)
+    UNION ALL
+    SELECT n.t FROM p, LATERAL (
+      SELECT entity_type AS t FROM audit_log WHERE organization_id IS NULL AND entity_type > p.t ORDER BY 1 LIMIT 1) n
+  )
+  SELECT t FROM s UNION SELECT t FROM p`;
+
+/** Débuts des mois ou des jours de Paris, du premier jour à aujourd'hui. */
+export function periodStarts(firstDay: string, today: string, step: "mois" | "jour"): string[] {
+  const out: string[] = [];
+  const [y, m, d] = firstDay.split("-").map(Number) as [number, number, number];
+  for (let i = 0; ; i++) {
+    const at = new Date(step === "mois" ? Date.UTC(y, m - 1 + i, 1) : Date.UTC(y, m - 1, d + i))
+      .toISOString()
+      .slice(0, 10);
+    if (at > today) return out;
+    out.push(parisInstant(at, "00:00").toISOString());
+  }
+}
+
 /** Calcule le cube : cellules, totaux de ligne, de colonne et général (tous par PostgreSQL). */
 export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb, now: Date = new Date()) {
   await assertDbAdmin(userId, dbx);
   return readOnly(dbx, async (tx) => {
-    // Domaine d'un type du journal : petite liste lue en base, traduite ici, puis passée en paramètres.
-    const types = (await tx.execute(sql`SELECT DISTINCT entity_type AS t FROM audit_log`)).rows as { t: string }[];
+    // Domaine d'un type du journal : petite liste lue en base, traduite ici, puis passée en paramètres. Seulement
+    // quand le domaine est affiché (C12-043).
+    const ask = subjects(sql``).find((x) => x.key === q.sujet) ?? subjects(sql``)[0]!;
+    const asked = [chooseRow(ask, q), chooseColumn(ask, q)];
+    const types = asked.some((d) => d.key === "domaine")
+      ? ((await tx.execute(TYPES_DU_JOURNAL)).rows as { t: string }[])
+      : [];
     const entityDomain = types.length
       ? sql`CASE l.entity_type ${sql.join(
           types.map((t) => sql`WHEN ${t.t} THEN ${domainOfEntity(t.t)}`),
@@ -171,28 +267,40 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
       : sql`'Autres'`;
     const all = subjects(entityDomain);
     const s = all.find((x) => x.key === q.sujet) ?? all[0]!;
-    const rowDim =
-      s.dims.find((d) => d.key === q.lignes) ??
-      s.dims.find((d) => d.key === (s.key === "activite" ? "domaine" : "etablissement"))!;
-    const colDim =
-      s.dims.find((d) => d.key === q.colonnes && d.key !== rowDim.key) ??
-      s.dims.find((d) => d.key === "mois" && d.key !== rowDim.key) ??
-      s.dims.find((d) => d.key !== rowDim.key)!;
+    const rowDim = chooseRow(s, q);
+    const colDim = chooseColumn(s, q);
     const measure = s.measures.find((m) => m.key === q.mesure) ?? s.measures[0]!;
     const months = (CUBE_PERIODS as readonly number[]).includes(Number(q.mois)) ? Number(q.mois) : 6;
-    const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months + 1, 1));
-    const conds: SQL[] = [
-      WHERE[s.key]!,
-      sql`${s.date} >= ${since.toISOString()}::timestamptz`,
-      sql`${s.date} <= ${now.toISOString()}::timestamptz`,
-      sql`(o.id IS NULL OR o.is_demo = false)`,
-    ];
-    if (q.org && UUID.test(q.org)) conds.push(sql`${s.org} = ${q.org}::uuid`);
-    // Sous-requête : les dimensions deviennent des colonnes nommées (a, b), regroupées ensuite par GROUPING SETS.
+    // Du 1er du mois, minuit à Paris : à l'heure universelle, les premières heures du mois manquaient.
+    const [year, monthNo] = todayParis(now).split("-").map(Number) as [number, number];
+    const firstDay = new Date(Date.UTC(year, monthNo - months, 1)).toISOString().slice(0, 10);
+    const since = parisInstant(firstDay, "00:00");
+    const conds: SQL[] = [WHERE[s.key]!, sql`(o.id IS NULL OR o.is_demo = false)`];
+    // Le journal est d'abord réduit à ses colonnes utiles, avec le nombre de lignes semblables, et la date ramenée au début de
+    // son mois ou de son jour de Paris. Les noms, rôles et domaines ne sont cherchés qu'ensuite, sur quelques milliers de
+    // lignes : avec quatre millions de lignes la page dépassait les 5 secondes accordées et ne s'ouvrait plus (C12-012).
+    const dims = [rowDim, colDim];
+    const starts = periodStarts(firstDay, todayParis(now), dims.some((d) => d.key === "jour") ? "jour" : "mois");
+    const read = new Set<Column>([...dims.flatMap((d) => d.cols ?? []), ...(measure.cols ?? [])]);
+    const column = (c: Column) =>
+      read.has(c) ? sql`g.${sql.raw(c)}` : sql.raw(`NULL::${c.endsWith("_id") ? "uuid" : "text"} AS ${c}`);
+    const raw = sql.join(
+      [sql`organization_id`, ...[...read].map((c) => sql.raw(c)), sql`width_bucket(created_at, b.starts)`],
+      sql`, `,
+    );
+    const oneOrg = q.org && UUID.test(q.org) ? sql`AND organization_id = ${q.org}::uuid` : sql``;
+    // Sous-requête : les dimensions deviennent des colonnes nommées (a, b), regroupées ensuite par GROUPING SETS. Les lignes
+    // semblables y sont d'abord réunies (n = leur nombre) : trier des millions de lignes dépassait les 5 secondes (C12-043).
+    await tx.execute(sql`SET LOCAL work_mem = '64MB'`);
     const res = (
       await tx.execute(sql`
+      WITH b AS (SELECT ${sql.param(starts)}::timestamptz[] AS starts),
+      l AS (SELECT g.organization_id, ${sql.join((["establishment_id", "entity_type", "action", "source", "user_id"] as const).map(column), sql`, `)}, b.starts[g.k] AS created_at, g.c
+        FROM (SELECT ${raw} AS k, count(*) AS c FROM audit_log, b
+          WHERE created_at >= ${since.toISOString()}::timestamptz AND created_at <= ${now.toISOString()}::timestamptz ${oneOrg}
+          GROUP BY ${sql.raw(Array.from({ length: read.size + 2 }, (_, i) => i + 1).join(", "))}) g, b)
       SELECT x.a, x.b, (${measure.agg})::text AS v, GROUPING(x.a) AS ga, GROUPING(x.b) AS gb
-      FROM (SELECT ${rowDim.expr} AS a, ${colDim.expr} AS b, ${measure.input} AS mi FROM ${s.from} WHERE ${sql.join(conds, sql` AND `)}) x
+      FROM (SELECT ${rowDim.expr} AS a, ${colDim.expr} AS b, ${measure.input} AS mi, sum(l.c) AS n FROM ${s.from} WHERE ${sql.join(conds, sql` AND `)} GROUP BY 1, 2, 3) x
       GROUP BY GROUPING SETS ((x.a, x.b), (x.a), (x.b), ())`)
     ).rows as { a: string | null; b: string | null; v: string; ga: number; gb: number }[];
     const cells = new Map<string, string>();
@@ -216,6 +324,16 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
       );
     const rows = ordered(rowTotal, rowDim);
     const cols = ordered(colTotal, colDim);
+    // Même nom deux fois : le début de l'identifiant les distingue à l'écran et dans le fichier.
+    const labels = (keys: string[], dim: Dim) => {
+      const shown = keys.map((k) => dim.display?.(k) ?? k);
+      return keys.map((k, i) => {
+        const id = k.split(SEP)[1];
+        return id && shown.filter((x) => x === shown[i]).length > 1 ? `${shown[i]} (${id.slice(0, 8)})` : shown[i]!;
+      });
+    };
+    const rowLabels = labels(rows, rowDim);
+    const colLabels = labels(cols, colDim);
     return {
       subject: { key: s.key, label: s.label, hint: s.hint },
       rowDim: { key: rowDim.key, label: rowDim.label },
@@ -223,8 +341,8 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
       measure: { key: measure.key, label: measure.label, kind: measure.kind },
       months,
       since,
-      rows: rows.map((k) => ({ key: k, label: rowDim.display?.(k) ?? k, total: rowTotal.get(k)! })),
-      cols: cols.map((k) => ({ key: k, label: colDim.display?.(k) ?? k, total: colTotal.get(k)! })),
+      rows: rows.map((k, i) => ({ key: k, label: rowLabels[i]!, total: rowTotal.get(k)! })),
+      cols: cols.map((k, i) => ({ key: k, label: colLabels[i]!, total: colTotal.get(k)! })),
       cell: (a: string, b: string) => cells.get(`${a}\u0000${b}`) ?? null,
       total,
     };
@@ -254,5 +372,5 @@ export async function exportCube(userId: string, q: CubeQuery, dbx: DB = default
       lignesExportees: c.rows.length,
     },
   });
-  return { file, name: `altair-cube-${c.subject.key}-${now.toISOString().slice(0, 10)}.xlsx` };
+  return { file, name: `altair-cube-${c.subject.key}-${todayParis(now)}.xlsx` };
 }

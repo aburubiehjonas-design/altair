@@ -1,14 +1,17 @@
-import { trouve } from "@/lib/format/sans-accent";
+import { RECENT_ORDERS, moreOrders, ordersShown } from "@/lib/purchasing/order-history";
+import { trouveMots } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
-import { ORDER_STATUS_LABELS, listOrders, orderCounts, type OrderStatus } from "@/lib/services/purchasing/orders";
+import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders-commun";
+import { listOrders, orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { listOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
-import { Money, formatEUR } from "@/lib/finance";
+import { formatEUR } from "@/lib/finance";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
@@ -51,8 +54,6 @@ const heading = (iso: string, today: string) =>
     : (iso.slice(0, 4) !== today.slice(0, 4) ? HEADING_YEAR : HEADING)
         .format(new Date(`${iso}T12:00:00Z`))
         .replace(/^./, (c) => c.toUpperCase());
-/** Commandes affichées par défaut (les plus récentes) ; « Voir toutes les commandes » ou une recherche les affiche toutes. */
-const RECENT_ORDERS = 100;
 
 /** Historique des commandes (v0.196) : toutes les commandes, classées par date de commande, avec onglets d'état et recherche. */
 export default async function OrdersPage({
@@ -66,25 +67,28 @@ export default async function OrdersPage({
   const status = typeof sp.statut === "string" && TABS.some((t) => t.key === sp.statut) ? sp.statut : "";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
   const showAll = sp.tout === "1" || !!q;
+  const shown = ordersShown(sp.n);
   const [all, counts, templates, logos] = await Promise.all([
     listOrders(s.ctx, scope.establishmentIds, {
       status: status || undefined,
       byDate: true,
-      limit: showAll ? undefined : RECENT_ORDERS + 1,
+      limit: showAll ? undefined : shown + 1,
     }),
     orderCounts(s.ctx, scope.establishmentIds),
     listOrderTemplates(s.ctx, scope.establishmentIds),
     suppliersWithLogo(s.ctx),
   ]);
-  const truncated = !showAll && all.length > RECENT_ORDERS;
-  const listed = truncated ? all.slice(0, RECENT_ORDERS) : all;
+  const truncated = !showAll && all.length > shown;
+  const listed = truncated ? all.slice(0, shown) : all;
   // Commandes qui ne sont pas parties chez le fournisseur (AC-01, AC-02) : « À transmettre » ou « E-mail non parti ».
   const mails = await orderMailStates(
     s.ctx,
     listed.map((r) => r.order),
   );
   const orders = q
-    ? listed.filter((o) => trouve(`${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`, q))
+    ? listed.filter((o) =>
+        trouveMots(`${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`, q),
+      )
     : listed;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const today = parisDay(new Date());
@@ -202,7 +206,7 @@ export default async function OrdersPage({
                     o.number ?? (o.approvalRequestedAt ? "À valider" : "Brouillon"),
                     isCostCenter(o.costCenter) ? COST_CENTER_LABELS[o.costCenter] : null,
                     `${lineCount} référence${lineCount > 1 ? "s" : ""}`,
-                    scope.establishments.length > 1 ? establishmentName : null,
+                    scope.establishments.length > 1 && scope.selection === "all" ? establishmentName : null,
                   ]
                     .filter(Boolean)
                     .join(" · "),
@@ -236,25 +240,26 @@ export default async function OrdersPage({
                   },
                   invoiceMissing: st === "received" && !invoiceId,
                   // Bon vide (ouvert sans produit) : « Vide » plutôt qu'un 0,00 € qui ressemble à un montant (ACH100-04).
-                  amount:
-                    lineCount === 0 && st === "draft"
-                      ? "Vide"
-                      : formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt)),
+                  amount: lineCount === 0 && st === "draft" ? "Vide" : formatEUR(orderAmountHt(o)),
                   phoneStatus: late ? "En retard" : STATUS_LABEL[st],
                 };
               }),
             }))}
           />
           {truncated && (
-            <p className="text-center">
+            <div className="space-y-2 text-center">
+              <p className="text-meta text-muted">
+                {shown} commandes affichées sur {count[status]}
+              </p>
               <Link
-                href={`${qs(status)}${qs(status).includes("?") ? "&" : "?"}tout=1`}
+                href={`${qs(status)}${qs(status).includes("?") ? "&" : "?"}n=${shown + RECENT_ORDERS}`}
+                scroll={false}
                 className={buttonClass("secondary", "sm")}
                 data-orders-more
               >
-                Voir toutes les commandes
+                {moreOrders(shown, count[status] ?? 0)}
               </Link>
-            </p>
+            </div>
           )}
         </div>
       )}

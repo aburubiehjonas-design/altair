@@ -6,6 +6,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { DEFAULT_RECIPE_CATEGORIES, RECIPE_CATEGORY_ICONS } from "@/lib/recipes/categories";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
@@ -23,28 +24,30 @@ async function ensureDefaults(ctx: AccessContext, dbx: DB) {
     .from(C)
     .where(eq(C.organizationId, ctx.organizationId));
   if (n > 0) return;
-  const rows = await dbx
-    .insert(C)
-    .values(
-      DEFAULT_RECIPE_CATEGORIES.map((c, i) => ({
+  await dbx.transaction(async (tx) => {
+    const rows = await tx
+      .insert(C)
+      .values(
+        DEFAULT_RECIPE_CATEGORIES.map((c, i) => ({
+          organizationId: ctx.organizationId,
+          key: c.key,
+          name: c.name,
+          icon: c.icon,
+          sortOrder: (i + 1) * 10,
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ id: C.id });
+    if (rows.length)
+      await writeAudit(tx, {
         organizationId: ctx.organizationId,
-        key: c.key,
-        name: c.name,
-        icon: c.icon,
-        sortOrder: (i + 1) * 10,
-      })),
-    )
-    .onConflictDoNothing()
-    .returning({ id: C.id });
-  if (rows.length)
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "recipe_category.defaults",
-      entityType: "recipe_category",
-      entityId: null,
-      after: { created: rows.length },
-    });
+        userId: ctx.userId,
+        action: "recipe_category.defaults",
+        entityType: "recipe_category",
+        entityId: null,
+        after: { created: rows.length },
+      });
+  });
 }
 
 /** Catégories de l'organisation, dans l'ordre de la carte (créées d'office au premier affichage). */
@@ -99,18 +102,20 @@ export async function saveRecipeCategory(
   try {
     if (id) {
       const before = await owned(ctx, id, dbx);
-      await dbx
-        .update(C)
-        .set({ ...data, updatedAt: new Date() })
-        .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId)));
-      await writeAudit(dbx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "recipe_category.update",
-        entityType: "recipe_category",
-        entityId: id,
-        before: { name: before.name, icon: before.icon },
-        after: data,
+      await dbx.transaction(async (tx) => {
+        await tx
+          .update(C)
+          .set({ ...data, updatedAt: new Date() })
+          .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId)));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "recipe_category.update",
+          entityType: "recipe_category",
+          entityId: id,
+          before: { name: before.name, icon: before.icon },
+          after: data,
+        });
       });
       return id;
     }
@@ -118,19 +123,21 @@ export async function saveRecipeCategory(
       .select({ max: sql<number>`coalesce(max(${C.sortOrder}), 0)::int` })
       .from(C)
       .where(eq(C.organizationId, ctx.organizationId));
-    const [row] = await dbx
-      .insert(C)
-      .values({ organizationId: ctx.organizationId, key: null, ...data, sortOrder: max + 10 })
-      .returning({ id: C.id });
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "recipe_category.create",
-      entityType: "recipe_category",
-      entityId: row!.id,
-      after: data,
+    return await dbx.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(C)
+        .values({ organizationId: ctx.organizationId, key: null, ...data, sortOrder: max + 10 })
+        .returning({ id: C.id });
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "recipe_category.create",
+        entityType: "recipe_category",
+        entityId: row!.id,
+        after: data,
+      });
+      return row!.id;
     });
-    return row!.id;
   } catch (e) {
     return unique(e);
   }
@@ -139,6 +146,7 @@ export async function saveRecipeCategory(
 /** Supprime une catégorie : ses fiches redeviennent rangées automatiquement (catégorie choisie remise à vide). */
 export async function deleteRecipeCategory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
+  await requireAllEstablishments(ctx, dbx);
   const row = await owned(ctx, id, dbx);
   await dbx.transaction(async (tx) => {
     const freed = await tx

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { levelOf, visiteBlanche, type VisiteInput } from "@/lib/haccp/visite-blanche";
-import { completionOf } from "@/lib/services/haccp/haccp-visite-blanche";
+import { completionOf, openLabNonConform } from "@/lib/services/haccp/haccp-visite-blanche";
 import type { DailyGrid } from "@/lib/services/haccp/haccp-daily";
 
 /** Un établissement exemplaire : tout est tenu, rien en retard. */
@@ -23,7 +23,7 @@ const perfect = (): VisiteInput => ({
   productTempsInProgress: 0,
   correctiveOpen: 0,
   correctiveOldestDays: null,
-  pest: { contract: true, contractExpired: false, late: false, lastActivity: "aucune" },
+  pest: { contract: true, contractExpired: false, late: false, visited: true, scheduled: true, lastActivity: "aucune" },
   lab: { contract: true, late: false, nonConform12m: 0 },
 });
 
@@ -83,7 +83,14 @@ describe("visite blanche HACCP (v0.384)", () => {
     const r = visiteBlanche({
       ...perfect(),
       cleaningTasks: 0,
-      pest: { contract: false, contractExpired: false, late: false, lastActivity: null },
+      pest: {
+        contract: false,
+        contractExpired: false,
+        late: false,
+        visited: false,
+        scheduled: false,
+        lastActivity: null,
+      },
     });
     expect(r.level).toBe("a_ameliorer");
     expect(r.gaps.map((g) => g.id)).toEqual(expect.arrayContaining(["nettoyage-plan", "nuisibles-contrat"]));
@@ -92,14 +99,53 @@ describe("visite blanche HACCP (v0.384)", () => {
   it("forte activité de nuisibles au dernier passage : urgent", () => {
     const r = visiteBlanche({
       ...perfect(),
-      pest: { contract: true, contractExpired: false, late: false, lastActivity: "forte" },
+      pest: {
+        contract: true,
+        contractExpired: false,
+        late: false,
+        visited: true,
+        scheduled: true,
+        lastActivity: "forte",
+      },
     });
     expect(r.level).toBe("a_corriger_urgence");
+  });
+
+  it("C01-159 : sans passage, sans constat ou sans fréquence, rien n'est annoncé en règle", () => {
+    const of = (p: object) => visiteBlanche({ ...perfect(), pest: { ...perfect().pest, ...p } });
+    const pest = (r: ReturnType<typeof visiteBlanche>, k: "ok" | "gaps") =>
+      r[k].filter((x) => x.domain === "nuisibles").map((x) => x.title);
+    expect(pest(of({}), "gaps")).toEqual([]);
+    expect(pest(of({ visited: false, lastActivity: null }), "gaps")[0]).toMatch(/Aucun passage/);
+    expect(pest(of({ lastActivity: null }), "gaps")[0]).toMatch(/non renseigné/);
+    expect(pest(of({ lastActivity: null }), "ok").join()).not.toMatch(/Aucune activité/);
+    expect(pest(of({ scheduled: false }), "gaps")[0]).toMatch(/Fréquence/);
+    expect(pest(of({ scheduled: false }), "ok").join()).not.toMatch(/à jour/);
   });
 
   it("actions correctives : récentes = à reprendre, plus de 2 jours = important", () => {
     expect(visiteBlanche({ ...perfect(), correctiveOpen: 1, correctiveOldestDays: 0 }).level).toBe("satisfaisant");
     expect(visiteBlanche({ ...perfect(), correctiveOpen: 3, correctiveOldestDays: 5 }).level).toBe("a_ameliorer");
+  });
+
+  it("C01-113 : jamais « 100 % » sans jour à juger, ni avec un seul oubli", () => {
+    const none = { done: 0, expected: 0, missedDays: 0 };
+    const r = visiteBlanche({ ...perfect(), temperatures: none, cleaning: none, checklists: none });
+    const titles = r.ok.filter((o) => ["froid-releves", "nettoyage-fait", "autocontroles-listes"].includes(o.id));
+    expect(titles).toHaveLength(3);
+    for (const t of titles) expect(t.title).toMatch(/pas encore de jour complet à juger/);
+    const one = visiteBlanche({ ...perfect(), temperatures: { done: 239, expected: 240, missedDays: 1 } });
+    expect(one.ok.find((o) => o.id === "froid-releves")!.title).toContain("99 %");
+  });
+
+  it("C01-115 : une analyse conforme après une non conforme referme le point, même sans contrat", () => {
+    const v = (visitOn: string, result: string, cancelledAt: Date | null = null) => ({ visitOn, result, cancelledAt });
+    const list = [v("2026-12-01", "en_attente"), v("2026-11-01", "conforme"), v("2026-10-01", "non_conforme")];
+    expect(openLabNonConform(list, "2025-12-24")).toBe(0);
+    expect(openLabNonConform([v("2026-12-10", "non_conforme"), ...list], "2025-12-24")).toBe(1);
+    expect(openLabNonConform([v("2026-12-10", "conforme", new Date()), list[2]!], "2025-12-24")).toBe(1);
+    const r = visiteBlanche({ ...perfect(), lab: { contract: false, late: false, nonConform12m: 1 } });
+    expect(r.gaps[0]).toMatchObject({ id: "autocontroles-labo", severity: "majeur" });
   });
 
   it("huiles : jugées seulement s'il y a une friteuse", () => {

@@ -1,25 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { addRule, createDefaultRules, listAccounts, saveAccount } from "@/lib/services/finance/bank";
+import { importStatement } from "@/lib/services/finance/bank-releves";
 import {
-  addRule,
-  createDefaultRules,
-  importStatement,
-  listAccounts,
   listTransactions,
   matchInvoice,
   matchSuggestions,
-  saveAccount,
-  savePlanItem,
   setCategory,
   setInvoicePaid,
-  treasury,
   unmatchInvoice,
-} from "@/lib/services/finance/bank";
+} from "@/lib/services/finance/bank-mouvements";
+import { savePlanItem, treasury } from "@/lib/services/finance/bank-tresorerie";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { dashboardTiles } from "@/lib/services/steering/dashboard";
+import { addDays } from "@/lib/reservations/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -142,6 +139,42 @@ describe("banque", () => {
     expect(i2!.paidAt).toBeNull();
   });
 
+  it("une facture rapprochée au même moment de deux opérations : une seule la paie (C12-063)", async () => {
+    await importStatement(A.ctx, {
+      accountId: acc,
+      fileName: "deux.csv",
+      content: csv(["07/12/2026;VIREMENT UN;-316,50;", "08/12/2026;VIREMENT DEUX;-316,50;"]),
+    });
+    const ops = await Promise.all(
+      ["VIREMENT UN", "VIREMENT DEUX"].map(
+        async (q) => (await listTransactions(A.ctx, { establishmentId: est, q })).rows[0]!,
+      ),
+    );
+    const r = await Promise.allSettled(ops.map((o) => matchInvoice(A.ctx, o.id, inv2)));
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    // La base refusait déjà le second lien, par une erreur technique : il reçoit maintenant le motif, qu'il arrive
+    // pendant l'autre rapprochement ou juste après.
+    expect(r.find((x) => x.status === "rejected")).toMatchObject({
+      reason: { message: expect.stringContaining("annulée ou déjà payée") },
+    });
+    const T = schema.bankTransactions;
+    const liees = await db.select().from(T).where(eq(T.purchaseInvoiceId, inv2));
+    expect(liees).toHaveLength(1);
+    const payee = async () =>
+      (await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.id, inv2)))[0]!.paidAt;
+    expect(await payee()).toBe(liees[0]!.bookingDate);
+    // Retiré à deux : une fois ; la facture redevient à payer et peut être rapprochée de l'autre opération.
+    const u = await Promise.allSettled([0, 1].map(() => unmatchInvoice(A.ctx, liees[0]!.id)));
+    expect(u.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(await payee()).toBeNull();
+    await db.delete(T).where(
+      inArray(
+        T.id,
+        ops.map((o) => o.id),
+      ),
+    );
+  });
+
   it("prévision : factures à payer, flux prévus récurrents, alerte sous le seuil, chiffres traçables", async () => {
     await savePlanItem(A.ctx, null, {
       establishmentId: est,
@@ -188,5 +221,34 @@ describe("banque", () => {
     expect(staff.bank).toBeNull();
     const none = await dashboardTiles(A.ctx, [], "all", "2026-12-07");
     expect(none).toEqual({ activity: null, bank: null, bookings: null, reviews: null });
+  });
+
+  it("relevé en retard : ventes, achats et salaires gardent leur rythme (C19-120)", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Relevé en retard SAS" });
+    const e = (await createEstablishment(B.ctx, { companyId: co.id, name: "En retard" })).id;
+    await createDefaultRules(B.ctx);
+    const account = await saveAccount(B.ctx, null, {
+      establishmentId: e,
+      name: "Compte",
+      openingBalance: "10000",
+      openingDate: "2026-08-01",
+    });
+    const fr = (d: string) => d.split("-").reverse().join("/");
+    const rows: string[] = [];
+    // 100 € de cartes par jour du 1er août au 20 novembre, salaires le 28 ; relevé suivant pas encore importé.
+    for (let d = "2026-08-01"; d <= "2026-11-20"; d = addDays(d, 1)) {
+      rows.push(`${fr(d)};REMISE CARTE ${d.replaceAll("-", "")};100,00;`);
+      if (d.endsWith("-28")) rows.push(`${fr(d)};VIR SALAIRES;-900,00;`);
+    }
+    expect((await importStatement(B.ctx, { accountId: account.id, fileName: "r.csv", content: csv(rows) })).ok).toBe(
+      true,
+    );
+    const t = await treasury(B.ctx, e, "2026-12-10", 30);
+    if (!t.hasData) throw new Error("données attendues");
+    expect(t.salesTotal).toBe("3000.00"); // 30 jours × 100 €
+    expect(t.salesNote).toContain("Dernière opération lue le 20/11/2026.");
+    // Novembre pas lu : août à octobre servent de repère, les salaires de décembre sont comptés.
+    expect(t.habitualTotal).toBe("-900.00");
+    expect(t.missingOutflows).not.toContain("Salaires");
   });
 });

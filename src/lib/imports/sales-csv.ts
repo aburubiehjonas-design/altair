@@ -16,9 +16,11 @@
  *   mode_paiement   optionnelle  ex. CB, Espèces
  */
 import { euroCents } from "@/lib/format/nombre-saisi";
-import Papa from "papaparse";
+import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { D, Money, fromTTC, parseVatRate, FinancialInputError } from "@/lib/finance";
+import { valeurDe } from "@/lib/format/dictionnaire";
+import { LIGNES_PAR_ETAPE, dUnTrait, type Etapes } from "./par-etapes";
 
 export const SALES_TEMPLATE_HEADERS = [
   "date",
@@ -126,6 +128,13 @@ export function parseFrenchDecimal(raw: string): string {
   return s;
 }
 
+/** Nombre de couverts entier : « 2 », et « 2,0 » ou « 2.00 » des tableurs et des caisses (C19-085). null si invalide. */
+export function parseCovers(raw: string): number | null {
+  const m = /^(\d{1,5})(?:[.,]0+)?$/.exec(raw.trim());
+  const n = m ? Number(m[1]) : null;
+  return n !== null && n <= 10_000 ? n : null;
+}
+
 export function parseDate(raw: string): string {
   const s = raw.trim();
   let y: number, m: number, d: number;
@@ -160,6 +169,11 @@ export function v1RowHash(r: {
 }
 
 export function parseSalesCsv(content: string, opts: { today?: string } = {}): ParseResult {
+  return dUnTrait(etapesSalesCsv(content, opts));
+}
+
+/** La même lecture, en étapes : voir `par-etapes`. */
+export function* etapesSalesCsv(content: string, opts: { today?: string } = {}): Etapes<ParseResult> {
   const errors: ImportIssue[] = [];
   const warnings: ImportIssue[] = [];
   const text = content.replace(/^﻿/, "");
@@ -177,12 +191,11 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
     errors.push({ line: 0, message: "Fichier trop volumineux (5 Mo maximum)." });
     return empty;
   }
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t"],
-    transformHeader: (h) => HEADER_ALIASES[normalizeHeader(h)] ?? `__unknown__${normalizeHeader(h)}`,
+    transformHeader: (h) => valeurDe(HEADER_ALIASES, normalizeHeader(h)) ?? `__unknown__${normalizeHeader(h)}`,
   });
+  if (!parsed) return empty;
   const delimiter = parsed.meta.delimiter || ";";
   for (const e of parsed.errors) errors.push({ line: (e.row ?? 0) + 2, message: `Structure CSV : ${e.message}` });
 
@@ -209,7 +222,7 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
     ttc = Money.zero(),
     vat = Money.zero();
 
-  parsed.data.forEach((r, idx) => {
+  const lireLigne = (r: (typeof parsed.data)[number], idx: number) => {
     const line = idx + 2;
     const rowErrors: ImportIssue[] = [];
     const get = (k: string) => (r[k] ?? "").toString().trim();
@@ -220,7 +233,11 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
       rowErrors.push({ line, column: "date", message: (e as Error).message });
     }
     if (businessDate && opts.today && businessDate > opts.today)
-      rowErrors.push({ line, column: "date", message: `date future « ${businessDate} »` });
+      rowErrors.push({
+        line,
+        column: "date",
+        message: `date future « ${businessDate.split("-").reverse().join("/")} »`,
+      });
     const ticketRef = get("reference");
     if (!ticketRef) rowErrors.push({ line, column: "reference", message: "référence obligatoire" });
     if (ticketRef.length > 120)
@@ -265,8 +282,8 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
     }
     let covers: number | null = null;
     if (get("couverts")) {
-      const c = Number(get("couverts"));
-      if (!Number.isInteger(c) || c < 0 || c > 10_000)
+      const c = parseCovers(get("couverts"));
+      if (c === null)
         rowErrors.push({ line, column: "couverts", message: `nombre de couverts invalide « ${get("couverts")} »` });
       else covers = c;
     }
@@ -310,7 +327,11 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
       paymentMethod,
       rowHash,
     });
-  });
+  };
+  for (const [idx, r] of parsed.data.entries()) {
+    if (idx % LIGNES_PAR_ETAPE === LIGNES_PAR_ETAPE - 1) yield;
+    lireLigne(r, idx);
+  }
 
   return {
     rows: errors.length ? [] : rows,

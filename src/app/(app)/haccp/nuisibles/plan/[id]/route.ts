@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readTrapPlan } from "@/lib/services/haccp/pest-control";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Plan des pièges : servi seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -13,13 +14,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return new Response(new Uint8Array(f.bytes), {
       headers: {
         "Content-Type": f.mime,
-        "Cache-Control": "private, max-age=600",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline",
         "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
       },
     });
-  } catch {
-    return new Response("Plan introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "haccp/nuisibles/plan", "Plan introuvable");
   }
 }

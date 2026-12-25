@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayNightMinutes, nightMinutesBetween } from "@/lib/team/day-hours";
+import { dayMinutesAfterMidnight, dayNightMinutes, nightMinutesBetween } from "@/lib/team/day-hours";
 import { monthChecks, VARIABLE_FIELDS } from "@/lib/team/month-close";
 import { compareYears, type YearSide } from "@/lib/finance/rh-payroll";
 
@@ -41,6 +41,32 @@ describe("audit RH 21/12 · heures de nuit (22 h - 7 h)", () => {
       { kind: "out", at: new Date("2026-12-20T23:30:00Z"), status: "ok" }, // 00:30 Paris
     ];
     expect(dayNightMinutes([], ev, { minutes: 210, method: "clock" })).toBe(150);
+  });
+  it("heures après minuit : fin le lendemain, minuit pile, et pointage commencé après minuit", () => {
+    const h = { minutes: 480, method: "planning" as const };
+    expect(dayMinutesAfterMidnight("2026-12-31", [shift("18:00", "02:00")], [], h)).toBe(120);
+    expect(dayMinutesAfterMidnight("2026-12-31", [shift("18:00", "00:00")], [], h)).toBe(0);
+    expect(dayMinutesAfterMidnight("2026-12-31", [shift("10:00", "15:00")], [], h)).toBe(0);
+    const ev = [
+      { kind: "in", at: new Date("2026-12-31T23:30:00Z"), status: "ok" }, // 00:30 le 1er janvier
+      { kind: "out", at: new Date("2027-01-01T02:00:00Z"), status: "ok" }, // 03:00
+    ];
+    expect(dayMinutesAfterMidnight("2026-12-31", [], ev, { minutes: 150, method: "clock" })).toBe(150);
+  });
+  it("service validé avec une arrivée réelle après minuit : tout tombe le lendemain, comme les pointages", () => {
+    const val = (start: string, end: string, actualStart: string, actualEnd: string) =>
+      shift(start, end, { actualStart, actualEnd, validatedAt: new Date() });
+    const after = (s: ReturnType<typeof shift>, minutes: number) =>
+      dayMinutesAfterMidnight("2026-12-31", [s], [], { minutes, method: "validated" });
+    expect(after(val("18:00", "02:00", "00:15", "03:00"), 165)).toBe(165);
+    expect(after(val("23:00", "03:00", "00:15", "03:00"), 165)).toBe(165);
+    // Arrivée avancée ou décalée le même jour : rien ne change.
+    expect(after(val("10:00", "15:00", "08:00", "15:00"), 420)).toBe(0);
+    expect(after(val("18:00", "02:00", "17:30", "01:00"), 450)).toBe(60);
+    // Les heures de nuit étaient déjà justes.
+    expect(dayNightMinutes([val("18:00", "02:00", "00:15", "03:00")], [], { minutes: 165, method: "validated" })).toBe(
+      165,
+    );
   });
 });
 

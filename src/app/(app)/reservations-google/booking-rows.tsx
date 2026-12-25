@@ -1,0 +1,192 @@
+import Link from "next/link";
+import { Badge, Card } from "@/components/ui/primitives";
+import { formatPhone } from "@/lib/contact";
+import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
+import type { upcomingReservations } from "@/lib/services/reservations/reservations-google";
+import { EditBooking, StatusButton } from "./booking-form";
+
+type Day = Awaited<ReturnType<typeof upcomingReservations>>["days"][number];
+type Row = Day["rows"][number];
+
+const dayTitle = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
+    new Date(`${iso}T12:00:00Z`),
+  );
+const small =
+  "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-2.5 text-xs font-semibold shadow-xs sm:px-3 hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const TONE = { arrivee: "success", terminee: "success", no_show: "danger", en_attente: "warning" } as const;
+
+type Step = { status: "confirmee" | "annulee" | "arrivee" | "no_show"; label: string; tone?: string; confirm?: string };
+const MAIL = "Le client est prévenu par e-mail s'il l'a laissé.";
+const CONFIRM: Step = { status: "confirmee", label: "Confirmer", tone: "border-success/60 text-success" };
+const REFUSE: Step = {
+  status: "annulee",
+  label: "Refuser",
+  tone: "border-danger/50 text-danger",
+  confirm: `Refuser cette réservation ? ${MAIL}`,
+};
+const CANCEL: Step = {
+  status: "annulee",
+  label: "Annuler",
+  tone: "border-danger/50 text-danger",
+  confirm: `Annuler cette réservation ? ${MAIL}`,
+};
+const ARRIVED: Step = { status: "arrivee", label: "Arrivée", tone: "border-success/60 text-success" };
+const NO_SHOW: Step = { status: "no_show", label: "Non venue" };
+const UNDO: Step = { status: "confirmee", label: "Corriger" };
+
+/** Suites possibles : répondre à une demande, annuler avant le jour, noter la venue à partir du jour même. */
+function steps(status: string, day: string, today: string): Step[] {
+  if (status === "en_attente") return [CONFIRM, REFUSE];
+  if (status === "confirmee")
+    return day > today ? [CANCEL] : day === today ? [ARRIVED, NO_SHOW, CANCEL] : [ARRIVED, NO_SHOW];
+  if (status === "arrivee" || status === "no_show") return [UNDO];
+  return [];
+}
+
+export function BookingRow({
+  r,
+  today,
+  manage,
+  showDay,
+}: {
+  r: Row;
+  today: string;
+  manage: boolean;
+  showDay?: boolean;
+}) {
+  const next = manage ? steps(r.status, r.day, today) : [];
+  const actions = next.map((n) => (
+    <StatusButton
+      key={n.label}
+      id={r.id}
+      status={n.status}
+      seen={r.status}
+      label={n.label}
+      confirm={n.confirm}
+      buttonClass={`${small} ${n.tone ?? ""}`}
+    />
+  ));
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm" data-booking={r.status}>
+      <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">{r.time.replace(":", " h ")}</span>
+      <span className="min-w-0 flex-1 basis-52">
+        {showDay && <span className="block text-xs text-muted first-letter:uppercase">{dayTitle(r.day)}</span>}
+        <span className="font-medium">{r.name}</span> · {r.covers} pers.
+        {r.phone ? (
+          <span className="text-muted">
+            {" · "}
+            <a
+              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
+              className="whitespace-nowrap text-accent underline underline-offset-2"
+            >
+              {formatPhone(r.phone)}
+            </a>
+          </span>
+        ) : null}
+        {r.request && <span className="block text-xs text-muted">{r.request}</span>}
+      </span>
+      {r.source === "google" ? <Badge tone="info">Google</Badge> : <Badge>{sourceLabel(r.source)}</Badge>}
+      {(r.status !== "en_attente" || !manage) && (
+        <Badge tone={TONE[r.status as keyof typeof TONE] ?? "neutral"}>{statusLabel(r.status)}</Badge>
+      )}
+      {manage && r.day >= today && (r.status === "en_attente" || r.status === "confirmee") ? (
+        <EditBooking
+          v={{
+            id: r.id,
+            day: r.day,
+            time: r.time,
+            covers: r.covers,
+            name: r.name,
+            phone: r.phone,
+            email: r.email,
+            request: r.request,
+          }}
+          today={today}
+          buttonClass={small}
+        >
+          {actions}
+        </EditBooking>
+      ) : (
+        next.length > 0 && <span className="flex w-full flex-wrap gap-1.5 sm:w-auto">{actions}</span>
+      )}
+    </li>
+  );
+}
+
+export function BookingDay({ d, today, manage }: { d: Day; today: string; manage: boolean }) {
+  return (
+    <Card className="scroll-mt-20 !p-0" id={`jour-${d.day}`} data-day={d.day}>
+      <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
+        <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+        <span className="num text-sm">
+          <b>{d.covers}</b> couvert{d.covers > 1 ? "s" : ""} · {d.rows.length} rés.
+        </span>
+      </div>
+      <ul className="divide-y divide-border">
+        {d.rows.map((r) => (
+          <BookingRow key={r.id} r={r} today={today} manage={manage} />
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** Jour replié : ses couverts et ce qui reste à confirmer ; le toucher recharge la page avec ce jour ouvert (C04-198). */
+export function FoldedDay({ d, href }: { d: Day; href: string }) {
+  const pending = d.rows.filter((r) => r.status === "en_attente").length;
+  return (
+    <Card className="!p-0" data-day-folded={d.day}>
+      <Link
+        href={href}
+        className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3 hover:bg-surface-2"
+      >
+        <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {pending > 0 && <Badge tone="warning">{pending} à confirmer</Badge>}
+          <span className="num text-sm">
+            <b>{d.covers}</b> couvert{d.covers > 1 ? "s" : ""} · {d.rows.length} rés.
+          </span>
+          <span className="text-sm text-accent">Voir</span>
+        </span>
+      </Link>
+    </Card>
+  );
+}
+
+type Cancelled = Awaited<ReturnType<typeof upcomingReservations>>["cancelled"][number];
+
+/** Réservation annulée : la remettre si c'était une erreur ou si le client revient sur sa décision. */
+export function CancelledRow({ r, manage }: { r: Cancelled; manage: boolean }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm" data-cancelled>
+      <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">{r.time.replace(":", " h ")}</span>
+      <span className="min-w-0 flex-1 basis-52">
+        <span className="block text-xs text-muted first-letter:uppercase">{dayTitle(r.day)}</span>
+        <span className="font-medium">{r.name}</span> · {r.covers} pers.
+        {r.phone && (
+          <span className="text-muted">
+            {" · "}
+            <a
+              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
+              className="whitespace-nowrap text-accent underline underline-offset-2"
+            >
+              {formatPhone(r.phone)}
+            </a>
+          </span>
+        )}
+        {r.reason && <span className="block text-xs text-muted">{r.reason}</span>}
+      </span>
+      {manage && (
+        <StatusButton
+          id={r.id}
+          status="confirmee"
+          seen="annulee"
+          label="Remettre"
+          confirm={`Remettre cette réservation ? ${MAIL}`}
+          buttonClass={small}
+        />
+      )}
+    </li>
+  );
+}

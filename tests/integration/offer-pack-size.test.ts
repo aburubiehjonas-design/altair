@@ -96,6 +96,18 @@ describe("Conditionnement saisi sur l'offre (v0.417)", () => {
     expect(r!.totalHt).toBe("4.2000");
   });
 
+  it("colis changé pendant que le panier est ouvert : refusé, jamais 3 colis pour 3 bouteilles", async () => {
+    const send = (pack: string) =>
+      submitCart(
+        A.ctx,
+        { establishmentId: est, lines: [{ itemId: cola, supplierId: sup, amount: "3", pack }] },
+        "Test",
+        NOW,
+      );
+    await expect(send("bouteille|1")).rejects.toThrow(/Le colis de « Cola 6x33cl » a changé/);
+    expect((await send("bouteille|6"))[0]!.totalHt).toBe("12.6000");
+  });
+
   it("prix au colis sans nombre d'unités : refusé", async () => {
     await expect(
       saveOffer(A.ctx, {

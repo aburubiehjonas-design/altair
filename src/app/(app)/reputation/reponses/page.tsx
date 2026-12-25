@@ -1,20 +1,19 @@
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getReputationPolicy } from "@/lib/services/marketing/reputation-policy";
-import {
-  LEVEL_KEYS,
-  NEVER_AUTO_LEVELS,
-  brokenPublishedReplies,
-  correctionProgress,
-  getAutopublish,
-} from "@/lib/services/marketing/review-autopublish";
+import { LEVEL_KEYS, NEVER_AUTO_LEVELS } from "@/lib/services/marketing/avis-auto-commun";
+import { brokenPublishedReplies, correctionProgress } from "@/lib/services/marketing/avis-auto-anciens";
+import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { correctPublishedRepliesAction, saveReplyRulesAction } from "@/app/(app)/reputation/google-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
 import { Stars } from "@/components/ui/stars";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Réponses aux avis" };
 const parisWhen = (d: Date) => {
@@ -66,35 +65,21 @@ export default async function ReplyRulesPage({
   const levelOn = (k: string) => ready && !auto.pausedReason && auto.levels[k as "5"].enabled;
   const autoOn = LEVEL_KEYS.some(levelOn);
   const negative = (k: string) => (NEVER_AUTO_LEVELS as string[]).includes(k);
-  const tab = (on: boolean) =>
-    `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const text = (k: string) => p.effective.levels[Number(k) as 1].template ?? "";
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Réponses aux avis"
         description="Une réponse par note. ALTAIR l'adapte à chaque avis (prénom, ce que le client a aimé ou regretté) et la publie sur Google 1 heure après l'arrivée de l'avis."
         actions={
-          <Link href="/reputation" className="text-sm text-accent underline">
+          <Link href={`/reputation?e=${est.id}`} className="text-sm text-accent underline">
             Voir les avis
           </Link>
         }
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {scope.establishments.map((e) => (
-            <Link
-              key={e.id}
-              href={`/reputation/reponses?c=${e.id}`}
-              aria-current={est.id === e.id ? "page" : undefined}
-              className={tab(est.id === e.id)}
-            >
-              {e.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/reputation/reponses" establishments={scope.establishments} selected={est.id} />
       {auto.pausedReason && (
         <div className="mb-4">
           <Alert tone="warning" title={`Automatique en pause : ${auto.pausedReason}`} />
@@ -161,7 +146,7 @@ export default async function ReplyRulesPage({
               hidden={{ establishmentId: est.id }}
               submit={`Tout corriger sur Google (${prog.toSend} réponse${prog.toSend > 1 ? "s" : ""})`}
               pending="Mise en file…"
-              confirm={`Remplacer sur Google les ${prog.toSend} réponses publiées par leur version corrigée ? Envoi en arrière-plan, 40 par minute de 8 h à 22 h.`}
+              confirm={`Remplacer sur Google ${prog.toSend > 1 ? `les ${prog.toSend} réponses publiées` : "la réponse publiée"} par ${prog.toSend > 1 ? "leur" : "sa"} version corrigée ? Envoi en arrière-plan, 40 par minute de 8 h à 22 h.`}
               className="mt-4"
               buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
             />
@@ -174,6 +159,7 @@ export default async function ReplyRulesPage({
           hidden={{
             establishmentId: est.id,
             ...Object.fromEntries(LEVEL_KEYS.map((k) => [`autoWas_${k}`, levelOn(k) ? "on" : ""])),
+            [CHAMPS_LUS]: champsLus(Object.fromEntries(LEVEL_KEYS.map((k) => [`text_${k}`, text(k)]))),
           }}
           submit="Valider"
           buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-6 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
@@ -194,7 +180,6 @@ export default async function ReplyRulesPage({
                   <textarea
                     id={`text_${k}`}
                     name={`text_${k}`}
-                    maxLength={1000}
                     defaultValue={text(k)}
                     className={area}
                     placeholder={EXAMPLE[k]}
@@ -227,7 +212,7 @@ export default async function ReplyRulesPage({
           <Card data-auto-switch>
             <p className="text-sm text-muted">
               {ready ? (
-                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), dans une autre langue, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez."
+                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), un avis de 1 à 3 étoiles qui sort des reproches habituels (attente, prix, bruit, goût), un avis de 4 ou 5 étoiles qui raconte un fait inhabituel, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez. Un avis en anglais, espagnol, italien, allemand, portugais, néerlandais, polonais, russe, chinois, japonais, coréen ou arabe reçoit une réponse dans sa langue, sans relecture sauf fait grave ; dans une autre langue étrangère, elle est en anglais."
               ) : isDemo ? (
                 "Organisation de démonstration : rien n'est publié sur Google."
               ) : (
@@ -256,6 +241,6 @@ export default async function ReplyRulesPage({
           </p>
         </Card>
       )}
-    </>
+    </Fragment>
   );
 }

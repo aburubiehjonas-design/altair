@@ -11,6 +11,7 @@ import {
   createPayslipBatch,
   distributePayslipBatch,
 } from "@/lib/services/team/payslip-batches";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -22,7 +23,7 @@ function fail(e: unknown): FormState {
   if (e instanceof PayslipBatchError || e instanceof SpaceError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[bulletins]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Dépôt du PDF groupé : lecture des pages puis écran de vérification. */
@@ -36,7 +37,7 @@ export async function uploadPayslipBatchAction(_p: FormState, f: FormData): Prom
     const b = await createPayslipBatch(s.ctx, {
       establishmentId: str(f, "establishmentId"),
       fileName: file.name,
-      bytes: new Uint8Array(await file.arrayBuffer()),
+      bytes: await octetsRecus(file),
       period: str(f, "period") || null,
       today: todayParis(),
     });

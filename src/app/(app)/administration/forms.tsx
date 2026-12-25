@@ -1,4 +1,5 @@
 "use client";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { useActionState, useState } from "react";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import {
@@ -6,6 +7,7 @@ import {
   createEstablishmentAction,
   createHoldingAction,
   deleteHoldingAction,
+  saveCompanyFiscalAction,
   updateCompanyAction,
   updateEstablishmentAction,
   type AdminState,
@@ -13,7 +15,8 @@ import {
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "@/app/(app)/equipe/address-field";
 import { lookupStructureAddressAction } from "./siret-actions";
-import { IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
+import { ESTABLISHMENT_KINDS, ESTABLISHMENT_KIND_LABEL } from "@/lib/compliance/rules";
+import { AVIS_HORS_HCR, IDCC_DISCLAIMER, IDCC_OPTIONS, horsHcr } from "@/lib/structure/identifiers";
 import { apeExample, commonApe } from "@/lib/structure/naf";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -37,6 +40,7 @@ type CompanyValues = {
   representativeName?: string | null;
   representativeTitle?: string | null;
   registeredAddress?: string | null;
+  isHolding?: boolean;
 };
 
 /** Fiche société : un SIRET (ou SIREN) tapé remplit raison sociale, forme, SIREN, TVA, représentant et siège (v0.282). */
@@ -94,7 +98,12 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
         </div>
       </div>
       <div>
-        <Label htmlFor={`${prefix}-vat`}>TVA intracommunautaire</Label>
+        <Label
+          htmlFor={`${prefix}-vat`}
+          aide="Le numéro de TVA de la société : FR, deux chiffres, puis le SIREN. Il est sur vos factures. Vide si vous ne le connaissez pas."
+        >
+          TVA intracommunautaire
+        </Label>
         <Input
           id={`${prefix}-vat`}
           name="vatNumber"
@@ -104,7 +113,9 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label htmlFor={`${prefix}-rep`}>Représentant légal</Label>
+          <Label htmlFor={`${prefix}-rep`} aide="La personne qui signe au nom de la société. Son nom est sur le Kbis.">
+            Représentant légal
+          </Label>
           <Input
             id={`${prefix}-rep`}
             name="representativeName"
@@ -113,7 +124,12 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
           />
         </div>
         <div>
-          <Label htmlFor={`${prefix}-rep-title`}>Qualité</Label>
+          <Label
+            htmlFor={`${prefix}-rep-title`}
+            aide="La fonction du représentant dans la société, écrite sur le Kbis : gérant, président…"
+          >
+            Fonction
+          </Label>
           <Input
             id={`${prefix}-rep-title`}
             name="representativeTitle"
@@ -138,15 +154,21 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
   );
 }
 
+function HoldingFlag({ checked = false }: { checked?: boolean }) {
+  return (
+    <label className="flex min-h-11 items-center gap-2 text-sm">
+      <input type="checkbox" name="isHolding" defaultChecked={checked} className="h-4 w-4 shrink-0" /> Société holding
+    </label>
+  );
+}
+
 export function CompanyForm() {
   const [s, a, p] = useActionState(sansCoupure(createCompanyAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <CompanyFields prefix="c" />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="isHolding" className="h-4 w-4 shrink-0" /> Société holding
-      </label>
+      <HoldingFlag />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         Créer la société
       </Button>
@@ -162,9 +184,109 @@ export function CompanyEditForm({ company }: { company: CompanyValues & { id: st
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-edit>
       <input type="hidden" name="companyId" value={company.id} />
+      <input
+        type="hidden"
+        name={CHAMPS_LUS}
+        value={champsLus({
+          legalName: company.legalName,
+          legalForm: company.legalForm,
+          siren: company.siren,
+          vatNumber: company.vatNumber,
+          representativeName: company.representativeName,
+          representativeTitle: company.representativeTitle,
+          registeredAddress: company.registeredAddress,
+          isHolding: company.isHolding ? "on" : "",
+        })}
+      />
       <CompanyFields prefix={`ce-${company.id.slice(0, 8)}`} values={company} />
+      <input type="hidden" name="holdingField" value="1" />
+      <HoldingFlag checked={company.isHolding} />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer la société"}
+      </Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+const MOIS = [
+  "Janvier",
+  "Février",
+  "Mars",
+  "Avril",
+  "Mai",
+  "Juin",
+  "Juillet",
+  "Août",
+  "Septembre",
+  "Octobre",
+  "Novembre",
+  "Décembre",
+];
+
+/** Exercice et impôt de la société (C07-053) : ce réglage n'avait plus d'écran depuis le retrait de Conformité (v0.747). */
+export function CompanyFiscalForm({
+  companyId,
+  settings,
+}: {
+  companyId: string;
+  settings: { fiscalYearEndMonth: number | null; corporateTax: boolean | null; dsnDay: 5 | 15 | null } | null;
+}) {
+  const [s, a, p] = useActionState(sansCoupure(saveCompanyFiscalAction), init);
+  const aSubmit = useKeptSubmit(s, a);
+  const id = `cf-${companyId.slice(0, 8)}`;
+  const v = {
+    fiscalYearEndMonth: settings?.fiscalYearEndMonth ? String(settings.fiscalYearEndMonth) : "",
+    corporateTax: settings?.corporateTax === true ? "oui" : settings?.corporateTax === false ? "non" : "",
+    dsnDay: settings?.dsnDay ? String(settings.dsnDay) : "",
+  };
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-fiscal>
+      <input type="hidden" name="companyId" value={companyId} />
+      <input type="hidden" name={CHAMPS_LUS} value={champsLus(v)} />
+      <h3 className="text-body font-semibold text-fg">Exercice et impôt</h3>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <Label htmlFor={`${id}-fin`}>Fin de l&apos;exercice</Label>
+          <Select id={`${id}-fin`} name="fiscalYearEndMonth" defaultValue={v.fiscalYearEndMonth}>
+            <option value="">Non renseignée</option>
+            {MOIS.map((m, i) => (
+              <option key={m} value={i + 1}>
+                {m}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label
+            htmlFor={`${id}-is`}
+            aide="Oui si la société paie elle-même l'impôt sur son bénéfice. Non si ce sont les associés qui le paient. Votre comptable le sait."
+          >
+            Impôt sur les sociétés
+          </Label>
+          <Select id={`${id}-is`} name="corporateTax" defaultValue={v.corporateTax}>
+            <option value="">Non renseigné</option>
+            <option value="oui">Oui</option>
+            <option value="non">Non (impôt des associés)</option>
+          </Select>
+        </div>
+        <div>
+          <Label
+            htmlFor={`${id}-dsn`}
+            aide="La déclaration mensuelle des salaires à l'URSSAF : le 5 à partir de 50 salariés, le 15 en dessous. En cas de doute, demandez à votre comptable."
+          >
+            Date de la DSN
+          </Label>
+          <Select id={`${id}-dsn`} name="dsnDay" defaultValue={v.dsnDay}>
+            <option value="">Selon l&apos;effectif</option>
+            <option value="5">Le 5 du mois</option>
+            <option value="15">Le 15 du mois</option>
+          </Select>
+        </div>
+      </div>
+      <p className="text-meta text-muted">Sert au bénéfice, au pré-bilan et aux dates à payer.</p>
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
+        {p ? "Enregistrement…" : "Enregistrer l'exercice"}
       </Button>
       <Result s={s} />
     </form>
@@ -176,7 +298,7 @@ export function EstablishmentForm({
   billed = false,
 }: {
   companies: { id: string; legalName: string }[];
-  /** Abonnement en cours : l'établissement ajouté sera facturé, on le dit avant. */
+  /** Compte abonné : le restaurant ajouté aura besoin de son abonnement, on le dit avant. */
   billed?: boolean;
 }) {
   const [s, a, p] = useActionState(sansCoupure(createEstablishmentAction, { uneFois: true }), init);
@@ -184,6 +306,11 @@ export function EstablishmentForm({
   if (!companies.length) return <p className="text-sm text-muted">Créez d&apos;abord une société.</p>;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
+      {billed && (
+        <p className="text-meta text-muted" data-etablissement-facture>
+          Ce restaurant aura besoin de son propre abonnement : vous aurez 14 jours pour le signer dans Abonnement.
+        </p>
+      )}
       <div>
         <Label htmlFor="e-co" required>
           Société exploitante
@@ -207,12 +334,11 @@ export function EstablishmentForm({
         <div>
           <Label htmlFor="e-kind">Type</Label>
           <Select id="e-kind" name="kind">
-            <option value="restaurant">Restaurant</option>
-            <option value="brasserie">Brasserie</option>
-            <option value="rapide">Restauration rapide</option>
-            <option value="cafe">Café</option>
-            <option value="bar">Bar</option>
-            <option value="autre">Autre</option>
+            {ESTABLISHMENT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {ESTABLISHMENT_KIND_LABEL[k]}
+              </option>
+            ))}
           </Select>
         </div>
       </div>
@@ -231,19 +357,13 @@ export function EstablishmentForm({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="e-cp">Code postal</Label>
-          <Input id="e-cp" name="postalCode" />
+          <Input id="e-cp" name="postalCode" inputMode="numeric" autoComplete="off" />
         </div>
         <div>
           <Label htmlFor="e-city">Ville</Label>
           <Input id="e-city" name="city" />
         </div>
       </div>
-      {billed && (
-        <p className="text-meta text-muted" data-etablissement-facture>
-          Votre abonnement compte un établissement de plus. Il est facturé tout de suite, au jour près, jusqu&apos;à la
-          fin du mois.
-        </p>
-      )}
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         Créer l&apos;établissement
       </Button>
@@ -324,11 +444,14 @@ export function DeleteHoldingButton({ id, label }: { id: string; label: string }
 
 type Identity = { siret?: string | null; apeCode?: string | null; idcc?: string | null };
 
+/** Choix de la liste pour une convention enregistrée : son code, « autre » hors de la liste, vide si non renseignée. */
+const idccChoice = (idcc: string | null | undefined): string =>
+  !idcc ? "" : IDCC_OPTIONS.some((o) => o.code === idcc) ? idcc : "autre";
+
 /** SIRET, code APE et convention collective (IDCC) : saisis à la création comme à la modification. */
 export function IdentityFields({ prefix, values = {} }: { prefix: string; values?: Identity }) {
-  const known = IDCC_OPTIONS.some((o) => o.code === values.idcc);
-  const [choice, setChoice] = useState(values.idcc ? (known ? values.idcc : "autre") : "");
-  const [other, setOther] = useState(known ? "" : (values.idcc ?? ""));
+  const [choice, setChoice] = useState(idccChoice(values.idcc));
+  const [other, setOther] = useState(idccChoice(values.idcc) === "autre" ? (values.idcc ?? "") : "");
   return (
     <fieldset className="space-y-3 rounded-xl border border-border bg-surface-2/60 p-4" data-identity-fields>
       <legend className="float-left w-full p-0 text-sm font-semibold text-fg">Identité de l&apos;établissement</legend>
@@ -344,7 +467,12 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           />
         </div>
         <div>
-          <Label htmlFor={`${prefix}-ape`}>Code APE</Label>
+          <Label
+            htmlFor={`${prefix}-ape`}
+            aide="L'activité déclarée du restaurant. Il est sur l'avis de situation INSEE et sur les bulletins de paie."
+          >
+            Code APE
+          </Label>
           <Input
             id={`${prefix}-ape`}
             name="apeCode"
@@ -359,7 +487,9 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
               </option>
             ))}
           </datalist>
-          <p className="mt-1 text-xs text-muted">Format NN.NNL (ex. {apeExample()}, restauration traditionnelle).</p>
+          <p className="mt-1 text-xs text-muted">
+            4 chiffres et une lettre (ex. {apeExample()}, restauration traditionnelle).
+          </p>
         </div>
       </div>
       <div className="-mt-2">
@@ -412,6 +542,11 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           </div>
         )}
       </div>
+      {horsHcr(choice === "autre" ? other : choice) && (
+        <p role="status" className="text-xs font-medium text-wait-deep" data-hors-hcr>
+          {AVIS_HORS_HCR}
+        </p>
+      )}
       <p className="text-xs text-muted">{IDCC_DISCLAIMER}</p>
     </fieldset>
   );
@@ -434,6 +569,23 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-establishment-edit>
       <input type="hidden" name="establishmentId" value={e.id} />
+      <input
+        type="hidden"
+        name={CHAMPS_LUS}
+        value={champsLus({
+          name: e.name,
+          kind: e.kind,
+          addressLine: e.addressLine,
+          postalCode: e.postalCode,
+          city: e.city,
+          contactEmail: e.contactEmail,
+          contactPhone: formatPhone(e.contactPhone),
+          siret: e.siret,
+          apeCode: e.apeCode,
+          idccChoice: idccChoice(e.idcc),
+          idccOther: idccChoice(e.idcc) === "autre" ? e.idcc : "",
+        })}
+      />
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="ee-name" required>
@@ -444,12 +596,11 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
         <div>
           <Label htmlFor="ee-kind">Type</Label>
           <Select id="ee-kind" name="kind" defaultValue={e.kind}>
-            <option value="restaurant">Restaurant</option>
-            <option value="brasserie">Brasserie</option>
-            <option value="rapide">Restauration rapide</option>
-            <option value="cafe">Café</option>
-            <option value="bar">Bar</option>
-            <option value="autre">Autre</option>
+            {ESTABLISHMENT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {ESTABLISHMENT_KIND_LABEL[k]}
+              </option>
+            ))}
           </Select>
         </div>
       </div>
@@ -461,14 +612,20 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
           kind="address"
           defaultValue={e.addressLine ?? ""}
           fill={{ postalCode: "ee-cp", city: "ee-city" }}
-          placeholder="Tapez l'adresse : code postal et ville se remplissent"
+          placeholder="Numéro et rue, puis choisissez"
           lookup={lookupStructureAddressAction}
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="ee-cp">Code postal</Label>
-          <Input id="ee-cp" name="postalCode" defaultValue={e.postalCode ?? ""} />
+          <Input
+            id="ee-cp"
+            name="postalCode"
+            inputMode="numeric"
+            autoComplete="off"
+            defaultValue={e.postalCode ?? ""}
+          />
         </div>
         <div>
           <Label htmlFor="ee-city">Ville</Label>
@@ -477,7 +634,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label htmlFor="ee-mail">E-mail de l&apos;établissement</Label>
+          <Label htmlFor="ee-mail">E-mail</Label>
           <Input id="ee-mail" name="contactEmail" type="email" maxLength={200} defaultValue={e.contactEmail ?? ""} />
         </div>
         <div>
@@ -485,7 +642,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
           <Input id="ee-tel" name="contactPhone" type="tel" maxLength={25} defaultValue={formatPhone(e.contactPhone)} />
         </div>
       </div>
-      <IdentityFields prefix="ee" values={e} />
+      <IdentityFields key={e.idcc ?? ""} prefix="ee" values={e} />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer"}
       </Button>

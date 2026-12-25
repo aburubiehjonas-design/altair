@@ -1,4 +1,6 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
+import { cesure } from "@/lib/format/cesure";
 import { FileText } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -57,7 +59,7 @@ function Hero({ r }: { r: MonthReview }) {
           `${monthPeriod(r.month).to < todayParis() ? "Ventes de la fin du mois pas encore reçues" : "Mois pas fini"} : ventes et objectif s'arrêtent au ${dayLabel(r.until)}. `}
         {r.yearGrowth === null
           ? `Comparaison avec ${monthTitle(shiftMonth(r.month, -12))} : donnée manquante.`
-          : `C'est ${signedPercent(r.yearGrowth)} sur ${monthTitle(shiftMonth(r.month, -12))}.`}
+          : `C'est ${signedPercent(r.yearGrowth)} sur ${r.partial ? "les mêmes jours de semaine, un an avant" : monthTitle(shiftMonth(r.month, -12))}.`}
       </p>
     </section>
   );
@@ -90,7 +92,7 @@ function MonthsChart({ r }: { r: MonthReview }) {
       </ul>
       <ol className="flex h-52 gap-2 border-b border-border-strong sm:gap-4" data-months-chart>
         {r.history.map((h) => (
-          <li key={h.month} className="flex min-w-0 flex-1 items-end justify-center gap-0.5 sm:gap-1">
+          <li key={h.month} className="flex min-w-0 flex-1 items-end justify-center gap-1">
             {bar(h.sales, "bg-[var(--mod-administratif)]", `${monthTitle(h.month)}, réalisé`)}
             {bar(h.goal, "bg-border-strong", `${monthTitle(h.month)}, objectif`)}
             {h.sales === null && h.goal === null && (
@@ -102,7 +104,7 @@ function MonthsChart({ r }: { r: MonthReview }) {
       <ol className="mt-1.5 flex gap-2 sm:gap-4" aria-hidden>
         {r.history.map((h) => (
           <li key={h.month} className="min-w-0 flex-1 text-center text-xs text-muted">
-            {monthName(h.month)}
+            {cesure(monthName(h.month))}
             {h.until ? <span className="block">au {Number(h.until.slice(8))}</span> : null}
             {h.sales === null && h.goal !== null ? <span className="block">objectif</span> : null}
           </li>
@@ -218,6 +220,8 @@ export default async function BilanPage({
               <p className="mt-3 text-sm text-muted">
                 {r.previousGrowth !== null &&
                   `${signedPercent(r.previousGrowth)} de ventes sur ${monthName(shiftMonth(month, -1))}. `}
+                {r.previousFrom &&
+                  `Ventes ${ofMonth(shiftMonth(month, -1))} importées à partir du ${dayLabel(r.previousFrom)} : pas de comparaison. `}
                 {goalNext === null
                   ? `L'objectif ${ofMonth(next)} reste à fixer.`
                   : r.nextGrowth === null
@@ -241,38 +245,42 @@ export default async function BilanPage({
               )}
             </Card>
           </div>
-          <Card className="mt-5">
-            <CardTitle>L&apos;équipe</CardTitle>
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-              {money && (
-                <>
-                  <Fact
-                    label="Heures travaillées"
-                    value={r.payroll?.minutes ? `${whole(Math.round(r.payroll.minutes / 60))} h` : null}
-                  />
-                  <Fact
-                    label="Ventes HT par heure"
-                    value={r.payroll?.salesPerHour ? cents(r.payroll.salesPerHour) : null}
-                  />
-                </>
-              )}
-              <Fact
-                label="Avis 5 étoiles"
-                value={r.team.reviews ? `${r.team.reviews.five} sur ${r.team.reviews.all}` : null}
-              />
-              <Fact
-                label="Plannings signés"
-                value={r.team.plannings ? `${r.team.plannings.signed} sur ${r.team.plannings.sent}` : null}
-              />
-              <Fact
-                label="Note moyenne du QCM"
-                value={r.team.quiz ? `${r.team.quiz.replace(".", ",").replace(/,0$/, "")} / 20` : null}
-              />
-            </dl>
-          </Card>
+          <PhoneFold label="L'équipe" className="max-sm:mt-5">
+            <Card className="sm:mt-5">
+              <CardTitle>L&apos;équipe</CardTitle>
+              <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {money && (
+                  <>
+                    <Fact
+                      label="Heures travaillées"
+                      value={r.payroll?.minutes ? `${whole(Math.round(r.payroll.minutes / 60))} h` : null}
+                    />
+                    <Fact
+                      label="Ventes HT par heure"
+                      value={r.payroll?.salesPerHour ? cents(r.payroll.salesPerHour) : null}
+                    />
+                  </>
+                )}
+                <Fact
+                  label="Avis 5 étoiles"
+                  value={r.team.reviews ? `${r.team.reviews.five} sur ${r.team.reviews.all}` : null}
+                />
+                <Fact
+                  label="Plannings signés"
+                  value={r.team.plannings ? `${r.team.plannings.signed} sur ${r.team.plannings.sent}` : null}
+                />
+                <Fact
+                  label="Note moyenne du QCM"
+                  value={r.team.quiz ? `${r.team.quiz.replace(".", ",").replace(/,0$/, "")} / 20` : null}
+                />
+              </dl>
+            </Card>
+          </PhoneFold>
         </>
       )}
-      <Sendings s={sendings} establishmentId={est.id} />
+      <PhoneFold label="Envoi automatique par e-mail" className="max-sm:mt-3">
+        <Sendings s={sendings} establishmentId={est.id} />
+      </PhoneFold>
       <Provenance source={r.source}>
         {r.payroll && "Masse salariale estimée d'après le planning, la pointeuse, les contrats et les charges connues."}
       </Provenance>

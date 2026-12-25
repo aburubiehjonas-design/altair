@@ -37,7 +37,7 @@ export function PrinterPanel({
       <dialog
         ref={ref}
         aria-label="Imprimante de cet appareil"
-        className="m-auto w-[min(560px,calc(100vw-1rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+        className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
         onClick={(e) => {
           if (e.target === ref.current) ref.current?.close();
         }}
@@ -48,12 +48,12 @@ export function PrinterPanel({
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="Fermer"
-            className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="max-h-[75vh] space-y-4 overflow-y-auto px-5 py-4 text-sm">
+        <div className="max-h-[min(75vh,calc(100dvh-7.5rem))] space-y-4 overflow-y-auto px-5 py-4 text-sm">
           <div className="space-y-2" role="radiogroup" aria-label="Mode d'impression">
             <button
               type="button"
@@ -130,7 +130,7 @@ export function PrinterPanel({
                 l&apos;imprimante, ou appli Brother iPrint&amp;Label) ou en Bluetooth à la tablette.
               </li>
               <li>
-                Sur la tablette, installez Brother Smooth Print :{" "}
+                Sur la tablette, installez Brother Smooth Print&nbsp;:{" "}
                 <a className="text-accent underline" href={SMOOTH_PRINT_IOS} target="_blank" rel="noopener noreferrer">
                   App Store
                 </a>{" "}
@@ -142,13 +142,14 @@ export function PrinterPanel({
               </li>
               <li>Ouvrez Smooth Print une fois et choisissez l&apos;imprimante.</li>
               <li>
-                Ici, choisissez « Brother en direct » et le rouleau chargé, puis imprimez une étiquette d&apos;essai.
+                Ici, choisissez «&nbsp;Brother en direct&nbsp;» et le rouleau chargé, puis imprimez une étiquette
+                d&apos;essai.
               </li>
             </ol>
             <p className="mt-2 text-xs text-muted">
-              Sur iPad, l&apos;écran passe un instant sur Smooth Print pendant l&apos;impression ; revenez à ALTAIR avec
-              « ◀ » en haut à gauche. Si l&apos;impression directe ne part pas, repassez sur « Par le PDF » : ça marche
-              toujours.
+              Sur iPad, l&apos;écran passe un instant sur Smooth Print pendant l&apos;impression&nbsp;; revenez à ALTAIR
+              avec «&nbsp;◀&nbsp;» en haut à gauche. Si l&apos;impression directe ne part pas, repassez sur «&nbsp;Par
+              le PDF&nbsp;»&nbsp;: ça marche toujours.
             </p>
           </details>
           <p className="text-xs text-muted">Ces réglages restent sur cet appareil seulement.</p>

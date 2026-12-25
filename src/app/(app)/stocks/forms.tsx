@@ -20,7 +20,7 @@ export function NewInventoryForm({
   establishments: { id: string; name: string }[];
   defaults: { establishmentId: string; countDate: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createInventoryAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createInventoryAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
@@ -41,13 +41,24 @@ export function NewInventoryForm({
           <Label htmlFor="n-date" required>
             Date du comptage
           </Label>
-          <Input id="n-date" type="date" name="countDate" defaultValue={defaults.countDate} required />
+          <Input
+            id="n-date"
+            type="date"
+            name="countDate"
+            defaultValue={defaults.countDate}
+            max={defaults.countDate}
+            required
+          />
         </div>
         <div>
           <Label htmlFor="n-label">Libellé</Label>
           <Input id="n-label" name="label" placeholder="Ex. Fin de mois" />
         </div>
       </div>
+      <p className="text-xs text-muted" data-count-day>
+        Le comptage vaut pour la fin de cette journée. Vous comptez le matin, avant les livraisons ? Choisissez la
+        veille.
+      </p>
       <Button type="submit" size="sm" disabled={p}>
         Commencer l&apos;inventaire
       </Button>

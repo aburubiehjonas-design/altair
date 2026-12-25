@@ -55,15 +55,15 @@ export default async function CoolingDetailPage({
         actions={
           <Link
             href={`/haccp/refroidissement?e=${p.establishmentId}`}
-            className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2"
+            className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Retour au registre
           </Link>
         }
       />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="min-w-0">
-          <CardTitle hint="mesures réelles, heures du serveur">Courbe de refroidissement</CardTitle>
+          <CardTitle hint="Mesures réelles, à l'heure exacte">Courbe de refroidissement</CardTitle>
           <CoolingChart
             curve={r.curve}
             targetTemp={p.targetTemp ?? "10"}
@@ -87,12 +87,12 @@ export default async function CoolingDetailPage({
                 <tr>
                   <td className="num">{fmtTime(p.startAt)}</td>
                   <td className="num text-right">{p.startTemp.replace(".", ",")} °C</td>
-                  <td className="num text-right">0 min</td>
+                  <td className="num text-right">0&nbsp;min</td>
                   <td>Départ</td>
                   <td className="text-xs">{r.by}</td>
                 </tr>
                 {r.points.map(({ point: x, by }) => (
-                  <tr key={x.id} className={x.cancelledAt ? "opacity-50" : undefined}>
+                  <tr key={x.id} className={x.cancelledAt ? "ligne-annulee" : undefined}>
                     <td className="num">{fmtTime(x.measuredAt)}</td>
                     <td className="num text-right">{x.temperature.replace(".", ",")} °C</td>
                     <td className="num text-right">
@@ -104,7 +104,7 @@ export default async function CoolingDetailPage({
                       {x.note ?? "Point intermédiaire"}
                       {x.cancelledAt && (
                         <span className="block text-xs">
-                          <Badge>annulée</Badge> {x.cancelReason}
+                          <Badge>Annulée</Badge> {x.cancelReason}
                         </span>
                       )}
                     </td>
@@ -132,7 +132,7 @@ export default async function CoolingDetailPage({
           <CardTitle>Réponse au contrôle</CardTitle>
           <dl className="space-y-3 text-sm">
             <div>
-              <dt className="text-xs text-muted">En combien de temps le produit a quitté la zone de danger ?</dt>
+              <dt className="text-xs text-muted">En combien de temps le produit a quitté la zone de danger&nbsp;?</dt>
               <dd className="mt-0.5 text-base font-semibold" data-testid="cooling-answer">
                 {dangerExitText(
                   p.status === "en_cours" ? { ...p, dangerExitAt: a.dangerExitAt, dangerMinutes: a.dangerMinutes } : p,
@@ -150,17 +150,17 @@ export default async function CoolingDetailPage({
               <dd>
                 {p.cancelledAt ? (
                   <>
-                    <Badge>annulé</Badge> {p.cancelReason}
+                    <Badge>Annulé</Badge> {p.cancelReason}
                   </>
                 ) : p.conform === null ? (
-                  <Badge>en cours</Badge>
+                  <Badge>En cours</Badge>
                 ) : p.conform ? (
                   <Badge tone="success">Conforme</Badge>
                 ) : (
                   <Badge tone="danger">Non conforme</Badge>
                 )}
                 {a.problems.length > 0 && <p className="mt-1 text-xs text-danger">{a.problems.join(" · ")}</p>}
-                {p.correctiveAction && <p className="mt-1 text-xs">Action corrective : {p.correctiveAction}</p>}
+                {p.correctiveAction && <p className="mt-1 text-xs">Action corrective&nbsp;: {p.correctiveAction}</p>}
               </dd>
             </div>
             {a.remarks.length > 0 && (
@@ -175,11 +175,11 @@ export default async function CoolingDetailPage({
                 <dd>{p.comment}</dd>
               </div>
             )}
-            <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted">
-              Heures posées par le serveur à chaque mesure. Aucun point n&apos;est calculé entre deux mesures. Un
-              enregistrement ne se modifie pas : une erreur est annulée avec un motif et reste visible.
-            </p>
           </dl>
+          <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-muted">
+            Heures posées par le serveur à chaque mesure. Aucun point n&apos;est calculé entre deux mesures. Un
+            enregistrement ne se modifie pas&nbsp;: une erreur est annulée avec un motif et reste visible.
+          </p>
         </Card>
       </div>
     </>

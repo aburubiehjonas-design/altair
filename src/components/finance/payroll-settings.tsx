@@ -1,9 +1,11 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Input, Label, Select, tableClass } from "@/components/ui/primitives";
 import { Money, formatEUR } from "@/lib/finance";
+import { monthLabel } from "@/lib/finance/fixed-charges";
 import type { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import type { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
-import type { listEmployees } from "@/lib/services/team/team";
+import type { listEmployees } from "@/lib/services/team/team-lecture";
 import {
   createPayrollBonusAction,
   deletePayrollBonusAction,
@@ -19,6 +21,9 @@ import { PhoneFold } from "@/components/ui/phone-fold";
  */
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const pct = (v: string | null) => (v === null ? "Donnée manquante" : `${v.replace(/\.?0+$/, "").replace(".", ",")} %`);
+/** Les mois d'une origine déjà enregistrée (« 2026-09 ») s'écrivent en toutes lettres. */
+const sourceText = (note: string | null) =>
+  note?.replace(/\b20\d{2}-(?:0[1-9]|1[0-2])\b(?!-)/g, (m) => monthLabel(m)) ?? null;
 const eur = (v: string | null | undefined) =>
   v === null || v === undefined ? "Donnée manquante" : formatEUR(Money.of(v));
 
@@ -52,10 +57,10 @@ export function PayrollSettings({
             tone="info"
             title={`Coefficient de charges patronales en vigueur : ${pct(current.employerChargePct)} (à valider par l'expert-comptable)`}
           >
-            {current.sourceNote ?? "Origine du taux non précisée."}
+            {sourceText(current.sourceNote) ?? "Origine du taux non précisée."}
           </Alert>
         ) : (
-          <Alert tone="warning" title="Coefficient de charges patronales : Donnée manquante — à renseigner">
+          <Alert tone="warning" title="Coefficient de charges patronales : donnée manquante, à renseigner">
             Sans coefficient, la masse salariale chargée n&apos;est pas calculée et rien n&apos;est injecté dans le
             résultat estimé. ALTAIR ne propose aucun taux par défaut.
           </Alert>
@@ -78,7 +83,7 @@ export function PayrollSettings({
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Date</th>
@@ -104,7 +109,7 @@ export function PayrollSettings({
                             action={deletePayrollBonusAction}
                             hidden={{ id: b.id }}
                             submit="Supprimer"
-                            confirm="Supprimer cette prime ?"
+                            confirm="Supprimer cette prime ? Elle ne compte plus dans la masse salariale. Pour la remettre, il faudra la saisir à nouveau."
                             className="flex items-center gap-2 space-y-0"
                             buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs"
                           >
@@ -121,7 +126,7 @@ export function PayrollSettings({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             )}
             <ActionForm
@@ -178,16 +183,13 @@ export function PayrollSettings({
 
       <Card className="mt-6" data-section="payroll-versions">
         <CardTitle hint="Une version s'applique à partir de sa date d'effet jusqu'à la suivante : les mois passés (N-1, N-2) gardent le taux de leur époque.">
-          Paramètres — {est.name}
+          Paramètres de {est.name}
         </CardTitle>
         {versions.length === 0 ? (
           <p className="text-sm text-muted">Aucune version enregistrée.</p>
         ) : (
           <div className="overflow-x-auto">
-            {/* Tour 17 (v0.881) : au téléphone, une carte par version (5 colonnes étaient hors de l'écran). */}
-            <table
-              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td]:text-right max-md:[&_td[data-label]]:before:shrink-0 max-md:[&_td[data-label]]:before:text-left max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
-            >
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th>À partir du</th>
@@ -207,7 +209,9 @@ export function PayrollSettings({
               <tbody>
                 {versions.map((v) => (
                   <tr key={v.id} data-version={v.effectiveFrom}>
-                    <td className="font-medium">{frDate(v.effectiveFrom)}</td>
+                    <td className="font-medium">
+                      {v.effectiveFrom <= "2000-01-01" ? "Depuis le début" : frDate(v.effectiveFrom)}
+                    </td>
                     <td className="num text-right" data-label="Charges patronales">
                       {v.employerChargePct !== null ? (
                         pct(v.employerChargePct)
@@ -233,7 +237,7 @@ export function PayrollSettings({
                       {v.mealValue ? eur(v.mealValue) : <span className="text-muted">Version précédente</span>}
                     </td>
                     <td className="text-xs" data-label="Origine du taux">
-                      {v.sourceNote ?? "—"}
+                      {sourceText(v.sourceNote) ?? "—"}
                     </td>
                     <td className="text-xs text-muted" data-label="Saisi par">
                       {v.author}
@@ -262,7 +266,7 @@ export function PayrollSettings({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

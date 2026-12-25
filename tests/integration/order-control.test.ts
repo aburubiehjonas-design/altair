@@ -4,19 +4,27 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
-import { createCreditRequest, markCreditRequestSent } from "@/lib/services/finance/credit-requests";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import {
+  createCreditRequest,
+  markCreditRequestSent,
+  suggestionsFromOrder,
+} from "@/lib/services/finance/credit-requests";
 import { remindCreditRequest } from "@/lib/services/finance/credit-auto";
 import { recordCreditReceipt } from "@/lib/services/finance/credit-receipts";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import {
   boardTotals,
+  controlStatus,
   orderControlBoard,
   pendingCredits,
   recoveredCredits,
 } from "@/lib/services/purchasing/order-control";
+import { pennylaneInvoiceControl, supplierGaps } from "@/lib/services/purchasing/supplier-control";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { addDays } from "@/lib/finance";
+import { addDays, Money } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement ; facture Pennylane posée directement (aucun appel réseau, Pennylane en lecture seule).
@@ -182,6 +190,15 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
       .from(schema.emailOutbox)
       .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "demande_avoir")));
     expect(m!.subject).toMatch(/^Relance : Demande d'avoir /);
+    // C19-044 : deuxième relance, la date citée reste celle de la demande, pas celle de la première relance.
+    const asked = tenDaysAgo.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+    expect(m!.text).toContain(`${cr.number} du ${asked}`);
+    await remindCreditRequest(A.ctx, cr.id, "Le Bistrot");
+    const mails = await db
+      .select({ body: schema.emailOutbox.text })
+      .from(schema.emailOutbox)
+      .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "demande_avoir")));
+    expect(mails.map((x) => x.body.includes(`${cr.number} du ${asked}`))).toEqual([true, true]);
     const [audit] = await db
       .select()
       .from(schema.auditLog)
@@ -197,5 +214,95 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
     const r1 = (await orderControlBoard(A.ctx, [est], period)).rows.find((r) => r.orderId === po1)!;
     expect([r1.status, r1.credits.creditedHt.toFixed()]).toEqual(["traite", "10.00"]);
     expect(boardTotals((await orderControlBoard(A.ctx, [est], period)).rows).toRecover.toFixed()).toBe("0.00");
+  });
+
+  it("avoir partiel : le reste se relance 7 jours après le dernier avoir reçu (C03-005)", async () => {
+    const cr = await createCreditRequest(A.ctx, {
+      establishmentId: est,
+      supplierId: sup,
+      requestDate: addDays(TODAY, -30),
+      lines: [
+        { itemId: beurre, label: "Beurre doux", unit: "kg", reason: "manquant", quantity: "5", unitPriceHt: "8" },
+      ],
+    });
+    await markCreditRequestSent(A.ctx, cr.id);
+    const ago = (n: number) => new Date(Date.now() - n * 86_400_000);
+    await db
+      .update(schema.creditRequests)
+      .set({ sentAt: ago(30) })
+      .where(eq(schema.creditRequests.id, cr.id));
+    await recordCreditReceipt(A.ctx, cr.id, { creditNoteNumber: "AV-P1", creditNoteDate: TODAY, amountHt: "15" });
+    const mine = async () => (await pendingCredits(A.ctx, [est], TODAY)).filter((p) => p.id === cr.id);
+    expect(await mine()).toEqual([]); // un avoir vient d'arriver : on laisse le temps au fournisseur
+    await db
+      .update(schema.creditRequestReceipts)
+      .set({ createdAt: ago(12) })
+      .where(eq(schema.creditRequestReceipts.requestId, cr.id));
+    expect((await mine()).map((p) => [p.status, p.totalHt.toFixed(), p.days >= 11 && p.days <= 13])).toEqual([
+      ["partial", "25.00", true],
+    ]);
+  });
+
+  it("deuxième livraison sans facture : ni l'avoir ni la facture de l'autre commande ne lui sont attribués (C03-027)", async () => {
+    const po3 = await order(TODAY, true);
+    const alerts = async () => (await supplierGaps(A.ctx, [est])).filter((g) => g.source === "pennylane");
+    expect((await pennylaneInvoiceControl(A.ctx, po1)).invoice?.number).toBe("MD-501");
+    expect((await pennylaneInvoiceControl(A.ctx, po3)).state).toBe("aucune_facture");
+    expect((await alerts()).map((g) => g.orderId)).toEqual([po1]);
+    const s = (await suggestionsFromOrder(A.ctx, po3))!;
+    expect(s.suggestions.filter((x) => x.reason === "erreur_prix")).toEqual([]);
+    const [cn] = await db
+      .insert(schema.pennylaneRecords)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        kind: "supplier_invoice",
+        externalId: "avoir-1",
+        number: "AV-9",
+        thirdParty: "MAREE DURAND",
+        date: TODAY,
+        amount: "-42.20",
+        lines: [
+          {
+            label: "Saumon frais",
+            reference: null,
+            quantity: "2",
+            unit: "kg",
+            unitPriceHt: "20",
+            lineHt: "40",
+            vatRate: "5.5",
+          },
+        ],
+      })
+      .returning();
+    expect((await pennylaneInvoiceControl(A.ctx, po3)).state).toBe("aucune_facture");
+    await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, cn!.id));
+  });
+
+  it("écart sur le bon de livraison mais facture conforme : rien à réclamer (C03-004)", () => {
+    const row = (bl: string, invoice: string) =>
+      controlStatus({
+        orderStatus: "received",
+        bl: { state: "lu", status: bl },
+        invoice: { state: "compare", status: invoice },
+        credits: { open: 0, creditedHt: Money.zero() },
+        acknowledged: false,
+      } as unknown as Parameters<typeof controlStatus>[0]).status;
+    expect(row("ecart", "ok")).toBe("conforme");
+    expect(row("ecart", "a_verifier")).toBe("ecart");
+    expect(row("ok", "ecart")).toBe("ecart");
+  });
+
+  it("demande d'avoir ouverte sans bon de livraison ni facture : « Avoir demandé », pas « à compléter » (C03-036)", () => {
+    const row = (open: number) =>
+      controlStatus({
+        orderStatus: "received",
+        bl: { state: "absent", status: null },
+        invoice: { state: "non_connecte", status: null },
+        credits: { open, creditedHt: Money.zero() },
+        acknowledged: false,
+      } as unknown as Parameters<typeof controlStatus>[0]).status;
+    expect(row(1)).toBe("avoir");
+    expect(row(0)).toBe("a_completer");
   });
 });

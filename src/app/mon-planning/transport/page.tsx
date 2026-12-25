@@ -1,13 +1,15 @@
-import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { myTransport } from "@/lib/services/team/transport";
-import { PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
+import { DEFAULT_PASS_KIND, PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
+import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
-import { declareNoPassAction, submitMyPassAction } from "../actions";
+import { declareNoPassAction, submitMyPassAction, withdrawMyPassAction } from "../actions";
+import { NotLinked } from "@/components/team/my-space/not-linked";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Mon transport" };
 
@@ -23,19 +25,15 @@ const dateField = "w-full min-w-0 appearance-none text-left [&::-webkit-date-and
 export default async function MyTransport() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
-  if (!me)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
+  if (!me) return <NotLinked title="Mon transport" />;
   const today = todayParis();
-  const month = today.slice(0, 7);
   const t = await myTransport(s.ctx, today);
+  const month = t.askedMonth;
   const ask = t.state.needsUpload || t.openRequest;
   const card = "mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs";
   return (
     <>
+      <BackLink href="/mon-planning/documents">Documents</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mon transport</h1>
       {ask && (
         <section
@@ -45,14 +43,21 @@ export default async function MyTransport() {
           <h2 className="text-body font-bold text-fg">
             {t.state.status === "expire_bientot"
               ? `Votre abonnement finit le ${t.state.coveredUntil ? fr(t.state.coveredUntil) : "bientôt"}`
-              : `Justificatif à déposer pour ${monthName(t.openRequest?.month ?? month)}`}
+              : `Justificatif à déposer pour ${monthName(month)}`}
           </h2>
           <p className="text-xs text-muted">Déposez-le pour garder le remboursement de 50 % sur votre paie.</p>
         </section>
       )}
       <section className={card} data-transport-upload>
         <h2 className="mb-2 text-body font-bold text-fg">Déposer un justificatif</h2>
-        <ActionForm action={submitMyPassAction} submit="Envoyer" reset className="space-y-3">
+        <ActionForm
+          action={submitMyPassAction}
+          hidden={{ defaultMonth: month }}
+          submit="Envoyer"
+          uneFois
+          reset
+          className="space-y-3"
+        >
           <div>
             <Label htmlFor="p-file" required>
               Photo ou PDF
@@ -63,7 +68,7 @@ export default async function MyTransport() {
             <Label htmlFor="p-kind" required>
               Abonnement
             </Label>
-            <Select id="p-kind" name="kind" defaultValue="navigo_mois">
+            <Select id="p-kind" name="kind" defaultValue={DEFAULT_PASS_KIND}>
               {PASS_KINDS.map((k) => (
                 <option key={k.code} value={k.code}>
                   {k.label}
@@ -95,7 +100,14 @@ export default async function MyTransport() {
             action={declareNoPassAction}
             hidden={{ month }}
             submit="Je n'ai plus d'abonnement"
+            confirm={{
+              title: "Vous n'avez plus d'abonnement ?",
+              message:
+                "Plus aucun justificatif ne vous sera demandé et rien ne sera remboursé, jusqu'à votre prochain envoi.",
+              confirmLabel: "Je n'ai plus d'abonnement",
+            }}
             className="mt-2 space-y-0"
+            buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
           />
         )}
       </section>
@@ -104,9 +116,9 @@ export default async function MyTransport() {
         {!t.passes.length ? (
           <p className="py-2 text-sm text-muted">Aucun abonnement déposé.</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <FoldedList>
             {t.passes.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
                   <b className="block">{p.label}</b>
                   <span className="text-xs text-muted">
@@ -114,20 +126,36 @@ export default async function MyTransport() {
                   </span>
                   {p.refusalReason && <span className="block text-xs text-danger">Refusé : {p.refusalReason}</span>}
                 </span>
-                <span
-                  className={
-                    p.review === "valide"
-                      ? "font-semibold text-success"
-                      : p.review === "refuse"
-                        ? "font-semibold text-danger"
-                        : "text-warning"
-                  }
-                >
-                  {p.review === "valide" ? "Validé" : p.review === "refuse" ? "Refusé" : "En vérification"}
+                <span className="flex items-center gap-2">
+                  <span
+                    className={
+                      p.review === "valide"
+                        ? "font-semibold text-success"
+                        : p.review === "refuse"
+                          ? "font-semibold text-danger"
+                          : "text-warning"
+                    }
+                  >
+                    {p.review === "valide" ? "Validé" : p.review === "refuse" ? "Refusé" : "En vérification"}
+                  </span>
+                  {p.canWithdraw && (
+                    <ActionForm
+                      action={withdrawMyPassAction}
+                      hidden={{ id: p.id }}
+                      submit="Retirer"
+                      confirm={{
+                        title: "Retirer ce justificatif ?",
+                        message: "Votre responsable ne le vérifiera pas. Vous pourrez en envoyer un autre.",
+                        confirmLabel: "Retirer le justificatif",
+                      }}
+                      className="space-y-0"
+                      buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+                    />
+                  )}
                 </span>
               </li>
             ))}
-          </ul>
+          </FoldedList>
         )}
         {t.perMonth !== "0.00" && (
           <p className="mt-2 text-sm">
@@ -135,15 +163,6 @@ export default async function MyTransport() {
           </p>
         )}
       </section>
-      <Link
-        href="/mon-planning/documents"
-        className="flex items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong"
-      >
-        Mes documents
-        <span aria-hidden className="text-muted">
-          ›
-        </span>
-      </Link>
     </>
   );
 }

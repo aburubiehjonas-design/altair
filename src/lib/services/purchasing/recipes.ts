@@ -2,12 +2,17 @@
  * ALTAIR Menus : fiches techniques, coût matière, versions, plan de production. Sorti de stock.ts (ARC-23, v0.621),
  * code inchangé. Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { parAffichage } from "@/lib/cache/par-affichage";
+import { cache } from "react";
+import { allFor } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { YIELD_UNIT_CODES } from "@/lib/db/value-lists";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import {
   D,
   MAX_RECIPE_DEPTH,
@@ -26,6 +31,7 @@ import {
   type RecipeVersionInput,
 } from "@/lib/finance";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { productionList } from "@/lib/recipes/production";
 import { assertRecipeCategory } from "@/lib/services/purchasing/recipe-categories";
@@ -68,7 +74,7 @@ export const recipeSchema = z
     portions: z
       .string()
       .trim()
-      .transform((v) => v.replace(",", "."))
+      .transform((v) => typedNumber(v, ""))
       .refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v) && Number.parseFloat(v) > 0, "Nombre de portions invalide"),
     sellingPriceTtc: z
       .string()
@@ -116,7 +122,10 @@ export const recipeSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'effet au format AAAA-MM-JJ"),
+      .refine(
+        (v) => v === null || isCalendarDay(v),
+        "Date d'effet incomplète : choisissez le jour, le mois et l'année.",
+      ),
     lines: z
       .array(
         z
@@ -166,13 +175,39 @@ type RecipeLineData = z.output<typeof recipeSchema>["lines"][number];
  * Toutes les fiches de l'organisation avec leurs lignes (base du calcul des sous-recettes).
  * Ne vérifie aucun droit : l'appelant vérifie le droit (recipes.view ou stock.view). Filtre organization_id conservé.
  */
-export async function loadRecipeGraphUnchecked(ctx: AccessContext, dbx: DB = defaultDb) {
-  const recipes = await dbx.select().from(schema.recipes).where(eq(schema.recipes.organizationId, ctx.organizationId));
+export function loadRecipeGraphUnchecked(ctx: AccessContext, dbx: DB = defaultDb) {
+  return dbx === defaultDb ? recipeGraphMemo(ctx.organizationId) : readRecipeGraph(ctx.organizationId, dbx);
+}
+/** Une page qui affiche les fiches et les ventes associées lisait toute la carte deux fois : une seule lecture par page. */
+const recipeGraphMemo = cache((organizationId: string) =>
+  KEPT_GRAPHS.lire(
+    organizationId,
+    () => recipesPrint(organizationId),
+    () => readRecipeGraph(organizationId, defaultDb),
+  ),
+);
+/** Fiches, lignes et versions relues seulement si l'une d'elles a changé (vitesse, tour 35) : une seule empreinte par page. */
+const recipesPrint = cache((org: string) =>
+  empreinteDe(
+    defaultDb,
+    [schema.recipes, schema.recipeLines, schema.recipeVersions].map((table) => ({
+      table,
+      where: eq(table.organizationId, org),
+    })),
+  ),
+);
+const KEPT_GRAPHS = new LectureGardee<Awaited<ReturnType<typeof readRecipeGraph>>>(
+  (v) => v.reduce((n, g) => n + 1 + g.lines.length, 0),
+  60_000,
+);
+
+async function readRecipeGraph(organizationId: string, dbx: DB) {
+  const recipes = await dbx.select().from(schema.recipes).where(eq(schema.recipes.organizationId, organizationId));
   const lines = recipes.length
     ? await dbx
         .select()
         .from(schema.recipeLines)
-        .where(eq(schema.recipeLines.organizationId, ctx.organizationId))
+        .where(eq(schema.recipeLines.organizationId, organizationId))
         .orderBy(asc(schema.recipeLines.position))
     : [];
   // HACCP-10 : lignes regroupées en une passe (plus de filtre par fiche, coût linéaire).
@@ -200,14 +235,16 @@ const ITEM_UNIT_COLS = {
 };
 
 export async function recipeGraphMaps(ctx: AccessContext, dbx: DB = defaultDb) {
-  const [graph, versions] = await Promise.all([
-    loadRecipeGraphUnchecked(ctx, dbx),
-    loadRecipeVersionsUnchecked(ctx, dbx),
+  const [graph, versions] = await allFor(dbx, [
+    () => loadRecipeGraphUnchecked(ctx, dbx),
+    () => loadRecipeVersionsUnchecked(ctx, dbx),
   ]);
-  const items = await dbx
-    .select(ITEM_UNIT_COLS)
-    .from(schema.purchaseItems)
-    .where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
+  const items = await parAffichage(dbx, ["unités", ctx.organizationId], async () =>
+    dbx
+      .select(ITEM_UNIT_COLS)
+      .from(schema.purchaseItems)
+      .where(eq(schema.purchaseItems.organizationId, ctx.organizationId)),
+  );
   return {
     graph: new Map(graph.map((g) => [g.recipe.id, { ...g.recipe, lines: g.lines } as GraphRecipe])),
     recipes: new Map(graph.map((g) => [g.recipe.id, g.recipe])),
@@ -216,17 +253,24 @@ export async function recipeGraphMaps(ctx: AccessContext, dbx: DB = defaultDb) {
   };
 }
 
+async function readRecipeVersions(organizationId: string, dbx: DB) {
+  const V = schema.recipeVersions;
+  return dbx.select().from(V).where(eq(V.organizationId, organizationId)).orderBy(asc(V.recipeId), asc(V.version));
+}
+/** Une version porte toutes ses lignes : elle compte pour elles. */
+const KEPT_VERSIONS = new LectureGardee<Awaited<ReturnType<typeof readRecipeVersions>>>(
+  (v) => v.reduce((n, r) => n + 1 + r.lines.length, 0),
+  120_000,
+);
+
 /** Versions des fiches de l'organisation (K-115), par fiche. Ne vérifie aucun droit : l'appelant le fait. */
 export async function loadRecipeVersionsUnchecked(
   ctx: AccessContext,
   dbx: DB = defaultDb,
 ): Promise<Map<string, RecipeVersionInput[]>> {
-  const V = schema.recipeVersions;
-  const rows = await dbx
-    .select()
-    .from(V)
-    .where(eq(V.organizationId, ctx.organizationId))
-    .orderBy(asc(V.recipeId), asc(V.version));
+  const org = ctx.organizationId,
+    read = () => readRecipeVersions(org, dbx);
+  const rows = dbx === defaultDb ? await KEPT_VERSIONS.lire(org, () => recipesPrint(org), read) : await read();
   const out = new Map<string, RecipeVersionInput[]>();
   for (const r of rows) {
     const xs = out.get(r.recipeId) ?? [];
@@ -291,6 +335,19 @@ export async function recipeVersionHistory(ctx: AccessContext, recipeId: string,
     .orderBy(desc(V.version));
 }
 
+/** Nom déjà pris : dit aussi quand la fiche est archivée, donc absente de la liste. */
+async function nameTaken(ctx: AccessContext, name: string, dbx: DB): Promise<string> {
+  const [r] = await dbx
+    .select({ archivedAt: schema.recipes.archivedAt })
+    .from(schema.recipes)
+    .where(
+      and(eq(schema.recipes.organizationId, ctx.organizationId), sql`lower(${schema.recipes.name}) = lower(${name})`),
+    );
+  return r?.archivedAt
+    ? "Une fiche archivée porte déjà ce nom. Restaurez-la depuis les fiches archivées, ou choisissez un autre nom."
+    : "Une fiche technique porte déjà ce nom.";
+}
+
 async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, lines: RecipeLineData[], dbx: DB) {
   if (!lines.length) return;
   const itemIds = lines.flatMap((l) => (l.itemId ? [l.itemId] : []));
@@ -306,6 +363,9 @@ async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, 
   const graph = lines.some((l) => l.subRecipeId) ? await loadRecipeGraph(ctx, dbx) : [];
   const recipesById = new Map(graph.map((g) => [g.recipe.id, g.recipe]));
   const plain = graph.map((g) => ({ id: g.recipe.id, lines: g.lines }));
+  // Plats encore calculables avant ce changement : une préparation allongée ne doit pas leur faire perdre leur coût sans un mot.
+  const depths = () => new Map(plain.map((g) => [g.id, recipeDepth(plain, g.id)]));
+  const depthsBefore = recipeId ? depths() : null;
   if (recipeId) {
     const me = plain.find((g) => g.id === recipeId);
     if (me) me.lines = lines.map((l) => ({ ...l, recipeId })) as typeof me.lines;
@@ -334,6 +394,12 @@ async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, 
         `« ${sub.name} » contient trop de niveaux de préparations (${MAX_RECIPE_DEPTH} au maximum).`,
       );
   });
+  if (!depthsBefore) return;
+  for (const [id, depth] of depths())
+    if (id !== recipeId && depth > MAX_RECIPE_DEPTH && depthsBefore.get(id)! <= MAX_RECIPE_DEPTH)
+      throw new StockError(
+        `« ${recipesById.get(id)!.name} » utilise cette fiche et dépasserait ${MAX_RECIPE_DEPTH} niveaux de préparations : son coût ne se calculerait plus.`,
+      );
 }
 
 export async function saveRecipe(ctx: AccessContext, id: string | null, input: RecipeInput, dbx: DB = defaultDb) {
@@ -507,7 +573,7 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
     });
   } catch (e) {
     if (/recipes_org_name_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
-      throw new StockError("Une fiche technique porte déjà ce nom.");
+      throw new StockError(await nameTaken(ctx, data.name, dbx));
     throw e;
   }
 }
@@ -534,8 +600,11 @@ export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = 
         .where(eq(schema.recipes.organizationId, ctx.organizationId))
     ).map((x) => x.name.toLowerCase()),
   );
-  let name = `${r.name} (copie)`.slice(0, 120);
-  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${r.name} (copie ${n})`.slice(0, 120);
+  // Le nom est raccourci avant « (copie) », jamais après (C13-033) : avec un nom de 120 signes, la fin coupée rendait toujours
+  // le même nom, et cette recherche ne s'arrêtait jamais (serveur bloqué par un clic sur « Dupliquer »).
+  const base = r.name.slice(0, 100);
+  let name = `${base} (copie)`;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (copie ${n})`;
   return dbx.transaction(async (tx) => {
     const { id: _id, createdAt: _c, archivedAt: _a, createdBy: _b, updatedAt: _u, name: _n, ...rest } = r;
     const [row] = await tx
@@ -586,19 +655,22 @@ export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = 
 
 export async function setRecipeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
+  if (archived) await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
-  const r = await dbx
-    .update(schema.recipes)
-    .set({ archivedAt: archived ? new Date() : null })
-    .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)))
-    .returning({ id: schema.recipes.id });
-  if (!r.length) throw new StockError("Fiche introuvable.", { code: "introuvable" });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: archived ? "recipe.archive" : "recipe.restore",
-    entityType: "recipe",
-    entityId: id,
+  await dbx.transaction(async (tx) => {
+    const r = await tx
+      .update(schema.recipes)
+      .set({ archivedAt: archived ? new Date() : null })
+      .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)))
+      .returning({ id: schema.recipes.id });
+    if (!r.length) throw new StockError("Fiche introuvable.", { code: "introuvable" });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: archived ? "recipe.archive" : "recipe.restore",
+      entityType: "recipe",
+      entityId: id,
+    });
   });
 }
 
@@ -613,6 +685,8 @@ export type RecipeLineView = {
   itemUnit: string;
   price: PriceInfo | null;
   allergens: { contains: string[]; traces: string[] };
+  /** Produit ou préparation archivé : la fiche garde son dernier coût, mais il n'est plus proposé à la commande. */
+  archived: boolean;
 };
 
 /**
@@ -673,7 +747,12 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
   const items = itemIds.length
     ? await dbx
-        .select()
+        .select({
+          ...ITEM_UNIT_COLS,
+          allergens: schema.purchaseItems.allergens,
+          allergenTraces: schema.purchaseItems.allergenTraces,
+          archivedAt: schema.purchaseItems.archivedAt,
+        })
         .from(schema.purchaseItems)
         .where(
           and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
@@ -692,6 +771,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         { unit: i.unit, content: resolveItemContent(i), price: prices.get(i.id)?.price ?? null },
       ]),
     ),
+    wanted.map((r) => r.id),
   );
   const recipesById = new Map(graph.map((g) => [g.recipe.id, g]));
 
@@ -718,6 +798,17 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
     return merged;
   };
 
+  // Fiches qui utilisent chaque préparation, en une passe (avant : toute la carte relue pour chaque fiche).
+  const usersOf = new Map<string, { id: string; name: string; archived: boolean }[]>();
+  for (const g of graph)
+    for (const sub of new Set(g.lines.map((l) => l.subRecipeId))) {
+      if (!sub) continue;
+      const user = { id: g.recipe.id, name: g.recipe.name, archived: !!g.recipe.archivedAt };
+      const of = usersOf.get(sub);
+      if (of) of.push(user);
+      else usersOf.set(sub, [user]);
+    }
+
   return wanted.map((r) => {
     const own = recipesById.get(r.id)?.lines ?? [];
     const lines: RecipeLineView[] = own.map((l) => {
@@ -730,6 +821,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
           itemUnit: it?.unit ?? l.unit,
           price: prices.get(l.itemId) ?? null,
           allergens: { contains: it?.allergens ?? [], traces: it?.allergenTraces ?? [] },
+          archived: !!it?.archivedAt,
         };
       }
       const sub = recipesById.get(l.subRecipeId!)?.recipe;
@@ -740,17 +832,27 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         itemUnit: l.unit === PORTION_UNIT ? PORTION_UNIT : (sub?.yieldUnit ?? l.unit),
         price: null,
         allergens: allergensOf(l.subRecipeId!),
+        archived: !!sub?.archivedAt,
       };
     });
     const cost = costs.get(r.id)!;
-    const usedBy = graph
-      .filter((g) => g.lines.some((l) => l.subRecipeId === r.id))
-      .map((g) => ({ id: g.recipe.id, name: g.recipe.name }));
-    return { recipe: r, lines, cost, shares: costShares(cost.lineCosts), allergens: allergensOf(r.id), usedBy };
+    return {
+      recipe: r,
+      lines,
+      cost,
+      shares: costShares(cost.lineCosts),
+      allergens: allergensOf(r.id),
+      usedBy: usersOf.get(r.id) ?? [],
+    };
   });
 }
 
-export async function listRecipes(ctx: AccessContext, opts: { includeArchived?: boolean } = {}, dbx: DB = defaultDb) {
+/** `ids` : seulement ces fiches (chiffrer toute la carte pour les plats vendus prenait la moitié du calcul). */
+export async function listRecipes(
+  ctx: AccessContext,
+  opts: { includeArchived?: boolean; ids?: readonly string[] } = {},
+  dbx: DB = defaultDb,
+) {
   assertPermission(ctx, "recipes.view");
   const rows = await dbx
     .select()
@@ -759,6 +861,7 @@ export async function listRecipes(ctx: AccessContext, opts: { includeArchived?: 
       and(
         eq(schema.recipes.organizationId, ctx.organizationId),
         opts.includeArchived ? undefined : isNull(schema.recipes.archivedAt),
+        opts.ids && inArray(schema.recipes.id, [...opts.ids]),
       ),
     )
     .orderBy(asc(schema.recipes.course), asc(sql`lower(${schema.recipes.name})`));
@@ -775,16 +878,50 @@ export async function getRecipe(ctx: AccessContext, id: string, dbx: DB = defaul
   return r ? (await costRecipes(ctx, [r], dbx))[0]! : null;
 }
 
+/** Fiches en service qui utilisent directement ce produit, par ordre alphabétique (question avant de l'archiver). */
+export async function recipesUsingItem(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.view");
+  if (!isUuid(itemId)) return [];
+  const rows = await dbx
+    .selectDistinct({ id: schema.recipes.id, name: schema.recipes.name })
+    .from(schema.recipeLines)
+    .innerJoin(schema.recipes, eq(schema.recipes.id, schema.recipeLines.recipeId))
+    .where(
+      and(
+        eq(schema.recipeLines.organizationId, ctx.organizationId),
+        eq(schema.recipes.organizationId, ctx.organizationId),
+        eq(schema.recipeLines.itemId, itemId),
+        isNull(schema.recipes.archivedAt),
+      ),
+    );
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
 /** Marge brute minimum par défaut quand une fiche n'en précise pas (soit un food cost de 30 %). */
 export const DEFAULT_TARGET_MARGIN_PCT = "70";
 
 /** Seuil indicatif de coût matière au-delà duquel une fiche est signalée (en % du prix de vente HT). */
 export const FOOD_COST_ALERT_PCT = new D(32);
 
-/** Articles proposables comme ingrédients, avec leur dernier prix connu (tous établissements accessibles). */
-export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb) {
+/**
+ * Articles proposables comme ingrédients, avec leur dernier prix connu (tous établissements accessibles). `keep` : produits
+ * archivés déjà dans la fiche qu'on modifie ; ils y restent, nommés « (archivé) », au lieu de devenir « indisponibles ».
+ */
+export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb, keep: readonly string[] = []) {
   assertPermission(ctx, "recipes.view");
-  const items = await listItems(ctx, dbx);
+  const kept = keep.length
+    ? await dbx
+        .select()
+        .from(schema.purchaseItems)
+        .where(
+          and(
+            eq(schema.purchaseItems.organizationId, ctx.organizationId),
+            inArray(schema.purchaseItems.id, [...keep]),
+            isNotNull(schema.purchaseItems.archivedAt),
+          ),
+        )
+    : [];
+  const items = [...(await listItems(ctx, dbx)), ...kept];
   const prices = await lastPricesUnchecked(
     ctx,
     await accessibleEstablishmentIds(ctx, dbx),
@@ -795,7 +932,7 @@ export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb)
   );
   return items.map((i) => ({
     id: i.id,
-    name: i.name,
+    name: i.archivedAt ? `${i.name} (archivé)` : i.name,
     unit: i.unit,
     content: resolveItemContent(i),
     price: prices.get(i.id)?.price ?? null,
@@ -805,12 +942,14 @@ export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb)
 }
 
 /** Préparations proposables comme sous-recettes : coût par unité de base, unités possibles. */
-export async function subRecipeOptions(ctx: AccessContext, dbx: DB = defaultDb) {
+export async function subRecipeOptions(ctx: AccessContext, dbx: DB = defaultDb, keep: readonly string[] = []) {
   assertPermission(ctx, "recipes.view");
-  const all = await listRecipes(ctx, {}, dbx);
+  const all = (await listRecipes(ctx, { includeArchived: keep.length > 0 }, dbx)).filter(
+    (r) => !r.recipe.archivedAt || keep.includes(r.recipe.id),
+  );
   return all.map((r) => ({
     id: r.recipe.id,
-    name: r.recipe.name,
+    name: r.recipe.archivedAt ? `${r.recipe.name} (archivée)` : r.recipe.name,
     course: r.recipe.course,
     units: subRecipeUnits(r.recipe),
     portions: r.recipe.portions,

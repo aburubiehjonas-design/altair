@@ -7,7 +7,30 @@ import { MAPPING_TARGETS, VAT_RATES } from "@/lib/imports/sales-mapping-targets"
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+
+/** Envoi coupé ou refusé avant de partir : le message s'affiche, les colonnes déjà associées restent à l'écran (C07-083). */
+const importer = async (p: ImportState, f: FormData): Promise<ImportState> => {
+  let recu: ImportState | null = null;
+  const r = await sansCoupure(async (s: FormState, d: FormData) => {
+    recu = await importSalesAction(p, d);
+    return s;
+  })({ status: "idle", message: null }, f);
+  if (recu) return recu;
+  const vide = { message: r.message ?? MESSAGE_COUPURE, errors: [], warnings: [] };
+  return p.status === "mapping"
+    ? { ...vide, status: "mapping", mapping: p.mapping, coupe: true }
+    : { ...vide, status: "error" };
+};
+
+const SHOWN_WARNINGS = 10;
+/** Les avertissements au-delà des 10 affichés sont comptés, jamais cachés (C19-123). */
+const MoreWarnings = ({ count }: { count: number }) =>
+  count > SHOWN_WARNINGS ? (
+    <li>et {pluriel(count - SHOWN_WARNINGS, "autre avertissement", "autres avertissements")}.</li>
+  ) : null;
 
 export function ImportForm({
   establishments,
@@ -16,7 +39,7 @@ export function ImportForm({
   establishments: { id: string; name: string }[];
   defaultEstablishment: string;
 }) {
-  const [state, action, pending] = useActionState<ImportState, FormData>(importSalesAction, { status: "idle" });
+  const [state, action, pending] = useActionState<ImportState, FormData>(importer, { status: "idle" });
   const actionSubmit = useKeptSubmit(state, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
@@ -51,8 +74,8 @@ export function ImportForm({
           <Label htmlFor="format">Format du fichier</Label>
           <Select id="format" name="format" defaultValue="auto">
             <option value="auto">Détection automatique</option>
-            <option value="v1">ALTAIR v1 (simple)</option>
-            <option value="v2">ALTAIR v2 (enrichi)</option>
+            <option value="v1">Simple (v1)</option>
+            <option value="v2">Détaillé (v2)</option>
           </Select>
         </div>
       </div>
@@ -68,17 +91,18 @@ export function ImportForm({
         {state.status === "success" && (
           <Alert
             tone="success"
-            title={`${pluriel(state.rows, "ligne importée")} depuis ${state.fileName}${state.profile ? ` avec le profil « ${state.profile} »` : state.format === "v2" ? ` (format v2, ${pluriel(state.payments, "paiement")})` : ""}`}
+            title={`${pluriel(state.rows, "ligne importée")} depuis ${state.fileName}${state.profile ? ` avec le profil « ${state.profile} »` : state.format === "v2" ? ` (format détaillé, ${pluriel(state.payments, "paiement")})` : ""}`}
           >
             Total TTC {formatEUR(Money.of(state.totals.ttc))} · HT {formatEUR(Money.of(state.totals.ht))} · TVA{" "}
             {formatEUR(Money.of(state.totals.vat))}. Statut : donnée réelle non validée.
             {state.warnings.length > 0 && (
               <ul className="mt-2 list-disc pl-5 text-xs">
-                {state.warnings.slice(0, 10).map((w, i) => (
+                {state.warnings.slice(0, SHOWN_WARNINGS).map((w, i) => (
                   <li key={i}>
-                    Ligne {w.line} : {w.message}
+                    {w.line > 0 ? `Ligne ${w.line}` : "Fichier"} : {w.message}
                   </li>
                 ))}
+                <MoreWarnings count={state.warnings.length} />
               </ul>
             )}
           </Alert>
@@ -91,7 +115,7 @@ export function ImportForm({
             </Link>
           </Alert>
         )}
-        {state.status === "mapping" && state.errors.length > 0 && (
+        {state.status === "mapping" && (state.errors.length > 0 || state.coupe) && (
           <Alert tone="danger" title={state.message}>
             <ul className="mt-2 max-h-64 list-disc overflow-auto pl-5 text-xs" data-testid="import-errors">
               {state.errors.map((e, i) => (
@@ -117,12 +141,13 @@ export function ImportForm({
             )}
             {state.warnings.length > 0 && (
               <ul className="mt-2 list-disc pl-5 text-xs" data-testid="import-warnings">
-                {state.warnings.slice(0, 10).map((w, i) => (
+                {state.warnings.slice(0, SHOWN_WARNINGS).map((w, i) => (
                   <li key={i}>
                     Avertissement {w.line > 0 ? `ligne ${w.line}` : "fichier"}
                     {w.column ? ` (${w.column})` : ""} : {w.message}
                   </li>
                 ))}
+                <MoreWarnings count={state.warnings.length} />
               </ul>
             )}
           </Alert>

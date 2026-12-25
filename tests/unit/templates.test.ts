@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
-import { contractDoc, missingFor, type ContractData, type Employer, type Person } from "@/lib/team/documents";
+import {
+  amendmentChanges,
+  contractDoc,
+  missingFor,
+  trialRenewalBlocked,
+  type ContractData,
+  type Employer,
+  type Person,
+} from "@/lib/team/documents";
 import {
   advanceRequestDoc,
   amountInWords,
@@ -12,8 +20,10 @@ import {
   placeAndTime,
   renewedTrialEnd,
   titleAmendmentDoc,
+  effectiveTrialEnd,
   trialEndDoc,
   trialLength,
+  trialNotice,
   trialRenewalDoc,
   warningDoc,
   workAttestationDoc,
@@ -88,6 +98,18 @@ describe("modèles du porteur", () => {
     expect(jobFamily("Plongeur", null)).toBe("cuisine");
     expect(trialLength("2026-02-01", "2026-03-31")).toBe("2 mois");
     expect(trialLength("2026-01-31", "2026-03-30")).toBe("2 mois");
+    // Prévenance de l'employeur (L1221-25) et renouvellement signé à temps, une seule fois (C02-155, C02-156).
+    expect(trialNotice("2026-03-01", "2026-03-08")).toEqual({ label: "24 heures", until: "2026-03-09" });
+    expect(trialNotice("2026-03-01", "2026-03-09")).toEqual({ label: "48 heures", until: "2026-03-11" });
+    expect(trialNotice("2026-03-01", "2026-04-01")).toEqual({ label: "2 semaines", until: "2026-04-15" });
+    expect(trialNotice("2026-03-01", "2026-06-01")).toEqual({ label: "1 mois", until: "2026-07-01" });
+    const c = { kind: "cdi", category: "employe", startDate: "2026-02-01", trialEndDate: "2026-03-31" };
+    expect(effectiveTrialEnd(c, "2026-03-31")).toBe("2026-05-31");
+    expect(effectiveTrialEnd(c, "2026-04-01")).toBe("2026-03-31");
+    expect(effectiveTrialEnd({ ...c, trialEndDate: "2026-05-31" }, "2026-03-20")).toBe("2026-05-31");
+    // Contrat commencé un 31, mois d'arrivée plus court : l'essai finit au dernier jour du mois (C02-154).
+    expect(trialLength("2026-12-31", "2027-02-28")).toBe("2 mois");
+    expect(renewedTrialEnd("2026-12-31", "2027-02-28")).toBe("2027-04-30");
     expect(trialLength("2026-02-01", "2026-02-15")).toBe("15 jours");
     expect(renewedTrialEnd("2026-02-01", "2026-03-31")).toBe("2026-05-31");
     expect(renewedTrialEnd("2026-02-01", "2026-02-15")).toBe("2026-03-02");
@@ -183,6 +205,32 @@ describe("modèles du porteur", () => {
     );
   });
 
+  it("avenant à temps partiel : la répartition par jour est écrite, ou demandée (C02-127)", () => {
+    const part = { ...base, id: "c2", startDate: "2026-07-01", weeklyHours: "24", monthlyGross: "1300" };
+    const days = "mardi au vendredi, 6 h par jour";
+    const h = text(hoursAmendmentDoc(em, p, base, base, { ...part, partTimeSchedule: days }, NOW));
+    expect(h).toContain(`répartie entre les jours de la semaine comme suit : ${days}`);
+    expect(h).toContain("L3123-11");
+    expect(amendmentChanges(base, { ...part, partTimeSchedule: days }).join(" ")).toContain(days);
+    expect(missingFor("avenant", em, p, part, base).join(" ")).toContain("L3123-6");
+    expect(missingFor("avenant", em, p, { ...part, partTimeSchedule: days }, base)).toEqual([]);
+    // Un avenant qui ne touche ni la durée ni la répartition n'est pas bloqué, un temps plein non plus.
+    expect(missingFor("avenant", em, p, { ...part, position: "Cheffe de rang" }, part)).toEqual([]);
+    expect(missingFor("avenant", em, p, { ...base, weeklyHours: "42" }, base)).toEqual([]);
+    // Répartition seule modifiée : l'avenant le dit, au lieu de « Aucune modification de fond ».
+    expect(
+      amendmentChanges({ ...part, partTimeSchedule: days }, { ...part, partTimeSchedule: "lundi au jeudi, 6 h" }),
+    ).toHaveLength(1);
+  });
+
+  it("essai non renouvelable au niveau I, échelon 1 et en CDD (C02-128)", () => {
+    expect(trialRenewalBlocked(base)).toBeNull();
+    expect(trialRenewalBlocked({ ...base, step: "1" })).toMatch(/art\. 13/);
+    expect(trialRenewalBlocked({ ...base, kind: "cdd" })).toMatch(/durée déterminée/);
+    expect(text(cdiDoc(em, p, base, { team: "Salle" }, NOW))).toContain("renouvelable 1 fois pour 2 mois");
+    expect(text(cdiDoc(em, p, { ...base, step: "1" }, { team: "Salle" }, NOW))).not.toContain("renouvelable");
+  });
+
   it("avenants : durée et rémunération, intitulé de poste", () => {
     const next = { ...base, id: "c2", startDate: "2026-07-01", weeklyHours: "42", monthlyGross: "2350" };
     const h = text(hoursAmendmentDoc(em, p, base, base, next, NOW));
@@ -228,6 +276,12 @@ describe("modèles du porteur", () => {
     const f = text(trialEndDoc(em, p, base, "2026-03-10", NOW));
     expect(f).toContain("d'une durée de 2 mois, devait initialement prendre fin le 31 mars 2026");
     expect(f).toContain("prendra fin le 10 mars 2026 au soir");
+    // Prévenance trop courte : la lettre annonce l'indemnité au lieu d'affirmer que le délai est tenu (C02-156).
+    const short = text(trialEndDoc(em, p, base, "2026-02-16", new Date("2026-02-15T10:00:00Z"), "2026-05-31"));
+    expect(short).toContain("Elle a été renouvelée, avec votre accord, jusqu'au 31 mai 2026.");
+    expect(short).toContain("délai de prévenance de 48 heures");
+    expect(short).toContain("jusqu'au 17 février 2026, indemnité de congés payés comprise");
+    expect(short).not.toContain("Conformément au délai de prévenance applicable");
     const n = text(trialRenewalDoc(em, p, base, NOW));
     expect(n).toContain("arrivant à échéance le 31 mars 2026, est renouvelée pour une durée de 2 mois");
     expect(n).toContain("Elle prendra fin le 31 mai 2026.");
@@ -243,6 +297,9 @@ describe("modèles du porteur", () => {
     expect(a).toMatch(/Montant demandé : 300,00\s€/);
     expect(a).toContain("trois-cents euros");
     expect(a).toContain("Au titre du mois de : décembre 2026");
+    // C02-129 : l'acompte de quinzaine est un droit (L3242-1).
+    expect(a).toContain("L3242-1");
+    expect(a).not.toContain("ne constitue pas un droit");
     expect(text(advanceRequestDoc(em, p, { position: null, hiredOn: null, amount: null, month: null }, NOW))).toContain(
       "……",
     );

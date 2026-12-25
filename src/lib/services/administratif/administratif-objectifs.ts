@@ -3,11 +3,12 @@
  * tout le reste vient des ventes de caisse importées, du planning, des contrats et du calendrier. Rien n'est saisi deux fois.
  * Droits : « sales.view ». Masse salariale en % : « finance.view » en plus ; montants de salaires : « team.sensitive » en plus.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lt, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, addDays, weakestStatus, type DataStatus } from "@/lib/finance";
+import { D, addDays, comparisonPeriod, weakestStatus, type DataStatus } from "@/lib/finance";
 import { departmentOf, notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
 import {
   HISTORY_DAYS,
@@ -17,6 +18,7 @@ import {
   coversFor,
   daysBetween,
   growth,
+  historyEnd,
   hoursFor,
   isoWeekday,
   monthInsights,
@@ -40,6 +42,8 @@ import { getOrganization } from "@/lib/services/account/structure";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { planningObjectives, saveDayBudgets } from "@/lib/services/team/planning-strip";
 import { saveSalesGoal } from "@/lib/services/finance/budget";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
+import { yearCompareMode } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 
 export class ObjectiveError extends DomainError {}
@@ -117,37 +121,26 @@ async function lastSoldDay(ctx: AccessContext, estId: string, today: string, dbx
 
 type Est = Awaited<ReturnType<typeof requireEstablishment>>;
 async function calendarNotes(ctx: AccessContext, est: Est, from: string, to: string, dbx: DB) {
-  const E = schema.forecastEvents,
-    X = schema.reservationExceptions;
-  const [, events, closures] = await Promise.all([
-    ensureSchoolCalendar(dbx),
-    dbx
-      .select()
-      .from(E)
-      .where(
-        and(
-          eq(E.organizationId, ctx.organizationId),
-          lte(E.fromDay, to),
-          gte(E.toDay, from),
-          or(isNull(E.establishmentId), eq(E.establishmentId, est.id)),
-        ),
-      )
-      .orderBy(asc(E.fromDay)),
-    dbx
-      .select({ day: X.day })
-      .from(X)
-      .where(
-        and(
-          eq(X.organizationId, ctx.organizationId),
-          eq(X.establishmentId, est.id),
-          gte(X.day, from),
-          lte(X.day, to),
-          eq(X.closed, true),
-          isNull(X.serviceId),
-        ),
-      ),
+  const E = schema.forecastEvents;
+  const [, events, closures] = await allFor(dbx, [
+    () => ensureSchoolCalendar(dbx),
+    () =>
+      dbx
+        .select()
+        .from(E)
+        .where(
+          and(
+            eq(E.organizationId, ctx.organizationId),
+            lte(E.fromDay, to),
+            gte(E.toDay, from),
+            or(isNull(E.establishmentId), eq(E.establishmentId, est.id)),
+          ),
+        )
+        .orderBy(asc(E.fromDay)),
+    // C19-134 : fermetures des Réservations et de HACCP ; un congé noté dans HACCP gardait son objectif.
+    () => enteredClosuresUnchecked(ctx, [est.id], { from, to }, dbx),
   ]);
-  const closed = new Set(closures.map((c) => c.day));
+  const closed = new Set(closures.map((c) => c.date));
   const department = departmentOf(est.postalCode);
   return new Map<string, CalendarNote>(
     daysBetween(from, to).map((date) => {
@@ -177,33 +170,36 @@ async function loadMonths(ctx: AccessContext, est: Est, months: string[], today:
     to = monthPeriod(months[months.length - 1]!).to;
   const B = schema.monthlyBudgets,
     P = schema.payrollParameters;
-  const [sales, through, notes, budgets, targets] = await Promise.all([
-    dailySales(ctx, est.id, addDays(from, -HISTORY_DAYS), to, dbx),
-    lastSoldDay(ctx, est.id, today, dbx),
-    calendarNotes(ctx, est, from, to, dbx),
-    dbx
-      .select({ month: B.month, revenueHt: B.revenueHt, revenueTtc: B.revenueTtc, covers: B.covers })
-      .from(B)
-      .where(
-        and(
-          eq(B.organizationId, ctx.organizationId),
-          eq(B.establishmentId, est.id),
-          inArray(
-            B.month,
-            months.map((m) => `${m}-01`),
+  const [sales, through, notes, budgets, targets] = await allFor(dbx, [
+    () => dailySales(ctx, est.id, addDays(historyEnd(from, today), -HISTORY_DAYS), to, dbx),
+    () => lastSoldDay(ctx, est.id, today, dbx),
+    () => calendarNotes(ctx, est, from, to, dbx),
+    () =>
+      dbx
+        .select({ month: B.month, revenueHt: B.revenueHt, revenueTtc: B.revenueTtc, covers: B.covers })
+        .from(B)
+        .where(
+          and(
+            eq(B.organizationId, ctx.organizationId),
+            eq(B.establishmentId, est.id),
+            inArray(
+              B.month,
+              months.map((m) => `${m}-01`),
+            ),
           ),
         ),
-      ),
-    dbx
-      .select({ from: P.effectiveFrom, ht: P.targetMonthlySalesHt })
-      .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)))
-      .orderBy(asc(P.effectiveFrom)),
+    () =>
+      dbx
+        .select({ from: P.effectiveFrom, ht: P.targetMonthlySalesHt })
+        .from(P)
+        .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)))
+        .orderBy(asc(P.effectiveFrom)),
   ]);
   const byDay = new Map(sales.map((s) => [s.date, s]));
   const data = months.map((month): MonthData => {
     const p = monthPeriod(month);
-    const history = sales.filter((s) => s.date >= addDays(p.from, -HISTORY_DAYS) && s.date < p.from && s.date < today);
+    const end = historyEnd(p.from, today);
+    const history = sales.filter((s) => s.date >= addDays(end, -HISTORY_DAYS) && s.date < end);
     const own = sales.filter((s) => s.date >= p.from && s.date <= p.to && s.date < today);
     const b = budgets.find((x) => x.month === p.from);
     const measured = [history, own].find((r) => total(r, "ttc").gt(0));
@@ -250,7 +246,10 @@ async function loadMonths(ctx: AccessContext, est: Est, months: string[], today:
 
 /** D'où viennent les ventes affichées : statut le plus faible, dernier jour et dernier import. */
 async function provenance(ctx: AccessContext, est: Est, rows: readonly DaySales[], through: string | null, dbx: DB) {
-  const [org, lastImport] = await Promise.all([getOrganization(ctx, dbx), lastSalesImport(ctx, [est.id], dbx)]);
+  const [org, lastImport] = await allFor(dbx, [
+    () => getOrganization(ctx, dbx),
+    () => lastSalesImport(ctx, [est.id], dbx),
+  ]);
   return {
     status: rows.length ? weakestStatus(rows.map((r) => r.status)) : ("missing" as DataStatus),
     through,
@@ -265,9 +264,9 @@ const seesWages = (ctx: AccessContext) => seesPayroll(ctx) && hasPermission(ctx,
 /** Masse salariale à ne pas dépasser (RH › Objectifs, sinon Finance › Budget) et coût horaire moyen chargé. */
 async function payrollLimits(ctx: AccessContext, est: Est, on: string, dbx: DB) {
   if (!seesPayroll(ctx)) return null;
-  const [limit, plan] = await Promise.all([
-    laborAlertThresholds(ctx, [est.id], on, dbx),
-    hasPermission(ctx, "team.view") ? planningObjectives(ctx, est.id, on, dbx) : null,
+  const [limit, plan] = await allFor(dbx, [
+    () => laborAlertThresholds(ctx, [est.id], on, dbx),
+    () => (hasPermission(ctx, "team.view") ? planningObjectives(ctx, est.id, on, dbx) : null),
   ]);
   return { maxPct: limit.get(est.id)?.pct ?? null, hourly: plan?.rate?.loaded ?? null };
 }
@@ -315,6 +314,20 @@ function weekNotes(days: readonly DayGoal[], est: Est) {
   return [...dated, ...[...school].map((label) => ({ date: null, label }))];
 }
 
+/** Objectif du mois seul (accueil Administratif) : même calcul que `objectiveMonth`, sans heures ni masse salariale. */
+export async function monthGoal(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  checkMonth(month);
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return (await loadMonths(ctx, est, [month], today, dbx)).data[0]!.goal;
+}
+
 /** Onglet Objectif : le mois, la semaine type, les créneaux, les semaines et les heures de planning. */
 export async function objectiveMonth(
   ctx: AccessContext,
@@ -328,10 +341,11 @@ export async function objectiveMonth(
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const p = monthPeriod(month);
   const before = shiftMonth(month, -1);
-  const [{ data, through, sales }, limits, hourly] = await Promise.all([
-    loadMonths(ctx, est, [before, month], today, dbx),
-    payrollLimits(ctx, est, today > p.to ? p.to : today, dbx),
-    hourlySales(ctx, est, addDays(p.from, -HISTORY_DAYS), addDays(p.from, -1), dbx),
+  const end = historyEnd(p.from, today);
+  const [{ data, through, sales }, limits, hourly] = await allFor(dbx, [
+    () => loadMonths(ctx, est, [before, month], today, dbx),
+    () => payrollLimits(ctx, est, today > p.to ? p.to : today, dbx),
+    () => hourlySales(ctx, est, addDays(end, -HISTORY_DAYS), addDays(end, -1), dbx),
   ]);
   const m = data[1]!;
   const weeks = weeksOfMonth(month);
@@ -419,17 +433,27 @@ export async function weekReview(
   const from = mondayOf(anyDay),
     to = addDays(from, 6);
   const months = [...new Set([from.slice(0, 7), to.slice(0, 7)])];
-  const [{ data, through, sales }, limits] = await Promise.all([
-    loadMonths(ctx, est, months, today, dbx),
-    payrollLimits(ctx, est, to, dbx),
+  const [{ data, through, sales }, limits] = await allFor(dbx, [
+    () => loadMonths(ctx, est, months, today, dbx),
+    () => payrollLimits(ctx, est, to, dbx),
   ]);
   const week = data.flatMap((m) => m.days).filter((d) => d.date >= from && d.date <= to);
   const until = through !== null && through < to ? through : to;
   const known = through === null ? [] : week.filter((d) => d.date <= until);
   const totals = totalsOf(known);
-  const m = data[data.length - 1]!;
+  // Semaine à cheval sur deux mois : le mois montré est celui du dernier jour connu, pas un mois qui n'a pas commencé.
+  const anchor = known.length ? until : today >= from && today <= to ? today : to;
+  const m = data.find((x) => x.month === anchor.slice(0, 7))!;
+  const aims = data.flatMap((x) => {
+    const days = known.filter((d) => d.date.startsWith(x.month));
+    return days.length ? [{ month: x.month, goal: totalsOf(days).goal, average: x.goal?.average ?? null }] : [];
+  });
   const monthDone = totalsOf(upTo(m.days, through === null ? null : until));
-  const goalAverage = m.goal?.average ?? null;
+  // Chaque jour se compare au couvert moyen visé de son propre mois.
+  const planned = aims.map((x) => coversFor(x.goal, x.average));
+  const goalCovers =
+    planned.length && planned.every((n) => n !== null) ? planned.reduce<number>((a, n) => a + n!, 0) : null;
+  const goalAverage = aims.length > 1 ? averageCover(totals.goal, goalCovers) : (m.goal?.average ?? null);
   const payroll = known.length ? await payrollActual(ctx, est, from, until, dbx) : null;
   const left = m.days.filter((d) => d.date > until && !d.closed).length;
   const rest = m.goal && monthDone.sales !== null ? new D(m.goal.ttc).minus(monthDone.sales) : null;
@@ -444,7 +468,9 @@ export async function weekReview(
     totals,
     average: averageCover(totals.sales, totals.covers),
     goalAverage,
-    goalCovers: coversFor(totals.goal, goalAverage),
+    goalCovers,
+    /** Premier mois de la semaine qui n'a pas d'objectif, cité à l'écran. */
+    withoutGoal: aims.find((x) => x.goal === null)?.month ?? null,
     payroll,
     maxPct: limits?.maxPct ?? null,
     insights: known.length ? weekInsights(known, monthDone, m.month, until) : [],
@@ -463,20 +489,26 @@ export async function weekReview(
     rest: rest === null ? null : rest.toFixed(2),
     restPerDay: rest !== null && left && rest.gt(0) ? rest.div(left).toFixed(2) : null,
     daysLeft: left,
+    /** Le reste à faire se compte à partir du lendemain des dernières ventes reçues (C19-136). */
+    restFrom: addDays(until, 1),
+    /** Semaine ancienne : des ventes plus récentes sont connues, ou le mois est fini. Le reste se lit au passé (C05-075). */
+    restPast: (through !== null && through > until) || today > monthPeriod(m.month).to,
     source: await provenance(ctx, est, sales, through, dbx),
   };
 }
 export type WeekReview = Awaited<ReturnType<typeof weekReview>>;
 
-/** Ventes TTC des mêmes jours un an avant : ventes importées, sinon l'historique mensuel importé ; null si incomplet. */
+/** Écart toléré, en jours de vente, entre deux mois que l'on compare. */
+const SAME_DAYS = 4;
+/** Ventes TTC un an avant (mois entier, sinon mêmes jours de semaine comme Finance, C19-135) : ventes importées, sinon l'historique mensuel importé ; null si incomplet. */
 async function yearBefore(ctx: AccessContext, est: Est, month: string, until: string, soldDays: number, dbx: DB) {
   const back = shiftMonth(month, -12);
-  const end = monthPeriod(back).to;
-  const to = until >= monthPeriod(month).to ? end : [`${back}-${until.slice(8)}`, end].sort()[0]!;
-  const rows = await dailySales(ctx, est.id, `${back}-01`, to, dbx);
+  const period = { from: `${month}-01`, to: until };
+  const last = comparisonPeriod(period, yearCompareMode(period))!;
+  const rows = await dailySales(ctx, est.id, last.from, last.to, dbx);
   // Un mois à moitié importé ferait croire à une forte hausse : il faut presque autant de jours de vente.
-  if (rows.length && rows.length + 4 >= soldDays) return total(rows, "ttc").toFixed(2);
-  if (to !== end) return null;
+  if (rows.length && rows.length + SAME_DAYS >= soldDays) return total(rows, "ttc").toFixed(2);
+  if (until < monthPeriod(month).to) return null;
   const H = schema.salesMonthHistory;
   const [h] = await dbx
     .select({ ttc: H.amountTtc })
@@ -525,51 +557,54 @@ async function teamFacts(ctx: AccessContext, est: Est, from: string, to: string,
     G = schema.planningSignatures,
     Q = schema.salesQuizzes,
     A = schema.salesQuizAnswers;
-  const [reviews, plannings, quiz] = await Promise.all([
-    hasPermission(ctx, "reviews.view")
-      ? dbx
-          .select({
-            all: sql<number>`count(*)::int`,
-            five: sql<number>`count(*) FILTER (WHERE ${V.rating} = 5)::int`,
-          })
-          .from(V)
-          .where(
-            and(
-              eq(V.organizationId, ctx.organizationId),
-              eq(V.establishmentId, est.id),
-              gte(V.reviewedOn, from),
-              lte(V.reviewedOn, to),
-            ),
-          )
-      : [],
-    hasPermission(ctx, "team.view")
-      ? dbx
-          .select({ sent: sql<number>`count(*)::int`, signed: sql<number>`count(${G.id})::int` })
-          .from(R)
-          .leftJoin(G, and(eq(G.employeeId, R.employeeId), eq(G.period, R.period), eq(G.weekStart, R.periodStart)))
-          .where(
-            and(
-              eq(R.organizationId, ctx.organizationId),
-              eq(R.establishmentId, est.id),
-              gte(R.periodStart, from),
-              lte(R.periodStart, to),
-            ),
-          )
-      : [],
-    hasPermission(ctx, "team.manage")
-      ? dbx
-          .select({ mark: sql<string | null>`round(avg(${A.correct}::numeric * 20 / ${A.total}), 1)::text` })
-          .from(A)
-          .innerJoin(Q, eq(Q.id, A.quizId))
-          .where(
-            and(
-              eq(A.organizationId, ctx.organizationId),
-              eq(Q.establishmentId, est.id),
-              gte(Q.day, from),
-              lte(Q.day, to),
-            ),
-          )
-      : [],
+  const [reviews, plannings, quiz] = await allFor(dbx, [
+    () =>
+      hasPermission(ctx, "reviews.view")
+        ? dbx
+            .select({
+              all: sql<number>`count(*)::int`,
+              five: sql<number>`count(*) FILTER (WHERE ${V.rating} = 5)::int`,
+            })
+            .from(V)
+            .where(
+              and(
+                eq(V.organizationId, ctx.organizationId),
+                eq(V.establishmentId, est.id),
+                gte(V.reviewedOn, from),
+                lte(V.reviewedOn, to),
+              ),
+            )
+        : [],
+    () =>
+      hasPermission(ctx, "team.view")
+        ? dbx
+            .select({ sent: sql<number>`count(*)::int`, signed: sql<number>`count(${G.id})::int` })
+            .from(R)
+            .leftJoin(G, and(eq(G.employeeId, R.employeeId), eq(G.period, R.period), eq(G.weekStart, R.periodStart)))
+            .where(
+              and(
+                eq(R.organizationId, ctx.organizationId),
+                eq(R.establishmentId, est.id),
+                gte(R.periodStart, from),
+                lte(R.periodStart, to),
+              ),
+            )
+        : [],
+    () =>
+      hasPermission(ctx, "team.manage")
+        ? dbx
+            .select({ mark: sql<string | null>`round(avg(${A.correct}::numeric * 20 / ${A.total}), 1)::text` })
+            .from(A)
+            .innerJoin(Q, eq(Q.id, A.quizId))
+            .where(
+              and(
+                eq(A.organizationId, ctx.organizationId),
+                eq(Q.establishmentId, est.id),
+                gte(Q.day, from),
+                lte(Q.day, to),
+              ),
+            )
+        : [],
   ]);
   return {
     reviews: reviews[0]?.all ? reviews[0] : null,
@@ -597,13 +632,13 @@ export async function monthReview(
   const known = upTo(m.days, until);
   const totals = totalsOf(known);
   const sold = known.filter((d) => d.sales !== null).length;
-  const [before, payroll, limits, cats, team, source] = await Promise.all([
-    until && sold ? yearBefore(ctx, est, month, until, sold, dbx) : null,
-    until && sold ? payrollActual(ctx, est, p.from, until, dbx) : null,
-    payrollLimits(ctx, est, p.to < today ? p.to : today, dbx),
-    until && sold ? categories(ctx, est, p.from, until, dbx) : [],
-    teamFacts(ctx, est, p.from, p.to, dbx),
-    provenance(ctx, est, sales, through, dbx),
+  const [before, payroll, limits, cats, team, source] = await allFor(dbx, [
+    () => (until && sold ? yearBefore(ctx, est, month, until, sold, dbx) : null),
+    () => (until && sold ? payrollActual(ctx, est, p.from, until, dbx) : null),
+    () => payrollLimits(ctx, est, p.to < today ? p.to : today, dbx),
+    () => (until && sold ? categories(ctx, est, p.from, until, dbx) : []),
+    () => teamFacts(ctx, est, p.from, p.to, dbx),
+    () => provenance(ctx, est, sales, through, dbx),
   ]);
   const average = averageCover(totals.sales, totals.covers);
   const goalAverage = m.goal?.average ?? null;
@@ -622,6 +657,11 @@ export async function monthReview(
       until: t.sales !== null && through! < monthPeriod(x.month).to ? through : null,
     };
   });
+  // Premier mois d'import commencé en cours de route : le comparer au mois entier annoncerait une fausse hausse.
+  const firstSale = sales.reduce<string | null>((a, x) => (a === null || x.date < a ? x.date : a), null);
+  const previousSold = data[1]!.days.filter((d) => d.sales !== null).length;
+  const previousFrom =
+    firstSale && firstSale.startsWith(months[1]!) && previousSold + SAME_DAYS < sold ? firstSale : null;
   return {
     establishment: est.name,
     month,
@@ -640,7 +680,9 @@ export async function monthReview(
     weeks,
     insights: sold ? monthInsights({ totals, average, goalAverage, goalCovers, weeks }) : [],
     history,
-    previousGrowth: until === p.to ? growth(totals.sales, history[1]!.sales) : null,
+    previousGrowth: until === p.to && !previousFrom ? growth(totals.sales, history[1]!.sales) : null,
+    /** Premier jour de vente du mois d'avant quand il est trop incomplet pour être comparé. */
+    previousFrom,
     nextGrowth: until === p.to ? growth(history[3]!.goal, totals.sales) : null,
     categories: cats,
     team,
@@ -682,7 +724,8 @@ export async function saveObjective(
   if (v.revenueHt?.trim() && !revenueHt) throw new ObjectiveError("Montant HT invalide.");
   if (!revenueHt) {
     const from = `${v.month}-01`;
-    const rows = await dailySales(ctx, est.id, addDays(from, -HISTORY_DAYS), monthPeriod(v.month).to, dbx);
+    const start = addDays(historyEnd(from, today), -HISTORY_DAYS);
+    const rows = await dailySales(ctx, est.id, start, monthPeriod(v.month).to, dbx);
     const known = rows.filter((r) => r.date < today);
     const ttc = total(known, "ttc");
     if (!ttc.gt(0))

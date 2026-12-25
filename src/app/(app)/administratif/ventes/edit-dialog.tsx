@@ -1,9 +1,10 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { useActionState, useEffect, useId, useRef, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { IDLE, type FormState } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, buttonClass } from "@/components/ui/primitives";
 import { showToast } from "@/components/ui/toast";
@@ -20,6 +21,7 @@ export function EditDialog({
   submit,
   remove,
   onClose,
+  loadedAt,
   children,
 }: {
   title: string;
@@ -28,6 +30,8 @@ export function EditDialog({
   submit: string;
   remove?: { action: Action; label: string; confirm: string };
   onClose: () => void;
+  /** Prévenir si une autre personne l'a modifiée depuis l'arrivée de ces données. */
+  loadedAt?: RefObject<number>;
   children: ReactNode;
 }) {
   const id = useId();
@@ -52,7 +56,7 @@ export function EditDialog({
       aria-labelledby={id}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && close()}
-      className="m-auto w-[min(560px,calc(100vw-1.5rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
+      className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
       data-edit-dialog
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -71,6 +75,7 @@ export function EditDialog({
       <div className="max-h-[75vh] overflow-y-auto px-5 py-4">
         <form onSubmit={onSubmit} className="space-y-4">
           <Hidden values={hidden} />
+          {loadedAt && <OpenedSince loadedAt={loadedAt} />}
           {children}
           <button type="submit" disabled={pending} className={buttonClass("primary", "md") + " h-11 w-full"}>
             {pending ? "Enregistrement…" : submit}

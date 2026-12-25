@@ -1,11 +1,16 @@
 /**
  * Règles pures des photos de produits en lot (v0.353), partagées par le serveur et le navigateur (aucun accès à la base).
  */
+import { sansAccent } from "@/lib/format/sans-accent";
+
 /** Mot-clé des photos posées par un lot : elles seules peuvent être remplacées par un nouveau lot sans le demander. */
 export const PHOTO_LOT_TAG = "photo en lot";
 /** Images envoyées par appel (sous la limite de 5 Mo d'une action serveur). */
 export const PHOTO_LOT_BATCH_BYTES = 3_500_000;
 export const PHOTO_LOT_MAX_FILES = 2000;
+/** Poids maximal d'une photo de la photothèque ALTAIR (contrôlé par le navigateur, puis par le serveur). */
+export const LIBRARY_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const LIBRARY_PHOTO_TOO_HEAVY = "Image trop lourde : 2 Mo au maximum.";
 const IMAGE_EXT = /\.(webp|jpe?g|png)$/i;
 
 const STOP = new Set([
@@ -76,6 +81,38 @@ export function isLotImage(path: string): boolean {
   return IMAGE_EXT.test(path) && !path.split(/[\\/]/).some((p) => p.startsWith(".") || p === "__MACOSX");
 }
 
+/** Poids maximal d'une photo (même limite que la médiathèque). */
+export const PHOTO_LOT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const OTHER_IMAGE_EXT = /\.(heic|heif|avif|gif|bmp|tiff?|svg)$/i;
+/** Photo d'un format que le navigateur n'affiche pas partout (iPhone, dessin) : à signaler, jamais à passer sous silence. */
+export const autreFormatDImage = (path: string) =>
+  OTHER_IMAGE_EXT.test(path) && isLotImage(path.replace(OTHER_IMAGE_EXT, ".jpg"));
+export const AUTRE_FORMAT = "format non pris en charge, enregistrez-la en JPEG, PNG ou WebP";
+export type SetAside = { file: string; reason: string };
+
+/**
+ * Tri des fichiers d'un lot avant l'aperçu : les images à garder, et celles écartées avec leur raison, à montrer à la personne.
+ * Les dossiers, les copies de macOS et les autres documents du ZIP ne sont pas des photos : ils ne sont pas signalés.
+ */
+export function sortLotFiles(files: readonly { path: string; size: number }[]): { keep: string[]; aside: SetAside[] } {
+  const keep: string[] = [],
+    aside: SetAside[] = [];
+  for (const { path, size } of files) {
+    if (!isLotImage(path)) {
+      if (autreFormatDImage(path)) aside.push({ file: path, reason: AUTRE_FORMAT });
+    } else if (size > PHOTO_LOT_MAX_IMAGE_BYTES)
+      aside.push({
+        file: path,
+        reason: `trop lourde, ${(size / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo pour 5 Mo au plus`,
+      });
+    else if (path.length > 300) aside.push({ file: path, reason: "nom de dossier et de fichier trop long" });
+    else if (keep.length >= PHOTO_LOT_MAX_FILES)
+      aside.push({ file: path, reason: `au-delà de ${PHOTO_LOT_MAX_FILES} images, déposez-la dans un second lot` });
+    else keep.push(path);
+  }
+  return { keep, aside };
+}
+
 /** `photoSha` : empreinte SHA-256 de la photo actuelle du produit (pour ne jamais reposer la même image, v0.358). */
 export type LotItem = { id: string; name: string; photo: "aucune" | "lot" | "restaurant"; photoSha?: string | null };
 export type LotMatch =
@@ -114,6 +151,13 @@ export function matchPhotoLot(
   cands.sort((a, b) => a.extra - b.extra || b.size - a.size);
   const out = new Map<number, LotMatch>();
   const takenItem = new Set<number>();
+  // Rangés par image : relire tous les rapprochements à chaque image arrêtait le serveur sur un gros lot (C13-096).
+  const byFile = new Map<number, Cand[]>();
+  for (const c of cands) {
+    const own = byFile.get(c.fi);
+    if (own) own.push(c);
+    else byFile.set(c.fi, [c]);
+  }
   const seenName = new Map<string, string>();
   const seenHash = new Map<string, string>();
   files.forEach((f, fi) => {
@@ -129,7 +173,7 @@ export function matchPhotoLot(
   });
   for (const c of cands) {
     if (out.has(c.fi) || takenItem.has(c.pi)) continue;
-    const peers = cands.filter((o) => o.fi === c.fi && o.extra === c.extra && !takenItem.has(o.pi));
+    const peers = byFile.get(c.fi)!.filter((o) => o.extra === c.extra && !takenItem.has(o.pi));
     if (peers.length > 1) {
       out.set(c.fi, {
         file: files[c.fi]!,
@@ -156,4 +200,27 @@ export function matchPhotoLot(
     );
   }
   return files.map((f, fi) => out.get(fi) ?? { file: f, status: "aucun_produit" as const });
+}
+
+/** Range les images par envois qui tiennent sous `PHOTO_LOT_BATCH_BYTES`, dans l'ordre reçu. */
+export function photoBatches<T extends { bytes: Uint8Array }>(images: readonly T[]): T[][] {
+  const batches: T[][] = [];
+  let size = 0;
+  for (const image of images) {
+    const last = batches.at(-1);
+    if (!last || size + image.bytes.length > PHOTO_LOT_BATCH_BYTES) {
+      batches.push([image]);
+      size = 0;
+    } else last.push(image);
+    size += image.bytes.length;
+  }
+  return batches;
+}
+
+/** Recherche dans la photothèque : chaque mot tapé se trouve dans le nom ou un autre nom, sans accents ni casse. */
+export function photoMatchesSearch(photo: { name: string; aliases: readonly string[] }, search: string): boolean {
+  const text = sansAccent([photo.name, ...photo.aliases].join(" "));
+  return sansAccent(search)
+    .split(/\s+/)
+    .every((w) => text.includes(w));
 }

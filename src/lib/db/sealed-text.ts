@@ -21,7 +21,9 @@ export function sealText(plain: string, env: Record<string, string | undefined> 
   if (!plain || isSealedText(plain)) return plain;
   if (encryptionAvailable()) return seal(plain);
   if (env.NODE_ENV === "production")
-    throw new Error("Chiffrement indisponible sur ce serveur : impossible d'enregistrer une donnée de santé.");
+    throw new Error(
+      "Rien n'a été enregistré : la protection des données de santé est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   return plain;
 }
 
@@ -42,4 +44,11 @@ export const sealedText = customType<{ data: string; driverData: string }>({
 });
 
 /** Colonnes scellées par `sealedText` (rotation des clés et rattrapage des valeurs en clair). */
-export const SEALED_TEXT_COLUMNS = [{ table: "customers", column: "allergies" }] as const;
+export const SEALED_TEXT_COLUMNS = [
+  { table: "customers", column: "allergies" },
+  { table: "accident_records", column: "person_name" },
+  { table: "accident_records", column: "circumstances" },
+  { table: "accident_records", column: "injury" },
+  { table: "accident_records", column: "care" },
+  { table: "accident_records", column: "cancel_reason" },
+] as const;

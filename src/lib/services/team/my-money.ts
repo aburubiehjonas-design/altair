@@ -8,6 +8,8 @@ import { and, eq, gte, inArray, isNull, lte, max, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  type OperatingResult,
+  costOnSide,
   Money,
   addDays,
   comparisonPeriod,
@@ -22,7 +24,7 @@ import {
   type ProfitGranularity,
 } from "@/lib/finance";
 import { getOperatingResult, getTicketMetrics } from "@/lib/services/steering/reporting";
-import { LOSS_REASONS } from "@/lib/services/purchasing/products";
+import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -34,6 +36,8 @@ export interface MoneyYear {
   period: Period;
   cards: MoneyCard[];
   marketingHt: string | null;
+  /** Tout le CA vient du comptable (mois entiers) : aucune vente de caisse n'est attendue. */
+  revenueFromBooks: boolean;
 }
 export interface MyMoney {
   period: Period;
@@ -226,7 +230,7 @@ export async function revenueSplit(
   ctx: AccessContext,
   establishmentIds: string[],
   p: Period,
-  dbx: DB,
+  dbx: DB = defaultDb,
 ): Promise<RevenueSplit | null> {
   if (!establishmentIds.length) return null;
   const e = schema.salesEntries;
@@ -257,7 +261,68 @@ export async function revenueSplit(
   return { foodHt: food.toFixed(), drinksHt: drinks.toFixed() };
 }
 
+/**
+ * Le même résultat, avec les coûts nourriture et boissons sur leur propre CA (`costOnSide`) : ce que montrent Mon argent,
+ * Budget et Résultat. `foodBaseHt` est le CA qui sert de base au coût nourriture (C19-099).
+ */
+export async function withSideRatios(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  p: Period,
+  r: OperatingResult,
+  dbx: DB = defaultDb,
+): Promise<OperatingResult & { foodBaseHt: string | null; foodOnSide: boolean }> {
+  const split = await revenueSplit(ctx, establishmentIds, p, dbx);
+  const food = costOnSide(r, split, "food");
+  const foodOnSide = split !== null && food !== r.foodCostRatio;
+  return {
+    ...r,
+    foodCostRatio: food,
+    beverageCostRatio: costOnSide(r, split, "beverage"),
+    foodBaseHt: foodOnSide ? split.foodHt : r.revenueHt.value,
+    foodOnSide,
+  };
+}
+
 const PAST_YEARS = new TtlCache<MoneyYear>(10 * 60 * 1000, 300);
+
+export interface EstablishmentMoney {
+  id: string;
+  current: MoneyCard[];
+  previous: MoneyCard[];
+}
+
+/**
+ * Les mêmes chiffres que les cartes de « Mon argent », restaurant par restaurant, avec la même période un an plus tôt
+ * (audit 360° C19-014). Trois restaurants lus à la fois au plus, pour ne pas prendre toutes les connexions à la base.
+ */
+export async function establishmentsMoney(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<EstablishmentMoney[]> {
+  assertPermission(ctx, "finance.view");
+  assertPermission(ctx, "sales.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const before = comparisonPeriod(period, yearCompareMode(period))!;
+  const noLoss: LossTotal = { amountHt: null, count: 0, unvalued: 0, lastAt: null };
+  const cardsOf = async (id: string, p: Period) => {
+    const [r, split] = await Promise.all([getOperatingResult(ctx, [id], p, dbx), revenueSplit(ctx, [id], p, dbx)]);
+    return moneyCards(r, noLoss, split).filter((c) => c.key !== "losses");
+  };
+  const out: EstablishmentMoney[] = [];
+  for (let i = 0; i < establishmentIds.length; i += 3)
+    out.push(
+      ...(await Promise.all(
+        establishmentIds.slice(i, i + 3).map(async (id) => {
+          const [current, previous] = await Promise.all([cardsOf(id, period), cardsOf(id, before)]);
+          return { id, current, previous };
+        }),
+      )),
+    );
+  return out;
+}
 
 export async function myMoney(
   ctx: AccessContext,
@@ -288,6 +353,7 @@ export async function myMoney(
       period: p,
       cards: canSeeLosses ? cards : cards.filter((c) => c.key !== "losses"),
       marketingHt: mk ? Money.of(mk.amountHt).round().toFixed() : null,
+      revenueFromBooks: r.revenueFromBooks === "all",
     };
   };
   // Audit Finance F-23 : les deux années passées ne bougent presque plus ; gardées 10 minutes (clé : organisation,

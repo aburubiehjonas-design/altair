@@ -8,3 +8,13 @@ import dynamic from "next/dynamic";
 export const StoreAppFiles = dynamic(() => import("./store-app-files").then((m) => m.StoreAppFiles));
 export const PullToRefresh = dynamic(() => import("./pull-to-refresh").then((m) => m.PullToRefresh));
 export const AppPushBridge = dynamic(() => import("./app-push").then((m) => m.AppPushBridge));
+/** Ne sert qu'à une page restée ouverte après minuit : rien à charger avant l'affichage. */
+export const DayWatch = dynamic(() => import("./day-watch").then((m) => m.DayWatch), { ssr: false });
+export const StoreAppLinkGuard = dynamic(() => import("./store-app-link-guard").then((m) => m.StoreAppLinkGuard));
+/** Tablette ou borne appairée seulement (v0.911) : un compte ouvert dans un navigateur n'en porte pas le poids. */
+export const DeviceLogout = dynamic(() => import("./device-logout").then((m) => m.DeviceLogout));
+export const TabletTabs = dynamic(() => import("@/app/tablette/tablet-tabs").then((m) => m.TabletTabs));
+/** Pointage gardé sans réseau par un responsable qui pointe dans l'appli PLANNING ou POINTEUSE : il part de n'importe quelle page. */
+export const KeptPunches = dynamic(() => import("@/components/team/my-space/kept-punches").then((m) => m.KeptPunches), {
+  ssr: false,
+});

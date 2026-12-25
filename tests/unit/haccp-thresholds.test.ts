@@ -19,6 +19,6 @@ describe("Seuils de réception : valeur et source affichées honnêtement", () =
       RECEPTION_CATEGORIES.filter((c) => c.basis === "arrete")
         .map((c) => c.code)
         .sort(),
-    ).toEqual(["glace", "plat_prepare", "surgele", "viande_hachee"]);
+    ).toEqual(["abats", "glace", "plat_prepare", "surgele", "viande_hachee"]);
   });
 });

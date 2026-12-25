@@ -2,9 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee } from "@/lib/services/team/team";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { personnelRegister } from "@/lib/services/team/team-lecture";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { createSession, getSession } from "@/lib/services/core/auth";
+import { createSession, getSession, insertUser } from "@/lib/services/core/auth";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
 import {
   addGroupManager,
@@ -15,8 +18,16 @@ import {
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
 import { transferEmployee, transferTargets } from "@/lib/services/team/employee-transfer";
-import { inviteLinkStatus } from "@/lib/services/team/employee-space";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { grantEmployeeAccess, inviteLinkStatus } from "@/lib/services/team/employee-space";
+import { createDeduction, monthDeductions } from "@/lib/services/team/payroll-deductions";
+import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
+import { myMonthHours } from "@/lib/services/team/my-counters";
+import { monthVariables } from "@/lib/services/finance/month-close";
+import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
+import { deleteCompany } from "@/lib/services/account/company-deletion";
+import { eraseOrganization } from "@/lib/services/platform/platform-admin";
+import { withTenant } from "@/lib/db/tenant";
+import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.20", demande: "Propriétaire, e-mail du 18/12" };
 let A: Awaited<ReturnType<typeof makeTenant>>; // ALTAIR (super-administrateur)
@@ -205,6 +216,228 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     expect(log.filter((l) => l.action === "employee.transfer_out").map((l) => l.org)).toEqual([X.org.id]);
   });
 
+  it("transfert envoyé deux fois au même instant : une seule fiche dans l'autre compte, un seul établissement (C12-066)", async () => {
+    const gctx = (await loadAccessContext(gerant, X.org.id))!;
+    const hire = async (firstName: string) =>
+      (
+        await createEmployee(X.ctx, {
+          establishmentId: x1,
+          team: "Salle",
+          firstName,
+          birthName: "Double",
+          contract: {
+            kind: "cdi",
+            startDate: "2026-01-05",
+            position: "Serveur",
+            weeklyHours: "35",
+            hourlyRateGross: "13",
+          },
+        })
+      ).id;
+    const partante = await hire("Inès");
+    const vers = (id: string, targetEstablishmentId: string) =>
+      transferEmployee(gctx, id, { targetEstablishmentId, date: "2026-12-01" });
+    const deux = await Promise.allSettled([vers(partante, y1), vers(partante, y1)]);
+    expect(deux.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const copies = await db
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, Y.org.id), eq(schema.employees.firstName, "Inès")));
+    expect(copies).toHaveLength(1);
+
+    // Même compte : la seconde demande partait d'un établissement qu'il venait de quitter.
+    const mobile = await hire("Sami");
+    const memes = await Promise.allSettled([vers(mobile, x2), vers(mobile, x2)]);
+    expect(memes.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+
+    // Transfert à venir déjà enregistré, redemandé à une date plus tôt : une deuxième fiche était créée chez le nouvel
+    // employeur (C12-073).
+    const future = await hire("Capucine");
+    const [prevu, avance] = [addDays(todayParis(), 40), addDays(todayParis(), 20)];
+    await transferEmployee(gctx, future, { targetEstablishmentId: y1, date: prevu });
+    await expect(transferEmployee(gctx, future, { targetEstablishmentId: y1, date: avance })).rejects.toThrow(
+      `déjà fait, au ${prevu.split("-").reverse().join("/")}`,
+    );
+    const chezY = await db
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, Y.org.id), eq(schema.employees.firstName, "Capucine")));
+    expect(chezY).toHaveLength(1);
+  });
+
+  it("mutation dans le même compte : l'accès, la saisie, les acomptes et les primes suivent le salarié (C02-033, C02-034)", async () => {
+    const gctx = (await loadAccessContext(gerant, X.org.id))!;
+    const hire = (firstName: string) =>
+      createEmployee(X.ctx, {
+        establishmentId: x1,
+        team: "Salle",
+        firstName,
+        birthName: "Suivi",
+        email: `${firstName.toLowerCase()}@exemple.test`,
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const emp = await hire("Nora");
+    await grantEmployeeAccess(X.ctx, emp.id);
+    const saisie = {
+      establishmentId: x1,
+      employeeId: emp.id,
+      kind: "saisie",
+      amount: "80",
+      creditor: "Greffe",
+    } as const;
+    await createDeduction(X.ctx, { ...saisie, monthFrom: "2026-09" });
+    await createDeduction(X.ctx, { ...saisie, kind: "acompte", creditor: null, amount: "100", monthFrom: "2026-10" });
+    await createDeduction(X.ctx, { ...saisie, kind: "acompte", creditor: null, amount: "50", monthFrom: "2026-11" });
+    for (const date of ["2026-10-20", "2026-11-20"])
+      await createPayrollBonus(X.ctx, {
+        establishmentId: x1,
+        employeeId: emp.id,
+        date,
+        label: "Prime test",
+        amountGross: "30",
+      });
+    const pending = {
+      organizationId: X.org.id,
+      establishmentId: x1,
+      employeeId: emp.id,
+      kind: "avertissement",
+      title: "Courrier",
+      fileName: "a.pdf",
+      documentPdf: Buffer.from("%PDF"),
+      documentSha256: "x".repeat(64),
+      signerEmail: "nora@exemple.test",
+      employerName: "Soleil SAS",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      createdBy: X.userId,
+    };
+    const S = schema.signatureRequests;
+    await db.insert(S).values([
+      { ...pending, tokenHash: "mutation-1" },
+      { ...pending, tokenHash: "mutation-2", status: "refuse" },
+    ]);
+    const r = await transferEmployee(gctx, emp.id, { targetEstablishmentId: x2, date: "2026-11-01" });
+    expect(r).toMatchObject({ mode: "meme_compte", access: "suivi" });
+
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, emp.id));
+    const me = (await loadAccessContext(e!.userId!, X.org.id))!;
+    expect(me.establishmentIds).toEqual([x2]);
+    // « Mon espace » s'ouvre (il était refusé après la mutation).
+    expect(await myMonthHours(me, "2026-11")).toMatchObject({ month: "2026-11" });
+
+    const D = schema.payrollDeductions;
+    const rows = await db.select().from(D).where(eq(D.employeeId, emp.id));
+    expect(
+      rows.map((d) => [d.kind, d.establishmentId === x2 ? "Lyon" : "Paris", d.monthFrom, d.monthTo]).sort(),
+    ).toEqual([
+      ["acompte", "Lyon", "2026-11", "2026-11"],
+      ["acompte", "Paris", "2026-10", "2026-10"],
+      ["saisie", "Lyon", "2026-11", null],
+      ["saisie", "Paris", "2026-09", "2026-10"],
+    ]);
+    expect((await monthDeductions(X.ctx, [x1], "2026-10")).get(emp.id)).toEqual({ acompte: 10000n, saisie: 8000n });
+    expect((await monthDeductions(X.ctx, [x1], "2026-11")).get(emp.id)).toBeUndefined();
+    expect((await monthDeductions(X.ctx, [x2], "2026-11")).get(emp.id)).toEqual({ acompte: 5000n, saisie: 8000n });
+    const B = schema.payrollBonuses;
+    const primes = await db.select().from(B).where(eq(B.employeeId, emp.id));
+    expect(primes.map((b) => [b.date, b.establishmentId]).sort()).toEqual([
+      ["2026-10-20", x1],
+      ["2026-11-20", x2],
+    ]);
+
+    // Document en attente de signature : relançable depuis le nouveau restaurant (C02-038) ; un document traité ne bouge pas.
+    const docs = await db.select().from(S).where(eq(S.employeeId, emp.id));
+    expect(docs.map((x) => [x.status, x.establishmentId]).sort()).toEqual([
+      ["en_attente", x2],
+      ["refuse", x1],
+    ]);
+
+    // L'accès d'un responsable n'est jamais déplacé tout seul : il est signalé.
+    const chef = await hire("Hugo");
+    await grantEmployeeAccess(X.ctx, chef.id);
+    const [c] = await db.select().from(schema.employees).where(eq(schema.employees.id, chef.id));
+    await db.update(schema.memberships).set({ role: "chef" }).where(eq(schema.memberships.userId, c!.userId!));
+    expect(await transferEmployee(gctx, chef.id, { targetEstablishmentId: x2, date: "2026-11-01" })).toMatchObject({
+      access: "a_verifier",
+    });
+    expect((await loadAccessContext(c!.userId!, X.org.id))?.establishmentIds).toEqual([x1]);
+
+    // Contrat terminé : la saisie « jusqu'à nouvel ordre » ne revient plus tous les mois dans les variables de paie.
+    await db
+      .update(schema.employeeContracts)
+      .set({ endDate: "2026-11-15" })
+      .where(eq(schema.employeeContracts.employeeId, emp.id));
+    const names = async (month: string) =>
+      (await monthVariables(X.ctx, x2, month)).filter((v) => v.employeeId === emp.id).map((v) => v.values.saisie);
+    expect((await names("2026-11")).filter(Boolean)).toHaveLength(1);
+    expect((await names("2026-12")).filter(Boolean)).toHaveLength(0);
+  });
+
+  it("changer l'établissement sur la fiche vaut mutation : accès, registre du personnel ; annulé le jour même, une seule ligne", async () => {
+    const values = { team: "Salle", firstName: "Omar", birthName: "Fiche", email: "omar@exemple.test" };
+    const emp = await createEmployee(X.ctx, {
+      ...values,
+      establishmentId: x1,
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    await grantEmployeeAccess(X.ctx, emp.id);
+    const register = async (est: string) =>
+      (await personnelRegister(X.ctx, [est]))
+        .filter((r) => r.e.id === emp.id)
+        .map((r) => [r.entryDate, r.lastEndDate, r.transfer]);
+    expect((await updateEmployee(X.ctx, emp.id, { ...values, establishmentId: x1 })).movedAccess).toBeNull();
+    const today = todayParis();
+    expect((await updateEmployee(X.ctx, emp.id, { ...values, establishmentId: x2 })).movedAccess).toBe("suivi");
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, emp.id));
+    expect((await loadAccessContext(e!.userId!, X.org.id))?.establishmentIds).toEqual([x2]);
+    expect(await register(x1)).toEqual([["2026-01-05", addDays(today, -1), "depart"]]);
+    expect(await register(x2)).toEqual([[today, null, "arrivee"]]);
+    await updateEmployee(X.ctx, emp.id, { ...values, establishmentId: x1 });
+    expect(await register(x1)).toEqual([["2026-01-05", null, null]]);
+    expect(await register(x2)).toEqual([]);
+  });
+
+  it("retirer n'exige jamais « Demandé par » et ne rend pas un accès que le restaurant a retiré (C14-105)", async () => {
+    const [g1, g2, g3] = await Promise.all(
+      ["Retrait un", "Retrait deux", "Retrait trois"].map((n) => createEstablishmentGroup(A.userId, n, META)),
+    );
+    const person = await insertUser(db, { email: "double@exemple.test", displayName: "Double accès" });
+    await db.insert(schema.memberships).values({
+      userId: person!.id,
+      organizationId: X.org.id,
+      role: "admin",
+      allEstablishments: false,
+    });
+    await setGroupEstablishments(A.userId, g1!.id, [y1], META);
+    await setGroupEstablishments(A.userId, g2!.id, [x1, x2], META);
+    await setGroupEstablishments(A.userId, g3!.id, [x1, y1], META);
+    const who = { name: "Double accès", email: "double@exemple.test" };
+    await addGroupManager(A.userId, g1!.id, who, META);
+    // C14-107 : son accès propre, limité par le restaurant, n'ouvre pas ces établissements ; l'écran le dit.
+    expect((await addGroupManager(A.userId, g2!.id, who, META)).notOpened).toEqual(["Soleil Lyon", "Soleil Paris"]);
+    await addGroupManager(A.userId, g3!.id, who, META);
+    // Le restaurant X lui retire son accès propre.
+    await db
+      .delete(schema.memberships)
+      .where(and(eq(schema.memberships.userId, person!.id), eq(schema.memberships.organizationId, X.org.id)));
+    const only = { ip: META.ip };
+    await setGroupEstablishments(A.userId, g2!.id, [x1], only);
+    await removeGroupManager(A.userId, g1!.id, person!.id, only);
+    expect(await membership(person!.id, X.org.id)).toBeUndefined();
+    // Y vient encore du troisième groupe.
+    expect(await linked((await membership(person!.id, Y.org.id))!.id)).toEqual([y1]);
+    await deleteEstablishmentGroup(A.userId, g3!.id, only);
+    expect(await membership(person!.id, Y.org.id)).toBeUndefined();
+    await deleteEstablishmentGroup(A.userId, g2!.id, only);
+    await deleteEstablishmentGroup(A.userId, g1!.id, only);
+    expect(await membership(person!.id, X.org.id)).toBeUndefined();
+  });
+
   it("supprimer le groupe retire les accès qui en venaient, sans toucher aux comptes clients", async () => {
     const session = await createSession(gerant, { ip: null, userAgent: "vitest" });
     expect(await getSession(session.token)).not.toBeNull();
@@ -214,5 +447,96 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, gerant))).toHaveLength(0);
     expect(await listEstablishmentGroups(A.userId)).toEqual([]);
     expect((await db.select().from(schema.establishments)).length).toBe(3);
+  });
+});
+
+describe("un client efface ce que le groupe ouvrait (C14-050, C14-051)", () => {
+  let Z: Awaited<ReturnType<typeof makeTenant>>, W: Awaited<ReturnType<typeof makeTenant>>;
+  let z1: string, z2: string, w1: string, company: string, groupId: string, gerant: string;
+
+  beforeAll(async () => {
+    Z = await makeTenant("Zephyr");
+    W = await makeTenant("Vent");
+    company = (await createCompany(Z.ctx, { legalName: "Zephyr SAS" })).id;
+    z1 = (await createEstablishment(Z.ctx, { companyId: company, name: "Zephyr Nord" })).id;
+    z2 = (await createEstablishment(Z.ctx, { companyId: company, name: "Zephyr Sud" })).id;
+    const cw = await createCompany(W.ctx, { legalName: "Vent SAS" });
+    w1 = (await createEstablishment(W.ctx, { companyId: cw.id, name: "Vent" })).id;
+    groupId = (await createEstablishmentGroup(A.userId, "Groupe des vents", META)).id;
+    await setGroupEstablishments(A.userId, groupId, [z1, z2, w1], META);
+    await addGroupManager(A.userId, groupId, { name: "Gérant fictif", email: "vents@exemple.test" }, META);
+    gerant = (await db.select().from(schema.users).where(eq(schema.users.email, "vents@exemple.test")))[0]!.id;
+    await markArchivesTaken();
+  });
+
+  it("dernier établissement effacé par le propriétaire : l'accès du gérant se ferme, pas avant", async () => {
+    const { token } = await createSession(gerant, { ip: null, userAgent: null });
+    await db.update(schema.sessions).set({ organizationId: Z.org.id }).where(eq(schema.sessions.userId, gerant));
+    expect(await getSession(token)).not.toBeNull();
+    // Comme sur le site : la requête du propriétaire est isolée à son compte (RLS).
+    await withTenant(Z.org.id, () => deleteEstablishment(Z.ctx, { establishmentId: z1, confirmName: "Zephyr Nord" }));
+    expect(await linked((await membership(gerant, Z.org.id))!.id)).toEqual([z2]);
+    await withTenant(Z.org.id, () => deleteCompany(Z.ctx, { companyId: company, confirmName: "Zephyr SAS" }));
+    expect(await membership(gerant, Z.org.id)).toBeUndefined();
+    expect(await membership(gerant, W.org.id)).toBeDefined();
+    expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, gerant))).toEqual([]);
+    const log = await db
+      .select({ userId: schema.auditLog.userId })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, Z.org.id), eq(schema.auditLog.action, "member.remove")));
+    expect(log).toEqual([{ userId: Z.userId }]);
+  });
+
+  it("client effacé : son gérant sans autre accès quitte le groupe, au lieu d'y rester « Compte supprimé »", async () => {
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, W.org.id));
+    await db.transaction((tx) =>
+      eraseOrganization(tx, org!, { userId: null, action: "organization.closed", ip: null }),
+    );
+    const g = (await listEstablishmentGroups(A.userId)).find((x) => x.id === groupId)!;
+    expect(g).toMatchObject({ establishments: [], managers: [] });
+  });
+});
+
+describe("invitation d'un gérant (C14-057, C14-058)", () => {
+  let S: Awaited<ReturnType<typeof makeTenant>>, V: Awaited<ReturnType<typeof makeTenant>>;
+  let s1: string, v1: string, groupId: string;
+  const mails = () => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "invitation"));
+
+  beforeAll(async () => {
+    await connectPlatformMailbox(A.org.id);
+    S = await makeTenant("Abri");
+    V = await makeTenant("Zinc");
+    const cs = await createCompany(S.ctx, { legalName: "Abri SAS" });
+    s1 = (await createEstablishment(S.ctx, { companyId: cs.id, name: "Abri" })).id;
+    const cv = await createCompany(V.ctx, { legalName: "Zinc SAS" });
+    v1 = (await createEstablishment(V.ctx, { companyId: cv.id, name: "Zinc" })).id;
+    // « Abri » vient en premier dans l'ordre alphabétique, mais ses e-mails ne partent plus.
+    await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, S.org.id));
+    groupId = (await createEstablishmentGroup(A.userId, "Groupe des bars", META)).id;
+  });
+
+  it("part par un client ouvert ; aucun e-mail annoncé quand tous sont suspendus", async () => {
+    await setGroupEstablishments(A.userId, groupId, [s1], META);
+    const seul = await addGroupManager(A.userId, groupId, { name: "Gérant seul", email: "seul@exemple.test" }, META);
+    expect(seul).toMatchObject({ emailed: false, token: expect.any(String) });
+    expect(await mails()).toEqual([]);
+    await setGroupEstablishments(A.userId, groupId, [s1, v1], META);
+    const r = await addGroupManager(A.userId, groupId, { name: "Gérante", email: "gerante@exemple.test" }, META);
+    expect(r).toMatchObject({ emailed: true, organizationId: V.org.id });
+    expect((await mails()).map((m) => m.organizationId)).toEqual([V.org.id]);
+  });
+
+  it("gérant ajouté par erreur puis retiré : son lien ne permet plus d'ouvrir le compte", async () => {
+    const add = (email: string) => addGroupManager(A.userId, groupId, { name: "Erreur", email }, META);
+    const idOf = async (email: string) =>
+      (await db.select().from(schema.users).where(eq(schema.users.email, email)))[0]!.id;
+    const r = await add("erreur@exemple.test");
+    expect(await inviteLinkStatus(r.token!)).toMatchObject({ status: "ok" });
+    await removeGroupManager(A.userId, groupId, await idOf("erreur@exemple.test"), META);
+    expect((await inviteLinkStatus(r.token!)).status).not.toBe("ok");
+    // Même règle quand le groupe entier est supprimé.
+    const other = await add("autre@exemple.test");
+    await deleteEstablishmentGroup(A.userId, groupId, META);
+    expect((await inviteLinkStatus(other.token!)).status).not.toBe("ok");
   });
 });

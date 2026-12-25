@@ -219,8 +219,9 @@ export interface MonthAmount {
 
 /**
  * Montant à intégrer à la paie d'un mois, à partir des seuls titres VALIDÉS. Un titre « à vérifier » ou refusé ne compte
- * jamais. Deux titres du même type dont les périodes se chevauchent ne comptent qu'une fois (le plus ancien gardé) :
- * la détection les montre comme doublons.
+ * jamais, et n'écarte jamais un titre validé (C02-035). Deux titres validés du même type qui reviennent au même mois ne
+ * comptent qu'une fois (le plus ancien gardé) : la détection les montre comme doublons. Un titre annuel renouvelé quelques
+ * jours avant la fin du précédent garde donc ses propres mois.
  */
 export function monthAmount(
   passes: readonly TransportPass[],
@@ -231,8 +232,18 @@ export function monthAmount(
 ): MonthAmount {
   const rule = ruleFor(monthFirst(month), rules);
   const factor = partTimeFactor(contractWeekMin, fullTimeWeekMin);
-  const dup = new Set(duplicates(passes).map((d) => d.duplicateId));
-  const kept = passes.filter((p) => p.review === "valide" && !dup.has(p.id));
+  const valid = passes
+    .filter((p) => p.review === "valide")
+    .sort((a, b) => (a.coverStart < b.coverStart ? -1 : a.coverStart > b.coverStart ? 1 : 0));
+  const kept: TransportPass[] = [];
+  const costs = (p: TransportPass) => !passCostForMonth(p, month).isZero();
+  for (const p of valid) {
+    const twin = kept.some((k) => {
+      const d = duplicates([k, p])[0];
+      return d !== undefined && (d.reason === "meme_fichier" || (costs(k) && costs(p)));
+    });
+    if (!twin) kept.push(p);
+  }
   const lines = kept
     .map((p) => {
       const cost = passCostForMonth(p, month);
@@ -265,6 +276,16 @@ export function monthAmount(
 
 /* ------------------------------------------------------------------ Doublons et incohérences */
 
+/** Titres qui se remplacent l'un l'autre : tous les Navigo et Imagine R ; sinon, le même type. */
+const passFamily = (kind: string) => (kind.startsWith("navigo") || kind === "imagine_r" ? "idf" : kind);
+
+/** Jours couverts par les deux titres à la fois. */
+const commonDays = (a: TransportPass, b: TransportPass) => {
+  const from = a.coverStart > b.coverStart ? a.coverStart : b.coverStart,
+    to = a.coverEnd < b.coverEnd ? a.coverEnd : b.coverEnd;
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+};
+
 export interface PassIssue {
   passId: string;
   duplicateId: string;
@@ -273,7 +294,8 @@ export interface PassIssue {
 
 /**
  * Titres en double : même fichier déposé deux fois, ou deux titres du même type qui couvrent une même période (un
- * Navigo mois de mars saisi deux fois). Le plus récent est le doublon.
+ * Navigo mois de mars saisi deux fois, la même semaine photographiée deux fois : C02-145). Le plus récent est le doublon. Un Navigo et un abonnement de train, ou un Navigo
+ * annuel et un Vélib', sont deux titres différents : chacun compte (C02-036).
  */
 export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
   const live = passes.filter((p) => p.review !== "refuse");
@@ -287,8 +309,10 @@ export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
         out.push({ passId: a.id, duplicateId: b.id, reason: "meme_fichier" });
       else if (
         passKindPeriod(a.kind) === passKindPeriod(b.kind) &&
-        passKindPeriod(a.kind) !== "semaine" &&
-        overlaps(a.coverStart, a.coverEnd, b.coverStart, b.coverEnd)
+        passFamily(a.kind) === passFamily(b.kind) &&
+        overlaps(a.coverStart, a.coverEnd, b.coverStart, b.coverEnd) &&
+        // Hebdomadaires : deux semaines qui se touchent d'un jour ou deux sont deux titres, la même semaine en est un seul.
+        (passKindPeriod(a.kind) !== "semaine" || commonDays(a, b) > 3)
       )
         out.push({ passId: a.id, duplicateId: b.id, reason: "meme_periode" });
     }
@@ -309,7 +333,7 @@ export function validatePassInput(p: {
   try {
     amount = toDecimal(p.amount, "prix");
   } catch {
-    errors.push("Prix invalide.");
+    errors.push("Prix illisible (ex. 14,50).");
   }
   if (amount && (amount.isNegative() || amount.isZero())) errors.push("Le prix doit être supérieur à 0.");
   if (amount && amount.greaterThan(5000)) errors.push("Prix trop élevé pour un abonnement : vérifiez le montant.");
@@ -365,7 +389,8 @@ export interface EmployeeMonthState {
  * expire bientôt, valide, non concerné. « Transmis » et « À régulariser » sont posés par le service, d'après l'envoi.
  *
  * - Non concerné : aucun titre connu, ou le salarié a déclaré ne pas utiliser les transports publics.
- * - Manquant : un titre a déjà été pris en charge, mais aucun ne couvre ce mois (Navigo mois non redemandé, etc.).
+ * - Manquant : un titre a déjà été pris en charge, mais aucun ne couvre ce mois (Navigo mois non redemandé, etc.), ou le
+ *   seul justificatif déposé pour ce mois a été refusé.
  * - Expiré : le dernier titre était un titre long (annuel), terminé avant ce mois.
  * - Expire bientôt : le titre validé qui couvre aujourd'hui finit dans moins de 30 jours et aucun suivant n'est déposé.
  */
@@ -411,6 +436,16 @@ export function employeeMonthState(input: {
     const before = live
       .filter((p) => p.review === "valide" && p.coverEnd < first)
       .sort((a, b) => (a.coverEnd < b.coverEnd ? 1 : -1));
+    // Premier justificatif refusé (photo illisible) : le salarié a bien un abonnement, il en doit un autre. Sans cette règle,
+    // il passait « non concerné », sortait de la liste à traiter et n'était jamais remboursé (C02-164).
+    const refused = passes.some((p) => p.review === "refuse" && monthTouched(p, month));
+    if (refused)
+      return {
+        status: "manquant",
+        issues: [...issues, "Justificatif refusé : un nouveau est attendu"],
+        needsUpload: first <= today,
+        coveredUntil,
+      };
     if (!before.length) return { status: "non_concerne", issues, needsUpload: false, coveredUntil };
     const prev = before[0]!;
     const long = passKindPeriod(prev.kind) === "annuel";
@@ -434,8 +469,9 @@ export function employeeMonthState(input: {
   );
   for (const p of current) {
     const soon = addDays(today, EXPIRY_NOTICE_DAYS);
+    // Le suivant commence souvent quelques jours avant la fin du précédent : il compte aussi (C02-146).
     const hasNext = live.some(
-      (q) => q.id !== p.id && q.coverStart > p.coverEnd && q.coverStart <= addDays(p.coverEnd, 7),
+      (q) => q.id !== p.id && q.coverEnd > p.coverEnd && q.coverStart <= addDays(p.coverEnd, 7),
     );
     if (p.coverEnd <= soon && !hasNext)
       return {
@@ -449,7 +485,7 @@ export function employeeMonthState(input: {
 }
 
 /** Le titre compte-t-il pour ce mois (part de prix non nulle, ou couverture d'un jour du mois pour l'état) ? */
-function monthTouched(p: TransportPass, month: string) {
+export function monthTouched(p: TransportPass, month: string) {
   const period = passKindPeriod(p.kind);
   if (period === "annuel") return overlaps(p.coverStart, p.coverEnd, monthFirst(month), monthLast(month));
   return p.coverStart.slice(0, 7) === month || overlaps(p.coverStart, p.coverEnd, monthFirst(month), monthLast(month));
@@ -494,6 +530,9 @@ const pct = (f: string) => `${toDecimal(f, "coefficient").times(100).toDecimalPl
 
 /* ------------------------------------------------------------------ Lecture d'un justificatif (texte) */
 
+/** Abonnement proposé d'avance dans Mon espace. */
+export const DEFAULT_PASS_KIND: PassKind = "navigo_mois";
+
 /**
  * Pré-remplissage depuis le texte d'un justificatif (PDF texte d'Île-de-France Mobilités, facture SNCF…). Ne valide
  * jamais rien : il propose des valeurs que la personne habilitée confirme. Renvoie seulement ce qui est lu sans doute.
@@ -505,7 +544,8 @@ export function readPassText(text: string): {
   coverEnd?: string;
   holder?: string;
 } {
-  const t = text.replace(/\s+/g, " ");
+  // Une attestation tient sur une ou deux pages.
+  const t = text.slice(0, 50_000).replace(/\s+/g, " ").slice(0, 20_000);
   const out: ReturnType<typeof readPassText> = {};
   if (/navigo\s+annuel/i.test(t)) out.kind = "navigo_annuel";
   else if (/navigo\s+semaine/i.test(t)) out.kind = "navigo_semaine";
@@ -529,6 +569,28 @@ export function readPassText(text: string): {
   const holder = t.match(/titulaire\s*:?\s*([A-ZÀ-Ü][A-Za-zÀ-ü' -]{2,60}?)(?=\s{1}(?:n°|né|date|du|carte|$))/i);
   if (holder) out.holder = holder[1]!.trim();
   return out;
+}
+
+/**
+ * Dépôt par le salarié : ce que le PDF dit remplace les valeurs déjà posées par le formulaire (Navigo mois, mois en cours),
+ * jamais celles que le salarié a changées. Sans cela, une attestation annuelle partait avec les dates du mois en cours,
+ * et tout le prix de l'année tombait sur un seul mois. `defaultMonth` : le mois proposé par la page (« 2026-12 »).
+ */
+export function mergeReadPass(
+  typed: { kind: string; amount: string; coverStart: string; coverEnd: string },
+  read: ReturnType<typeof readPassText>,
+  defaultMonth: string,
+) {
+  const known = /^\d{4}-\d{2}$/.test(defaultMonth);
+  const untouched =
+    known && typed.coverStart === `${defaultMonth}-01` && typed.coverEnd === monthLast(defaultMonth) && !!read.coverEnd;
+  const kindUntouched = !typed.kind || typed.kind === DEFAULT_PASS_KIND;
+  return {
+    kind: (kindUntouched && read.kind) || typed.kind || "",
+    amount: typed.amount || read.amount?.replace(".", ",") || "",
+    coverStart: untouched ? read.coverStart! : typed.coverStart || read.coverStart || "",
+    coverEnd: untouched ? read.coverEnd! : typed.coverEnd || read.coverEnd || "",
+  };
 }
 
 /**

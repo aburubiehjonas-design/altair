@@ -7,9 +7,11 @@
  * rattachement est seulement DÉDUITE du département de l'établissement (réseau des URSSAF régionales) et signalée comme telle.
  * Seul le numéro tapé est envoyé à l'annuaire.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { DIRECTORY_URL, DirectoryError, type DirectoryFetcher } from "./company-directory";
 import { compactDigits, isValidSiren, isValidSiret } from "./identifiers";
 import { apeInForce, parisDay } from "./naf";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export interface CompanyFacts {
   /** SIRET de l'établissement trouvé (celui tapé, ou le siège si un SIREN a été tapé). */
@@ -83,7 +85,7 @@ const LEGAL_FORM_FAMILY: Record<string, string> = {
 
 export function legalFormLabel(code: string | null): string | null {
   if (!code) return null;
-  return LEGAL_FORMS[code] ?? LEGAL_FORM_FAMILY[code.slice(0, 2)] ?? null;
+  return valeurDe(LEGAL_FORMS, code) ?? valeurDe(LEGAL_FORM_FAMILY, code.slice(0, 2)) ?? null;
 }
 
 /** Tranches d'effectif salarié INSEE. « NN » = non employeuse ou non renseignée. */
@@ -257,7 +259,7 @@ export function parseCompanyFacts(json: unknown, number: string, today = parisDa
 }
 
 const defaultFetcher: DirectoryFetcher = async (url) => {
-  const r = await fetch(url, {
+  const r = await appelExterne(url, {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(8000),
     cache: "no-store",

@@ -18,17 +18,20 @@ import {
   type LoyaltyState,
 } from "@/lib/loyalty/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { loadCustomer } from "@/lib/services/reservations/customers";
+import { visitNotStamped } from "@/lib/services/reservations/visits";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class LoyaltyError extends DomainError {}
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de départ invalide")
-  .refine(isCalendarDay, "Date de départ invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de départ incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date de départ incomplète : choisissez le jour, le mois et l'année.");
 
 export const programSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -73,7 +76,8 @@ export async function getProgram(
   return row ?? null;
 }
 
-export async function saveProgram(ctx: AccessContext, input: ProgramInput, dbx: DB = defaultDb): Promise<Program> {
+export const saveProgram = recommenceSiDoublon(saveProgramUneFois);
+async function saveProgramUneFois(ctx: AccessContext, input: ProgramInput, dbx: DB = defaultDb): Promise<Program> {
   assertPermission(ctx, "customers.manage");
   const v = programSchema.parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
@@ -87,30 +91,41 @@ export async function saveProgram(ctx: AccessContext, input: ProgramInput, dbx: 
     updatedBy: ctx.userId,
     updatedAt: new Date(),
   };
-  const [row] = before
-    ? await dbx.update(lp).set(values).where(eq(lp.id, before.id)).returning()
-    : await dbx
-        .insert(lp)
-        .values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values })
-        .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: before ? "loyalty.program.update" : "loyalty.program.create",
-    entityType: "loyalty_program",
-    entityId: row!.id,
-    before: before
-      ? {
-          active: before.active,
-          visitsPerReward: before.visitsPerReward,
-          rewardLabel: before.rewardLabel,
-          startsOn: before.startsOn,
-        }
-      : undefined,
-    after: { active: v.active, visitsPerReward: v.visitsPerReward, rewardLabel: v.rewardLabel, startsOn: v.startsOn },
+  const row = await dbx.transaction(async (tx) => {
+    const [row] = before
+      ? await tx.update(lp).set(values).where(eq(lp.id, before.id)).returning()
+      : await tx
+          .insert(lp)
+          .values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values })
+          .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: before ? "loyalty.program.update" : "loyalty.program.create",
+      entityType: "loyalty_program",
+      entityId: row!.id,
+      before: before
+        ? {
+            active: before.active,
+            visitsPerReward: before.visitsPerReward,
+            rewardLabel: before.rewardLabel,
+            startsOn: before.startsOn,
+          }
+        : undefined,
+      after: { active: v.active, visitsPerReward: v.visitsPerReward, rewardLabel: v.rewardLabel, startsOn: v.startsOn },
+    });
+    return row;
   });
   return row!;
 }
+
+/** Ce que le client lit sur sa carte a-t-il changé ? */
+export const programVisiblyChanged = (a: Program | null, b: Program) =>
+  !!a &&
+  (a.active !== b.active ||
+    a.visitsPerReward !== b.visitsPerReward ||
+    a.rewardLabel !== b.rewardLabel ||
+    a.startsOn !== b.startsOn);
 
 /** Compteurs bruts par client d'un établissement (clients non anonymisés), éventuellement limités à certains clients. */
 async function counts(organizationId: string, program: Program, today: string, customerIds: string[] | null, dbx: DB) {
@@ -133,6 +148,7 @@ async function counts(organizationId: string, program: Program, today: string, c
             gte(r.day, program.startsOn),
             lte(r.day, today),
             isNull(c.anonymizedAt),
+            visitNotStamped,
             onlyCustomers(r.customerId),
           ),
         )
@@ -144,6 +160,7 @@ async function counts(organizationId: string, program: Program, today: string, c
           adjustments: sql<number>`coalesce(sum(${le.visits}) filter (where ${le.kind} = 'ajustement'), 0)::int`,
           consumed: sql<number>`coalesce(-sum(${le.visits}) filter (where ${le.kind} = 'recompense'), 0)::int`,
           rewards: sql<number>`count(*) filter (where ${le.kind} = 'recompense')::int`,
+          before: sql<number>`coalesce(sum(${le.visits}) filter (where (${le.createdAt} at time zone 'Europe/Paris')::date < ${program.startsOn}::date), 0)::int`,
         })
         .from(le)
         .innerJoin(c, eq(c.id, le.customerId))
@@ -162,7 +179,10 @@ async function counts(organizationId: string, program: Program, today: string, c
     if (v.customerId) m.set(v.customerId, { visits: v.n, adjustments: 0, consumed: 0, rewards: 0 });
   for (const e of events) {
     const x = m.get(e.customerId) ?? { visits: 0, adjustments: 0, consumed: 0, rewards: 0 };
-    m.set(e.customerId, { ...x, adjustments: e.adjustments, consumed: e.consumed, rewards: e.rewards });
+    // Date de départ avancée (« nouvelle saison ») : les visites d'avant ne comptent plus, mais les récompenses déjà
+    // remises avec elles restaient à rembourser, et le client repartait avec une dette invisible (C04-156).
+    const debt = Math.max(0, -e.before);
+    m.set(e.customerId, { ...x, adjustments: e.adjustments, consumed: e.consumed - debt, rewards: e.rewards });
   }
   return m;
 }
@@ -422,6 +442,8 @@ export async function redeemRewardChecked(
     .parse(input);
   return dbx.transaction(async (t) => {
     const tx = t;
+    // Solde relu sous verrou : deux remises en même temps ne donnent jamais deux récompenses pour une seule gagnée.
+    await unSeulGeste(tx, `fidelite:${v.customerId}`);
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
     await customerFor(ctx, v.customerId, v.establishmentId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {
@@ -432,6 +454,12 @@ export async function redeemRewardChecked(
     };
     const st = loyaltyState(x, p.visitsPerReward);
     if (st.available < 1) throw new LoyaltyError(`Pas encore de récompense : ${pluriel(st.toNext, "visite")} à venir.`);
+    // Bouton touché de nouveau après une coupure : la première remise était passée, une deuxième récompense partait (C04-068).
+    const remise = { organizationId: ctx.organizationId, establishmentId: v.establishmentId, customerId: v.customerId };
+    if (await dejaSaisi(tx, schema.loyaltyEvents, `fidelite:${v.customerId}`, { ...remise, kind: "recompense" }))
+      throw new LoyaltyError(
+        "Récompense déjà remise il y a moins d'une minute. Pour en remettre une deuxième, patientez une minute.",
+      );
     const [row] = await tx
       .insert(schema.loyaltyEvents)
       .values({
@@ -462,7 +490,7 @@ export async function redeemRewardChecked(
 /** Ajustement manuel motivé ; le solde ne peut pas devenir négatif. */
 export async function adjustLoyalty(ctx: AccessContext, input: AdjustmentInput, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  return adjustLoyaltyChecked(ctx, input, today, dbx);
+  return adjustLoyaltyChecked(ctx, input, today, dbx, true);
 }
 
 /** Ajustement sans contrôle de droit : seulement pour le tampon d'une carte, après `canStampCards` (v0.654.2). */
@@ -471,10 +499,28 @@ export async function adjustLoyaltyChecked(
   input: AdjustmentInput,
   today: string,
   dbx: DB = defaultDb,
+  /** Correction saisie dans la fiche client : envoyée deux fois, elle ne compte qu'une fois. */
+  uneFois = false,
 ) {
   const v = adjustmentSchema.parse(input);
   return dbx.transaction(async (t) => {
     const tx = t;
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: v.establishmentId,
+      customerId: v.customerId,
+      kind: "ajustement",
+      visits: v.visits,
+      label: v.reason,
+      createdBy: ctx.userId,
+    };
+    await unSeulGeste(tx, `fidelite:${v.customerId}`);
+    const deja =
+      uneFois &&
+      (await dejaSaisi(tx, schema.loyaltyEvents, `fidelite:${v.customerId}`, saisie, {
+        organizationId: ctx.organizationId,
+        customerId: v.customerId,
+      }));
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
     await customerFor(ctx, v.customerId, v.establishmentId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {
@@ -483,18 +529,12 @@ export async function adjustLoyaltyChecked(
       consumed: 0,
       rewards: 0,
     };
+    if (deja) return loyaltyState(x, p.visitsPerReward);
     const next = { ...x, adjustments: x.adjustments + v.visits };
-    if (next.visits + next.adjustments - next.consumed < 0)
+    // Seul un retrait est refusé : un tampon ajouté à un solde négatif (venue corrigée après une récompense) passe.
+    if (v.visits < 0 && next.visits + next.adjustments - next.consumed < 0)
       throw new LoyaltyError("Le solde de visites ne peut pas devenir négatif.");
-    await tx.insert(schema.loyaltyEvents).values({
-      organizationId: ctx.organizationId,
-      establishmentId: v.establishmentId,
-      customerId: v.customerId,
-      kind: "ajustement",
-      visits: v.visits,
-      label: v.reason,
-      createdBy: ctx.userId,
-    });
+    await tx.insert(schema.loyaltyEvents).values(saisie);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

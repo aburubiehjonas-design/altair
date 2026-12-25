@@ -6,7 +6,7 @@
  * Règle pure, sans base : la liste des entrées vient de `navigationFor` (droits réels, offres et interrupteurs),
  * cette table ne fait que les ranger. Un module absent de la table rejoint la catégorie de son groupe.
  */
-import { MENU_ALSO } from "@/lib/shell/navigation";
+import { MENU_ALSO } from "@/lib/shell/menu-also";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 
@@ -143,7 +143,7 @@ export const PERSONAL_DEFS: Record<string, { label: string; icon: string; exact?
 };
 
 /** Entrées jamais rangées dans « Mon espace » : le profil s'ouvre depuis le compte en bas de la colonne (demande du porteur, 05/12/2026). */
-export const TOOL_ENTRIES: readonly string[] = ["/idees", "/moi/profil", "/profil"];
+export const TOOL_ENTRIES: readonly string[] = ["/idees", "/ialtair", "/moi/profil", "/profil"];
 
 export interface NavEntry {
   href: string;
@@ -182,6 +182,8 @@ export function categoriesFor(
     centralPurchasing?: boolean;
     platformConsole?: boolean;
     purchasingManage?: boolean;
+    /** Droit « Pannes et entretien » (vrai par défaut). */
+    maintenance?: boolean;
     reglages?: ReglagesAccess;
   } = {},
 ): NavCategory[] {
@@ -218,7 +220,7 @@ export function categoriesFor(
           continue;
         }
         if (slug === "administratif") {
-          entries.push(...administratifEntries());
+          entries.push(...administratifEntries(opts.maintenance !== false));
           continue;
         }
         entries.push({
@@ -240,17 +242,21 @@ export function categoriesFor(
 }
 
 /** Menu Administratif (v0.797, maquette validée le 22/12/2026). */
-export function administratifEntries(): NavEntry[] {
-  return [
+export function administratifEntries(maintenance = true): NavEntry[] {
+  const all: NavEntry[] = [
     { href: "/administratif", label: "Vue d'ensemble", icon: "LayoutDashboard", also: [], exact: true },
     { href: "/administratif/controles", label: "Contrôles", icon: "ShieldCheck", also: [] },
     { href: "/administratif/documents", label: "Documents", icon: "FolderOpen", also: [] },
     { href: "/administratif/affichage", label: "Affichage obligatoire", icon: "ClipboardCheck", also: [] },
+    { href: "/administratif/securite", label: "Registre de sécurité", icon: "Flame", also: [] },
+    { href: "/administratif/pannes", label: "Pannes et entretien", icon: "Wrench", also: ["/maintenance"] },
     { href: "/administratif/annuaire", label: "Annuaire", icon: "BookUser", also: [] },
     { href: "/administratif/postes", label: "Fiches de poste", icon: "IdCard", also: [] },
     { href: "/administratif/ventes", label: "Étapes de vente", icon: "ListChecks", also: [] },
     { href: "/administratif/objectif", label: "Objectif et analyses", icon: "Target", also: [] },
   ];
+  // « Pannes et entretien » a son propre droit : pas de lien vers un refus (audit 360° C07-028).
+  return maintenance ? all : all.filter((e) => e.href !== "/administratif/pannes");
 }
 
 /** Droits qui ouvrent les entrées du menu Réglages (audit Réglages RG-09, lot 2). */
@@ -402,7 +408,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
         ]
       : []),
     // Tableau de bord des achats (lot Achats 1, v0.407) : semaine, mois, N-1, fournisseurs, familles, top 10.
-    e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard"),
+    e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard", ["/achats/budgets"]),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
     // Contrôle commande ↔ bon de livraison ↔ facture Pennylane (lot Achats 3, v0.392).
     e("Achats", "/achats/controle", "Contrôle des commandes", "ShieldCheck"),
@@ -425,8 +431,9 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
 
 /** Longueur du chemin d'entrée qui correspond à la page (0 : aucune). */
 function matchLength(path: string, e: NavEntry): number {
-  if (e.exact) return path === e.href ? e.href.length + 1 : 0;
-  let best = path === e.href || path.startsWith(`${e.href}/`) ? e.href.length : 0;
+  // Adresse exacte : ses sous-pages ne comptent pas, mais ses pages liées (`also`) oui (« Factures et avoirs », C03-031).
+  if (e.exact && path === e.href) return e.href.length + 1;
+  let best = !e.exact && (path === e.href || path.startsWith(`${e.href}/`)) ? e.href.length : 0;
   for (const a of e.also) if (path === a || path.startsWith(`${a}/`)) best = Math.max(best, a.length);
   return best;
 }

@@ -154,6 +154,16 @@ export function computeServerProductivity(input: {
     else groups.set(k, [x]);
   }
   const linkOf = new Map(input.links.map((l) => [`${l.establishmentId}|${l.serverKey}`, l]));
+  // Un salarié connu sous deux noms de caisse (« Léa », « Léa M. ») n'a qu'un total d'heures : son rythme se calcule sur
+  // toutes ses ventes, sinon chaque nom porterait la totalité des heures pour une partie du chiffre d'affaires.
+  const byPerson = new Map<string, { lines: DetailLineInput[]; labels: string[] }>();
+  for (const [k, g] of groups) {
+    const l = linkOf.get(k);
+    if (!l?.employeeId) continue;
+    const id = `${l.establishmentId}|${l.employeeId}`;
+    const p = byPerson.get(id) ?? { lines: [], labels: [] };
+    byPerson.set(id, { lines: p.lines.concat(g), labels: [...p.labels, l.serverLabel] });
+  }
   const rows = [...groups.entries()].map(([k, g]) => {
     const [est, key] = [g[0]!.establishmentId, k.slice(k.indexOf("|") + 1)];
     const link = linkOf.get(k) ?? {
@@ -229,8 +239,13 @@ export function computeServerProductivity(input: {
           ]
         : [];
     const perHour = (amount: D) => (minutes > 0 ? amount.times(60).div(minutes) : null);
-    const htH = perHour(ht.amount),
-      tkH = perHour(new D(tickets));
+    const person = link.employeeId ? byPerson.get(`${est}|${link.employeeId}`) : undefined;
+    const several = (person?.labels.length ?? 0) > 1;
+    const htH = perHour(several ? Money.sum(person!.lines.map((x) => Money.of(x.amountHt))).amount : ht.amount),
+      tkH = perHour(new D(several ? new Set(person!.lines.map(ticketKeyOf)).size : tickets));
+    const shared = several
+      ? [`Même salarié sous plusieurs noms de caisse (${person!.labels.join(", ")}) : rythme calculé sur l'ensemble.`]
+      : [];
     const est2: DataStatus = status === "missing" ? "missing" : "estimated";
     return {
       establishmentId: est,
@@ -279,6 +294,7 @@ export function computeServerProductivity(input: {
           ...noLink,
           ...noHours,
           ...hoursWarn,
+          ...shared,
           "Estimation de gestion : dépend du poste (salle, bar, comptoir) et des tickets partagés.",
         ],
         est2,
@@ -290,7 +306,7 @@ export function computeServerProductivity(input: {
         "count",
         hoursRel,
         "Tickets × 60 ÷ minutes travaillées",
-        [...noLink, ...noHours, ...hoursWarn],
+        [...noLink, ...noHours, ...hoursWarn, ...shared],
         est2,
       ),
     };

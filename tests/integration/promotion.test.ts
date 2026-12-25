@@ -9,6 +9,7 @@ import {
   saveSocials,
   setActionDone,
 } from "@/lib/services/platform/promotion";
+import { GOOGLE_ACTIONS } from "@/lib/platform/promotion-kit";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -55,6 +56,14 @@ describe("Faire connaître ALTAIR (administration)", () => {
   it("coche et décoche une action, sans toucher aux comptes ; refuse une action inconnue ou déjà faite", async () => {
     await setActionDone(A.userId, "partenaires", true, { ip: null }, db, "2026-12-21");
     expect((await readPromotion()).done).toEqual({ partenaires: "2026-12-21" });
+    // Recochée d'une page restée ouverte : la date reste, rien au journal (C14-093).
+    const lines = async () =>
+      (await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, A.userId))).length;
+    const before = await lines();
+    await setActionDone(A.userId, "partenaires", true, { ip: null }, db, "2026-12-24");
+    await saveSocials(A.userId, { instagram: "https://instagram.com/altair.paris" });
+    expect((await readPromotion()).done).toEqual({ partenaires: "2026-12-21" });
+    expect(await lines()).toBe(before);
     await setActionDone(A.userId, "partenaires", false);
     const p = await readPromotion();
     expect(p.done).toEqual({});
@@ -62,5 +71,12 @@ describe("Faire connaître ALTAIR (administration)", () => {
     await expect(setActionDone(A.userId, "inconnue", true)).rejects.toBeInstanceOf(PlatformActionError);
     await expect(setActionDone(A.userId, "search-console", true)).rejects.toBeInstanceOf(PlatformActionError);
     await expect(setActionDone(A.userId, "reseaux-relies", true)).rejects.toBeInstanceOf(PlatformActionError);
+  });
+
+  it("actions cochées au même moment : aucune n'est perdue", async () => {
+    const ids = GOOGLE_ACTIONS.filter((a) => !a.doneOn && !a.auto).map((a) => a.id);
+    expect(ids.length).toBeGreaterThan(2);
+    await Promise.all(ids.map((id) => setActionDone(A.userId, id, true)));
+    expect(Object.keys((await readPromotion()).done).sort()).toEqual([...ids].sort());
   });
 });

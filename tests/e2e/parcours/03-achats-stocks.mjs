@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BASE } from "../lib.mjs";
+import { acceptNextConfirm, BASE } from "../lib.mjs";
 
 /** Parcours e2e › Achats et stocks : fournisseurs, factures, inventaires, commandes, fiches techniques, mercuriales. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ step, shot, owner, state }) {
@@ -72,6 +72,7 @@ export default async function parcours({ step, shot, owner, state }) {
       .first()
       .waitFor();
     await shot(p, "11-inventaire");
+    acceptNextConfirm(p);
     await p.click("button:has-text('Supprimer ce brouillon')");
     await p.waitForURL(/\/stocks\/inventaires$/);
   });
@@ -98,6 +99,16 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.getByText(/Code-barres : 8, 12, 13 ou 14 chiffres/).waitFor();
     assert.equal(await p.inputValue("#p-name"), name, "la saisie reste après une erreur");
     assert.equal(await p.inputValue("#p-price"), "4,20");
+    // Au téléphone, le message sort de derrière la barre du bas (appli Commande, tour 24).
+    const size = p.viewportSize();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.click("button:has-text('Créer le produit')");
+    await p.waitForFunction(() => {
+      const box = [...document.querySelectorAll("form [aria-live]")].find((e) => /Code-barres/.test(e.textContent));
+      const bar = document.querySelector('[data-module-tabbar], nav[aria-label="Raccourcis"]');
+      return !!box && !!bar && box.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
+    });
+    await p.setViewportSize(size);
     // Le formulaire rendu par le serveur reste branché sur l'action serveur (envoi possible avant le chargement du JavaScript).
     const ssr = await (await p.request.get(BASE + "/stocks/produits/nouveau")).text();
     assert.match(ssr, /<form[^>]*method="POST"/i, "formulaire produit en POST côté serveur");
@@ -137,6 +148,7 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.locator("[data-scan-result]").getByText(`${name} : saisissez la quantité comptée.`).waitFor();
     await p.locator(`[aria-label="Quantité ${name}"]`).waitFor();
     await shot(p, "14b-inventaire-scan");
+    acceptNextConfirm(p);
     await p.click("button:has-text('Supprimer ce brouillon')");
     await p.waitForURL(/\/stocks\/inventaires$/);
     await p.goto(BASE + "/recherche?q=" + ean);
@@ -160,7 +172,7 @@ export default async function parcours({ step, shot, owner, state }) {
       await p.getByText("Réceptionner la livraison").waitFor();
       // Bon de livraison photographié : lu sans clé d'IA (OCR local, simulé en CI), comparé à la commande, réception préremplie.
       await p.locator("[data-supplier-control]").getByText("Aucun bon de livraison lu pour cette commande.").waitFor();
-      await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', {
+      await p.setInputFiles("[data-delivery-note-form] [data-photo-choose] input", {
         name: "bl.png",
         mimeType: "image/png",
         buffer: Buffer.concat([
@@ -176,6 +188,11 @@ export default async function parcours({ step, shot, owner, state }) {
         .locator("[data-supplier-control]")
         .getByText(/lu sur le serveur ALTAIR/)
         .waitFor();
+      // La photo du bon se revoit sur place, sans quitter la page (Jonas, 25/12) : l'application des stores perdait le lien.
+      await p.locator("[data-note-photos] [data-photo-open]").click();
+      await p.locator("[data-photo-viewer][open]").waitFor();
+      await p.locator("[data-photo-viewer] [aria-label='Fermer']").click();
+      await p.locator("[data-photo-viewer][open]").waitFor({ state: "detached" });
       // v0.257 : on touche le produit, la fenêtre s'ouvre au centre (quantité, prix, commentaire, date limite, lot).
       await p.locator('[data-reception-line="Tomates E2E"]').click();
       const modal = p.locator("[data-reception-modal]");
@@ -219,7 +236,11 @@ export default async function parcours({ step, shot, owner, state }) {
         "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=",
         "base64",
       );
-      await p.setInputFiles("#cr-photo", { name: "tomates.png", mimeType: "image/png", buffer: crPng });
+      await p.setInputFiles("[data-credit-photo-form] [data-photo-choose] input", {
+        name: "tomates.png",
+        mimeType: "image/png",
+        buffer: crPng,
+      });
       await p.getByRole("button", { name: "Joindre la photo" }).click();
       await p.getByText("Photo ajoutée à la demande.").waitFor();
       const crImg = p.locator("[data-credit-photos] img").first();

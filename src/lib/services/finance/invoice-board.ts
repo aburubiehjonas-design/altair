@@ -13,10 +13,11 @@
  *
  * Lecture seule : Pennylane reste la comptabilité officielle, ALTAIR n'y écrit rien. Montants au centime (`Money`).
  */
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, addDays, labelSimilarity, normalizeLabel, type Period } from "@/lib/finance";
+import { Money, addDays, type Period } from "@/lib/finance";
+import { DUPLICATE_DAYS, findDuplicates, numberKey } from "@/lib/pennylane/duplicates";
 import { orderControlBoard, type OrderControlRow } from "@/lib/services/purchasing/order-control";
 
 export type InvoiceState = "ecart" | "doublon" | "sans_commande" | "a_verifier" | "avoir" | "traite" | "conforme";
@@ -53,6 +54,8 @@ export interface BoardInvoice {
   eInvoiceStatus?: string | null;
   /** Facture électronique reçue par Pennylane (objet e_invoicing présent) : seule contestable par l'API (F-06). */
   eInvoice?: boolean;
+  /** Déjà payée dans Pennylane : c'est elle l'originale d'un doublon, même plus récente (C19-091). */
+  paid?: boolean;
 }
 export interface InvoiceRow extends BoardInvoice {
   state: InvoiceState;
@@ -62,30 +65,6 @@ export interface InvoiceRow extends BoardInvoice {
   reason: string | null;
   order: { id: string; number: string | null; date: string; orderedHt: Money } | null;
   duplicateOf: string | null;
-}
-
-const key = (s: string | null) => normalizeLabel(s ?? "").replace(/ /g, "");
-const sameSupplier = (a: string | null, b: string | null) =>
-  !!a && !!b && (key(a) === key(b) || labelSimilarity(a, b) >= 0.8);
-
-/** Doublons possibles : renvoie, pour chaque facture signalée, l'id de la facture d'origine (la plus ancienne). Pure. */
-export function findDuplicates(invoices: readonly BoardInvoice[]): Map<string, string> {
-  const out = new Map<string, string>();
-  const sorted = [...invoices].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.id.localeCompare(b.id));
-  for (let i = 0; i < sorted.length; i++) {
-    const b = sorted[i]!;
-    for (let j = 0; j < i; j++) {
-      const a = sorted[j]!;
-      if (out.has(a.id) || a.establishmentId !== b.establishmentId || !sameSupplier(a.supplier, b.supplier)) continue;
-      // Audit Finance F-05 : seul le même numéro fait un doublon. Un même montant revient chaque jour chez le
-      // boulanger ou pour un abonnement : il ne bloque jamais une facture.
-      if (!!a.number && !!b.number && key(a.number) === key(b.number)) {
-        out.set(b.id, a.id);
-        break;
-      }
-    }
-  }
-  return out;
 }
 
 /** Frais de port facturés alors que la commande atteint le franco du fournisseur (en euros). Pure. */
@@ -134,6 +113,59 @@ export function classifyInvoice(
 }
 
 /**
+ * Factures de même numéro hors de la période (C19-091). Un doublon arrive souvent le mois suivant, quand la première
+ * facture est déjà payée : cherché dans la seule période, il restait « bon à payer ».
+ */
+async function sameNumberOutside(
+  ctx: AccessContext,
+  scope: string[],
+  period: Period,
+  invoices: readonly BoardInvoice[],
+  dbx: DB,
+): Promise<BoardInvoice[]> {
+  const numbers = [...new Set(invoices.map((i) => numberKey(i.number)).filter(Boolean))];
+  if (!numbers.length) return [];
+  const R = schema.pennylaneRecords;
+  const rows = await dbx
+    .select({
+      id: R.id,
+      establishmentId: R.establishmentId,
+      number: R.number,
+      supplier: R.thirdParty,
+      label: R.label,
+      date: R.date,
+      amount: R.amount,
+      paymentStatus: R.paymentStatus,
+    })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        inArray(R.establishmentId, scope),
+        eq(R.kind, "supplier_invoice"),
+        gte(R.date, addDays(period.from, -DUPLICATE_DAYS)),
+        lte(R.date, addDays(period.to, DUPLICATE_DAYS)),
+        or(lt(R.date, period.from), gt(R.date, period.to)),
+        inArray(sql`lower(regexp_replace(${R.number}, '[^A-Za-z0-9]', '', 'g'))`, numbers),
+        sql`${R.raw}->>'archived_at' IS NULL`,
+      ),
+    );
+  return rows
+    .filter((r) => !r.amount || !Money.of(r.amount).isNegative())
+    .map((r) => ({
+      id: r.id,
+      establishmentId: r.establishmentId,
+      number: r.number,
+      supplier: r.supplier ?? r.label,
+      date: r.date,
+      amountTtc: r.amount ? Money.of(r.amount) : null,
+      deliveryFeeHt: null,
+      fileSource: null,
+      paid: r.paymentStatus === "paid",
+    }));
+}
+
+/**
  * Factures fournisseurs Pennylane de la période, chacune reliée à sa commande. Droits : « finance.view » et
  * « purchases.view » ; chaque établissement filtré par les droits de la personne.
  */
@@ -160,6 +192,7 @@ export async function invoiceBoard(
       deliveryFeeHt: R.deliveryFeeHt,
       fileSource: R.fileSource,
       eInvoiceStatus: sql<string | null>`${R.raw}->'e_invoicing'->>'status'`,
+      paymentStatus: R.paymentStatus,
       eInvoice: sql<boolean>`coalesce(jsonb_typeof(${R.raw}->'e_invoicing') = 'object', false)`,
     })
     .from(R)
@@ -187,6 +220,7 @@ export async function invoiceBoard(
       fileSource: r.fileSource,
       eInvoiceStatus: r.eInvoiceStatus,
       eInvoice: r.eInvoice,
+      paid: r.paymentStatus === "paid",
     }));
   // Commandes livrées un peu avant la période ou après (une facture arrive jusqu'à 45 jours après la livraison).
   const board = await orderControlBoard(
@@ -209,7 +243,7 @@ export async function invoiceBoard(
       : []
     ).map((s) => [s.id, s.min ? Money.of(s.min) : null] as const),
   );
-  const dups = findDuplicates(invoices);
+  const dups = findDuplicates([...invoices, ...(await sameNumberOutside(ctx, scope, period, invoices, dbx))]);
   const rows = invoices
     .map((inv): InvoiceRow => {
       const row = byInvoice.get(inv.id) ?? null;

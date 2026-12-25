@@ -3,15 +3,19 @@ import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
+import { addManualEvent, cancelEvent, validatedHoursNotice } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning, approveDay, pendingPunchDays } from "@/lib/services/team/clock-validation";
+import { dayBoard, weekBoard } from "@/lib/services/team/clock-tableaux";
+import { ClockError } from "@/lib/services/team/clock-commun";
 import {
-  ClockError,
   clockEventSignature,
   getPhotoMode,
   kioskPhotoNeeded,
-  punch,
   punchSignature,
   setPhotoMode,
-} from "@/lib/services/team/clock";
+} from "@/lib/services/team/clock-preuves";
+import { punch } from "@/lib/services/team/clock";
 import {
   EmargementError,
   emargementDay,
@@ -27,7 +31,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, ana: string, bob: string, cyd: string, dan: string;
+let est: string, autre: string, ana: string, bob: string, cyd: string, dan: string;
 const DAY = "2026-11-24";
 const t = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+01:00`);
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
@@ -50,6 +54,7 @@ beforeAll(async () => {
   B = await makeTenant("Voisin");
   const co = await createCompany(A.ctx, { legalName: "Emargement SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Emargement Paris" })).id;
+  autre = (await createEstablishment(A.ctx, { companyId: co.id, name: "Emargement Lyon" })).id;
   ana = (
     await createEmployee(A.ctx, {
       establishmentId: est,
@@ -276,7 +281,17 @@ describe("Émargement", () => {
       { shiftId: a.shiftId!, actualStart: "22:00", actualEnd: "22:00" },
     ]);
     expect(r.validated).toBe(2);
-    expect(r.errors).toHaveLength(1);
+    // Tour 10 : le refus nomme le salarié et le jour, et la page sait quelle ligne garder cochée.
+    expect(r.errors).toEqual([expect.stringMatching(/^Ana .+, \d\d\/\d\d : \S/)]);
+    expect(r.failed).toEqual([a.shiftId]);
+    const illisible = await validateEmargement(A.ctx, [{ shiftId: a.shiftId!, actualStart: "25:99", actualEnd: "x" }]);
+    expect(illisible.errors.join()).toMatch(/Heure au format HH:MM/);
+    expect(illisible.errors.join()).not.toMatch(/[{\[]/);
+    // C13-055 : responsable d'un autre établissement du groupe, refusé sans apprendre le nom du salarié ni le jour.
+    const ailleurs: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [autre] };
+    const refus = await validateEmargement(ailleurs, [{ shiftId: a.shiftId!, noShow: true }]);
+    expect(refus).toMatchObject({ validated: 0, failed: [a.shiftId] });
+    expect(refus.errors.join()).not.toMatch(/Ana|Exemple|24\/11/i);
     const after = await emargementDay(A.ctx, est, DAY, t("23:30"));
     expect(after.rows.find((x) => x.employee.id === ana)).toMatchObject({
       status: "valide",
@@ -297,5 +312,102 @@ describe("Émargement", () => {
     expect((await emargementDay(A.ctx, est, DAY, t("23:30"))).rows.find((x) => x.employee.id === ana)!.status).toBe(
       "a_traiter",
     );
+  });
+
+  it("AP-103 à AP-106 : grande coupure, repas prévus, pointage changé après validation, deux responsables", async () => {
+    const JOUR = "2026-11-26";
+    const shift = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ana,
+      team: "Salle",
+      date: JOUR,
+      startTime: "10:00",
+      endTime: "23:00",
+      breakMinutes: 30,
+      meals: 2,
+    });
+    const pointe = (kind: "in" | "out", time: string) =>
+      addManualEvent(A.ctx, { employeeId: ana, kind, day: JOUR, time, reason: "Borne en panne" });
+    await pointe("in", "10:00");
+    await pointe("out", "14:30");
+    await pointe("in", "19:00");
+    const depart = await pointe("out", "23:00");
+    const ligne = async () => (await emargementDay(A.ctx, est, JOUR)).rows.find((r) => r.shiftId === shift.id)!;
+    // 4 h 30 de coupure : proposées en entier (avant : 4 h, donc 30 min payées en trop).
+    expect((await ligne()).real).toMatchObject({ breakMinutes: 270, breakClocked: true });
+    expect((await ligne()).duration).toBe(510);
+    expect(await validatedHoursNotice(A.ctx, depart)).toBe("");
+    expect((await applyToPlanning(A.ctx, est, JOUR)).applied).toBe(1);
+    expect(await ligne()).toMatchObject({ status: "valide", meals: 2, real: { breakMinutes: 270 } });
+
+    // Pointage annulé après la validation : les heures ne bougent pas, et c'est dit.
+    const annule = await cancelEvent(A.ctx, depart.id, "Départ à revoir");
+    expect(await validatedHoursNotice(A.ctx, annule)).toMatch(/déjà validées.*rouvrez le shift/);
+
+    // Rouvert pour corriger : les repas prévus restent.
+    await reopenEmargement(A.ctx, shift.id, "Départ à revoir");
+    expect(await ligne()).toMatchObject({ meals: 2 });
+
+    // Deux responsables au même moment : le second n'efface pas les heures du premier.
+    const r = await Promise.allSettled([
+      validateShift(A.ctx, shift.id, { actualStart: "10:00", actualEnd: "22:00", meals: 2 }),
+      validateShift(A.ctx, shift.id, { actualStart: "10:00", actualEnd: "23:30", meals: 2 }),
+    ]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("AP-107 : les pointages hors ligne d'une journée acceptés d'un coup, une seule fois, dans son établissement", async () => {
+    const JOUR = "2026-11-27";
+    const hors = (employeeId: string, kind: "in" | "out", hhmm: string, day = JOUR, establishmentId = est) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId,
+      employeeId,
+      kind,
+      day,
+      at: new Date(`${day}T${hhmm}:00+01:00`),
+      source: "hors_ligne",
+      status: "a_valider",
+      createdBy: A.ctx.userId,
+    });
+    await db
+      .insert(schema.clockEvents)
+      .values([
+        hors(ana, "in", "10:00"),
+        hors(ana, "out", "15:00"),
+        hors(bob, "in", "11:00"),
+        hors(ana, "in", "10:00", "2026-11-28"),
+        hors(ana, "in", "18:00", JOUR, autre),
+      ]);
+    await expect(approveDay(B.ctx, est, JOUR)).rejects.toThrow();
+    // AP-109 : les journées à regarder, de la plus ancienne à la plus récente, sans celles d'un mois clos.
+    await expect(pendingPunchDays(B.ctx, est)).rejects.toThrow();
+    await expect(pendingPunchDays(as("viewer"), est)).rejects.toThrow(PermissionDeniedError);
+    expect(await pendingPunchDays(A.ctx, est)).toEqual([
+      { day: JOUR, count: 3 },
+      { day: "2026-11-28", count: 1 },
+    ]);
+    // AP-110 : la semaine montre l'attente au lieu d'une journée vide.
+    const semaine = await weekBoard(A.ctx, est, "2026-11-23", db, new Date("2026-11-30T12:00:00Z"));
+    expect(semaine.rows.find((r) => r.employee.id === bob)!.cells[4]).toMatchObject({
+      day: JOUR,
+      worked: 0,
+      pending: 1,
+    });
+    // AP-111 : parti depuis, sans shift ce jour-là, il reste dans la liste pour corriger son pointage.
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, bob));
+    expect((await dayBoard(A.ctx, est, JOUR)).employees.map((e) => e.id)).toContain(bob);
+    expect((await dayBoard(A.ctx, est, "2026-11-28")).employees.map((e) => e.id)).not.toContain(bob);
+    await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, bob));
+    await expect(approveDay(as("viewer"), est, JOUR)).rejects.toThrow(PermissionDeniedError);
+    // Deux touchers en même temps : un seul compte.
+    const r = await Promise.allSettled([approveDay(A.ctx, est, JOUR), approveDay(A.ctx, est, JOUR)]);
+    expect(r.flatMap((x) => (x.status === "fulfilled" ? [x.value] : []))).toEqual([
+      { approved: 3, alreadyValidated: [] },
+    ]);
+    const jour = await emargementDay(A.ctx, est, JOUR);
+    expect(jour.pendingOffline).toBe(0);
+    // Le lendemain et l'autre restaurant attendent toujours.
+    const reste = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.status, "a_valider"));
+    expect(reste.filter((e) => e.organizationId === A.ctx.organizationId)).toHaveLength(2);
   });
 });

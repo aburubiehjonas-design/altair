@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { AccountError, confirmOwnPassword } from "@/lib/services/account/account";
 import {
   MemberError,
   transferOwnership,
@@ -18,6 +19,8 @@ import {
   setMemberPermissions,
   updateMember,
 } from "@/lib/services/account/members";
+import { stoppedDevicesOf } from "@/lib/services/account/tablets";
+import { logged } from "@/lib/fallback";
 import { MODULE_ROLES } from "@/lib/auth/module-roles";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/core/audit-chain";
@@ -28,9 +31,10 @@ import { asForm } from "@/lib/web/action-args";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
-  if (e instanceof MemberError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof MemberError || e instanceof AccountError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[administration, membres]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 async function origin() {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
@@ -44,6 +48,13 @@ const scope = (f: FormData) => ({
   allEstablishments: str(f, "scope") !== "restreint",
   establishmentIds: f.getAll("establishmentIds").map(String),
 });
+/** Tablettes que ce changement de droits vient d'arrêter : la cuisine ne le découvre pas en plein service (C07-026). */
+async function stoppedNote(ctx: AccessContext, membershipId: string) {
+  const names = await stoppedDevicesOf(ctx, membershipId).catch(logged("administration/tablettes", [] as string[]));
+  return names.length
+    ? ` Attention, sans ces droits ${names.length > 1 ? "ces appareils s'arrêtent" : "cet appareil s'arrête"} : ${names.join(", ")}. Créez un nouveau code dans les réglages du module.`
+    : "";
+}
 const LINK_LABEL = "Lien à transmettre (valable 7 jours, une seule utilisation) :";
 
 export async function inviteMemberAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -79,13 +90,19 @@ export async function inviteMemberAction(_p: FormState, f: FormData): Promise<Fo
 export async function updateMemberAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("members.manage");
+  let changed: boolean;
   try {
-    await updateMember(s.ctx, str(f, "id"), scope(f));
+    changed = await updateMember(s.ctx, str(f, "id"), scope(f), undefined, str(f, "shown") || undefined);
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/administration", "layout");
-  return { status: "success", message: "Accès mis à jour. La personne devra se reconnecter." };
+  return {
+    status: "success",
+    message: changed
+      ? `Accès mis à jour. La personne devra se reconnecter.${await stoppedNote(s.ctx, str(f, "id"))}`
+      : "Rien à changer : cet accès est déjà réglé ainsi.",
+  };
 }
 
 export async function resendInviteAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -98,8 +115,8 @@ export async function resendInviteAction(_p: FormState, f: FormData): Promise<Fo
     return {
       status: "success",
       message: r.emailed
-        ? "Nouveau lien envoyé par e-mail (l'ancien ne fonctionne plus) :"
-        : "Nouveau lien (l'ancien ne fonctionne plus) :",
+        ? "Nouveau lien envoyé par e-mail. L'ancien marche encore jusqu'à sa date de fin ; pour l'annuler, retirez l'accès."
+        : "Nouveau lien prêt. L'ancien marche encore jusqu'à sa date de fin ; pour l'annuler, retirez l'accès.",
       link: `${await origin()}/bienvenue#jeton=${r.token}`,
       linkLabel: LINK_LABEL,
     };
@@ -112,14 +129,14 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("members.manage");
   try {
-    await removeMember(s.ctx, str(f, "id"));
+    await removeMember(s.ctx, str(f, "id"), undefined, { keepDevices: f.get("keepDevices") === "on" });
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/administration", "layout");
   // Depuis la fiche du membre (audit Réglages RG-12, lot 2) : retour à la liste, la fiche n'existe plus.
   if (str(f, "from") === "fiche") redirect("/administration/membres?supprime=1");
-  return { status: "success", message: "Membre supprimé." };
+  return { status: "success", message: "Membre supprimé : cette personne n'a plus accès. Son historique reste." };
 }
 
 /** Transférer la direction : les deux comptes sont déconnectés, la page de connexion s'ouvre. */
@@ -127,6 +144,8 @@ export async function transferOwnershipAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("members.manage");
   try {
+    // Un ordinateur laissé ouvert ne doit pas suffire à prendre le compte du restaurant (C18-048).
+    await confirmOwnPassword(s.user.id, str(f, "password").slice(0, 256));
     await transferOwnership(s.ctx, str(f, "id"));
   } catch (e) {
     return fail(e);
@@ -154,15 +173,24 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
   f = asForm(f);
   const s = await requirePage("members.manage");
   try {
-    const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
+    const r = await setMemberPermissions(
+      s.ctx,
+      str(f, "id"),
+      f.getAll("permissions").map(String),
+      undefined,
+      undefined,
+      str(f, "role") || undefined,
+      str(f, "shown") || undefined,
+    );
     revalidatePath("/administration", "layout");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return {
       status: "success",
       message:
-        !r.added.length && !r.removed.length
+        (!r.added.length && !r.removed.length
           ? "Accès enregistrés : identiques à ceux du rôle."
-          : `Accès enregistrés : ${pluriel(r.added.length, "ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
+          : `Accès enregistrés : ${pluriel(r.added.length, "ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`) +
+        (await stoppedNote(s.ctx, str(f, "id"))),
     };
   } catch (e) {
     return fail(e);
@@ -178,7 +206,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return {
       status: "success",
-      message: `Profil appliqué : ${pluriel(r.added.length, "accès ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
+      message: `Profil appliqué : ${pluriel(r.added.length, "accès ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.${await stoppedNote(s.ctx, str(f, "id"))}`,
     };
   } catch (e) {
     return fail(e);
@@ -195,7 +223,7 @@ export async function resetMemberPermissionsAction(_p: FormState, f: FormData): 
   }
   revalidatePath("/administration", "layout");
   revalidatePath(`/administration/membres/${str(f, "id")}`);
-  return { status: "success", message: "Accès ramenés à ceux du rôle." };
+  return { status: "success", message: `Accès ramenés à ceux du rôle.${await stoppedNote(s.ctx, str(f, "id"))}` };
 }
 
 /** Vérifie l'intégrité du journal d'audit chaîné (TRA-001), droit « audit.view ». Lecture seule. */

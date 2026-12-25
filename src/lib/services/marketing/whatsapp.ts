@@ -13,25 +13,34 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { waNumber } from "@/lib/whatsapp/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { DomainError } from "@/lib/errors";
 
 export class WhatsappError extends DomainError {}
 const WS = schema.whatsappSettings;
 
-/** Clients d'accord WhatsApp, avec un téléphone, venus réserver dans cet établissement (un par numéro). */
-async function audienceRows(organizationId: string, establishmentId: string, dbx: DB) {
+/**
+ * Clients d'accord WhatsApp, avec un téléphone, qui ont une réservation ou une carte de fidélité dans cet établissement (un
+ * par numéro). Même règle que la newsletter : une fiche sans rien nulle part ne se montre qu'avec l'accès à tous.
+ */
+async function audienceRows(ctx: AccessContext, establishmentId: string, dbx: DB) {
   const c = schema.customers,
-    r = schema.reservations;
+    r = schema.reservations,
+    lc = schema.loyaltyCards;
+  const booked = sql`exists (select 1 from ${r} where ${r.customerId} = ${c.id} and ${r.establishmentId} = ${establishmentId})`;
+  const card = sql`exists (select 1 from ${lc} where ${lc.customerId} = ${c.id} and ${lc.establishmentId} = ${establishmentId})`;
+  const nowhere = sql`not exists (select 1 from ${r} where ${r.customerId} = ${c.id}) and not exists (select 1 from ${lc} where ${lc.customerId} = ${c.id})`;
   const rows = await dbx
     .select({ firstName: c.firstName, lastName: c.lastName, phone: c.phone })
     .from(c)
     .where(
       and(
-        eq(c.organizationId, organizationId),
+        eq(c.organizationId, ctx.organizationId),
         eq(c.consentWhatsapp, true),
         isNull(c.anonymizedAt),
         sql`coalesce(${c.phone}, '') <> ''`,
-        sql`exists (select 1 from ${r} where ${r.customerId} = ${c.id} and ${r.establishmentId} = ${establishmentId})`,
+        notRefusedElsewhere("whatsapp"),
+        ctx.establishmentIds === null ? sql`(${booked} or ${card} or (${nowhere}))` : sql`(${booked} or ${card})`,
       ),
     )
     .orderBy(asc(c.lastName), asc(c.firstName));
@@ -45,9 +54,6 @@ async function audienceRows(organizationId: string, establishmentId: string, dbx
   }
   return out;
 }
-
-const audience = async (organizationId: string, establishmentId: string, dbx: DB) =>
-  (await audienceRows(organizationId, establishmentId, dbx)).length;
 
 /**
  * Clients d'accord WhatsApp de l'établissement, à joindre depuis WhatsApp Business (audit Marketing MK-14, v0.584 :
@@ -63,7 +69,7 @@ export async function whatsappContacts(
   assertPermission(ctx, "marketing.view");
   assertPermission(ctx, "customers.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const rows = await audienceRows(ctx.organizationId, establishmentId, dbx);
+  const rows = await audienceRows(ctx, establishmentId, dbx);
   if (opts.exported)
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
@@ -84,7 +90,7 @@ export async function getWhatsapp(ctx: AccessContext, establishmentId: string, d
     .select({ contactPhone: WS.contactPhone })
     .from(WS)
     .where(and(eq(WS.establishmentId, establishmentId), eq(WS.organizationId, ctx.organizationId)));
-  return { contactPhone: s?.contactPhone ?? null, audience: await audience(ctx.organizationId, establishmentId, dbx) };
+  return { contactPhone: s?.contactPhone ?? null, audience: (await audienceRows(ctx, establishmentId, dbx)).length };
 }
 
 /** Numéro du bouton « Écrire sur WhatsApp » (vide = bouton retiré). */
@@ -95,17 +101,19 @@ export async function saveContactPhone(ctx: AccessContext, establishmentId: stri
   if (raw.trim() && !phone)
     throw new WhatsappError("Numéro invalide : écrivez-le comme sur votre téléphone (06…) ou au format +33….");
   const v = { contactPhone: phone, updatedBy: ctx.userId, updatedAt: new Date() };
-  await dbx
-    .insert(WS)
-    .values({ establishmentId, organizationId: ctx.organizationId, ...v })
-    .onConflictDoUpdate({ target: WS.establishmentId, set: v, where: eq(WS.organizationId, ctx.organizationId) });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "whatsapp.contact",
-    entityType: "establishment",
-    entityId: establishmentId,
-    after: { phone: phone ? `…${phone.slice(-4)}` : null },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(WS)
+      .values({ establishmentId, organizationId: ctx.organizationId, ...v })
+      .onConflictDoUpdate({ target: WS.establishmentId, set: v, where: eq(WS.organizationId, ctx.organizationId) });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "whatsapp.contact",
+      entityType: "establishment",
+      entityId: establishmentId,
+      after: { phone: phone ? `…${phone.slice(-4)}` : null },
+    });
   });
   return phone;
 }

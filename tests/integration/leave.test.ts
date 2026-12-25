@@ -1,16 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setAbsence, validateShift } from "@/lib/services/team/planning";
+import { postedAbsencesText } from "@/lib/team/planning";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import {
   decideAbsenceRequest,
+  holidaysInRequest,
+  listAbsenceRequests,
   grantEmployeeAccess,
   requestAbsence,
   acceptInvite,
 } from "@/lib/services/team/employee-space";
 import {
   addLeaveAdjustment,
+  adoptPayslipBalance,
   deleteLeaveAdjustment,
   getLeaveSettings,
   leaveBalancesFor,
@@ -19,6 +24,7 @@ import {
   myLeaveBalance,
   saveLeaveSettings,
 } from "@/lib/services/team/leave";
+import { cpDaysBetween } from "@/lib/team/leave";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -152,7 +158,10 @@ describe("compteurs de congés payés", () => {
   });
 
   it("repos compensateur : heures sup réelles converties, jour de récupération décompté", async () => {
-    await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvrables", overtimeAsRest: true });
+    // Réglage actif depuis novembre : il vaut à partir du mois où il est coché (C02-098).
+    await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvrables", overtimeAsRest: true }, db, {
+      today: "2026-11-02",
+    });
     // Semaine du 9 novembre : 5 × 8 h validées = 40 h sur un contrat 39 h → seule la 40e heure, à +20 % = 1 h 12 de
     // repos (RH-01, v0.542 : les heures du contrat sont déjà payées).
     for (let i = 0; i < 5; i++) {
@@ -172,6 +181,29 @@ describe("compteurs de congés payés", () => {
     expect(row!.rc).toMatchObject({ enabled: true, acquiredMin: 72, takenMin: 234, balanceMin: 72 - 234 });
   });
 
+  it("repos compensateur : les heures d'il y a deux ans comptent encore (C02-040)", async () => {
+    const [row] = await leaveCounters(A.ctx, { establishmentIds: [est], search: "eva", today: "2028-06-15" });
+    expect(row!.rc).toMatchObject({ acquiredMin: 72, takenMin: 234 });
+  });
+
+  it("solde du bulletin : repris une seule fois, droits et mois vérifiés (C02-041)", async () => {
+    const saisie = { employeeId: eva, month: "2026-10", balancePrev: "7,5", balanceCur: "11" };
+    const opts = { today: TODAY };
+    await expect(adoptPayslipBalance({ ...A.ctx, role: "staff" }, saisie, opts)).rejects.toThrow(PermissionDeniedError);
+    await expect(adoptPayslipBalance(B.ctx, saisie, opts)).rejects.toThrow(/introuvable/);
+    await expect(adoptPayslipBalance(A.ctx, { ...saisie, month: "2026-11" }, opts)).rejects.toThrow(/mois terminé/);
+    await expect(adoptPayslipBalance(A.ctx, { ...saisie, month: "2024-01" }, opts)).rejects.toThrow(/Aucun contrat/);
+    await expect(adoptPayslipBalance(A.ctx, { ...saisie, balancePrev: "-3" }, opts)).rejects.toThrow(/Solde N-1/);
+    const deux = await Promise.all([
+      adoptPayslipBalance(A.ctx, saisie, opts),
+      adoptPayslipBalance(A.ctx, saisie, opts),
+    ]);
+    expect(deux.filter((r) => r.changed)).toHaveLength(1);
+    const d = await leaveDetail(A.ctx, eva, opts);
+    expect(d.row.cp).toMatchObject({ balancePrev: "7.50", balanceCur: "11.00" });
+    for (const a of d.adjustments) await deleteLeaveAdjustment(A.ctx, a.id);
+  });
+
   it("demande acceptée : le compteur bouge seul ; le salarié voit son solde", async () => {
     const r = await grantEmployeeAccess(A.ctx, eva);
     const s = await acceptInvite(r.token!, "MotDePasseEva-2026", { ip: "203.0.113.9", userAgent: "vitest" });
@@ -186,5 +218,158 @@ describe("compteurs de congés payés", () => {
     expect(Number(after.cp.upcoming) - Number(before.cp.upcoming)).toBe(dow === 0 ? 0 : 1);
     expect((await leaveBalancesFor(A.ctx, [eva, max])).size).toBe(2);
     expect(await myLeaveBalance(A.ctx)).toBeNull();
+  });
+
+  it("férié dans la demande : annoncé, et posé « férié chômé » si le restaurant est fermé (v0.889)", async () => {
+    // Du lundi 20 décembre 2027 au dimanche 2 janvier 2028 : samedi 25 décembre et samedi 1er janvier.
+    const r = { kind: "conge_paye" as const, part: "journee" as const, startDate: "2027-12-20", endDate: "2028-01-02" };
+    expect(cpDaysBetween(r, "ouvrables")).toBe("12.00");
+    expect(holidaysInRequest(r, "ouvrables", "75004").map((h) => h.date)).toEqual(["2027-12-25", "2028-01-01"]);
+    // En jours ouvrés, un samedi n'est jamais décompté ; en Alsace, le 26 décembre tombe un dimanche.
+    expect(holidaysInRequest(r, "ouvres", "75004")).toEqual([]);
+    expect(holidaysInRequest(r, "ouvrables", "67000")).toHaveLength(2);
+    expect(holidaysInRequest({ ...r, kind: "sans_solde" }, "ouvrables", "75004")).toEqual([]);
+    const ask = async (employeeId: string, holidaysOff: boolean) => {
+      const [q] = await db
+        .insert(schema.absenceRequests)
+        .values({ ...r, organizationId: A.org.id, employeeId, createdBy: A.ctx.userId })
+        .returning({ id: schema.absenceRequests.id });
+      await decideAbsenceRequest(A.ctx, q!.id, true, null, undefined, { holidaysOff });
+      const rows = await db
+        .select({ d: schema.planningAbsences.date, k: schema.planningAbsences.kind })
+        .from(schema.planningAbsences)
+        .where(and(eq(schema.planningAbsences.employeeId, employeeId), gte(schema.planningAbsences.date, r.startDate)));
+      expect(rows).toHaveLength(14);
+      return rows
+        .filter((x) => x.k === "ferie")
+        .map((x) => x.d)
+        .sort();
+    };
+    expect(await ask(eva, true)).toEqual(["2027-12-25", "2028-01-01"]);
+    expect(await ask(max, false)).toEqual([]);
+  });
+
+  it("un congé accepté garde l'arrêt maladie et le férié déjà posés (C02-074)", async () => {
+    const A1 = schema.planningAbsences;
+    const { id: kim } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Kim",
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    const ask = async (startDate: string, endDate: string, part: "journee" | "matin" = "journee") => {
+      const [q] = await db
+        .insert(schema.absenceRequests)
+        .values({
+          kind: "conge_paye",
+          part,
+          startDate,
+          endDate,
+          organizationId: A.org.id,
+          employeeId: kim,
+          createdBy: A.ctx.userId,
+        })
+        .returning({ id: schema.absenceRequests.id });
+      return q!.id;
+    };
+    const days = async (from: string, to: string) =>
+      (
+        await db
+          .select({ d: A1.date, k: A1.kind, p: A1.part })
+          .from(A1)
+          .where(and(eq(A1.employeeId, kim), gte(A1.date, from), lte(A1.date, to)))
+          .orderBy(A1.date, A1.part)
+      ).map((x) => `${x.d.slice(8)} ${x.k} ${x.p}`);
+    const pose = (date: string, kind: string, part = "journee", until?: string) =>
+      setAbsence(A.ctx, { employeeId: kim, date, until, kind, part });
+    await pose("2027-06-07", "maladie", "journee", "2027-06-08");
+    await pose("2027-06-09", "maladie", "matin");
+    await pose("2027-06-10", "repos_hebdo");
+    await pose("2027-06-11", "ferie");
+    const id = await ask("2027-06-07", "2027-06-12");
+    const pending = async (ctx = A.ctx) => (await listAbsenceRequests(ctx, [est])).pending.find((p) => p.r.id === id)!;
+    expect((await pending()).kept.map((k) => k.kind)).toEqual(["maladie", "maladie", "maladie", "ferie"]);
+    // Un membre qui ne gère pas les dossiers ne lit pas le motif.
+    expect((await pending({ ...A.ctx, role: "chef" })).kept[0]!.kind).toBe("absent");
+    const { kept } = await decideAbsenceRequest(A.ctx, id, true, null, undefined, { holidaysOff: true });
+    expect(postedAbsencesText(kept)).toBe(
+      "Arrêt maladie du 07/06 au 08/06, Arrêt maladie le 09/06 (matin), Jour férié chômé le 11/06",
+    );
+    expect(await days("2027-06-07", "2027-06-12")).toEqual([
+      "07 maladie journee",
+      "08 maladie journee",
+      "09 conge_paye apres_midi",
+      "09 maladie matin",
+      "10 conge_paye journee",
+      "11 ferie journee",
+      "12 conge_paye journee",
+    ]);
+
+    // Rien de libre : la demande reste en attente, l'arrêt aussi.
+    const full = await ask("2027-06-07", "2027-06-08");
+    await expect(decideAbsenceRequest(A.ctx, full, true)).rejects.toThrow(/Arrêt maladie du 07\/06 au 08\/06/);
+    const half = await ask("2027-06-09", "2027-06-09", "matin");
+    await expect(decideAbsenceRequest(A.ctx, half, true)).rejects.toThrow(/déjà une absence/);
+    const [still] = await db.select().from(schema.absenceRequests).where(eq(schema.absenceRequests.id, full));
+    expect(still!.status).toBe("en_attente");
+    expect(await days("2027-06-07", "2027-06-08")).toEqual(["07 maladie journee", "08 maladie journee"]);
+
+    // Saisie directe au planning : elle remplace, mais elle le dit et le journal garde ce qui a disparu.
+    const direct = await pose("2027-06-07", "conge_paye");
+    expect(direct.replaced).toEqual([{ date: "2027-06-07", kind: "maladie", part: "journee" }]);
+    const [log] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, kim), eq(schema.auditLog.action, "absence.set")))
+      .orderBy(desc(schema.auditLog.createdAt))
+      .limit(1);
+    expect(JSON.stringify(log!.before)).toContain("maladie");
+  });
+
+  it("demande à décider : les collègues de la même équipe déjà absents sont nommés, pas ceux d'une autre équipe (C02-169)", async () => {
+    const hire = (firstName: string, team: string, position: string) =>
+      createEmployee(A.ctx, {
+        establishmentId: est,
+        team,
+        firstName,
+        birthName: "Croisé",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position,
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const [asker, mate, chef] = [
+      (await hire("Zoé", "Salle", "Serveur")).id,
+      (await hire("Milo", "Salle", "Serveur")).id,
+      (await hire("Iris", "Cuisine", "Commis de cuisine")).id,
+    ];
+    for (const employeeId of [mate, chef])
+      await setAbsence(A.ctx, {
+        employeeId,
+        date: "2027-09-07",
+        until: "2027-09-08",
+        kind: "maladie",
+        part: "journee",
+      });
+    await setAbsence(A.ctx, { employeeId: mate, date: "2027-09-09", kind: "repos_hebdo", part: "journee" });
+    await db.insert(schema.absenceRequests).values(
+      [asker, chef].map((employeeId) => ({
+        kind: "conge_paye" as const,
+        startDate: "2027-09-06",
+        endDate: "2027-09-10",
+        organizationId: A.org.id,
+        employeeId,
+        createdBy: A.ctx.userId,
+      })),
+    );
+    const { pending } = await listAbsenceRequests(A.ctx, [est]);
+    expect(pending.find((p) => p.r.employeeId === asker)!.away).toEqual([
+      { name: "Milo Croisé", from: "2027-09-07", to: "2027-09-08", waiting: false },
+    ]);
+    expect(pending.find((p) => p.r.employeeId === chef)!.away).toEqual([]);
   });
 });

@@ -5,16 +5,130 @@
  * mercuriale, la dernière colonne chiffrée est le tarif. Une ligne sans prix à centimes est écartée (en-têtes, poids seuls).
  * Ce qui est lu passe ensuite par le même aperçu qu'un fichier Excel : rien n'est enregistré sans validation.
  */
-import { parseProductLine } from "@/lib/ocr/delivery-note-text";
+import { D } from "@/lib/finance";
+import { parseProductLine, type TextNoteLine } from "@/lib/ocr/delivery-note-text";
+import { readFileUnit } from "@/lib/purchasing/file-unit";
+import { fileVat } from "@/lib/purchasing/import-vat";
 import { MAX_PRICE_LIST_ROWS, PriceListError, normalizeLabel, type PriceList, type PriceListRow } from "./price-list";
 
-const PRICE = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+,\d{2}|\d+[.,]\d{2})(?:\s?€)?(?![\w,.]?\d)/g;
+const PRICE = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+,\d{2}|\d+[.,]\d{2})(?:\s?€)?(?![\w,.]?\d)(?!\s?%)/g;
+/** Prix à trois ou quatre décimales (« 9,125 ») : à la virgule seulement, et jamais un poids (« 2,500 kg »). */
+const FINE_PRICE = /(?<![\w,.])(\d{1,6},\d{3,4})(?:\s?€)?(?![\w,.]?\d)(?!\s?(?:kg|g|l|cl|ml)\b)(?!\s?%)/gi;
+/** Taux écrit sur la ligne : « TVA 5,5 % » partout, « 5,50 % » seul en fin de ligne, « 5,50 » sous une colonne « TVA ». */
+const LINE_VAT = /[\s|(]*\bT\.?V\.?A\.?\s*:?\s*(?:à\s*)?(\d{1,2}(?:[.,]\d{1,2})?)\s?%?\)?/i;
+const LAST_PERCENT = /(?<=\d[\s€|HT]*\s)(\d{1,2}(?:[.,]\d{1,2})?)\s?%[\s|]*$/;
+const LAST_NUMBER = /(?<=\d[\s€|HT]*\s)(\d{1,2}(?:[.,]\d{1,2})?)[\s|]*$/;
+/**
+ * Lignes sans leur taux de TVA, et ce taux à part : laissé en fin de ligne, « 5,50 » devenait le prix du produit. Sans signe
+ * « % », il faut que l'en-tête finisse par « TVA » et que la plupart des lignes finissent par un taux.
+ */
+function splitVat(lines: readonly string[]): { raw: string; vat: string | null }[] {
+  const read = (raw: string, pattern: RegExp) => {
+    const m = raw.length <= 1000 ? raw.match(pattern) : null;
+    const vat = m ? fileVat(`${m[1]!.replace(/^0+(?=\d)/, "")} %`) : null;
+    return m && vat ? { raw: `${raw.slice(0, m.index)}${raw.slice(m.index! + m[0].length)}`, vat } : null;
+  };
+  const column = lines.some((l) => {
+    const h = l.length <= 1000 ? normalizeLabel(l) : "";
+    return /\b(prix|tarif|pu)\b.*\btva( %)?$/.test(h);
+  });
+  const bare = column ? lines.map((l) => read(l, LAST_NUMBER)) : [];
+  const priced = lines.filter((l) => /\d[.,]\d{2}/.test(l)).length;
+  const useBare = bare.filter(Boolean).length * 2 > priced;
+  // « 8,49  10 % » sans le mot TVA nulle part : une remise, peut-être.
+  const named = lines.some((l) => l.length <= 1000 && /\bt\.?v\.?a\b/i.test(l));
+  return lines.map(
+    (raw, i) =>
+      read(raw, LINE_VAT) ??
+      (named ? read(raw, LAST_PERCENT) : null) ??
+      (useBare ? bare[i] : null) ?? { raw, vat: null },
+  );
+}
+/** Nombre en fin de ligne dont la virgule n'a pas été lue (« 849€ » pour « 8,49 € »). */
+const LOST_COMMA = /(?<![\w,.])(\d{3,5})(\s?€)?[\s|]*$/;
 
 const normalize = (raw: string): string | null => {
   let s = raw.replace(/[  ]/g, "");
   if (/^\d{1,3}(\.\d{3})+,\d{2}$/.test(s)) s = s.replace(/\./g, "");
   s = s.replace(",", ".");
-  return /^\d{1,13}\.\d{2}$/.test(s) ? s.replace(/^0+(?=\d)/, "") : null;
+  return /^\d{1,13}\.\d{2,4}$/.test(s) ? s.replace(/^0+(?=\d)/, "") : null;
+};
+
+/** Colonne « Unité » collée à la désignation (« Bavette d'aloyau kg ») : sans elle, le produit n'est pas reconnu par son nom. */
+const TRAILING_UNIT = /^(.{3,}\D)\s(kg|pi[èe]ces?|pces?|litres?|unit[ée]s?)$/i;
+const splitUnit = (name: string, unit: string | null): { name: string; unit: string | null } => {
+  const m = unit ? null : name.match(TRAILING_UNIT);
+  return m ? { name: m[1]!.trim(), unit: m[2]! } : { name, unit };
+};
+
+/** « 12,50 €/kg », « 0,55 € HT / pièce » : l'unité écrite juste après le prix. */
+const PRICE_UNIT = /^\s{0,3}(?:€\s{0,3})?(?:HT\s{0,3})?(?:\/|par\s)\s{0,3}((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})/i;
+const MEASURE = "kgs?|gr?|litres?|l|cl|ml";
+/**
+ * Contenance écrite avant le prix, collée ou non, multipliée ou non : « 250g », « 4 x 5 kg », « 24x33cl », « 75 cl x 6 ». Un
+ * calibre (« 4/5 kg », « 200 g à 300 g ») n'en est pas une.
+ */
+const CONTENT = new RegExp(
+  `(?<![\\w.,])(?<!\\d\\s?(?:${MEASURE})?\\s?[/àx×*–-]\\s?)(?:(\\d{1,4})\\s?[x×*]\\s?)?(\\d{1,5}(?:[.,]\\d{1,3})?)\\s?(${MEASURE})` +
+    `(?:\\s?[x×*]\\s?(\\d{1,4})(?![\\d.,])|(?![a-zà-ÿ\\d]|\\s?[/à–-]\\s?\\d))`,
+  "gi",
+);
+const MEASURED = new RegExp(`^(?:${MEASURE})$`, "i");
+/** Contenance multipliée que `CONTENT` n'a pas su lire (« 2 x 24 x 33 cl »). */
+const NESTED = new RegExp(`\\d\\s?[x×*]\\s?\\d{1,5}(?:[.,]\\d{1,3})?\\s?(?:${MEASURE})(?![a-zà-ÿ])`, "i");
+
+/** Contenance de la ligne ; « colis » si plusieurs se contredisent ; null s'il n'y en a pas. */
+function writtenContent(head: string): string | null {
+  const found = [...head.matchAll(CONTENT)].map((m) => {
+    const times = m[1] ?? m[4];
+    return { times, text: `${times ? `${times} x ` : ""}${m[2]} ${m[3]}` };
+  });
+  // « Lait 1L 6x1L » : le colis entier.
+  const packs = found.some((f) => f.times) ? found.filter((f) => f.times) : found;
+  const texts = [...new Set(packs.map((f) => f.text.toLowerCase()))];
+  if (texts.length > 1 || (!texts.length && NESTED.test(head))) return "colis";
+  return packs[0]?.text ?? null;
+}
+
+/**
+ * De quoi le prix est le prix (C19-234, C19-239) : l'unité écrite après lui, sinon la contenance de la ligne, nombre compris.
+ * Sans elle, « Vin rouge 75 cl 4,20 € » devenait 4,20 € le centilitre et « Sucre 4 x 5 kg 28,00 € » 28 € le kilo. « Saumon
+ * 4/5 kg » est un calibre : le prix reste au kilo.
+ */
+function pricedUnit(raw: string, pick: Found | undefined, p: TextNoteLine): string | null {
+  const own = pick ? PRICE_UNIT.exec(raw.slice(pick.index + pick.raw.length))?.[1] : undefined;
+  if (own && readFileUnit(own)) return own;
+  // « Steak haché 150g kg 12,50 » : la colonne « Unité » dit de quoi est le prix.
+  if (!p.unit && TRAILING_UNIT.test(p.label)) return null;
+  // Le nombre lu devant l'unité est parfois le prix lui-même (« Tomates 12,50 kg ») : seul ce qui le précède compte.
+  if (!p.unit || MEASURED.test(p.unit)) {
+    const content = writtenContent(pick ? raw.slice(0, pick.index) : raw);
+    if (content || !p.unit) return content;
+    // « Filet 200 g à 300 g » : les grammes du calibre ne sont pas l'unité du prix ; « Safran 12,50 g » si.
+    const priced = pick && p.quantity && new D(pick.price).eq(p.quantity);
+    return priced || /^(?:k|l)/i.test(p.unit) ? p.unit : null;
+  }
+  if (!p.quantity || new D(p.quantity).lte(0) || new D(p.quantity).eq(1)) return p.unit;
+  const at = [
+    ...raw.matchAll(
+      /(?<![\d.,])(\d{1,6}(?:[.,]\d{1,4})?\s?(?:\/|-|–|à)\s?)?(\d{1,6}(?:[.,]\d{1,4})?)\s?([a-zà-ÿ]{1,12})/gi,
+    ),
+  ].find((m) => m[3] === p.unit && m.index !== pick?.index && new D(m[2]!.replace(",", ".")).eq(p.quantity!));
+  return at && !at[1] ? `${at[2]} ${p.unit}` : p.unit;
+}
+
+type Found = { index: number; raw: string; price: string };
+const readable = (raw: string, pattern: RegExp): Found[] =>
+  [...raw.matchAll(pattern)].flatMap((m) => {
+    const price = normalize(m[1]!);
+    return price === null || /^0\.0+$/.test(price) ? [] : [{ index: m.index ?? 0, raw: m[1]!, price }];
+  });
+
+/** Nombre de prix que portent le plus souvent les lignes du document (lignes sans prix exclues) ; 0 si aucune n'en a. */
+const usualCount = (counts: number[]): number => {
+  const seen = new Map<number, number>();
+  for (const n of counts) if (n) seen.set(n, (seen.get(n) ?? 0) + 1);
+  return [...seen].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
 };
 
 /**
@@ -25,25 +139,34 @@ const normalize = (raw: string): string | null => {
 export function priceRowsFromText(text: string, column?: number): PriceList {
   const rows: PriceListRow[] = [];
   let count = 1;
-  text.split(/\r?\n/).forEach((raw, i) => {
+  const lines = splitVat(text.split(/\r?\n/)).flatMap(({ raw, vat }, i) => {
     const p = parseProductLine(raw);
-    if (!p) return;
-    const prices = [...raw.matchAll(PRICE)].filter((m) => {
-      const v = normalize(m[1]!);
-      return v !== null && v !== "0.00";
-    });
-    if (!prices.length) return;
-    count = Math.max(count, prices.length);
-    const pick = column ? prices[column - 1] : prices[prices.length - 1];
-    rows.push({
-      line: i + 1,
-      ref: p.reference,
-      name: p.label,
-      unit: p.unit,
-      price: pick ? normalize(pick[1]!) : null,
-      rawPrice: pick?.[1] ?? "",
-    });
+    return p ? [{ raw, vat, line: i + 1, p, prices: readable(raw, PRICE) }] : [];
   });
+  const usual = usualCount(lines.map((l) => l.prices.length));
+  for (const { raw, vat, line, p, prices } of lines) {
+    let found = prices;
+    let lost: string | null = null;
+    if (usual && prices.length < usual) {
+      // Il manque un prix à cette ligne : un prix fin, puis une virgule perdue. Sans cela, la ligne prenait le prix de la
+      // colonne d'à côté (prix public au lieu du net) ou disparaissait sans un mot.
+      found = [...prices, ...readable(raw, FINE_PRICE)].sort((a, b) => a.index - b.index);
+      const m = found.length < usual ? raw.match(LOST_COMMA) : null;
+      if (m && (p.reference || m[2])) lost = m[0].replace(/[\s|]+$/, "");
+    }
+    if (!found.length && lost === null) continue;
+    count = Math.max(count, found.length);
+    const pick = column ? found[column - 1] : lost === null ? found[found.length - 1] : undefined;
+    rows.push({
+      line,
+      ref: p.reference,
+      ...splitUnit(p.label, pricedUnit(raw, pick, p)),
+      price: pick?.price ?? null,
+      rawPrice: pick?.raw ?? lost ?? "",
+      scanned: true,
+      ...(vat ? { vat } : {}),
+    });
+  }
   if (!rows.length)
     throw new PriceListError(
       "Aucun prix lu sur ce document. Reprenez une photo nette, bien à plat, ou déposez le fichier Excel du fournisseur.",
@@ -74,4 +197,13 @@ export function recognizeSupplier<T extends { id: string; name: string }>(
     .sort((a, b) => b.n.length - a.n.length);
   if (!hits.length || (hits[1] && hits[1].n.length === hits[0]!.n.length)) return null;
   return hits[0]!.s;
+}
+
+/** Nombre de prix lus dans un texte : départage deux lectures du même document (0 si rien n'est lisible). */
+export function priceCount(text: string): number {
+  try {
+    return priceRowsFromText(text).rows.filter((r) => r.price !== null).length;
+  } catch {
+    return 0;
+  }
 }

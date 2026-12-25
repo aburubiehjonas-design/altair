@@ -5,10 +5,14 @@
  * événements de l'organisation sans établissement (comptes, structure, réglages) sont réservés aux accès complets.
  * Les données personnelles sont déjà masquées à l'écriture (TRA-004).
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { csvDoc } from "@/lib/reports/period";
+import { todayParis } from "@/lib/web/scope";
+import { csvJoin, csvLine } from "@/lib/reports/period";
+import { souffleur } from "@/lib/web/souffleur";
+import { maskPersonalData } from "@/lib/services/core/audit";
 import {
   JOURNAL_MODULES,
   describeAction,
@@ -17,6 +21,7 @@ import {
   journalSummary,
   moduleLabel,
   moduleOfAction,
+  reasonLabel,
   nameFromData,
   type JournalModule,
 } from "@/lib/compliance/journal-labels";
@@ -53,7 +58,7 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
   };
   const day = (k: string) => {
     const v = one(k);
-    return v && DAY.test(v) ? v : null;
+    return v && DAY.test(v) && isCalendarDay(v) ? v : null;
   };
   const id = (k: string) => {
     const v = one(k);
@@ -64,9 +69,12 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
     return v && TOKEN.test(v) ? v : null;
   };
   const page = Number.parseInt(one("page") ?? "1", 10);
+  // Dates saisies à l'envers : remises dans l'ordre, au lieu d'un journal vide (C07-032).
+  const [d1, d2] = [day("du"), day("au")];
+  const swap = d1 !== null && d2 !== null && d1 > d2;
   return {
-    from: day("du"),
-    to: day("au"),
+    from: swap ? d2 : d1,
+    to: swap ? d1 : d2,
     establishmentId: id("etablissement"),
     userId: id("auteur"),
     entityType: tok("objet"),
@@ -140,6 +148,39 @@ export type AuditRow = {
 export function auditAuthor(r: { who: string | null; userId: string | null; source: string | null }): string {
   const who = r.who ?? (r.userId ? "Compte supprimé" : "Système");
   return r.source === "assistance" ? `Équipe ALTAIR (pour ${who})` : who;
+}
+
+/** Valeurs retirées à la lecture ; le reste de la ligne (qui, quand, quoi, sur quelle fiche) reste. */
+export const RESERVED_AUDIT_DATA = "Réservé : votre accès ne permet pas de lire ces données";
+const RH_ENTITY = /^(employee|absence|contract|payroll|leave|candidate|signature)/;
+
+/**
+ * Le journal ne doit pas ouvrir ce que les écrans cachent (chantier 13, C13-009) : salaires, absences et acomptes pour qui
+ * lit les données RH sensibles, clients et réservations pour qui y a accès. Ce que d'anciennes versions ont écrit en clair
+ * (jetons, coordonnées de clients) est masqué à la lecture, pour tout le monde (C13-124).
+ */
+export function readableAuditData<
+  T extends { action: string; entityType: string; before: unknown; after: unknown; reason: string | null },
+>(ctx: AccessContext, r: T): T {
+  const m = moduleOfAction(r.action);
+  const rh = m === "rh" || m === "pointeuse" || RH_ENTITY.test(r.entityType);
+  const client = m === "reservations" || r.entityType === "customer" || r.entityType === "reservation";
+  const closed =
+    (rh && !hasPermission(ctx, "team.sensitive")) ||
+    (client && !hasPermission(ctx, "reservations.view") && !hasPermission(ctx, "customers.view"));
+  if (closed)
+    return {
+      ...r,
+      before: r.before === null ? null : { info: RESERVED_AUDIT_DATA },
+      after: r.after === null ? null : { info: RESERVED_AUDIT_DATA },
+      reason: null,
+    };
+  return {
+    ...r,
+    before: maskPersonalData(r.entityType, r.before),
+    after: maskPersonalData(r.entityType, r.after),
+    reason: reasonLabel(r.reason),
+  };
 }
 
 function select(dbx: DB) {
@@ -233,6 +274,14 @@ async function entityNames(ctx: AccessContext, rows: AuditRow[], dbx: DB): Promi
     ["purchase_item", schema.purchaseItems, schema.purchaseItems.name],
     ["recipe", schema.recipes, schema.recipes.name],
     ["equipment", schema.equipment, schema.equipment.name],
+    // Clients : le nom vient de la fiche, jamais du journal (C13-124), et seulement pour qui voit ces fiches.
+    ...(hasPermission(ctx, "reservations.view")
+      ? ([
+          ["reservation", schema.reservations, schema.reservations.name],
+          ["reservation_waitlist", schema.reservationWaitlist, schema.reservationWaitlist.name],
+        ] as const)
+      : []),
+    ...(hasPermission(ctx, "quotes.view") ? ([["lead", schema.leads, schema.leads.contactName]] as const) : []),
   ] as const;
   for (const [type, table, col] of simple) {
     const list = ids([type]);
@@ -256,7 +305,8 @@ export async function readableRows(
   dbx: DB = defaultDb,
 ): Promise<ReadableAuditRow[]> {
   const names = await entityNames(ctx, rows, dbx);
-  return rows.map((r) => {
+  return rows.map((raw) => {
+    const r = readableAuditData(ctx, raw);
     const d = describeAction(r.action);
     const m = moduleOfAction(r.action);
     return {
@@ -304,17 +354,30 @@ export async function auditFilterOptions(ctx: AccessContext, dbx: DB = defaultDb
   assertPermission(ctx, "audit.view");
   const A = schema.auditLog;
   const where = and(...conditions(ctx, {}));
-  const [authors, entities] = await Promise.all([
-    dbx
-      .selectDistinct({ id: schema.users.id, name: schema.users.displayName })
-      .from(A)
-      .innerJoin(schema.users, eq(schema.users.id, A.userId))
-      .where(where)
-      .orderBy(schema.users.displayName)
-      .limit(300),
-    dbx.selectDistinct({ t: A.entityType }).from(A).where(where).orderBy(A.entityType).limit(300),
-  ]);
-  return { authors, entityTypes: entities.map((e) => e.t) };
+  // Auteurs et types en une seule lecture du journal (deux avant, C10-056).
+  const seen = await dbx
+    .select({ userId: A.userId, type: A.entityType, isType: sql<boolean>`grouping(${A.userId}) = 1` })
+    .from(A)
+    .where(where)
+    .groupBy(sql`grouping sets ((${A.userId}), (${A.entityType}))`)
+    .orderBy(A.entityType);
+  const ids = seen.flatMap((x) => (!x.isType && x.userId ? [x.userId] : []));
+  // Auteurs réunis d'abord, comptes lus ensuite : sinon l'isolation contrôle chaque compte de tous les restaurants (C12-064).
+  const authors = ids.length
+    ? await dbx
+        .select({ id: schema.users.id, name: schema.users.displayName })
+        .from(schema.users)
+        .where(inArray(schema.users.id, ids))
+        .orderBy(schema.users.displayName)
+        .limit(300)
+    : [];
+  return {
+    authors,
+    entityTypes: seen
+      .filter((x) => x.isType)
+      .map((x) => x.type)
+      .slice(0, 300),
+  };
 }
 
 const json = (v: unknown) => (v === null || v === undefined ? "" : JSON.stringify(v));
@@ -330,6 +393,25 @@ const PARIS_DATE_TIME = new Intl.DateTimeFormat("fr-FR", {
   second: "2-digit",
 });
 
+const AUDIT_EXPORT_HEAD = [
+  "Date (Paris)",
+  "N° dans la chaîne",
+  "Auteur",
+  "Module",
+  "Ce qui s'est passé",
+  "Action (code)",
+  "Objet",
+  "Nom de l'objet",
+  "Identifiant de l'objet",
+  "Établissement",
+  "Motif",
+  "Canal",
+  "Adresse IP",
+  "Navigateur",
+  "Avant",
+  "Après",
+];
+
 export async function exportAuditLogCsv(
   ctx: AccessContext,
   f: AuditFilters,
@@ -342,61 +424,44 @@ export async function exportAuditLogCsv(
     .orderBy(desc(A.createdAt), desc(A.chainSeq))
     .limit(AUDIT_EXPORT_MAX + 1);
   const truncated = rows.length > AUDIT_EXPORT_MAX;
-  const kept = rows.slice(0, AUDIT_EXPORT_MAX).map((r) => ({
-    ...r,
-    module: moduleLabel(moduleOfAction(r.action)),
-    summary: journalSummary(r),
-    name: nameFromData(r.before, r.after),
-  }));
   // Un seul format réutilisé (PERF-13) : `toLocaleString` recrée le format à chaque ligne (44 µs contre 1,3 µs, ~2 s
   // sur 50 000 lignes). Texte identique, vérifié sur 100 000 dates.
   const fmt = (d: Date) => PARIS_DATE_TIME.format(d);
-  const body = csvDoc(
-    [
-      "Date (Paris)",
-      "N° dans la chaîne",
-      "Auteur",
-      "Module",
-      "Ce qui s'est passé",
-      "Action (code)",
-      "Objet",
-      "Nom de l'objet",
-      "Identifiant de l'objet",
-      "Établissement",
-      "Motif",
-      "Canal",
-      "Adresse IP",
-      "Navigateur",
-      "Avant",
-      "Après",
-    ],
-    kept.map((r) => [
-      fmt(r.createdAt),
-      r.chainSeq,
-      auditAuthor(r),
-      r.module,
-      r.summary,
-      r.action,
-      entityLabel(r.entityType),
-      r.name,
-      r.entityId,
-      r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : ""),
-      r.reason,
-      r.source,
-      r.ip,
-      r.userAgent,
-      json(r.before),
-      json(r.after),
-    ]),
-  );
-  const stamp = new Date().toISOString().slice(0, 10);
+  const lines = [csvLine(AUDIT_EXPORT_HEAD)];
+  // Jusqu'à 20 000 lignes : préparées d'un bloc, elles figeaient les pages des autres personnes (C10-036).
+  const souffler = souffleur();
+  for (const raw of rows.slice(0, AUDIT_EXPORT_MAX)) {
+    await souffler();
+    const r = readableAuditData(ctx, raw);
+    lines.push(
+      csvLine([
+        fmt(r.createdAt),
+        r.chainSeq,
+        auditAuthor(r),
+        moduleLabel(moduleOfAction(r.action)),
+        journalSummary(r),
+        r.action,
+        entityLabel(r.entityType),
+        nameFromData(r.before, r.after),
+        r.entityId,
+        r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : ""),
+        r.reason,
+        r.source,
+        r.ip,
+        r.userAgent,
+        json(r.before),
+        json(r.after),
+      ]),
+    );
+  }
+  const stamp = todayParis();
   // Export plafonné : le nom du fichier le dit, pour qu'un fichier incomplet ne passe jamais pour le journal entier.
   return {
     fileName: truncated
       ? `journal-audit-${stamp}-tronque-${AUDIT_EXPORT_MAX}-plus-recents.csv`
       : `journal-audit-${stamp}.csv`,
-    body,
-    rows: kept.length,
+    body: csvJoin(lines),
+    rows: lines.length - 1,
     truncated,
   };
 }
@@ -429,7 +494,7 @@ export async function rowHistory(
   const where = and(...conditions(ctx, { entityType, entityId }));
   const pick = (order: "asc" | "desc") =>
     dbx
-      .select({ at: A.createdAt, action: A.action, userId: A.userId, who: schema.users.displayName })
+      .select({ at: A.createdAt, action: A.action, userId: A.userId, who: schema.users.displayName, source: A.source })
       .from(A)
       .leftJoin(schema.users, eq(schema.users.id, A.userId))
       .where(where)
@@ -446,9 +511,8 @@ export async function rowHistory(
     pick("asc"),
     pick("desc"),
   ]);
-  const name = (r: { who: string | null; userId: string | null }) =>
-    r.who ?? (r.userId ? "Compte supprimé" : "Système");
-  const one = (r: (typeof first)[number] | undefined) => (r ? { at: r.at, who: name(r), action: r.action } : null);
+  const one = (r: (typeof first)[number] | undefined) =>
+    r ? { at: r.at, who: auditAuthor(r), action: r.action } : null;
   return {
     events: count[0]?.n ?? 0,
     first: one(first[0]),
@@ -481,10 +545,11 @@ export async function auditEntryDetail(
 ): Promise<AuditEntryDetail | null> {
   assertPermission(ctx, "audit.view");
   if (!UUID.test(id)) return null;
-  const [r] = await select(dbx)
+  const [found] = await select(dbx)
     .where(and(...conditions(ctx, {}), eq(schema.auditLog.id, id)))
     .limit(1);
-  if (!r) return null;
+  if (!found) return null;
+  const r = readableAuditData(ctx, found);
   return {
     action: r.action,
     entityType: r.entityType,

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthNotice, AuthShell } from "../inscription/shell";
 import { currentSession } from "@/lib/auth/session";
 import { signupAvailability } from "@/lib/services/account/signup";
-import { KeptInputNotice } from "@/components/shell/keep-input";
+import { KeptInputNotice } from "@/components/shell/kept-input-notice";
 import { LoginForm } from "./login-form";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { headers } from "next/headers";
@@ -20,9 +20,17 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ expire?: string; nouveau?: string; confirme?: string; suite?: string; acces?: string }>;
+  searchParams: Promise<{
+    expire?: string;
+    nouveau?: string;
+    confirme?: string;
+    suite?: string;
+    acces?: string;
+    compte?: string;
+    quitte?: string;
+  }>;
 }) {
-  const { expire, nouveau, confirme, acces, suite: rawSuite } = await searchParams;
+  const { expire, nouveau, confirme, acces, compte, quitte, suite: rawSuite } = await searchParams;
   // Page à rouvrir après la connexion (icône d'un module sur l'écran d'accueil) : chemin interne vérifié seulement.
   const suite = safeReturnPath(rawSuite);
   const existing = await currentSession();
@@ -39,7 +47,7 @@ export default async function LoginPage({
         <div className="mt-8 space-y-3 text-center text-sm">
           {signupOpen && (
             <p className="text-muted">
-              Nouveau sur ALTAIR ?{" "}
+              Nouveau sur ALTAIR&nbsp;?{" "}
               <Link href="/inscription" className="font-medium text-accent hover:underline">
                 Créer un compte
               </Link>
@@ -56,19 +64,25 @@ export default async function LoginPage({
             </p>
           )}
           <p className="text-xs text-muted">
-            Connexion protégée : alerte à chaque connexion depuis un nouvel appareil.
+            Connexion protégée&nbsp;: alerte à chaque connexion depuis un nouvel appareil.
           </p>
           {!storeApp && (
             <p className="text-xs text-muted">
-              <Link href="/cgu" className="hover:text-fg">
+              <Link href="/cgu" className="inline-flex min-h-6 items-center hover:text-fg pointer-coarse:min-h-11">
                 Conditions
               </Link>{" "}
               ·{" "}
-              <Link href="/confidentialite" className="hover:text-fg">
+              <Link
+                href="/confidentialite"
+                className="inline-flex min-h-6 items-center hover:text-fg pointer-coarse:min-h-11"
+              >
                 Confidentialité
               </Link>{" "}
               ·{" "}
-              <Link href="/mentions-legales" className="hover:text-fg">
+              <Link
+                href="/mentions-legales"
+                className="inline-flex min-h-6 items-center hover:text-fg pointer-coarse:min-h-11"
+              >
                 Mentions légales
               </Link>
             </p>
@@ -79,9 +93,10 @@ export default async function LoginPage({
       {expire && <AuthNotice tone="warning">Vérification expirée ou trop d&apos;essais. Reconnectez-vous.</AuthNotice>}
       {confirme && <AuthNotice tone="success">Adresse confirmée. Vous pouvez vous connecter.</AuthNotice>}
       {acces && <AuthNotice tone="success">Votre accès est prêt. Connectez-vous.</AuthNotice>}
+      {compte === "supprime" && <AuthNotice tone="success">Votre compte est supprimé.</AuthNotice>}
       {nouveau && <AuthNotice tone="success">Mot de passe enregistré.</AuthNotice>}
-      <ClearOfflineCopy />
-      {suite && <KeptInputNotice />}
+      <ClearOfflineCopy retour={!!suite && !quitte} />
+      {suite && !quitte && <KeptInputNotice />}
       <LoginForm suite={suite} />
       {/* POINTEUSE, COMMANDE et HACCP (v0.343) : appareil partagé du restaurant, appairé sans compte personnel. La connexion
           par compte reste la première proposée. PLANNING et MARKETING : compte seulement. */}

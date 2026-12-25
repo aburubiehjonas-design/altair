@@ -26,6 +26,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export const DPAE_PROVIDER = "urssaf_dpae";
 export const DPAE_MANDATE_PROVIDER = "urssaf_dpae_mandat";
@@ -103,7 +104,8 @@ const inputSchema = z.object({
 });
 
 /** Enregistre les identifiants ; un mot de passe laissé vide garde celui déjà enregistré. */
-export async function saveDpaeLogin(
+export const saveDpaeLogin = recommenceSiDoublon(saveDpaeLoginUneFois);
+async function saveDpaeLoginUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { siret: string; nom: string; prenom: string; password?: string; mode: string },
@@ -116,7 +118,9 @@ export async function saveDpaeLogin(
   const password = v.password ?? "";
   if (!password && !existing?.secretEnc) throw new DpaeLoginError("Mot de passe de l'espace urssaf.fr obligatoire.");
   if (password && !encryptionAvailable())
-    throw new DpaeLoginError("Chiffrement indisponible sur le serveur : rien n'a été enregistré.");
+    throw new DpaeLoginError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const before = cfgOf(existing);
   const publicConfig: Cfg = {
     siret: v.siret,
@@ -226,7 +230,8 @@ const mandateSchema = z.object({
 });
 
 /** Le restaurant autorise ALTAIR (case cochée obligatoire) : le SIRET est celui de l'établissement, jamais un SIRET saisi. */
-export async function acceptDpaeMandate(
+export const acceptDpaeMandate = recommenceSiDoublon(acceptDpaeMandateUneFois);
+async function acceptDpaeMandateUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { nom: string; prenom: string; mode: string; accepted: boolean },
@@ -327,6 +332,7 @@ export async function testDpaeLink(
   try {
     await authenticate(creds, fetchFn);
   } catch (e) {
+    if (!(e instanceof DpaeApiError)) console.error("[dpae] essai de connexion", e);
     error = e instanceof DpaeApiError ? e.message : "L'URSSAF ne répond pas : réessayez dans quelques minutes.";
   }
   await writeAudit(dbx, {
@@ -342,9 +348,9 @@ export async function testDpaeLink(
 }
 
 const NOT_LINKED =
-  "Envoi par l'API de l'URSSAF pas encore relié : renseignez les identifiants de votre espace urssaf.fr dans Administration › établissement › Employeur (ou Équipe › Mentions employeur).";
+  "Envoi par l'API de l'URSSAF pas encore relié : renseignez les identifiants de votre espace urssaf.fr dans Réglages › Mes restaurants › Employeur.";
 const NOT_AUTHORISED =
-  "Pour envoyer la DPAE d'ici, autorisez ALTAIR à la transmettre à l'URSSAF (sans mot de passe) dans Administration › établissement › Employeur (ou Équipe › Mentions employeur).";
+  "Pour envoyer la DPAE d'ici, autorisez ALTAIR à la transmettre à l'URSSAF (sans mot de passe) dans Réglages › Mes restaurants › Employeur.";
 
 /**
  * Compte et mode d'envoi pour un établissement employeur : son propre espace urssaf.fr d'abord, sinon le concentrateur ALTAIR

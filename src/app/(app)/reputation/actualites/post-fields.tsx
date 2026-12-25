@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { AlcoholHint } from "@/components/marketing/alcohol-hint";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 const area = "min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
@@ -36,10 +37,28 @@ export interface PostFieldValues {
 }
 
 /** Champs d'une actualité Google : type, texte avec compteur (1 500 caractères), bouton d'action, événement ou offre, date de publication. */
-export function PostFields({ v, minDate }: { v: PostFieldValues; minDate?: string }) {
+export function PostFields({
+  v,
+  minDate,
+  otherLinks = [],
+}: {
+  v: PostFieldValues;
+  minDate?: string;
+  /** Liens proposés d'office aux établissements : remplacés quand l'établissement change, contrairement à un lien tapé. */
+  otherLinks?: string[];
+}) {
   const [topic, setTopic] = useState(v.topicType);
   const [text, setText] = useState(v.summary);
   const [cta, setCta] = useState(v.ctaType ?? "");
+  const [url, setUrl] = useState(v.ctaUrl ?? "");
+  const [shown, setShown] = useState(v.ctaUrl);
+  if (shown !== v.ctaUrl) {
+    setShown(v.ctaUrl);
+    if (!url || otherLinks.includes(url)) {
+      setUrl(v.ctaUrl ?? "");
+      setCta(v.ctaType ?? "");
+    }
+  }
   const over = text.length > SUMMARY_LIMIT;
   return (
     <>
@@ -85,6 +104,7 @@ export function PostFields({ v, minDate }: { v: PostFieldValues; minDate?: strin
         <p className={`mt-1 text-xs ${over ? "text-danger" : "text-muted"}`} data-summary-count>
           {text.length} / {SUMMARY_LIMIT} caractères{over ? " : trop long pour Google" : ""}
         </p>
+        <AlcoholHint text={text} onAdd={setText} google />
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <div>
@@ -102,7 +122,14 @@ export function PostFields({ v, minDate }: { v: PostFieldValues; minDate?: strin
             <Label htmlFor="ctaUrl" required>
               Adresse du bouton (https://…)
             </Label>
-            <Input id="ctaUrl" name="ctaUrl" type="url" defaultValue={v.ctaUrl ?? ""} placeholder="https://" />
+            <Input
+              id="ctaUrl"
+              name="ctaUrl"
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://"
+            />
           </div>
         )}
       </div>
@@ -153,7 +180,6 @@ export function PostFields({ v, minDate }: { v: PostFieldValues; minDate?: strin
                 <textarea
                   id="offerTerms"
                   name="offerTerms"
-                  maxLength={1000}
                   defaultValue={v.offerTerms ?? ""}
                   className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
                 />

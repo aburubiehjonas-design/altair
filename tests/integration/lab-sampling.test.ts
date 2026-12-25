@@ -47,6 +47,8 @@ describe("prélèvements laboratoire (v0.252)", () => {
     );
     await expect(saveLabContract(B.ctx, null, { establishmentId: est, providerName: "Intrus" })).rejects.toThrow();
     await expect(recordLabVisit(staff, { establishmentId: est, visitOn: "2026-12-08" }, now)).rejects.toThrow(/futur/);
+    // Tour 48 : « 1990 » était enregistré puis n'apparaissait dans aucun registre.
+    await expect(recordLabVisit(staff, { establishmentId: est, visitOn: "1990-12-01" }, now)).rejects.toThrow(/année/);
     const v = await recordLabVisit(
       staff,
       {
@@ -88,9 +90,27 @@ describe("prélèvements laboratoire (v0.252)", () => {
     await expect(db.execute(sql`update lab_visits set samples = 'x' where id = ${v.id}`)).rejects.toThrow();
     await expect(db.execute(sql`delete from lab_visits where id = ${v.id}`)).rejects.toThrow();
     await expect(cancelLabVisit(staff, v.id, "erreur")).rejects.toThrow(PermissionDeniedError);
+    // C01-151 : le commentaire d'un résultat rendu ne se vide plus sans droit ni motif.
+    await expect(setLabResult(staff, v.id, { result: "non_conforme", resultNote: "" })).rejects.toThrow(/responsable/);
+    await expect(setLabResult(A.ctx, v.id, { result: "non_conforme", resultNote: "" })).rejects.toThrow(/motif/);
+    await setLabResult(staff, v.id, { result: "non_conforme", resultNote: "Flore totale élevée" });
+    expect((await labOverview(A.ctx, est, now)).visits.find((x) => x.id === v.id)!.resultNote).toBe(
+      "Flore totale élevée",
+    );
     await cancelLabVisit(A.ctx, v.id, "Doublon");
     await expect(setLabResult(staff, v.id, { result: "conforme" })).rejects.toThrow(/annulé/);
     await expect(addLabDocuments(staff, "rapport", v.id, [{ bytes: jpeg }])).rejects.toThrow(/annulé/);
     await expect(labOverview(B.ctx, est, now)).rejects.toThrow();
+  });
+
+  it("C01-158 : changer de laboratoire garde l'ancien contrat, consultable et figé", async () => {
+    const { contract: old } = await labOverview(A.ctx, est, now);
+    const next = await saveLabContract(A.ctx, null, { establishmentId: est, providerName: "Labo Deux" });
+    const o = await labOverview(A.ctx, est, now);
+    expect(o.contract?.id).toBe(next.id);
+    expect(o.formerContracts.map((x) => [x.id, x.documents.length])).toEqual([[old!.id, old!.documents.length]]);
+    await expect(
+      saveLabContract(A.ctx, old!.id, { establishmentId: est, providerName: "Écran resté ouvert" }),
+    ).rejects.toThrow(/remplacé/);
   });
 });

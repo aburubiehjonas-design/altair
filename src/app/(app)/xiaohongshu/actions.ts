@@ -11,6 +11,7 @@ import {
   linkXhsAccount,
   markXhsPublished,
   markXhsScheduledThere,
+  reopenXhsPost,
   saveXhsPost,
   saveXhsSettings,
   saveXhsStats,
@@ -24,16 +25,24 @@ import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-async function run(work: (s: Awaited<ReturnType<typeof requirePage>>) => Promise<string>): Promise<FormState> {
+/** `conflit` : la publication a été réécrite par quelqu'un d'autre pendant la saisie. */
+type XhsState = FormState & { conflit?: boolean };
+
+async function run(work: (s: Awaited<ReturnType<typeof requirePage>>) => Promise<string>): Promise<XhsState> {
   const s = await requirePage("marketing.manage");
   try {
     const message = await work(s);
     revalidatePath("/xiaohongshu", "layout");
     return { status: "success", message };
   } catch (e) {
-    if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof DomainError || e instanceof PermissionDeniedError)
+      return {
+        status: "error",
+        message: e.message,
+        ...(e instanceof DomainError && e.code === "conflit" ? { conflit: true } : {}),
+      };
     console.error("[xiaohongshu]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -60,7 +69,7 @@ export async function unlinkXhsAction(_p: FormState, f: FormData): Promise<FormS
   return r;
 }
 
-export async function saveXhsPostAction(input: XhsPostInput): Promise<FormState> {
+export async function saveXhsPostAction(input: XhsPostInput): Promise<XhsState> {
   return run(async (s) => {
     await saveXhsPost(s.ctx, input);
     return "Publication programmée.";
@@ -69,7 +78,7 @@ export async function saveXhsPostAction(input: XhsPostInput): Promise<FormState>
 export async function approveXhsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(async (s) => {
-    await approveXhsPost(s.ctx, str(f, "id"));
+    await approveXhsPost(s.ctx, str(f, "id"), undefined, undefined, str(f, "vue"));
     return "Validée.";
   });
 }
@@ -80,7 +89,17 @@ export async function cancelXhsAction(_p: FormState, f: FormData): Promise<FormS
     return "Publication annulée.";
   });
 }
-export async function xhsDoneAction(id: string, what: "publiee" | "programmee" | "plus_tard"): Promise<FormState> {
+export async function reopenXhsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(async (s) => {
+    await reopenXhsPost(s.ctx, str(f, "id"));
+    return "Remise à publier.";
+  });
+}
+export async function xhsDoneAction(
+  id: string,
+  what: "publiee" | "programmee" | "plus_tard" | "pas_parue",
+): Promise<FormState> {
   id = asText(id);
   return run(async (s) => {
     if (what === "publiee") {
@@ -90,6 +109,10 @@ export async function xhsDoneAction(id: string, what: "publiee" | "programmee" |
     if (what === "programmee") {
       await markXhsScheduledThere(s.ctx, id);
       return "C'est noté. Xiaohongshu la publiera seul à l'heure prévue.";
+    }
+    if (what === "pas_parue") {
+      await reopenXhsPost(s.ctx, id);
+      return "Remise à publier : elle vous attend dans la liste.";
     }
     await snoozeXhsPost(s.ctx, id);
     return "D'accord, nouveau rappel dans une heure.";
@@ -120,7 +143,11 @@ export async function saveXhsSettingsAction(_p: FormState, f: FormData): Promise
   return run(async (s) => {
     const input: Record<string, boolean> = {};
     for (const k of str(f, "keys").split(",")) if (k) input[k] = f.get(k) === "on";
-    await saveXhsSettings(s.ctx, str(f, "establishmentId"), input as XhsSettings);
+    // Le réglage des jours n'est pas sur tous les écrans : absent, il ne bouge pas.
+    const rhythm = f.has("autoTime")
+      ? { weekdays: f.getAll("weekdays").map(Number), time: str(f, "autoTime") }
+      : undefined;
+    await saveXhsSettings(s.ctx, str(f, "establishmentId"), input as XhsSettings, undefined, undefined, rhythm);
     return "Enregistré.";
   });
 }

@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { CustomerRefError, setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -46,6 +47,7 @@ import {
 } from "@/lib/services/purchasing/supplier-package";
 import { readSupplierPackage } from "@/lib/purchasing/supplier-package";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asBoolean, asForm, asNumber, asOptionalText, asText, asTexts } from "@/lib/web/action-args";
 
 export type LookupState = { ok: true; results: SupplierSuggestion[] } | { ok: false; error: string };
@@ -95,13 +97,13 @@ export async function supplierLogoAction(_p: LogoState, f: FormData): Promise<Lo
     else {
       if (!(file instanceof File) || !file.size)
         return { status: "error", message: "Choisissez une image (PNG, JPEG ou WebP)." };
-      await saveSupplierLogo(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+      await saveSupplierLogo(s.ctx, id, await octetsRecus(file));
     }
   } catch (e) {
     if (e instanceof SupplierLogoError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[fournisseurs] logo", e);
-    return { status: "error", message: "Erreur technique : logo non enregistré." };
+    return { status: "error", message: "Erreur technique : logo non enregistré. Réessayez dans un instant." };
   }
   revalidatePath("/fournisseurs", "layout");
   revalidatePath("/achats", "layout");
@@ -121,13 +123,13 @@ async function filesOf(f: FormData) {
     .getAll("files")
     .filter((x): x is File => x instanceof File && x.size > 0)
     .slice(0, 5);
-  return Promise.all(list.map(async (x) => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()) })));
+  return Promise.all(list.map(async (x) => ({ name: x.name, bytes: await octetsRecus(x) })));
 }
 const importError = (e: unknown): CatalogueState => {
   if (e instanceof SupplierImportError || e instanceof PriceListError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[fournisseurs] import", e);
-  return { status: "error", message: "Erreur technique : fichier non importé." };
+  return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };
 
 /** Lit les fichiers déposés et montre ce qui sera créé ; rien n'est enregistré. */
@@ -182,13 +184,13 @@ async function packageOf(f: FormData) {
   const file = f.get("file");
   if (!(file instanceof File) || !file.size)
     throw new SupplierPackageError("Déposez le fichier .zip exporté depuis l'autre établissement.");
-  return { name: file.name, pkg: readSupplierPackage(new Uint8Array(await file.arrayBuffer())) };
+  return { name: file.name, pkg: readSupplierPackage(await octetsRecus(file)) };
 }
 const packageError = (e: unknown): PackageState => {
   if (e instanceof SupplierPackageError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[fournisseurs] import paquet", e);
-  return { status: "error", message: "Erreur technique : fichier non importé." };
+  return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };
 
 /** « Depuis un autre établissement ALTAIR » (v0.517) : lit le paquet et montre ce qui sera repris ; rien n'est enregistré. */
@@ -235,9 +237,12 @@ export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("purchases.manage");
   const supplierId = String(f.get("supplierId") ?? "");
+  // Un collègue peut remplir un numéro au même moment : une case non touchée n'est pas renvoyée (tour 66).
+  const inchanges = champsInchanges(f);
   const refs = f
     .getAll("establishmentId")
     .map(String)
+    .filter((id) => !inchanges.has(`ref-${id}`))
     .map((establishmentId) => ({ establishmentId, customerRef: String(f.get(`ref-${establishmentId}`) ?? "") }));
   try {
     const r = await setSupplierCustomerRefs(s.ctx, supplierId, refs, { ip: (await requestMeta()).ip });
@@ -252,7 +257,7 @@ export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promis
     if (e instanceof CustomerRefError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[numeros-client]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -273,7 +278,7 @@ export async function toggleDeliveryDayAction(supplierId: string, day: number, o
   } catch (e) {
     if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
     console.error("[fournisseurs] planning", e);
-    return { ok: false, error: "Erreur technique : rien n'a été enregistré." };
+    return { ok: false, error: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -284,7 +289,7 @@ const deletionError = (e: unknown, what: string) => {
   if (e instanceof SupplierDeletionError || e instanceof PermissionDeniedError) return e.message;
   if (e instanceof ZodError) return e.issues[0]?.message ?? "Sélection invalide.";
   console.error(`[fournisseurs] ${what}`, e);
-  return "Erreur technique : rien n'a été supprimé.";
+  return "Erreur technique : rien n'a été supprimé. Réessayez dans un instant.";
 };
 
 /** Fenêtre de confirmation (v0.354) : ce qui sera supprimé pour les fournisseurs cochés ; rien n'est changé. */
@@ -360,7 +365,7 @@ export async function savePlanningTermsAction(
   supplierId = asText(supplierId);
   const s = await requirePage("purchases.manage");
   if (!["minOrderHt", "leadTimeDays", "orderCutoff", "orderNote"].includes(field))
-    return { ok: false, error: "Champ inconnu." };
+    return { ok: false, error: "Case non reconnue : rechargez la page, puis recommencez." };
   try {
     const input: Record<string, string | null> = { [field]: String(value ?? "").trim() || null };
     // Franco (v0.429) : l'unité choisie (€ HT, bouteilles, litres) part avec le montant.
@@ -373,6 +378,6 @@ export async function savePlanningTermsAction(
   } catch (e) {
     if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
     console.error("[fournisseurs] planning conditions", e);
-    return { ok: false, error: "Erreur technique : rien n'a été enregistré." };
+    return { ok: false, error: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

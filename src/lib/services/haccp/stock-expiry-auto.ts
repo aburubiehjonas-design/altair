@@ -4,13 +4,14 @@
  *   récent, à hauteur de la quantité jetée ; l'annulation de la perte les rouvre ;
  * - un inventaire validé clôt « écoulé » les lots que le stock compté ne couvre plus (premier entré, premier sorti).
  * Fonctions appelées dans la transaction de l'écriture d'origine (droits, établissement et organisation déjà vérifiés).
- * Chaque clôture ou réouverture est tracée au journal d'audit. Ce module n'importe aucun autre service (pas de cycle).
+ * Chaque clôture ou réouverture est tracée au journal d'audit. Ce module n'importe que le registre des écarts (pas de cycle).
  */
 import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { closeForSettledLotsTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Lot = typeof schema.stockExpiryLots.$inferSelect;
@@ -68,6 +69,27 @@ export function lotsSettledByLoss<
   return out;
 }
 
+const nombre = (q: D) => q.toString().replace(".", ",");
+/**
+ * Motif écrit à la clôture de l'écart d'un lot soldé par une perte. Lot jeté en partie : le reste a pu être servi avant la
+ * date, ou traîner au froid ; les deux quantités sont écrites, avec la vérification à faire (CA01-08). `lots` : dans l'ordre
+ * de `lotsSettledByLoss`. Fonction pure.
+ */
+export function lossCloseReasons<T extends { quantity: string }>(lots: readonly T[], thrown: D, unit: string) {
+  let left = thrown;
+  return lots.map((lot) => {
+    const size = new D(lot.quantity),
+      part = D.min(left, size);
+    left = left.minus(part);
+    return {
+      lot,
+      why: part.lt(size)
+        ? `jeté ${nombre(part)} ${unit} sur ${nombre(size)} ${unit} reçus, perte déclarée ; vérifier qu'il n'en reste pas`
+        : "jeté, perte déclarée",
+    };
+  });
+}
+
 /** Perte « péremption » enregistrée : clôt les lots périmés qu'elle solde (motif « perte », lien vers la perte). */
 export async function closeLotsForLossUnchecked(
   tx: Tx,
@@ -106,10 +128,17 @@ export async function closeLotsForLossUnchecked(
       after: { reason: "perte", lossId: loss.id, source: "perte_peremption" },
     });
   }
+  const I = schema.purchaseItems;
+  const [item] = await tx
+    .select({ unit: I.unit })
+    .from(I)
+    .where(and(eq(I.id, loss.itemId), eq(I.organizationId, ctx.organizationId)));
+  for (const { lot, why } of lossCloseReasons(settled, new D(loss.quantity), item?.unit ?? ""))
+    await closeForSettledLotsTx(tx, ctx, [lot.id], why);
   return ids;
 }
 
-/** Perte annulée : rouvre les lots qu'elle avait clos automatiquement. */
+/** Perte annulée : rouvre les lots qu'elle avait clos automatiquement, et l'écart « DLC dépassée » clos avec eux. */
 export async function reopenLotsForLossUnchecked(tx: Tx, ctx: AccessContext, lossId: string) {
   const L = schema.stockExpiryLots;
   const rows = await tx
@@ -117,6 +146,36 @@ export async function reopenLotsForLossUnchecked(tx: Tx, ctx: AccessContext, los
     .set({ closedReason: null, closedAt: null, closedBy: null, lossId: null })
     .where(and(eq(L.organizationId, ctx.organizationId), eq(L.lossId, lossId)))
     .returning({ id: L.id });
+  const CA = schema.haccpCorrectiveActions;
+  const gaps = rows.length
+    ? await tx
+        .select()
+        .from(CA)
+        .where(
+          and(
+            eq(CA.organizationId, ctx.organizationId),
+            eq(CA.source, "date_limite"),
+            inArray(
+              CA.sourceId,
+              rows.map((r) => r.id),
+            ),
+          ),
+        )
+    : [];
+  for (const g of gaps) {
+    // Un écart clos ne se rouvre pas (registre en ajout seul) : un nouveau prend la suite, un seul par perte annulée.
+    if (gaps.some((x) => x.sourceId === g.sourceId && (!x.closedAt || x.createdAt > g.createdAt))) continue;
+    await openCorrectiveActionTx(tx, {
+      organizationId: ctx.organizationId,
+      establishmentId: g.establishmentId,
+      source: "date_limite",
+      sourceId: g.sourceId,
+      dedupKey: `date_limite:${g.sourceId}:${lossId}`,
+      title: g.title,
+      detail: `La perte déclarée pour ce lot a été annulée. ${g.detail ?? ""}`.trim(),
+      createdBy: ctx.userId,
+    });
+  }
   for (const r of rows) {
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

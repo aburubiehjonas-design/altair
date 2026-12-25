@@ -7,13 +7,13 @@ import {
   createShift,
   deleteShift,
   duplicateWeek,
-  getWeek,
   removeAbsence,
   setAbsence,
   setWeekPublished,
   updateShift,
   whoWorks,
 } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -157,6 +157,18 @@ describe("Planning", () => {
     expect((await getWeek(A.ctx, est, MON)).alerts.map((a) => a.message)).not.toContain(
       "Shift planifié le 23/11 malgré : Congé payé",
     );
+  });
+
+  it("repos entre le dimanche et le lundi suivant : alerte dans les deux semaines (C02-026)", async () => {
+    const make = (date: string, startTime: string, endTime: string) =>
+      createShift(A.ctx, { establishmentId: est, employeeId: waiter, date, startTime, endTime });
+    const a = await make("2026-12-06", "18:00", "23:30");
+    const b = await make("2026-12-07", "09:00", "12:00");
+    const text = "Repos de 9h30 avant le 07/12 : 11 h minimum";
+    for (const day of ["2026-11-30", "2026-12-07"])
+      expect((await getWeek(A.ctx, est, day)).alerts.filter((x) => x.message === text)).toHaveLength(1);
+    await deleteShift(A.ctx, a.id);
+    await deleteShift(A.ctx, b.id);
   });
 
   it("publication, puis « modifié depuis publication » à la moindre modification", async () => {

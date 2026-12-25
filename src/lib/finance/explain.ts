@@ -7,6 +7,7 @@
 import { D, toDecimal } from "./decimal";
 import { Money, formatEUR } from "./money";
 import type { ProfitLine, ProfitRow } from "./profit";
+import { linesPurchasesGap, missingCosts, missingCostsText } from "./purchases-check";
 import type { DishProfitResult } from "./dish-profit";
 
 export type ExplainTone = "good" | "bad" | "neutral" | "warning";
@@ -41,17 +42,27 @@ export function explainProfit(input: {
     after = val(t.profitAfterTax),
     before = val(t.profitBeforeTax);
   if (rev === null || rev.isZero()) {
-    out.push({ tone: "warning", text: "Aucune vente sur la période : reliez la caisse." });
+    out.push({
+      tone: "warning",
+      text: "Aucune vente connue sur cette période. Vérifiez les dates, ou importez les ventes de ces jours.",
+    });
     return out;
   }
+  // C19-232 : des factures d'achat manquent sans doute. Un bénéfice en hausse ou des marchandises sous le repère ne sont
+  // alors pas une bonne nouvelle : la phrase reste, sans pastille verte, et la cause est dite.
+  const missing = linesPurchasesGap(t, input.compare?.line);
+  const unknown = missingCosts(t, input.compare?.line);
+  const good: ExplainTone = missing || unknown.length ? "neutral" : "good";
   if (after !== null && before !== null) {
     const margin = after.div(rev).times(100);
     out.push(
       after.isNegative()
         ? { tone: "bad", text: `Perte : ${eur(after.abs())} après impôt, pour ${eur(rev)} de CA HT.` }
-        : { tone: "good", text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` },
+        : { tone: good, text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` },
     );
   }
+
+  if (unknown.length) out.push({ tone: "warning", text: missingCostsText(unknown) });
 
   // Comparaison : ce qui explique l'écart, du plus fort au plus faible effet sur le bénéfice avant impôt.
   const c = input.compare;
@@ -72,7 +83,7 @@ export function explainProfit(input: {
       else {
         const main = effects.slice(0, 2).map((e) => `${e.d.name} ${signedEur(e.delta)}`);
         out.push({
-          tone: diff.isNegative() ? "bad" : "good",
+          tone: diff.isNegative() ? "bad" : good,
           text: `Avant impôt : ${signedEur(diff)} vs ${c.label}${main.length ? ` (${main.join(", ")})` : ""}.`,
         });
       }
@@ -90,7 +101,12 @@ export function explainProfit(input: {
             tone: "warning",
             text: `Marchandises : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.materialPct)}.`,
           }
-        : { tone: "good", text: `Marchandises : ${pct(p)} du CA (repère ${pct(BENCHMARKS.materialPct)} max).` },
+        : missing
+          ? {
+              tone: "warning",
+              text: `Marchandises : ${pct(p)} du CA, contre ${missing.usualPct.replace(".", ",")} % sur la période comparée. Des factures d'achat manquent sans doute : le bénéfice est trop beau.`,
+            }
+          : { tone: "good", text: `Marchandises : ${pct(p)} du CA (repère ${pct(BENCHMARKS.materialPct)} max).` },
     );
   }
   if (pay !== null) {
@@ -111,14 +127,16 @@ export function explainProfit(input: {
   }
 
   // Meilleure et moins bonne tranche. C-02 (audit 21/12) : une tranche incomplète (mois en cours, semaine entamée) ne
-  // concourt pas : ses achats et charges ne sont pas tous arrivés. Tolérance de 3 jours pour février.
+  // concourt pas : ses achats et charges ne sont pas tous arrivés. Tolérance de 3 jours pour février, au mois seulement :
+  // une semaine de 4 jours face à des semaines entières sortait « moins bonne » (C19-069).
   const span = (r: ProfitRow) =>
     Math.round((Date.parse(`${r.period.to}T00:00:00Z`) - Date.parse(`${r.period.from}T00:00:00Z`)) / 86_400_000) + 1;
   const all = input.rows ?? [];
   const longest = all.reduce((m, r) => Math.max(m, span(r)), 0);
+  const tolerance = longest >= 28 ? 3 : 0;
   const rows = all.filter(
     (r) =>
-      span(r) >= longest - 3 &&
+      span(r) >= longest - tolerance &&
       r.line.profitAfterTax.value !== null &&
       val(r.line.revenueHt) !== null &&
       !val(r.line.revenueHt)!.isZero(),

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { dayBoard } from "@/lib/services/team/clock";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
 import {
   CLOCK_KINDS,
   CLOCK_KIND_LABEL,
@@ -10,17 +10,26 @@ import {
   CLOCK_STATE_LABEL,
   fmtMinutes,
   hasRepeatedHour,
+  lateLabel,
   parisHHMM,
   serviceDay,
   type ClockKind,
 } from "@/lib/team/clock";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { CancelForm } from "../haccp/cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { applyPlanningAction, approveEventAction, cancelEventAction, manualEventAction } from "./actions";
+import {
+  applyPlanningAction,
+  approveDayAction,
+  approveEventAction,
+  cancelEventAction,
+  manualEventAction,
+} from "./actions";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { PendingDays } from "./pending-days";
 
 export const metadata: Metadata = { title: "Pointeuse" };
 
@@ -46,8 +55,18 @@ export default async function ClockDayPage({
   // Un jour passé, personne n'est « pas encore arrivé ».
   const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
     st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];
+  // Heure de début dépassée sans pointage : « En retard », comme sur l'émargement (« Pas encore arrivé » le contredisait).
+  const stateBadge = (r: Row) => {
+    const late = r.state === "absent" && day === today ? lateLabel(r.planGaps) : null;
+    return late ? <Badge tone="danger">{late}</Badge> : <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>;
+  };
   const canManage = hasPermission(s.ctx, "clock.manage");
+  // Reporter écrit dans le planning : sans ce droit, le bouton ne pouvait que refuser.
+  const canApply = canManage && hasPermission(s.ctx, "team.manage");
+  // La borne se pose sur la tablette : le comptable la voyait et tombait sur « Accès refusé ».
+  const canKiosk = hasPermission(s.ctx, "clock.kiosk");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
+  const waiting = b?.rows.reduce((t, r) => t + r.pending, 0) ?? 0;
   const label = new Intl.DateTimeFormat("fr-FR", {
     timeZone: "UTC",
     weekday: "long",
@@ -90,7 +109,7 @@ export default async function ClockDayPage({
                 hidden={{ id: e.id }}
                 submit="Valider"
                 className="inline-block space-y-0"
-                buttonClass="h-6 rounded-md border border-border px-2 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                buttonClass="h-6 rounded-md border border-border px-2 text-xs pointer-coarse:h-11 pointer-coarse:px-4 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               />
             )}
             {canManage && e.status !== "annule" && <CancelForm id={e.id} action={cancelEventAction} />}
@@ -136,12 +155,14 @@ export default async function ClockDayPage({
                 Lendemain →
               </Link>
             )}
-            <Link
-              href={`/pointeuse/borne?e=${est.id}`}
-              className="ml-auto inline-flex h-10 shrink-0 items-center rounded-btn bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong"
-            >
-              Ouvrir la borne
-            </Link>
+            {canKiosk && (
+              <Link
+                href={`/pointeuse/borne?e=${est.id}`}
+                className="ml-auto inline-flex h-10 shrink-0 items-center rounded-btn bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong"
+              >
+                Ouvrir la borne
+              </Link>
+            )}
           </div>
           {/* Trois chiffres côte à côte, même sur téléphone (v0.365) : avant, trois grandes cartes empilées. */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -160,11 +181,30 @@ export default async function ClockDayPage({
               </Card>
             ))}
           </div>
+          {canManage && <PendingDays ctx={s.ctx} establishmentId={est.id} day={day} href={q} />}
+          {canManage && waiting > 1 && (
+            <Alert tone="warning" title={`${waiting} pointages faits hors ligne attendent votre accord`}>
+              Ils ne comptent pas encore. Validez-les un par un ci-dessous, ou tous ensemble.
+              <ActionForm
+                action={approveDayAction}
+                hidden={{ establishmentId: est.id, day }}
+                submit={`Accepter les ${waiting}`}
+                pending="Un instant…"
+                confirm={{
+                  message:
+                    "Accepter tous les pointages faits hors ligne ce jour-là ? Ils compteront dans les heures. Chacun reste visible et peut être annulé avec un motif.",
+                  confirmLabel: "Accepter",
+                  danger: false,
+                }}
+                buttonClass="mt-2 inline-flex min-h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 pointer-coarse:min-h-12"
+              />
+            </Alert>
+          )}
           {!b.rows.length ? (
             <EmptyState
               title="Personne n'est prévu ni n'a pointé ce jour-là"
               action={
-                canManage ? (
+                canManage && canKiosk ? (
                   <Link href={`/pointeuse/borne?e=${est.id}`} className="text-sm text-accent hover:underline">
                     Ouvrir la borne
                   </Link>
@@ -175,8 +215,8 @@ export default async function ClockDayPage({
               même sans pointage.
             </EmptyState>
           ) : (
-            <>
-              <Card className="hidden min-w-0 overflow-x-auto p-0 sm:block">
+            <div className="@container">
+              <Card className="hidden min-w-0 overflow-x-auto p-0 @4xl:block">
                 <table className={tableClass}>
                   <thead>
                     <tr>
@@ -194,7 +234,7 @@ export default async function ClockDayPage({
                         <td>
                           <p className="font-medium">{r.employee.name}</p>
                           <p className="text-xs text-muted">{r.employee.team}</p>
-                          <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>
+                          {stateBadge(r)}
                         </td>
                         <td className="whitespace-nowrap text-xs">
                           {r.shifts.length ? (
@@ -210,7 +250,9 @@ export default async function ClockDayPage({
                           )}
                         </td>
                         <td>{events(r)}</td>
-                        <td className="whitespace-nowrap">{r.sessions.length ? fmtMinutes(r.worked) : "—"}</td>
+                        <td className="whitespace-nowrap">
+                          {r.running ? "En cours" : r.sessions.length ? fmtMinutes(r.worked) : "—"}
+                        </td>
                         <td className="whitespace-nowrap">
                           {r.worked !== null && r.sessions.length && r.planned ? (
                             <span className={Math.abs(r.worked - r.planned) > 15 ? "font-medium text-warning" : ""}>
@@ -237,17 +279,17 @@ export default async function ClockDayPage({
                   </tbody>
                 </table>
               </Card>
-              {/* Téléphone (v0.365) : une carte par salarié, sans tableau qui déborde. */}
-              <ul className="space-y-2 sm:hidden">
+              {/* Téléphone (v0.365) et tablette (v0.894) : une carte par salarié, sans tableau qui déborde. */}
+              <ul className="grid items-start gap-2 @2xl:grid-cols-2 @2xl:gap-3 @4xl:hidden">
                 {b.rows.map((r) => (
                   <li key={r.employee.id}>
-                    <Card className="p-3.5">
+                    <Card className="p-3.5" data-clock-card>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-semibold [overflow-wrap:anywhere]">{r.employee.name}</p>
                           <p className="text-xs text-muted [overflow-wrap:anywhere]">{r.employee.team}</p>
                         </div>
-                        <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>
+                        {stateBadge(r)}
                       </div>
                       <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
                         <div className="min-w-0">
@@ -264,7 +306,9 @@ export default async function ClockDayPage({
                         </div>
                         <div>
                           <p className="text-muted">Pointé</p>
-                          <p className="num font-semibold">{r.sessions.length ? fmtMinutes(r.worked) : "—"}</p>
+                          <p className="num font-semibold">
+                            {r.running ? "En cours" : r.sessions.length ? fmtMinutes(r.worked) : "—"}
+                          </p>
                         </div>
                         <div>
                           <p className="text-muted">Écart</p>
@@ -292,23 +336,33 @@ export default async function ClockDayPage({
                   </li>
                 ))}
               </ul>
-            </>
+              <MotsDuTableau
+                mots={{
+                  Prévu: "L'horaire inscrit au planning.",
+                  Pointé: "Le temps vraiment travaillé, d'après les pointages.",
+                  Écart:
+                    "Le temps pointé moins le temps prévu. « + » : la personne a travaillé plus longtemps que prévu.",
+                }}
+              />
+            </div>
           )}
           {canManage && (
             <div className="grid gap-6 lg:grid-cols-2">
-              <Card>
-                <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Reporter dans le planning</h2>
-                <p className="mb-3 text-xs text-muted">
-                  Valide les shifts de la journée avec les heures pointées (arrivée, départ, pauses). Les journées
-                  incomplètes ou avec un pointage à valider restent à faire à la main dans le planning.
-                </p>
-                <ActionForm
-                  action={applyPlanningAction}
-                  hidden={{ establishmentId: est.id, day }}
-                  submit="Reporter les heures pointées"
-                  pending="Report…"
-                />
-              </Card>
+              {canApply && (
+                <Card>
+                  <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Reporter dans le planning</h2>
+                  <p className="mb-3 text-xs text-muted">
+                    Valide les shifts de la journée avec les heures pointées (arrivée, départ, pauses). Les journées
+                    incomplètes ou avec un pointage à valider restent à faire à la main dans le planning.
+                  </p>
+                  <ActionForm
+                    action={applyPlanningAction}
+                    hidden={{ establishmentId: est.id, day }}
+                    submit="Reporter les heures pointées"
+                    pending="Report…"
+                  />
+                </Card>
+              )}
               <Card>
                 <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Ajouter un pointage oublié</h2>
                 <p className="mb-3 text-xs text-muted">
@@ -326,8 +380,13 @@ export default async function ClockDayPage({
                         name="employeeId"
                         required
                         aria-label="Salarié"
+                        defaultValue=""
                         className="h-10 rounded-btn border border-border px-3 text-sm text-fg"
                       >
+                        {/* Sans choix par défaut : le premier de la liste recevait le pointage d'un autre. */}
+                        <option value="" disabled>
+                          Choisir le salarié
+                        </option>
                         {b.employees.map((e) => (
                           <option key={e.id} value={e.id}>
                             {e.name}

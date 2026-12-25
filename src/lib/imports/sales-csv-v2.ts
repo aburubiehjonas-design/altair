@@ -14,12 +14,14 @@
  *  - colonne absente → NULL (« non fourni ») ; cellule vide → NULL, sauf remise et offert (0,00 = aucune remise).
  */
 import Papa from "papaparse";
+import { MAX_IMPORT_COLUMNS, parseCsvRecords } from "@/lib/imports/csv-records";
 import { D, Money, fromTTC, normalizeLabelKey, parseVatRate, FinancialInputError } from "@/lib/finance";
 import {
   HEADER_ALIASES,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
   normalizeHeader,
+  parseCovers,
   parseDate,
   parseFrenchDecimal,
   sha256,
@@ -27,6 +29,9 @@ import {
   type ImportIssue,
   type ParsedSaleRow,
 } from "./sales-csv";
+import { parisDate, parisHHMM } from "@/lib/team/clock";
+import { valeurDe } from "@/lib/format/dictionnaire";
+import { LIGNES_PAR_ETAPE, dUnTrait, type Etapes } from "./par-etapes";
 
 export const SALES_CHANNELS = ["sur_place", "emporter", "livraison", "click_collect", "autre"] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
@@ -293,7 +298,7 @@ const CHANNEL_ALIASES: Record<string, SalesChannel> = {
 };
 
 export function parseChannel(raw: string): SalesChannel {
-  const c = CHANNEL_ALIASES[normalizeLabelKey(raw)];
+  const c = valeurDe(CHANNEL_ALIASES, normalizeLabelKey(raw));
   if (!c)
     throw new FinancialInputError(
       `canal inconnu « ${raw} » (valeurs acceptées : sur place, à emporter, livraison, click and collect, autre)`,
@@ -310,12 +315,24 @@ export function parseClockTime(raw: string): string {
   return `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:${String(se).padStart(2, "0")}`;
 }
 
-/** Date éventuellement suivie d'une heure (« 2026-11-02 12:31 », « 02/11/2026 12h31 », « 2026-11-02T12:31:00 »). */
+/**
+ * Date éventuellement suivie d'une heure (« 2026-11-02 12:31 », « 02/11/2026 12h31 », « 2026-11-02T12:31:00 »). Un horodatage
+ * international (« 2026-11-02T11:31:00.000Z », « …+01:00 ») est ramené à l'heure de Paris (C19-083) ; les fractions de
+ * seconde sont ignorées.
+ */
 export function parseDateTime(raw: string): { date: string; time: string | null } {
-  const s = raw.trim();
+  const s = raw.trim().slice(0, 60);
   const m = /^(\S+?)(?:[ T]+(\S+))?$/.exec(s);
   if (!m || !m[2]) return { date: parseDate(s), time: null };
-  return { date: parseDate(m[1]!), time: parseClockTime(m[2]) };
+  const iso = /^(\d{2}:\d{2}(?::\d{2})?)(?:\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?$/i.exec(m[2]);
+  const date = parseDate(m[1]!);
+  const time = parseClockTime(iso ? iso[1]! : m[2]);
+  const zone = iso?.[2];
+  if (!zone) return { date, time };
+  const offset = /^z$/i.test(zone) ? "Z" : `${zone.slice(0, 3)}:${zone.slice(-2)}`;
+  const at = new Date(`${date}T${time}${offset}`);
+  if (Number.isNaN(at.getTime())) throw new FinancialInputError(`décalage horaire invalide « ${raw} »`);
+  return { date: parisDate(at), time: `${parisHHMM(at)}:${time.slice(6)}` };
 }
 
 const euro = (m: Money) => `${m.toFixed().replace(".", ",")} €`;
@@ -327,7 +344,9 @@ export function canonicalHeaders(content: string): string[] {
   const text = content.replace(/^﻿/, "");
   const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
   const parsed = Papa.parse<string[]>(firstLine, { delimitersToGuess: [";", ",", "\t"] });
-  return (parsed.data[0] ?? []).map((h) => V2_HEADERS[normalizeHeader(h)] ?? normalizeHeader(h));
+  return (parsed.data[0] ?? [])
+    .slice(0, MAX_IMPORT_COLUMNS)
+    .map((h) => valeurDe(V2_HEADERS, normalizeHeader(h)) ?? normalizeHeader(h));
 }
 
 const LIMITS: Partial<Record<V2Column, number>> = {
@@ -365,6 +384,14 @@ interface Draft {
 }
 
 export function parseSalesCsvV2(content: string, opts: { today?: string; mappedExport?: boolean } = {}): ParseResultV2 {
+  return dUnTrait(etapesSalesCsvV2(content, opts));
+}
+
+/** La même lecture, en étapes : voir `par-etapes`. */
+export function* etapesSalesCsvV2(
+  content: string,
+  opts: { today?: string; mappedExport?: boolean } = {},
+): Etapes<ParseResultV2> {
   const errors: ImportIssue[] = [];
   const warnings: ImportIssue[] = [];
   const text = content.replace(/^﻿/, "");
@@ -385,12 +412,11 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
     errors.push({ line: 0, message: "Fichier trop volumineux (5 Mo maximum)." });
     return empty();
   }
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t"],
-    transformHeader: (h) => V2_HEADERS[normalizeHeader(h)] ?? `__unknown__${normalizeHeader(h)}`,
+    transformHeader: (h) => valeurDe(V2_HEADERS, normalizeHeader(h)) ?? `__unknown__${normalizeHeader(h)}`,
   });
+  if (!parsed) return empty();
   const delimiter = parsed.meta.delimiter || ";";
   for (const e of parsed.errors) errors.push({ line: (e.row ?? 0) + 2, message: `Structure CSV : ${e.message}` });
 
@@ -416,7 +442,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
   const drafts: Draft[] = [];
   /** Tickets dont une ligne est refusée : le contrôle des paiements y serait faux (ligne manquante), il est sauté. */
   const failedTickets = new Set<string>();
-  parsed.data.forEach((r, idx) => {
+  const lireLigne = (r: (typeof parsed.data)[number], idx: number) => {
     const line = idx + 2;
     const rowErrors: ImportIssue[] = [];
     const err = (column: string | undefined, message: string) =>
@@ -450,7 +476,8 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
     } catch (e) {
       err("date", (e as Error).message);
     }
-    if (businessDate && opts.today && businessDate > opts.today) err("date", `date future « ${businessDate} »`);
+    if (businessDate && opts.today && businessDate > opts.today)
+      err("date", `date future « ${businessDate.split("-").reverse().join("/")} »`);
     const ticketRef = get("reference");
     if (!ticketRef) err("reference", "référence (numéro de ticket) obligatoire");
     const markFailed = () => {
@@ -548,9 +575,8 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
     }
     let coversRaw: number | null = null;
     if (get("couverts")) {
-      const c = Number(get("couverts"));
-      if (!Number.isInteger(c) || c < 0 || c > 10_000)
-        err("couverts", `nombre de couverts invalide « ${get("couverts")} »`);
+      const c = parseCovers(get("couverts"));
+      if (c === null) err("couverts", `nombre de couverts invalide « ${get("couverts")} »`);
       else coversRaw = c;
     }
     let soldTime: string | null = null;
@@ -649,7 +675,11 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
       comp,
       amount: null,
     });
-  });
+  };
+  for (const [idx, r] of parsed.data.entries()) {
+    if (idx % LIGNES_PAR_ETAPE === LIGNES_PAR_ETAPE - 1) yield;
+    lireLigne(r, idx);
+  }
 
   // Contrôles par ticket (date de service + numéro de ticket)
   const tickets = new Map<string, { articles: Draft[]; payments: Draft[] }>();
@@ -661,7 +691,9 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
   }
   const coversByLine = new Map<number, number | null>();
   const ignoredMethod = new Set<number>();
+  let etape = 0;
   for (const [key, t] of tickets) {
+    if (++etape % LIGNES_PAR_ETAPE === 0) yield;
     // Couverts : une valeur par ticket
     const withCovers = t.articles.filter((a) => a.coversRaw !== null);
     const first = withCovers[0];
@@ -717,6 +749,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
     ttc = Money.zero(),
     vat = Money.zero();
   for (const d of drafts) {
+    if (++etape % LIGNES_PAR_ETAPE === 0) yield;
     if (d.kind === "payment") {
       const base = [d.businessDate, d.ticketRef, d.paymentMethod ?? "", d.amount!.toFixed()].join("|");
       const occ = (payOccurrence.get(base) ?? 0) + 1;

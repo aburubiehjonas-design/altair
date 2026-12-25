@@ -13,7 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { saveService, listServices } from "@/lib/services/reservations/reservations";
+import { saveService, listServices } from "@/lib/services/reservations/reservations-services";
 import { establishmentIdentityMissing, isValidSiret } from "@/lib/structure/identifiers";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
 import { MAIL_PROVIDER } from "@/lib/services/core/mail";
@@ -475,7 +475,7 @@ export async function setupGuide(ctx: AccessContext, dbx: DB = defaultDb): Promi
       phase: "pilotage",
       label: "Importer ses documents administratifs",
       hint: "Bail, assurances, licence, Kbis : avec leur date d'échéance pour être prévenu.",
-      href: "/documents",
+      href: "/administratif/documents",
       status: doneIf(docs),
       optional: false,
       missing: [],

@@ -1,16 +1,21 @@
 /**
  * Mise en page PDF minimale (pdf-lib, polices standard) : titres, paragraphes justifiés à gauche,
  * listes, tableaux, blocs de signature, sauts de page automatiques et pied de page « page x / y ».
- * Aucun fichier de police embarqué : les caractères hors WinAnsi sont remplacés.
+ * Aucun fichier de police embarqué pour un texte en alphabet latin ; les autres écritures passent par `pdfPen` (C06-156).
  */
+import "@/lib/documents/pdf-rapide";
+import { souffleur } from "@/lib/web/souffleur";
+import { pdfPen } from "@/lib/documents/pdf-scripts";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { embedPngSafe } from "@/lib/images/safe-image";
+import { logged } from "@/lib/fallback";
 
 export type Block =
   | { kind: "title"; text: string }
   | { kind: "subtitle"; text: string }
-  | { kind: "heading"; text: string }
+  /** `keep` : hauteur (en points) à garder sur la même page que le titre. */
+  | { kind: "heading"; text: string; keep?: number }
   | { kind: "para"; text: string; bold?: boolean; align?: "left" | "right" | "center"; size?: number }
   | { kind: "list"; items: string[] }
   | { kind: "space"; size?: number }
@@ -66,37 +71,77 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(reg.getCharacterSet());
+  const pen = await pdfPen(doc, [blocks, meta], reg, bold);
   const clean = (t: string) =>
     [
       ...pdfCompose(t)
         .replace(/[   ]/g, " ")
         .replace(/[‘’]/g, "'")
         .replace(/−/g, "-")
+        // « ≤ −18 °C » s'imprimait « <= -18 °C » : la police du PDF n'a pas ce signe, une limite se lit en mots (C01-191).
+        .replace(/≤ ?(?=[-+\d])/g, "max. ")
+        .replace(/≥ ?(?=[-+\d])/g, "min. ")
         .replace(/≤/g, "<=")
         .replace(/≥/g, ">=")
         .replace(/→/g, "->"),
     ]
-      .map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" ? c : pdfFallback(c, charset)))
+      .map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" || pen.knows(c) ? c : pdfFallback(c, charset)))
       .join("");
   const width = A4.w - M.left - M.right;
   let page: PDFPage = doc.addPage([A4.w, A4.h]);
   let y = A4.h - M.top;
+  // Appli HACCP, tour 31 : un dossier d'un an (plus de 1 000 pages) figeait le serveur 10 s pour tous les restaurants.
+  // La fabrication rend la main toutes les 10 ms : les autres pages répondent pendant ce temps.
+  const souffler = souffleur();
   const ensure = (h: number) => {
     if (y - h < M.bottom) {
       page = doc.addPage([A4.w, A4.h]);
       y = A4.h - M.top;
     }
   };
+  // Appli HACCP, tour 31 : un mot plus large que sa colonne débordait sur les colonnes voisines, illisibles sur le PDF scellé.
+  const cut = (word: string, font: PDFFont, size: number, w: number) => {
+    const parts: string[] = [];
+    let part = "";
+    for (const c of word) {
+      if (part && pen.width(part + c, font, size) > w) {
+        // De préférence après un tiret, un point, un « @ »… tant que la ligne reste à moitié remplie.
+        const at = Math.max(...["-", "_", "/", ".", "@", ","].map((x) => part.lastIndexOf(x))) + 1;
+        const end = at > part.length / 2 ? at : part.length;
+        parts.push(part.slice(0, end));
+        part = part.slice(end);
+      }
+      part += c;
+    }
+    return { parts, rest: part };
+  };
+  // Registres : les mêmes cellules reviennent des milliers de fois (équipement, plage, auteur), leur découpe est gardée.
+  const dejaCoupes = new Map<string, string[]>();
   const wrap = (text: string, font: PDFFont, size: number, w = width) => {
+    const cle = `${font === bold ? "b" : "r"}|${size}|${w}|${text}`;
+    let lines = dejaCoupes.get(cle);
+    if (!lines) {
+      lines = decoupe(text, font, size, w);
+      if (dejaCoupes.size < 5000) dejaCoupes.set(cle, lines);
+    }
+    return lines;
+  };
+  const decoupe = (text: string, font: PDFFont, size: number, w: number) => {
     const lines: string[] = [];
     for (const raw of clean(text).split("\n")) {
       let line = "";
       for (const word of raw.split(/ +/)) {
         const tryLine = line ? `${line} ${word}` : word;
-        if (font.widthOfTextAtSize(tryLine, size) <= w || !line) line = tryLine;
+        if (pen.width(tryLine, font, size) <= w) {
+          line = tryLine;
+          continue;
+        }
+        if (line) lines.push(line);
+        if (pen.width(word, font, size) <= w) line = word;
         else {
-          lines.push(line);
-          line = word;
+          const { parts, rest } = cut(word, font, size, w);
+          lines.push(...parts);
+          line = rest;
         }
       }
       lines.push(line);
@@ -105,16 +150,17 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   };
   const draw = (text: string, font: PDFFont, size: number, align: "left" | "right" | "center" = "left", indent = 0) => {
     const lh = size * 1.4;
-    for (const l of wrap(text, font, size)) {
+    for (const l of wrap(text, font, size, width - indent)) {
       ensure(lh);
-      const tw = font.widthOfTextAtSize(l, size);
+      const tw = pen.width(l, font, size);
       const x =
         align === "center" ? M.left + (width - tw) / 2 : align === "right" ? M.left + width - tw : M.left + indent;
-      page.drawText(l, { x, y: y - size, size, font, color: rgb(0.08, 0.08, 0.1) });
+      pen.draw(page, l, { x, y: y - size, size, font, color: rgb(0.08, 0.08, 0.1) });
       y -= lh;
     }
   };
-  for (const b of blocks) {
+  for (const [i, b] of blocks.entries()) {
+    await souffler();
     switch (b.kind) {
       case "title":
         y -= 6;
@@ -126,7 +172,8 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         y -= 8;
         break;
       case "heading":
-        ensure(40);
+        // Un titre suivi d'un tableau emporte l'en-tête et le début de la première ligne (C06-120).
+        ensure(Math.max(blocks[i + 1]?.kind === "table" ? 110 : 40, Math.min(b.keep ?? 0, A4.h - M.top - M.bottom)));
         y -= 8;
         draw(b.text, bold, 11);
         y -= 2;
@@ -138,7 +185,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
       case "list":
         for (const it of b.items) {
           ensure(14);
-          page.drawText("-", { x: M.left + 6, y: y - 10, size: 10, font: reg });
+          pen.draw(page, "-", { x: M.left + 6, y: y - 10, size: 10, font: reg });
           draw(it, reg, 10, "left", 16);
         }
         y -= 4;
@@ -168,9 +215,9 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           if (r.shade) page.drawRectangle({ x: M.left, y: y - r.h, width, height: r.h, color: rgb(0.93, 0.93, 0.95) });
           r.wrapped.forEach((lines, i) =>
             lines.forEach((l, k) => {
-              const tw = r.font.widthOfTextAtSize(l, size);
-              const x = b.columns[i]!.align === "right" ? xs[i]! + ws[i]! - pad - tw : xs[i]! + pad;
-              page.drawText(l, { x, y: y - pad - size - k * lh + 1, size, font: r.font, color: rgb(0.08, 0.08, 0.1) });
+              const x =
+                b.columns[i]!.align === "right" ? xs[i]! + ws[i]! - pad - pen.width(l, r.font, size) : xs[i]! + pad;
+              pen.draw(page, l, { x, y: y - pad - size - k * lh + 1, size, font: r.font, color: rgb(0.08, 0.08, 0.1) });
             }),
           );
           y -= r.h;
@@ -186,16 +233,37 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           bold,
           true,
         );
-        ensure(head.h + lh * 2);
+        // L'en-tête ne reste jamais seul en bas de page : la première ligne le suit, entière ou coupée (C06-120).
+        const first = b.rows[0] ? row(b.rows[0], reg, false).h : 0;
+        ensure(head.h + Math.min(Math.max(first, lh * 2), lh * 5 + pad * 2));
         paint(head);
-        for (const cells of b.rows) {
+        for (const [n, cells] of b.rows.entries()) {
+          await souffler();
           const r = row(cells, reg, false);
-          if (y - r.h < M.bottom) {
+          const nextPage = () => {
             page = doc.addPage([A4.w, A4.h]);
             y = A4.h - M.top;
             paint(head);
+          };
+          const tall = r.h > A4.h - M.top - M.bottom - head.h;
+          if (!tall && (n > 0 || y - r.h >= M.bottom)) {
+            if (y - r.h < M.bottom) nextPage();
+            paint(r);
+            continue;
           }
-          paint(r);
+          // Ligne plus haute qu'une page (80 extincteurs notés un par ligne) : elle continue page suivante. Avant, la fin
+          // était tracée sous le bas du papier et manquait au registre, sans un mot (C06-119).
+          const count = Math.max(...r.wrapped.map((l) => l.length));
+          for (let from = 0; from < count;) {
+            let fits = Math.floor((y - M.bottom - pad * 2) / lh);
+            if (fits < Math.min(5, count - from)) {
+              nextPage();
+              fits = Math.floor((y - M.bottom - pad * 2) / lh);
+            }
+            const part = Math.min(fits, count - from);
+            paint({ ...r, wrapped: r.wrapped.map((l) => l.slice(from, from + part)), h: part * lh + pad * 2 });
+            from += part;
+          }
         }
         y -= 8;
         break;
@@ -221,7 +289,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         const img = await doc.embedPng(b.qr);
         page.drawImage(img, { x: M.left + pad, y: y - pad - side, width: side, height: side });
         lines.forEach(({ l, f }, i) =>
-          page.drawText(l, { x: textX, y: y - pad - 9 - i * 12, size: 8.5, font: f, color: rgb(0.08, 0.08, 0.1) }),
+          pen.draw(page, l, { x: textX, y: y - pad - 9 - i * 12, size: 8.5, font: f, color: rgb(0.08, 0.08, 0.1) }),
         );
         y -= h + 8;
         break;
@@ -235,7 +303,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           let cy = top - 10;
           items.forEach((t, i) => {
             for (const l of wrap(t, i === 0 ? bold : reg, 10, colW)) {
-              page.drawText(l, { x, y: cy, size: 10, font: i === 0 ? bold : reg });
+              pen.draw(page, l, { x, y: cy, size: 10, font: i === 0 ? bold : reg });
               cy -= 14;
             }
           });
@@ -252,7 +320,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           o?: Offset,
         ) => {
           if (!png) return;
-          const img = await embedPngSafe(doc, png).catch(() => null);
+          const img = await embedPngSafe(doc, png).catch(logged("signature absente du PDF", null));
           if (!img) return;
           const scale = Math.min(150 / img.width, 50 / img.height, 1);
           const { dx, dy } = off(o);
@@ -263,7 +331,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
             height: img.height * scale,
           });
           if (caption)
-            page.drawText(clean(caption), { x, y: bottom - 62, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
+            pen.draw(page, clean(caption), { x, y: bottom - 62, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
         };
         // Tampon de la société : à droite de la signature par défaut, déplaçable.
         const seal = async (
@@ -274,7 +342,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         ) => {
           if (!s) return;
           const img = await (s.mime === "image/jpeg" ? doc.embedJpg(s.bytes) : embedPngSafe(doc, s.bytes)).catch(
-            () => null,
+            logged("tampon absent du PDF", null),
           );
           if (!img) return;
           const scale = Math.min(110 / img.width, 60 / img.height, 1);
@@ -299,19 +367,20 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
     }
   }
   const pages = doc.getPages();
-  pages.forEach((p, i) => {
+  for (const [i, p] of pages.entries()) {
+    await souffler();
     const t = clean(`${meta.footer ? `${meta.footer} · ` : ""}Page ${i + 1} / ${pages.length}`).replaceAll("\n", " ");
-    p.drawText(t, { x: M.left, y: 32, size: 8, font: reg, color: rgb(0.45, 0.45, 0.5) });
+    pen.draw(p, t, { x: M.left, y: 32, size: 8, font: reg, color: rgb(0.45, 0.45, 0.5) });
     if (meta.initials) {
       const ini = clean(`Paraphes : ${meta.initials}`).replaceAll("\n", " ");
-      p.drawText(ini, {
-        x: A4.w - M.right - bold.widthOfTextAtSize(ini, 8),
+      pen.draw(p, ini, {
+        x: A4.w - M.right - pen.width(ini, bold, 8),
         y: 20,
         size: 8,
         font: bold,
         color: rgb(0.08, 0.08, 0.1),
       });
     }
-  });
-  return doc.save();
+  }
+  return doc.save({ objectsPerTick: 20 });
 }

@@ -8,6 +8,7 @@ import {
   partTimeFactor,
   passCostForMonth,
   payrollText,
+  mergeReadPass,
   readPassText,
   ruleFor,
   validatePassInput,
@@ -131,6 +132,64 @@ describe("transport : montant du mois", () => {
       });
     expect(duplicates([a, b])[0]?.reason).toBe("meme_fichier");
   });
+  it("C02-145 : la même semaine photographiée deux fois n'est payée qu'une fois", () => {
+    const week = (id: string, coverStart: string, coverEnd: string, kind: TransportPass["kind"] = "navigo_semaine") =>
+      pass({ id, kind, amount: "32.40", coverStart, coverEnd, fileHash: id });
+    const a = week("a", "2026-12-07", "2026-12-13");
+    const twice = [a, week("b", "2026-12-07", "2026-12-13")];
+    expect(duplicates(twice)[0]?.reason).toBe("meme_periode");
+    expect(monthAmount(twice, "2026-12", 35 * H).employer.toFixed()).toBe("16.20");
+    // Semaines qui se suivent, ou qui se touchent d'un jour : deux titres.
+    for (const next of [week("c", "2026-12-14", "2026-12-20"), week("d", "2026-12-13", "2026-12-19")]) {
+      expect(duplicates([a, next])).toEqual([]);
+      expect(monthAmount([a, next], "2026-12", 35 * H).employer.toFixed()).toBe("32.40");
+    }
+  });
+  it("C02-146 : annuel déjà renouvelé quelques jours avant la fin du précédent, plus de rappel", () => {
+    const old = pass({ kind: "navigo_annuel", amount: "960", coverStart: "2026-01-05", coverEnd: "2027-01-04" });
+    const next = pass({ kind: "navigo_annuel", amount: "980", coverStart: "2027-01-01", coverEnd: "2027-12-31" });
+    const at = (passes: TransportPass[]) =>
+      employeeMonthState({ passes, month: "2026-12", today: "2026-12-20", active: true });
+    expect(at([old])).toMatchObject({ status: "expire_bientot", needsUpload: true });
+    expect(at([old, next])).toMatchObject({ status: "valide", needsUpload: false });
+  });
+  it("C02-035 : un doublon encore à vérifier n'annule pas le titre validé, quel que soit l'ordre de lecture", () => {
+    const pending = { ...navigo, id: "p", review: "a_verifier" as const };
+    for (const list of [
+      [pending, navigo],
+      [navigo, pending],
+    ])
+      expect(monthAmount(list, "2026-12", 35 * H).employer.toFixed()).toBe("45.40");
+  });
+  it("C02-035 : annuel renouvelé avant la fin du précédent, chaque mois est payé une fois", () => {
+    const old = pass({
+      id: "o",
+      kind: "navigo_annuel",
+      amount: "960",
+      coverStart: "2025-03-15",
+      coverEnd: "2026-03-14",
+    });
+    const next = pass({
+      id: "n",
+      kind: "navigo_annuel",
+      amount: "1200",
+      coverStart: "2026-03-10",
+      coverEnd: "2027-03-09",
+    });
+    const pay = (m: string) => monthAmount([next, old], m, 35 * H).employer.toFixed();
+    expect(["2026-02", "2026-03", "2026-04", "2027-02"].map(pay)).toEqual(["40.00", "50.00", "50.00", "50.00"]);
+  });
+  it("C02-036 : Navigo et train le même mois, Navigo annuel et Vélib' : deux titres différents, tous deux payés", () => {
+    const train = pass({
+      id: "t",
+      kind: "train_abonnement",
+      amount: "100",
+      coverStart: "2026-12-01",
+      coverEnd: "2026-12-31",
+    });
+    expect(duplicates([navigo, train])).toEqual([]);
+    expect(monthAmount([navigo, train], "2026-12", 35 * H).employer.toFixed()).toBe("95.40");
+  });
   it("Navigo + vélo public sur le même mois : les deux sont pris en charge", () => {
     const velo = pass({
       id: "v",
@@ -147,6 +206,23 @@ describe("transport : montant du mois", () => {
 });
 
 describe("transport : état du dossier", () => {
+  it("C02-164 : premier justificatif refusé, un nouveau est attendu au lieu de « non concerné »", () => {
+    const month = { coverStart: "2026-12-01", coverEnd: "2026-12-31" };
+    const refused = pass({ id: "r", kind: "navigo_mois", amount: "90.80", review: "refuse", ...month });
+    const at = (passes: TransportPass[], extra: { month?: string; optedOutFrom?: string } = {}) =>
+      employeeMonthState({ passes, month: "2026-12", today: "2026-12-20", active: true, ...extra });
+    expect(at([refused])).toMatchObject({
+      status: "manquant",
+      needsUpload: true,
+      issues: ["Justificatif refusé : un nouveau est attendu"],
+    });
+    // Un autre envoi, validé ou à vérifier, prend le dessus ; « je n'ai plus d'abonnement » aussi.
+    expect(at([refused, { ...refused, id: "v", review: "valide" }]).status).toBe("valide");
+    expect(at([refused, { ...refused, id: "p", review: "a_verifier" }]).status).toBe("a_verifier");
+    expect(at([refused], { optedOutFrom: "2026-12-01" }).status).toBe("non_concerne");
+    // Le refus ne parle que de son mois.
+    expect(at([refused], { month: "2026-11" }).status).toBe("non_concerne");
+  });
   const annual = pass({
     id: "y",
     kind: "navigo_annuel",
@@ -267,5 +343,20 @@ describe("transport : saisie et lecture d'un justificatif", () => {
   });
   it("plusieurs montants différents : aucun n'est proposé", () => {
     expect(readPassText("Navigo mois 90,80 € remise 10,00 €").amount).toBeUndefined();
+  });
+  it("dépôt par le salarié : une attestation annuelle garde ses dates, pas celles du mois proposé", () => {
+    const read = readPassText("Attestation Navigo Annuel du 01/01/2026 au 31/12/2026 Montant 1 000,00 €");
+    const form = { kind: "navigo_mois", amount: "", coverStart: "2026-12-01", coverEnd: "2026-12-31" };
+    expect(mergeReadPass(form, read, "2026-12")).toEqual({
+      kind: "navigo_annuel",
+      amount: "1000,00",
+      coverStart: "2026-01-01",
+      coverEnd: "2026-12-31",
+    });
+    // Ce que le salarié a changé lui-même reste.
+    const typed = { kind: "navigo_semaine", amount: "32,40", coverStart: "2026-12-07", coverEnd: "2026-12-13" };
+    expect(mergeReadPass(typed, read, "2026-12")).toEqual(typed);
+    // Photo ou PDF illisible : rien ne change.
+    expect(mergeReadPass(form, {}, "2026-12")).toEqual(form);
   });
 });

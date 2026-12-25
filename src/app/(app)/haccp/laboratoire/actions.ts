@@ -1,15 +1,20 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import {
   addLabDocuments,
   cancelLabVisit,
+  checkLabFiles,
   recordLabVisit,
   removeLabDocument,
+  activeLabContractId,
   saveLabContract,
   setLabResult,
   type LabDocKind,
 } from "@/lib/services/haccp/lab-sampling";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { asForm } from "@/lib/web/action-args";
@@ -17,13 +22,29 @@ import { asForm } from "@/lib/web/action-args";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function docsOf(f: FormData) {
   const files = f.getAll("doc").filter((x): x is File => x instanceof File && x.size > 0);
-  return Promise.all(files.map(async (x) => ({ bytes: new Uint8Array(await x.arrayBuffer()), name: x.name })));
+  return Promise.all(files.map(async (x) => ({ bytes: await octetsRecus(x), name: x.name })));
 }
 
 export async function saveLabContractAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
+    const id = str(f, "id");
+    const autre = id
+      ? await changedByOther(s.ctx, { entityType: "lab_contract", entityId: id, action: "lab_contract.update" }, f)
+      : await changedByOther(
+          s.ctx,
+          {
+            entityType: "lab_contract",
+            entityId: await activeLabContractId(s.ctx, str(f, "establishmentId")),
+            action: "lab_contract.create",
+            label: "le contrat",
+          },
+          f,
+        );
+    if (autre) return { status: "error", message: autre };
+    const docs = await docsOf(f);
+    if (docs.length) checkLabFiles(docs);
     const c = await saveLabContract(s.ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),
       providerName: str(f, "providerName"),
@@ -34,7 +55,6 @@ export async function saveLabContractAction(_p: FormState, f: FormData): Promise
       visitsPerYear: str(f, "visitsPerYear"),
       notes: str(f, "notes"),
     });
-    const docs = await docsOf(f);
     if (docs.length) await addLabDocuments(s.ctx, "contrat", c.id, docs);
   } catch (e) {
     return toHygieneError(e);
@@ -45,27 +65,40 @@ export async function saveLabContractAction(_p: FormState, f: FormData): Promise
 
 export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
-  try {
-    const v = await recordLabVisit(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      visitOn: str(f, "visitOn"),
-      technicianName: str(f, "technicianName"),
-      samples: str(f, "samples"),
-      result: str(f, "result") as "en_attente",
-      resultNote: str(f, "resultNote"),
-    });
-    const docs = await docsOf(f);
-    if (docs.length) await addLabDocuments(s.ctx, "rapport", v.id, docs);
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp/laboratoire");
-  return { status: "success", message: "Passage enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      const docs = await docsOf(f);
+      if (docs.length) checkLabFiles(docs);
+      const v = await recordLabVisit(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        visitOn: str(f, "visitOn"),
+        technicianName: str(f, "technicianName"),
+        samples: str(f, "samples"),
+        result: str(f, "result") as "en_attente",
+        resultNote: str(f, "resultNote"),
+      });
+      if (docs.length) await addLabDocuments(s.ctx, "rapport", v.id, docs);
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp/laboratoire");
+    return {
+      status: "success",
+      message:
+        str(f, "result") === "non_conforme"
+          ? "Passage enregistré. Analyse non conforme : un écart est ouvert, les responsables sont prévenus."
+          : "Passage enregistré.",
+    };
+  });
 }
 
 export async function setLabResultAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   try {
     await setLabResult(s.ctx, str(f, "id"), {
@@ -96,7 +129,10 @@ export async function cancelLabVisitAction(_p: FormState, f: FormData): Promise<
 export async function addLabDocAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const kind: LabDocKind = str(f, "kind") === "contrat" ? "contrat" : "rapport";
-  const s = await requirePage(kind === "contrat" ? "haccp.manage" : "haccp.record");
+  const perm = kind === "contrat" ? "haccp.manage" : "haccp.record";
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
+  const s = await requirePage(perm);
   try {
     await addLabDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f));
   } catch (e) {
@@ -108,6 +144,8 @@ export async function addLabDocAction(_p: FormState, f: FormData): Promise<FormS
 
 export async function removeLabDocAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   try {
     await removeLabDocument(s.ctx, str(f, "id"));

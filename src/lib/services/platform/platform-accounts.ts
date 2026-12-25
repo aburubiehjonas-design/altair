@@ -1,0 +1,337 @@
+/**
+ * Admin ALTAIR › Clients › Comptes (audit 360° chantier 14, v0.901) : retrouver la personne qui appelle, quel que soit son
+ * restaurant, et l'aider à se connecter sans ouvrir son compte.
+ * - Recherche par nom, e-mail, nom d'utilisateur ou restaurant. Informations de compte seulement (nom, e-mail, rôle, dernière
+ *   connexion, blocage) : jamais une donnée du restaurant, jamais un mot de passe.
+ * - Débloquer : remet à zéro les essais ratés du compte. Le mot de passe et la double authentification ne changent pas.
+ * - Lien de nouveau mot de passe : la même demande que « Mot de passe oublié », envoyée à la personne elle-même. Le lien
+ *   n'est jamais montré à l'administrateur.
+ * - Refusé sur un compte d'administrateur ALTAIR. Chaque geste est écrit au journal du restaurant.
+ */
+import { uneLigne } from "@/lib/platform/texte";
+import { and, desc, eq, exists, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { contient } from "@/lib/db/contient";
+import { withoutTenant } from "@/lib/db/tenant";
+import { accountLocks, clearAccountFailures } from "@/lib/services/core/auth";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requestPasswordReset } from "@/lib/services/account/password-reset";
+import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
+import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
+import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { listRequests } from "@/lib/services/platform/platform-feedback";
+import { loadOrg } from "@/lib/services/platform/platform-admin";
+import { moduleOfAction, usageReel, type DataRoomModule } from "@/lib/services/platform/data-room";
+
+type Meta = { ip: string | null; userAgent?: string | null };
+
+export const ACCOUNTS_PER_PAGE = 25;
+export const ACCOUNT_FILTERS = [
+  { key: "tous", label: "Tous" },
+  { key: "bloques", label: "Connexion bloquée" },
+  { key: "jamais", label: "Jamais connectés" },
+  { key: "desactives", label: "Désactivés" },
+] as const;
+export type AccountFilter = (typeof ACCOUNT_FILTERS)[number]["key"];
+export const parseAccountFilter = (v: string | undefined): AccountFilter =>
+  ACCOUNT_FILTERS.some((f) => f.key === v) ? (v as AccountFilter) : "tous";
+
+export type PlatformAccount = {
+  id: string;
+  displayName: string;
+  email: string;
+  /** Nom d'utilisateur, s'il y en a un : la recherche le trouve, l'écran le montre. */
+  username: string | null;
+  lastLoginAt: Date | null;
+  disabled: boolean;
+  platformAdmin: boolean;
+  /** Connexion bloquée en ce moment : trop d'essais ratés (« verrou »), ou compte visé depuis plusieurs endroits. */
+  lock: "verrou" | "protection" | null;
+  restaurants: { id: string; name: string; role: string; suspended: boolean }[];
+};
+
+export async function searchAccounts(
+  adminUserId: string,
+  input: { q?: string; filter?: AccountFilter; page?: number },
+  dbx: DB = defaultDb,
+): Promise<{ items: PlatformAccount[]; total: number; page: number; pages: number }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(async () => {
+    const u = schema.users,
+      m = schema.memberships,
+      o = schema.organizations;
+    const link = (extra?: SQL) =>
+      dbx
+        .select({ x: sql`1` })
+        .from(m)
+        .innerJoin(o, eq(o.id, m.organizationId))
+        .where(and(eq(m.userId, u.id), isNull(o.deletedAt), eq(o.isDemo, false), extra));
+    // Un compte effacé (anonymisé, plus aucun restaurant) n'est plus une personne à aider.
+    const conds: SQL[] = [exists(link())];
+    const q = uneLigne(input.q ?? "").slice(0, 100);
+    if (q) {
+      const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+      conds.push(
+        sql`(${contient(u.displayName, like)} OR ${contient(u.email, like)} OR ${contient(sql`coalesce(${u.username}, '')`, like)} OR ${exists(link(contient(o.name, like)))})`,
+      );
+    }
+    const filter = input.filter ?? "tous";
+    if (filter === "jamais") conds.push(sql`${u.lastLoginAt} IS NULL AND ${u.disabledAt} IS NULL`);
+    if (filter === "desactives") conds.push(sql`${u.disabledAt} IS NOT NULL`);
+    if (filter === "bloques") {
+      // Mêmes compteurs que la connexion. Le nombre d'essais du compte ne suffit pas : une connexion réussie sur un appareil
+      // connu le remet à zéro alors que les autres appareils restent bloqués (C14-104).
+      const all = await dbx
+        .select({ id: u.id, email: u.email, username: u.username })
+        .from(u)
+        .where(isNull(u.disabledAt));
+      const locked = [...(await accountLocks(all, dbx)).keys()];
+      if (!locked.length) return { items: [], total: 0, page: 1, pages: 1 };
+      conds.push(inArray(u.id, locked));
+    }
+    const where = and(...conds);
+    const [c] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(u)
+      .where(where);
+    const total = c?.n ?? 0;
+    const pages = Math.max(1, Math.ceil(total / ACCOUNTS_PER_PAGE));
+    const page = Math.min(pages, Math.max(1, Math.trunc(input.page ?? 1) || 1));
+    const users = await dbx
+      .select({
+        id: u.id,
+        displayName: u.displayName,
+        email: u.email,
+        username: u.username,
+        lastLoginAt: u.lastLoginAt,
+        disabledAt: u.disabledAt,
+        platformAdmin: u.platformAdmin,
+      })
+      .from(u)
+      .where(where)
+      .orderBy(sql`${u.lastLoginAt} DESC NULLS LAST`, u.id)
+      .limit(ACCOUNTS_PER_PAGE)
+      .offset((page - 1) * ACCOUNTS_PER_PAGE);
+    if (!users.length) return { items: [], total, page, pages };
+    const [links, locks] = await Promise.all([
+      dbx
+        .select({ userId: m.userId, id: o.id, name: o.name, role: m.role, suspendedAt: o.suspendedAt })
+        .from(m)
+        .innerJoin(o, eq(o.id, m.organizationId))
+        .where(
+          and(
+            inArray(
+              m.userId,
+              users.map((x) => x.id),
+            ),
+            isNull(o.deletedAt),
+          ),
+        )
+        .orderBy(o.name),
+      accountLocks(users, dbx),
+    ]);
+    return {
+      items: users.map((x) => ({
+        id: x.id,
+        displayName: x.displayName,
+        email: x.email,
+        username: x.username,
+        lastLoginAt: x.lastLoginAt,
+        disabled: !!x.disabledAt,
+        platformAdmin: x.platformAdmin,
+        lock: locks.get(x.id) ?? null,
+        restaurants: links
+          .filter((l) => l.userId === x.id)
+          .map((l) => ({ id: l.id, name: l.name, role: l.role, suspended: !!l.suspendedAt })),
+      })),
+      total,
+      page,
+      pages,
+    };
+  });
+}
+
+/** Compte à aider, et le restaurant au journal duquel le geste est écrit (le premier rejoint). */
+async function helpTarget(dbx: DB, userId: string) {
+  if (!z.string().uuid().safeParse(userId).success)
+    throw new PlatformActionError("Compte introuvable.", { code: "introuvable" });
+  const u = schema.users,
+    m = schema.memberships,
+    o = schema.organizations;
+  const [row] = await dbx
+    .select({
+      id: u.id,
+      email: u.email,
+      username: u.username,
+      disabledAt: u.disabledAt,
+      platformAdmin: u.platformAdmin,
+      organizationId: m.organizationId,
+    })
+    .from(u)
+    .innerJoin(m, eq(m.userId, u.id))
+    .innerJoin(o, eq(o.id, m.organizationId))
+    // Un client supprimé garde ses rattachements : le geste s'écrivait à son journal, pas à celui du restaurant ouvert (C14-055).
+    .where(and(eq(u.id, userId), isNull(o.deletedAt), eq(o.isDemo, false)))
+    .orderBy(m.createdAt)
+    .limit(1);
+  if (!row) throw new PlatformActionError("Compte introuvable.", { code: "introuvable" });
+  if (row.platformAdmin) throw new PlatformActionError("Un compte d'administrateur ALTAIR ne se dépanne pas d'ici.");
+  if (row.disabledAt) throw new PlatformActionError("Ce compte est désactivé par son restaurant : rien n'a été fait.");
+  return row;
+}
+
+/** Remet à zéro les essais ratés : la personne peut réessayer tout de suite avec son mot de passe habituel. */
+export async function unlockAccount(
+  adminUserId: string,
+  userId: string,
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+): Promise<{ wasLocked: boolean }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(async () => {
+    const t = await helpTarget(dbx, userId);
+    const lock = (await accountLocks([t], dbx)).get(t.id) ?? null;
+    if (!lock) return { wasLocked: false };
+    await dbx.transaction(async (tx) => {
+      await clearAccountFailures(t.id, tx, [t.email, t.username]);
+      await tx.update(schema.users).set({ failedLoginCount: 0, lockedUntil: null }).where(eq(schema.users.id, t.id));
+      await writeAudit(tx, {
+        organizationId: t.organizationId,
+        userId: adminUserId,
+        action: "platform.account_unlock",
+        entityType: "user",
+        entityId: t.id,
+        before: { blocage: lock },
+        after: { blocage: null },
+        ip: meta.ip,
+      });
+    });
+    return { wasLocked: true };
+  });
+}
+
+/** Envoie à la personne le lien « nouveau mot de passe » (valable 1 heure). Renvoie la boîte à relever, ou sent = false. */
+export async function sendAccountResetLink(
+  adminUserId: string,
+  userId: string,
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+): Promise<{ sent: boolean; mailOrganizationId?: string }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(async () => {
+    const t = await helpTarget(dbx, userId);
+    const r = await requestPasswordReset(t.email, { ip: meta.ip, userAgent: meta.userAgent ?? null }, dbx);
+    await writeAudit(dbx, {
+      organizationId: t.organizationId,
+      userId: adminUserId,
+      action: "platform.account_reset_link",
+      entityType: "user",
+      entityId: t.id,
+      after: { emailed: r.sent },
+      ip: meta.ip,
+    });
+    return r.sent ? { sent: true, mailOrganizationId: r.organizationId } : { sent: false };
+  });
+}
+
+/**
+ * Modules d'un client, choisis par l'administration (au téléphone, le restaurant demande d'ajouter un module). Rien n'est
+ * effacé : un module retiré est masqué, ses données reviennent si on le remet. Au moins un module. `seen` : ses modules à
+ * l'ouverture de la page. Seuls les changements faits sur cette page s'appliquent : un module ajouté entre-temps par le
+ * restaurant était retiré sans un mot (C14-088).
+ */
+export async function setClientModules(
+  adminUserId: string,
+  organizationId: string,
+  packs: readonly string[],
+  meta: Meta & { seen?: readonly string[] } = { ip: null },
+  dbx: DB = defaultDb,
+): Promise<{ packs: PackCode[]; changed: boolean }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!packs.length || packs.some((p) => !isPackCode(p)))
+    throw new PlatformActionError("Gardez au moins un module : pour fermer l'accès, utilisez « Suspendre ».");
+  return withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      const org = await loadOrg(tx, organizationId, true);
+      const before = normalizePacks(org.modulePacks);
+      const { seen } = meta;
+      const next = PACK_CODES.filter((c) =>
+        seen && seen.includes(c) === packs.includes(c) ? before.includes(c) : packs.includes(c),
+      );
+      if (!next.length)
+        throw new PlatformActionError(
+          "Ce client a changé ses modules entre-temps : rechargez la page, puis recommencez.",
+        );
+      if (before.join() === next.join()) return { packs: next, changed: false };
+      await tx
+        .update(schema.organizations)
+        .set({ modulePacks: [...next], modulesChosenAt: org.modulesChosenAt ?? new Date() })
+        .where(eq(schema.organizations.id, org.id));
+      await writeAudit(tx, {
+        organizationId: org.id,
+        userId: adminUserId,
+        action: "platform.module_packs",
+        entityType: "organization",
+        entityId: org.id,
+        before: { packs: before },
+        after: { packs: next },
+        ip: meta.ip,
+      });
+      return { packs: next, changed: true };
+    }),
+  );
+}
+
+export type ClientUsage = {
+  /** Dernière action enregistrée par le restaurant (hors connexion, automatismes et assistance), toutes dates. */
+  lastActionAt: Date | null;
+  people30: number;
+  actions30: number;
+  modules: { module: DataRoomModule; actions: number }[];
+  /** Demandes envoyées à ALTAIR. */
+  requests: { total: number; waiting: number };
+};
+
+/** Usage d'un client sur 30 jours : combien de personnes et d'actions par module, jamais leur contenu. */
+export async function clientUsage(
+  adminUserId: string,
+  organizationId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<ClientUsage> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(async () => {
+    const org = await loadOrg(dbx, organizationId);
+    const l = schema.auditLog;
+    const real = and(eq(l.organizationId, org.id), usageReel("audit_log"));
+    const since = new Date(now.getTime() - 30 * 86_400_000);
+    const [[last], families, [people], req] = await Promise.all([
+      dbx.select({ at: l.createdAt }).from(l).where(real).orderBy(desc(l.createdAt)).limit(1),
+      dbx
+        .select({ action: l.action, n: sql<number>`count(*)::int` })
+        .from(l)
+        .where(and(real, sql`${l.createdAt} > ${since}`))
+        .groupBy(l.action),
+      dbx
+        .execute(
+          sql`SELECT count(DISTINCT ${personOf("audit_log")})::int AS n FROM audit_log ${tabletPeopleJoin("audit_log")}
+            WHERE ${real} AND ${l.createdAt} > ${since}`,
+        )
+        .then((r) => r.rows as { n: number }[]),
+      listRequests(adminUserId, { filter: "toutes", organizationId: org.id }, dbx),
+    ]);
+    const by = new Map<DataRoomModule, number>();
+    for (const r of families) {
+      const mod = moduleOfAction(r.action);
+      by.set(mod, (by.get(mod) ?? 0) + r.n);
+    }
+    return {
+      lastActionAt: last?.at ?? null,
+      people30: people?.n ?? 0,
+      actions30: families.reduce((n, r) => n + r.n, 0),
+      modules: [...by].map(([module, actions]) => ({ module, actions })).sort((a, b) => b.actions - a.actions),
+      requests: { total: req.counts.toutes, waiting: req.counts["a-traiter"] },
+    };
+  });
+}

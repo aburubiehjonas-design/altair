@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -11,6 +11,9 @@ import {
   runRetentionRule,
   upcomingRecords,
 } from "@/lib/services/compliance/retention";
+import { insertUser } from "@/lib/services/core/auth";
+import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
+import { maskLinkKeys } from "@/lib/mail/liens";
 import { RETENTION_RULES } from "@/lib/privacy/retention";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -63,6 +66,19 @@ describe("durées de conservation", () => {
     const present = await employee(A.ctx.organizationId, est, 3, null); // présent : rien
     const other = await employee(B.ctx.organizationId, estB, 1, 6 * 365); // autre restaurant : traité pour lui seul
 
+    // Prénom gardé aussi par le compte de la tablette HACCP (C14-129).
+    const onTablet = async (id: string) =>
+      (
+        await insertUser(db, {
+          email: tabletPersonEmail(crypto.randomUUID(), id),
+          displayName: "Inès T. · Tablette HACCP Cuisine",
+          disabled: true,
+          createdByOrganizationId: A.ctx.organizationId,
+        })
+      ).id;
+    const goneTablet = await onTablet(gone);
+    const presentTablet = await onTablet(present);
+
     // Premier passage : préavis seulement.
     const first = await runRetentionRule(A.ctx.organizationId, "salarie_identite", NOW);
     expect(first).toEqual({ notified: 1, applied: 0 });
@@ -93,6 +109,10 @@ describe("durées de conservation", () => {
       registry_number: 1,
     });
     expect(row!.anonymized_at).not.toBeNull();
+    const shown = async (id: string) =>
+      (await q<{ display_name: string }>(`SELECT display_name FROM users WHERE id = $1`, [id]))[0]!.display_name;
+    expect(await shown(goneTablet)).toBe("Compte supprimé");
+    expect(await shown(presentTablet)).toMatch(/^Inès/);
     for (const id of [recent, present])
       expect(
         (await q<{ first_name: string }>(`SELECT first_name FROM employees WHERE id = $1`, [id]))[0]!.first_name,
@@ -115,6 +135,51 @@ describe("durées de conservation", () => {
     ).toBeNull();
   });
 
+  it("bulletins de paie gardés 50 ans avec le nom, le reste du dossier part ; puis tout part (C13-147)", async () => {
+    const org = A.ctx.organizationId;
+    const id = await employee(org, est, 40, 6 * 365);
+    const autre = await employee(org, est, 41, 6 * 365);
+    const file = (e: string, category: string, days: number) =>
+      q(
+        `INSERT INTO employee_files (organization_id, employee_id, category, title, file_name, mime, size, data, uploaded_by, created_at)
+        VALUES ($1, $2, $3, 'Document', 'd.pdf', 'application/pdf', 4, '\\x25504446', $4, $5)`,
+        [org, e, category, A.userId, ago(days)],
+      );
+    await file(id, "bulletin", 7 * 365);
+    await file(id, "identite", 7 * 365);
+    await file(autre, "identite", 7 * 365);
+    const run = async (at: Date) => {
+      const premier = await runRetentionRule(org, "salarie_identite", at);
+      const second = await runRetentionRule(org, "salarie_identite", new Date(at.getTime() + 31 * 86_400_000));
+      return premier.applied + second.applied;
+    };
+    const fiche = async (e: string) =>
+      (
+        await q<Record<string, unknown>>(
+          `SELECT first_name, last_name, birth_date IS NOT NULL AS ne, email, phone,
+            (SELECT array_agg(category) FROM employee_files f WHERE f.employee_id = e.id) AS files FROM employees e WHERE id = $1`,
+          [e],
+        )
+      )[0];
+    expect(await run(NOW)).toBe(2);
+    const garde = { first_name: "Inès", last_name: "Exemple", ne: true, email: null, phone: null, files: ["bulletin"] };
+    expect(await fiche(id)).toEqual(garde);
+    expect(await fiche(autre)).toMatchObject({ first_name: "Ancien", ne: false, files: null });
+    // Déjà traitée : elle ne revient ni dans les préavis ni dans les effacements avant la fin des 50 ans.
+    await run(new Date("2060-06-15T03:00:00Z"));
+    expect(await run(new Date("2061-06-15T03:00:00Z"))).toBe(0);
+    expect(await fiche(id)).toEqual(garde);
+    expect(await run(new Date("2074-06-15T03:00:00Z"))).toBe(1);
+    expect(await fiche(id)).toEqual({
+      first_name: "Ancien",
+      last_name: "salarié n° 40",
+      ne: false,
+      email: null,
+      phone: null,
+      files: null,
+    });
+  });
+
   it("fiche gardée avec un motif : jamais effacée tant qu'elle est gardée ; libérée, elle repart", async () => {
     const [c] = await q<{ id: string }>(
       `INSERT INTO customers (organization_id, first_name, last_name, phone, allergies, created_at, updated_at)
@@ -134,6 +199,9 @@ describe("durées de conservation", () => {
       NOW,
     ))!;
     expect(hold.reason).toBe("Litige en cours (fictif)");
+    // C07-061 : la fiche gardée est nommée à l'écran.
+    const clients = (await retentionOverview(A.ctx, NOW)).rules.find((r) => r.key === "clients")!;
+    expect(clients.holds.map((h) => [h.label, h.reason])).toEqual([["Paul Fictif", "Litige en cours (fictif)"]]);
     // Gardée : ni préavis, ni effacement.
     expect(await runRetentionRule(A.ctx.organizationId, "clients", NOW)).toEqual({ notified: 0, applied: 0 });
     const later = new Date(NOW.getTime() + 31 * 86_400_000);
@@ -149,6 +217,34 @@ describe("durées de conservation", () => {
       [c!.id],
     );
     expect(cu).toMatchObject({ first_name: null, last_name: "Client anonymisé", phone: null, allergies: null });
+  });
+
+  it("client ancien : un passage ou une modification récente le garde", async () => {
+    const vieux = ago(4 * 365);
+    const ajouter = async (nom: string, creee: unknown, modifiee: unknown) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO customers (organization_id, first_name, last_name, created_at, updated_at) VALUES ($1, 'Essai', $2, $3, $4) RETURNING id`,
+          [A.ctx.organizationId, nom, creee, modifiee],
+        )
+      )[0]!.id;
+    const passage = (id: string, quand: unknown) =>
+      q(
+        `INSERT INTO loyalty_events (organization_id, establishment_id, customer_id, kind, visits, label, created_at) VALUES ($1, $2, $3, 'ajustement', 1, 'Passage', $4)`,
+        [A.ctx.organizationId, est, id, quand],
+      );
+    await ajouter("Sans passage", vieux, vieux);
+    await ajouter("Modifié", vieux, ago(10));
+    await passage(await ajouter("Passage ancien", vieux, vieux), vieux);
+    const fidele = await ajouter("Passage récent", vieux, vieux);
+    await passage(fidele, vieux);
+    await passage(fidele, ago(10));
+    expect((await upcomingRecords(A.ctx, "clients", NOW)).map((u) => u.label).sort()).toEqual([
+      "Essai Passage ancien",
+      "Essai Sans passage",
+    ]);
+    await q(`DELETE FROM loyalty_events WHERE organization_id = $1`, [A.ctx.organizationId]);
+    await q(`DELETE FROM customers WHERE organization_id = $1 AND first_name = 'Essai'`, [A.ctx.organizationId]);
   });
 
   it("pointages : effacés malgré la garde « ajout seul », seulement ceux de plus de 3 ans", async () => {
@@ -200,9 +296,29 @@ describe("durées de conservation", () => {
       technical: 0,
       auditIps: 0,
       healthSealed: 0,
+      failed: [],
     });
     await q(`INSERT INTO auth_throttle (ip, kind, created_at) VALUES ('192.0.2.1', 'login', $1)`, [ago(2)]);
+    // Pièces jointes (C12-019) : celle d'un e-mail encore gardé reste, celle d'un e-mail effacé part, une toute récente reste.
+    const pj = async (nom: string, jours: number) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO email_attachments (organization_id, file_name, content, size, created_at) VALUES ($1, $2, '\\x00', 1, $3) RETURNING id`,
+          [A.ctx.organizationId, nom, ago(jours)],
+        )
+      )[0]!.id;
+    const gardee = await pj("gardee.pdf", 40);
+    await pj("orpheline.pdf", 40);
+    await pj("recente.pdf", 1);
+    await q(
+      `INSERT INTO email_outbox (organization_id, kind, to_email, subject, text, status, attachment_id, created_at) VALUES ($1, 'essai', 'a@test.local', 'Essai', 'Essai', 'envoye', $2, $3)`,
+      [A.ctx.organizationId, gardee, ago(40)],
+    );
     const r = await runRetention(NOW, { hour: 3 });
+    expect(await q(`SELECT file_name FROM email_attachments ORDER BY file_name`)).toEqual([
+      { file_name: "gardee.pdf" },
+      { file_name: "recente.pdf" },
+    ]);
     expect(r.organizations).toBeGreaterThanOrEqual(1); // Alpha vient de passer (règles ci-dessus) : seul Beta est relu
     expect(r.technical).toBeGreaterThanOrEqual(1);
     expect((await runRetention(new Date(NOW.getTime() + 3600_000), { hour: 4 })).organizations).toBe(0);
@@ -217,5 +333,126 @@ describe("durées de conservation", () => {
         .where(eq(schema.retentionStates.organizationId, B.ctx.organizationId)),
     ).not.toHaveLength(0);
     void sql;
+  });
+
+  it("un effacement technique refusé par la base n'arrête pas les suivants, et il est signalé (C12-028)", async () => {
+    const vieux = ago(90);
+    await q(`INSERT INTO auth_throttle (ip, kind, created_at) VALUES ('192.0.2.9', 'login', $1)`, [vieux]);
+    await q(
+      `INSERT INTO email_attachments (organization_id, file_name, content, size, created_at) VALUES ($1, 'apres.pdf', '\\x00', 1, $2)`,
+      [A.ctx.organizationId, vieux],
+    );
+    await q(
+      `CREATE FUNCTION zz_panne() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'panne simulée'; END $$`,
+    );
+    await q(`CREATE TRIGGER zz_panne BEFORE DELETE ON auth_throttle FOR EACH ROW EXECUTE FUNCTION zz_panne()`);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await runRetention(new Date(NOW.getTime() + 7200_000), { hour: 5 });
+      expect(r.failed).toEqual(["essais de connexion"]);
+    } finally {
+      log.mockRestore();
+      await q(`DROP TRIGGER zz_panne ON auth_throttle`);
+      await q(`DROP FUNCTION zz_panne()`);
+    }
+    expect(await q(`SELECT 1 FROM email_attachments WHERE file_name = 'apres.pdf'`)).toEqual([]);
+  });
+
+  it("les liens personnels des e-mails partis ne se lisent plus ; un e-mail encore à envoyer ou à renvoyer garde le sien", async () => {
+    const lien = "Bonjour,\nhttps://altair.test/signer#jeton=clef-Fictive_1\nMerci.";
+    const add = async (status: string, days: number) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO email_outbox (organization_id, kind, to_email, subject, text, status, created_at)
+          VALUES ($1, 'signature_demande', 'ines@test.local', 'À signer', $2, $3, $4) RETURNING id`,
+          [A.ctx.organizationId, lien, status, ago(days)],
+        )
+      )[0]!.id;
+    const [parti, vieilEchec, echec, attente] = [
+      await add("envoye", 1),
+      await add("echec", 8),
+      await add("echec", 2),
+      await add("en_attente", 1),
+    ];
+    expect((await runRetention(NOW, { force: true })).failed).toEqual([]);
+    const text = async (id: string) =>
+      (await q<{ text: string }>(`SELECT text FROM email_outbox WHERE id = $1`, [id]))[0]!.text;
+    for (const id of [parti, vieilEchec]) {
+      expect(await text(id)).toBe("Bonjour,\nhttps://altair.test/signer#jeton=(masqué)\nMerci.");
+      expect(maskLinkKeys(lien)).toBe(await text(id));
+    }
+    for (const id of [echec, attente]) expect(await text(id)).toBe(lien);
+  });
+
+  it("lecture groupée (C12-030) : même résultat que les règles une par une, préavis et effacement compris", async () => {
+    const C = await makeTenant("Gamma"),
+      D = await makeTenant("Delta");
+    const client = async (org: string) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO customers (organization_id, first_name, last_name, created_at, updated_at) VALUES ($1, 'Léa', 'Fictive', $2, $2) RETURNING id`,
+          [org, ago(4 * 365)],
+        )
+      )[0]!.id;
+    const etats = (org: string) =>
+      q(
+        `SELECT rule_key, first_notice_at, last_notice_at, last_notice_count, last_run_at, last_applied
+        FROM retention_states WHERE organization_id = $1 ORDER BY rule_key`,
+        [org],
+      );
+    const orgs = [C.ctx.organizationId, D.ctx.organizationId] as const;
+    for (const org of orgs) {
+      await client(org);
+      // Règle calme aujourd'hui, mais qui a effacé 7 fiches par le passé : son dernier passage compte désormais 0.
+      await q(
+        `INSERT INTO retention_states (organization_id, rule_key, first_notice_at, last_applied) VALUES ($1, 'prospects', $2, 7)`,
+        [org, ago(100)],
+      );
+    }
+    for (const jours of [0, 31]) {
+      const at = new Date(NOW.getTime() + jours * 86_400_000);
+      // Delta : règles une par une, comme avant ; Gamma : passe de la nuit.
+      for (const r of RETENTION_RULES) await runRetentionRule(orgs[1], r.key, at);
+      expect((await runRetention(at, { hour: 3 })).failed).toEqual([]);
+      expect(await etats(orgs[0])).toEqual(await etats(orgs[1]));
+      expect(await etats(orgs[0])).toHaveLength(RETENTION_RULES.length);
+    }
+    expect(await etats(orgs[0])).toContainEqual(expect.objectContaining({ rule_key: "clients", last_applied: 1 }));
+    expect(await etats(orgs[0])).toContainEqual(expect.objectContaining({ rule_key: "prospects", last_applied: 0 }));
+    expect(await q(`SELECT DISTINCT last_name FROM customers WHERE organization_id = ANY($1)`, [orgs])).toEqual([
+      { last_name: "Client anonymisé" },
+    ]);
+  });
+
+  it("lecture groupée refusée : toutes les règles sont quand même déroulées (C12-030)", async () => {
+    const at = new Date(NOW.getTime() + 60 * 86_400_000);
+    let refus = 0;
+    const base = new Proxy(db, {
+      get: (cible, nom) => {
+        const v = Reflect.get(cible, nom) as unknown;
+        if (nom !== "execute") return typeof v === "function" ? (v.bind(cible) as unknown) : v;
+        return (query: Parameters<typeof db.execute>[0]) => {
+          if (JSON.stringify((query as { queryChunks?: unknown }).queryChunks).includes("::text AS k WHERE")) {
+            refus++;
+            throw new Error("panne simulée");
+          }
+          return db.execute(query);
+        };
+      },
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await runRetention(at, { hour: 3 }, base);
+      expect(refus).toBe(r.organizations);
+      expect(refus).toBeGreaterThan(0);
+      expect(r.failed).toEqual([]);
+    } finally {
+      log.mockRestore();
+    }
+    const passees = await q(
+      `SELECT s.rule_key FROM retention_states s JOIN organizations o ON o.id = s.organization_id WHERE o.name LIKE 'Gamma%' AND s.last_run_at = $1`,
+      [at],
+    );
+    expect(passees).toHaveLength(RETENTION_RULES.length);
   });
 });

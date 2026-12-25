@@ -1,6 +1,7 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Printer } from "lucide-react";
+import { Info, Printer } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
@@ -8,13 +9,12 @@ import {
   LEGAL_MEDIUM_LABEL,
   OFFICIAL_MODEL_NOTE,
   POSTING_STATE_LABEL,
-  POSTING_STATE_TONE,
   renderPostingBody,
   type PostingField,
 } from "@/lib/compliance/postings";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, EmptyState, Input, Label } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { postingConcerned } from "@/lib/administratif/catalogue";
 import { loadActivity } from "@/lib/services/administratif/administratif-board";
@@ -65,6 +65,28 @@ function FieldInput({
   );
 }
 
+/** Un seul état par affiche : ce qui reste à faire, sinon la date de pose. */
+function PostingBadge({ p }: { p: Row }) {
+  if (!p.applies) return <Badge tone="neutral">Non concernée</Badge>;
+  const wall = p.onWall && p.record?.installedOn && (
+    <Badge tone="success">Au mur depuis le {p.record.installedOn.split("-").reverse().join("/")}</Badge>
+  );
+  if (p.missing.length)
+    return (
+      <>
+        <Badge tone="warning">À compléter</Badge>
+        {wall}
+      </>
+    );
+  if (p.outdated) return <Badge tone="warning">À réimprimer</Badge>;
+  return wall || <Badge tone="info">Prête, à afficher</Badge>;
+}
+const missingText = (p: Row) =>
+  p.model.fields
+    .filter((f) => p.missing.includes(f.key))
+    .map((f) => f.label)
+    .join(", ");
+
 /**
  * Administratif › Affichage obligatoire (RH depuis la v0.394, tout automatique v0.409, déplacé ici v0.797) : la liste officielle des affichages et informations
  * dus aux salariés (service-public.gouv.fr), chaque affiche remplie toute seule depuis ALTAIR et les annuaires publics, avec
@@ -95,7 +117,9 @@ export default async function RhAffichagesPage({
   const due = l.postings.filter((p) => p.applies);
   const ready = due.filter((p) => p.state !== "a_preparer" && p.state !== "a_completer").length;
   // REG-008 : affiches au mur (date notée, effacée dès qu'une affiche change : elle est alors à réimprimer).
-  const onWall = due.filter((p) => p.record?.installedOn).length;
+  const onWall = due.filter((p) => p.onWall).length;
+  const outdated = due.filter((p) => p.outdated).length;
+  const toPost = due.filter((p) => editable(p) && !p.missing.length && !p.onWall).length;
   const pdf = (q: string) => `/administratif/affichage/pdf?e=${est.id}${q}`;
   // « À compléter » : seulement ce qu'aucune source ne donne, toutes affiches confondues, en un seul envoi.
   const toFill = due
@@ -122,7 +146,7 @@ export default async function RhAffichagesPage({
       description="Rempli tout seul avec votre fiche établissement. Les affiches du personnel sont aussi visibles par chaque salarié dans son application."
     >
       <Card className="mb-5" data-affichages-top>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           {/* Au téléphone, le résumé prend toute la ligne (il se tassait mot par mot à côté des boutons, audit du 23/12). */}
           <div className="min-w-0 flex-1 max-sm:basis-full">
             <p className="text-base font-semibold">
@@ -142,17 +166,19 @@ export default async function RhAffichagesPage({
             <Printer className="h-4 w-4" aria-hidden />
             Imprimer en A4
           </a>
-          {manage && ready > 0 && onWall < due.length && (
+          {toPost > 0 && (
             <ActionForm
               action={markRhPostedAction}
               hidden={{ establishmentId: est.id }}
-              submit="C'est au mur"
-              buttonClass={small}
+              submit="Tout est au mur"
+              buttonClass={buttonClass("secondary") + " h-11"}
             />
           )}
         </div>
         {onWall < due.length && (
-          <p className="mt-3 text-xs text-warning" data-affichages-reminder>
+          <p className={`mt-3 text-xs ${outdated ? "text-warning" : "text-muted"}`} data-affichages-reminder>
+            {outdated > 0 &&
+              `${outdated} affiche${outdated > 1 ? "s ont" : " a"} changé depuis la pose (prix, adresse, horaires) : à réimprimer. `}
             À imprimer et afficher au mur : l&apos;application ne remplace pas l&apos;affichage papier.
           </p>
         )}
@@ -199,8 +225,8 @@ export default async function RhAffichagesPage({
       )}
       {groups.map((g) => (
         <Card key={g.title} className="mb-5">
-          <h2 className="mb-1 text-lead font-semibold text-muted">{g.title}</h2>
-          <PhoneMore count={g.rows.length} step={5}>
+          <h2 className="mb-1 text-lead font-semibold">{g.title}</h2>
+          <PhoneMore count={g.rows.length} step={3}>
             <ul className="divide-y divide-border">
               {g.rows.map((p) => {
                 const legal = p.model.legal;
@@ -211,42 +237,58 @@ export default async function RhAffichagesPage({
                     data-posting={p.model.code}
                     data-state={p.state}
                   >
-                    <div className="flex flex-wrap items-start gap-2">
+                    <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                       <div className="min-w-0 flex-1 max-sm:basis-full">
-                        <p className="font-medium">{p.model.title}</p>
-                        {p.applies ? (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p className="font-medium">{p.model.title}</p>
+                          <PostingBadge p={p} />
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted">
+                          {!p.applies && `À partir de ${legal?.minHeadcount} salariés. `}
+                          {legal && `${LEGAL_MEDIUM_LABEL[legal.medium]}. `}
+                          {p.applies && p.missing.length > 0 && `Il manque : ${missingText(p)}.`}
+                          {(p.state === "installee" || p.state === "validee") && `${POSTING_STATE_LABEL[p.state]}.`}
+                        </p>
+                        {p.applies && !p.missing.length && (
                           <p className="mt-0.5 line-clamp-1 text-xs text-muted">
                             {renderPostingBody(p.model, p.values).join(" · ")}
                           </p>
-                        ) : (
-                          <p className="mt-0.5 text-xs text-muted">À partir de {legal?.minHeadcount} salariés.</p>
+                        )}
+                        {p.applies && legal?.check && (
+                          <p className="mt-1 flex items-start gap-1.5 text-xs text-muted">
+                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                            {legal.check}
+                          </p>
                         )}
                       </div>
-                      {legal && <Badge tone="neutral">{LEGAL_MEDIUM_LABEL[legal.medium]}</Badge>}
-                      <Badge tone={POSTING_STATE_TONE[p.state]}>{POSTING_STATE_LABEL[p.state]}</Badge>
-                      {p.applies &&
-                        (p.record?.installedOn ? (
-                          <Badge tone="success">
-                            Au mur depuis le {p.record.installedOn.split("-").reverse().join("/")}
-                          </Badge>
-                        ) : (
-                          <Badge tone="warning">À afficher</Badge>
-                        ))}
-                      {p.applies && (
-                        <a
-                          href={pdf(`&code=${p.model.code}&format=A4`)}
-                          target="_blank"
-                          rel="noopener"
-                          className={small}
-                        >
-                          Imprimer
-                        </a>
-                      )}
+                      <div className="flex flex-wrap items-start gap-2 sm:justify-end">
+                        {p.applies && (
+                          <a
+                            href={pdf(`&code=${p.model.code}&format=A4`)}
+                            target="_blank"
+                            rel="noopener"
+                            className={small}
+                          >
+                            Imprimer<span className="sr-only"> : {p.model.title}</span>
+                          </a>
+                        )}
+                        {editable(p) && p.applies && !p.missing.length && !p.onWall && (
+                          <ActionForm
+                            action={markRhPostedAction}
+                            hidden={{ establishmentId: est.id, code: p.model.code }}
+                            submit={
+                              <>
+                                C&apos;est au mur<span className="sr-only"> : {p.model.title}</span>
+                              </>
+                            }
+                            buttonClass={small}
+                          />
+                        )}
+                      </div>
                     </div>
-                    {p.applies && legal?.check && <p className="mt-1 text-xs text-warning">{legal.check}</p>}
                     {p.applies && (legal || (editable(p) && p.model.fields.length > 0)) && (
-                      <details className="mt-1">
-                        <summary className="cursor-pointer text-xs font-semibold text-accent">
+                      <details>
+                        <summary className="-mb-1 cursor-pointer py-2 text-xs font-semibold text-accent">
                           {editable(p) && p.model.fields.length ? "Sources et modifier" : "Sources"}
                         </summary>
                         {legal && (
@@ -270,6 +312,7 @@ export default async function RhAffichagesPage({
                             className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
                             buttonClass={small}
                           >
+                            <OpenedSince />
                             {p.model.officialModelWarning && (
                               <p className="text-xs text-warning">{OFFICIAL_MODEL_NOTE}</p>
                             )}

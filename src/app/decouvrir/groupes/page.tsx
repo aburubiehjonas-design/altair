@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { shotOg } from "@/lib/site/shots";
@@ -30,9 +31,12 @@ const TODAY: [string, string][] = [
   ],
   [
     "Suivi des procédures",
-    "Le même plan d'hygiène sur tous les sites, et l'HACCP du jour de chacun consultable à tout moment.",
+    "Chaque site part du même modèle de plan d'hygiène et l'adapte à sa cuisine. L'HACCP du jour de chacun se consulte à tout moment.",
   ],
-  ["Contrôle opérationnel", "Commandes, réceptions, demandes d'avoir et inventaires suivis cuisine par cuisine."],
+  [
+    "Achats à plusieurs",
+    "Une commande groupée pour plusieurs restaurants, un produit transféré de l'un à l'autre : les deux stocks suivent.",
+  ],
   [
     "Traçabilité et journal d'audit",
     "Les relevés d'hygiène sont horodatés, signés et ne se réécrivent pas ; chaque modification est consignée : qui, quoi, quand.",
@@ -43,21 +47,18 @@ const TODAY: [string, string][] = [
   ],
   [
     "Chiffre d'affaires et bénéfice du groupe",
-    "Avec le module Finance et votre compte Pennylane : tout le groupe ou un seul établissement, comparé à l'an dernier.",
+    "Avec le module Finance et votre compte Pennylane : tout le groupe ou un seul établissement, comparé à l'an dernier. IA.LTAIR répond aussi à « Quel restaurant gagne le plus ? ».",
   ],
   [
-    "Structure juridique",
-    "Sociétés, participations et établissements, tels qu'ils existent réellement dans votre groupe.",
+    "Comparaison des établissements",
+    "L'hygiène du jour, le coût matière et le bénéfice : trois tableaux où vos restaurants sont côte à côte. Le classement des achats peut arriver par e-mail chaque lundi.",
   ],
-];
-const SOON: [string, string][] = [
-  ["Comparaison des établissements", "les mêmes indicateurs côte à côte, site par site."],
-  ["Alertes et tableaux de bord de groupe", "avec le module Pilotage."],
 ];
 
 export default async function GroupsPage() {
   const signupOpen = await siteSignupOpen();
   const admin = moduleBySlug("multi-etablissements")!;
+  const compared = admin.shots.extra[0]!;
   return (
     <>
       <section className="ink st-night pb-20 pt-36 sm:pb-28 sm:pt-44">
@@ -69,38 +70,64 @@ export default async function GroupsPage() {
             Groupes de restauration
           </p>
           <h1
-            className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(2.4rem,6.4vw,5rem)]"
+            className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(min(10vw,2.4rem),6.4vw,5rem)]"
             data-reveal
             style={delay(80)}
           >
             La puissance d&apos;un groupe. <span className="st-grad">Accessible à tous.</span>
           </h1>
           <p className="st-lead mx-auto mt-6 max-w-2xl" data-reveal style={delay(160)}>
-            Que vous ayez un restaurant ou plusieurs enseignes, ALTAIR s&apos;organise comme votre entreprise : par
+            Que vous ayez un restaurant ou plusieurs enseignes, ALTAIR s&apos;organise comme votre entreprise&nbsp;: par
             société, par établissement, par fonction.
           </p>
+          <div className="mt-9 flex flex-wrap justify-center gap-3" data-reveal style={delay(240)}>
+            <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">
+              {signupOpen ? "Créer mon compte" : "Se connecter"}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link href="/decouvrir/modules/multi-etablissements" className="st-btn st-btn-white">
+              Voir le multi-établissements
+            </Link>
+          </div>
           <div className="mt-14">
             <ControlCenter />
           </div>
         </div>
       </section>
 
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap st-serre py-24 sm:py-32">
         <SectionHead
           eyebrow="En service aujourd'hui"
           title="Ce qu'un directeur d'exploitation fait déjà avec ALTAIR."
         />
-        <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="st-bloc mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {TODAY.map(([t, d], i) => (
             <li key={t} className="st-card st-spot st-tilt p-6" data-reveal style={delay((i % 4) * 80)}>
               <h3 className="font-display text-lg font-bold tracking-[-0.02em]">{t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{d}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{fr(d)}</p>
             </li>
           ))}
         </ul>
+        <p className="mx-auto mt-10 max-w-2xl text-center text-sm leading-relaxed text-muted" data-reveal>
+          <span className="st-soon mr-2">Bientôt</span>
+          Un tableau de bord de groupe, avec toutes les activités et toutes les alertes sur un seul écran. Il arrivera
+          dans le même compte, avec le module Pilotage.
+        </p>
       </section>
 
-      <section className="border-y border-border bg-bg py-24 sm:py-32">
+      <section className="st-wrap st-serre pb-24 sm:pb-32">
+        <SectionHead
+          eyebrow="Vos restaurants côte à côte"
+          title="Vos chiffres, restaurant par restaurant."
+          lead="Avec le module Finance : chiffre d'affaires et bénéfice comparés à l'an dernier, poids du personnel et des achats, avec les mêmes calculs partout."
+        />
+        <div className="mx-auto mt-12 max-w-5xl" data-reveal="scale">
+          <AdaptiveShot shot={compared} />
+          <Captured />
+        </div>
+      </section>
+
+      <section className="border-y border-border bg-bg st-serre py-24 sm:py-32">
         <div className="st-wrap grid items-center gap-12 lg:grid-cols-[1fr_1.5fr]">
           <div data-reveal="left">
             <p className="st-eyebrow">Structure et administration</p>
@@ -118,28 +145,6 @@ export default async function GroupsPage() {
         </div>
       </section>
 
-      <section className="st-wrap py-24 sm:py-32">
-        <SectionHead
-          eyebrow="Bientôt"
-          title="Ce qui arrive ensuite."
-          lead="Nous préférons vous le dire clairement : ces deux vues ne sont pas encore ouvertes aux membres. Elles arriveront avec le module Pilotage, dans le même compte."
-        />
-        <ul className="mx-auto mt-12 grid max-w-4xl gap-3 sm:grid-cols-2">
-          {SOON.map(([t, d], i) => (
-            <li
-              key={t}
-              className="flex items-start gap-4 rounded-3xl border border-dashed border-border-strong p-6"
-              data-reveal
-              style={delay((i % 2) * 90)}
-            >
-              <span className="st-soon mt-1 shrink-0">Bientôt</span>
-              <p className="text-body leading-relaxed">
-                <b className="font-semibold">{t}</b>, <span className="text-muted">{d}</span>
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
       <FinalCta signupOpen={signupOpen} />
     </>
   );

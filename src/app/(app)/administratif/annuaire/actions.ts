@@ -1,5 +1,6 @@
 "use server";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -7,6 +8,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   archiveContact,
   findCompanies,
+  restoreContact,
   saveContact,
   type ContactInput,
 } from "@/lib/services/administratif/administratif-annuaire";
@@ -20,7 +22,7 @@ function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
   if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[administratif annuaire]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 export async function saveContactAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -29,6 +31,12 @@ export async function saveContactAction(_p: FormState, f: FormData): Promise<For
   return uneSeuleFois(f, s.ctx.userId, async () => {
     const id = str(f, "id") || null;
     try {
+      const other = await changedByOther(
+        s.ctx,
+        { entityType: "directory_contact", entityId: id ?? "", action: "directory_contact.update" },
+        f,
+      );
+      if (other) return { status: "error", message: other };
       await saveContact(
         s.ctx,
         {
@@ -65,6 +73,18 @@ export async function archiveContactAction(_p: FormState, f: FormData): Promise<
   }
   revalidatePath("/administratif", "layout");
   return { status: "success", message: "Contact retiré de l'annuaire." };
+}
+
+export async function restoreContactAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    const { name } = await restoreContact(s.ctx, str(f, "id"));
+    revalidatePath("/administratif", "layout");
+    return { status: "success", message: `${name} est de retour dans l'annuaire.` };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 /** Recherche dans l'annuaire public des entreprises (nom ou SIRET) : seul le texte tapé est envoyé. */

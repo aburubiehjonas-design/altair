@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError } from "@/lib/services/team/planning";
+import { PlanningError } from "@/lib/services/team/planning-commun";
 import {
   EMPLOYEE_ACCESS_KINDS,
   SpaceError,
@@ -17,6 +17,8 @@ import {
   setEmployeePassword,
   uploadEmployeeFileDetailed,
 } from "@/lib/services/team/employee-space";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
+import { postedAbsencesText } from "@/lib/team/planning";
 import { describeParts } from "@/lib/team/access-parts";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -25,7 +27,7 @@ function fail(e: unknown): FormState {
   if (e instanceof SpaceError || e instanceof PlanningError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[équipe, espace salarié]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const accessKind = (v: string): EmployeeAccessKind =>
@@ -46,7 +48,7 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
-    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"));
+    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"), str(f, "shown"));
     revalidatePath(`/equipe/${id}`);
     // Invitation et e-mails d'installation des applications (un par accès, v0.256) : envoyés tout de suite.
     deliverAfterResponse(s.ctx.organizationId);
@@ -99,7 +101,7 @@ export async function accessKindAction(_p: FormState, f: FormData): Promise<Form
   const id = str(f, "employeeId");
   let parts;
   try {
-    parts = await setEmployeeAccessParts(s.ctx, id, accessInput(f));
+    parts = await setEmployeeAccessParts(s.ctx, id, accessInput(f), undefined, str(f, "shown"));
   } catch (e) {
     return fail(e);
   }
@@ -138,7 +140,7 @@ export async function uploadFileAction(_p: FormState, f: FormData): Promise<Form
         title: str(f, "title"),
         period: str(f, "period"),
         fileName: file.name,
-        bytes: new Uint8Array(await file.arrayBuffer()),
+        bytes: await octetsRecus(file),
         visibleToEmployee: f.get("hidden") !== "on",
       })
     ).duplicate;
@@ -171,8 +173,12 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   f = asForm(f);
   const s = await requirePage("team.manage");
   const accept = str(f, "decision") === "accept";
+  let kept = "";
   try {
-    await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note"));
+    const r = await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note"), undefined, {
+      holidaysOff: str(f, "holidaysOff") === "1",
+    });
+    if (r.kept.length) kept = ` Déjà posé et gardé : ${postedAbsencesText(r.kept)}.`;
   } catch (e) {
     return fail(e);
   }
@@ -181,6 +187,6 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   revalidatePath("/planning");
   return {
     status: "success",
-    message: accept ? "Demande acceptée : l'absence est posée au planning." : "Demande refusée.",
+    message: accept ? `Demande acceptée : l'absence est posée au planning.${kept}` : "Demande refusée.",
   };
 }

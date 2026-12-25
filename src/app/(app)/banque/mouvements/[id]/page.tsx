@@ -1,5 +1,7 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -21,7 +23,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   defait: { ok: true, text: "Facture retirée de l'opération dans Pennylane." },
   droit: {
     ok: false,
-    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+    text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette opération." },
   erreur: {
@@ -46,7 +48,8 @@ export default async function OperationPage({
   if (!d) notFound();
   const t = d.record;
   const write = hasPermission(s.ctx, "pennylane.write");
-  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey]! : null;
   const want = d.out ? "out" : "in";
   const cats = write
     ? (await pennylaneAllCategories(s.ctx, t.establishmentId).catch(logged("mouvements/[id]", null)))?.filter(
@@ -116,6 +119,7 @@ export default async function OperationPage({
             >
               <div className="min-w-0">
                 <p className="truncate font-medium text-fg">
+                  {c.credit ? "Avoir · " : ""}
                   {c.thirdParty ?? "Facture"}
                   {c.number ? ` · ${c.number}` : ""}
                 </p>
@@ -156,7 +160,7 @@ export default async function OperationPage({
             <form action={categoryAction} className="mt-3 flex gap-2">
               <FormPending />
               {hidden}
-              <select
+              <KeptSelect
                 name="category"
                 aria-label="Catégorie"
                 defaultValue={(t.categories ?? [])[0]?.id ?? ""}
@@ -171,7 +175,7 @@ export default async function OperationPage({
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </KeptSelect>
               <button className={btn}>Ranger</button>
             </form>
           )}

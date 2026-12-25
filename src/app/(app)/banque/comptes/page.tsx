@@ -1,6 +1,8 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { Money, formatEUR } from "@/lib/finance";
 import { BANK_CATEGORIES, bankCategoryLabel } from "@/lib/bank/rules";
 import { listAccounts, listRules } from "@/lib/services/finance/bank";
@@ -107,6 +109,7 @@ export default async function AccountsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const manage = hasPermission(s.ctx, "bank.manage");
+  const manageShared = manage && (await coversAllEstablishments(s.ctx));
   const today = todayParis();
   const removed = count(sp.supprime),
     reopened = count(sp.factures) ?? 0;
@@ -172,7 +175,7 @@ export default async function AccountsPage({
                   action={deleteAccountAction}
                   hidden={{ id: a.account.id, establishmentId: est.id }}
                   submit="Supprimer le compte et ses opérations"
-                  confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${pluriel(a.transactions, "opération")} ?`}
+                  confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${pluriel(a.transactions, "opération")} ? Les factures payées par ces opérations redeviennent à payer.`}
                   className="mt-3 inline-block space-y-0! align-top max-sm:block"
                   buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8 disabled:opacity-50 max-sm:w-full"
                 />
@@ -202,25 +205,28 @@ export default async function AccountsPage({
             l&apos;emporte.
           </p>
           {rules.length ? (
-            <ul className="mb-4 divide-y divide-border text-sm">
-              {rules.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-2 py-2.5">
-                  <span className="min-w-0 flex-1">
-                    « {r.keyword} » <span className="text-muted">({DIR[r.direction]})</span> →{" "}
-                    {bankCategoryLabel(r.category)}
-                  </span>
-                  {manage && (
-                    <ActionForm
-                      action={removeRuleAction}
-                      hidden={{ id: r.id }}
-                      submit="Retirer"
-                      className="space-y-0!"
-                      buttonClass="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
+            <PhoneFold label={`Voir les règles (${rules.length})`} className="max-sm:mb-4">
+              <ul className="mb-4 divide-y divide-border text-sm">
+                {rules.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-2 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      « {r.keyword} » <span className="text-muted">({DIR[r.direction]})</span> →{" "}
+                      {bankCategoryLabel(r.category)}
+                    </span>
+                    {manageShared && (
+                      <ActionForm
+                        action={removeRuleAction}
+                        hidden={{ id: r.id }}
+                        submit="Retirer"
+                        confirm={`Retirer la règle « ${r.keyword} » ? Les opérations déjà classées le restent ; les prochaines ne le seront plus par cette règle.`}
+                        className="space-y-0!"
+                        buttonClass="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </PhoneFold>
           ) : (
             <p className="mb-3 text-sm text-muted">Aucune règle.</p>
           )}
@@ -243,13 +249,22 @@ export default async function AccountsPage({
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="r-kw" required>
+                    <Label
+                      htmlFor="r-kw"
+                      required
+                      aide="Un mot qui revient dans le texte de l'opération sur votre relevé. Avec « METRO », toutes les opérations de Metro sont rangées seules."
+                    >
                       Mot du libellé
                     </Label>
                     <Input id="r-kw" name="keyword" required minLength={2} maxLength={60} placeholder="Ex. METRO" />
                   </div>
                   <div>
-                    <Label htmlFor="r-dir">Sens</Label>
+                    <Label
+                      htmlFor="r-dir"
+                      aide="Sorties : l'argent que vous payez. Entrées : l'argent que vous recevez."
+                    >
+                      Sens
+                    </Label>
                     <select id="r-dir" name="direction" className={sel}>
                       <option value="any">Les deux</option>
                       <option value="out">Sorties</option>

@@ -1,18 +1,17 @@
 "use client";
+import { tauxTape, temperatureTapee } from "@/lib/haccp/offline-queue";
 import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { recordOilAction } from "../actions";
 import { HACCP_WAIT_MS, TECHNICAL_FAILURE, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
-import { oilFromForm } from "@/lib/haccp/offline-actions";
+import { oilFromForm, oilProblem } from "@/lib/haccp/offline-actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
-/** Aide à la saisie : la conformité officielle est recalculée par le serveur. */
-const num = (v: string) => Number(v.replace(",", "."));
 
 export function OilForm({
   establishmentId,
@@ -41,6 +40,8 @@ export function OilForm({
           ? { status: "success", message: "Pas de réseau : contrôle gardé sur l'appareil, envoyé au retour du réseau." }
           : { status: "error", message: "Pas de réseau et stockage indisponible : notez le contrôle et refaites-le." };
       };
+      const refusal = oilProblem(fd, tempMax, polarMax);
+      if (refusal) return { status: "error", message: refusal };
       if (isOffline()) return keep();
       try {
         const r = await avecDelai(recordOilAction(prev, fd), HACCP_WAIT_MS);
@@ -52,7 +53,7 @@ export function OilForm({
     }),
     idle,
   );
-  const actionSubmit = useKeptSubmit(s, action);
+  const actionSubmit = useKeptSubmit(s, action, { offline: true });
   const [fryer, setFryer] = useState(fryers[0]?.id ?? "");
   const [kind, setKind] = useState("controle");
   const [temp, setTemp] = useState("");
@@ -67,7 +68,9 @@ export function OilForm({
       ref.current?.reset();
     }
   }, [s]);
-  const out = (temp && num(temp) > num(tempMax)) || (polar && num(polar) > num(polarMax));
+  // Seulement pour un contrôle : « Changement d'huile » touché après une valeur haute ne demande rien (C01-189).
+  const out =
+    kind === "controle" && (temperatureTapee(temp) > temperatureTapee(tempMax) || tauxTape(polar) > tauxTape(polarMax));
   const big = "h-12 text-base";
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
@@ -92,14 +95,14 @@ export function OilForm({
       </fieldset>
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Type</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {kinds.map((k) => (
+        <div className="flex gap-2">
+          {kinds.map((k, i) => (
             <button
               key={k.code}
               type="button"
               aria-pressed={kind === k.code}
               onClick={() => setKind(k.code)}
-              className={`min-h-12 rounded-btn border px-2 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}
+              className={`min-h-12 flex-auto rounded-btn border px-1 text-xs font-medium ${i ? "" : "shrink-0"} ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}
             >
               {k.label.split(" (")[0]}
             </button>
@@ -107,7 +110,7 @@ export function OilForm({
         </div>
       </fieldset>
       {kind === "controle" && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-end gap-3">
           <div>
             <Label htmlFor="oil-t">Température (°C)</Label>
             <Input
@@ -121,7 +124,12 @@ export function OilForm({
             />
           </div>
           <div>
-            <Label htmlFor="oil-p">Composés polaires (%)</Label>
+            <Label
+              htmlFor="oil-p"
+              aide="Le chiffre affiché par le testeur d'huile. Au-delà de 25 %, l'huile doit être changée. Sans testeur, laissez vide."
+            >
+              Composés polaires (%)
+            </Label>
             <Input
               id="oil-p"
               name="polarPct"

@@ -8,11 +8,14 @@ import {
   getReview,
   getSettings,
   importReviews,
+  reviewFigures,
+  unansweredReviews,
   listReviews,
   saveNote,
   saveReply,
   saveSettings,
 } from "@/lib/services/marketing/reputation";
+import { versionTexte } from "@/lib/marketing/version-vue";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -91,8 +94,23 @@ describe("réputation", () => {
     expect(g.draft).toMatch(/^Bonjour Marie,/);
     expect(g.draft).toMatch(/Paul, le patron$/);
     expect(g.draft).toContain("vos remarques sur le service et l'attente");
+    // Tour 19 de l'appli MARKETING : ni réponse vide « retirée », ni fin de texte coupée en silence.
+    await expect(saveReply(A.ctx, id, "  ")).rejects.toThrow(/vide/);
+    await expect(saveReply(A.ctx, id, "a".repeat(5001))).rejects.toThrow(/Réponse trop longue/);
+    await expect(saveNote(A.ctx, id, "a".repeat(2001))).rejects.toThrow(/Note trop longue/);
     await saveReply(A.ctx, id, g.draft, new Date("2026-11-29T10:00:00Z"));
-    await saveNote(A.ctx, id, "Rappelée, offert un dessert");
+    const vide = versionTexte(null);
+    // Réponse d'un collègue enregistrée pendant la saisie (tour 51) : gardée ; le même envoi refait après une coupure passe.
+    const sansReponse = versionTexte(null);
+    await expect(
+      saveReply(A.ctx, id, "Une autre réponse, plus courte.", undefined, undefined, sansReponse),
+    ).rejects.toThrow(/modifié par quelqu'un/);
+    await saveReply(A.ctx, id, g.draft, new Date("2026-11-29T10:00:00Z"), undefined, sansReponse);
+    await saveNote(A.ctx, id, "Rappelée, offert un dessert", undefined, vide);
+    // Un collègue avait la page ouverte avant cette note : la sienne ne la remplace pas sans qu'il l'ait lue.
+    await expect(saveNote(A.ctx, id, "Rien à signaler", undefined, vide)).rejects.toThrow(/modifié par quelqu'un/);
+    expect((await getReview(A.ctx, id)).review.internalNote).toBe("Rappelée, offert un dessert");
+    await saveNote(A.ctx, id, "Rappelée, offert un dessert", undefined, vide); // double envoi : sans effet
     expect((await listAlerts(A.ctx, [est], TODAY)).some((x) => x.kind === "avis")).toBe(false);
     const { stats } = await listReviews(A.ctx, { selection: est, filter: "a_repondre" }, TODAY);
     expect(stats).toMatchObject({ count: 1, responseRatePct: 100, lateNegative: 0 });
@@ -107,6 +125,17 @@ describe("réputation", () => {
     expect(again.errors).toEqual([{ line: 4, message: "Note invalide (1 à 5)" }]);
     const { rows, stats } = await listReviews(A.ctx, { selection: est }, TODAY);
     expect(stats).toMatchObject({ count: 3, average: "3.7" });
+    // Appli MARKETING : la liste seule, mêmes avis, sans les chiffres.
+    // Accueil : mêmes nombres que la page Avis, sans relire la liste (C10-056).
+    expect(await reviewFigures(A.ctx, est, TODAY)).toEqual(stats);
+    const open = rows.filter((r) => !r.repliedAt);
+    expect(await unansweredReviews(A.ctx, est)).toEqual({
+      count: open.length,
+      low: open.filter((r) => r.rating <= 2).length,
+    });
+    const light = await listReviews(A.ctx, { selection: est, statistics: false }, TODAY);
+    expect(light.rows.map((r) => r.id)).toEqual(rows.map((r) => r.id));
+    expect(light.stats.count).toBe(0);
     const th = await listReviews(A.ctx, { selection: est, theme: "attente" }, TODAY);
     expect(th.rows.map((r) => r.author)).toEqual(["Marie Test"]);
     expect(th.rows[0]!.themes).toEqual(["service", "attente"]);
@@ -118,6 +147,20 @@ describe("réputation", () => {
       ],
     });
     expect((await listReviews(A.ctx, { selection: est, theme: "inconnu" }, TODAY)).rows).toHaveLength(3);
+    // Page vidée par les réponses qu'on vient d'envoyer : la dernière page existante, jamais une liste vide.
+    const last = await listReviews(A.ctx, { selection: est, page: 9, perPage: 2 }, TODAY);
+    expect(last).toMatchObject({ total: 3 });
+    expect(last.rows.map((r) => r.id)).toEqual([rows[2]!.id]);
+    // Avis de plus d'un an : absent du nombre affiché à côté du thème, donc absent de la liste du thème.
+    const old = await addReview(
+      A.ctx,
+      { establishmentId: est, source: "google", reviewedOn: "2025-06-01", rating: 1, author: "Old", text: "Trop lent" },
+      TODAY,
+    );
+    const attente = await listReviews(A.ctx, { selection: est, theme: "attente" }, TODAY);
+    expect(attente.total).toBe(1);
+    expect((await listReviews(A.ctx, { selection: est }, TODAY)).rows).toHaveLength(4);
+    await deleteReview(A.ctx, old.id);
     await deleteReview(A.ctx, rows[0]!.id);
     const audit = await db
       .select()

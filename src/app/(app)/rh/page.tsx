@@ -1,6 +1,8 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { fmtHours } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -76,14 +78,16 @@ export default async function RhWatchPage({
             Ajoutez votre équipe : 8 champs par salarié, il complète le reste lui-même. Les alertes (visites médicales,
             fins de contrat, DPAE…) apparaîtront ici toutes seules.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={`/equipe/nouveau?e=${est.id}`} className={buttonClass("primary")}>
-              Ajouter un salarié
-            </Link>
-            <Link href="/equipe/importer" className={buttonClass("secondary")}>
-              Importer un fichier
-            </Link>
-          </div>
+          {hasPermission(s.ctx, "team.manage") && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href={`/equipe/nouveau?e=${est.id}`} className={buttonClass("primary")}>
+                Ajouter un salarié
+              </Link>
+              <Link href="/equipe/importer" className={buttonClass("secondary")}>
+                Importer un fichier
+              </Link>
+            </div>
+          )}
         </div>
       ) : !items.length ? (
         <p className="rounded-tile border border-border bg-surface p-5 text-sm text-muted" data-watch-empty>
@@ -91,24 +95,30 @@ export default async function RhWatchPage({
         </p>
       ) : (
         <ul className="space-y-2" data-watch-list>
-          {items.map((i) => (
-            <li
-              key={i.key}
-              data-watch={i.key}
-              className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[i.severity].row)}
-            >
-              <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[i.severity].dot)} />
-              <span className="min-w-0 flex-1">
-                <b>{i.title}</b> · {i.detail}
-              </span>
-              <Link
-                href={i.href.startsWith("/rh") ? `${i.href}?e=${est.id}` : i.href}
-                className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+          {items.map((i) => {
+            const voulu = i.href.startsWith("/rh") ? `${i.href}?e=${est.id}` : i.href;
+            const href = lienOuvrable(s.ctx, voulu);
+            return (
+              <li
+                key={i.key}
+                data-watch={i.key}
+                className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[i.severity].row)}
               >
-                {i.action}
-              </Link>
-            </li>
-          ))}
+                <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[i.severity].dot)} />
+                <span className="min-w-0 flex-1">
+                  <b>{i.title}</b> · {i.detail}
+                </span>
+                {href && (
+                  <Link
+                    href={href}
+                    className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+                  >
+                    {href === voulu ? i.action : "Voir"}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       <p className="mt-4 text-xs text-muted">

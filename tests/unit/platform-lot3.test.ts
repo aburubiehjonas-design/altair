@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { countClientFilters } from "@/lib/platform/client-filters";
 import { founderSummary } from "@/lib/platform/founder-summary";
 import { HELP_GROUP, filterSwitchGroups, type SwitchGroup } from "@/components/shell/org-switcher-groups";
 
@@ -8,6 +9,7 @@ const org = (o: Partial<Parameters<typeof founderSummary>[0][number]>) => ({
   kind: "production" as const,
   createdAt: new Date("2026-11-01T10:00:00Z"),
   suspendedAt: null,
+  closureRequestedAt: null,
   establishments: 1,
   modulePacks: [] as string[],
   ...o,
@@ -34,11 +36,23 @@ describe("accueil du fondateur (AD-16)", () => {
     expect(s.modules[0]!.label).toBeTruthy();
   });
 
+  it("suppression prévue : comptée à part des suspendus, comme les pastilles de la liste (C14-108)", () => {
+    const list = [
+      org({ suspendedAt: now }),
+      org({ suspendedAt: now, closureRequestedAt: now }),
+      org({ closureRequestedAt: now }),
+    ];
+    const chips = countClientFilters(list, now);
+    expect(founderSummary(list, now)).toMatchObject({ suspended: chips.suspendus, closing: chips.suppression });
+    expect(chips).toMatchObject({ suspendus: 1, suppression: 2 });
+  });
+
   it("aucun client : des zéros, aucun module", () => {
     expect(founderSummary([], now)).toEqual({
       restaurants: 0,
       establishments: 0,
       suspended: 0,
+      closing: 0,
       newThisWeek: 0,
       modules: [],
     });
@@ -69,6 +83,11 @@ describe("sélecteur « Aider un restaurant » (AD-19)", () => {
     const r = filterSwitchGroups(groups, "cafe", "me");
     expect(r[0]!.options.map((o) => o.id)).toEqual(["me"]);
     expect(r[1]!.options.map((o) => o.id)).toEqual(["b"]);
+  });
+  it("apostrophe du clavier et espaces doublés : le restaurant est trouvé (C14-124)", () => {
+    const g: SwitchGroup[] = [{ label: HELP_GROUP, options: [{ id: "x", label: "L’Atelier d’Essai" }] }];
+    for (const tape of ["l'atelier", "L’atelier", "atelier  d'essai"])
+      expect(filterSwitchGroups(g, tape, "me")[0]?.options.map((o) => o.id)).toEqual(["x"]);
   });
   it("aucun résultat : le groupe disparaît", () => {
     expect(filterSwitchGroups(groups, "zzz", "me").map((g) => g.label)).toEqual(["Mon compte"]);

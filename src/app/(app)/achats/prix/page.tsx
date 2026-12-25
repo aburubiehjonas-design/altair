@@ -1,3 +1,4 @@
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,15 +9,31 @@ import { EXPENSE_CATEGORIES, fmtThreshold, formatUnitPrice } from "@/lib/finance
 import { todayParis } from "@/lib/web/scope";
 import { ChangeBadge } from "@/components/purchases/change-badge";
 import { FigureInline } from "@/components/finance/figure";
-import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Button, Card, CardTitle, EmptyState, Input, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
+import { pageParam, param } from "@/lib/web/params";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Historique des prix" };
 const day = (d: string) => d.split("-").reverse().join("/");
-export default async function PricesPage() {
+/** 20 articles par page (C03-022, C03-073) : 97 articles faisaient 31 000 px au téléphone. */
+const PAGE = 20;
+
+export default async function PricesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("purchases.view");
-  const [items, rises] = await Promise.all([listTrackedItems(s.ctx), organizationPriceRises(s.ctx, todayParis())]);
+  const sp = await searchParams;
+  const q = param(sp.q).trim();
+  const [tracked, rises] = await Promise.all([listTrackedItems(s.ctx), organizationPriceRises(s.ctx, todayParis())]);
   const { control } = rises;
+  const items = q ? tracked.filter((i) => trouveMots(`${i.name} ${i.last.supplier ?? ""}`, q)) : tracked;
+  const pages = Math.max(1, Math.ceil(items.length / PAGE));
+  const page = pageParam(sp.p, pages);
+  const shown = items.slice((page - 1) * PAGE, page * PAGE);
   const threshold = control.riseThresholdPct;
   const rising = rises.rows.filter((r) => r.alert);
   const hint = `Hausse de plus de ${fmtThreshold(threshold)} % sur ${control.riseWindowDays} jours`;
@@ -28,7 +45,7 @@ export default async function PricesPage() {
         description={
           <>
             Prix unitaires HT relevés sur les factures, réceptions et mercuriales. « Dernier achat » compare les deux
-            dernières factures ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil{" "}
+            derniers prix payés ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil{" "}
             {fmtThreshold(threshold)} %,{" "}
             <Link href="/achats/reglages" className="underline">
               réglable
@@ -80,74 +97,120 @@ export default async function PricesPage() {
         </Card>
       )}
       <Card>
-        <CardTitle hint={`${pluriel(items.length, "article suivi")}`}>Articles</CardTitle>
-        {!items.length ? (
+        <CardTitle
+          hint={
+            q
+              ? `${items.length} sur ${pluriel(tracked.length, "article suivi")}`
+              : pluriel(tracked.length, "article suivi")
+          }
+        >
+          Articles
+        </CardTitle>
+        {tracked.length > PAGE && (
+          <form method="get" className="mb-4 flex max-w-xl gap-2" role="search">
+            <Input
+              name="q"
+              type="search"
+              defaultValue={q}
+              placeholder="Article ou fournisseur"
+              aria-label="Rechercher un article"
+            />
+            <Button type="submit" variant="secondary" className="shrink-0">
+              Rechercher
+            </Button>
+          </form>
+        )}
+        {tracked.length > 0 && !items.length ? (
+          <EmptyState title="Aucun article trouvé">
+            <Link href="/achats/prix" className="underline">
+              Voir tous les articles
+            </Link>
+          </EmptyState>
+        ) : !items.length ? (
           <EmptyState title="Aucun prix relevé">
-            Chaque ligne de facture saisie avec « Suivi prix » coché alimente cet historique.
+            Il se remplit tout seul à chaque livraison reçue et à chaque facture.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS_TROIS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
               <thead>
                 <tr>
                   <th>Article</th>
-                  <th>Catégorie</th>
                   <th className="text-right">Dernier prix HT</th>
                   <th>Fournisseur, date</th>
                   <th className="text-right">Précédent</th>
                   <th className="text-right">Dernier achat</th>
                   <th className="text-right">Sur {control.riseWindowDays} jours</th>
                   <th className="text-right">Impact annuel</th>
-                  <th className="text-right">Achats</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((i) => {
+                {shown.map((i) => {
                   const r = rises.byItem.get(i.itemId);
                   return (
                     <tr key={i.itemId}>
                       <td>
-                        <Link href={`/achats/prix/${i.itemId}`} className="font-medium hover:text-accent">
+                        <Link
+                          href={`/achats/prix/${i.itemId}`}
+                          className="line-clamp-2 min-w-32 break-words font-medium hover:text-accent"
+                          title={i.name}
+                        >
                           {i.name}
                         </Link>
+                        <span className="block text-xs text-muted">
+                          {EXPENSE_CATEGORIES.find((c) => c.code === i.category)?.label}
+                        </span>
                       </td>
-                      <td className="text-xs text-muted">
-                        {EXPENSE_CATEGORIES.find((c) => c.code === i.category)?.label}
-                      </td>
-                      <td className="num text-right whitespace-nowrap">
+                      <td className="num text-right md:whitespace-nowrap" data-label="Dernier prix HT">
                         {formatUnitPrice(i.last.price)} / {i.unit}
                       </td>
-                      <td className="text-xs">
-                        {i.last.supplier}
-                        <br />
-                        <span className="text-muted">{day(i.last.date)}</span>
+                      <td className="case-large text-xs" data-label="Fournisseur, date">
+                        <span className="min-w-0">
+                          <span className="line-clamp-2 break-words" title={i.last.supplier ?? undefined}>
+                            {i.last.supplier}
+                          </span>
+                          <span className="block text-muted">
+                            {day(i.last.date)} · {pluriel(i.purchases, "relevé")}
+                          </span>
+                        </span>
                       </td>
-                      <td className="num text-right text-muted whitespace-nowrap">
+                      <td
+                        className={`num text-right text-muted whitespace-nowrap ${vide(!i.previous)}`}
+                        data-label="Précédent"
+                      >
                         {i.previous ? formatUnitPrice(i.previous.price) : "—"}
                       </td>
-                      <td className="text-right">
+                      <td className={`text-right ${vide(i.changePct === null)}`} data-label="Dernier achat">
                         <ChangeBadge pct={i.changePct} thresholdPct={threshold} />
                       </td>
-                      <td className="text-right" title={r?.measure.method}>
+                      <td
+                        className={`text-right ${vide(!r?.measure.pct)}`}
+                        title={r?.measure.method}
+                        data-label={`Sur ${control.riseWindowDays} jours`}
+                      >
                         {r ? (
                           <ChangeBadge pct={r.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} />
                         ) : (
                           <span className="text-xs text-muted">Donnée manquante</span>
                         )}
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="case-ligne text-right whitespace-nowrap" data-label="Impact annuel">
                         {r ? (
                           <FigureInline figure={r.impact} prefix="+" />
                         ) : (
                           <span className="text-xs text-muted">Donnée manquante</span>
                         )}
                       </td>
-                      <td className="num text-right">{i.purchases}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            <Pager
+              page={page}
+              pages={pages}
+              href={(p) => `/achats/prix?${new URLSearchParams({ ...(q ? { q } : {}), p: String(p) })}`}
+            />
           </div>
         )}
       </Card>

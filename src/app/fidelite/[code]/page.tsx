@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { signupInfo } from "@/lib/services/marketing/loyalty-cards";
+import { aLieu } from "@/lib/format/lieu";
 import { SignupForm } from "./signup";
 
 export const metadata: Metadata = { title: "Carte de fidélité", robots: { index: false } };
@@ -33,9 +34,9 @@ export default async function LoyaltySignupPage({ params }: { params: Promise<{ 
             </div>
             <SignupForm code={code} />
             <p className="text-xs text-muted">
-              Vos coordonnées servent à tenir votre carte chez {info.establishment}. Aucun e-mail d&apos;information
+              Vos coordonnées servent à tenir votre carte {aLieu(info.establishment)}. Aucun e-mail d&apos;information
               sans votre accord. Vos droits :{" "}
-              <a href="/confidentialite" className="underline">
+              <a href="/confidentialite#clients" className="underline" target="_blank" rel="noopener">
                 confidentialité
               </a>
               .

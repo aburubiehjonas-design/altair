@@ -3,24 +3,29 @@
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import { changedAvailability, type AvailabilityValue } from "@/lib/team/availability";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { assertPermission, canReadPayroll, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
+import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosition } from "@/lib/team/hr";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import { myEmployee, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
-import { syncTeamsFromContracts } from "@/lib/services/team/team";
+import { cancelPendingSignatures, syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { connu } from "@/lib/format/dictionnaire";
 
 export class EmployeeFileError extends DomainError {}
 
@@ -158,6 +163,7 @@ export async function monthlyWorkedHours(
         and(
           eq(schema.shifts.organizationId, org),
           eq(schema.shifts.employeeId, e.id),
+          expectedShift(),
           gte(schema.shifts.date, from),
           lte(schema.shifts.date, today),
         ),
@@ -296,10 +302,11 @@ export async function saveAvailability(
   employeeId: string,
   days: z.input<typeof dayInput>[],
   dbx: DB = defaultDb,
+  shown: AvailabilityValue[] | null = null,
 ) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, employeeId, dbx);
-  await writeAvailability(ctx, e, days, "employee.availability", dbx);
+  await writeAvailability(ctx, e, days, "employee.availability", dbx, shown);
 }
 
 /** Audit 60 métiers A-15 (v0.559) : le salarié lit ses propres disponibilités depuis « Mon espace ». */
@@ -332,11 +339,17 @@ export async function getMyAvailability(ctx: AccessContext, dbx: DB = defaultDb)
 }
 
 /** A-15 (v0.559) : le salarié déclare lui-même ses disponibilités ; son responsable les voit sur la fiche et au planning. */
-export async function saveMyAvailability(ctx: AccessContext, days: z.input<typeof dayInput>[], dbx: DB = defaultDb) {
+export async function saveMyAvailability(
+  ctx: AccessContext,
+  days: z.input<typeof dayInput>[],
+  dbx: DB = defaultDb,
+  shown: AvailabilityValue[] | null = null,
+) {
+  assertNotAssistance((m) => new EmployeeFileError(m));
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
   if (!me || me.archivedAt) throw new EmployeeFileError("Votre compte n'est relié à aucune fiche salarié.");
-  await writeAvailability(ctx, me, days, "employee.availability_self", dbx);
+  await writeAvailability(ctx, me, days, "employee.availability_self", dbx, shown);
 }
 
 async function writeAvailability(
@@ -345,17 +358,24 @@ async function writeAvailability(
   days: z.input<typeof dayInput>[],
   action: string,
   dbx: DB,
+  shown: AvailabilityValue[] | null,
 ) {
   const parsed = z.array(dayInput).max(7).safeParse(days);
   if (!parsed.success) throw new EmployeeFileError(parsed.error.issues[0]?.message ?? "Disponibilités invalides.");
   const A = schema.employeeAvailabilities;
   await dbx.transaction(async (tx) => {
+    // Deux enregistrements en même temps : l'un après l'autre, sinon le second ne verrait pas les jours du premier.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`dispo:${e.id}`}))`);
     const before = await tx
       .select()
       .from(A)
       .where(and(eq(A.organizationId, ctx.organizationId), eq(A.employeeId, e.id)));
     await tx.delete(A).where(and(eq(A.organizationId, ctx.organizationId), eq(A.employeeId, e.id)));
-    const rows = parsed.data.map((d) => ({
+    const changed = new Set(changedAvailability(parsed.data, shown).map((d) => d.weekday));
+    const kept = parsed.data.map((d) =>
+      changed.has(d.weekday) ? d : (before.find((b) => b.weekday === d.weekday) ?? d),
+    );
+    const rows = kept.map((d) => ({
       organizationId: ctx.organizationId,
       employeeId: e.id,
       weekday: d.weekday,
@@ -491,6 +511,8 @@ export async function rectifyContract(
         })
         .where(eq(C.id, c.id))
         .returning();
+      // Le document parti à la signature porte encore l'ancien poste ou l'ancien motif : il ne se signe plus (C02-101).
+      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -502,7 +524,7 @@ export async function rectifyContract(
         after: row,
         reason,
       });
-      return row!;
+      return { ...row!, signaturesCancelled };
     })
     .then(async (r) => {
       await syncTeamsFromContracts(
@@ -538,7 +560,7 @@ const optIso = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 
 export const coverageSchema = z
   .object({
@@ -588,11 +610,15 @@ export async function listCoverages(ctx: AccessContext, employeeId: string, dbx:
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, employeeId, dbx);
   const H = schema.employeeHealthCoverages;
-  return dbx
+  const rows = await dbx
     .select()
     .from(H)
     .where(and(eq(H.organizationId, ctx.organizationId), eq(H.employeeId, e.id)))
     .orderBy(desc(H.startDate));
+  // Motif de dispense : vie privée (couverture du conjoint, aide sociale), réservé à la gestion des dossiers (C13-011).
+  return seesCivilStatus(ctx)
+    ? rows
+    : rows.map((r) => ({ ...r, dispenseReason: null, note: null, employerShare: null, employeeShare: null }));
 }
 
 export async function addCoverage(
@@ -675,6 +701,49 @@ export async function deleteCoverage(ctx: AccessContext, id: string, dbx: DB = d
   return e.id;
 }
 
+/** Dernier jour choisi par « Arrêter » : dans la période de la ligne, et avant la fin déjà prévue. */
+function assertLastDay(r: { startDate: string; endDate: string | null }, lastDay: string) {
+  if (!isCalendarDay(lastDay)) throw new EmployeeFileError("Dernier jour invalide.");
+  if (lastDay < r.startDate)
+    throw new EmployeeFileError(
+      "Le dernier jour précède la date de début. Pour retirer une ligne saisie par erreur : « Supprimer ».",
+    );
+  if (r.endDate && lastDay >= r.endDate)
+    throw new EmployeeFileError(`Cette ligne s'arrête déjà le ${r.endDate.split("-").reverse().join("/")}.`);
+}
+
+/**
+ * Arrête une couverture (changement de mutuelle, fin de dispense) sans effacer les mois passés (C02-070). Pas de garde de
+ * mois verrouillé : c'est une information du dossier, corrigée quand on l'apprend, pas un montant versé par ALTAIR.
+ */
+export async function endCoverage(ctx: AccessContext, id: string, lastDay: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
+  const H = schema.employeeHealthCoverages;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(H)
+      .where(and(eq(H.id, id), eq(H.organizationId, ctx.organizationId)))
+      .for("update");
+    if (!row) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
+    const e = await loadEmployee(ctx, row.employeeId, tx);
+    assertLastDay(row, lastDay);
+    await tx.update(H).set({ endDate: lastDay }).where(eq(H.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.coverage_end",
+      entityType: "employee",
+      entityId: e.id,
+      establishmentId: e.establishmentId,
+      before: { id, endDate: row.endDate },
+      after: { id, endDate: lastDay },
+    });
+    return e.id;
+  });
+}
+
 /** Période d'un élément daté par rapport à aujourd'hui : en cours, futur ou passé. */
 export const periodOf = (
   r: { startDate: string; endDate: string | null },
@@ -723,12 +792,29 @@ export async function listTransport(ctx: AccessContext, employeeId: string, dbx:
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, employeeId, dbx);
   const T = schema.employeeTransportAllowances;
-  return dbx
+  const rows = await dbx
     .select()
     .from(T)
     .where(and(eq(T.organizationId, ctx.organizationId), eq(T.employeeId, e.id)))
     .orderBy(desc(T.startDate));
+  // Un montant versé à la personne se lit comme son salaire, sur la même fiche (C02-138).
+  return rows.map((r) => ({ ...r, monthlyAmount: canReadPayroll(ctx) ? r.monthlyAmount : null }));
 }
+
+/** Mois verrouillé (C02-071) : l'indemnité est déjà dans l'export envoyé, elle ne change plus sans déverrouiller. */
+const assertTransportOpen = (
+  dbx: Pick<DB, "select">,
+  e: { organizationId: string; establishmentId: string },
+  from: string,
+  to: string | null,
+) =>
+  assertPeriodOpen(
+    dbx,
+    e.organizationId,
+    e.establishmentId,
+    { from, to: to ?? "9999-12-31" },
+    (m) => new EmployeeFileError(m),
+  );
 
 export async function addTransport(
   ctx: AccessContext,
@@ -739,11 +825,12 @@ export async function addTransport(
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, employeeId, dbx);
   const d = transportSchema.parse(input);
+  await assertTransportOpen(dbx, e, d.startDate, d.endDate);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.employeeTransportAllowances)
-      .values({ organizationId: ctx.organizationId, employeeId: e.id, ...d, createdBy: ctx.userId })
-      .returning();
+    const saisie = { organizationId: ctx.organizationId, employeeId: e.id, ...d, createdBy: ctx.userId };
+    const deja = await dejaSaisi(tx, schema.employeeTransportAllowances, `transport:${e.id}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.employeeTransportAllowances).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -757,6 +844,39 @@ export async function addTransport(
   });
 }
 
+/** Arrête une indemnité après un dernier jour (C02-070) : « Supprimer » l'effaçait aussi des mois déjà payés. */
+export async function endTransport(ctx: AccessContext, id: string, lastDay: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
+  const T = schema.employeeTransportAllowances;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(T)
+      .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)))
+      .for("update");
+    if (!row) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
+    const e = await loadEmployee(ctx, row.employeeId, tx);
+    assertLastDay(row, lastDay);
+    // Seuls les mois retirés changent : l'export compte l'indemnité dès qu'elle touche le mois, celui du dernier jour reste.
+    const [y, m] = lastDay.split("-").map(Number) as [number, number];
+    const next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+    if (!row.endDate || row.endDate >= next) await assertTransportOpen(tx, e, next, row.endDate);
+    await tx.update(T).set({ endDate: lastDay }).where(eq(T.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.transport_end",
+      entityType: "employee",
+      entityId: e.id,
+      establishmentId: e.establishmentId,
+      before: { id, endDate: row.endDate },
+      after: { id, endDate: lastDay },
+    });
+    return e.id;
+  });
+}
+
 export async function deleteTransport(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
@@ -767,6 +887,7 @@ export async function deleteTransport(ctx: AccessContext, id: string, dbx: DB = 
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
   if (!row) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
   const e = await loadEmployee(ctx, row.employeeId, dbx);
+  await assertTransportOpen(dbx, e, row.startDate, row.endDate);
   await dbx.transaction(async (tx) => {
     await tx.delete(T).where(eq(T.id, id));
     await writeAudit(tx, {
@@ -800,7 +921,7 @@ export async function generateToEmployeeFiles(
 ) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, employeeId, dbx);
-  if (!(input.kind in HR_DOC_LABELS)) throw new EmployeeFileError("Modèle inconnu.");
+  if (!connu(HR_DOC_LABELS, input.kind)) throw new EmployeeFileError("Modèle inconnu.");
   const title = input.title.trim().slice(0, 120) || HR_DOC_LABELS[input.kind];
   const { bytes, fileName } = await generateHrDocument(
     ctx,

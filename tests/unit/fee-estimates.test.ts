@@ -43,6 +43,44 @@ describe("Commissions et redevances estimées (FIN-FEES-001)", () => {
     ).toBe(false);
   });
 
+  it("une vente ne paie qu'une commission de plateforme, celle de la règle la plus précise (C19-139)", () => {
+    const uber = rule({});
+    const delivery = rule({
+      id: "r2",
+      label: "Livraison",
+      ratePct: "20",
+      matchPayment: null,
+      matchChannel: "livraison",
+    });
+    const brand = rule({ id: "r3", kind: "franchise", label: "Enseigne", ratePct: "5", matchPayment: null });
+    const sales = [
+      sale("2026-11-02", "100.00", "Uber Eats", "livraison"),
+      sale("2026-11-02", "50.00", "CB", "livraison"),
+      sale("2026-11-02", "10.00", "CB", "sur_place"),
+    ];
+    const period = { from: "2026-11-02", to: "2026-11-02" };
+    const at = (rules: FeeRule[], real: Parameters<typeof estimateFees>[0]["real"] = []) =>
+      estimateFees({ rules, sales, real, period }).detail.map((d) => [d.ruleId, d.base, d.amountHt]);
+    expect(at([delivery, uber, brand])).toEqual([
+      ["r2", "50", "10"],
+      ["r1", "100", "30"],
+      ["r3", "160", "8"],
+    ]);
+    // La règle Uber est finie ce jour-là : la livraison reprend toutes ses ventes.
+    expect(at([delivery, rule({ validTo: "2026-11-01" })])[0]).toEqual(["r2", "150", "30"]);
+    // Facture Uber reçue : ses ventes ne passent pas sous « Livraison ».
+    const invoice = {
+      category: "platform_commissions" as const,
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      text: "UBER BV",
+    };
+    expect(at([delivery, uber], [invoice])).toEqual([
+      ["r2", "50", "10"],
+      ["r1", "0", "0"],
+    ]);
+  });
+
   it("charge du jour = ventes × taux + forfait ÷ jours du mois, statut estimé", () => {
     const r = estimateFees({
       rules: [
@@ -95,5 +133,79 @@ describe("Commissions et redevances estimées (FIN-FEES-001)", () => {
     });
     expect(r.expenses.map((e) => e.periodStart)).toEqual(["2026-11-02"]);
     expect(r.detail[0]).toMatchObject({ replacedDays: 1, days: 2 });
+  });
+
+  it("la facture d'Uber ne remplace pas la commission de Deliveroo (C19-103)", () => {
+    const run = (text?: string) =>
+      estimateFees({
+        rules: [rule({}), rule({ id: "r2", label: "Deliveroo", matchPayment: "deliveroo" })],
+        sales: [sale("2026-11-01", "100", "uber"), sale("2026-11-01", "100", "deliveroo")],
+        real: [
+          {
+            establishmentId: "e1",
+            category: "platform_commissions",
+            periodStart: "2026-11-01",
+            periodEnd: "2026-11-30",
+            text,
+          },
+        ],
+        period: { from: "2026-11-01", to: "2026-11-01" },
+      }).detail.map((d) => d.replacedDays);
+    expect(run("UBER EATS FRANCE SAS Commissions novembre")).toEqual([1, 0]);
+    expect(run("Deliveroo")).toEqual([0, 1]);
+    // Plateforme connue sans règle : elle ne remplace aucune des deux.
+    expect(run("Just Eat")).toEqual([0, 0]);
+    // Rien ne dit d'où elle vient : elle remplace tout, comme avant, pour ne jamais compter deux fois.
+    expect(run("Commissions plateformes")).toEqual([1, 1]);
+    expect(run()).toEqual([1, 1]);
+  });
+
+  it("nom de règle libre : jamais compté deux fois avec la facture (C19-106)", () => {
+    const run = (labels: string[], text: string) =>
+      estimateFees({
+        rules: labels.map((label, i) => rule({ id: `r${i}`, label, matchPayment: null })),
+        sales: [sale("2026-11-01", "100", null)],
+        real: [
+          {
+            establishmentId: "e1",
+            category: "platform_commissions",
+            periodStart: "2026-11-01",
+            periodEnd: "2026-11-30",
+            text,
+          },
+        ],
+        period: { from: "2026-11-01", to: "2026-11-01" },
+      }).detail.map((d) => d.replacedDays);
+    expect(run(["Commission Uber Eats", "Deliveroo"], "UBER BV")).toEqual([1, 0]);
+    // « Livraison » couvre toutes les plateformes : la facture d'Uber la remplace, comme avant.
+    expect(run(["Livraison"], "Uber Eats France")).toEqual([1]);
+    expect(run(["Livraison", "Uber Eats"], "Uber Eats France")).toEqual([0, 1]);
+    // « just » ne se lit pas dans « ajustement », ni « uber » dans « Huber ».
+    expect(run(["Just Eat", "Deliveroo"], "Ajustement de commissions")).toEqual([1, 1]);
+    expect(run(["Uber Eats", "Deliveroo"], "Cabinet Huber")).toEqual([1, 1]);
+    expect(run(["TheFork", "Deliveroo"], "LA FOURCHETTE SAS")).toEqual([1, 0]);
+  });
+
+  it("même moyen de paiement à deux dates : chaque vente suit la règle valable ce jour-là, un achat ne remplace rien (tour 26)", () => {
+    const old = rule({ validTo: "2026-01-10" });
+    const recent = rule({ id: "r2", ratePct: "20", validFrom: "2026-01-11" });
+    const r = estimateFees({
+      rules: [old, recent],
+      sales: [sale("2026-01-10", "100", "Uber Eats"), sale("2026-01-11", "100", "Uber Eats")],
+      real: [
+        {
+          establishmentId: "e1",
+          category: "rent",
+          periodStart: "2026-01-01",
+          periodEnd: "2026-01-31",
+          text: "Uber Eats, local",
+        },
+      ],
+      period: { from: "2026-01-01", to: "2026-01-31" },
+    });
+    expect(r.detail.map((d) => [d.ruleId, d.base, d.amountHt, d.replacedDays])).toEqual([
+      ["r1", "100", "30", 0],
+      ["r2", "100", "20", 0],
+    ]);
   });
 });

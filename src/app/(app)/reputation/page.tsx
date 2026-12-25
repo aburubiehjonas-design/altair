@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -12,11 +13,15 @@ import {
   reputationComparison,
   reputationMonthly,
 } from "@/lib/services/marketing/reputation";
-import { oldReviewsState, publicationsFor } from "@/lib/services/marketing/review-autopublish";
+import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
+import { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { todayParis } from "@/lib/web/scope";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { GoogleReadingAlert } from "@/components/google/reading-alert";
+import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { loadScope } from "../scope-data";
+import { splitTranslation } from "@/lib/google/moderation";
 import { GoogleReplyBadge, frDay } from "./ui";
 import { Stars } from "@/components/ui/stars";
 import { ComparisonCard, MonthlyRatingCard } from "./analysis-cards";
@@ -33,6 +38,7 @@ const PER_PAGE_CHOICES = [5, 10, 20, 50, 100] as const;
 const DEFAULT_PER_PAGE = 5;
 const LABEL: Record<string, string> = {
   a_repondre: "À répondre",
+  a_relire: "À relire",
   negatifs: "Négatifs (1-2 ★)",
   tous: "Tous",
   transmis: "Transmis à moi",
@@ -57,12 +63,17 @@ export default async function ReputationPage({
   const showAll = sp.p === "tout";
   // Plafond : un numéro de page géant (« ?p=99999999999999999999 ») dépassait la base (erreur 500, tour 8 Marketing).
   const askedPage = Math.min(1_000_000, Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1));
-  const [{ rows, total, stats, themes, themeTrend, isDemo }, monthly, cmp] = await Promise.all([
-    listReviews(s.ctx, { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll }, today),
-    reputationMonthly(s.ctx, { selection: scope.selection }, today),
-    scope.selection === "all" && scope.establishments.length > 1
+  const [{ rows, total, stats, themes, themeTrend, isDemo }, monthly, cmp, problems] = await Promise.all([
+    listReviews(
+      s.ctx,
+      { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll, statistics: !inApp },
+      today,
+    ),
+    inApp ? [] : reputationMonthly(s.ctx, { selection: scope.selection }, today),
+    !inApp && scope.selection === "all" && scope.establishments.length > 1
       ? reputationComparison(s.ctx, { selection: scope.selection, preset: "12m" }, today)
       : Promise.resolve(null),
+    googleReadingProblems(s.ctx, scope.selection === "all" ? scope.establishments.map((e) => e.id) : [scope.selection]),
   ]);
   const pages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(pages, askedPage);
@@ -85,13 +96,14 @@ export default async function ReputationPage({
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         eyebrow="Marketing · Google"
         title="Avis"
         actions={
           inApp ? undefined : (
             <Link
-              href="/reputation/reponses"
+              href={`/reputation/reponses${scope.selection === "all" ? "" : `?e=${scope.selection}`}`}
               className="inline-flex h-11 items-center lg:h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
               data-reply-rules-link
             >
@@ -100,18 +112,23 @@ export default async function ReputationPage({
           )
         }
       />
+      <GoogleReadingAlert problems={problems} />
       {!inApp && (
         <>
+          <h2 className="sr-only">Chiffres clés</h2>
           <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" data-review-figures>
             <FigureCard figure={figs.average} compact />
-            <div className="flex flex-col gap-1.5">
-              <FigureCard figure={figs.average90} compact />
-              {trend !== null && (
-                <p className={`px-1 text-xs ${trend >= 0 ? "text-success" : "text-danger"}`}>
-                  {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
-                </p>
-              )}
-            </div>
+            <FigureCard
+              figure={figs.average90}
+              compact
+              note={
+                trend !== null && (
+                  <span className={trend >= 0 ? "text-success" : "text-danger"}>
+                    {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
+                  </span>
+                )
+              }
+            />
             <FigureCard figure={figs.responseRate} compact />
             <FigureCard figure={figs.lateNegative} compact />
           </div>
@@ -144,7 +161,7 @@ export default async function ReputationPage({
           {!inApp && old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
             <Card className="mb-4" data-old-reviews>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 grow basis-60">
                   <p className="text-sm font-semibold">
                     {old.unanswered > 0
                       ? `${old.unanswered} ancien${old.unanswered > 1 ? "s" : ""} avis Google sans réponse`
@@ -181,15 +198,19 @@ export default async function ReputationPage({
           <FilterChips
             label="Filtrer les avis"
             active={filter}
-            items={REVIEW_FILTERS.filter((f) => f !== "transmis" || manage).map((f) => ({
+            items={REVIEW_FILTERS.filter(
+              // « À relire » : ouvert depuis Aujourd'hui, pas un choix de plus dans la barre le reste du temps.
+              (f) => (f !== "transmis" || manage) && (f !== "a_relire" || filter === f),
+            ).map((f) => ({
               key: f,
               label: LABEL[f]!,
               href: link(f, theme),
             }))}
           />
           {theme && (
-            <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-theme-filter={theme}>
+            <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" id="theme-choisi" data-theme-filter={theme}>
               Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge>
+              <span className="text-xs text-muted">12 derniers mois</span>
               <Link href={link(filter)} className="text-accent underline">
                 Retirer ce thème
               </Link>
@@ -201,10 +222,10 @@ export default async function ReputationPage({
               réponse écrite pour chacun.
             </EmptyState>
           ) : (
-            <Card className="p-0">
-              <ul className="divide-y divide-border">
+            <Card className="p-0! sm:p-0!">
+              <ul id="avis" className="scroll-mt-20 divide-y divide-border">
                 {rows.map((r) => (
-                  <li key={r.id}>
+                  <li key={r.id} id={`avis-${r.id}`} className="scroll-mt-20">
                     <Link
                       href={`/reputation/${r.id}`}
                       className="block px-4 py-3 hover:bg-surface-2/50"
@@ -212,14 +233,16 @@ export default async function ReputationPage({
                     >
                       <span className="flex flex-wrap items-center gap-2">
                         <Stars n={r.rating} />
-                        <span className="text-sm font-medium">{r.author ?? "Anonyme"}</span>
+                        <span dir="auto" className="text-sm font-medium">
+                          {r.author ?? "Anonyme"}
+                        </span>
                         <span className="text-xs text-muted">
                           {sourceLabel(r.source)} · {frDay(r.reviewedOn)}
                           {scope.selection === "all" ? ` · ${r.establishmentName}` : ""}
                         </span>
                         {r.assignedTo && !r.repliedAt && <Badge tone="info">Transmis</Badge>}
                         <GoogleReplyBadge origin={r.replyOrigin} pub={pubs.get(r.id)} />
-                        <span className="ml-auto">
+                        <span className="sm:ml-auto">
                           {r.repliedAt ? (
                             <Badge tone="success">Répondu</Badge>
                           ) : (
@@ -227,7 +250,11 @@ export default async function ReputationPage({
                           )}
                         </span>
                       </span>
-                      {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg">{r.text}</span>}
+                      {r.text && (
+                        <span dir="auto" className="mt-1 line-clamp-2 text-sm text-fg">
+                          {splitTranslation(r.text).original}
+                        </span>
+                      )}
                       {r.themes.length > 0 && (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {r.themes.map((t) => (
@@ -253,7 +280,11 @@ export default async function ReputationPage({
                   ? `${rows.length < total ? `${nombre(rows.length)} avis sur ${nombre(total)}` : `${nombre(total)} avis`}`
                   : `Avis ${nombre((page - 1) * perPage + 1)} à ${nombre((page - 1) * perPage + rows.length)} sur ${nombre(total)}`}
               </p>
-              <nav aria-label="Avis affichés" className="ml-auto flex items-center gap-1 text-xs" data-per-page>
+              <nav
+                aria-label="Avis affichés"
+                className="ml-auto flex flex-wrap items-center gap-1 text-xs"
+                data-per-page
+              >
                 <span className="mr-1 text-muted">Afficher</span>
                 {PER_PAGE_CHOICES.map((n) => (
                   <Link
@@ -271,7 +302,7 @@ export default async function ReputationPage({
           <Pager
             page={page}
             pages={pages}
-            href={(n) => link(filter, theme, n)}
+            href={(n) => `${link(filter, theme, n)}#avis`}
             label="Pages des avis"
             className="mt-4"
             all={
@@ -298,7 +329,7 @@ export default async function ReputationPage({
                   {themes.themes.map((t) => (
                     <li key={t.code}>
                       <Link
-                        href={link("tous", t.code)}
+                        href={`${link("tous", t.code)}#theme-choisi`}
                         className="-mx-2 flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 lg:min-h-0 text-sm hover:bg-surface-2"
                         data-theme={t.code}
                         aria-current={theme === t.code ? "page" : undefined}

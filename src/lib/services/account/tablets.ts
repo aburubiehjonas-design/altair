@@ -9,17 +9,23 @@
  * - Tablette ou téléphone Achats (v0.202) : même principe, ouvert sur l'accueil Achats (commander, réceptions, inventaire).
  * - Si la personne qui a créé la tablette perd son accès (départ, droits retirés), la tablette cesse de fonctionner.
  */
+import { serviceDay } from "@/lib/haccp/service-time";
+import { personNames } from "@/lib/haccp/prenoms";
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, gt, isNotNull, isNull, sql, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
+import { OFFLINE_MAX_HOURS_MANAGER } from "@/lib/haccp/offline-time";
 import { DomainError } from "@/lib/errors";
 
 export class TabletError extends DomainError {}
@@ -48,6 +54,12 @@ export const TABLET_HOME: Record<TabletMode, string> = {
   pointeuse: "/tablette",
   haccp: "/haccp",
   achats: "/achats/accueil",
+};
+/** Page où l'appareil se retire. */
+const TABLET_DEVICES_PAGE: Record<TabletMode, string> = {
+  pointeuse: "/pointeuse/appareils",
+  haccp: "/haccp/appareils",
+  achats: "/achats/appareils",
 };
 /** Pages ouvertes par module (en plus de /tablette). */
 const TABLET_PATHS: Record<TabletMode, readonly string[]> = {
@@ -151,7 +163,32 @@ export async function createTablet(
   assertPermission(ctx, TABLET_MANAGE_PERMISSION[v.mode]);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const code = newPairingCode();
+  const pairing = {
+    pairingCodeHash: sha(code),
+    pairingExpiresAt: new Date(now.getTime() + PAIRING_MINUTES * 60_000),
+  };
   const id = await dbx.transaction(async (tx) => {
+    // Nouvel essai après une coupure : le premier envoi était passé. Même appareil avec un code neuf, pas un second (C07-082).
+    const same = await dejaSaisi(tx, schema.tabletDevices, `appareil:${v.establishmentId}:${ctx.userId}`, {
+      organizationId: ctx.organizationId,
+      establishmentId: v.establishmentId,
+      mode: v.mode,
+      name: v.name,
+      createdBy: ctx.userId,
+      tokenHash: null,
+      revokedAt: null,
+    });
+    if (same) {
+      await tx.update(schema.tabletDevices).set(pairing).where(eq(schema.tabletDevices.id, same.id));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "tablet.pairing_code",
+        entityType: "tablet_device",
+        entityId: same.id,
+      });
+      return same.id;
+    }
     const [d] = await tx
       .insert(schema.tabletDevices)
       .values({
@@ -161,8 +198,7 @@ export async function createTablet(
         name: v.name,
         photoOnPunch: v.mode === "pointeuse" && v.photoOnPunch,
         signatureOnPunch: v.mode === "pointeuse" && v.signatureOnPunch,
-        pairingCodeHash: sha(code),
-        pairingExpiresAt: new Date(now.getTime() + PAIRING_MINUTES * 60_000),
+        ...pairing,
         createdBy: ctx.userId,
       })
       .returning({ id: schema.tabletDevices.id });
@@ -255,6 +291,79 @@ export async function setTabletPhoto(ctx: AccessContext, id: string, on: boolean
   });
 }
 
+/** La personne qui a ajouté l'appareil a-t-elle toujours le droit de le gérer ? Sinon il ne s'ouvre plus. */
+const stillManages = (creator: AccessContext | null, d: { mode: string; establishmentId: string }) =>
+  !!creator &&
+  hasPermission(creator, TABLET_MANAGE_PERMISSION[d.mode as TabletMode]) &&
+  (creator.establishmentIds === null || creator.establishmentIds.includes(d.establishmentId));
+
+/** Appareils en service ajoutés par cette personne (sans contrôle de droit : réservé aux services). */
+export const pairedBy = (ctx: Pick<AccessContext, "organizationId">, userId: string, dbx: DB) =>
+  dbx
+    .select({
+      id: schema.tabletDevices.id,
+      name: schema.tabletDevices.name,
+      mode: schema.tabletDevices.mode,
+      establishmentId: schema.tabletDevices.establishmentId,
+    })
+    .from(schema.tabletDevices)
+    .where(
+      and(
+        eq(schema.tabletDevices.organizationId, ctx.organizationId),
+        eq(schema.tabletDevices.createdBy, userId),
+        isNotNull(schema.tabletDevices.tokenHash),
+        isNull(schema.tabletDevices.revokedAt),
+      ),
+    )
+    .orderBy(asc(schema.tabletDevices.name));
+
+/** Appareils en service ajoutés par ce membre : ils s'arrêtent s'il perd son accès (audit 360° C07-026). */
+export async function devicesAddedBy(ctx: AccessContext, userId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "members.manage");
+  return (await pairedBy(ctx, userId, dbx)).map((d) => ({ name: d.name, mayKeep: stillManages(ctx, d) }));
+}
+
+/** Noms des appareils de ce membre qui ne s'ouvrent plus avec ses droits actuels. */
+export async function stoppedDevicesOf(
+  ctx: AccessContext,
+  membershipId: string,
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "members.manage");
+  if (!isUuid(membershipId)) return [];
+  const [m] = await dbx
+    .select({ userId: schema.memberships.userId })
+    .from(schema.memberships)
+    .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)));
+  if (!m) return [];
+  const { userId } = m;
+  const devices = await pairedBy(ctx, userId, dbx);
+  if (!devices.length) return [];
+  const creator = await loadAccessContext(userId, ctx.organizationId, dbx);
+  return devices.filter((d) => !stillManages(creator, d)).map((d) => d.name);
+}
+
+/**
+ * Reprend à son nom les appareils d'un membre qui part, pour qu'ils restent en service. Seulement ceux que l'appelant gère
+ * lui-même ; les autres s'arrêtent. À appeler dans la transaction qui retire le membre.
+ */
+export async function takeOverDevices(ctx: AccessContext, userId: string, tx: DB): Promise<string[]> {
+  const kept = (await pairedBy(ctx, userId, tx)).filter((d) => stillManages(ctx, d));
+  for (const d of kept) {
+    await tx.update(schema.tabletDevices).set({ createdBy: ctx.userId }).where(eq(schema.tabletDevices.id, d.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "tablet.take_over",
+      entityType: "tablet_device",
+      entityId: d.id,
+      before: { createdBy: userId },
+      after: { createdBy: ctx.userId, name: d.name },
+    });
+  }
+  return kept.map((d) => d.name);
+}
+
 /** Tablettes des établissements accessibles, pour les types que la personne gère. */
 export async function listTablets(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
   const modes = TABLET_MODES.filter((m) => hasPermission(ctx, TABLET_MANAGE_PERMISSION[m]));
@@ -266,6 +375,9 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
     .innerJoin(schema.users, eq(schema.users.id, schema.tabletDevices.createdBy))
     .where(and(eq(schema.tabletDevices.organizationId, ctx.organizationId), isNull(schema.tabletDevices.revokedAt)))
     .orderBy(asc(schema.establishments.name), asc(schema.tabletDevices.createdAt));
+  const creators = new Map<string, AccessContext | null>();
+  for (const id of new Set(rows.filter((r) => r.d.tokenHash).map((r) => r.d.createdBy)))
+    creators.set(id, await loadAccessContext(id, ctx.organizationId, dbx));
   return rows
     .filter(
       (r) =>
@@ -282,6 +394,8 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
       photoOnPunch: d.photoOnPunch,
       signatureOnPunch: d.signatureOnPunch,
       paired: !!d.tokenHash,
+      /** Appairée, mais la personne qui l'a ajoutée n'a plus ce droit : elle ne s'ouvre plus. */
+      stopped: !!d.tokenHash && !stillManages(creators.get(d.createdBy) ?? null, d),
       pairedAt: d.pairedAt,
       lastSeenAt: d.lastSeenAt,
       waitingCode: !d.tokenHash && !!d.pairingExpiresAt && d.pairingExpiresAt > now,
@@ -304,6 +418,32 @@ const MODE_APP_NAME: Record<TabletMode, string> = {
 export function pairingModeMismatch(codeMode: TabletMode): string {
   return `Ce code est pour un appareil ${codeMode === "achats" ? "Achats" : codeMode === "haccp" ? "HACCP" : "de pointage"} : ouvrez l'application ${MODE_APP_NAME[codeMode]} pour l'utiliser.`;
 }
+/**
+ * L'appareil relié s'ouvre ensuite sans mot de passe, même après un changement de mot de passe : la personne dont le compte a
+ * créé le code et les propriétaires l'apprennent (C13-078).
+ */
+async function noticePairedDevice(
+  tx: Parameters<typeof noticeOwners>[0],
+  d: typeof schema.tabletDevices.$inferSelect,
+): Promise<void> {
+  const mode = d.mode as TabletMode;
+  const [est] = await tx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, d.establishmentId));
+  await noticeOwners(
+    tx,
+    d.organizationId,
+    {
+      kind: "appareil_relie",
+      title: `Nouvel appareil relié : ${d.name}`,
+      body: `${TABLET_MODE_LABEL[mode]}${est ? `, ${est.name}` : ""}. Il s'ouvre sans mot de passe. Si personne chez vous ne l'a ajouté, retirez-le dans Tablettes et téléphones, puis changez votre mot de passe.`,
+      href: TABLET_DEVICES_PAGE[mode],
+    },
+    [d.createdBy],
+  );
+}
+
 export async function pairTablet(
   rawCode: string,
   now: Date = new Date(),
@@ -328,24 +468,29 @@ export async function pairTablet(
     if (other && other.mode !== expectedMode) throw new TabletError(pairingModeMismatch(other.mode as TabletMode));
   }
   const token = randomBytes(32).toString("base64url");
-  const [d] = await dbx
-    .update(schema.tabletDevices)
-    .set({ tokenHash: sha(token), pairedAt: now, lastSeenAt: now, pairingCodeHash: null, pairingExpiresAt: null })
-    .where(expectedMode ? and(valid, eq(schema.tabletDevices.mode, expectedMode)) : valid)
-    .returning();
+  const d = await dbx.transaction(async (tx) => {
+    const [d] = await tx
+      .update(schema.tabletDevices)
+      .set({ tokenHash: sha(token), pairedAt: now, lastSeenAt: now, pairingCodeHash: null, pairingExpiresAt: null })
+      .where(expectedMode ? and(valid, eq(schema.tabletDevices.mode, expectedMode)) : valid)
+      .returning();
+    if (!d) return null;
+    await writeAudit(tx, {
+      organizationId: d.organizationId,
+      userId: d.createdBy,
+      action: "tablet.paired",
+      entityType: "tablet_device",
+      entityId: d.id,
+    });
+    await noticePairedDevice(tx, d);
+    return d;
+  });
   if (!d) {
     await recordFailure(ip, "tablet_pair", dbx);
     throw new TabletError(
       "Code inconnu ou expiré : créez un nouveau code dans ALTAIR, Tablettes et téléphones du module.",
     );
   }
-  await writeAudit(dbx, {
-    organizationId: d.organizationId,
-    userId: d.createdBy,
-    action: "tablet.paired",
-    entityType: "tablet_device",
-    entityId: d.id,
-  });
   return { token, mode: d.mode as TabletMode, name: d.name };
 }
 
@@ -375,6 +520,8 @@ export async function loadTabletSession(
   operatorToken: string | null,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Faux pour une mise à jour automatique de l'écran : personne n'a touché la tablette, le prénom n'est pas prolongé. */
+  prolonger = true,
 ): Promise<TabletSession | null> {
   if (!token || token.length > 100) return null;
   const [row] = await dbx
@@ -387,12 +534,7 @@ export async function loadTabletSession(
   const d = row.d,
     mode = d.mode as TabletMode;
   const creator = await loadAccessContext(d.createdBy, d.organizationId, dbx);
-  if (
-    !creator ||
-    !hasPermission(creator, TABLET_MANAGE_PERMISSION[mode]) ||
-    (creator.establishmentIds !== null && !creator.establishmentIds.includes(d.establishmentId))
-  )
-    return null;
+  if (!stillManages(creator, d)) return null;
   if (!d.lastSeenAt || now.getTime() - d.lastSeenAt.getTime() > 5 * 60_000) {
     await dbx.update(schema.tabletDevices).set({ lastSeenAt: now }).where(eq(schema.tabletDevices.id, d.id));
   }
@@ -426,10 +568,10 @@ export async function loadTabletSession(
     d.operatorUntil &&
     d.operatorUntil > now
   ) {
-    const person = await haccpPersonUser(d, d.operatorEmployeeId, dbx);
+    const person = await haccpPersonUser(d, d.operatorEmployeeId, now, dbx);
     if (person) {
       let until = d.operatorUntil;
-      if (until.getTime() - now.getTime() < (HACCP_PERSON_MINUTES - 5) * 60_000) {
+      if (prolonger && until.getTime() - now.getTime() < (HACCP_PERSON_MINUTES - 5) * 60_000) {
         until = new Date(now.getTime() + HACCP_PERSON_MINUTES * 60_000);
         await dbx.update(schema.tabletDevices).set({ operatorUntil: until }).where(eq(schema.tabletDevices.id, d.id));
       }
@@ -486,32 +628,58 @@ export async function tabletServiceUser(deviceId: string, dbx: DB = defaultDb): 
 
 /** Durée pendant laquelle la personne choisie sur la tablette HACCP signe les relevés, prolongée à chaque page (A-08). */
 export const HACCP_PERSON_MINUTES = 30;
-const shortName = (first: string, last: string) => `${first.trim()} ${last.trim().charAt(0).toUpperCase()}.`.trim();
+
+const shiftDay = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/**
+ * Salarié de l'établissement, ou prêté par un autre restaurant de la société et au planning ici : il ne trouvait pas son
+ * prénom sur la tablette et ne pouvait rien enregistrer à son nom (C01-157).
+ */
+const worksHere = (establishmentId: string, from: string, to: string) =>
+  or(
+    eq(schema.employees.establishmentId, establishmentId),
+    sql`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.organization_id = "employees"."organization_id" AND s.establishment_id = ${establishmentId} AND s.date BETWEEN ${from}::date AND ${to}::date)`,
+  );
 
 /**
  * Compte technique « Prénom N. · Tablette HACCP <appareil> » (désactivé pour la connexion), un par salarié et par appareil :
- * les relevés gardent le nom de la personne et celui de la tablette. null si le salarié n'est plus dans l'établissement.
+ * les relevés gardent le nom de la personne et celui de la tablette. null si le salarié n'est plus dans l'établissement
+ * (`partis` : accepte aussi une personne sortie depuis moins de 72 h, durée au plus d'une saisie gardée sans réseau).
  */
 async function haccpPersonUser(
   d: { id: string; name: string; organizationId: string; establishmentId: string },
   employeeId: string,
+  now: Date,
   dbx: DB,
+  partis = false,
 ): Promise<{ userId: string; label: string; name: string } | null> {
-  const [e] = await dbx
-    .select({ first: schema.employees.firstName, last: schema.employees.lastName })
+  const today = serviceDay(now);
+  // La personne et ses homonymes éventuels (même prénom) : son nom est entier s'il faut la distinguer (C01-155).
+  const same = await dbx
+    .select({ id: schema.employees.id, first: schema.employees.firstName, last: schema.employees.lastName })
     .from(schema.employees)
     .where(
       and(
-        eq(schema.employees.id, employeeId),
+        sql`lower(trim(${schema.employees.firstName})) = (SELECT lower(trim(x.first_name)) FROM employees x WHERE x.id = ${employeeId})`,
         eq(schema.employees.organizationId, d.organizationId),
-        eq(schema.employees.establishmentId, d.establishmentId),
-        isNull(schema.employees.archivedAt),
+        // Prêt : une saisie sans réseau arrive jusqu'à trois jours après le service.
+        worksHere(d.establishmentId, shiftDay(today, -3), shiftDay(today, 1)),
+        // `partis` : cette personne-là seulement ; un ancien homonyme ne change pas le nom des autres.
+        partis
+          ? or(
+              isNull(schema.employees.archivedAt),
+              and(
+                eq(schema.employees.id, employeeId),
+                gte(schema.employees.archivedAt, new Date(now.getTime() - OFFLINE_MAX_HOURS_MANAGER * 3_600_000)),
+              ),
+            )
+          : isNull(schema.employees.archivedAt),
       ),
     );
-  if (!e) return null;
-  const name = shortName(e.first, e.last);
+  const name = personNames(same).get(employeeId);
+  if (!name) return null;
   const label = `${name} · ${TABLET_MODE_LABEL.haccp} ${d.name}`;
-  const email = `personne-${d.id}-${employeeId}@tablettes.altair.invalid`;
+  const email = tabletPersonEmail(d.id, employeeId);
   return withoutTenant(async () => {
     const [u] = await dbx
       .select({ id: schema.users.id, displayName: schema.users.displayName })
@@ -522,22 +690,24 @@ async function haccpPersonUser(
         await dbx.update(schema.users).set({ displayName: label }).where(eq(schema.users.id, u.id));
       return { userId: u.id, label, name };
     }
-    const created = await insertUser(dbx, {
-      email,
-      displayName: label,
-      disabled: true,
-      createdByOrganizationId: d.organizationId,
+    return await dbx.transaction(async (tx) => {
+      const created = await insertUser(tx, {
+        email,
+        displayName: label,
+        disabled: true,
+        createdByOrganizationId: d.organizationId,
+      });
+      await writeAudit(tx, {
+        organizationId: d.organizationId,
+        userId: null,
+        action: "tablet.person_user_create",
+        entityType: "tablet_device",
+        entityId: d.id,
+        after: { serviceUserId: created!.id, employeeId, displayName: label },
+        source: "systeme",
+      });
+      return { userId: created!.id, label, name };
     });
-    await writeAudit(dbx, {
-      organizationId: d.organizationId,
-      userId: null,
-      action: "tablet.person_user_create",
-      entityType: "tablet_device",
-      entityId: d.id,
-      after: { serviceUserId: created!.id, employeeId, displayName: label },
-      source: "systeme",
-    });
-    return { userId: created!.id, label, name };
   });
 }
 
@@ -551,12 +721,12 @@ export async function haccpPeople(t: TabletSession, today: string, dbx: DB = def
       .where(
         and(
           eq(schema.employees.organizationId, t.device.organizationId),
-          eq(schema.employees.establishmentId, t.device.establishmentId),
+          worksHere(t.device.establishmentId, today, today),
           isNull(schema.employees.archivedAt),
         ),
       )
-      .orderBy(asc(schema.employees.firstName))
-      .limit(60),
+      // Toute l'équipe : au-delà de 60 personnes, un prénom manquait et ne pouvait rien enregistrer (C01-154).
+      .orderBy(asc(schema.employees.firstName), asc(schema.employees.lastName)),
     dbx
       .select({ e: schema.shifts.employeeId })
       .from(schema.shifts)
@@ -568,9 +738,10 @@ export async function haccpPeople(t: TabletSession, today: string, dbx: DB = def
         ),
       ),
   ]);
-  const today_ = new Set(planned.map((p) => p.e));
+  const today_ = new Set(planned.map((p) => p.e)),
+    names = personNames(emps);
   return emps
-    .map((e) => ({ id: e.id, name: shortName(e.first, e.last), today: today_.has(e.id) }))
+    .map((e) => ({ id: e.id, name: names.get(e.id)!, today: today_.has(e.id) }))
     .sort((a, b) => Number(b.today) - Number(a.today));
 }
 
@@ -593,27 +764,51 @@ export async function chooseHaccpPerson(
     return null;
   }
   if (!isUuid(employeeId)) throw new TabletError("Salarié inconnu.");
-  const person = await haccpPersonUser(t.device, employeeId, dbx);
+  const person = await haccpPersonUser(t.device, employeeId, now, dbx);
   if (!person) throw new TabletError("Salarié inconnu dans cet établissement.");
   const token = randomBytes(24).toString("base64url");
-  await dbx
-    .update(schema.tabletDevices)
-    .set({
-      operatorEmployeeId: employeeId,
-      operatorTokenHash: sha(token),
-      operatorUntil: new Date(now.getTime() + HACCP_PERSON_MINUTES * 60_000),
-    })
-    .where(eq(schema.tabletDevices.id, t.device.id));
-  await writeAudit(dbx, {
-    organizationId: t.device.organizationId,
-    userId: person.userId,
-    action: "tablet.person_choose",
-    entityType: "tablet_device",
-    entityId: t.device.id,
-    after: { employeeId },
-    source: "tablette",
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.tabletDevices)
+      .set({
+        operatorEmployeeId: employeeId,
+        operatorTokenHash: sha(token),
+        operatorUntil: new Date(now.getTime() + HACCP_PERSON_MINUTES * 60_000),
+      })
+      .where(eq(schema.tabletDevices.id, t.device.id));
+    await writeAudit(tx, {
+      organizationId: t.device.organizationId,
+      userId: person.userId,
+      action: "tablet.person_choose",
+      entityType: "tablet_device",
+      entityId: t.device.id,
+      after: { employeeId },
+      source: "tablette",
+    });
   });
   return token;
+}
+
+/**
+ * Appli HACCP, tour 12 : une saisie faite sans réseau est signée par la personne choisie au moment de la saisie, pas par
+ * celle qui l'est au retour du réseau (ou par la tablette seule : le choix expire en 30 minutes). Partie depuis : elle signe
+ * encore ce qu'elle a fait (tour 28). Inconnue de l'établissement : l'appareil signe, la saisie n'est jamais perdue et ne
+ * porte pas le nom d'un collègue qui ne l'a pas faite (C01-156).
+ */
+export async function offlineSignerContext(
+  t: TabletSession | null | undefined,
+  current: AccessContext,
+  employeeId: unknown,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<AccessContext> {
+  // Saisie gardée avant que le prénom soit noté avec elle : on ne sait pas mieux que la session actuelle.
+  if (!t || t.device.mode !== "haccp" || employeeId === undefined) return current;
+  if (t.operator?.employeeId === employeeId) return current;
+  const connu = typeof employeeId === "string" && isUuid(employeeId);
+  const person = connu ? await haccpPersonUser(t.device, employeeId, now, dbx, true) : null;
+  const signer = person?.userId ?? (await tabletServiceUser(t.device.id, dbx));
+  return signer ? { ...current, userId: signer } : current;
 }
 
 /**
@@ -629,20 +824,28 @@ export async function unpairOwnDevice(
 ): Promise<{ mode: TabletMode } | null> {
   if (!token || token.length > 100) return null;
   return withoutTenant(async () => {
-    const [d] = await dbx
-      .update(schema.tabletDevices)
-      .set({ tokenHash: null, pairedAt: null, operatorEmployeeId: null, operatorTokenHash: null, operatorUntil: null })
-      .where(eq(schema.tabletDevices.tokenHash, sha(token)))
-      .returning();
-    if (!d) return null;
-    await writeAudit(dbx, {
-      organizationId: d.organizationId,
-      userId: d.serviceUserId ?? d.createdBy,
-      action: "tablet.unpaired_on_device",
-      entityType: "tablet_device",
-      entityId: d.id,
-      after: { name: d.name, at: now.toISOString() },
+    return await dbx.transaction(async (tx) => {
+      const [d] = await tx
+        .update(schema.tabletDevices)
+        .set({
+          tokenHash: null,
+          pairedAt: null,
+          operatorEmployeeId: null,
+          operatorTokenHash: null,
+          operatorUntil: null,
+        })
+        .where(eq(schema.tabletDevices.tokenHash, sha(token)))
+        .returning();
+      if (!d) return null;
+      await writeAudit(tx, {
+        organizationId: d.organizationId,
+        userId: d.serviceUserId ?? d.createdBy,
+        action: "tablet.unpaired_on_device",
+        entityType: "tablet_device",
+        entityId: d.id,
+        after: { name: d.name, at: now.toISOString() },
+      });
+      return { mode: d.mode as TabletMode };
     });
-    return { mode: d.mode as TabletMode };
   });
 }

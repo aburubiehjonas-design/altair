@@ -1,37 +1,52 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
-import { showToast } from "@/components/ui/toast";
-import { AuthNotice } from "@/app/inscription/shell";
+import { usePathname, useRouter } from "next/navigation";
+import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
+import { joindreToast, showToast } from "@/components/ui/toast";
+import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
+import { META_COMPTE } from "@/lib/web/meta-compte";
+import { ENVOI_COUPURE, ENVOI_MUET, MESSAGE_COUPURE, MESSAGE_MUET } from "@/lib/web/coupure-reseau";
 import {
-  CLE_SAISIE,
   DELAI_REFUS_MS,
+  DUREE_SAISIE_MS,
+  SAISIE_A_GARDER,
+  SAISIE_A_REMETTRE,
+  gardeSiCachee,
+  gardeSiQuittee,
   lireFormulaire,
-  lireSaisie,
+  pageDeRetour,
+  rechercheUtile,
+  remettreSaisie,
   remplir,
+  saisieEnAttente,
+  sansDatesDeLaVeille,
   trouverFormulaire,
   type Saisie,
 } from "@/lib/web/saisie-gardee";
 
-const lire = () => {
-  try {
-    return lireSaisie(sessionStorage.getItem(CLE_SAISIE), Date.now());
-  } catch {
-    return null; // stockage refusé par le navigateur
-  }
-};
-const oublier = () => {
-  try {
-    sessionStorage.removeItem(CLE_SAISIE);
-  } catch {
-    // stockage refusé par le navigateur
-  }
-};
+/** Listes « Restaurant » de l'en-tête et de la page. */
+const CHOIX_RESTAURANT = "[data-restaurant-switcher], [data-establishment-picker]";
 
 /** Garde la saisie quand l'envoi tombe sur une session expirée, et la remet après la reconnexion (voir `saisie-gardee.ts`). */
-export function KeepInput({ owner }: { owner: string }) {
+export function KeepInput({
+  owner,
+  prenom,
+  prenomRefuse = false,
+}: {
+  owner: string;
+  /** Tablette HACCP : prénom choisi, null quand l'écran demande « Qui êtes-vous ? ». Absent ailleurs. */
+  prenom?: string | null;
+  /** Le dernier envoi a été refusé parce que le prénom choisi avait expiré. */
+  prenomRefuse?: boolean;
+}) {
   const path = usePathname();
+  const router = useRouter();
   const dernier = useRef<Saisie | null>(null);
+  const envoye = useRef<HTMLFormElement | null>(null);
+  const touche = useRef<{ form: HTMLFormElement; path: string; at: number } | null>(null);
+  const enSuspens = useRef<Saisie | null>(null);
+  const quitte = useRef<HTMLFormElement | null>(null);
+  const [changements, setChangements] = useState(0);
 
   // Dernier envoi, en mémoire seulement : écrit dans l'onglet uniquement si la page suivante est la connexion.
   useEffect(() => {
@@ -41,13 +56,20 @@ export function KeepInput({ owner }: { owner: string }) {
       if (!(form instanceof HTMLFormElement)) return;
       const lu = lireFormulaire(form);
       if (!lu.champs.some((c) => c.value.trim()) || trouverFormulaire(lu, document) !== form) return;
-      dernier.current = { ...lu, path: location.pathname, owner, at: Date.now() };
+      dernier.current = {
+        ...lu,
+        path: location.pathname,
+        recherche: rechercheUtile(location.pathname, location.search),
+        owner,
+        at: Date.now(),
+      };
+      envoye.current = form;
     };
     const garder = () => {
       const s = dernier.current;
       // Seulement si la page suivante est la connexion ouverte pour revenir ici (jamais après un envoi réussi).
       const retour = location.pathname === "/login" ? new URLSearchParams(location.search).get("suite") : null;
-      if (!s || Date.now() - s.at > DELAI_REFUS_MS || retour?.split("?")[0] !== s.path) return;
+      if (!s || Date.now() - s.at > DELAI_REFUS_MS || pageDeRetour(retour) !== s.path) return;
       try {
         sessionStorage.setItem(CLE_SAISIE, JSON.stringify(s));
       } catch {
@@ -61,6 +83,135 @@ export function KeepInput({ owner }: { owner: string }) {
     };
   }, [owner]);
 
+  // Formulaire commencé, pas encore envoyé (appli HACCP, tours 12 et 13).
+  useEffect(() => {
+    const tape = (e: Event) => {
+      const form = (e.target as HTMLInputElement | null)?.form;
+      // Autre restaurant choisi en pleine rédaction : le texte attend le retour, toujours lié au premier.
+      if (form?.matches(CHOIX_RESTAURANT) && gardeSiQuittee(location.pathname)) {
+        if (!touche.current) return;
+        garder();
+        quitte.current = touche.current.form;
+        touche.current = null;
+        setChangements((n) => n + 1);
+        return;
+      }
+      // Une recherche n'est pas une saisie.
+      if (!form || form.getAttribute("method")?.toLowerCase() === "get" || form.closest("[role=search]")) return;
+      touche.current = { form, path: location.pathname, at: Date.now() };
+    };
+    const envoi = (e: Event) => {
+      if (e.target === touche.current?.form) touche.current = null;
+    };
+    // La page se recharge (nouvelle version, jour changé, écran tiré vers le bas) : la saisie va dans l'onglet et en revient.
+    const garder = () => {
+      const c = touche.current;
+      // Un formulaire qui a son propre brouillon se remet seul.
+      if (!c?.form.isConnected || c.path !== location.pathname || c.form.matches("[data-brouillon]")) return;
+      const lu = lireFormulaire(c.form);
+      if (!lu.champs.some((x) => x.value.trim())) return;
+      try {
+        sessionStorage.setItem(
+          CLE_SAISIE,
+          JSON.stringify({ ...lu, path: c.path, owner, at: Date.now(), tapeLe: c.at } satisfies Saisie),
+        );
+      } catch {
+        // stockage plein ou refusé : comme avant, la saisie est perdue
+      }
+    };
+    // Téléphone qui ferme la page pendant une photo ou un appel : aucun autre signal que « page cachée ».
+    let cachee = false;
+    const visibilite = () => {
+      if (document.visibilityState === "hidden") {
+        cachee = !!touche.current && gardeSiCachee(location.pathname);
+        if (cachee) garder();
+      } else if (cachee) {
+        cachee = false;
+        oublierSaisie();
+      }
+    };
+    document.addEventListener("input", tape, true);
+    document.addEventListener("submit", envoi, true);
+    document.addEventListener("visibilitychange", visibilite);
+    window.addEventListener(SAISIE_A_GARDER, garder);
+    return () => {
+      document.removeEventListener("input", tape, true);
+      document.removeEventListener("submit", envoi, true);
+      document.removeEventListener("visibilitychange", visibilite);
+      window.removeEventListener(SAISIE_A_GARDER, garder);
+    };
+  }, [owner]);
+
+  // Texte commencé (légende, réponse, actualité), puis un autre onglet touché : il attend le retour sur la page.
+  useEffect(
+    () => () => {
+      const c = touche.current;
+      if (!c || c.path !== path || location.pathname === path || !gardeSiQuittee(path)) return;
+      touche.current = null;
+      if (c.form.matches("[data-brouillon]")) return;
+      const lu = lireFormulaire(c.form); // sorti de l'écran, il garde ce qui était tapé
+      if (!lu.champs.some((x) => x.value.trim())) return;
+      try {
+        sessionStorage.setItem(
+          CLE_SAISIE,
+          JSON.stringify({ ...lu, path, owner, at: Date.now(), tapeLe: c.at } satisfies Saisie),
+        );
+      } catch {
+        // stockage plein ou refusé : comme avant, la saisie est perdue
+      }
+    },
+    [path, owner],
+  );
+
+  useEffect(() => {
+    if (prenom === undefined) return;
+    const commence = touche.current;
+    if (prenomRefuse && dernier.current && Date.now() - dernier.current.at < DELAI_REFUS_MS) {
+      enSuspens.current = dernier.current;
+    } else if (commence && !commence.form.isConnected) {
+      // Le formulaire a quitté l'écran, ses champs gardent ce qui était tapé.
+      const lu = lireFormulaire(commence.form);
+      if (lu.champs.some((c) => c.value.trim()))
+        enSuspens.current = { ...lu, path: commence.path, owner, at: Date.now() };
+      touche.current = null;
+    }
+    const s = enSuspens.current;
+    if (!prenom || !s) return;
+    if (s.path !== path || Date.now() - s.at > DUREE_SAISIE_MS) {
+      enSuspens.current = null;
+      return;
+    }
+    let t: ReturnType<typeof setTimeout>;
+    const essayer = (reste: number) => {
+      const form = trouverFormulaire(s, document);
+      if (!form) {
+        if (reste) t = setTimeout(() => essayer(reste - 1), 100);
+        return;
+      }
+      enSuspens.current = null;
+      for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+      remettreSaisie(form, s);
+      // Écran resté en place derrière « Qui êtes-vous ? » : ses photos y sont encore (C01-093).
+      const fichier =
+        form !== envoye.current && form.querySelector('input[type="file"]')
+          ? " Un fichier joint est à choisir de nouveau."
+          : "";
+      showToast(`Votre saisie est revenue. Vérifiez-la, puis enregistrez.${fichier}`);
+    };
+    t = setTimeout(() => essayer(20), 50);
+    return () => clearTimeout(t);
+  }, [prenom, prenomRefuse, path, owner]);
+
+  // Formulaire remis à zéro après un enregistrement : les listes et cases suivies par React gardent le choix affiché.
+  useEffect(() => {
+    const remis = (e: Event) => {
+      const form = e.target;
+      if (form instanceof HTMLFormElement) queueMicrotask(() => remettreChoixSuivis(form.elements));
+    };
+    document.addEventListener("reset", remis, true);
+    return () => document.removeEventListener("reset", remis, true);
+  }, []);
+
   // Envoi réussi qui ouvre une autre page du logiciel : plus rien à garder.
   useEffect(
     () => () => {
@@ -69,20 +220,108 @@ export function KeepInput({ owner }: { owner: string }) {
     [path],
   );
 
+  // Envoi coupé par le réseau : la page est réaffichée vide par React, la saisie y revient (jamais renvoyée toute seule).
   useEffect(() => {
-    const s = lire();
+    let t: ReturnType<typeof setTimeout>;
+    let finAttente = () => {};
+    let arreter = () => {};
+    const remettre = (e: Event) => {
+      const s = dernier.current;
+      if (!s || s.path !== location.pathname) return;
+      const detail: unknown = (e as CustomEvent).detail;
+      // Erreur du serveur : seulement l'envoi qui vient d'échouer, jamais une saisie enregistrée plus tôt sur cette page.
+      const panne = typeof detail === "object" && detail ? (detail as { depuis: number }).depuis : null;
+      if (panne !== null && panne - s.at > DELAI_REFUS_MS) return;
+      e.preventDefault();
+      if (detail === "discret") {
+        // Le formulaire est encore là et affiche son message. Seulement si React le vide, et aussitôt : une correction
+        // tapée juste après le message n'est jamais remplacée par l'ancienne saisie.
+        // Envoi refusé, formulaire toujours rempli : de nouveau une saisie en cours.
+        if (envoye.current) touche.current = { form: envoye.current, path: s.path, at: s.at };
+        const form = envoye.current; // son bouton dit encore « Envoi… » : impossible à reconnaître par son texte
+        finAttente();
+        const vide = (r: Event) => {
+          if (r.target !== form) return;
+          finAttente();
+          queueMicrotask(() => form && remplir(form, s.champs));
+        };
+        const limite = setTimeout(() => finAttente(), 3000);
+        finAttente = () => {
+          clearTimeout(limite);
+          document.removeEventListener("reset", vide, true);
+          finAttente = () => {};
+        };
+        document.addEventListener("reset", vide, true);
+        return;
+      }
+      const essayer = (reste: number) => {
+        const form = trouverFormulaire(s, document);
+        if (!form && reste) {
+          t = setTimeout(() => essayer(reste - 1), 100);
+          return;
+        }
+        if (form) {
+          for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+          arreter = remettreSaisie(form, s);
+        }
+        const fichier = form?.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
+        if (panne !== null) {
+          // L'erreur a pu survenir juste après l'enregistrement : à vérifier avant de renvoyer.
+          if (form)
+            showToast(
+              `Votre saisie est revenue. Vérifiez qu'elle n'est pas déjà enregistrée, puis enregistrez.${fichier}`,
+            );
+          return;
+        }
+        showToast(
+          form
+            ? (detail === "muet" ? MESSAGE_MUET : MESSAGE_COUPURE) + fichier
+            : detail === "muet"
+              ? ENVOI_MUET
+              : ENVOI_COUPURE,
+          "erreur",
+        );
+      };
+      t = setTimeout(() => essayer(15), 50);
+    };
+    // Corrigé et renvoyé aussitôt : c'est l'envoi réussi qui vide le formulaire, l'ancienne saisie refusée ne revient pas
+    // (repas du personnel : « -1 » portion et le salarié déjà enregistré réapparaissaient).
+    const renvoi = () => finAttente();
+    document.addEventListener("submit", renvoi, true);
+    window.addEventListener(SAISIE_A_REMETTRE, remettre);
+    return () => {
+      document.removeEventListener("submit", renvoi, true);
+      clearTimeout(t);
+      finAttente();
+      arreter();
+      window.removeEventListener(SAISIE_A_REMETTRE, remettre);
+    };
+  }, []);
+
+  useEffect(() => {
+    const s = saisieEnAttente();
     if (!s) return;
-    if (s.owner !== owner) return oublier();
+    if (s.owner !== owner) return oublierSaisie();
     if (s.path !== path) return;
+    // Revenu de la connexion sur la page nue : d'abord le bon format (carrousel, vidéo), puis la saisie.
+    const voulue = s.recherche && !location.search ? s.recherche : null;
+    if (voulue) router.replace(`${path}${voulue}`, { scroll: false });
     // Le formulaire peut arriver après la page, ou s'ouvrir dans une fenêtre.
     const essayer = () => {
+      if (voulue && location.search !== voulue) return false;
       const form = trouverFormulaire(s, document);
-      if (!form) return false;
-      oublier();
-      remplir(form, s.champs);
-      // Second passage : les champs apparus après un choix du premier.
-      setTimeout(() => form.isConnected && remplir(form, s.champs), 300);
-      showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
+      // Le changement de restaurant n'est pas encore affiché : ce formulaire est celui que l'on quitte.
+      if (!form || form === quitte.current) return false;
+      quitte.current = null;
+      oublierSaisie();
+      // Téléphone lent : la personne écrit déjà dans le formulaire, son nouveau texte passe avant l'ancien.
+      if (touche.current?.form === form) return true;
+      // Formulaire dans une fenêtre fermée par le rechargement : elle se rouvre, sinon personne ne voit la saisie revenue.
+      const fenetre = form.closest("dialog");
+      if (fenetre && !fenetre.open) fenetre.showModal();
+      for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+      remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
+      joindreToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;
     };
     let obs: MutationObserver | null = null;
@@ -97,21 +336,7 @@ export function KeepInput({ owner }: { owner: string }) {
       clearTimeout(t);
       obs?.disconnect();
     };
-  }, [owner, path]);
-  return null;
-}
-
-/** Page de connexion : dit pourquoi on y est et que la saisie n'est pas perdue. */
-export function KeptInputNotice() {
-  const [garde, setGarde] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setGarde(!!lire()), 50);
-    return () => clearTimeout(t);
-  }, []);
-  if (!garde) return null;
-  return (
-    <AuthNotice tone="warning">
-      Votre session a expiré. Reconnectez-vous : votre saisie est gardée et sera remise dans le formulaire.
-    </AuthNotice>
-  );
+  }, [owner, path, router, changements]);
+  // Lu par les saisies gardées sans réseau : chacune part au nom de la personne qui l'a faite.
+  return <meta name={META_COMPTE} content={owner} />;
 }

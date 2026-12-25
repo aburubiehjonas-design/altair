@@ -1,6 +1,9 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import { hasPermission } from "@/lib/auth/permissions";
 import { doubleCountFlags, listExpenses } from "@/lib/services/finance/expenses";
 import { payrollOverlapFlags } from "@/lib/services/team/payroll-cost";
@@ -27,6 +30,8 @@ import { StatusBadge } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { ExpenseForm } from "./expense-form";
+import { StopExpense } from "./stop-form";
+import { todayParis } from "@/lib/web/scope";
 import { deleteExpenseAction, doubleCountDecisionAction } from "./actions";
 
 export const metadata: Metadata = { title: "Charges" };
@@ -53,7 +58,7 @@ export default async function ChargesPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Charges d'exploitation"
-        description="Saisie de gestion en attendant la synchronisation Pennylane. Ces charges alimentent le résultat opérationnel estimé ; elles ne constituent pas une écriture comptable."
+        description="Notez ici vos charges en attendant de relier Pennylane. Elles comptent dans le résultat estimé, mais ce n'est pas de la comptabilité."
         actions={
           <ScopeFilter
             action="/finance/charges"
@@ -82,14 +87,16 @@ export default async function ChargesPage({
           {!scope.establishments.length ? (
             <EmptyState title="Aucun établissement accessible" />
           ) : canCreate ? (
-            <ExpenseForm
-              establishments={scope.establishments}
-              defaults={{
-                establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
-                periodStart: scope.period.from,
-                periodEnd: scope.period.to,
-              }}
-            />
+            <PhoneFold label="Saisir une charge">
+              <ExpenseForm
+                establishments={scope.establishments}
+                defaults={{
+                  establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
+                  periodStart: scope.period.from,
+                  periodEnd: scope.period.to,
+                }}
+              />
+            </PhoneFold>
           ) : (
             <Alert tone="info" title="Votre rôle ne permet pas de saisir des charges." />
           )}
@@ -100,17 +107,23 @@ export default async function ChargesPage({
           >
             Charges enregistrées
           </CardTitle>
+          {!seesLaborCost(s.ctx) && (
+            <p className="mb-3 text-sm text-muted">
+              Les salaires et cotisations notés par quelqu&apos;un d&apos;autre ne sont montrés qu&apos;à la direction,
+              à la paie et à la finance.
+            </p>
+          )}
           {rows.length === 0 ? (
             <EmptyState title="Aucune charge sur cette période">
               Les catégories sans charge sont signalées comme manquantes dans le résultat estimé.
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <PhoneTable className={tableClass} roomy>
                 <thead>
                   <tr>
-                    <th>Période</th>
                     <th>Catégorie / libellé</th>
+                    <th>Période</th>
                     <th className="text-right">HT</th>
                     <th className="text-right">TTC</th>
                     <th>Statut</th>
@@ -124,24 +137,7 @@ export default async function ChargesPage({
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id}>
-                      <td className="num whitespace-nowrap text-xs" data-recurrence={r.recurrence}>
-                        {r.recurrence === "none" ? (
-                          <>
-                            {day(r.periodStart)}
-                            <br />
-                            {day(r.periodEnd)}
-                          </>
-                        ) : (
-                          <>
-                            {recurrenceLabel(r.recurrence)}
-                            <br />
-                            dès le {day(r.periodStart)}
-                            <br />
-                            {r.recurrenceUntil ? `jusqu'au ${day(r.recurrenceUntil)}` : "sans fin"}
-                          </>
-                        )}
-                      </td>
-                      <td className="w-full min-w-56">
+                      <td className="w-full min-w-56 [grid-column:1/-1]">
                         <p className="font-medium">{r.label}</p>
                         {(() => {
                           const po = payrollFlags.get(r.id);
@@ -199,7 +195,7 @@ export default async function ChargesPage({
                               )}
                               <p className="mt-1 text-muted">{f.reason}</p>
                               {canCreate && (
-                                <form action={doubleCountDecisionAction} className="mt-1 flex gap-1">
+                                <form action={doubleCountDecisionAction} className="mt-1 flex flex-wrap gap-1">
                                   <FormPending />
                                   <input type="hidden" name="id" value={r.id} />
                                   {f.excluded && (
@@ -223,18 +219,43 @@ export default async function ChargesPage({
                           {scope.selection === "all" ? ` · ${estName.get(r.establishmentId)}` : ""}
                         </p>
                       </td>
+                      <td className="num whitespace-nowrap text-xs" data-recurrence={r.recurrence}>
+                        {r.recurrence === "none" ? (
+                          <>
+                            {day(r.periodStart)}
+                            <br />
+                            {day(r.periodEnd)}
+                          </>
+                        ) : (
+                          <>
+                            {recurrenceLabel(r.recurrence)}
+                            <br />
+                            dès le {day(r.periodStart)}
+                            <br />
+                            {r.recurrenceUntil ? `jusqu'au ${day(r.recurrenceUntil)}` : "sans fin"}
+                          </>
+                        )}
+                      </td>
                       <td className="num text-right">{formatEUR(Money.of(r.amountHt))}</td>
                       <td className="num text-right text-muted">{formatEUR(Money.of(r.amountTtc))}</td>
                       <td>
                         <StatusBadge status={r.dataStatus as DataStatus} />
                       </td>
                       {canDelete && (
-                        <td>
-                          <details className="relative">
+                        <td className="[grid-column:1/-1]">
+                          {r.recurrence !== "none" && (
+                            <StopExpense
+                              id={r.id}
+                              start={r.periodStart}
+                              until={r.recurrenceUntil}
+                              today={todayParis()}
+                            />
+                          )}
+                          <details>
                             <summary className={buttonClass("ghost", "sm")}>Supprimer</summary>
                             <form
                               action={deleteExpenseAction}
-                              className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-2xl border border-border bg-surface p-4 shadow-pop"
+                              className="mt-1 w-64 max-w-full space-y-2 rounded-2xl border border-border bg-surface p-4"
                             >
                               <FormPending />
                               <input type="hidden" name="id" value={r.id} />
@@ -258,7 +279,7 @@ export default async function ChargesPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           )}
         </Card>

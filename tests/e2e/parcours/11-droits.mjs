@@ -65,6 +65,31 @@ export default async function parcours({ browser, step, loginAs }) {
     await box.locator('[data-quick-row="recent"]').filter({ hasText: "Équipe" }).first().waitFor();
     await box.getByRole("combobox").fill("camille");
     await box.locator('[data-quick-row="result"]').filter({ hasText: "Camille" }).first().waitFor();
+    // Audit 360° (chantier 08, tour 4) : une recherche sans résultat le dit ; la ligne choisie aux flèches reste visible.
+    await box.getByRole("combobox").fill("zzqx");
+    await box.locator("[data-quick-notice]").filter({ hasText: "Aucun résultat" }).waitFor();
+    // Tour 8 : une faute de frappe propose le mot connu le plus proche.
+    await box.getByRole("combobox").fill("buerre");
+    await box.locator('[data-quick-row="all"]').filter({ hasText: "Vouliez-vous dire « beurre »" }).waitFor();
+    // Tour 32 : réseau coupé, la fenêtre le dit et « Réessayer » relance la même recherche.
+    await d.ctx.setOffline(true);
+    await box.getByRole("combobox").fill("camille");
+    await box.locator("[data-quick-retry]").waitFor();
+    await d.ctx.setOffline(false);
+    await box.locator("[data-quick-retry]").click();
+    await box.locator('[data-quick-row="result"]').first().waitFor();
+    assert.equal(await box.locator("[data-quick-retry]").count(), 0, "« Réessayer » disparaît après une réponse");
+    await box.getByRole("combobox").fill("de");
+    await box.locator('[data-quick-row="result"]').first().waitFor();
+    for (let i = 0; i < 14; i++) await d.page.keyboard.press("ArrowDown");
+    assert.ok(
+      await box.locator('[role="option"][aria-selected="true"]').evaluate((o) => {
+        const row = o.getBoundingClientRect();
+        const list = o.closest("ul").getBoundingClientRect();
+        return row.top >= list.top - 1 && row.bottom <= list.bottom + 1;
+      }),
+      "ligne choisie au clavier visible",
+    );
     await box.getByRole("combobox").fill("planning");
     await box.locator('[data-quick-row="page"]').first().waitFor();
     await d.page.keyboard.press("Enter");
@@ -91,6 +116,35 @@ export default async function parcours({ browser, step, loginAs }) {
       "hors de son établissement",
     );
     await g.ctx.close();
+  });
+
+  await step("accueil au clavier : le curseur suit les liens, l'enregistrement et le choix du restaurant", async () => {
+    const d = await loginAs("demo.direction@altair.local");
+    await d.page.waitForURL(BASE + "/");
+    const cursorOn = (selector) =>
+      d.page.waitForFunction((s) => document.activeElement?.matches(s), selector, { timeout: 15_000 });
+    // « Personnaliser » : le curseur entre dans le bloc ouvert, puis revient sur « Enregistrer » après l'envoi.
+    await d.page.locator("[data-home-display]").press("Enter");
+    await cursorOn("#affichage");
+    await d.page.locator('#affichage button[type="submit"]').press("Enter");
+    await d.page.locator("#affichage").getByText("Affichage enregistré.").waitFor();
+    await cursorOn('#affichage button[type="submit"]');
+    // Restaurant : une flèche ouvre la liste sans rien changer, Entrée choisit, et le curseur reste sur la liste.
+    await d.page.goto(BASE + "/");
+    const place = '[data-restaurant-switcher] select[name="restaurant"]';
+    const list = d.page.locator(place).filter({ visible: true });
+    const before = await list.inputValue();
+    await list.press("ArrowDown");
+    await d.page.waitForTimeout(800);
+    assert.equal(await list.inputValue(), before, "la première flèche ne change pas de restaurant");
+    await d.page.keyboard.press("ArrowDown");
+    await d.page.keyboard.press("Enter");
+    await d.page.waitForFunction(
+      ([s, v]) => document.activeElement?.matches(s) && document.activeElement.value !== v,
+      [place, before],
+      { timeout: 15_000 },
+    );
+    await d.ctx.close();
   });
 
   await step(

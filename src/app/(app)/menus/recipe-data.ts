@@ -13,10 +13,23 @@ import type { RecipeInitial } from "./recipe-form";
 export const frDecimal = (v: string) =>
   (v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v).replace(".", ",");
 
-export async function recipeFormOptions(ctx: AccessContext) {
+/** `lines` : lignes de la fiche modifiée, pour garder ses ingrédients archivés dans la liste. */
+export async function recipeFormOptions(
+  ctx: AccessContext,
+  lines: readonly { archived: boolean; line: { itemId: string | null; subRecipeId: string | null } }[] = [],
+) {
+  const old = lines.filter((l) => l.archived);
   const [items, subs, cats] = await Promise.all([
-    recipeItemOptions(ctx),
-    subRecipeOptions(ctx),
+    recipeItemOptions(
+      ctx,
+      undefined,
+      old.flatMap((l) => l.line.itemId ?? []),
+    ),
+    subRecipeOptions(
+      ctx,
+      undefined,
+      old.flatMap((l) => l.line.subRecipeId ?? []),
+    ),
     listRecipeCategories(ctx),
   ]);
   return {

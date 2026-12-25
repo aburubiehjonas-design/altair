@@ -4,16 +4,19 @@ import { Img } from "@/components/ui/img";
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FormState } from "@/components/ui/action-form";
-import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { preparerPhotos } from "@/lib/web/shrink-photo";
+import { pluriel } from "@/lib/format/pluriel";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 type Doc = { id: string; mime: string; name: string | null };
 const idle: FormState = { status: "idle", message: null };
 
-/** Fichiers prêts à l'envoi : photos réduites dans le navigateur, PDF tels quels. */
-async function prepare(f: File): Promise<{ blob: Blob; name: string }> {
+/** Fichier prêt à l'envoi : photo réduite dans le navigateur, PDF tel quel ; un message si la photo est illisible. */
+async function prepare(f: File): Promise<{ blob: Blob; name: string } | string> {
   if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) return { blob: f, name: f.name };
-  return { blob: await shrinkPhoto(f), name: f.name.replace(/\.\w+$/, "") + ".jpg" };
+  let pret: Blob | null = null;
+  const probleme = await preparerPhotos([f], { prete: (blob) => void (pret = blob) });
+  return pret ? { blob: pret, name: f.name.replace(/\.\w+$/, "") + ".jpg" } : (probleme ?? "Photo illisible.");
 }
 
 /**
@@ -45,7 +48,7 @@ export function DocStrip({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [r, remove, removing] = useActionState(removeAction, idle);
+  const [r, remove, removing] = useActionState(sansCoupure(removeAction), idle);
   const input = useRef<HTMLInputElement>(null);
   const send = async (files: FileList | null) => {
     const list = Array.from(files ?? []);
@@ -53,15 +56,32 @@ export function DocStrip({
     setBusy(true);
     setError(null);
     const envoyer = sansCoupure(addAction);
-    for (const f of list) {
-      const { blob, name } = await prepare(f);
+    const illisibles: string[] = [];
+    for (const [i, f] of list.entries()) {
+      const pret = await prepare(f);
+      // Une photo illisible n'empêche plus l'envoi des autres fichiers.
+      if (typeof pret === "string") {
+        illisibles.push(pret);
+        setError(illisibles.join(" "));
+        continue;
+      }
+      const { blob, name } = pret;
       const fd = new FormData();
       fd.set("kind", kind);
       fd.set("targetId", targetId);
       fd.append("doc", blob, name);
       const res = await envoyer(idle, fd);
       if (res.status === "error") {
-        setError(res.message?.startsWith(`« ${name} »`) ? res.message : `${f.name} : ${res.message}`);
+        const reste = list.length - i - 1;
+        setError(
+          [
+            ...illisibles,
+            res.message?.startsWith(`« ${name} »`) ? res.message : `${f.name} : ${res.message}`,
+            reste ? `${pluriel(reste, "autre fichier")} pas encore envoyé${reste > 1 ? "s" : ""}.` : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
         break;
       }
     }
@@ -72,19 +92,20 @@ export function DocStrip({
   return (
     <div className="mt-2" data-docs={kind}>
       <ul className="flex flex-wrap items-center gap-2">
+        {/* C01-054 : la croix est à côté du document ; posée dessus, elle le recouvrait au doigt. */}
         {docs.map((d, i) => (
-          <li key={d.id} className="relative">
+          <li key={d.id} className="flex items-center rounded-btn border border-border bg-surface">
             <a href={`${hrefBase}/${d.id}`} target="_blank" rel="noopener noreferrer" title={d.name ?? undefined}>
               {d.mime === "application/pdf" ? (
-                <span className="grid h-16 w-16 place-items-center rounded-btn border border-border bg-surface-2 text-xs font-semibold text-danger">
+                <span className="grid h-14 w-14 place-items-center rounded-btn bg-surface-2 text-xs font-semibold text-danger">
                   PDF
                 </span>
               ) : (
                 <Img
-                  src={`${hrefBase}/${d.id}`}
+                  src={`${hrefBase}/${d.id}?taille=miniature`}
                   alt={`${label} ${i + 1}`}
                   loading="lazy"
-                  className="h-16 w-16 rounded-btn border border-border object-cover"
+                  className="h-14 w-14 rounded-btn object-cover"
                 />
               )}
             </a>
@@ -100,7 +121,7 @@ export function DocStrip({
                   type="submit"
                   disabled={removing}
                   aria-label={`Retirer ${label.toLowerCase()} ${i + 1}`}
-                  className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs disabled:opacity-50"
+                  className="grid h-11 w-11 place-items-center rounded-btn text-lg leading-none text-muted hover:text-danger disabled:opacity-50"
                 >
                   ×
                 </button>
@@ -121,7 +142,7 @@ export function DocStrip({
             />
             <label
               htmlFor={`doc-${kind}-${targetId}`}
-              className="inline-flex h-16 cursor-pointer items-center gap-2 rounded-btn border-2 border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation"
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-btn border border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation"
             >
               <span className="text-xl leading-none" aria-hidden>
                 ＋

@@ -1,3 +1,5 @@
+import { PhoneTable } from "@/components/ui/phone-table";
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -82,7 +84,7 @@ export default async function RhControlePage({
     .sort((a, b) => (a.worst === b.worst ? 0 : a.worst === "manquant" ? -1 : 1));
   const fix = (code: string, id: string) =>
     code === "planning"
-      ? `/planning/signatures?e=${est.id}`
+      ? (lienOuvrable(s.ctx, `/planning/signatures?e=${est.id}`) ?? `/planning?e=${est.id}`)
       : code === "presence"
         ? `/rh/presence?e=${est.id}`
         : `/equipe/${id}${code === "dpae" || code === "contrat" ? "?onglet=contrats" : ""}`;
@@ -137,11 +139,17 @@ export default async function RhControlePage({
               <div
                 className={cn(
                   "grid h-20 w-20 shrink-0 place-items-center rounded-full text-2xl font-bold text-white",
-                  c.summary.missing ? "bg-ko-bright" : c.summary.toCheck ? "bg-wait-3" : "bg-ok",
+                  c.summary.missing
+                    ? "bg-ko-bright"
+                    : c.summary.toCheck
+                      ? "bg-wait-3"
+                      : c.summary.employees
+                        ? "bg-ok"
+                        : "bg-stone",
                 )}
                 data-pct
               >
-                {c.summary.pct}%
+                {c.summary.employees ? `${c.summary.pct}%` : "—"}
               </div>
               <div className="min-w-0 flex-1 text-sm">
                 <p className="text-base font-semibold">
@@ -149,7 +157,9 @@ export default async function RhControlePage({
                     ? `${c.summary.missing} pièce${c.summary.missing > 1 ? "s" : ""} manquante${c.summary.missing > 1 ? "s" : ""}`
                     : c.summary.toCheck
                       ? "Presque prêt"
-                      : "Dossier prêt"}
+                      : c.summary.employees
+                        ? "Dossier prêt"
+                        : "Aucun salarié sur la période"}
                 </p>
                 <p className="text-muted">
                   {c.summary.employees} salarié{c.summary.employees > 1 ? "s" : ""} · {c.summary.ready}/
@@ -180,7 +190,7 @@ export default async function RhControlePage({
                     <p className="flex items-center gap-2 font-semibold">
                       <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[g.worst])} />
                       {g.piece.label}
-                      <span className="font-normal text-muted">· {g.list.length}</span>
+                      <span className="whitespace-nowrap font-normal text-muted">· {g.list.length}</span>
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {g.list.map((x) => (
@@ -210,7 +220,7 @@ export default async function RhControlePage({
               <p className="text-sm text-muted">Aucun salarié sur la période.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <PhoneTable compact className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-muted">
                       <th className="py-2 pr-3 font-medium">Salarié</th>
@@ -244,7 +254,7 @@ export default async function RhControlePage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             )}
           </Card>

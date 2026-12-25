@@ -6,12 +6,14 @@ import { createSupplierAction, updateSupplierAction, type ActionState } from "..
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { ChampsLus } from "@/components/ui/champs-lus";
 import { SiretLookup, SupplierLookup } from "./supplier-lookup";
 import { AddressField } from "../equipe/address-field";
 import { lookupSupplierAddressAction } from "./actions";
 import { FamilyPicker } from "./family-picker";
 import { FRANCO_UNITS, FRANCO_UNIT_LABELS } from "@/lib/purchasing/franco";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { frNum, frPct } from "@/lib/ui/quantity-input";
 
 type Values = Partial<
   Record<
@@ -46,8 +48,8 @@ type Values = Partial<
   deliveryDays?: number[] | null;
 };
 
-const money = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
-const pct = (v: string | null | undefined) => (v ? String(Number(v) * 100).replace(".", ",") : "");
+const money = (v: string | null | undefined) => (v ? frNum(v) : "");
+const pct = (v: string | null | undefined) => (v ? frPct(v) : "");
 
 function OrderConditions({ supplier }: { supplier?: Values }) {
   const [mode, setMode] = useState(supplier?.deliveryFeeMode ?? "none");
@@ -73,12 +75,17 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
       : [{ from: "0", fee: "" }],
   );
   return (
-    <fieldset className="space-y-3 rounded-lg border border-border p-4 sm:col-span-2">
+    <fieldset className="space-y-3 rounded-lg border border-border p-4 col-span-2">
       <legend className="px-1 text-sm font-semibold">Conditions de commande</legend>
-      <div className="grid items-end gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 items-end gap-4">
         {/* Franco en euros HT, en bouteilles ou en litres (v0.429) : vérifié au panier dans cette unité. */}
-        <div>
-          <Label htmlFor="s-min">Franco (minimum de commande)</Label>
+        <div className="col-span-2 sm:col-span-1">
+          <Label
+            htmlFor="s-min"
+            aide="Le montant ou la quantité à atteindre pour être livré, ou livré sans frais. Le panier vous dit ce qu'il manque."
+          >
+            Franco (minimum de commande)
+          </Label>
           <div className="flex gap-2">
             <Input
               id="s-min"
@@ -103,11 +110,21 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
           </div>
         </div>
         <div>
-          <Label htmlFor="s-cutoff">Heure limite de commande</Label>
+          <Label
+            htmlFor="s-cutoff"
+            aide="L'heure avant laquelle il faut commander pour être livré au prochain passage."
+          >
+            Heure limite
+          </Label>
           <Input id="s-cutoff" name="orderCutoff" type="time" defaultValue={supplier?.orderCutoff ?? ""} />
         </div>
         <div>
-          <Label htmlFor="s-lead">Délai de livraison (jours)</Label>
+          <Label
+            htmlFor="s-lead"
+            aide="Le nombre de jours entre votre commande et la livraison. 1 : livré le lendemain."
+          >
+            Livraison sous (jours)
+          </Label>
           <Input
             id="s-lead"
             name="leadTimeDays"
@@ -116,8 +133,13 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
             placeholder="Ex. 1"
           />
         </div>
-        <div>
-          <Label htmlFor="s-ordernote">Cas particulier</Label>
+        <div className="col-span-2 sm:col-span-1">
+          <Label
+            htmlFor="s-ordernote"
+            aide="Une consigne que vous voulez revoir au moment de commander chez ce fournisseur."
+          >
+            Cas particulier
+          </Label>
           <Input
             id="s-ordernote"
             name="orderNote"
@@ -236,9 +258,35 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
   );
 }
 
+/** Cases difficiles : où trouver l'information. */
+const AIDES: Partial<Record<keyof Values, string>> = {
+  paymentTermsDays: "Le nombre de jours que vous avez pour payer. Il est écrit en bas de ses factures.",
+  orderEmail: "L'adresse où partent vos bons de commande. Vide : l'e-mail de la fiche est utilisé.",
+  vatNumber: "FR suivi de 11 chiffres pour une société française. Il est sur ses factures.",
+};
+/** Cases texte qu'un autre écran peut changer pendant que la fiche est ouverte (planning de commande, familles, Pennylane). */
+const CHAMPS_FUSIONNES = [
+  "name",
+  "siret",
+  "vatNumber",
+  "contactName",
+  "email",
+  "orderEmail",
+  "customerRef",
+  "family",
+  "orderNote",
+  "phone",
+  "addressLine",
+  "postalCode",
+  "city",
+  "notes",
+  "orderCutoff",
+] as const;
+const PAIRED = new Set<keyof Values>(["contactName", "phone", "postalCode", "city"]);
+
 export function SupplierForm({ supplier, families }: { supplier?: Values & { id: string }; families: string[] }) {
   const [s, a, p] = useActionState<ActionState, FormData>(
-    sansCoupure(supplier ? updateSupplierAction : createSupplierAction),
+    sansCoupure(supplier ? updateSupplierAction : createSupplierAction, { uneFois: true }),
     {
       status: "idle",
       message: null,
@@ -249,8 +297,9 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
   const v = (k: keyof Values) => (supplier?.[k] ?? "") as string;
   const fe = s.fieldErrors;
   const field = (k: keyof Values, label: string, props: Record<string, unknown> = {}, required = false) => (
-    <div>
-      <Label htmlFor={`s-${k}`} required={required}>
+    // Téléphone : les champs courts vont par deux, les autres gardent toute la largeur.
+    <div className={PAIRED.has(k) ? "min-w-0" : "col-span-2 sm:col-span-1"}>
+      <Label htmlFor={`s-${k}`} required={required} aide={AIDES[k]}>
         {label}
       </Label>
       <Input
@@ -266,12 +315,31 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       {supplier && <OpenedSince />}
+      {supplier && (
+        <ChampsLus
+          reponse={s}
+          valeurs={{
+            ...Object.fromEntries(CHAMPS_FUSIONNES.map((k) => [k, supplier[k]])),
+            defaultCategory: v("defaultCategory") || "food",
+            paymentTermsDays: String(supplier.paymentTermsDays ?? ""),
+            leadTimeDays: String(supplier.leadTimeDays ?? ""),
+            minOrderHt: money(supplier.minOrderUnit ? supplier.minOrderQuantity : supplier.minOrderHt),
+            minOrderUnit: supplier.minOrderUnit ?? "eur",
+            joursLivraison: [...(supplier.deliveryDays ?? [])].sort((x, y) => x - y).join(","),
+          }}
+        />
+      )}
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
-      <div className="grid items-end gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 items-end gap-4">
         <SupplierLookup />
         {field("name", "Nom", { placeholder: "Ex. Metro Paris Nation" }, true)}
-        <div>
-          <Label htmlFor="s-cat">Catégorie proposée pour ses lignes</Label>
+        <div className="col-span-2 sm:col-span-1">
+          <Label
+            htmlFor="s-cat"
+            aide="Le type de dépense choisi d'avance quand vous saisissez une facture de ce fournisseur. Vous pouvez le changer à chaque ligne."
+          >
+            Catégorie proposée pour ses lignes
+          </Label>
           <Select id="s-cat" name="defaultCategory" defaultValue={v("defaultCategory") || "food"}>
             {EXPENSE_CATEGORIES.map((c) => (
               <option key={c.code} value={c.code}>
@@ -280,7 +348,7 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
             ))}
           </Select>
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <Label htmlFor="s-family">Famille</Label>
           <FamilyPicker id="s-family" name="family" options={families} defaultValue={v("family")} />
           {fe.family && <p className="mt-1 text-xs text-danger">{fe.family}</p>}
@@ -294,12 +362,12 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
         {/* Numéro client : saisi par établissement dans Admin ALTAIR depuis la v0.296 ; l'ancien numéro du compte est gardé tel quel. */}
         <input type="hidden" name="customerRef" value={v("customerRef")} />
         {field("paymentTermsDays", "Délai de paiement (jours)", { inputMode: "numeric", placeholder: "Ex. 30" })}
-        <div className="sm:col-span-2 grid items-end gap-4 sm:grid-cols-2">
+        <div className="col-span-2 grid grid-cols-2 items-end gap-4">
           {field("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres : la fiche se remplit" })}
           {field("vatNumber", "N° de TVA intracommunautaire")}
           <SiretLookup />
         </div>
-        <div className="sm:col-span-2">
+        <div className="col-span-2">
           <Label htmlFor="s-addressLine">Adresse</Label>
           <AddressField
             id="s-addressLine"
@@ -316,7 +384,7 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
         {field("postalCode", "Code postal")}
         {field("city", "Ville")}
         <OrderConditions supplier={supplier} />
-        <div className="sm:col-span-2">
+        <div className="col-span-2">
           <Label htmlFor="s-notes">Notes (jours de livraison…)</Label>
           <textarea
             id="s-notes"

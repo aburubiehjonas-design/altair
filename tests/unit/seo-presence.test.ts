@@ -64,6 +64,25 @@ describe("présence en ligne (v0.697)", () => {
     ]);
   });
 
+  it("accorde les alertes : adresse différente, horaires différents", () => {
+    const field = (f: "address" | "hours", state: "different" | "absent_site") => ({
+      ...base.google.fields![0]!,
+      field: f,
+      state,
+    });
+    const labels = presenceReport({
+      ...base,
+      google: { ...base.google, fields: [field("address", "different"), field("hours", "different")] },
+    }).issues.map((x) => x.label);
+    expect(labels).toContain("Adresse différente sur Google");
+    expect(labels).toContain("Horaires différents sur Google");
+    const missing = presenceReport({ ...base, google: { ...base.google, fields: [field("hours", "absent_site")] } });
+    expect(missing.issues.find((x) => x.code === "google.hours")).toMatchObject({
+      label: "Horaires absents de Google",
+      advice: expect.stringMatching(/^Ajoutez-les/),
+    });
+  });
+
   it("autres sites : état vérifié par l'équipe, lien externe", () => {
     const s = r.platforms.find((p) => p.platform === "sites")!;
     expect(s.issues.map((x) => [x.code, x.weight, x.external])).toEqual([
@@ -99,5 +118,35 @@ describe("présence en ligne (v0.697)", () => {
     expect(err.platforms.find((p) => p.platform === "facebook")!.issues).toMatchObject([
       { code: "facebook.lecture", kind: "a_verifier", advice: "Jeton expiré" },
     ]);
+  });
+
+  it("horaires différents : seulement les jours en cause", () => {
+    const line = (mon: string) => [
+      mon,
+      "mar. fermé",
+      "mer. fermé",
+      "jeu. fermé",
+      "ven. fermé",
+      "sam. fermé",
+      "dim. fermé",
+    ];
+    const r = presenceReport({
+      ...base,
+      google: {
+        ...base.google,
+        fields: [
+          {
+            field: "hours",
+            state: "different",
+            reference: line("lun. 12:00-14:30").join(" · "),
+            site: line("lun. fermé").join(" · "),
+            days: ["MONDAY"],
+          },
+        ],
+      },
+    });
+    expect(r.issues.find((x) => x.code === "google.hours")!.advice).toBe(
+      "Google affiche « lun. fermé » au lieu de « lun. 12:00-14:30 ».",
+    );
   });
 });

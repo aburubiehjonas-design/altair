@@ -1,17 +1,21 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { searchSuggestion } from "@/lib/services/core/search-suggest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import * as customers from "@/lib/services/reservations/customers";
 import { createCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createLead } from "@/lib/services/marketing/commercial";
-import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
-import { globalSearch, likePattern } from "@/lib/services/core/search";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation } from "@/lib/services/reservations/reservations";
+import { globalSearch, searchFamily, type SearchFamily, likePattern } from "@/lib/services/core/search";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, est2: string;
+let est: string, est2: string, estB: string;
 const TODAY = "2026-11-29";
 const keys = async (ctx: Parameters<typeof globalSearch>[0], q: string) =>
   (await globalSearch(ctx, q, TODAY)).groups.map((g) => g.key).sort();
@@ -50,7 +54,7 @@ beforeAll(async () => {
   await createCustomer(B.ctx, { lastName: "Marinier", firstName: "Secret" });
   // Audit 100/100 C-12 : un congélateur de chaque organisation.
   const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
-  const estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
+  estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
   await db.insert(schema.equipment).values([
     {
       organizationId: A.org.id,
@@ -74,6 +78,28 @@ afterAll(async () => {
 });
 
 describe("recherche globale", () => {
+  it("un de ses restaurants : son accueil, jamais un restaurant hors de son accès", async () => {
+    const found = async (ctx: typeof A.ctx, q: string) =>
+      (await globalSearch(ctx, q, TODAY)).groups
+        .filter((g) => g.key === "restaurants")
+        .flatMap((g) => g.items.map((i) => [i.title, i.href]));
+    expect(await found(A.ctx, "phare")).toEqual([["Le Phare", `/?e=${est}`]]);
+    expect(await found(A.ctx, "ailleurs")).toEqual([]);
+    // Milieu d'un mot, ou deux lettres : trop vague.
+    expect([await found(A.ctx, "hare"), await found(A.ctx, "le")]).toEqual([[], []]);
+    // Un seul restaurant : l'accueil le montre déjà, sa fiche est plus utile, à qui peut la modifier.
+    const only = { ...A.ctx, establishmentIds: [est2] };
+    expect(await found(only, "phare")).toEqual([]);
+    expect(await found(only, "annexe")).toEqual([["L'Annexe", `/administration/etablissements/${est2}`]]);
+    expect(await found({ ...only, role: "manager" }, "annexe")).toEqual([]);
+  });
+
+  it("un caractère invisible collé dans la recherche ne casse rien", async () => {
+    const r = await globalSearch(A.ctx, "\u0000Mari\u0007nier\u0000", TODAY);
+    expect(r).toMatchObject({ q: "Mari nier", incomplete: false });
+    expect((await globalSearch(A.ctx, "\u0000Marinier", TODAY)).groups.length).toBeGreaterThan(0);
+  });
+
   it("cherche dans toutes les familles accessibles, insensible à la casse", async () => {
     expect(await keys(A.ctx, "MARIN")).toEqual([
       "clients",
@@ -93,12 +119,212 @@ describe("recherche globale", () => {
     expect(r.groups.find((g) => g.key === "clients")!.items.map((i) => i.title)).toEqual(["Lou Marinier"]);
   });
 
+  it("les mots dans n'importe quel ordre, même s'ils sont dans deux colonnes", async () => {
+    expect(await keys(A.ctx, "marinier lou")).toEqual(["clients"]);
+    expect(await keys(A.ctx, "Lou Marinier")).toEqual(["clients"]);
+    expect(await keys(A.ctx, "marinier iris")).toEqual(["equipe"]);
+    expect(await keys(A.ctx, "guerande sel")).toEqual(["produits"]);
+    expect(await keys(A.ctx, "agrumes bar")).toEqual(["fiches"]);
+    // Tous les mots sont exigés.
+    expect(await keys(A.ctx, "sel agrumes")).toEqual([]);
+  });
+
+  it("plus de six résultats : six affichés, « Voir tous » les montre ; six exactement : rien à voir de plus", async () => {
+    const item = (name: string) => ({
+      organizationId: B.org.id,
+      name,
+      unit: "kg" as const,
+      category: "food" as const,
+    });
+    const tomates = async (family: SearchFamily | null = null) =>
+      (await globalSearch(B.ctx, "tomate", TODAY, db, family)).groups;
+    await db.insert(schema.purchaseItems).values([1, 2, 3, 4, 5, 6].map((n) => item(`Tomate ${n}`)));
+    expect(await tomates()).toMatchObject([{ key: "produits", items: { length: 6 }, more: false }]);
+    await db.insert(schema.purchaseItems).values(item("Tomate 7"));
+    expect(await tomates()).toMatchObject([{ key: "produits", items: { length: 6 }, more: true }]);
+    expect(await tomates("produits")).toMatchObject([{ key: "produits", items: { length: 7 }, more: false }]);
+    expect(await tomates("equipe")).toEqual([]);
+  });
+
+  it("« Voir tous » garde les droits et refuse une famille inventée", async () => {
+    expect((await globalSearch({ ...A.ctx, role: "purchasing" }, "marinier", TODAY, db, "equipe")).groups).toEqual([]);
+    expect(searchFamily("produits")).toBe("produits");
+    expect([searchFamily("salaires"), searchFamily(["produits"]), searchFamily(undefined)]).toEqual([null, null, null]);
+  });
+
+  it("fournisseur par téléphone, ville ou SIRET ; facture par montant exact ; jamais ceux d'un autre compte", async () => {
+    const siret = "12345678900012";
+    const [sup] = await db
+      .insert(schema.suppliers)
+      .values({
+        organizationId: B.org.id,
+        name: "Cave fictive",
+        phone: "01 99 00 12 34",
+        city: "Nîmes",
+        siret,
+        createdBy: B.ctx.userId,
+      })
+      .returning();
+    const items = async (ctx: typeof B.ctx, q: string, key = "fournisseurs") =>
+      ((await globalSearch(ctx, q, TODAY)).groups.find((g) => g.key === key)?.items ?? []).map((x) => x.id);
+    for (const q of ["0199001234", "+33 1 99 00 12", "nimes", "123 456 789 00012", "caves nimes"]) {
+      expect(await items(B.ctx, q), q).toEqual([sup!.id]);
+      expect(await items(A.ctx, q), q).toEqual([]);
+    }
+    const [inv] = await db
+      .insert(schema.purchaseInvoices)
+      .values({
+        organizationId: B.org.id,
+        establishmentId: estB,
+        supplierId: sup!.id,
+        invoiceNumber: "F-77",
+        invoiceDate: "2026-12-01",
+        totalHt: "1000.00",
+        totalVat: "200.00",
+        totalTtc: "1200.00",
+        createdBy: B.ctx.userId,
+      })
+      .returning();
+    for (const q of ["1 200,00", "1000.00 €"]) expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
+    // Tour 39 : mêmes informations, écrites ou collées autrement.
+    for (const q of ["SIRET : 123.456.789.00012", "siren 123 456 789", "FR12123456789", "tel:+33199001234"])
+      expect(await items(B.ctx, q), q).toEqual([sup!.id]);
+    for (const q of ["€ 1 200,00", "-1200,00 EUR", "montant 1200,00", "1,200.00"])
+      expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
+    await db
+      .update(schema.purchaseInvoices)
+      .set({ invoiceNumber: "FA-2026-77" })
+      .where(eq(schema.purchaseInvoices.id, inv!.id));
+    for (const q of ["FA202677", "FA/2026/77", "facture n°FA‑2026‑77"]) {
+      expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
+      expect(await items(A.ctx, q, "factures"), q).toEqual([]);
+    }
+    expect(await items(B.ctx, "1200,01", "factures")).toEqual([]);
+    expect(await items(A.ctx, "1200,00", "factures")).toEqual([]);
+  });
+
+  it("le nom exact d'abord, puis ceux qui commencent ainsi : « riz » sans les six « chorizo » (CA08-02)", async () => {
+    const row = (name: string) => ({ organizationId: A.org.id, name, unit: "kg" as const, category: "food" as const });
+    const others = ["A", "B", "C", "D", "E", "F"].map((x) => row(`${x} chorizo`));
+    await db.insert(schema.purchaseItems).values([...others, row("Farine de riz"), row("Riz rond"), row("Riz")]);
+    const { groups } = await globalSearch(A.ctx, "riz", TODAY);
+    const names = groups.find((g) => g.key === "produits")!.items.map((x) => x.title);
+    expect(names).toEqual(["Riz", "Riz rond", "Farine de riz"]);
+    // Un caractère spécial tapé reste un caractère.
+    expect((await globalSearch(A.ctx, "riz%", TODAY)).groups).toEqual([]);
+  });
+
+  it("une réservation ou un salarié par téléphone ou e-mail ; jamais ceux d'un autre compte", async () => {
+    await createReservation(A.ctx, {
+      establishmentId: est2,
+      day: "2026-12-06",
+      time: "20:00",
+      covers: 2,
+      name: "Client Fictif",
+      phone: "06 99 88 77 66",
+    });
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Zoé",
+      birthName: "Fictive",
+      phone: "07 11 22 33 44",
+      email: "zoe.fictive@exemple.test",
+    });
+    expect(await keys(A.ctx, "06 99 88 77 66")).toContain("reservations");
+    expect(await keys(A.ctx, "+33 7 11 22 33 44")).toContain("equipe");
+    expect(await keys(A.ctx, "zoe.fictive@exemple.test")).toEqual(["equipe"]);
+    expect(await keys(B.ctx, "06 99 88 77 66")).not.toContain("reservations");
+    expect(await keys(B.ctx, "+33 7 11 22 33 44")).not.toContain("equipe");
+  });
+
+  it("faute de frappe : proposition selon les droits, jamais avec un nom d'un autre compte", async () => {
+    expect(await searchSuggestion(A.ctx, "guérnade", TODAY)).toBe("guérande");
+    expect(await searchSuggestion(A.ctx, "sel guérnade", TODAY)).toBe("sel guérande");
+    expect(await searchSuggestion(B.ctx, "guérnade", TODAY)).toBeNull();
+    expect(await searchSuggestion({ ...A.ctx, role: "staff" }, "guérnade", TODAY)).toBeNull();
+    expect(await searchSuggestion(A.ctx, "zzqxwv", TODAY)).toBeNull();
+    expect(await searchSuggestion(A.ctx, "BC-2026-9999", TODAY)).toBeNull();
+  });
+
+  it("documents : pas de résultat sans le droit d'ouvrir la page Documents", async () => {
+    await db.insert(schema.businessDocuments).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      category: "autre",
+      title: "Bail",
+      createdBy: A.ctx.userId,
+    });
+    expect(await keys(A.ctx, "bail")).toContain("documents");
+    expect(await keys({ ...A.ctx, role: "purchasing" }, "bail")).not.toContain("documents");
+  });
+
+  it("un bon de commande par numéro ou fournisseur, selon le droit et le périmètre", async () => {
+    const [sup] = await db.select().from(schema.suppliers).where(eq(schema.suppliers.organizationId, A.org.id));
+    await db.insert(schema.purchaseOrders).values({
+      organizationId: A.org.id,
+      establishmentId: est2,
+      supplierId: sup!.id,
+      number: "BC-2026-0042",
+      status: "sent",
+      expectedDate: "2026-12-03",
+      totalHt: "120.5",
+      createdBy: A.ctx.userId,
+    });
+    const found = async (ctx: typeof A.ctx, q: string) =>
+      (await globalSearch(ctx, q, TODAY)).groups.find((g) => g.key === "commandes")?.items ?? [];
+    expect((await found(A.ctx, "bc-2026-0042"))[0]).toMatchObject({
+      title: "Commande BC-2026-0042",
+      detail: expect.stringMatching(/^Marée Marinier · envoyée · livraison 03\/12\/2026 · 120,50\s€ HT$/),
+    });
+    expect(await found(A.ctx, "0042 marée")).toHaveLength(1);
+    expect(await found({ ...A.ctx, role: "manager", establishmentIds: [est] }, "0042")).toEqual([]);
+    expect(await found(B.ctx, "0042")).toEqual([]);
+    await db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.organizationId, A.org.id));
+  });
+
+  it("un document trouvé par son contenu le dit, et passe après ceux trouvés par leur titre", async () => {
+    const doc = { organizationId: A.org.id, establishmentId: est, category: "autre", createdBy: A.ctx.userId };
+    await db.insert(schema.businessDocuments).values([
+      {
+        ...doc,
+        title: "Attestation",
+        contentText: "contrat ramonage hotte",
+        fileVersion: 1,
+        contentVersion: 1,
+      },
+      { ...doc, title: "Ramonage 2026" },
+    ]);
+    const docs = (await globalSearch(A.ctx, "ramonage", TODAY)).groups.find((g) => g.key === "documents")!.items;
+    expect(docs.map((d) => [d.title, d.detail])).toEqual([
+      ["Ramonage 2026", ""],
+      ["Attestation", "trouvé dans le texte du document"],
+    ]);
+  });
+
+  it("une phrase : la fiche citée, sa famille d'abord ; la date d'une phrase ouvre la journée", async () => {
+    const all = await keys(A.ctx, "congelateur");
+    expect(all).toContain("haccp");
+    // « température » n'est écrit dans aucune fiche : le nom de l'équipement suffit.
+    expect(await keys(A.ctx, "température du grand froid")).toContain("haccp");
+    const day = await globalSearch(A.ctx, "ventes du 15 décembre", TODAY);
+    expect(day.q).toBe("ventes du 15 décembre");
+    expect(day.groups[0]!.key).toBe("jour");
+    // Un mot inconnu de plus ne fait rien inventer, et l'autre organisation reste invisible.
+    expect(await keys(A.ctx, "contrat introuvablissime")).toEqual([]);
+    expect(await keys(B.ctx, "température du grand froid")).toEqual([]);
+  });
+
   it("C-12 : équipements HACCP par type sans accent, numéro de lot ; jamais l'autre organisation", async () => {
     const r = await globalSearch(A.ctx, "congelateur", TODAY);
     expect(r.groups.find((g) => g.key === "haccp")!.items.map((i) => [i.title, i.detail])).toEqual([
       ["Grand froid", "Congélateur · Réserve · Le Phare"],
     ]);
+    // Le lien arrive sur la ligne de l'équipement, pas en haut de la liste.
+    const cold = r.groups.find((g) => g.key === "haccp")!.items[0]!;
+    expect(cold.href).toMatch(new RegExp(`^/haccp/equipements\\?e=[^#]+#equipement-${cold.id}$`));
     expect(r.groups.some((g) => g.key === "lots")).toBe(false);
+    expect(await keys(A.ctx, "congélateurs")).toContain("haccp");
     expect((await globalSearch(A.ctx, "LOT-2412", TODAY)).groups.find((g) => g.key === "lots")!.items[0]!.href).toBe(
       "/haccp/tracabilite/lot?q=LOT-2412",
     );
@@ -126,5 +352,18 @@ describe("recherche globale", () => {
     const other = await globalSearch(B.ctx, "marinier", TODAY);
     expect(other.groups.map((g) => g.key)).toEqual(["clients"]);
     expect(other.groups[0]!.items.map((i) => i.title)).toEqual(["Secret Marinier"]);
+  });
+});
+
+describe("Recherche incomplète (audit 360°, chantier 08)", () => {
+  it("une famille en panne ne cache pas les autres, et la page le sait", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const spy = vi.spyOn(customers, "listCustomers").mockRejectedValue(new Error("panne"));
+    const r = await globalSearch(A.ctx, "Iris", TODAY);
+    expect(r.incomplete).toBe(true);
+    expect(r.groups.map((g) => g.key)).toContain("equipe");
+    spy.mockRestore();
+    warn.mockRestore();
+    expect((await globalSearch(A.ctx, "Iris", TODAY)).incomplete).toBe(false);
   });
 });

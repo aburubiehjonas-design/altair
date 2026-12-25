@@ -3,7 +3,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { employeeDeletionBlockers, getEmployee, teamNames } from "@/lib/services/team/team";
+import { employeeDeletionBlockers } from "@/lib/services/team/team-depart";
+import { getEmployee, teamNames } from "@/lib/services/team/team-lecture";
 import { employeeAccess } from "@/lib/services/team/employee-space";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { headers } from "next/headers";
@@ -12,11 +13,12 @@ import { PART_HOME } from "@/lib/team/access-parts";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { contractChains } from "@/lib/team/hr";
 import { employeeHierarchy, managerCandidates } from "@/lib/services/team/employee-file";
-import { belowSmic } from "@/lib/team/minimum-wage";
+import { belowMinimum } from "@/lib/team/minimum-wage";
 import { contractWarnings } from "@/lib/team/contract-checks";
 import { transferTargets } from "@/lib/services/team/employee-transfer";
 import { logged } from "@/lib/fallback";
 import { TABS, TabKey } from "./fiche-format";
+import { estRefus } from "@/lib/errors";
 
 /** Données de la fiche salarié, lues une fois pour la page et ses sections (ARC-03, v0.621). Code déplacé de page.tsx. */
 export async function loadEmployeeView(
@@ -32,7 +34,9 @@ export async function loadEmployeeView(
   let data;
   try {
     data = await getEmployee(s.ctx, id, { reveal: sp.voir === "1" });
-  } catch {
+  } catch (e) {
+    // Panne : l'écran d'erreur propose de réessayer ; « page introuvable » faisait croire la fiche supprimée (C12-089).
+    if (!estRefus(e)) throw e;
     notFound();
   }
   // Fiche ouverte par un membre qui voit les données RH sensibles (NIR, IBAN, santé, salaires) : consultation tracée
@@ -46,7 +50,7 @@ export async function loadEmployeeView(
   const blockers = hasPermission(s.ctx, "team.manage") ? await employeeDeletionBlockers(s.ctx, e.id) : [];
   const smic =
     current && !e.archivedAt
-      ? belowSmic(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))
+      ? belowMinimum(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))
       : null;
   // RHP-08 (v0.597) : erreurs classiques du contrat en cours, signalées sans bloquer.
   const contractAlerts = current && !e.archivedAt ? contractWarnings(current) : [];

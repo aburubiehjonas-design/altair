@@ -10,7 +10,8 @@
  * - Prochaine échéance proposée selon une périodicité sourcée, à valider par un professionnel.
  * Jamais supprimé : une ligne erronée est annulée avec un motif (audit conservé).
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -23,22 +24,28 @@ import {
   TOPICS,
   latestByTopic,
   proposedNextDue,
+  topicKey,
   topicOf,
   vigilanceConcerned,
   vigilanceState,
   type RegisterKind,
 } from "@/lib/admin/registers";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { SERIES_PREFIX, baseCode } from "@/lib/business-docs/checklist";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { todayParis } from "@/lib/web/scope";
+import { motifSaisi } from "@/lib/format/motif";
+import { relatedTo } from "@/lib/admin/corrections";
 
 export class RegisterError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide (AAAA-MM-JJ)")
-  .refine(isCalendarDay, "Date invalide (AAAA-MM-JJ)");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const optText = (max: number) =>
   z
     .string()
@@ -64,7 +71,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide (AAAA-MM-JJ)");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 
 export const registerEntrySchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -97,6 +104,10 @@ export async function addRegisterEntry(
   input: RegisterEntryInput,
   today: string,
   dbx: DB = defaultDb,
+  /** Ligne écrite avec une intervention d'entretien : annulée avec elle, sauf si un rapport l'a rejointe. */
+  sourceRef: string | null = null,
+  /** Salarié déjà sur la ligne corrigée : il a pu changer d'établissement depuis. */
+  known: string | null = null,
 ) {
   assertPermission(ctx, "compliance.manage");
   const d = registerEntrySchema.parse(input);
@@ -106,9 +117,17 @@ export async function addRegisterEntry(
   if (d.performedOn > today)
     throw new RegisterError("La date ne peut pas être dans le futur : le registre consigne ce qui a été fait.");
   if (d.kind === "epi" && !d.employeeId) throw new RegisterError("Indiquez le salarié à qui l'équipement a été remis.");
+  if (d.kind === "epi" && d.topic === "autre" && !d.title) throw new RegisterError("Écrivez le nom de cet équipement.");
   if (d.kind === "vigilance" && !d.supplierId) throw new RegisterError("Indiquez le fournisseur de l'attestation.");
   if (d.kind === "exercice_incendie" && d.participants === null)
     throw new RegisterError("Indiquez le nombre de participants à l'exercice.");
+  // Un nom écrit sous un autre type était perdu : le monte-charge devenait un contrôle des extincteurs (C06-074).
+  if (d.kind === "controle" && d.topic === "autre" && !d.title)
+    throw new RegisterError("Écrivez le nom de ce contrôle : ascenseur, monte-charge…");
+  if (d.kind === "controle" && d.topic !== "autre" && d.title && d.title !== topic.label)
+    throw new RegisterError(
+      `Vous avez écrit « ${d.title} » mais choisi « ${topic.label} ». Choisissez « Autre contrôle », ou videz le nom.`,
+    );
   if (d.employeeId) {
     const [e] = await dbx
       .select({ id: schema.employees.id })
@@ -117,7 +136,7 @@ export async function addRegisterEntry(
         and(
           eq(schema.employees.id, d.employeeId),
           eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, d.establishmentId),
+          d.employeeId === known ? undefined : eq(schema.employees.establishmentId, d.establishmentId),
         ),
       );
     if (!e) throw new RegisterError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
@@ -134,6 +153,10 @@ export async function addRegisterEntry(
   if (nextDueOn && nextDueOn < d.performedOn)
     throw new RegisterError("L'échéance ne peut pas précéder la date de réalisation.");
   return dbx.transaction(async (tx) => {
+    if (d.kind === "controle") {
+      const done = await completeReport(ctx, d, topic.label, tx);
+      if (done) return done;
+    }
     const [row] = await tx
       .insert(schema.registerEntries)
       .values({
@@ -155,6 +178,7 @@ export async function addRegisterEntry(
         observations: d.observations,
         documentId: d.documentId,
         source: "saisie",
+        sourceRef,
         createdBy: ctx.userId,
       })
       .returning();
@@ -168,6 +192,60 @@ export async function addRegisterEntry(
     });
     return row!;
   });
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Le rapport de ce contrôle, à la même date, est déjà au registre sans résultat : ce qui est noté complète sa ligne au lieu
+ * d'en ajouter une seconde pour le même passage (C06-054). Rend null s'il n'y a rien à compléter.
+ */
+async function completeReport(ctx: AccessContext, d: z.output<typeof registerEntrySchema>, label: string, tx: Tx) {
+  // Une ligne liée à un autre document choisi garde son propre lien.
+  if (d.documentId) return null;
+  await unSeulGeste(tx, `registre-documents:${d.establishmentId}`);
+  const r = schema.registerEntries;
+  const same = await tx
+    .select()
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.establishmentId, d.establishmentId),
+        eq(r.kind, "controle"),
+        eq(r.topic, d.topic),
+        eq(r.performedOn, d.performedOn),
+        eq(r.source, "document"),
+        isNull(r.result),
+        isNull(r.cancelledAt),
+      ),
+    )
+    .orderBy(desc(r.createdAt));
+  const key = topicKey({ topic: d.topic, title: d.title ?? label });
+  const before = same.find((x) => topicKey(x) === key);
+  if (!before) return null;
+  const after = {
+    result: d.result,
+    organism: before.organism ?? d.organism,
+    nextDueOn: d.nextDueOn ?? before.nextDueOn,
+    observations: [before.observations, d.observations].filter(Boolean).join("\n") || null,
+  };
+  const [row] = await tx.update(r).set(after).where(eq(r.id, before.id)).returning();
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "register.complete",
+    entityType: "register_entry",
+    entityId: before.id,
+    before: {
+      result: before.result,
+      organism: before.organism,
+      nextDueOn: before.nextDueOn,
+      observations: before.observations,
+    },
+    after,
+  });
+  return row!;
 }
 
 async function ownDocument(ctx: AccessContext, documentId: string, establishmentId: string, dbx: DB) {
@@ -184,11 +262,112 @@ async function ownDocument(ctx: AccessContext, documentId: string, establishment
   if (!doc) throw new RegisterError("Document introuvable dans cet établissement.", { code: "introuvable" });
 }
 
+const correctionRef = (id: string) => `correction:${id}`;
+
+/**
+ * Corrige une ligne saisie à la main sans l'écraser : la ligne juste s'ajoute, l'ancienne reste, annulée. Avant, une faute
+ * de frappe obligeait à annuler puis à tout ressaisir (C06-111). Un rapport se corrige dans Documents, une intervention sur
+ * sa fiche : leur ligne suit toute seule.
+ */
+export async function correctRegisterEntry(
+  ctx: AccessContext,
+  id: string,
+  input: Omit<RegisterEntryInput, "establishmentId" | "kind">,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+  const r = schema.registerEntries;
+  return dbx.transaction(async (tx) => {
+    const [old] = await tx
+      .select()
+      .from(r)
+      .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)))
+      .for("no key update");
+    if (!old) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, old.establishmentId, tx);
+    if (old.cancelledAt) throw new RegisterError("Cette ligne est annulée ou déjà corrigée : rechargez la page.");
+    if (!isTyped(old))
+      throw new RegisterError("Cette ligne vient d'un rapport ou d'une intervention : corrigez-la à cet endroit.");
+    const kind = old.kind as RegisterKind;
+    const d = registerEntrySchema.parse({ ...input, establishmentId: old.establishmentId, kind });
+    const title = d.title ?? topicOf(kind, d.topic)?.label ?? old.title;
+    const same = (
+      [
+        "topic",
+        "employeeId",
+        "quantity",
+        "size",
+        "organism",
+        "performedOn",
+        "nextDueOn",
+        "result",
+        "participants",
+        "durationMinutes",
+        "observations",
+      ] as const
+    ).every((k) => (d[k] ?? null) === (old[k] ?? null));
+    if (same && title === old.title) throw new RegisterError("Rien n'a changé : modifiez au moins un champ.");
+    // Date proposée par ALTAIR et laissée telle quelle : elle suit la date ou le type corrigé.
+    const proposed = old.nextDueOn === proposedNextDue(kind, old.topic, old.performedOn);
+    const nextDueOn = proposed && d.nextDueOn === old.nextDueOn ? null : d.nextDueOn;
+    await tx
+      .update(r)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: "Corrigé, voir la ligne qui la remplace" })
+      .where(eq(r.id, id));
+    const row = await addRegisterEntry(
+      ctx,
+      { ...d, nextDueOn },
+      today,
+      tx as unknown as DB,
+      `${correctionRef(id)}#${randomUUID()}`,
+      old.employeeId,
+    );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "register.correct",
+      entityType: "register_entry",
+      entityId: row.id,
+      after: { corrects: id },
+    });
+    return row;
+  });
+}
+
+/** Ligne écrite à la main, sans rapport ni intervention derrière elle. */
+export const isTyped = (e: { source: string; sourceRef: string | null; documentId: string | null }) =>
+  e.source === "saisie" && !e.documentId && (!e.sourceRef || e.sourceRef.startsWith("correction:"));
+
+/** Les autres versions de la même ligne, avant et après chaque correction. */
+async function otherVersions(ctx: AccessContext, establishmentId: string, id: string, tx: Pick<DB, "select">) {
+  const r = schema.registerEntries;
+  const links = (
+    await tx
+      .select({ id: r.id, ref: r.sourceRef, cancelledAt: r.cancelledAt })
+      .from(r)
+      .where(
+        and(
+          eq(r.organizationId, ctx.organizationId),
+          eq(r.establishmentId, establishmentId),
+          like(r.sourceRef, "correction:%"),
+        ),
+      )
+  ).map((x) => ({ ...x, corrects: x.ref!.slice("correction:".length).split("#")[0]! }));
+  const family = relatedTo(
+    id,
+    links.map((x) => [x.id, x.corrects]),
+  );
+  family.delete(id);
+  return family;
+}
+
 /** Annule une ligne (jamais supprimée) avec un motif. */
 export async function cancelRegisterEntry(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new RegisterError("Indiquez le motif de l'annulation.");
   const r = schema.registerEntries;
   const [row] = await dbx
@@ -217,6 +396,65 @@ export async function cancelRegisterEntry(ctx: AccessContext, id: string, reason
   });
 }
 
+/** Remet une ligne annulée par erreur. Refusé si le même contrôle a été noté de nouveau à la même date (C06-075). */
+export async function restoreRegisterEntry(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+  const r = schema.registerEntries;
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(r)
+      .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
+    if (!row) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, row.establishmentId, tx);
+    await unSeulGeste(tx, `registre-documents:${row.establishmentId}`);
+    const same = await tx
+      .select({ topic: r.topic, title: r.title })
+      .from(r)
+      .where(
+        and(
+          eq(r.organizationId, ctx.organizationId),
+          eq(r.establishmentId, row.establishmentId),
+          eq(r.kind, row.kind),
+          eq(r.topic, row.topic),
+          eq(r.performedOn, row.performedOn),
+          isNull(r.cancelledAt),
+          row.employeeId ? eq(r.employeeId, row.employeeId) : undefined,
+          row.supplierId ? eq(r.supplierId, row.supplierId) : undefined,
+        ),
+      );
+    if (row.cancelledAt && same.some((x) => topicKey(x) === topicKey(row)))
+      throw new RegisterError("Une autre ligne existe déjà pour la même date : annulez-la d'abord.");
+    const versions = await otherVersions(ctx, row.establishmentId, id, tx);
+    if (row.cancelledAt && versions.size) {
+      const [active] = await tx
+        .select({ on: r.performedOn })
+        .from(r)
+        .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.id, [...versions]), isNull(r.cancelledAt)));
+      if (active)
+        throw new RegisterError(
+          `Cette ligne est déjà au registre, corrigée à la date du ${active.on.split("-").reverse().join("/")} : annulez-la d'abord.`,
+        );
+    }
+    const [done] = await tx
+      .update(r)
+      .set({ cancelledAt: null, cancelledBy: null, cancelReason: null })
+      .where(and(eq(r.id, id), isNotNull(r.cancelledAt)))
+      .returning({ id: r.id });
+    if (!done) throw new RegisterError("Cette ligne n'est pas annulée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "register.restore",
+      entityType: "register_entry",
+      entityId: id,
+      before: { cancelledAt: row.cancelledAt, reason: row.cancelReason },
+      after: { cancelledAt: null },
+    });
+  });
+}
+
 /** Lignes de la liste des pièces (Documents) qui alimentent chaque type de contrôle. */
 const CONTROL_BY_CHECKLIST = new Map(
   TOPICS.controle.filter((t) => t.checklistCode).map((t) => [t.checklistCode!, t.code]),
@@ -225,14 +463,36 @@ const CONTROL_BY_CHECKLIST = new Map(
 /**
  * Contrôles remplis tout seuls depuis Documents : chaque rapport daté (date d'émission) d'une ligne « Sécurité et
  * contrôles », de la dératisation, des analyses ou de la catégorie « Contrôles réglementaires » devient une ligne du
- * registre (une seule fois par document, versions remplacées comprises). Renvoie le nombre de lignes créées.
+ * registre. Le rapport de l'année suivante remplace le fichier du même document : il ajoute une ligne et garde l'ancienne.
+ * Une date ou un organisme corrigé dans Documents corrige la ligne. Une ligne annulée ne revient que si la date change.
+ * Un contrôle déjà noté à la main à la même date reçoit son rapport : une seule ligne par passage (C06-054). Ce que le document
+ * ne dit pas (organisme, date d'expiration) n'efface jamais ce qui a été noté.
+ * Renvoie le nombre de lignes créées ou corrigées.
  */
 export async function syncControlsFromDocuments(
   ctx: AccessContext,
   establishmentId: string,
   dbx: DB = defaultDb,
+  today = todayParis(),
 ): Promise<number> {
   assertPermission(ctx, "compliance.manage");
+  return syncControls(ctx, establishmentId, dbx, today);
+}
+
+/**
+ * Rapport déposé ou redaté : sa ligne s'écrit tout de suite, sans attendre l'ouverture du registre. Sinon l'accueil et la
+ * cloche annonçaient encore « à refaire » un contrôle dont le nouveau rapport venait d'être rangé (C06-136).
+ */
+export async function noteDepositedControls(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<number> {
+  assertPermission(ctx, "documents.manage");
+  return syncControls(ctx, establishmentId, dbx, todayParis());
+}
+
+async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB, today: string): Promise<number> {
   await requireEstablishment(ctx, establishmentId, dbx);
   const bd = schema.businessDocuments;
   const docs = await dbx
@@ -244,6 +504,7 @@ export async function syncControlsFromDocuments(
       party: bd.party,
       issuedOn: bd.issuedOn,
       expiresOn: bd.expiresOn,
+      fileVersion: bd.fileVersion,
     })
     .from(bd)
     .where(
@@ -251,62 +512,192 @@ export async function syncControlsFromDocuments(
         eq(bd.organizationId, ctx.organizationId),
         eq(bd.establishmentId, establishmentId),
         isNotNull(bd.issuedOn),
-        or(eq(bd.category, "controle"), inArray(bd.checklistCode, [...CONTROL_BY_CHECKLIST.keys()])),
+        // Un contrôle daté du futur est une faute de frappe : il rendrait le contrôle « À jour » à tort (C06-073).
+        lte(bd.issuedOn, today),
+        or(
+          eq(bd.category, "controle"),
+          inArray(
+            bd.checklistCode,
+            [...CONTROL_BY_CHECKLIST.keys()].flatMap((c) => [c, `${SERIES_PREFIX}${c}`]),
+          ),
+        ),
       ),
     );
   if (!docs.length) return 0;
   const r = schema.registerEntries;
-  const known = new Set(
-    (
-      await dbx
-        .select({ ref: r.sourceRef })
-        .from(r)
-        .where(and(eq(r.organizationId, ctx.organizationId), eq(r.kind, "controle"), eq(r.source, "document")))
-    ).map((x) => x.ref),
-  );
   // Le registre d'accessibilité n'est pas un contrôle daté : il reste dans Documents.
-  const todo = docs.filter(
-    (d) => !known.has(d.id) && d.checklistCode !== "accessibilite" && d.checklistCode !== "registre_securite",
-  );
-  if (!todo.length) return 0;
-  return dbx.transaction(async (tx) => {
-    let n = 0;
-    for (const d of todo) {
-      const topic = (d.checklistCode && CONTROL_BY_CHECKLIST.get(d.checklistCode)) || "autre";
+  const wanted = docs
+    // Un rapport « ajouté à côté » (code en série) est le même contrôle que le premier (C06-072).
+    .map((d) => ({ ...d, code: baseCode(d.checklistCode) }))
+    .filter((d) => d.code !== "accessibilite" && d.code !== "registre_securite")
+    .map((d) => {
+      const topic = (d.code && CONTROL_BY_CHECKLIST.get(d.code)) || "autre";
       const performedOn = d.issuedOn!;
-      const nextDueOn =
-        d.expiresOn && d.expiresOn >= performedOn ? d.expiresOn : proposedNextDue("controle", topic, performedOn);
-      const ins = await tx
-        .insert(schema.registerEntries)
-        .values({
-          organizationId: ctx.organizationId,
-          establishmentId,
-          kind: "controle",
+      return {
+        documentId: d.id,
+        version: d.fileVersion ?? 1,
+        /** Valeurs déduites, pas lues dans le document. */
+        guessed: { organism: !d.party, nextDueOn: !(d.expiresOn && d.expiresOn >= performedOn) },
+        line: {
           topic,
           title: topic === "autre" ? d.title : topicOf("controle", topic)!.label,
           organism: d.party,
           performedOn,
-          nextDueOn,
-          documentId: d.id,
+          nextDueOn:
+            d.expiresOn && d.expiresOn >= performedOn ? d.expiresOn : proposedNextDue("controle", topic, performedOn),
+        },
+      };
+    });
+  const read = async (tx: Pick<DB, "select">) => {
+    const rows = await tx
+      .select({
+        id: r.id,
+        ref: r.sourceRef,
+        topic: r.topic,
+        title: r.title,
+        organism: r.organism,
+        performedOn: r.performedOn,
+        nextDueOn: r.nextDueOn,
+        cancelledAt: r.cancelledAt,
+      })
+      .from(r)
+      .where(
+        and(
+          eq(r.organizationId, ctx.organizationId),
+          eq(r.kind, "controle"),
+          eq(r.source, "document"),
+          isNotNull(r.sourceRef),
+        ),
+      )
+      .orderBy(desc(r.performedOn), desc(r.createdAt));
+    // Référence : « document », puis « document#version du fichier#date » pour chaque ligne suivante du même document.
+    const byDocument = new Map<string, ((typeof rows)[number] & { version: number })[]>();
+    for (const x of rows) {
+      const [id, version] = x.ref!.split("#") as [string, string | undefined];
+      const l = byDocument.get(id) ?? [];
+      l.push({ ...x, version: Number(version ?? 1) });
+      byDocument.set(id, l);
+    }
+    return wanted.flatMap((w) => {
+      const { line } = w;
+      const lines = byDocument.get(w.documentId) ?? [];
+      if (!lines.length) return { ...w, ref: w.documentId, fix: null };
+      const same = lines.find((x) => x.performedOn === line.performedOn);
+      if (same) {
+        const kept = {
+          ...line,
+          organism: w.guessed.organism ? same.organism : line.organism,
+          // Ligne rangée jusque-là sous le mauvais contrôle : elle n'avait pas d'échéance proposée.
+          nextDueOn:
+            w.guessed.nextDueOn && (same.nextDueOn || same.topic === line.topic) ? same.nextDueOn : line.nextDueOn,
+        };
+        const changed = (Object.keys(kept) as (keyof typeof kept)[]).some((k) => same[k] !== kept[k]);
+        return changed && !same.cancelledAt ? { ...w, line: kept, ref: null, fix: same } : [];
+      }
+      const last = lines.find((x) => !x.cancelledAt);
+      const renewed = !last || (w.version > last.version && line.performedOn > last.performedOn);
+      return renewed
+        ? { ...w, ref: `${w.documentId}#${w.version}#${line.performedOn}`, fix: null }
+        : { ...w, ref: null, fix: last };
+    });
+  };
+  if (!(await read(dbx)).length) return 0;
+  return dbx.transaction(async (tx) => {
+    // Deux pages ouvertes en même temps : la seconde relit après la première.
+    await unSeulGeste(tx, `registre-documents:${establishmentId}`);
+    let created = 0;
+    const fixed: { id: string; before: string; after: string }[] = [];
+    const joined: string[] = [];
+    for (const { documentId, line, ref, fix, guessed } of await read(tx)) {
+      if (fix) {
+        await tx.update(r).set(line).where(eq(r.id, fix.id));
+        fixed.push({ id: fix.id, before: fix.performedOn, after: line.performedOn });
+        continue;
+      }
+      const [typed] = (
+        await tx
+          .select()
+          .from(r)
+          .where(
+            and(
+              eq(r.organizationId, ctx.organizationId),
+              eq(r.establishmentId, establishmentId),
+              eq(r.kind, "controle"),
+              eq(r.topic, line.topic),
+              eq(r.performedOn, line.performedOn),
+              eq(r.source, "saisie"),
+              isNull(r.documentId),
+              isNull(r.cancelledAt),
+            ),
+          )
+          .orderBy(desc(r.createdAt))
+      ).filter((x) => topicKey(x) === topicKey(line));
+      if (typed) {
+        await tx
+          .update(r)
+          .set({
+            documentId,
+            source: "document",
+            sourceRef: ref,
+            organism: guessed.organism ? typed.organism : line.organism,
+            nextDueOn: guessed.nextDueOn ? typed.nextDueOn : line.nextDueOn,
+          })
+          .where(eq(r.id, typed.id));
+        joined.push(typed.id);
+        continue;
+      }
+      const ins = await tx
+        .insert(r)
+        .values({
+          ...line,
+          organizationId: ctx.organizationId,
+          establishmentId,
+          kind: "controle",
+          documentId,
           source: "document",
-          sourceRef: d.id,
+          sourceRef: ref,
           createdBy: ctx.userId,
         })
         .onConflictDoNothing()
-        .returning({ id: schema.registerEntries.id });
-      n += ins.length;
+        .returning({ id: r.id });
+      created += ins.length;
     }
-    if (n)
+    if (created || fixed.length || joined.length)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         action: "register.sync_documents",
         entityType: "establishment",
         entityId: establishmentId,
-        after: { created: n },
+        after: { created, ...(fixed.length ? { fixed } : {}), ...(joined.length ? { joined } : {}) },
       });
-    return n;
+    return created + fixed.length + joined.length;
   });
+}
+
+/**
+ * Un document archivé laisse sa ligne au registre : le contrôle a bien eu lieu. Rangé par erreur, il y resterait « À jour »
+ * sans que personne le sache : l'archivage le dit (C06-137).
+ */
+export async function hasRegisterLine(ctx: AccessContext, documentId: string, dbx: DB = defaultDb): Promise<boolean> {
+  assertPermission(ctx, "documents.manage");
+  if (!isUuid(documentId)) return false;
+  const r = schema.registerEntries;
+  const [line] = await dbx
+    .select({ establishmentId: r.establishmentId })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.documentId, documentId),
+        eq(r.kind, "controle"),
+        isNull(r.cancelledAt),
+      ),
+    )
+    .limit(1);
+  if (!line) return false;
+  await requireEstablishment(ctx, line.establishmentId, dbx);
+  return true;
 }
 
 const creator = alias(schema.users, "creator");
@@ -318,11 +709,12 @@ export async function listRegister(
   kind: RegisterKind,
   today: string,
   dbx: DB = defaultDb,
+  limit = 1000,
 ) {
   assertPermission(ctx, "compliance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (kind === "controle" && hasPermission(ctx, "compliance.manage"))
-    await syncControlsFromDocuments(ctx, establishmentId, dbx);
+    await syncControlsFromDocuments(ctx, establishmentId, dbx, today);
   const r = schema.registerEntries,
     e = schema.employees,
     s = schema.suppliers,
@@ -342,6 +734,7 @@ export async function listRegister(
       durationMinutes: r.durationMinutes,
       observations: r.observations,
       source: r.source,
+      sourceRef: r.sourceRef,
       cancelledAt: r.cancelledAt,
       cancelReason: r.cancelReason,
       createdAt: r.createdAt,
@@ -354,6 +747,7 @@ export async function listRegister(
       documentId: r.documentId,
       documentTitle: bd.title,
       documentSensitivity: bd.sensitivity,
+      documentFile: sql<boolean>`${bd.fileName} IS NOT NULL`,
       by: creator.displayName,
     })
     .from(r)
@@ -363,9 +757,10 @@ export async function listRegister(
     .innerJoin(creator, eq(creator.id, r.createdBy))
     .where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), eq(r.kind, kind)))
     .orderBy(sql`${r.cancelledAt} IS NOT NULL`, desc(r.performedOn), desc(r.createdAt))
-    .limit(1000);
-  const entries = rows.map((x) => ({
+    .limit(limit);
+  const entries = rows.map(({ sourceRef, ...x }) => ({
     ...x,
+    typed: isTyped({ ...x, sourceRef }),
     documentReadable: !!x.documentId && canReadSensitivity(ctx, x.documentSensitivity ?? "normal"),
   }));
   const active = entries.filter((x) => !x.cancelledAt);
@@ -410,24 +805,45 @@ export async function vigilanceOverview(
         eq(pi.establishmentId, establishmentId),
         isNull(pi.cancelledAt),
         gte(pi.invoiceDate, since),
+        isNull(s.archivedAt),
+        isNull(s.deletedAt),
       ),
     )
     .groupBy(pi.supplierId, s.name, s.siret);
   const attests = await dbx
-    .select({ supplierId: r.supplierId, performedOn: r.performedOn, nextDueOn: r.nextDueOn, documentId: r.documentId })
+    .select({
+      id: r.id,
+      supplierId: r.supplierId,
+      establishmentId: r.establishmentId,
+      name: s.name,
+      siret: s.siret,
+      performedOn: r.performedOn,
+      nextDueOn: r.nextDueOn,
+      documentId: r.documentId,
+    })
     .from(r)
+    .innerJoin(s, eq(s.id, r.supplierId))
     .where(
       and(
         eq(r.organizationId, ctx.organizationId),
         eq(r.kind, "vigilance"),
         eq(r.topic, "urssaf"),
         isNull(r.cancelledAt),
+        isNull(s.archivedAt),
+        isNull(s.deletedAt),
       ),
     )
-    .orderBy(desc(r.performedOn));
+    .orderBy(desc(r.performedOn), desc(r.createdAt));
   const latest = new Map<string, (typeof attests)[number]>();
   for (const a of attests) if (a.supplierId && !latest.has(a.supplierId)) latest.set(a.supplierId, a);
-  const rows = totals
+  // Une attestation demandée avant la première facture restait invisible : le prestataire est suivi dès qu'elle est notée ici.
+  const billed = new Set(totals.map((t) => t.supplierId));
+  // Suivi ici, il le reste quand l'attestation suivante est notée dans un autre établissement (C06-147).
+  const followed = new Set(attests.filter((a) => a.establishmentId === establishmentId).map((a) => a.supplierId));
+  const early = [...latest.values()]
+    .filter((a) => followed.has(a.supplierId) && !billed.has(a.supplierId!))
+    .map((a) => ({ supplierId: a.supplierId!, name: a.name, siret: a.siret, totalHt: "0", invoices: 0 }));
+  const rows = [...totals, ...early]
     .map((t) => ({
       ...t,
       totalHt: Money.of(t.totalHt).toFixed(),

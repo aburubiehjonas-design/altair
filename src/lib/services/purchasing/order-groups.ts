@@ -7,22 +7,33 @@
  * livraison et liste par établissement, puis total par produit. Aucun envoi automatique : e-mail prérempli à transmettre.
  * Droits : voir = purchases.view ; créer, envoyer, annuler = purchases.manage. Tous les établissements du groupe vérifiés.
  */
+import { raisonLisible } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
-  OrderError,
+  assertFranco,
+  confirmOrder,
   createOrder,
-  deleteDraftOrder,
-  orderCatalog,
+  francoLinesOf,
+  holdItemsUnchecked,
+  orderCustomerRef,
   rebalanceGroupFeesUnchecked,
   saveOrderDraft,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
+import { deleteDraftOrder } from "@/lib/services/purchasing/orders-reception";
+import { supplierCatalogUnchecked, orderLineRefs } from "@/lib/services/purchasing/orders-lecture";
+import { francoOf, francoStatus } from "@/lib/purchasing/franco";
+import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
+import { unpricedNote } from "@/lib/purchasing/unpriced-note";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
+import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -34,12 +45,19 @@ const dup = (e: unknown) =>
   /purchase_order_groups_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
 export const GROUP_STATUS: Record<string, string> = { draft: "Brouillon", sent: "Envoyée", cancelled: "Annulée" };
 
+/** Statut affiché : une commande envoyée dont tous les bons ont été annulés est annulée. */
+export const groupStatus = (status: string, liveOrders: number) =>
+  status === "sent" && liveOrders === 0 ? "cancelled" : status;
+
+/** Bon déjà parti (envoyé, confirmé ou reçu). */
+const isSent = (status: string) => status !== "draft" && status !== "cancelled";
+
 export const orderGroupSchema = z.object({
   supplierId: z.string().uuid("Fournisseur obligatoire"),
   expectedDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison invalide")
-    .refine(isCalendarDay, "Date de livraison invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de livraison incomplète : choisissez le jour, le mois et l'année."),
   comment: z
     .string()
     .trim()
@@ -71,6 +89,54 @@ async function loadGroup(ctx: AccessContext, id: string, dbx: DB) {
   return { g, children };
 }
 
+/** La commande groupée s'ouvre-t-elle pour cette personne ? Non si l'un de ses établissements n'est pas dans son compte. */
+export async function canOpenOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<boolean> {
+  assertPermission(ctx, "purchases.view");
+  try {
+    await loadGroup(ctx, id, dbx);
+    return true;
+  } catch (e) {
+    if (e instanceof PermissionDeniedError && e.permission === "establishment") return false;
+    throw e;
+  }
+}
+
+type Prefill = Awaited<ReturnType<typeof supplierCatalogUnchecked>>;
+
+/** Quantités recommandées d'un restaurant, calculées avant la moindre écriture. */
+const recommended = async (ctx: AccessContext, o: { supplierId: string; establishmentId: string }, dbx: DB) =>
+  (await supplierCatalogUnchecked(ctx, o, dbx)).filter((c) => c.suggested);
+
+/**
+ * Préremplit un bon du groupe avec les quantités recommandées. Produit recommandé sans prix connu : gardé à 0 € et signalé
+ * dans le commentaire (comme les commandes récurrentes), au lieu de disparaître de la commande sans un mot.
+ */
+async function prefillOrder(
+  ctx: AccessContext,
+  order: { id: string; expectedDate: string; comment: string | null },
+  wanted: Prefill,
+  dbx: DB,
+): Promise<number> {
+  if (!wanted.length) return 0;
+  const note = unpricedNote(wanted.filter((c) => !c.price).map((c) => c.name));
+  await saveOrderDraft(
+    ctx,
+    order.id,
+    {
+      expectedDate: order.expectedDate,
+      comment: `${order.comment ?? ""}${note}`.trim().slice(0, 1000) || null,
+      lines: wanted.map((c) => ({
+        itemId: c.itemId,
+        amount: c.suggested!.toString(),
+        unitPriceHt: c.price?.price ?? "0",
+        shown: { unit: c.unit, packSize: c.packSize?.toString() ?? null },
+      })),
+    },
+    dbx,
+  );
+  return wanted.length;
+}
+
 /** Crée le groupe et un bon en brouillon par établissement, prérempli avec les quantités recommandées. */
 export async function createOrderGroup(
   ctx: AccessContext,
@@ -80,8 +146,19 @@ export async function createOrderGroup(
   assertPermission(ctx, "purchases.manage");
   const v = orderGroupSchema.parse(input);
   for (const e of v.establishmentIds) await requireEstablishment(ctx, e, dbx);
-  const [g] = await dbx.transaction(async (tx) => {
-    const row = await tx
+  // Calculé avant d'écrire, et produits tenus avant la première ligne de journal (C12-097) : la commande et « Compter en
+  // litres » s'attendaient l'une l'autre, et les autres écritures de l'entreprise attendaient tous les calculs.
+  const wanted = new Map<string, Prefill>();
+  if (v.prefill)
+    for (const establishmentId of v.establishmentIds)
+      wanted.set(establishmentId, await recommended(ctx, { supplierId: v.supplierId, establishmentId }, dbx));
+  // Tout ou rien (C12-085) : serveur redémarré ou refus au milieu, il restait un groupe sans tous ses restaurants, ou un bon
+  // hors du groupe.
+  return dbx.transaction(async (tx) => {
+    await holdItemsUnchecked(tx, ctx.organizationId, [
+      ...new Set([...wanted.values()].flatMap((l) => l.map((c) => c.itemId))),
+    ]);
+    const [g] = await tx
       .insert(G)
       .values({
         organizationId: ctx.organizationId,
@@ -96,41 +173,34 @@ export async function createOrderGroup(
       userId: ctx.userId,
       action: "purchase_order_group.create",
       entityType: "purchase_order_group",
-      entityId: row[0]!.id,
+      entityId: g!.id,
       after: { supplierId: v.supplierId, establishments: v.establishmentIds.length },
     });
-    return row;
-  });
-  let prefilled = 0;
-  try {
+    let prefilled = 0;
     for (const establishmentId of v.establishmentIds) {
       const o = await createOrder(
         ctx,
         { establishmentId, supplierId: v.supplierId, expectedDate: v.expectedDate, comment: v.comment ?? undefined },
-        dbx,
+        tx,
       );
-      await dbx.update(O).set({ groupId: g!.id }).where(eq(O.id, o.id));
-      if (!v.prefill) continue;
-      const lines = (await orderCatalog(ctx, o.id, dbx))
-        .filter((c) => c.suggested && c.price)
-        .map((c) => ({ itemId: c.itemId, amount: c.suggested!.toString(), unitPriceHt: c.price!.price }));
-      if (lines.length) {
-        await saveOrderDraft(ctx, o.id, { expectedDate: v.expectedDate, comment: v.comment, lines }, dbx);
-        prefilled += lines.length;
-      }
+      // Dans une transaction, l'heure par défaut est la même pour tous : l'ordre choisi des restaurants se perdrait.
+      await tx
+        .update(O)
+        .set({ groupId: g!.id, createdAt: sql`clock_timestamp()` })
+        .where(eq(O.id, o.id));
+      prefilled += await prefillOrder(
+        ctx,
+        { id: o.id, expectedDate: v.expectedDate, comment: v.comment },
+        wanted.get(establishmentId) ?? [],
+        tx,
+      );
     }
-  } catch (e) {
-    // Fournisseur introuvable ou autre refus : le groupe vide est retiré, rien ne reste à moitié créé.
-    const left = await dbx.select({ id: O.id }).from(O).where(eq(O.groupId, g!.id));
-    for (const o of left) await deleteDraftOrder(ctx, o.id, dbx);
-    await dbx.delete(G).where(eq(G.id, g!.id));
-    throw e;
-  }
-  await dbx.transaction((tx) => rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g!.id));
-  return { id: g!.id, prefilled };
+    await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g!.id);
+    return { id: g!.id, prefilled };
+  });
 }
 
-/** Ajoute un établissement à une commande groupée en brouillon. */
+/** Ajoute un établissement à une commande groupée en brouillon, prérempli comme ceux de la création. */
 export async function addGroupEstablishment(
   ctx: AccessContext,
   id: string,
@@ -142,13 +212,74 @@ export async function addGroupEstablishment(
   if (g.status !== "draft") throw new OrderError("La commande groupée est déjà envoyée.");
   if (children.some((c) => c.establishmentId === establishmentId))
     throw new OrderError("Cet établissement est déjà dans la commande groupée.");
-  const o = await createOrder(
-    ctx,
-    { establishmentId, supplierId: g.supplierId, expectedDate: g.expectedDate, comment: g.comment ?? undefined },
-    dbx,
-  );
-  await dbx.update(O).set({ groupId: g.id }).where(eq(O.id, o.id));
-  return o.id;
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const wanted = await recommended(ctx, { supplierId: g.supplierId, establishmentId }, dbx);
+  return dbx.transaction(async (tx) => {
+    // Double tap : le deuxième attend, puis voit l'établissement déjà ajouté (jamais deux bons pour le même).
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`order-group:${g.id}`}))`);
+    const [already] = await tx
+      .select({ id: O.id })
+      .from(O)
+      .where(and(eq(O.groupId, g.id), eq(O.establishmentId, establishmentId)));
+    if (already) throw new OrderError("Cet établissement est déjà dans la commande groupée.");
+    await holdItemsUnchecked(
+      tx,
+      ctx.organizationId,
+      wanted.map((c) => c.itemId),
+    );
+    const o = await createOrder(
+      ctx,
+      { establishmentId, supplierId: g.supplierId, expectedDate: g.expectedDate, comment: g.comment ?? undefined },
+      tx,
+    );
+    await tx.update(O).set({ groupId: g.id }).where(eq(O.id, o.id));
+    await prefillOrder(ctx, { id: o.id, expectedDate: g.expectedDate, comment: g.comment }, wanted, tx);
+    await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g.id);
+    return o.id;
+  });
+}
+
+/** Change le jour de livraison d'une commande groupée en brouillon, sur tous ses bons à la fois. */
+export async function setOrderGroupDate(ctx: AccessContext, id: string, date: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const expectedDate = orderGroupSchema.shape.expectedDate.parse(date);
+  const { g, children } = await loadGroup(ctx, id, dbx);
+  if (g.status === "draft" && children.some((c) => isSent(c.status)))
+    throw new OrderError("Un bon est déjà envoyé : la date de la commande groupée ne change plus.");
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(G)
+      .set({ expectedDate, updatedAt: new Date() })
+      .where(and(eq(G.id, id), eq(G.organizationId, ctx.organizationId), eq(G.status, "draft")))
+      .returning({ id: G.id });
+    if (!done) throw new OrderError("La commande groupée est déjà envoyée : sa date ne change plus.");
+    await tx
+      .update(O)
+      .set({ expectedDate, updatedAt: new Date() })
+      .where(and(eq(O.groupId, id), eq(O.organizationId, ctx.organizationId), eq(O.status, "draft")));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "purchase_order_group.date",
+      entityType: "purchase_order_group",
+      entityId: id,
+      before: { expectedDate: g.expectedDate },
+      after: { expectedDate },
+    });
+  });
+}
+
+/** Le fournisseur a confirmé toute la commande groupée : chaque bon encore « envoyée » passe « confirmée ». */
+export async function confirmOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<number> {
+  assertPermission(ctx, "purchases.manage");
+  const { g, children } = await loadGroup(ctx, id, dbx);
+  if (g.status !== "sent") throw new OrderError("Validez d'abord la commande groupée.");
+  const waiting = children.filter((c) => c.status === "sent");
+  if (!waiting.length) throw new OrderError("Aucun bon n'attend de confirmation.");
+  await dbx.transaction(async (tx) => {
+    for (const c of waiting) await confirmOrder(ctx, c.id, tx);
+  });
+  return waiting.length;
 }
 
 export async function listOrderGroups(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
@@ -159,8 +290,9 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
     .select({
       g: G,
       supplierName: schema.suppliers.name,
-      orders: sql<number>`count(${O.id})::int`,
-      totalHt: sql<string>`coalesce(sum(${O.totalHt}), 0)::text`,
+      // Bons annulés après l'envoi : hors du compte et du total, comme sur la fiche de la commande groupée.
+      orders: sql<number>`count(${O.id}) filter (where ${O.status} <> 'cancelled')::int`,
+      totalHt: sql<string>`coalesce(sum(${O.totalHt}) filter (where ${O.status} <> 'cancelled'), 0)::text`,
       outside: sql<number>`count(${O.id}) filter (where not (${inArray(O.establishmentId, establishmentIds)}))::int`,
     })
     .from(G)
@@ -174,7 +306,7 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
     )
     .orderBy(desc(G.createdAt))
     .limit(100);
-  return rows;
+  return rows.map((r) => ({ ...r, status: groupStatus(r.g.status, r.orders) }));
 }
 
 export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -192,13 +324,14 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
           ),
         )
     : [];
-  const lines = children.length
+  const rawLines = children.length
     ? await dbx
         .select({
           line: OL,
           name: schema.purchaseItems.name,
           unit: schema.purchaseItems.unit,
           supplierRef: schema.purchaseItems.supplierRef,
+          defaultSupplierId: schema.purchaseItems.defaultSupplierId,
         })
         .from(OL)
         .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, OL.itemId))
@@ -210,12 +343,25 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
         )
         .orderBy(asc(OL.position))
     : [];
+  // Référence de CE fournisseur (sa mercuriale), jamais celle d'un autre ; numéro client de chaque établissement.
+  const refs = await orderLineRefs(ctx, g.supplierId, rawLines, dbx);
+  const lines = rawLines.map(({ defaultSupplierId: _habitual, ...l }) => ({
+    ...l,
+    supplierRef: refs.get(l.line.itemId) ?? null,
+  }));
+  const customerRefs = new Map<string, string | null>();
+  for (const c of children)
+    customerRefs.set(
+      c.id,
+      orderCustomerRef(c, await customerRefFor(dbx, ctx.organizationId, c.establishmentId, g.supplierId)),
+    );
   const estOf = new Map(ests.map((e) => [e.id, e]));
   const orders = children
     .filter((c) => c.status !== "cancelled")
     .map((c) => ({
       order: c,
       establishment: estOf.get(c.establishmentId)!,
+      customerRef: customerRefs.get(c.id) ?? null,
       lines: lines.filter((l) => l.line.orderId === c.id),
     }));
   // Total par produit (préparation chez le fournisseur).
@@ -245,7 +391,9 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
       lineHt: Money.zero(),
     };
     cur.quantity = cur.quantity.plus(l.line.quantity);
-    if (cur.packs && l.line.packs) cur.packs = cur.packs.plus(l.line.packs);
+    // Colis de contenances différentes : seul le total en unités est juste (2 cartons de 6 et 1 de 12 ne font pas 3 cartons).
+    const samePack = !!l.line.packs && !!cur.packSize && !!l.line.packSize && new D(cur.packSize).eq(l.line.packSize);
+    if (cur.packs && l.line.packs && samePack) cur.packs = cur.packs.plus(l.line.packs);
     else cur.packs = null;
     cur.lineHt = cur.lineHt.add(Money.of(l.line.lineHt));
     byItem.set(l.line.itemId, cur);
@@ -255,8 +403,28 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
     feeHt: Money.sum(orders.map((o) => Money.of(o.order.deliveryFeeHt))),
     totalHt: Money.sum(orders.map((o) => Money.of(o.order.totalHt))),
   };
+  // Minimum du fournisseur, mesuré sur le groupe entier : affiché pendant la saisie, avant le refus de l'envoi.
+  const franco = g.status === "draft" ? francoOf(supplier!) : null;
   return {
     group: g,
+    status: groupStatus(g.status, orders.length),
+    /** Produits à 0 € dans un bon encore en brouillon : le fournisseur recevrait une commande sans prix. */
+    unpriced: [
+      ...new Set(
+        orders
+          .filter((o) => o.order.status === "draft")
+          .flatMap((o) => o.lines.filter((l) => new D(l.line.unitPriceHt).isZero()).map((l) => l.name)),
+      ),
+    ],
+    franco: franco
+      ? francoStatus(
+          franco,
+          await francoLinesOf(
+            dbx,
+            orders.map((o) => o.order.id),
+          ),
+        )
+      : null,
     supplier: supplier!,
     orders,
     items: [...byItem.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")),
@@ -285,9 +453,35 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
   const filled = drafts.filter((c) => counts.some((x) => x.orderId === c.id && x.n > 0));
   // Audit ChatGPT OPS-15 (v0.563) : après un envoi interrompu, une relance reprend les bons restants et termine le groupe,
   // même si tous les bons sont déjà partis (avant : « Ajoutez des produits », groupe bloqué en brouillon).
-  const alreadySent = children.filter((c) => c.status !== "draft" && c.status !== "cancelled");
+  const alreadySent = children.filter((c) => isSent(c.status));
   if (!filled.length && !alreadySent.length)
     throw new OrderError("Ajoutez des produits dans au moins un établissement avant d'envoyer.");
+  // Contrôles avant le premier bon : rien ne part si le groupe entier ne peut pas partir. Minimum du fournisseur vérifié sur
+  // le total du groupe (une seule commande chez lui), numéro client exigé vérifié établissement par établissement.
+  if (!alreadySent.length)
+    await assertFranco(
+      dbx,
+      g.supplierId,
+      Money.sum(filled.map((c) => Money.of(c.linesHt))).toFixed(),
+      filled.map((c) => c.id),
+      "commande groupée",
+    );
+  const controls = await purchaseControlForUnchecked(
+    ctx,
+    filled.map((c) => c.establishmentId),
+    dbx,
+  );
+  for (const c of filled)
+    if (
+      controls.get(c.establishmentId)?.requireCustomerRef &&
+      !(await customerRefFor(dbx, ctx.organizationId, c.establishmentId, g.supplierId))
+    ) {
+      const e = await requireEstablishment(ctx, c.establishmentId, dbx);
+      throw new OrderError(
+        `Numéro client manquant chez ce fournisseur pour ${e.name} : ajoutez-le sur la fiche du fournisseur avant d'envoyer la commande groupée.`,
+        { code: "refus" },
+      );
+    }
   for (const c of drafts.filter((d) => !filled.includes(d))) await deleteDraftOrder(ctx, c.id, dbx);
   // Frais répartis une seule fois, avant le premier envoi (ne pas changer ceux des bons déjà partis).
   if (!alreadySent.length) await dbx.transaction((tx) => rebalanceGroupFeesUnchecked(tx, ctx.organizationId, id));
@@ -298,7 +492,7 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
       const done = alreadySent.length + i;
       if (!done) throw e;
       throw new OrderError(
-        `${pluriel(done, "bon déjà envoyé", "bons déjà envoyés")}, ${pluriel(filled.length - i, "restant")} : ${e instanceof Error ? e.message : "erreur"}. Relancez l'envoi pour terminer.`,
+        `${pluriel(done, "bon déjà envoyé", "bons déjà envoyés")}, ${pluriel(filled.length - i, "restant")} : ${raisonLisible(e, "erreur technique")}. Relancez l'envoi pour terminer.`,
       );
     }
   }
@@ -336,12 +530,26 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
   throw new OrderError("Numérotation impossible, réessayez.");
 }
 
-/** Annule une commande groupée en brouillon : ses bons en brouillon sont supprimés. */
-export async function cancelOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/**
+ * Annule une commande groupée en brouillon : ses bons en brouillon sont supprimés. Envoi interrompu : les bons déjà partis
+ * restent dus par le fournisseur, la commande groupée est donc terminée avec eux au lieu d'être dite « Annulée » (C03-189).
+ * Rend le nombre de bons déjà partis.
+ */
+export async function cancelOrderGroup(
+  ctx: AccessContext,
+  id: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<number> {
   assertPermission(ctx, "purchases.manage");
   const { g, children } = await loadGroup(ctx, id, dbx);
   if (g.status !== "draft") throw new OrderError("Commande déjà envoyée : annulez chaque bon depuis sa page.");
   for (const c of children.filter((x) => x.status === "draft")) await deleteDraftOrder(ctx, c.id, dbx);
+  const kept = children.filter((c) => isSent(c.status)).length;
+  if (kept) {
+    await sendOrderGroup(ctx, id, today, dbx);
+    return kept;
+  }
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(G)
@@ -357,6 +565,14 @@ export async function cancelOrderGroup(ctx: AccessContext, id: string, dbx: DB =
       entityId: id,
     });
   });
+  return 0;
+}
+
+/** Commentaire écrit sur un bon du groupe, sans celui du groupe (déjà transmis en bas de l'e-mail) ; null s'il ne reste rien. */
+function ownComment(comment: string | null, groupComment: string | null): string | null {
+  const own = supplierComment(comment),
+    shared = supplierComment(groupComment);
+  return (own && shared && own.startsWith(shared) ? own.slice(shared.length).trim() : own) || null;
 }
 
 /** E-mail consolidé au fournisseur : une adresse et une liste par établissement, puis le total par produit. */
@@ -364,42 +580,37 @@ export function groupEmailText(
   d: Awaited<ReturnType<typeof getOrderGroup>>,
   orgName: string,
 ): { subject: string; body: string } {
-  const fmt = (v: D | string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
   const date = d.group.expectedDate.split("-").reverse().join("/");
-  const qty = (
-    packs: D | string | null,
-    packLabel: string | null,
-    packSize: string | null,
-    quantity: D | string,
-    unit: string,
-  ) => (packs ? `${fmt(packs)} ${packLabel ?? "colis"} de ${fmt(packSize!)} ${unit}` : `${fmt(quantity)} ${unit}`);
-  const blocks = d.orders.map((o) =>
-    [
+  const comment = supplierComment(d.group.comment);
+  const blocks = d.orders.map((o) => {
+    const own = ownComment(o.order.comment, d.group.comment);
+    return [
       `${o.establishment.name}${o.order.number ? ` (commande ${o.order.number})` : ""}`,
       `Livraison : ${[o.establishment.addressLine, [o.establishment.postalCode, o.establishment.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "adresse habituelle"}`,
+      ...(o.customerRef ? [`Numéro client : ${o.customerRef}`] : []),
+      ...(own ? [`À noter : ${own}`] : []),
       ...o.lines.map(
-        (l) =>
-          `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${qty(l.line.packs, l.line.packLabel, l.line.packSize, l.line.quantity, l.unit)}`,
+        (l) => `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${lineQuantityText(l.line, l.unit)}`,
       ),
       "",
-    ].join("\n"),
-  );
+    ].join("\n");
+  });
   return {
     subject:
-      `Commande groupée ${d.group.number ?? ""} — ${orgName} — ${d.orders.length} établissements — livraison le ${date}`.replace(
+      `Commande groupée ${d.group.number ?? ""} — ${orgName} — ${pluriel(d.orders.length, "établissement")} — livraison le ${date}`.replace(
         /\s+/g,
         " ",
       ),
     body: [
       "Bonjour,",
       "",
-      `Merci de bien vouloir livrer le ${date} les ${d.orders.length} établissements suivants (une facture par établissement, s'il vous plaît) :`,
+      `Merci de bien vouloir livrer le ${date} ${d.orders.length > 1 ? `les ${d.orders.length} établissements suivants (une facture par établissement, s'il vous plaît)` : "l'établissement suivant"} :`,
       "",
       ...blocks,
       "Total par produit :",
-      ...d.items.map((i) => `- ${i.name} : ${qty(i.packs, i.packLabel, i.packSize, i.quantity, i.unit)}`),
+      ...d.items.map((i) => `- ${i.name} : ${lineQuantityText(i, i.unit)}`),
       "",
-      d.group.comment ? `Commentaire : ${d.group.comment}` : "",
+      comment ? `Commentaire : ${comment}` : "",
       `Montant estimé : ${d.totals.totalHt.toFixed().replace(".", ",")} € HT, livraison comprise.`,
       "",
       "Cordialement,",

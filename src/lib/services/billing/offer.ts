@@ -1,14 +1,11 @@
-/**
- * Offre d'un compte : places restantes de l'offre de lancement, attribution à l'inscription, droit d'accès.
- * Aucun appel réseau ici : l'abonnement et le paiement sont dans `subscription.ts`.
- */
+/** Offre d'un compte : places restantes de l'offre de lancement et attribution à l'inscription. */
 import { and, count, eq, exists, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { LAUNCH_PLACES, OFFER_MONTHS, type BillingOffer } from "@/lib/billing/pricing";
-import { MARK, addMonths, billingState, type BillingState } from "@/lib/billing/state";
-import { paymentReady } from "@/lib/billing/stripe-client";
+import { freeEnd } from "@/lib/billing/calendar";
+import { MARK, addMonths } from "@/lib/billing/state";
 import { earlierTrial, rememberTrial } from "./trials";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -72,7 +69,7 @@ export async function insertOffer(
   now: Date,
   opts: { earlier?: Date | null; confirmed?: boolean } = {},
 ): Promise<boolean> {
-  const full = addMonths(now, OFFER_MONTHS[offer]);
+  const full = freeEnd(addMonths(now, OFFER_MONTHS[offer]));
   const freeUntil = opts.earlier && opts.earlier < full ? opts.earlier : full;
   const mark = opts.earlier ? MARK.reused : opts.confirmed ? MARK.confirmed : null;
   const [row] = await tx
@@ -91,21 +88,4 @@ export async function insertOffer(
     after: { offer, freeUntil: freeUntil.toISOString(), ...(opts.earlier ? { alreadyUsed: true } : {}) },
   });
   return true;
-}
-
-export type BillingAccount = typeof B.$inferSelect;
-
-export async function billingAccount(organizationId: string, dbx: DB | Tx = defaultDb): Promise<BillingAccount | null> {
-  const [row] = await dbx.select().from(B).where(eq(B.organizationId, organizationId)).limit(1);
-  return row ?? null;
-}
-
-/** Droit d'accès du compte (null : pas concerné par l'offre payante). */
-export async function accountBillingState(
-  org: { id: string; isDemo: boolean; isTest: boolean },
-  now = new Date(),
-  dbx: DB = defaultDb,
-): Promise<BillingState | null> {
-  if (org.isDemo || org.isTest) return null;
-  return billingState(await billingAccount(org.id, dbx), now, paymentReady());
 }

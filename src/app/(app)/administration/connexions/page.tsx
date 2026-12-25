@@ -13,12 +13,16 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { SETTINGS_TONE, type SettingsTone } from "@/components/ui/settings-list";
+import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
-import { cashpadOffered, moduleVisible, viewOf } from "@/lib/modules/packs";
+import { viewOf } from "@/lib/modules/packs";
+import { comptesARelier } from "@/lib/modules/comptes-a-relier";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
-import { getMetaStatus } from "@/lib/services/marketing/social";
-import { getMailSettings } from "@/lib/services/core/mail";
+import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
+import { getMailSettings, platformMail } from "@/lib/services/core/mail";
+import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";
@@ -43,10 +47,17 @@ function countState(linked: number, total: number): State {
   return { label: `${linked} sur ${total}`, tone: "warning" };
 }
 
+/** Pennylane : « En erreur » dès qu'un établissement l'est, sinon nombre d'établissements reliés. */
+function tokenState(list: readonly { status: string; hasToken: boolean }[]): State {
+  if (list.some((p) => p.hasToken && p.status === "error")) return ERROR;
+  return countState(list.filter((p) => p.hasToken && p.status === "connected").length, list.length);
+}
+
 /** Une ligne par compte : nom, à quoi il sert, état. Un clic ouvre le détail (relier, fiche, délier). */
 function Row({
   id,
   icon: Icon,
+  tone,
   title,
   hint,
   state,
@@ -55,6 +66,7 @@ function Row({
 }: {
   id: string;
   icon: LucideIcon;
+  tone: SettingsTone;
   title: string;
   hint: string;
   state: State | null;
@@ -65,16 +77,23 @@ function Row({
     <details id={`cx-${id}`} data-connection={id} open={open} className="group scroll-mt-24">
       <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
         <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-fg"
+          className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", SETTINGS_TONE[tone])}
           aria-hidden
         >
           <Icon className="h-5 w-5" />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-fg">{title}</span>
-          <span className="block truncate text-xs text-muted">{hint}</span>
+        {/* Au téléphone, l'état passe sous l'explication : le nom garde toute la largeur. */}
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-fg">{title}</span>
+            <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
+          </span>
+          {state && (
+            <Badge tone={state.tone} className="self-start sm:self-center">
+              {state.label}
+            </Badge>
+          )}
         </span>
-        {state && <Badge tone={state.tone}>{state.label}</Badge>}
         <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
       </summary>
       <div className="border-t border-border bg-surface-2/40 px-4 py-5">{children}</div>
@@ -86,6 +105,7 @@ function Row({
 function LinkRow({
   id,
   icon: Icon,
+  tone,
   title,
   hint,
   state,
@@ -93,6 +113,7 @@ function LinkRow({
 }: {
   id: string;
   icon: LucideIcon;
+  tone: SettingsTone;
   title: string;
   hint: string;
   state: State | null;
@@ -105,14 +126,24 @@ function LinkRow({
       href={href}
       className="flex min-h-16 scroll-mt-24 items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-surface-2"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2" aria-hidden>
+      <span
+        className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", SETTINGS_TONE[tone])}
+        aria-hidden
+      >
         <Icon className="h-5 w-5" />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="block truncate text-xs text-muted">{hint}</span>
+      {/* Au téléphone, l'état passe sous l'explication : le nom garde toute la largeur. */}
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{title}</span>
+          <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
+        </span>
+        {state && (
+          <Badge tone={state.tone} className="self-start sm:self-center">
+            {state.label}
+          </Badge>
+        )}
       </span>
-      {state && <Badge tone={state.tone}>{state.label}</Badge>}
       <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />
     </Link>
   );
@@ -132,36 +163,38 @@ export default async function ConnectionsPage({
   const s = await requirePage();
   const sp = await searchParams;
   const view = viewOf(s.org);
-  const google = moduleVisible("reputation", view) && hasPermission(s.ctx, "reviews.view");
-  const meta = moduleVisible("instagram", view) && hasPermission(s.ctx, "marketing.view");
-  const xhs = moduleVisible("xiaohongshu", view) && hasPermission(s.ctx, "marketing.view");
-  const club = moduleVisible("groupes", view) && hasPermission(s.ctx, "reservations.view");
-  const gmail = hasPermission(s.ctx, "team.view") && hasPermission(s.ctx, "connect.manage");
-  const pennylane = moduleVisible("banque", view) && hasPermission(s.ctx, "bank.view");
-  // Caisse Cashpad (v0.635.2) : un accès par établissement, saisi dans Ventes › Caisse Cashpad.
-  // Proposée à tous les packs qui lisent les ventes (planning, achats, finance), pas seulement à la Finance (20/12/2026).
-  const cashpad = cashpadOffered(view) && hasPermission(s.ctx, "sales.view");
+  const { google, meta, xhs, club, gmail, cashpad, pennylane } = comptesARelier(s.ctx, view);
   const flash = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 300) : null);
 
   const ests = (await loadScope(s.ctx, sp, { allowAll: false })).establishments.map((e) => ({
     id: e.id,
     name: e.name,
   }));
-  const [gst, metas, clubs, mail, cashpads, xhsAll] = await Promise.all([
+  const [gst, metas, clubs, mail, cashpads, xhsAll, pennylanes] = await Promise.all([
     google ? getGoogleStatus(s.ctx) : null,
     meta ? Promise.all(ests.map((e) => getMetaStatus(s.ctx, e.id))) : null,
     club ? clubStates(s, ests) : null,
     gmail ? getMailSettings(s.ctx) : null,
     cashpad ? Promise.all(ests.map((e) => getCashpadSettings(s.ctx, e.id))) : null,
     xhs ? xhsStates(s, ests) : null,
+    pennylane ? Promise.all(ests.map((e) => getPennylaneSettings(s.ctx, e.id))) : null,
   ]);
+  // Fiche reliée que Google refuse depuis un jour : jamais « Connecté » dans la liste avec une erreur dans le détail.
+  const unread = gst?.connected
+    ? await googleReadingProblems(
+        s.ctx,
+        gst.establishments.map((e) => e.id),
+      )
+    : [];
   const googleState: State | null = !gst
     ? null
-    : gst.connected
-      ? countState(gst.establishments.filter((e) => e.location).length, gst.establishments.length)
-      : gst.hasToken
-        ? ERROR
-        : TO_LINK;
+    : unread.length
+      ? ERROR
+      : gst.connected
+        ? countState(gst.establishments.filter((e) => e.location).length, gst.establishments.length)
+        : gst.hasToken
+          ? ERROR
+          : TO_LINK;
   const metaState = metas ? countState(metas.filter((m) => m.state === "connected").length, metas.length) : null;
   const clubState = clubs ? countState(clubs.filter((c) => c.conn.connected).length, clubs.length) : null;
   const mailState: State | null = !mail
@@ -170,13 +203,17 @@ export default async function ConnectionsPage({
       ? LINKED
       : mail.status === "error"
         ? ERROR
-        : { label: "Envoi par ALTAIR", tone: "neutral" };
+        : // Sans boîte ALTAIR de secours, rien ne part : ne pas promettre le contraire (C07-104).
+          (await platformMail())
+          ? { label: "Envoi par ALTAIR", tone: "neutral" }
+          : TO_LINK;
   // Cashpad : « En erreur » dès qu'un établissement l'est ; sinon nombre d'établissements reliés (unité confirmée).
   const cashpadState: State | null = !cashpads
     ? null
     : cashpads.some((c) => c.linked && c.status === "error")
       ? ERROR
       : countState(cashpads.filter((c) => c.linked && c.status === "connected").length, cashpads.length);
+  const pennylaneState = pennylanes ? tokenState(pennylanes) : null;
   // Retour de Meta ou changement d'établissement dans la ligne Facebook et Instagram : elle reste ouverte.
   const metaFlash = !!(flash("meta_relie") || flash("meta_erreur") || flash("e"));
 
@@ -202,11 +239,12 @@ export default async function ConnectionsPage({
           Demandez à la direction de relier les comptes du restaurant.
         </EmptyState>
       ) : (
-        <div className="max-w-3xl divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-xs">
+        <div className="max-w-2xl divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-xs">
           {google && (
             <Row
               id="google"
               icon={MapPin}
+              tone="marketing"
               title="Google"
               hint="Fiche, avis, réponses et actualités"
               state={googleState}
@@ -219,6 +257,7 @@ export default async function ConnectionsPage({
             <Row
               id="meta"
               icon={Share2}
+              tone="marketing"
               title="Facebook et Instagram"
               hint="Publications et statistiques, une connexion pour les deux"
               state={metaState}
@@ -231,6 +270,7 @@ export default async function ConnectionsPage({
             <Row
               id="xiaohongshu"
               icon={BookHeart}
+              tone="marketing"
               title="Xiaohongshu"
               hint="Le réseau des voyageurs chinois, un compte par établissement"
               state={countState(xhsAll.filter((x) => x.profile.linked).length, xhsAll.length)}
@@ -242,6 +282,7 @@ export default async function ConnectionsPage({
             <Row
               id="club"
               icon={Users}
+              tone="clients"
               title="Club des groupes"
               hint="Les groupes arrivent tout seuls, un compte par établissement"
               state={clubState}
@@ -253,8 +294,9 @@ export default async function ConnectionsPage({
             <LinkRow
               id="gmail"
               icon={Mail}
+              tone="reglages"
               title="Boîte Gmail d'envoi"
-              hint="Plannings, invitations et bons de commande envoyés depuis votre adresse"
+              hint="Plannings, invitations et commandes, depuis votre adresse"
               state={mailState}
               href="/equipe/emails"
             />
@@ -263,6 +305,7 @@ export default async function ConnectionsPage({
             <LinkRow
               id="cashpad"
               icon={Receipt}
+              tone="finance"
               title="Caisse Cashpad"
               hint="Ventes de chaque service, un accès par établissement"
               state={cashpadState}
@@ -273,9 +316,10 @@ export default async function ConnectionsPage({
             <LinkRow
               id="pennylane"
               icon={Landmark}
+              tone="finance"
               title="Pennylane"
               hint="Comptabilité et banque"
-              state={null}
+              state={pennylaneState}
               href="/banque/pennylane"
             />
           )}

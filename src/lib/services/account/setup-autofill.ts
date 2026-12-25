@@ -16,14 +16,14 @@ import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
 import { createSupplier, supplierSchema } from "@/lib/services/purchasing/purchases";
 import {
   contractSchema,
-  createEmployee,
   employeeSchema,
   type ContractInput,
   type EmployeeInput,
-} from "@/lib/services/team/team";
+} from "@/lib/services/team/team-commun";
+import { createEmployee } from "@/lib/services/team/team";
 import { contractKindLabel, hcrPosition, HCR_POSITIONS } from "@/lib/team/hr";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { ZodError, type z } from "zod";
+import type { z } from "zod";
 import {
   EMPLOYEE_FIELDS,
   SUPPLIER_FIELDS,
@@ -34,33 +34,19 @@ import {
   parseFrDecimal,
   parseGender,
   parseSetupFile,
+  restorePhoneZero,
+  restorePostalZero,
   personKey,
 } from "@/lib/imports/setup-files";
 
 type SupplierInput = z.input<typeof supplierSchema>;
 import { writeAudit } from "@/lib/services/core/audit";
-import { DomainError } from "@/lib/errors";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { guessCourseOf } from "@/lib/recipes/course";
+import { DomainError, raisonLisible } from "@/lib/errors";
 
 export class AutofillError extends DomainError {}
 export type CourseCode = (typeof COURSES)[number]["code"];
-
-/** Catégorie de caisse → type de plat (indicatif, modifiable avant validation). */
-export function guessCourse(category: string | null, product: string): CourseCode {
-  const s = normalizeLabelKey(`${category ?? ""} ${product}`);
-  if (
-    /\b(desserts?|patisseries?|glaces?|sorbets?|tartes?|fondant|tiramisu|mousse|creme brulee|cafe gourmand)\b/.test(s)
-  )
-    return "dessert";
-  if (
-    /\b(boissons?|vins?|bieres?|cocktails?|softs?|cafes?|thes?|aperitifs?|digestifs?|eaux?|jus|sodas?|spiritueux|champagnes?|alcools?|chocolat chaud|expresso|cappuccino|pression)\b/.test(
-      s,
-    )
-  )
-    return "boisson";
-  if (/\b(entrees?|starters?|soupes?|veloutes?|salades? entree|tapas|a partager)\b/.test(s)) return "entree";
-  if (/\b(accompagnements?|garnitures?|frites|supplements?)\b/.test(s)) return "accompagnement";
-  return "plat";
-}
 
 export type MenuCandidate = {
   key: string;
@@ -130,7 +116,7 @@ export async function menuCandidates(ctx: AccessContext, dbx: DB = defaultDb): P
       label,
       code: r.code,
       category: r.category,
-      course: guessCourse(r.category, label),
+      course: guessCourseOf({ name: label, category: r.category, sellingPriceTtc: r.unit }),
       priceTtc: r.unit,
       vatRate: r.vatRate,
       quantity: "0",
@@ -201,7 +187,15 @@ export async function supplierCandidates(ctx: AccessContext, dbx: DB = defaultDb
   const rows = await dbx
     .select({ name: P.thirdParty, n: sql<number>`count(*)::int`, last: sql<string | null>`max(${P.date})::text` })
     .from(P)
-    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.kind, "supplier_invoice"), isNotNull(P.thirdParty)))
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.kind, "supplier_invoice"),
+        isNotNull(P.thirdParty),
+        // Une facture retirée de Pennylane ne fait plus proposer son fournisseur (C19-210).
+        sql`${P.raw}->>'archived_at' IS NULL`,
+      ),
+    )
     .groupBy(P.thirdParty);
   const existing = new Set(
     (
@@ -255,14 +249,11 @@ export async function createSuppliersFromPennylane(ctx: AccessContext, keys: str
 export type ImportLine = { line: number; label: string; status: "new" | "duplicate" | "error"; message: string | null };
 export type ImportReport = { lines: ImportLine[]; created: number; dryRun: boolean; columns: Record<string, string> };
 
-const firstIssue = (e: unknown) => {
-  if (e instanceof ZodError) return e.issues[0]?.message ?? "Ligne invalide";
-  return e instanceof Error ? e.message : "Ligne invalide";
-};
+const firstIssue = (e: unknown) => raisonLisible(e, "Ligne invalide");
 
 /**
  * Salariés depuis un fichier (export du logiciel de paie, tableur). Aperçu (dryRun) puis création, tout ou rien.
- * Doublon = même prénom et nom déjà présents dans l'organisation ou plus haut dans le fichier. NIR et IBAN ne sont jamais lus
+ * Doublon = même prénom et nom déjà présents dans l'organisation ou plus haut dans le fichier, sauf dates de naissance différentes. NIR et IBAN ne sont jamais lus
  * depuis un fichier. Audit RH R-22 (v0.438) : quand la ligne donne le poste, le type de contrat et la date d'entrée, le contrat
  * est créé avec (heures, taux, fin, motif) et l'équipe suit le poste ; sans ces colonnes, le contrat se complète sur la fiche.
  */
@@ -274,20 +265,30 @@ export async function importEmployeesFile(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const parsed = parseSetupFile(input.fileName, input.bytes, EMPLOYEE_FIELDS);
-  const existing = await dbx
-    .select({ f: schema.employees.firstName, l: schema.employees.birthName, u: schema.employees.lastName })
-    .from(schema.employees)
-    .where(eq(schema.employees.organizationId, ctx.organizationId));
-  const seen = new Set(existing.flatMap((e) => [personKey(e.f, e.l), personKey(e.f, e.u)]));
+  const people = (q: Pick<DB, "select">) =>
+    q
+      .select({
+        f: schema.employees.firstName,
+        l: schema.employees.birthName,
+        u: schema.employees.lastName,
+        b: schema.employees.birthDate,
+      })
+      .from(schema.employees)
+      .where(eq(schema.employees.organizationId, ctx.organizationId));
+  const existing = await people(dbx);
+  // Deux homonymes nés à des dates différentes sont deux personnes (C02-031) ; sans date d'un côté, on garde l'avertissement.
+  const seen = new Map<string, (string | null)[]>();
+  const remember = (key: string, birth: string | null) => seen.set(key, [...(seen.get(key) ?? []), birth]);
+  for (const e of existing) for (const k of new Set([personKey(e.f, e.l), personKey(e.f, e.u)])) remember(k, e.b);
   const team = (input.defaultTeam ?? "").trim() || "Salle";
   const plan: { line: ImportLine; input: (EmployeeInput & { contract?: ContractInput }) | null }[] = parsed.rows.map(
     (r) => {
       const v = r.values;
       const label = `${v.firstName ?? ""} ${v.birthName ?? ""}`.trim() || `Ligne ${r.line}`;
       const key = personKey(v.firstName ?? "", v.birthName ?? "");
-      if (seen.has(key))
-        return { line: { line: r.line, label, status: "duplicate", message: "Déjà présent : ignoré." }, input: null };
       const birthDate = parseFrDate(v.birthDate ?? "");
+      if (seen.get(key)?.some((b) => !b || !birthDate || b === birthDate))
+        return { line: { line: r.line, label, status: "duplicate", message: "Déjà présent : ignoré." }, input: null };
       if (birthDate === undefined)
         return {
           line: {
@@ -310,10 +311,10 @@ export async function importEmployeesFile(
         birthName: v.birthName ?? "",
         lastName: v.lastName || null,
         email: v.email || null,
-        phone: v.phone || null,
+        phone: restorePhoneZero(v.phone ?? "") || null,
         birthDate,
         addressLine: v.addressLine || null,
-        postalCode: v.postalCode || null,
+        postalCode: restorePostalZero(v.postalCode ?? "") || null,
         city: v.city || null,
         gender: parseGender(v.gender ?? ""),
       } as EmployeeInput & { contract?: ContractInput };
@@ -323,7 +324,7 @@ export async function importEmployeesFile(
           line: { line: r.line, label, status: "error", message: check.error.issues[0]?.message ?? "Ligne invalide" },
           input: null,
         };
-      seen.add(key);
+      remember(key, birthDate);
       return {
         line: {
           line: r.line,
@@ -349,6 +350,13 @@ export async function importEmployeesFile(
   const todo = plan.filter((p) => p.input);
   if (!todo.length) throw new AutofillError("Aucun nouveau salarié dans ce fichier.");
   await dbx.transaction(async (tx) => {
+    // C07-079 : le même fichier importé deux fois au même instant annonçait deux créations, et créait des doublons si le
+    // premier import durait plus d'une minute (délai de `dejaSaisi`).
+    await unSeulGeste(tx, `employees:${ctx.organizationId}`);
+    if ((await people(tx)).length !== existing.length)
+      throw new AutofillError(
+        "La liste des salariés vient de changer. Relancez l'aperçu avant d'importer. Rien n'a été créé.",
+      );
     for (const p of todo) {
       try {
         await createEmployee(ctx, p.input!, tx);
@@ -449,9 +457,9 @@ export async function importSuppliersFile(
       vatNumber: opt(v.vatNumber),
       contactName: opt(v.contactName),
       email: opt(v.email),
-      phone: opt(v.phone),
+      phone: opt(restorePhoneZero(v.phone ?? "")),
       addressLine: opt(v.addressLine),
-      postalCode: opt(v.postalCode),
+      postalCode: opt(restorePostalZero(v.postalCode ?? "")),
       city: opt(v.city),
       paymentTermsDays: opt((v.paymentTermsDays ?? "").replace(/\D/g, "")),
     } as SupplierInput;

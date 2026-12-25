@@ -441,6 +441,11 @@ export const purchaseItems = pgTable(
     /** Prix catalogue HT par unité de stock, saisi à la main ; utilisé seulement en l'absence de facture. */
     catalogPriceHt: numeric("catalog_price_ht", { precision: 19, scale: 6 }),
     catalogPriceDate: date("catalog_price_date"),
+    /**
+     * Passage « au litre » ou « au kilo » (audit 360°, C03-077) : avant cet instant, prix et comptages étaient par fût, par bouteille…
+     * Ils ne sont plus lus dans la nouvelle unité. Null = unité jamais convertie.
+     */
+    unitConvertedAt: timestamp("unit_converted_at", { withTimezone: true }),
     /** Allergènes réglementaires (codes de src/lib/recipes/allergens.ts) : contient / peut contenir des traces. */
     allergens: text("allergens")
       .array()
@@ -1088,6 +1093,11 @@ export const purchaseOrders = pgTable(
     /** Écarts fournisseur (bon de livraison lu, facture Pennylane) vus et traités : l'alerte s'éteint jusqu'au prochain document. */
     supplierGapsAckAt: timestamp("supplier_gaps_ack_at", { withTimezone: true }),
     supplierGapsAckBy: uuid("supplier_gaps_ack_by").references((): AnyPgColumn => users.id),
+    /**
+     * Facture comparée au moment de « vus et traités » (son numéro, sinon son identifiant), null s'il n'y en avait pas encore :
+     * une facture trop chère arrivée après est de nouveau signalée. « toutes » : traité avant que ce soit noté (C03-203).
+     */
+    supplierGapsAckInvoice: text("supplier_gaps_ack_invoice"),
     receivedHt: money("received_ht"),
     receptionComment: text("reception_comment"),
     receivedBy: uuid("received_by").references(() => users.id),
@@ -1227,7 +1237,7 @@ export const purchaseCarts = pgTable(
       .notNull()
       .references(() => establishments.id, { onDelete: "cascade" }),
     lines: jsonb("lines")
-      .$type<{ itemId: string; supplierId: string; amount: string }[]>()
+      .$type<{ itemId: string; supplierId: string; amount: string; pack?: string }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
@@ -1760,10 +1770,7 @@ export const supplierOffers = pgTable(
       .where(sql`${t.archivedAt} IS NULL`),
     check("supplier_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
     check("supplier_offers_order_pack_ck", sql`${t.orderPackSize} IS NULL OR ${t.orderPackSize} > 0`),
-    check(
-      "supplier_offers_unit_ck",
-      sql`${t.contentUnit} IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')`,
-    ),
+    check("supplier_offers_unit_ck", sql`${t.contentUnit} IN (${sql.raw(sqlInList(PURCHASE_UNIT_CODES))})`),
     check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
   ],
 );
@@ -1865,6 +1872,8 @@ export const deliveryNoteScans = pgTable(
       }[];
       engine?: "ocr" | "ia";
       learned?: { itemId: string; name: string; kind: "barcode" | "supplier_ref"; code: string }[];
+      /** Bon de plusieurs pages : lectures des pages précédentes, dans l'ordre. `lines` réunit alors toutes les pages (C03-204). */
+      pages?: string[];
     }>(),
     error: text("error"),
     costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
@@ -2288,8 +2297,12 @@ export interface PendingPriceLine {
   rawPrice: string;
   itemId: string | null;
   itemName: string | null;
+  /** Unité de la fiche à la lecture ; absente sur les mercuriales reçues avant le tour 68. */
+  unit?: string | null;
+  /** TVA écrite dans le fichier (v0.2416). */
+  vatRate?: string | null;
   newPrice: string | null;
   oldPrice: string | null;
   variation: string | null;
-  reason: "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau" | "non_verifie";
+  reason: "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "unite" | "nouveau" | "non_verifie";
 }

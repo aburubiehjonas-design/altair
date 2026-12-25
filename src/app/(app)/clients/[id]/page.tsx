@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { channelProof } from "@/lib/reservations/consent-proof";
 import type { Metadata } from "next";
@@ -18,6 +19,7 @@ import { reservationsOpen } from "@/lib/reservations/links";
 import { viewOf } from "@/lib/modules/packs";
 import { formatPhone, sourceLabel, statusLabel, statusTone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
@@ -41,6 +43,8 @@ export const metadata: Metadata = { title: "Fiche client" };
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${iso}T12:00:00Z`));
+/** Réservations montrées d'emblée ; les plus anciennes s'ouvrent d'un toucher. */
+const HISTORY_FIRST = 8;
 const btn =
   "inline-flex h-12 items-center justify-center rounded-btn px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
 
@@ -115,6 +119,22 @@ export default async function CustomerPage({
     ["Première visite", st.firstVisit ? fmt(st.firstVisit) : "—"],
     ["Dernière visite", st.lastVisit ? fmt(st.lastVisit) : "—"],
   ];
+  const row = (h: (typeof g.history)[number]) => (
+    <li key={h.id}>
+      {resOpen ? (
+        <Link
+          href={`/reservations/${h.id}`}
+          className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent"
+        >
+          <ReservationRow h={h} />
+        </Link>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
+          <ReservationRow h={h} />
+        </div>
+      )}
+    </li>
+  );
   return (
     <>
       <PageHeader
@@ -210,15 +230,17 @@ export default async function CustomerPage({
               Fiche
             </CardTitle>
             {canManage ? (
-              <ActionForm
-                action={updateCustomerAction}
-                hidden={{ id: c.id }}
-                submit="Enregistrer la fiche"
-                buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
-              >
-                <OpenedSince />
-                <CustomerFields c={c} knownTags={known.map((t) => t.tag)} />
-              </ActionForm>
+              <PhoneFold label="Modifier les coordonnées et les notes">
+                <ActionForm
+                  action={updateCustomerAction}
+                  hidden={{ id: c.id }}
+                  submit="Enregistrer la fiche"
+                  buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
+                >
+                  <OpenedSince />
+                  <CustomerFields c={c} knownTags={known.map((t) => t.tag)} />
+                </ActionForm>
+              </PhoneFold>
             ) : (
               <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 {(
@@ -241,24 +263,17 @@ export default async function CustomerPage({
               Historique des réservations <span className="text-sm font-normal text-muted">({st.bookings})</span>
             </h2>
             {g.history.length ? (
-              <ul className="divide-y divide-border">
-                {g.history.map((h) => (
-                  <li key={h.id}>
-                    {resOpen ? (
-                      <Link
-                        href={`/reservations/${h.id}`}
-                        className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent"
-                      >
-                        <ReservationRow h={h} />
-                      </Link>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
-                        <ReservationRow h={h} />
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="divide-y divide-border">{g.history.slice(0, HISTORY_FIRST).map(row)}</ul>
+                {g.history.length > HISTORY_FIRST && (
+                  <details className="mt-2" data-history-more>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm text-accent">
+                      Voir les {g.history.length - HISTORY_FIRST} précédentes
+                    </summary>
+                    <ul className="divide-y divide-border">{g.history.slice(HISTORY_FIRST).map(row)}</ul>
+                  </details>
+                )}
+              </>
             ) : (
               <p className="text-sm text-muted">Aucune réservation.</p>
             )}
@@ -397,71 +412,83 @@ export default async function CustomerPage({
               })}
             </p>
             {canManage && (
-              <ActionForm
-                action={consentAction}
-                hidden={{ id: c.id }}
-                submit="Enregistrer les consentements"
-                buttonClass={`${btn} w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
-              >
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name="consentEmail"
-                    value="1"
-                    defaultChecked={c.consentEmail}
-                    className="h-5 w-5"
-                  />
-                  Accepte les e-mails (offres, événements)
-                </label>
-                <label className="flex items-center gap-2 pl-7 text-sm">
-                  <input
-                    type="checkbox"
-                    name="consentEmailTracking"
-                    value="1"
-                    defaultChecked={c.consentEmailTracking}
-                    className="h-5 w-5"
-                  />
-                  Accepte qu&apos;on mesure l&apos;ouverture et les clics
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name="consentSms"
-                    value="1"
-                    defaultChecked={c.consentSms}
-                    className="h-5 w-5"
-                  />
-                  Accepte les SMS
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name="consentWhatsapp"
-                    value="1"
-                    defaultChecked={c.consentWhatsapp}
-                    className="h-5 w-5"
-                  />
-                  Accepte WhatsApp
-                </label>
-                <div>
-                  <Label htmlFor="c-src">Comment l&apos;accord a été donné</Label>
-                  <select
-                    id="c-src"
-                    name="source"
-                    defaultValue={
-                      c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource) ? c.consentSource : ""
-                    }
-                    className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10"
-                  >
-                    <option value="">—</option>
-                    {CONSENT_SOURCES.map((x) => (
-                      <option key={x.code} value={x.code}>
-                        {x.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </ActionForm>
+              <PhoneFold label="Modifier les consentements">
+                <ActionForm
+                  // Après une fusion, les cases reprennent les accords enregistrés : une case périmée les retirerait au prochain enregistrement.
+                  key={[
+                    c.consentEmail,
+                    c.consentEmailTracking,
+                    c.consentSms,
+                    c.consentWhatsapp,
+                    c.consentSource,
+                  ].join()}
+                  action={consentAction}
+                  hidden={{ id: c.id }}
+                  submit="Enregistrer les consentements"
+                  buttonClass={`${btn} w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
+                >
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      name="consentEmail"
+                      value="1"
+                      defaultChecked={c.consentEmail}
+                      className="h-5 w-5"
+                    />
+                    Accepte les e-mails (offres, événements)
+                  </label>
+                  <label className="flex items-center gap-2 pl-7 text-sm">
+                    <input
+                      type="checkbox"
+                      name="consentEmailTracking"
+                      value="1"
+                      defaultChecked={c.consentEmailTracking}
+                      className="h-5 w-5"
+                    />
+                    Accepte qu&apos;on mesure l&apos;ouverture et les clics
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      name="consentSms"
+                      value="1"
+                      defaultChecked={c.consentSms}
+                      className="h-5 w-5"
+                    />
+                    Accepte les SMS
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      name="consentWhatsapp"
+                      value="1"
+                      defaultChecked={c.consentWhatsapp}
+                      className="h-5 w-5"
+                    />
+                    Accepte WhatsApp
+                  </label>
+                  <div>
+                    <Label htmlFor="c-src">Comment l&apos;accord a été donné</Label>
+                    <KeptSelect
+                      id="c-src"
+                      name="source"
+                      defaultValue={
+                        c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource)
+                          ? c.consentSource
+                          : ""
+                      }
+                      className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10"
+                    >
+                      <option value="">—</option>
+                      {CONSENT_SOURCES.map((x) => (
+                        <option key={x.code} value={x.code}>
+                          {x.label}
+                        </option>
+                      ))}
+                    </KeptSelect>
+                  </div>
+                </ActionForm>
+              </PhoneFold>
             )}
           </Card>
           {canManage && dups.length > 0 && (
@@ -495,25 +522,28 @@ export default async function CustomerPage({
           {canManage && (
             <Card>
               <h2 className="mb-1 text-lead font-semibold text-fg">Effacer les données (RGPD)</h2>
-              <p className="mb-3 text-xs text-muted">
-                À la demande du client : nom, téléphone, e-mail, allergies, préférences et notes sont effacés de la
-                fiche, de ses réservations, des newsletters et des e-mails envoyés. Les réservations restent dans les
-                chiffres, sans nom ; un devis accepté est gardé 10 ans (pièce comptable). Irréversible.
-              </p>
-              <ActionForm
-                action={anonymizeAction}
-                hidden={{ id: c.id }}
-                submit="Anonymiser la fiche"
-                buttonClass={`${btn} w-full border border-danger/50 bg-surface text-danger shadow-xs hover:bg-danger/8`}
-                confirm="Anonymiser définitivement cette fiche client ?"
-              >
-                <div>
-                  <Label htmlFor="c-confirm" required>
-                    Tapez ANONYMISER pour confirmer
-                  </Label>
-                  <Input id="c-confirm" name="confirm" required autoComplete="off" />
-                </div>
-              </ActionForm>
+              <PhoneFold label="Voir et effacer">
+                <p className="mb-3 text-xs text-muted">
+                  À la demande du client : nom, téléphone, e-mail, allergies, préférences et notes sont effacés de la
+                  fiche, de ses réservations, des newsletters et des e-mails envoyés, et sa carte de fidélité est
+                  désactivée. Les réservations restent dans les chiffres, sans nom ; un devis accepté est gardé 10 ans
+                  (pièce comptable). Irréversible.
+                </p>
+                <ActionForm
+                  action={anonymizeAction}
+                  hidden={{ id: c.id }}
+                  submit="Anonymiser la fiche"
+                  buttonClass={`${btn} w-full border border-danger/50 bg-surface text-danger shadow-xs hover:bg-danger/8`}
+                  confirm="Anonymiser définitivement cette fiche client ? Son nom, son téléphone, son e-mail et ses notes sont effacés, sans retour possible."
+                >
+                  <div>
+                    <Label htmlFor="c-confirm" required>
+                      Tapez ANONYMISER pour confirmer
+                    </Label>
+                    <Input id="c-confirm" name="confirm" required autoComplete="off" />
+                  </div>
+                </ActionForm>
+              </PhoneFold>
             </Card>
           )}
           <p className="text-xs text-muted">Fiche créée le {fmtDateTime(c.createdAt)}.</p>

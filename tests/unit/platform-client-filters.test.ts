@@ -5,6 +5,7 @@ import { countClientFilters, matchesClientFilter, parseClientFilter } from "@/li
 const now = new Date("2026-12-20T12:00:00Z");
 const day = 86_400_000;
 const org = (o: Partial<{ createdAt: Date; suspendedAt: Date | null; closureRequestedAt: Date | null }> = {}) => ({
+  kind: "production" as const,
   createdAt: new Date(now.getTime() - 30 * day),
   suspendedAt: null,
   closureRequestedAt: null,
@@ -32,6 +33,6 @@ describe("filtres de la liste des clients", () => {
       [org(), org({ suspendedAt: now }), org({ suspendedAt: now, closureRequestedAt: now }), org({ createdAt: now })],
       now,
     );
-    expect(c).toEqual({ tous: 4, actifs: 2, nouveaux: 1, suspendus: 1, suppression: 1 });
+    expect(c).toEqual({ tous: 4, actifs: 2, nouveaux: 1, suspendus: 1, suppression: 1, internes: 0 });
   });
 });

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { TeamError } from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
 import { transferEmployee, transferTargets } from "@/lib/services/team/employee-transfer";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -24,7 +24,7 @@ export async function transferEmployeeAction(_p: FormState, f: FormData): Promis
     if (r.mode === "meme_compte")
       return {
         status: "success",
-        message: `Salarié transféré à ${name?.name ?? "l'établissement choisi"}.${r.futureShifts ? ` ${pluriel(r.futureShifts, "shift déjà posé", "shifts déjà posés")} dans l'ancien établissement à partir de cette date : à déplacer ou supprimer au planning.` : ""}`,
+        message: `Salarié transféré à ${name?.name ?? "l'établissement choisi"}.${r.futureShifts ? ` ${pluriel(r.futureShifts, "shift déjà posé", "shifts déjà posés")} dans l'ancien établissement à partir de cette date : à déplacer ou supprimer au planning.` : ""}${r.access === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Réglages › Équipe et accès." : ""}`,
       };
     return {
       status: "success",
@@ -33,6 +33,6 @@ export async function transferEmployeeAction(_p: FormState, f: FormData): Promis
   } catch (e) {
     if (e instanceof TeamError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[équipe, transfert]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }
 }

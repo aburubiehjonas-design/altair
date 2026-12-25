@@ -1,3 +1,4 @@
+import { uneLigne } from "@/lib/platform/texte";
 import { trouve } from "@/lib/format/sans-accent";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -11,20 +12,20 @@ import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform
 import { founderSummary } from "@/lib/platform/founder-summary";
 import {
   CLIENT_FILTERS,
+  CLIENT_SORTS,
   countClientFilters,
   matchesClientFilter,
   parseClientFilter,
+  parseClientSort,
+  sortClients,
 } from "@/lib/platform/client-filters";
-import { Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
+import { pageParam, param } from "@/lib/web/params";
 import { pluriel } from "@/lib/format/pluriel";
-import { LAUNCH_PLACES, OFFER_LABEL, placesLeft, priceLabel } from "@/lib/billing/pricing";
-import { isLive } from "@/lib/billing/state";
-import { countRealAccounts } from "@/lib/services/billing/offer";
-import { billingOverview } from "@/lib/services/billing/billing-admin";
 import { AssistButton } from "./assist-button";
-import { dateFr, dateTimeFr, iconButton } from "./tabs";
+import { dateFr, dateTimeFr, iconButton, num } from "./tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR");
@@ -37,48 +38,53 @@ const HEALTH: Record<CheckStatus, { tone: "success" | "warning" | "danger" | "ne
   inconnu: { tone: "neutral", label: "Non mesuré" },
 };
 
-const CLIENTS_PER_PAGE = 50;
+const CLIENTS_PER_PAGE = 25;
 
 type Org = Awaited<ReturnType<typeof listPlatformOrganizations>>[number];
 
 /**
  * Admin ALTAIR › Clients (refonte v0.660) : en tête les chiffres du fondateur (ALTAIR seulement, AD-16), puis la liste des
- * clients avec recherche et filtres (Actifs, Nouveaux, Suspendus, Suppression prévue), 50 par page (AA-13). Informations de
+ * clients avec recherche, filtres et tri (les nouveaux restaurants d'abord), 25 par page (C14-003). Informations de
  * compte seulement ; pour aider un restaurant, « Se connecter » avec un motif obligatoire.
  */
 export default async function PlatformPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; filtre?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
-  const q = (sp.q ?? "").trim().toLowerCase();
-  const filter = parseClientFilter(sp.filtre);
-  const [all, settings, health, accounts, money] = await Promise.all([
+  const typed = uneLigne(param(sp.q)).slice(0, 100);
+  const q = typed.toLowerCase();
+  const filter = parseClientFilter(param(sp.filtre));
+  const sort = parseClientSort(param(sp.tri));
+  const [all, settings, health] = await Promise.all([
     listPlatformOrganizations(s.user.id),
     getPlatformSettings(),
     systemChecks(s.user.id)
       .then(overall)
       .catch((): CheckStatus => "inconnu"),
-    countRealAccounts(),
-    billingOverview(s.user.id),
   ]);
   // Recherche par nom, e-mail du propriétaire, ville ou groupe (AD-10), puis filtre.
   const searched = q
     ? all.filter((o) => [o.name, o.ownerEmail ?? "", ...o.cities, ...o.groups].some((v) => trouve(v, q)))
     : all;
   const counts = countClientFilters(searched);
-  const found = searched.filter((o) => matchesClientFilter(o, filter));
+  const found = sortClients(
+    searched.filter((o) => matchesClientFilter(o, filter)),
+    sort,
+  );
   const pages = Math.max(1, Math.ceil(found.length / CLIENTS_PER_PAGE));
-  const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
+  const page = Math.min(pages, pageParam(sp.page));
   const orgs = found.slice((page - 1) * CLIENTS_PER_PAGE, page * CLIENTS_PER_PAGE);
-  const href = (p: { filtre?: string; page?: number }) => {
+  const href = (p: { filtre?: string; tri?: string; page?: number }) => {
     const u = new URLSearchParams();
-    if (q) u.set("q", sp.q ?? "");
+    if (q) u.set("q", typed);
     const f = p.filtre ?? filter;
     if (f !== "tous") u.set("filtre", f);
+    const t = p.tri ?? sort;
+    if (t !== "recents") u.set("tri", t);
     if (p.page && p.page > 1) u.set("page", String(p.page));
     const str = u.toString();
     return str ? `/plateforme?${str}` : "/plateforme";
@@ -88,15 +94,16 @@ export default async function PlatformPage({
   const stats: { label: string; value: ReactNode; hint?: string; href?: string }[] = [
     {
       label: "Restaurants inscrits",
-      value: sum.restaurants,
+      value: num(sum.restaurants),
       hint: [
-        pluriel(sum.establishments, "établissement"),
-        sum.suspended ? `${sum.suspended} suspendu${sum.suspended > 1 ? "s" : ""}` : "",
+        pluriel(num(sum.establishments), "établissement"),
+        sum.suspended ? pluriel(num(sum.suspended), "suspendu") : "",
+        sum.closing ? pluriel(num(sum.closing), "suppression prévue", "suppressions prévues") : "",
       ]
         .filter(Boolean)
         .join(" · "),
     },
-    { label: "Nouveaux cette semaine", value: sum.newThisWeek, href: href({ filtre: "nouveaux" }) },
+    { label: "Nouveaux cette semaine", value: num(sum.newThisWeek), href: href({ filtre: "nouveaux" }) },
     {
       label: "Santé du site",
       value: <Badge tone={HEALTH[health].tone}>{HEALTH[health].label}</Badge>,
@@ -107,53 +114,11 @@ export default async function PlatformPage({
       value: settings.signupOpen ? <Badge tone="success">Ouvertes</Badge> : <Badge tone="warning">Fermées</Badge>,
       href: "/plateforme/site",
     },
-    {
-      label: "Places de lancement",
-      value: `${placesLeft(accounts)} sur ${LAUNCH_PLACES}`,
-      hint: "le nombre affiché sur le site",
-      href: "/plateforme/site",
-    },
-    {
-      label: "Abonnements payés",
-      value: `${priceLabel(money.monthlyHt)} HT par mois`,
-      hint: [
-        pluriel(money.paying, "abonné"),
-        money.waiting ? `${money.waiting} en période gratuite` : "",
-        money.lastCheck ? `vérifié avec Stripe le ${dateFr(money.lastCheck)}` : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    },
-    ...(money.toCheck.length
-      ? [
-          {
-            label: "Paiements à vérifier",
-            value: <Badge tone="danger">{money.toCheck.length}</Badge>,
-            hint: money.toCheck
-              .slice(0, 3)
-              .map((x) => x.name)
-              .join(", "),
-            href: `/plateforme/${money.toCheck[0]!.id}`,
-          },
-        ]
-      : []),
   ];
-  const canAssist = (o: Org) => !o.suspendedAt && !o.hasPlatformAdmin;
+  const canAssist = (o: Org) => !o.suspendedAt && !o.hasPlatformAdmin && o.hasActiveOwner;
   const modules = (o: Org) => o.modulePacks.filter(isPackCode).map((p) => PACK_LABEL[p]);
-  const owes = (o: Org) => !!o.billing?.owes;
-  const offer = (o: Org) =>
-    !o.billing
-      ? null
-      : isLive(o.billing.status)
-        ? owes(o)
-          ? "Paiement à régler"
-          : "Abonné"
-        : owes(o)
-          ? "Facture impayée"
-          : `${OFFER_LABEL[o.billing.offer]} jusqu'au ${dateFr(o.billing.freeUntil)}`;
   const badges = (o: Org) => (
     <>
-      {offer(o) && <Badge tone={owes(o) ? "danger" : "accent"}>{offer(o)}</Badge>}
       {o.kind !== "production" && (
         <Badge tone={o.kind === "test" ? "info" : "demo"}>{o.kind === "test" ? "ALTAIR" : "Démo"}</Badge>
       )}
@@ -180,8 +145,19 @@ export default async function PlatformPage({
     );
   return (
     <>
+      {param(sp.supprime) === "1" && (
+        <div className="mb-6" role="status" data-client-supprime>
+          <Alert tone="success" title="Client supprimé définitivement">
+            Ses données sont effacées. La trace de la suppression est dans{" "}
+            <Link href="/plateforme/journal" className="inline-flex min-h-6 items-center underline">
+              Technique › Journal
+            </Link>
+            .
+          </Alert>
+        </div>
+      )}
       <section aria-label="ALTAIR en chiffres" className="mb-6" data-founder-summary>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((x) => {
             const body = (
               <>
@@ -218,18 +194,20 @@ export default async function PlatformPage({
         <label htmlFor="pf-q" className="sr-only">
           Rechercher un client
         </label>
-        <div className="flex h-11 flex-1 items-center gap-2 rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
+        <div className="flex min-h-11 flex-1 items-center gap-2 overflow-hidden rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
           <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
           <input
             id="pf-q"
             name="q"
             type="search"
-            defaultValue={sp.q ?? ""}
+            defaultValue={typed}
+            maxLength={100}
             placeholder="Rechercher un client (nom, e-mail, ville, groupe)"
-            className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+            className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
         </div>
         {filter !== "tous" && <input type="hidden" name="filtre" value={filter} />}
+        {sort !== "recents" && <input type="hidden" name="tri" value={sort} />}
       </form>
       <FilterChips
         label="Filtrer les clients"
@@ -242,6 +220,24 @@ export default async function PlatformPage({
         }))}
       />
 
+      <nav
+        aria-label="Trier les clients"
+        className="mb-3 flex items-center gap-x-1 overflow-x-auto text-sm [scrollbar-width:none] sm:flex-wrap"
+        data-clients-tri
+      >
+        <span className="mr-1 shrink-0 text-muted">Trier :</span>
+        {CLIENT_SORTS.map((x) => (
+          <Link
+            key={x.key}
+            href={href({ tri: x.key })}
+            aria-current={x.key === sort ? "true" : undefined}
+            className="inline-flex min-h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-muted hover:text-fg aria-[current=true]:bg-accent-soft aria-[current=true]:font-semibold aria-[current=true]:text-accent pointer-coarse:min-h-11"
+          >
+            {x.label}
+          </Link>
+        ))}
+      </nav>
+
       {orgs.length === 0 ? (
         <EmptyState title={q || filter !== "tous" ? "Aucun client ne correspond" : "Aucun client"}>
           {q || filter !== "tous" ? (
@@ -251,47 +247,43 @@ export default async function PlatformPage({
           ) : null}
         </EmptyState>
       ) : (
-        <Card className="p-0 sm:p-0">
+        <Card className="p-0!">
           {/* Téléphone (AD-09) : une carte par client, nom sur toute la largeur, boutons dessous. */}
           <ul className="divide-y divide-border lg:hidden" data-clients-cards>
             {orgs.map((o) => (
-              <li key={o.id} className="px-4 py-3.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Link
-                    href={`/plateforme/${o.id}`}
-                    className="inline-flex min-h-6 items-center font-semibold text-fg hover:text-accent"
-                  >
-                    {o.name}
-                  </Link>
-                  {badges(o)}
-                </div>
-                <p className="mt-0.5 text-xs text-muted">{where(o)}</p>
+              <li key={o.id} className="px-4 pb-3 pt-1.5">
+                <Link
+                  href={`/plateforme/${o.id}`}
+                  className="flex min-h-11 items-center gap-1.5 font-semibold text-fg hover:text-accent"
+                >
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{o.name}</span>
+                    {badges(o)}
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+                </Link>
+                <p className="text-xs text-muted">{where(o)}</p>
                 {modules(o).length > 0 && <div className="mt-1.5">{moduleChips(o)}</div>}
-                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-                  <dt className="text-muted">Propriétaire</dt>
-                  <dd className="truncate">{o.ownerEmail ?? "—"}</dd>
-                  {o.groups.length > 0 && (
-                    <>
-                      <dt className="text-muted">Groupe</dt>
-                      <dd className="truncate">{o.groups.join(", ")}</dd>
-                    </>
-                  )}
-                  <dt className="text-muted">Connexion</dt>
-                  <dd>{dateTimeFr(o.lastLoginAt)}</dd>
-                </dl>
-                <div className="mt-2.5 flex gap-2">
-                  <Link
-                    href={`/plateforme/${o.id}`}
-                    className="inline-flex h-11 flex-1 items-center justify-center gap-1 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-accent"
-                  >
-                    Fiche
-                    <ChevronRight className="h-4 w-4" aria-hidden />
-                  </Link>
+                <p className="mt-1.5 text-xs [overflow-wrap:anywhere]">
+                  <span className="text-muted">Propriétaire : </span>
+                  {o.ownerEmail ?? "aucun"}
+                </p>
+                {o.groups.length > 0 && (
+                  <p className="text-xs [overflow-wrap:anywhere]">
+                    <span className="text-muted">Groupe : </span>
+                    {o.groups.join(", ")}
+                  </p>
+                )}
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="min-w-0 text-xs">
+                    <span className="text-muted">Connexion : </span>
+                    {dateTimeFr(o.lastLoginAt)}
+                  </p>
                   {canAssist(o) && (
                     <AssistButton
                       organizationId={o.id}
                       clientName={o.name}
-                      className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-accent"
+                      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-btn border border-border bg-surface px-2.5 text-xs font-semibold hover:border-accent"
                     />
                   )}
                 </div>
@@ -325,15 +317,15 @@ export default async function PlatformPage({
                         </Link>
                         {badges(o)}
                       </span>
-                      <span className="block text-xs text-muted">{o.ownerEmail ?? "Propriétaire : —"}</span>
+                      <span className="block text-xs text-muted">{o.ownerEmail ?? "Aucun propriétaire"}</span>
                       <span className="block text-xs text-muted">Créé le {dateFr(o.createdAt)}</span>
                     </td>
                     <td className="text-sm">
-                      {o.cities.join(", ") || "—"}
+                      {o.cities.join(", ") || "Donnée manquante"}
                       <span className="num block text-xs text-muted">{pluriel(o.establishments, "établissement")}</span>
                     </td>
                     <td>{moduleChips(o)}</td>
-                    <td className="text-xs">{o.groups.join(", ") || "—"}</td>
+                    <td className="text-xs">{o.groups.join(", ") || "Aucun"}</td>
                     <td className="whitespace-nowrap text-sm">
                       {dateTimeFr(o.lastLoginAt)}
                       <span className="block text-xs">
@@ -371,8 +363,7 @@ export default async function PlatformPage({
         </Card>
       )}
       <p className="mt-3 text-center text-xs text-muted" data-clients-count>
-        {pluriel(found.length, "client")}
-        {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
+        {pluriel(num(found.length), "client")}
       </p>
       <Pager page={page} pages={pages} href={(n) => href({ page: n })} label="Pages des clients" className="mt-3" />
     </>

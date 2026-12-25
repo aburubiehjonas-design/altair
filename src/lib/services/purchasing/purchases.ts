@@ -3,11 +3,14 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import { fusionner } from "@/lib/web/saisie-fusion";
+import { allFor } from "@/lib/db/concurrency";
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
 type PurchaseUnit = (typeof PURCHASE_UNIT_CODES)[number];
 import { FRANCO_UNITS } from "@/lib/purchasing/franco";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -22,15 +25,17 @@ import {
   parseVatRate,
   priceChangePct,
   type Period,
+  toDecimal,
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DeliveryDaysError, toggleDeliveryDay } from "@/lib/purchasing/order-day";
 import { resolveSupplierFamily, supplierFamilyOptions } from "@/lib/purchasing/supplier-families";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { refreshCreditSettlementUnchecked } from "@/lib/services/finance/credit-receipts";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class PurchaseError extends DomainError {}
 
@@ -43,8 +48,8 @@ const optText = (max: number) =>
     .transform((v) => v || null);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const decimal = (label: string, places: number) =>
   z
     .string()
@@ -88,7 +93,7 @@ export const supplierSchema = z
       .trim()
       .optional()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+      .refine((v) => v === null || estAdresseMail(v), "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr)."),
     /** Une à cinq adresses séparées par une virgule (v0.216) : chacune reçoit le bon. */
     orderEmail: z
       .string()
@@ -107,8 +112,7 @@ export const supplierSchema = z
           : null,
       )
       .refine(
-        (v) =>
-          v === null || (v.split(", ").length <= 5 && v.split(", ").every((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))),
+        (v) => v === null || (v.split(", ").length <= 5 && v.split(", ").every((x) => estAdresseMail(x))),
         "E-mails des commandes invalides (5 au plus, séparés par une virgule)",
       ),
     customerRef: optText(60),
@@ -262,7 +266,7 @@ export function orderMailboxes(s: { orderEmail?: string | null; email?: string |
   const list = (s.orderEmail ?? "")
     .split(/[\s,;]+/)
     .map((x) => x.trim().toLowerCase())
-    .filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+    .filter((x) => estAdresseMail(x));
   if (list.length) return [...new Set(list)].slice(0, 5);
   const e = s.email?.trim().toLowerCase();
   return e ? [e] : [];
@@ -276,15 +280,17 @@ export async function listSupplierFamilies(ctx: AccessContext, dbx: DB = default
   assertPermission(ctx, "purchases.view");
   const S = schema.suppliers,
     P = schema.purchaseItems;
-  const [sup, prod] = await Promise.all([
-    dbx
-      .selectDistinct({ f: S.family })
-      .from(S)
-      .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.deletedAt))),
-    dbx
-      .selectDistinct({ f: P.family })
-      .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), isNull(P.archivedAt))),
+  const [sup, prod] = await allFor(dbx, [
+    () =>
+      dbx
+        .selectDistinct({ f: S.family })
+        .from(S)
+        .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.deletedAt))),
+    () =>
+      dbx
+        .selectDistinct({ f: P.family })
+        .from(P)
+        .where(and(eq(P.organizationId, ctx.organizationId), isNull(P.archivedAt))),
   ]);
   return supplierFamilyOptions([...sup, ...prod].map((r) => r.f));
 }
@@ -293,6 +299,44 @@ export async function listSupplierFamilies(ctx: AccessContext, dbx: DB = default
 async function cleanFamily<T extends { family: string | null }>(ctx: AccessContext, data: T, dbx: DB): Promise<T> {
   if (!data.family) return data;
   return { ...data, family: resolveSupplierFamily(data.family, await listSupplierFamilies(ctx, dbx)) };
+}
+
+/**
+ * Produit archivé qui porte ce nom avec cette unité : réactivé et rendu, sinon null (C12-024). Le nom d'un produit archivé
+ * reste réservé : un import qui voulait le recréer échouait en entier, ou perdait son prix sans le dire. Droits vérifiés
+ * par l'appelant.
+ */
+export async function restoreArchivedItemUnchecked(
+  dbx: DB,
+  ctx: AccessContext,
+  name: string,
+  unit: string,
+): Promise<string | null> {
+  const I = schema.purchaseItems;
+  return await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .update(I)
+      .set({ archivedAt: null, updatedAt: new Date() })
+      .where(
+        and(
+          eq(I.organizationId, ctx.organizationId),
+          isNotNull(I.archivedAt),
+          sql`lower(${I.name}) = lower(${name.trim()})`,
+          sql`${I.unit} = ${unit}`,
+        ),
+      )
+      .returning({ id: I.id });
+    if (!row) return null;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "product.restore",
+      entityType: "purchase_item",
+      entityId: row.id,
+      after: { source: "import" },
+    });
+    return row.id;
+  });
 }
 
 export async function createSupplier(ctx: AccessContext, input: z.input<typeof supplierSchema>, dbx: DB = defaultDb) {
@@ -320,6 +364,31 @@ export async function createSupplier(ctx: AccessContext, input: z.input<typeof s
   }
 }
 
+/** Nom comparable : sans accents, majuscules ni ponctuation ; les lettres de toutes les langues restent (« Sushi 寿司 »). */
+const supplierNameKey = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * Fournisseur déjà enregistré sous le même nom, aux accents, majuscules et ponctuation près (« BOUCHERIE MARTIN » et
+ * « Boucherie Martin ») : la base ne refuse que le nom identique, et deux fiches séparent les prix et les commandes.
+ */
+export async function sameNameSupplier(ctx: AccessContext, name: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const wanted = supplierNameKey(name);
+  if (!wanted) return null;
+  const rows = await dbx
+    .select({ id: schema.suppliers.id, name: schema.suppliers.name, archivedAt: schema.suppliers.archivedAt })
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.deletedAt)));
+  const same = rows.filter((r) => supplierNameKey(r.name) === wanted);
+  return same.find((r) => !r.archivedAt) ?? same[0] ?? null;
+}
+
 /** Fournisseur ajouté depuis la réception HACCP (v0.350) : la fiche existante du même nom (casse ignorée) est reprise, sinon créée. */
 export async function findOrCreateSupplierByName(ctx: AccessContext, name: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -333,7 +402,11 @@ export async function findOrCreateSupplierByName(ctx: AccessContext, name: strin
         sql`lower(${schema.suppliers.name}) = lower(${clean})`,
       ),
     );
-  return found ?? createSupplier(ctx, { name: clean }, dbx);
+  if (found) return found;
+  // Même nom aux accents ou à la ponctuation près (« Maree Durand ») : la fiche déjà ouverte est reprise, jamais une seconde.
+  const same = await sameNameSupplier(ctx, clean, dbx);
+  const known = same && !same.archivedAt ? await getSupplier(ctx, same.id, dbx) : null;
+  return known ?? createSupplier(ctx, { name: clean }, dbx);
 }
 
 export async function updateSupplier(
@@ -341,14 +414,33 @@ export async function updateSupplier(
   id: string,
   input: z.input<typeof supplierSchema>,
   dbx: DB = defaultDb,
+  /** Cases non touchées : elles gardent ce qu'un collègue y a mis depuis un autre écran, comme le planning (C12-078). */
+  inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "purchases.manage");
-  const before = await getSupplier(ctx, id, dbx);
-  if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
-  if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : sa fiche ne peut plus être modifiée.");
-  const data = await cleanFamily(ctx, supplierSchema.parse(input), dbx);
+  if (!z.uuid().safeParse(id).success) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
   try {
     return await dbx.transaction(async (tx) => {
+      // Relue en la tenant (C12-100) : deux enregistrements au même instant remettaient les cases de l'autre.
+      const [before] = await tx
+        .select()
+        .from(schema.suppliers)
+        .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)))
+        .for("no key update");
+      if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
+      if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : sa fiche ne peut plus être modifiée.");
+      // Le franco est un montant et son unité : touché d'un côté, les deux viennent de la saisie.
+      const franco = inchanges.has("minOrderHt") && inchanges.has("minOrderUnit");
+      const garde = new Set([...inchanges].filter((k) => franco || !["minOrderHt", "minOrderUnit"].includes(k)));
+      const minimum = before.minOrderUnit ? before.minOrderQuantity : before.minOrderHt;
+      const enregistre = {
+        ...before,
+        // La base rend « 200.0000 », refusé à la saisie.
+        minOrderHt: minimum === null ? null : toDecimal(minimum).toString(),
+        minOrderUnit: before.minOrderUnit ?? "eur",
+      };
+      const merged = fusionner(input, enregistre as Partial<typeof input>, garde);
+      const data = await cleanFamily(ctx, supplierSchema.parse(merged), tx as unknown as DB);
       const [row] = await tx
         .update(schema.suppliers)
         .set(data)
@@ -420,6 +512,7 @@ export async function setSuppliersFamily(
 
 export async function setSupplierArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
+  await requireAllEstablishments(ctx, dbx);
   const before = await getSupplier(ctx, id, dbx);
   if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
   if (before.deletedAt)
@@ -614,7 +707,7 @@ export const invoiceSchema = z
       .string()
       .optional()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Échéance au format AAAA-MM-JJ"),
+      .refine((v) => v === null || isCalendarDay(v), "Échéance incomplète : choisissez le jour, le mois et l'année."),
     printedTtc: z
       .string()
       .optional()
@@ -651,28 +744,35 @@ async function findOrCreateItem(
   unit: PurchaseUnit,
   category: string,
 ) {
-  const [found] = await tx
-    .select({ id: schema.purchaseItems.id })
-    .from(schema.purchaseItems)
-    .where(
-      and(
-        eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        sql`lower(${schema.purchaseItems.name}) = ${name.toLowerCase()}`,
-        eq(schema.purchaseItems.unit, unit),
-      ),
-    );
+  const same = and(
+    eq(schema.purchaseItems.organizationId, ctx.organizationId),
+    sql`lower(${schema.purchaseItems.name}) = lower(${name})`,
+    eq(schema.purchaseItems.unit, unit),
+  );
+  const [found] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(same);
   if (found) return found.id;
   const [created] = await tx
     .insert(schema.purchaseItems)
     .values({ organizationId: ctx.organizationId, name, unit, category })
+    // Même produit créé au même instant par une autre facture : on reprend le sien au lieu d'échouer.
+    .onConflictDoNothing()
     .returning({ id: schema.purchaseItems.id });
-  return created!.id;
+  if (created) return created.id;
+  const [twin] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(same);
+  if (!twin) throw new PurchaseError(`Le produit « ${name} » n'a pas pu être créé : réessayez.`);
+  return twin.id;
 }
 
 export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const data = invoiceSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  // Une facture peut être postdatée de quelques jours ; au-delà, c'est une faute de frappe, et son prix resterait « le dernier ».
+  const latest = new Date(Date.now() + 31 * 86_400_000).toISOString().slice(0, 10);
+  if (data.invoiceDate > latest || data.invoiceDate < "2000-01-01")
+    throw new PurchaseError(
+      `Vérifiez la date de la facture : ${data.invoiceDate.split("-").reverse().join("/")} est trop loin d'aujourd'hui.`,
+    );
   await assertStockPeriodOpen(
     dbx,
     ctx.organizationId,
@@ -827,7 +927,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
 
 export async function cancelInvoice(ctx: AccessContext, input: { id: string; reason: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.cancel");
-  const reason = input.reason.trim();
+  const reason = motifSaisi(input.reason);
   if (reason.length < 3) throw new PurchaseError("Un motif d'annulation est obligatoire.");
   const [before] = await dbx
     .select()
@@ -1004,32 +1104,32 @@ export async function possibleDuplicateInvoicesUnchecked(
 export const signed = (kind: string, amount: string) =>
   kind === "credit_note" ? Money.of(amount).negate() : Money.of(amount);
 
-/** Achats HT de la période par catégorie et par fournisseur (factures − avoirs, hors annulées). */
-export async function purchasesSummary(
+/** Lignes des factures et avoirs d'achat de la période, hors annulés. */
+export async function purchaseLinesOf(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "purchases.view");
-  if (!establishmentIds.length)
-    return {
-      totalHt: Money.zero(),
-      byCategory: new Map<string, Money>(),
-      bySupplier: [] as { name: string; ht: Money; count: number }[],
-      invoiceCount: 0,
-    };
-  const rows = await dbx
+  if (!establishmentIds.length) return [];
+  return dbx
     .select({
       kind: schema.purchaseInvoices.kind,
       category: schema.purchaseInvoiceLines.category,
+      label: schema.purchaseInvoiceLines.label,
+      quantity: schema.purchaseInvoiceLines.quantity,
+      unit: schema.purchaseInvoiceLines.unit,
       lineHt: schema.purchaseInvoiceLines.lineHt,
+      item: schema.purchaseItems.name,
+      family: schema.purchaseItems.family,
       supplier: schema.suppliers.name,
       invoiceId: schema.purchaseInvoices.id,
     })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .leftJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseInvoiceLines.itemId))
     .where(
       and(
         eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
@@ -1039,6 +1139,50 @@ export async function purchasesSummary(
         isNull(schema.purchaseInvoices.cancelledAt),
       ),
     );
+}
+
+/** Achats HT de chaque date de facture (factures − avoirs, hors annulées). */
+export async function purchasesByDay(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const P = schema.purchaseInvoices,
+    L = schema.purchaseInvoiceLines;
+  return dbx
+    .select({
+      jour: P.invoiceDate,
+      ht: sql<string>`sum(CASE WHEN ${P.kind} = 'credit_note' THEN -${L.lineHt} ELSE ${L.lineHt} END)::text`,
+      factures: sql<number>`count(DISTINCT ${P.id})::int`,
+    })
+    .from(L)
+    .innerJoin(P, eq(P.id, L.invoiceId))
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        inArray(P.establishmentId, establishmentIds),
+        gte(P.invoiceDate, period.from),
+        lte(P.invoiceDate, period.to),
+        isNull(P.cancelledAt),
+      ),
+    )
+    .groupBy(P.invoiceDate)
+    .orderBy(asc(P.invoiceDate));
+}
+
+/** Achats HT de la période par catégorie et par fournisseur (factures − avoirs, hors annulées). */
+export async function purchasesSummary(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "purchases.view");
+  const rows = await purchaseLinesOf(ctx, establishmentIds, period, dbx);
   const byCategory = new Map<string, Money>();
   const bySup = new Map<string, { ht: Money; invoices: Set<string> }>();
   let total = Money.zero();
@@ -1094,6 +1238,33 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       ),
     )
     .orderBy(asc(schema.purchaseInvoices.invoiceDate), asc(schema.purchaseInvoiceLines.createdAt));
+  // Livraisons reçues dont la facture n'est pas saisie (C03-035) : même règle que la liste des articles suivis.
+  const O = schema.purchaseOrders,
+    OL = schema.purchaseOrderLines;
+  const received = await dbx
+    .select({
+      date: sql<string>`${O.receivedDate}::text`,
+      unitPriceHt: sql<string>`${OL.receivedUnitPriceHt}::text`,
+      supplier: schema.suppliers.name,
+      invoiceId: O.id,
+      invoiceNumber: O.number,
+      establishment: schema.establishments.name,
+    })
+    .from(OL)
+    .innerJoin(O, eq(O.id, OL.orderId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, O.establishmentId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        eq(OL.itemId, itemId),
+        eq(O.status, "received"),
+        sql`${O.receivedDate} is not null and ${OL.receivedQuantity} > 0 and ${OL.receivedUnitPriceHt} is not null`,
+        sql`not exists (select 1 from purchase_invoices f where f.purchase_order_id = ${O.id} and f.cancelled_at is null and f.kind = 'invoice')`,
+        scope ? inArray(O.establishmentId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]) : undefined,
+      ),
+    )
+    .orderBy(asc(O.receivedDate), asc(OL.createdAt));
   // Factures fournisseurs lues dans Pennylane (prix ramené à l'unité de stock), intercalées par date.
   const P = schema.pennylaneItemPrices,
     R = schema.pennylaneRecords;
@@ -1118,6 +1289,7 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
     )
     .orderBy(asc(P.invoiceDate), asc(P.lineIndex));
   const all = [
+    ...received.map((r) => ({ ...r, source: "reception" as const })),
     ...rows.map((r) => ({ ...r, source: "facture" as const })),
     ...pl.map((r) => ({
       ...r,
@@ -1133,76 +1305,78 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
   return { item, points };
 }
 
-/** Articles suivis avec dernier prix, prix précédent et variation. */
+/**
+ * Articles suivis avec dernier prix, prix précédent, variation et nombre de relevés. Les prix viennent des factures saisies, des
+ * factures Pennylane et des livraisons reçues (C03-035 : sans facture saisie, la page restait vide pour un restaurant relié à
+ * Pennylane). Une livraison dont la facture est saisie ne compte qu'une fois, au prix de la facture.
+ */
 export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const scope = ctx.establishmentIds;
-  const rows = await dbx
-    .select({
-      itemId: schema.purchaseItems.id,
-      name: schema.purchaseItems.name,
-      unit: schema.purchaseItems.unit,
-      category: schema.purchaseItems.category,
-      date: schema.purchaseInvoices.invoiceDate,
-      price: schema.purchaseInvoiceLines.unitPriceHt,
-      supplier: schema.suppliers.name,
-    })
-    .from(schema.purchaseItems)
-    .innerJoin(schema.purchaseInvoiceLines, eq(schema.purchaseInvoiceLines.itemId, schema.purchaseItems.id))
-    .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
-    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
-    .where(
-      and(
-        eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        isNull(schema.purchaseItems.archivedAt),
-        isNull(schema.purchaseInvoices.cancelledAt),
-        eq(schema.purchaseInvoices.kind, "invoice"),
-        scope
-          ? inArray(
-              schema.purchaseInvoices.establishmentId,
-              scope.length ? scope : ["00000000-0000-0000-0000-000000000000"],
-            )
-          : undefined,
-      ),
+  if (scope && !scope.length) return [];
+  const within = (col: SQL) =>
+    scope
+      ? sql`and ${col} in (${sql.join(
+          scope.map((x) => sql`${x}::uuid`),
+          sql`, `,
+        )})`
+      : sql``;
+  const r = await dbx.execute<{
+    item_id: string;
+    name: string;
+    unit: string;
+    category: string;
+    n: number;
+    date: string;
+    price: string;
+    supplier: string;
+    previous_date: string | null;
+    previous_price: string | null;
+  }>(sql`
+    with releves as (
+      select l.item_id, o.received_date as date, l.received_unit_price_ht as price, s.name as supplier, 0 as rang, l.created_at
+      from purchase_order_lines l
+      join purchase_orders o on o.id = l.order_id
+      join suppliers s on s.id = o.supplier_id
+      where o.organization_id = ${ctx.organizationId} and o.status = 'received' and o.received_date is not null
+        and l.received_quantity > 0 and l.received_unit_price_ht is not null ${within(sql`o.establishment_id`)}
+        and not exists (select 1 from purchase_invoices f where f.purchase_order_id = o.id and f.cancelled_at is null
+          and f.kind = 'invoice')
+      union all
+      select l.item_id, f.invoice_date, l.unit_price_ht, s.name, 1, l.created_at
+      from purchase_invoice_lines l
+      join purchase_invoices f on f.id = l.invoice_id
+      join suppliers s on s.id = f.supplier_id
+      where f.organization_id = ${ctx.organizationId} and f.cancelled_at is null and f.kind = 'invoice'
+        and l.item_id is not null ${within(sql`f.establishment_id`)}
+      union all
+      select p.item_id, p.invoice_date, p.unit_price_ht, coalesce(p.supplier_name, 'Facture Pennylane'), 2, p.created_at
+      from pennylane_item_prices p
+      where p.organization_id = ${ctx.organizationId} ${within(sql`p.establishment_id`)}
+    ), ordre as (
+      -- Le relevé précédent est la ligne suivante du même tri : le chercher par une seconde lecture des relevés coûtait
+      -- (articles × relevés), 80 ms pour 95 articles et 13 000 livraisons.
+      select item_id, date, price, supplier, count(*) over (partition by item_id)::int as n,
+        row_number() over du_plus_recent as pos,
+        lead(date) over du_plus_recent as previous_date,
+        lead(price) over du_plus_recent as previous_price
+      from releves
+      window du_plus_recent as (partition by item_id order by date desc, rang desc, created_at desc)
     )
-    .orderBy(
-      asc(schema.purchaseItems.name),
-      asc(schema.purchaseInvoices.invoiceDate),
-      asc(schema.purchaseInvoiceLines.createdAt),
-    );
-  const out = new Map<
-    string,
-    {
-      itemId: string;
-      name: string;
-      unit: string;
-      category: string;
-      purchases: number;
-      last: { date: string; price: string; supplier: string };
-      previous: { date: string; price: string } | null;
-      changePct: string | null;
-    }
-  >();
-  for (const r of rows) {
-    const cur = out.get(r.itemId);
-    const last = { date: r.date, price: r.price, supplier: r.supplier };
-    if (!cur) {
-      out.set(r.itemId, {
-        itemId: r.itemId,
-        name: r.name,
-        unit: r.unit,
-        category: r.category,
-        purchases: 1,
-        last,
-        previous: null,
-        changePct: null,
-      });
-      continue;
-    }
-    cur.previous = { date: cur.last.date, price: cur.last.price };
-    cur.last = last;
-    cur.purchases++;
-    cur.changePct = priceChangePct(cur.previous.price, last.price)?.toFixed(1) ?? null;
-  }
-  return [...out.values()];
+    select i.id as item_id, i.name, i.unit, i.category, a.n, a.date::text as date, a.price::text as price, a.supplier,
+      a.previous_date::text as previous_date, a.previous_price::text as previous_price
+    from ordre a
+    join purchase_items i on i.id = a.item_id and i.organization_id = ${ctx.organizationId} and i.archived_at is null
+    where a.pos = 1
+    order by i.name`);
+  return r.rows.map((x) => ({
+    itemId: x.item_id,
+    name: x.name,
+    unit: x.unit,
+    category: x.category,
+    purchases: x.n,
+    last: { date: x.date, price: x.price, supplier: x.supplier },
+    previous: x.previous_price ? { date: x.previous_date!, price: x.previous_price } : null,
+    changePct: x.previous_price ? (priceChangePct(x.previous_price, x.price)?.toFixed(1) ?? null) : null,
+  }));
 }

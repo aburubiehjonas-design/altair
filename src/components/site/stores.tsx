@@ -84,7 +84,7 @@ export function StoreAppsPanel() {
   return (
     <div
       id={STORE_APPS_ANCHOR}
-      className="mx-auto mt-12 max-w-4xl scroll-mt-24 rounded-sheet border border-border bg-surface p-6 text-center sm:p-10"
+      className="mx-auto mt-12 max-w-4xl scroll-mt-24 rounded-sheet border border-border bg-surface px-4 py-6 text-center sm:p-10"
       data-reveal
     >
       <p className="st-eyebrow">{live ? "Sur les boutiques" : "Bientôt sur les boutiques"}</p>
@@ -102,20 +102,20 @@ export function StoreAppsPanel() {
         {STORE_APPS.map((a) => (
           <li
             key={a.code}
-            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-3"
+            className="grid grid-cols-[2.5rem_1fr] items-center gap-x-3 rounded-2xl border border-border px-4 py-2.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-y-2 sm:py-3 sm:last:odd:col-span-2"
           >
-            <span className="inline-flex items-center gap-3 font-medium">
+            <span className="contents font-medium sm:inline-flex sm:items-center sm:gap-3">
               <Img
                 src={storeAppIcon(a.code)}
                 alt=""
                 width={40}
                 height={40}
                 loading="lazy"
-                className="h-10 w-10 shrink-0 rounded-btn shadow-pop"
+                className="row-span-2 h-10 w-10 shrink-0 rounded-btn shadow-pop"
               />
-              ALTAIR {a.shortName}
+              <span className="pt-1 leading-tight sm:pt-0">ALTAIR {a.shortName}</span>
             </span>
-            <span className="flex flex-wrap gap-2">
+            <span className="col-start-2 flex flex-wrap gap-x-4 gap-y-2 sm:gap-2">
               {STORES.map((s) =>
                 s.appUrl ? (
                   <a

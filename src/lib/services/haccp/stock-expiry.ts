@@ -12,8 +12,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { closeForSettledLotsTx } from "@/lib/services/haccp/haccp-corrective";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { allocateFifo } from "@/lib/services/haccp/stock-expiry-auto";
 import { DomainError } from "@/lib/errors";
@@ -27,17 +28,18 @@ export const EXPIRY_KINDS = [
 ] as const;
 export const CLOSE_REASONS = [
   { code: "ecoule", label: "Écoulé (consommé)" },
-  { code: "perte", label: "Jeté (perte déclarée)" },
+  { code: "perte", label: "Jeté (perte déjà déclarée)" },
   { code: "retour", label: "Rendu au fournisseur" },
   { code: "erreur", label: "Saisie erronée" },
 ] as const;
+export const closeReasonLabel = (r: string) => CLOSE_REASONS.find((x) => x.code === r)?.label ?? r;
 export const expiryKindLabel = (k: string) => EXPIRY_KINDS.find((x) => x.code === k)?.label ?? k;
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
@@ -61,7 +63,7 @@ export const receptionExpirySchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date limite au format AAAA-MM-JJ"),
+    .refine((v) => v === null || isCalendarDay(v), "Date limite incomplète : choisissez le jour, le mois et l'année."),
   kind: z
     .enum(["dlc", "ddm"])
     .optional()
@@ -120,10 +122,11 @@ export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, db
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if (data.receivedOn > today()) throw new ExpiryError("La date de réception ne peut pas être dans le futur.");
   const [item] = await dbx
-    .select({ id: schema.purchaseItems.id })
+    .select({ id: schema.purchaseItems.id, archivedAt: schema.purchaseItems.archivedAt })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) throw new ExpiryError("Produit introuvable.", { code: "introuvable" });
+  if (item.archivedAt) throw new ExpiryError("Ce produit est archivé : réactivez-le avant d'ajouter un lot.");
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.stockExpiryLots)
@@ -171,6 +174,7 @@ export async function closeExpiryLot(ctx: AccessContext, id: string, reason: str
       .where(and(eq(L.id, id), isNull(L.closedAt)))
       .returning({ id: L.id });
     if (!r.length) throw new ExpiryError("Ce lot est déjà clos.");
+    await closeForSettledLotsTx(tx, ctx, [id], closeReasonLabel(reason));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

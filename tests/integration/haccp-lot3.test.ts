@@ -18,7 +18,16 @@ import {
   validatePms,
 } from "@/lib/services/haccp/haccp-pms";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
-import { startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
+import { matchesSearch } from "@/lib/services/haccp/haccp-history";
+import { listTraces } from "@/lib/services/haccp/haccp-trace";
+import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
+import {
+  openSanitaryAlerts,
+  recalledLotNotice,
+  recalledLots,
+  startSupplierRecall,
+  startTiacSuspicion,
+} from "@/lib/services/haccp/haccp-alerts";
 import { answerKey } from "@/lib/haccp/ccp";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -245,6 +254,66 @@ describe("HX-07 : le rappel d'un lot retrouve les préparations", () => {
 });
 
 describe("HX-09 : alertes sanitaires", () => {
+  it("C01-126 : accents différents et production notée, le produit cité est le bon", async () => {
+    const base = {
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      dlc: day(ago(-1)),
+      shelfLifeDays: 3,
+      format: "62x100",
+      printedBy: A.ctx.userId,
+      kind: "production",
+      producedAt: ago(1),
+    };
+    const photo = { organizationId: A.ctx.organizationId, establishmentId: est, takenAt: ago(2), dlc: day(ago(-3)) };
+    await db.insert(schema.traceLabels).values([
+      { ...photo, productLabel: "Beurre doux", lotNumber: "ZK-88", usage: "production", recordedBy: A.ctx.userId },
+      {
+        ...photo,
+        productLabel: "Crème épaisse",
+        lotNumber: "ZK-88",
+        usage: "production",
+        productionName: "Sauce du chef",
+        recordedBy: A.ctx.userId,
+      },
+    ]);
+    await db.insert(schema.kitchenLabels).values([
+      { ...base, productLabel: "Quiche", lotNumber: "L-ZK-1", ingredients: [{ name: "CREME EPAISSE", allergens: [] }] },
+      { ...base, productLabel: "Sauce du chef", lotNumber: "L-ZK-2", ingredients: [] },
+    ]);
+    const r = await searchLot(A.ctx, [est], "ZK-88");
+    const by = Object.fromEntries(r.preparations.map((p) => [p.lotNumber, p]));
+    expect(by["L-ZK-1"]).toMatchObject({ link: "ingredient", via: "Crème épaisse" });
+    expect(by["L-ZK-2"]).toMatchObject({ link: "production", via: "Crème épaisse" });
+  });
+
+  it("C01-218 : un lot se retrouve quelle que soit sa ponctuation, sans confondre deux numéros", async () => {
+    const photo = {
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      takenAt: ago(1),
+      usage: "reception",
+      recordedBy: A.ctx.userId,
+    };
+    await db.insert(schema.traceLabels).values([
+      { ...photo, productLabel: "Lait A", lotNumber: "L-70 812" },
+      { ...photo, productLabel: "Lait B", lotNumber: "Lot 70812" },
+      { ...photo, productLabel: "Lait C", lotNumber: "970812" },
+      { ...photo, productLabel: "Lait D", lotNumber: "N° de lot : B-70955" },
+    ]);
+    for (const q of ["L70812", "lot n° 70812", "L 70812"])
+      expect((await searchLot(A.ctx, [est], q)).labels.map((l) => l.productLabel).sort()).toEqual(["Lait A", "Lait B"]);
+    // CA01-09 : lot qui commence par une lettre.
+    for (const q of ["Lot B70955", "B 70955"])
+      expect((await searchLot(A.ctx, [est], q)).labels.map((l) => l.productLabel)).toEqual(["Lait D"]);
+    // C01-219 : même règle dans la liste de traçabilité et dans l'historique.
+    const period = { from: day(ago(5)), to: day(ago(0)) };
+    const names = (l: { productLabel: string }[]) => l.map((x) => x.productLabel).sort();
+    expect(names(await listTraces(A.ctx, [est], period, { search: "L70812" }))).toEqual(["Lait A", "Lait B"]);
+    expect(matchesSearch({ item: "Halles", detail: "BL 12 · Lait (lot L-70 812)" }, "Lot 70812")).toBe(true);
+    expect(matchesSearch({ item: "Halles", detail: "Lait (lot 970812)" }, "L70812")).toBe(false);
+  });
+
   it("rappel fournisseur : un écart par site concerné, idempotent, préparations listées", async () => {
     const r = await startSupplierRecall(cook, {
       establishmentIds: [est, est2],
@@ -270,6 +339,13 @@ describe("HX-09 : alertes sanitaires", () => {
       lot: " lot-abc123 ",
     });
     expect(again.opened.map((o) => o.actionId).sort()).toEqual(r.opened.map((o) => o.actionId).sort());
+    // C01-022 : même n° de lot, autre produit : un écart de plus, l'ancien reste.
+    const other = await startSupplierRecall(cook, {
+      establishmentIds: [est],
+      product: "Bavette",
+      lot: "LOT-ABC123",
+    });
+    expect(r.opened.map((o) => o.actionId)).not.toContain(other.opened[0]!.actionId);
     // Lot inconnu : écart sur le site choisi seulement.
     const none = await startSupplierRecall(cook, {
       establishmentIds: [est, est2],
@@ -278,6 +354,23 @@ describe("HX-09 : alertes sanitaires", () => {
       lot: "INCONNU-9",
     });
     expect(none.opened.map((o) => o.establishmentId)).toEqual([est2]);
+    // Appli HACCP, tour 33 : chaque site voit ses lots rappelés en rouge tant que l'écart est ouvert.
+    const sujets = async (e: string) => (await openSanitaryAlerts(cook, e)).map((a) => a.subject).sort();
+    expect(await sujets(est)).toEqual(["Bavette (lot LOT-ABC123)", "Steak haché (lot LOT-ABC123)"]);
+    expect(await sujets(est2)).toEqual(["Fromage (lot INCONNU-9)", "Steak haché (lot LOT-ABC123)"]);
+    // Tour 34 : le même lot étiqueté ou livré ensuite, quels que soient les espaces et la casse ; un morceau ne suffit pas.
+    expect(await recalledLots(cook, [" inconnu-9", "INCONNU", null, "lot-abc123"])).toEqual([
+      "inconnu-9",
+      "lot-abc123",
+    ]);
+    expect(await recalledLotNotice(cook, "INCONNU-9")).toContain("ne pas l'utiliser");
+    // C01-218 : le même lot écrit sans tiret, avec « Lot » devant.
+    expect(await recalledLots(cook, ["Lot inconnu9", "INCONNU9", "INCONNU-8"])).toEqual(["Lot inconnu9", "INCONNU9"]);
+    expect(await recalledLots(B.ctx, ["INCONNU-9"])).toEqual([]);
+    await closeCorrectiveAction(A.ctx, none.opened[0]!.actionId, "Lot rendu au fournisseur, rien servi");
+    expect(await sujets(est2)).toEqual(["Steak haché (lot LOT-ABC123)"]);
+    expect(await recalledLotNotice(cook, "INCONNU-9")).toBeNull();
+    await expect(openSanitaryAlerts(B.ctx, est)).rejects.toThrow();
     await expect(
       startSupplierRecall(B.ctx, { establishmentIds: [est], product: "X produit", lot: "LOT-1" }),
     ).rejects.toThrow();
@@ -318,6 +411,23 @@ describe("HX-09 : alertes sanitaires", () => {
     expect(row!.detail).toContain("4 malades signalés");
     const again = await startTiacSuspicion(cook, { establishmentId: est, mealDate: meal, dishes: "Blanquette" });
     expect(again.actionId).toBe(r.actionId);
+    // C01-022 : d'autres malades signalés ensuite ne sont plus perdus, un écart numéroté s'ouvre (registre en ajout seul).
+    const more = await startTiacSuspicion(cook, {
+      establishmentId: est,
+      mealDate: meal,
+      dishes: "Blanquette",
+      sickCount: "14",
+    });
+    expect(more.actionId).not.toBe(r.actionId);
+    const sameMore = await startTiacSuspicion(cook, {
+      establishmentId: est,
+      mealDate: meal,
+      dishes: "blanquette",
+      sickCount: "14",
+    });
+    expect(sameMore.actionId).toBe(more.actionId);
+    // Deux écarts pour le même repas : une seule ligne au bandeau.
+    expect((await openSanitaryAlerts(cook, est)).filter((a) => a.kind === "tiac")).toHaveLength(1);
     await expect(
       startTiacSuspicion(cook, { establishmentId: est, mealDate: day(ago(-2)), dishes: "Plat du jour" }),
     ).rejects.toThrow(/futur/);

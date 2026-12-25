@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -8,17 +8,31 @@ import {
   archiveDuerpRisk,
   archiveDuerpUnit,
   duerpPdf,
+  completeDuerpAction,
+  duerpReminders,
   getDuerp,
   getDuerpVersion,
   loadDuerpTemplate,
+  myDuerpVersion,
+  markDuerpSent,
   publishDuerp,
   saveDuerpRisk,
   saveDuerpUnit,
+  type DuerpSnapshot,
 } from "@/lib/services/compliance/compliance-duerp";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
+import { createUser } from "@/lib/services/core/auth";
+import { saveRiskAction, saveUnitAction } from "@/app/(app)/rh/duerp/actions";
+import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase, markArchivesTaken } from "./helpers";
+
+let current: Awaited<ReturnType<typeof makeTenant>>["ctx"];
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/auth/session", () => ({
+  requirePage: async () => ({ ctx: current, user: { displayName: "Direction Fictive", email: "x@test.local" } }),
+}));
 
 // REG-013 : archive marquée comme prise avant chaque test (organisations créées dans les tests comprises).
 beforeEach(markArchivesTaken);
@@ -48,7 +62,13 @@ afterAll(async () => {
 
 describe("DUERP : modèle et brouillon", () => {
   it("modèle restaurant : unités et dangers proposés, aucune cotation ni mesure présumée ; un seul chargement", async () => {
-    const r = await loadDuerpTemplate(A.ctx, paris);
+    // Double appui : le modèle se charge une seule fois, le second essai reçoit un message clair.
+    const both = await Promise.allSettled([loadDuerpTemplate(A.ctx, paris), loadDuerpTemplate(A.ctx, paris)]);
+    const ok = both.flatMap((x) => (x.status === "fulfilled" ? [x.value] : []));
+    const ko = both.flatMap((x) => (x.status === "rejected" ? [x.reason] : []));
+    expect([ok.length, ko.length]).toEqual([1, 1]);
+    expect(ko[0]).toBeInstanceOf(ComplianceError);
+    const r = ok[0]!;
     expect(r.units).toBe(DUERP_TEMPLATE.length);
     const d = await getDuerp(A.ctx, paris);
     expect(d.units.map((u) => u.name)).toEqual(DUERP_TEMPLATE.map((t) => t.unit));
@@ -119,6 +139,23 @@ describe("DUERP : modèle et brouillon", () => {
     expect(d.units.flatMap((x) => x.risks).some((x) => x.situation === "Trajets en ville")).toBe(false);
   });
 
+  it("C06-121 : un risque ajouté pendant que l'unité est retirée est refusé, jamais perdu dans une unité invisible", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: paris, name: "Terrasse d'hiver" });
+    let late: Promise<string> | undefined;
+    await db.transaction(async (tx) => {
+      await archiveDuerpUnit(A.ctx, u.id, tx as unknown as typeof db);
+      late = saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "chute", situation: "Sol verglacé" }).then(
+        () => "ajouté",
+        (e: Error) => e.message,
+      );
+      // Laisse à l'ajout le temps de lire l'unité avant que le retrait soit enregistré.
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    expect(await late).toBe("Unité de travail supprimée.");
+    const left = await db.select().from(schema.duerpRisks).where(eq(schema.duerpRisks.unitId, u.id));
+    expect(left.filter((r) => !r.archivedAt)).toEqual([]);
+  });
+
   it("droits et isolation : lecture seule, autre organisation, gérant hors périmètre", async () => {
     await expect(getDuerp({ ...A.ctx, role: "chef" }, paris)).rejects.toThrow(PermissionDeniedError);
     await expect(saveDuerpUnit({ ...A.ctx, role: "viewer" }, { establishmentId: paris, name: "X" })).rejects.toThrow(
@@ -160,6 +197,65 @@ describe("DUERP : versions publiées", () => {
     expect(await audits("duerp.publish")).toHaveLength(2);
   });
 
+  it("état : à jour après publication, « à publier » après un changement, « à relire » après un an ; actions en retard", async () => {
+    expect((await getDuerp(A.ctx, paris)).state).toBe("a_jour");
+    expect((await getDuerp(A.ctx, lyon)).state).toBe("jamais");
+    const nextYear = `${Number(T.slice(0, 4)) + 2}-01-15`;
+    expect((await getDuerp(A.ctx, paris, db, nextYear)).state).toBe("a_relire");
+    const r = (await getDuerp(A.ctx, paris)).units[0]!.risks[0]!;
+    const save = (actionDue: string) =>
+      saveDuerpRisk(A.ctx, {
+        id: r.id,
+        unitId: r.unitId,
+        hazard: r.hazard,
+        situation: r.situation,
+        plannedAction: "Changer le tapis",
+        actionDue,
+      });
+    await expect(save("2026-02-30")).rejects.toThrow();
+    await save("2026-01-10");
+    const d = await getDuerp(A.ctx, paris);
+    expect(d.state).toBe("a_publier");
+    expect(d.counts.lateActions).toBe(1);
+    expect(d.units[0]!.risks.find((x) => x.id === r.id)!.late).toBe(true);
+    const mem = await duerpReminders(A.ctx.organizationId, paris, T, db);
+    expect(mem.late.map((x) => x.action)).toEqual(["Changer le tapis"]);
+    expect(mem.old).toBe(false);
+    expect((await duerpReminders(A.ctx.organizationId, paris, nextYear, db)).old).toBe(true);
+    // Une autre organisation ne lit rien.
+    expect(await duerpReminders(B.ctx.organizationId, paris, T, db)).toMatchObject({ publishedOn: null, late: [] });
+  });
+
+  it("brouillon oublié : rappelé après une semaine, jamais avant ; action terminée en un geste (C06-060, C06-061)", async () => {
+    const R = schema.duerpRisks;
+    const inDays = (n: number) => new Date(Date.parse(T) + n * 86_400_000).toISOString().slice(0, 10);
+    const draft = async (est: string, on: string) => (await duerpReminders(A.ctx.organizationId, est, on, db)).draft;
+    // Paris : modifié depuis la version 2.
+    expect(await draft(paris, inDays(3))).toBeNull();
+    expect(await draft(paris, inDays(7))).toBe("modifie");
+    // Lyon : commencé, jamais publié.
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Bar oublié" });
+    expect(await draft(lyon, inDays(30))).toBeNull();
+    const risk = await saveDuerpRisk(A.ctx, {
+      unitId: u.id,
+      hazard: "coupure",
+      situation: "Verre cassé",
+      plannedAction: "Acheter des gants",
+      actionDue: "2026-01-05",
+    });
+    expect(await draft(lyon, inDays(6))).toBeNull();
+    expect(await draft(lyon, inDays(8))).toBe("jamais");
+    expect((await duerpReminders(A.ctx.organizationId, lyon, T, db)).late).toHaveLength(1);
+    await expect(completeDuerpAction(B.ctx, risk.id)).rejects.toThrow();
+    await Promise.all([completeDuerpAction(A.ctx, risk.id), completeDuerpAction(A.ctx, risk.id)]);
+    expect((await duerpReminders(A.ctx.organizationId, lyon, T, db)).late).toEqual([]);
+    const [row] = await db.select().from(R).where(eq(R.id, risk.id));
+    expect(row).toMatchObject({ actionStatus: "faite", plannedAction: "Acheter des gants", actionDue: "2026-01-05" });
+    expect((await audits("duerp.risk_update")).filter((x) => x.entityId === risk.id)).toHaveLength(1);
+    await archiveDuerpUnit(A.ctx, u.id);
+    expect(await draft(lyon, inDays(30))).toBeNull();
+  });
+
   it("ajout seul en base ; PDF avec la mention « à valider »", async () => {
     const V = schema.duerpVersions;
     await expect(db.update(V).set({ note: "falsifié" }).where(eq(V.establishmentId, paris))).rejects.toThrow();
@@ -185,5 +281,148 @@ describe("DUERP : versions publiées", () => {
     expect(
       await db.select().from(schema.duerpVersions).where(eq(schema.duerpVersions.establishmentId, tmp)),
     ).toHaveLength(0);
+  });
+});
+
+describe("DUERP, audit 360° tour 6", () => {
+  it("un responsable ou une échéance sans action est refusé avec un message, jamais gardé sans être montré", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité tour 6" });
+    const base = { unitId: u.id, hazard: "bruit", situation: "Hotte bruyante" };
+    await expect(saveDuerpRisk(A.ctx, { ...base, actionDue: T })).rejects.toThrow(/Décrivez l'action prévue/);
+    await expect(saveDuerpRisk(A.ctx, { ...base, actionOwner: "Chef" })).rejects.toThrow(/Décrivez l'action prévue/);
+    await saveDuerpRisk(A.ctx, { ...base, plannedAction: "Régler la hotte", actionDue: T });
+  });
+  it("deux personnes sur le même risque ou la même unité : la seconde est prévenue", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité partagée" });
+    const r = await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "bruit", situation: "Sono" });
+    const marie = await createUser({
+      email: "marie.duerp@test.local",
+      displayName: "Marie Fictive",
+      password: "MotDePasseTest-123",
+    });
+    const other = { ...A.ctx, userId: marie };
+    await saveDuerpRisk(other, { unitId: u.id, id: r.id, hazard: "bruit", situation: "Sono trop forte" });
+    await saveDuerpUnit(other, { establishmentId: lyon, id: u.id, name: "Unité de Marie" });
+    current = A.ctx;
+    const form = (o: Record<string, string>) => {
+      const f = new FormData();
+      for (const [k, v] of Object.entries({ ouvertDepuis: "60000", ...o })) f.set(k, v);
+      return f;
+    };
+    const idle = { status: "idle", message: null } as const;
+    const risk = () => form({ id: r.id, unitId: u.id, hazard: "bruit", situation: "Ma version" });
+    expect(await saveRiskAction(idle, risk())).toMatchObject({
+      status: "error",
+      message: expect.stringMatching(/^Marie Fictive a modifié/),
+    });
+    expect(await saveUnitAction(idle, form({ id: u.id, establishmentId: lyon, name: "Ma version" }))).toMatchObject({
+      status: "error",
+    });
+    const again = risk();
+    again.set("ouvertDepuis", "0");
+    expect(await saveRiskAction(idle, again)).toMatchObject({ status: "success" });
+  });
+});
+
+describe("DUERP, audit 360° tour 19", () => {
+  const read = async (id: string) =>
+    (await getDuerp(A.ctx, lyon)).units.flatMap((u) => u.risks).find((r) => r.id === id)!;
+  it("enregistrer sans rien changer laisse la version publiée à jour, sans ligne au journal (C06-099)", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité tour 19", headcount: "3" });
+    const saisie = { unitId: u.id, hazard: "bruit", situation: "Moulin à café", gravity: "1", probability: "2" };
+    const r = await saveDuerpRisk(A.ctx, saisie);
+    await publishDuerp(A.ctx, lyon, { note: "Tour 19", authorName: "Test" });
+    const before = (await audits("duerp.risk_update")).length + (await audits("duerp.unit_update")).length;
+    await saveDuerpRisk(A.ctx, { ...saisie, id: r.id, existingMeasures: "", actionStatus: "" });
+    await saveDuerpUnit(A.ctx, { establishmentId: lyon, id: u.id, name: "Unité tour 19", headcount: 3 });
+    expect((await getDuerp(A.ctx, lyon)).state).toBe("a_jour");
+    expect((await audits("duerp.risk_update")).length + (await audits("duerp.unit_update")).length).toBe(before);
+    await saveDuerpRisk(A.ctx, { ...saisie, id: r.id, existingMeasures: "Bouchons d'oreille" });
+    expect((await getDuerp(A.ctx, lyon)).state).toBe("a_publier");
+  });
+  it("nouvelle action écrite à la place d'une action faite : suivie de nouveau (C06-101)", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité actions" });
+    const saisie = { unitId: u.id, hazard: "chute", situation: "Sol gras" };
+    const r = await saveDuerpRisk(A.ctx, { ...saisie, plannedAction: "Poser un tapi", actionDue: "2026-01-05" });
+    await completeDuerpAction(A.ctx, r.id);
+    // Une faute corrigée dans l'action faite ne la rouvre pas.
+    const fixed = { ...saisie, id: r.id, plannedAction: "Poser un tapis", actionStatus: "faite" };
+    expect(await saveDuerpRisk(A.ctx, { ...fixed, actionDue: "2026-01-05" })).toMatchObject({ reopened: false });
+    expect((await read(r.id)).actionStatus).toBe("faite");
+    current = A.ctx;
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ ...fixed, plannedAction: "Refaire le sol", actionDue: "2026-02-01" }))
+      f.set(k, v);
+    f.set("ouvertDepuis", "0");
+    expect(await saveRiskAction({ status: "idle", message: null }, f)).toMatchObject({
+      status: "success",
+      message: expect.stringMatching(/notée « À faire »/),
+    });
+    expect(await read(r.id)).toMatchObject({ actionStatus: "a_faire", late: true });
+  });
+  it("un risque évalué n'est plus publié comme « proposé par le modèle » (C06-102)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Modèle SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Modèle" })).id;
+    await loadDuerpTemplate(A.ctx, est);
+    const r = (await getDuerp(A.ctx, est)).units[0]!.risks[0]!;
+    const { id, unitId, hazard, situation } = r;
+    await saveDuerpRisk(A.ctx, { id, unitId, hazard, situation, gravity: 2, probability: 2 });
+    const v = await publishDuerp(A.ctx, est, { note: "Création", authorName: "Test" });
+    const risks = (v.snapshot as DuerpSnapshot).units.flatMap((u) => u.risks);
+    expect(risks.filter((x) => !x.fromTemplate).map((x) => x.situation)).toEqual([situation]);
+    expect(risks.length).toBeGreaterThan(5);
+  });
+});
+
+describe("DUERP dans Mon espace", () => {
+  it("C06-149 : un salarié ouvre la dernière version publiée de son restaurant, jamais le brouillon", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Espace SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Équipe" })).id;
+    const person = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "cuisine",
+      firstName: "Camille",
+      birthName: "Fictif",
+    });
+    const account = await createUser({
+      email: "camille.duerp@test.local",
+      password: "essai-fictif-2026",
+      displayName: "Camille Fictif",
+    });
+    const E = schema.employees;
+    await db.update(E).set({ userId: account }).where(eq(E.id, person.id));
+    const staff = { ...A.ctx, userId: account, role: "staff" as const, establishmentIds: [est] };
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: est, name: "Cuisine" });
+    await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "coupure", situation: "Couteaux" });
+    expect(await myDuerpVersion(staff)).toBeNull();
+    await publishDuerp(A.ctx, est, { note: "Création", authorName: "Direction Fictive" });
+    await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "brulure", situation: "Brouillon non publié" });
+    const v = (await myDuerpVersion(staff))!;
+    expect(v.versionNo).toBe(1);
+    expect(JSON.stringify(v.snapshot)).not.toContain("Brouillon non publié");
+    // Le reste du document unique lui reste fermé, et un départ ferme aussi cette lecture.
+    await expect(getDuerp(staff, est)).rejects.toThrow(PermissionDeniedError);
+    await db.update(E).set({ archivedAt: new Date() }).where(eq(E.id, person.id));
+    expect(await myDuerpVersion(staff)).toBeNull();
+    // Compte relié à aucune fiche salarié.
+    expect(await myDuerpVersion(B.ctx)).toBeNull();
+  });
+
+  it("C06-166 : version envoyée au service de santé au travail, notée puis annulée ; la suivante repart à zéro", async () => {
+    const top = async () => (await getDuerp(A.ctx, paris)).versions[0]!;
+    const v = await top();
+    expect(v.sentAt).toBeNull();
+    await expect(markDuerpSent(B.ctx, v.id, true)).rejects.toThrow(/introuvable/);
+    await expect(markDuerpSent({ ...A.ctx, role: "viewer" }, v.id, true)).rejects.toThrow(PermissionDeniedError);
+    await expect(markDuerpSent(A.ctx, v.id, false)).rejects.toThrow(/n'est pas notée/);
+    await markDuerpSent(A.ctx, v.id, true);
+    expect((await top()).sentAt).toBeInstanceOf(Date);
+    await expect(markDuerpSent(A.ctx, v.id, true)).rejects.toThrow(/déjà notée/);
+    await markDuerpSent(A.ctx, v.id, false);
+    expect((await top()).sentAt).toBeNull();
+    await markDuerpSent(A.ctx, v.id, true);
+    await publishDuerp(A.ctx, paris, { note: "Nouvelle version", authorName: "Test" });
+    const [now, before] = (await getDuerp(A.ctx, paris)).versions;
+    expect([now!.sentAt, before!.sentAt instanceof Date]).toEqual([null, true]);
   });
 });

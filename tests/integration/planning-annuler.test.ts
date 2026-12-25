@@ -1,18 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  deleteShift,
-  moveShift,
-  restoreShifts,
-  shiftStates,
-  updateShift,
-  validateShift,
-} from "@/lib/services/team/planning";
+import { createShift, deleteShift, updateShift } from "@/lib/services/team/planning";
+import { deleteShiftsById, moveShift } from "@/lib/services/team/planning-rapide";
+import { restoreShifts, shiftStates } from "@/lib/services/team/planning-retablir";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { createUser } from "@/lib/services/core/auth";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. Audit RH du 20/12, lot 2 : « Annuler » / « Rétablir » de la grille du planning.
@@ -100,6 +97,72 @@ describe("planning : Annuler / Rétablir", () => {
       .where(and(eq(schema.auditLog.entityId, s.id), eq(schema.auditLog.action, "shift.undo")));
     expect(audit).toHaveLength(1);
     await deleteShift(A.ctx, s.id);
+  });
+
+  it("C02-104 : le nom du valideur envoyé par le navigateur n'est pas cru s'il est étranger au restaurant", async () => {
+    const s = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: eva,
+      date: MON,
+      startTime: "18:00",
+      endTime: "23:00",
+    });
+    await validateShift(A.ctx, s.id, { actualStart: "18:00", actualEnd: "23:00", actualBreakMinutes: "0", meals: "0" });
+    const [state] = await states();
+    await deleteShift(A.ctx, s.id);
+    await restoreShifts(A.ctx, est, { put: [{ ...state, validatedBy: B.ctx.userId }], remove: [] });
+    expect((await states())[0]!.validatedBy).toBe(A.ctx.userId);
+    // Heures non validées : aucun valideur.
+    await restoreShifts(A.ctx, est, { put: [{ ...state, validatedAt: null }], remove: [] });
+    expect((await states())[0]!.validatedBy).toBeNull();
+    await deleteShift(A.ctx, s.id);
+  });
+
+  it("C13-120 : une validation jamais faite n'est ni antidatée, ni mise au nom d'un collègue, ni posée d'avance", async () => {
+    const chef = await createUser({
+      email: "chef-annuler@exemple.test",
+      displayName: "Chef",
+      password: randomUUID(),
+    });
+    await db.insert(schema.memberships).values({ organizationId: A.ctx.organizationId, userId: chef, role: "manager" });
+    const s = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: eva,
+      date: MON,
+      startTime: "18:00",
+      endTime: "23:00",
+    });
+    const [plain] = await states();
+    const forged = {
+      ...plain,
+      validatedAt: "2026-11-24T08:00:00.000Z",
+      validatedBy: chef,
+      actualStart: "10:00",
+      actualEnd: "23:00",
+      actualBreakMinutes: 0,
+    };
+    const start = Date.now();
+    await restoreShifts(A.ctx, est, { put: [forged], remove: [] });
+    const [seen] = await states();
+    expect(seen!.validatedBy).toBe(A.ctx.userId);
+    expect(new Date(seen!.validatedAt!).getTime()).toBeGreaterThanOrEqual(start);
+    // Vraie validation, heures changées en route : elle devient celle de la personne qui annule.
+    await restoreShifts(A.ctx, est, { put: [{ ...plain, validatedAt: null, validatedBy: null }], remove: [] });
+    await validateShift({ ...A.ctx, userId: chef }, s.id, { actualStart: "18:00", actualEnd: "23:00" });
+    const [real] = await states();
+    await deleteShift(A.ctx, s.id);
+    await restoreShifts(A.ctx, est, { put: [{ ...real, actualStart: "12:00" }], remove: [] });
+    expect((await states())[0]!.validatedBy).toBe(A.ctx.userId);
+    await restoreShifts(A.ctx, est, { put: [real], remove: [] });
+    expect((await states())[0]).toEqual(real);
+    // Suppression groupée, puis « Annuler » : la validation du collègue revient telle quelle.
+    await deleteShiftsById(A.ctx, [s.id]);
+    await restoreShifts(A.ctx, est, { put: [real], remove: [] });
+    expect((await states())[0]).toEqual(real);
+    await deleteShift(A.ctx, s.id);
+    await expect(
+      restoreShifts(A.ctx, est, { put: [{ ...forged, id: randomUUID(), date: "2099-01-05" }], remove: [] }),
+    ).rejects.toThrow(/jour arrivé/);
   });
 
   it("copie annulée : le shift collé est retiré, l'original reste", async () => {

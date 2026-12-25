@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { versionCampagne } from "@/lib/marketing/version-vue";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -42,6 +43,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const mail = manage ? await activeMailConfig(s.ctx.organizationId) : null;
   const ret = await campaignReturn(s.ctx, c, todayParis());
   const hid = { id: c.id };
+  // Au-delà de la limite, le service refuse : pas de bouton qui échoue à coup sûr (C04-114).
+  const tooMany = (c.audienceCount ?? 0) > MAX_PER_CAMPAIGN;
   return (
     <>
       <PageHeader
@@ -58,9 +61,27 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
         }
       />
       <div className="mb-4">
-        <Badge tone={draft ? "neutral" : "success"}>{draft ? "Brouillon" : "Envoyée"}</Badge>
+        <Badge tone={draft ? "neutral" : c.delivery?.pending ? "warning" : "success"}>
+          {draft ? "Brouillon" : c.delivery?.pending ? "Envoi en cours" : "Envoyée"}
+        </Badge>
       </div>
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      {c.delivery && c.delivery.pending + c.delivery.failed > 0 && (
+        <div className="mb-4" data-delivery>
+          <Alert
+            tone={c.delivery.failed ? "warning" : "info"}
+            title={[
+              c.delivery.pending ? `${pluriel(c.delivery.pending, "e-mail")} encore à envoyer` : "",
+              c.delivery.failed ? `${pluriel(c.delivery.failed, "e-mail non remis", "e-mails non remis")}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          >
+            {c.delivery.pending > 0 && "Les e-mails partent par lots ; ceux que Gmail refuse sont réessayés. "}
+            {c.delivery.failed > 0 && "Le détail est dans « Derniers e-mails » (Réglages › Connexions)."}
+          </Alert>
+        </div>
+      )}
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
         <Card className="min-w-0">
           <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
             Aperçu (pour une cliente prénommée Camille)
@@ -68,6 +89,11 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           <p className="mb-3 font-medium" data-preview-subject>
             {personalize(c.subject, "Camille")}
           </p>
+          {personalize(c.subject, null) !== c.subject && (
+            <p className="-mt-2 mb-3 text-xs text-muted" data-preview-sans-prenom>
+              Objet reçu par un client sans prénom connu : « {personalize(c.subject, null)} »
+            </p>
+          )}
           <p className="whitespace-pre-line text-sm" data-preview>
             {c.preview}
           </p>
@@ -84,8 +110,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   <span className="num font-semibold" data-sms-audience>
                     {c.smsAudienceCount}
                   </span>{" "}
-                  {(c.smsAudienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord SMS avec un numéro dans ce
-                  segment.{" "}
+                  {(c.smsAudienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord SMS avec un numéro de mobile
+                  dans ce segment.{" "}
                   {c.smsAudienceCount ? (
                     <a href={`/marketing/${c.id}/sms`} className="text-accent hover:underline">
                       Exporter les numéros et messages (CSV)
@@ -101,7 +127,11 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           )}
         </Card>
         <div className="min-w-0 space-y-6">
-          {ret && <FigureCard figure={ret} />}
+          {ret && (
+            <div>
+              <FigureCard figure={ret} />
+            </div>
+          )}
           {c.results && (
             <Card className="min-w-0 space-y-2 text-sm" data-tracking-results>
               <h2 className="text-lead font-semibold text-fg">Ouvertures et clics</h2>
@@ -112,25 +142,25 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               ) : (
                 <>
                   <dl className="space-y-1">
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3">
                       <dt>Destinataires mesurés</dt>
                       <dd className="num">
                         {nombre(c.results.measured)} sur {nombre(c.recipientsCount)}
                       </dd>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3">
                       <dt>Ont ouvert</dt>
                       <dd className="num" data-opened>
                         {c.results.opened} ({rate(c.results.opened, c.results.measured)} %)
                       </dd>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3">
                       <dt>Ont cliqué un lien</dt>
                       <dd className="num" data-clicked>
                         {c.results.clicked} ({rate(c.results.clicked, c.results.measured)} %)
                       </dd>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3">
                       <dt>Ont réservé après un clic</dt>
                       <dd className="num" data-booked-after-click>
                         {c.results.bookedAfterClick}
@@ -149,25 +179,25 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
             <Card className="min-w-0 space-y-2 text-sm">
               <h2 className="text-lead font-semibold text-fg">Réservations</h2>
               <dl className="space-y-1">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>Destinataires</dt>
                   <dd className="num">{nombre(c.recipientsCount)}</dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt>Réservations des destinataires ({RESULT_DAYS} jours)</dt>
+                <div className="flex justify-between gap-3">
+                  <dt>Réservations des destinataires, hors annulées ({RESULT_DAYS} jours)</dt>
                   <dd className="num" data-result-bookings>
                     {c.results.bookings}
                   </dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>dont honorées</dt>
                   <dd className="num">{c.results.honored}</dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>Couverts réservés</dt>
                   <dd className="num">{c.results.covers}</dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>Désabonnements</dt>
                   <dd className="num">{c.results.unsubscribed}</dd>
                 </div>
@@ -184,23 +214,28 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               <h2 className="text-lead font-semibold text-fg">Envoi</h2>
               <p className="text-sm">
                 <span className="num font-semibold" data-audience>
-                  {c.audienceCount}
+                  {nombre(c.audienceCount ?? 0)}
                 </span>{" "}
                 {(c.audienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord dans ce segment aujourd&apos;hui.
               </p>
               {!mail && (
                 <Alert tone="warning" title="Boîte d'envoi non configurée">
-                  Configurez-la dans Équipe › E-mails pour envoyer.
+                  Configurez-la dans Réglages › Connexions pour envoyer.
                 </Alert>
               )}
               {s.org.isDemo && (
                 <Alert tone="info" title="Organisation de démonstration : aucun e-mail n'est envoyé à des clients." />
               )}
-              {c.audienceCount! > MAX_PER_CAMPAIGN && (
+              {tooMany && (
                 <Alert
                   tone="warning"
-                  title={`${MAX_PER_CAMPAIGN} destinataires au plus par campagne (limite de Gmail) : choisissez un segment plus précis.`}
-                />
+                  title={`${MAX_PER_CAMPAIGN} destinataires au plus par campagne (limite de Gmail) : l'envoi est bloqué.`}
+                >
+                  <Link href={`/marketing/${c.id}/modifier`} className="underline">
+                    Choisissez des destinataires plus précis
+                  </Link>
+                  .
+                </Alert>
               )}
               <ActionForm
                 action={testCampaignAction}
@@ -212,14 +247,24 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 <Label htmlFor="t-to">Adresse de test</Label>
                 <Input id="t-to" name="to" type="email" required defaultValue={s.user.email} />
               </ActionForm>
-              <ActionForm
-                action={sendCampaignAction}
-                hidden={hid}
-                submit={`Envoyer à ${pluriel(c.audienceCount, "client")}`}
-                pending="Envoi…"
-                confirm={`Envoyer « ${c.subject} » à ${pluriel(c.audienceCount, "client")} ? L'envoi ne peut pas être annulé.`}
-                buttonClass="inline-flex h-11 w-full items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
-              />
+              {!c.audienceCount ? (
+                <p className="text-sm text-muted" data-no-audience>
+                  Personne à qui envoyer pour l&apos;instant :{" "}
+                  <Link href={`/marketing/${c.id}/modifier`} className="text-accent underline underline-offset-2">
+                    choisissez d&apos;autres destinataires
+                  </Link>{" "}
+                  ou recueillez l&apos;accord de vos clients.
+                </p>
+              ) : tooMany ? null : (
+                <ActionForm
+                  action={sendCampaignAction}
+                  hidden={{ ...hid, vue: versionCampagne(c) }}
+                  submit={`Envoyer à ${pluriel(c.audienceCount, "client")}`}
+                  pending="Envoi…"
+                  confirm={`Envoyer « ${c.subject} » à ${pluriel(c.audienceCount, "client")} ? L'envoi ne peut pas être annulé.`}
+                  buttonClass="inline-flex h-11 w-full items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
+                />
+              )}
             </Card>
           )}
           {manage && (
@@ -240,7 +285,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   pending="…"
                   className="space-y-1"
                   buttonClass={`${small} text-danger hover:border-danger`}
-                  confirm="Supprimer ce brouillon ?"
+                  confirm="Supprimer ce brouillon ? Son texte est perdu. Rien n'a été envoyé aux clients."
                 />
               )}
             </div>

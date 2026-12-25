@@ -8,7 +8,9 @@ import {
   fmtDays,
   fmtRestHours,
   overtimeRestMinutes,
+  payslipBalanceGap,
   periodStartOf,
+  settledThrough,
 } from "@/lib/team/leave";
 
 const cdi = (startDate: string, weeklyHours = "35", endDate: string | null = null) => ({
@@ -232,8 +234,11 @@ describe("repos compensateur", () => {
       balanceMin: 72 + 150 - 468,
       upcomingMin: 234,
     });
+    // Réglage décoché : le repos déjà acquis reste (C02-098) ; les semaines payées ne sont plus transmises par le service.
     const off = computeRc({ ...input, overtimeAsRest: false });
-    expect(off).toMatchObject({ enabled: false, acquiredMin: 0, balanceMin: 150 - 468 });
+    expect(off).toMatchObject({ enabled: false, shown: true, acquiredMin: 72, balanceMin: 72 + 150 - 468 });
+    const paid = computeRc({ ...input, weeks: [], overtimeAsRest: false });
+    expect(paid).toMatchObject({ acquiredMin: 0, balanceMin: 150 - 468 });
     expect(fmtRestHours(-318)).toBe("-5 h 18");
   });
 });
@@ -265,5 +270,96 @@ describe("absences de la fin de mois en plages de dates (v0.542, RH-04)", () => 
   it("jours qui se suivent = une plage ; jours isolés à part", () => {
     expect(absenceRanges(["2026-12-03", "2026-12-01", "2026-12-02", "2026-12-15"])).toBe("du 01/12 au 03/12, le 15/12");
     expect(absenceRanges(["2026-11-30", "2026-12-01"])).toBe("du 30/11 au 01/12");
+  });
+});
+
+describe("réembauche, repos anciens et solde du bulletin (audit 360°, tour 8)", () => {
+  const base = { absences: [], adjustments: [], unit: "ouvrables" as const, today: "2026-11-30" };
+
+  it("C02-039 : un salarié réembauché après une interruption repart de zéro", () => {
+    const r = computeCp({
+      ...base,
+      contracts: [cdi("2024-06-01", "35", "2025-12-31"), cdi("2026-09-01")],
+      absences: days("2025-07-07", 3),
+      adjustments: [{ date: "2025-06-01", counter: "cp_n1", amount: "10" }],
+    });
+    expect(r).toMatchObject({ settledOn: "2025-12-31", acquiredPrev: "0.00", acquiredCur: "5.00", total: "5.00" });
+    expect(r.periods).toHaveLength(1);
+  });
+
+  it("un CDD suivi d'un CDI le lendemain, ou un contrat à venir, ne remet rien à zéro", () => {
+    const suite = [cdi("2026-06-01", "35", "2026-08-31"), cdi("2026-09-01")];
+    expect(computeCp({ ...base, contracts: suite })).toMatchObject({ settledOn: null, total: "12.50" });
+    const futur = [cdi("2026-06-01", "35", "2026-10-31"), cdi("2027-01-04")];
+    expect(computeCp({ ...base, contracts: futur })).toMatchObject({ settledOn: null, total: "12.50" });
+    expect(settledThrough(futur, "2027-01-04")).toBe("2026-10-31");
+    // Avenant enregistré pendant un contrat sans fin : aucune interruption.
+    expect(settledThrough([cdi("2024-01-01"), cdi("2026-02-01")], "2026-11-30")).toBeNull();
+    // Contrat court à l'intérieur d'un plus long.
+    expect(
+      settledThrough(
+        [cdi("2026-01-01", "35", "2026-08-31"), cdi("2026-02-01", "35", "2026-02-28"), cdi("2026-09-01")],
+        "2026-11-30",
+      ),
+    ).toBeNull();
+  });
+
+  it("le repos compensateur du contrat précédent ne revient pas non plus", () => {
+    const r = computeRc({
+      contracts: [cdi("2025-01-01", "35", "2025-12-31"), cdi("2026-09-01")],
+      weeks: [
+        { monday: "2025-11-03", workedMin: 40 * 60 },
+        { monday: "2026-10-05", workedMin: 36 * 60 },
+      ],
+      absences: days("2025-12-01", 1, "recuperation"),
+      adjustments: [{ date: "2025-06-01", counter: "rc", amount: "5" }],
+      overtimeAsRest: true,
+      today: "2026-11-30",
+    });
+    expect(r).toMatchObject({ acquiredMin: 66, takenMin: 0, adjustmentsMin: 0, balanceMin: 66 });
+  });
+
+  it("C02-041 : embauche ancienne sans reprise = solde à confirmer, puis exactement celui du bulletin", () => {
+    const input = {
+      ...base,
+      contracts: [cdi("2021-06-01")],
+      absences: days("2026-07-06", 6),
+    };
+    const avant = computeCp(input);
+    expect(avant).toMatchObject({ balancePrev: "144.00", toConfirm: true });
+    for (const [balancePrev, balanceCur] of [
+      ["12.5", "12.5"],
+      ["0", "10"],
+      ["0", "-2"],
+      ["35", "7.5"],
+    ] as const) {
+      const gap = payslipBalanceGap({ ...input, month: "2026-10", balancePrev, balanceCur })!;
+      expect(gap.date).toBe("2026-10-31");
+      const adjustments = [
+        { date: gap.date, counter: "cp_n1", amount: gap.prev },
+        { date: gap.date, counter: "cp_n", amount: gap.cur },
+      ];
+      const apres = computeCp({ ...input, adjustments });
+      expect(Number(apres.balancePrev)).toBe(Number(balancePrev));
+      expect(Number(apres.balanceCur)).toBe(Number(balanceCur));
+      expect(apres.toConfirm).toBe(false);
+      const encore = payslipBalanceGap({ ...input, adjustments, month: "2026-10", balancePrev, balanceCur })!;
+      expect([Number(encore.prev), Number(encore.cur)]).toEqual([0, 0]);
+    }
+  });
+
+  it("bulletin de mai (fin de période) et bulletin d'avant l'embauche", () => {
+    const input = { ...base, contracts: [cdi("2023-06-01")] };
+    const gap = payslipBalanceGap({ ...input, month: "2026-05", balancePrev: "4", balanceCur: "30" })!;
+    const r = computeCp({
+      ...input,
+      adjustments: [
+        { date: gap.date, counter: "cp_n1", amount: gap.prev },
+        { date: gap.date, counter: "cp_n", amount: gap.cur },
+      ],
+    });
+    // Au 1er juin, les deux soldes de mai deviennent le N-1.
+    expect(r).toMatchObject({ balancePrev: "34.00", balanceCur: "12.50" });
+    expect(payslipBalanceGap({ ...input, month: "2023-05", balancePrev: "0", balanceCur: "0" })).toBeNull();
   });
 });

@@ -9,9 +9,9 @@
  *   `publicConfig` = { accountName, locationName, title, address, lastSync }.
  */
 import type { GoogleInsights } from "@/lib/google/insights";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hasPermission, type Role } from "@/lib/auth/permissions";
+import { hasPermission, memberSubject } from "@/lib/auth/permissions";
 import { GoogleError, defaultFetcher, type GoogleFetcher } from "@/lib/google/business";
 import {
   GOOGLE_ACCOUNT_PROVIDER,
@@ -55,6 +55,8 @@ export interface GoogleEstConfig {
   /** Chiffres de la fiche (API Performance et Information), relevés au plus toutes les 12 heures (v0.293). */
   insights?: GoogleInsights | null;
   insightsError?: string | null;
+  /** Fiche modifiée depuis ALTAIR : infos et chiffres à relire dès la prochaine lecture, sans attendre 12 heures. */
+  insightsRefresh?: boolean;
   /** Reprise des avis plus anciens que les 1 000 premiers : jeton de page Google où la prochaine lecture reprend (v0.303). */
   /** Lien « laisser un avis » donné par Google au choix de la fiche (v0.303) ; relu ensuite avec la fiche (insights.info). */
   reviewUri?: string | null;
@@ -63,6 +65,8 @@ export interface GoogleEstConfig {
   backfillDone?: boolean;
   backfillError?: string | null;
   backfillFailures?: number;
+  /** Fiche refusée par Google : personnes prévenues à cette date (une seule fois, effacé à la première lecture réussie). */
+  accessAlertAt?: string | null;
 }
 
 /** Application Google d'ALTAIR déclarée sur le serveur (identifiants, adresse publique, chiffrement). */
@@ -129,7 +133,7 @@ function asHttpFetcher(f: GoogleFetcher): HttpFetcher {
   };
 }
 
-export const REVOKED_MESSAGE = "Accès Google retiré : reliez à nouveau le compte Google (Comptes à relier).";
+export const REVOKED_MESSAGE = "Accès Google retiré : reliez à nouveau le compte Google (Réglages › Connexions).";
 
 /**
  * Jeton d'accès de l'organisation (rafraîchi et enregistré chiffré au besoin, google-account.ts). Accès retiré chez Google
@@ -160,12 +164,21 @@ export async function accessToken(
 }
 
 async function markRevoked(organizationId: string, c: typeof C.$inferSelect, dbx: DB) {
-  if (c.status === "error" && c.lastError === REVOKED_MESSAGE) return; // déjà signalé : une seule fois
   await dbx.transaction(async (tx) => {
-    await tx
+    // Une seule fois, et seulement pour l'accès refusé : un compte relié à nouveau entre-temps n'est jamais remis en erreur.
+    const [done] = await tx
       .update(C)
       .set({ status: "error", lastError: REVOKED_MESSAGE })
-      .where(and(eq(C.id, c.id), eq(C.organizationId, organizationId)));
+      .where(
+        and(
+          eq(C.id, c.id),
+          eq(C.organizationId, organizationId),
+          eq(C.secretEnc, c.secretEnc!),
+          or(ne(C.status, "error"), sql`${C.lastError} IS DISTINCT FROM ${REVOKED_MESSAGE}`),
+        ),
+      )
+      .returning({ id: C.id });
+    if (!done) return;
     await notify(tx, organizationId, await connectManagers(tx, organizationId), {
       kind: "avis_alerte",
       title: "Google : accès retiré",
@@ -186,11 +199,17 @@ async function markRevoked(organizationId: string, c: typeof C.$inferSelect, dbx
 /** Propriétaires et administrateurs actifs (droit connect.manage). */
 export async function connectManagers(dbx: DB | Tx, organizationId: string) {
   const rows = await dbx
-    .select({ id: schema.memberships.userId, role: schema.memberships.role, disabled: schema.users.disabledAt })
+    .select({
+      id: schema.memberships.userId,
+      role: schema.memberships.role,
+      permissionsAdded: schema.memberships.permissionsAdded,
+      permissionsRemoved: schema.memberships.permissionsRemoved,
+      disabled: schema.users.disabledAt,
+    })
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(eq(schema.memberships.organizationId, organizationId));
-  return rows.filter((r) => !r.disabled && hasPermission(r.role as Role, "connect.manage")).map((r) => r.id);
+  return rows.filter((r) => !r.disabled && hasPermission(memberSubject(r), "connect.manage")).map((r) => r.id);
 }
 
 /** Message d'erreur sûr (tronqué, jamais de jeton). */

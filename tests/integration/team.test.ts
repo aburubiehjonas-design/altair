@@ -4,19 +4,14 @@ import { and, eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  TeamError,
-  addContract,
-  createEmployee,
-  endContract,
-  getEmployee,
-  listEmployees,
-  personnelRegister,
-  setEmployeeArchived,
-  teamNames,
-  updateEmployee,
-} from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
+import { addContract, endContract } from "@/lib/services/team/team-contrats";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { getEmployee, listEmployees, personnelRegister, teamNames } from "@/lib/services/team/team-lecture";
+import { setEmployeeArchived } from "@/lib/services/team/team-depart";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/services/team/employee-space";
+import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -209,11 +204,12 @@ describe("Fiches salariés", () => {
       await expect(addContract(A.ctx, id, { ...cdi, startDate: "2027-01-01", amendsId: cur.id })).rejects.toThrow(
         /sorti des effectifs/,
       );
+      const soon = addDays(todayParis(), 7);
       await addContract(A.ctx, id, {
         ...cdi,
         kind: "extra",
-        startDate: "2027-01-01",
-        endDate: "2027-01-01",
+        startDate: soon,
+        endDate: soon,
         cddReason: "usage",
       });
       expect((await getEmployee(A.ctx, id))!.employee.archivedAt).toBeNull();
@@ -243,6 +239,46 @@ describe("Registre : partie stagiaires (RH-004, audit 13/12/2026)", () => {
     const [main, interns] = csv.split("Stagiaires (partie spécifique du registre)");
     expect(main).not.toContain("Inès");
     expect(interns).toContain("Stage Inès;04/05/2026;26/06/2026;Tuteur Fictif;");
+  });
+
+  it("temps partiel, promotion et numérotation par restaurant ; un dirigeant non salarié n'y est pas (C02-134)", async () => {
+    const hire = async (lastName: string, contract: Record<string, unknown>) =>
+      createEmployee(A.ctx, {
+        ...base(),
+        firstName: "Test",
+        lastName,
+        birthName: lastName,
+        email: "",
+        contract: { ...cdi, startDate: "2026-02-02", ...contract },
+      } as never);
+    const { id } = await hire("Partiel", { weeklyHours: "24", position: "Serveur" });
+    const patron = await hire("Patron", {});
+    await db
+      .update(schema.employeeContracts)
+      .set({ kind: "dirigeant" })
+      .where(eq(schema.employeeContracts.employeeId, patron.id));
+    const root = (await getEmployee(A.ctx, id))!.contracts[0]!;
+    await addContract(A.ctx, id, {
+      ...cdi,
+      startDate: "2026-06-01",
+      weeklyHours: "39",
+      position: "Chef de rang",
+      amendsId: root.id,
+      retroReason: "Promotion fictive",
+    });
+    // Avenant à venir : il n'est pas encore au registre.
+    const now = (await getEmployee(A.ctx, id))!.current!;
+    await addContract(A.ctx, id, { ...cdi, startDate: "2099-01-01", position: "Maître d'hôtel", amendsId: now.id });
+    const rows = await personnelRegister(A.ctx, [est]);
+    const csv = registerCsv(rows, false);
+    const line = csv.split("\r\n").find((l) => l.includes("Partiel"))!;
+    expect(line).toContain("Serveur, puis Chef de rang (01/06/2026)");
+    expect(line).toContain("CDI · salarié à temps partiel · temps complet depuis le 01/06/2026");
+    expect(line).not.toContain("Maître");
+    expect(csv).not.toContain("Patron");
+    // Deux restaurants dans le même fichier : chacun garde sa numérotation.
+    const two = registerCsv([...rows, { ...rows[0]!, establishmentId: "autre", establishmentName: "Autre" }], false);
+    expect(two.split("\r\n").filter((l) => l.startsWith("1;")).length).toBe(2 + (two.includes("Stagiaires") ? 1 : 0));
   });
 });
 

@@ -7,13 +7,18 @@ import { ComplianceError } from "@/lib/services/compliance/compliance";
 import {
   archiveDuerpRisk,
   archiveDuerpUnit,
+  completeDuerpAction,
   loadDuerpTemplate,
+  markDuerpSent,
   publishDuerp,
+  restoreDuerpRisk,
+  restoreDuerpUnit,
   saveDuerpRisk,
   saveDuerpUnit,
 } from "@/lib/services/compliance/compliance-duerp";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -22,10 +27,12 @@ function fail(e: unknown): FormState {
   if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[duerp]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const ok = (message: string): FormState => {
   revalidatePath("/rh/duerp");
+  // La pièce « Document unique » des contrôles suit la même version.
+  revalidatePath("/administratif", "layout");
   return { status: "success", message };
 };
 
@@ -44,6 +51,12 @@ export async function saveUnitAction(_p: FormState, f: FormData): Promise<FormSt
   f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "duerp_unit", entityId: str(f, "id"), action: "duerp.unit_update" },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     await saveDuerpUnit(s.ctx, {
       establishmentId: str(f, "establishmentId"),
       id: str(f, "id") || null,
@@ -72,7 +85,13 @@ export async function saveRiskAction(_p: FormState, f: FormData): Promise<FormSt
   f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
-    await saveDuerpRisk(s.ctx, {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "duerp_risk", entityId: str(f, "id"), action: "duerp.risk_update" },
+      f,
+    );
+    if (other) return { status: "error", message: other };
+    const { reopened } = await saveDuerpRisk(s.ctx, {
       unitId: str(f, "unitId"),
       id: str(f, "id") || null,
       hazard: str(f, "hazard"),
@@ -85,7 +104,11 @@ export async function saveRiskAction(_p: FormState, f: FormData): Promise<FormSt
       actionDue: str(f, "actionDue"),
       actionStatus: str(f, "actionStatus"),
     });
-    return ok("Risque enregistré.");
+    return ok(
+      reopened
+        ? "Risque enregistré. La nouvelle action est notée « À faire » : l'ancienne était terminée."
+        : "Risque enregistré.",
+    );
   } catch (e) {
     return fail(e);
   }
@@ -102,6 +125,39 @@ export async function archiveRiskAction(_p: FormState, f: FormData): Promise<For
   }
 }
 
+export async function restoreRiskAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    await restoreDuerpRisk(s.ctx, str(f, "id"));
+    return ok("Risque remis dans le brouillon.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function restoreUnitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    await restoreDuerpUnit(s.ctx, str(f, "id"));
+    return ok("Unité remise dans le brouillon, avec ses risques.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function completeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    await completeDuerpAction(s.ctx, str(f, "id"));
+    return ok("Action terminée. Publiez une nouvelle version pour la montrer en cas de contrôle.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function publishAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("compliance.manage");
@@ -111,6 +167,19 @@ export async function publishAction(_p: FormState, f: FormData): Promise<FormSta
       authorName: s.user.displayName || s.user.email,
     });
     return ok(`Version ${v.versionNo} publiée et figée.`);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « C'est envoyé » au service de santé au travail ; `sent` vaut « non » pour l'annuler. */
+export async function duerpSentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    const sent = str(f, "sent") !== "non";
+    await markDuerpSent(s.ctx, str(f, "id"), sent);
+    return ok(sent ? "Noté : version envoyée au service de santé au travail." : "Envoi annulé.");
   } catch (e) {
     return fail(e);
   }

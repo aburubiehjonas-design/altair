@@ -1,4 +1,7 @@
+import { fr } from "@/lib/site/typo";
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
@@ -10,6 +13,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { getSeo } from "@/lib/services/marketing/seo";
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard } from "@/components/finance/figure";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { ActionForm } from "@/components/ui/action-form";
 import {
   Alert,
@@ -23,14 +27,17 @@ import {
   Select,
 } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { markListingAction, saveSeoAction } from "./actions";
+import { markListingAction, saveSeoAction, setPublicPageAction } from "./actions";
+import { publicRestaurantPage, publicRestaurantUrl } from "@/lib/services/marketing/visibility";
 import { GoogleSections } from "./google-sections";
-import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { formatPhone } from "@/lib/contact";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn =
@@ -116,6 +123,8 @@ export default async function SeoPage({
   // Horaires saisis une fois (v0.635, MKX-12) : la page Facebook reliée reçoit les mêmes horaires que Google.
   const meta = gf ? await getMetaStatus(s.ctx, est.id) : null;
   const fbLinked = meta?.state === "connected" && !!meta.pageId;
+  // Société de test ou de démonstration : la page est notée en ligne mais personne ne la voit.
+  const pageSeen = p?.publicEnabled && p.publicSlug ? !!(await publicRestaurantPage(p.publicSlug)) : false;
   const keywords = p?.keywords.length ? p.keywords : g.suggestions.keywords;
   const todo = g.checks.filter((c) => !c.ok);
   const cat = isCategory(one(sp.cat)) ? one(sp.cat) : "";
@@ -139,30 +148,22 @@ export default async function SeoPage({
     g.directories.filter((x) =>
       k === "inscrit" ? x.state === "inscrit" || x.state === "a_jour_detecte" : x.state === k,
     ).length;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
-        eyebrow="Marketing · Google"
+        eyebrow={`Marketing · Google · ${est.name}`}
         title="Référencement"
-        meta={`${est.name} · une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position.`}
+        description="Une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position."
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
-          {scope.establishments.map((e) => (
-            <Link
-              key={e.id}
-              href={`/referencement?e=${e.id}`}
-              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
-            >
-              {e.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/referencement" establishments={scope.establishments} selected={est.id} />
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <div className="space-y-2">
-          <FigureCard figure={g.score} emphasis />
+          <div>
+            <h2 className="sr-only">Chiffres clés</h2>
+            <FigureCard figure={g.score} emphasis />
+          </div>
           <p className="px-1 text-sm text-muted">
             Compte pour 40 points de votre{" "}
             <Link href={`/referencement/mots-cles?e=${est.id}`} className="text-accent underline underline-offset-2">
@@ -184,16 +185,21 @@ export default async function SeoPage({
               {todo.map((c) => (
                 <li key={c.code} className="flex items-start gap-2 text-sm" data-check={c.code}>
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
-                  <span>
-                    <b>{c.label}</b> · {c.advice}
-                    {c.href && (canStructure || !c.href.startsWith("/administration")) && (
-                      <>
-                        {" "}
-                        <Link href={c.href} className="text-accent underline underline-offset-2">
-                          Ouvrir
-                        </Link>
-                      </>
-                    )}
+                  <span className="min-w-0 flex-1">
+                    <b>{c.label}</b> · {fr(c.advice)}
+                    {c.href &&
+                      lienOuvrable(s.ctx, c.href) &&
+                      (canStructure || !c.href.startsWith("/administration")) && (
+                        <>
+                          {" "}
+                          <Link
+                            href={lienEtablissement(c.href, est.id)}
+                            className="text-accent underline underline-offset-2"
+                          >
+                            Ouvrir
+                          </Link>
+                        </>
+                      )}
                   </span>
                 </li>
               ))}
@@ -222,7 +228,7 @@ export default async function SeoPage({
                 hint={
                   gf
                     ? "Reprise de votre fiche Google : ce que vous enregistrez ici change aussi sur Google"
-                    : "Nom et adresse : Administration › Établissements"
+                    : "Nom et adresse : Réglages › Mes restaurants"
                 }
               >
                 Fiche publique
@@ -255,7 +261,11 @@ export default async function SeoPage({
               )}
               {!gf && (
                 <div className="mb-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs">
-                  <p className="mb-1 font-medium">Horaires repris des services de réservation</p>
+                  <p className="mb-1 font-medium">
+                    {g.hoursFromGoogle
+                      ? "Horaires repris de votre fiche Google"
+                      : "Horaires repris des services de réservation"}
+                  </p>
                   {i.hours.length ? (
                     <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
                       {hoursText(i.hours).map((l) => (
@@ -265,7 +275,9 @@ export default async function SeoPage({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted">Aucun service actif : créez vos services dans Réservations › Horaires.</p>
+                    <p className="text-muted">
+                      Aucun service actif : créez vos services dans Marketing › Réservations.
+                    </p>
                   )}
                   <p className="mt-1 text-muted">
                     Réservation en ligne : {i.bookingUrl ? "active, lien ajouté automatiquement" : "non active"}
@@ -283,7 +295,21 @@ export default async function SeoPage({
               {manage ? (
                 <ActionForm
                   action={saveSeoAction}
-                  hidden={{ establishmentId: est.id, ...(gf ? { googleOwned: "1" } : {}) }}
+                  hidden={{
+                    establishmentId: est.id,
+                    ...(gf ? { googleOwned: "1" } : {}),
+                    // Textes proposés par ALTAIR (rien d'enregistré) : absents d'ici, ils s'enregistrent même sans retouche.
+                    [CHAMPS_LUS]: champsLus({
+                      cuisines: p?.cuisines.join(", "),
+                      priceRange: p?.priceRange,
+                      email: p?.email,
+                      menuUrl: p?.menuUrl,
+                      ...Object.fromEntries(LINK_KEYS.map((l) => [`link_${l.code}`, p?.links[l.code]])),
+                      ...(p?.keywords.length ? { keywords: keywords.join(", ") } : {}),
+                      ...(gf ? {} : { phone: formatPhone(p?.phone), website: p?.website }),
+                      ...(!gf && p?.description ? { description: p.description } : {}),
+                    }),
+                  }}
                   submit={gf ? "Enregistrer dans ALTAIR (sans toucher Google)" : "Enregistrer la fiche"}
                   buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
                 >
@@ -329,12 +355,18 @@ export default async function SeoPage({
                     {!gf && (
                       <div>
                         <Label htmlFor="s-phone">Téléphone public</Label>
-                        <Input id="s-phone" name="phone" type="tel" defaultValue={formatPhone(p?.phone)} />
+                        <Input
+                          id="s-phone"
+                          name="phone"
+                          type="tel"
+                          autoComplete="off"
+                          defaultValue={formatPhone(p?.phone)}
+                        />
                       </div>
                     )}
                     <div>
                       <Label htmlFor="s-email">E-mail public</Label>
-                      <Input id="s-email" name="email" type="email" defaultValue={p?.email ?? ""} />
+                      <Input id="s-email" name="email" type="email" autoComplete="off" defaultValue={p?.email ?? ""} />
                     </div>
                     {!gf && (
                       <div>
@@ -388,7 +420,7 @@ export default async function SeoPage({
                   </div>
                 </ActionForm>
               ) : (
-                <p className="whitespace-pre-line text-sm">{p?.description ?? "Description non renseignée."}</p>
+                <p className="whitespace-pre-line text-sm">{i.description ?? "Description non renseignée."}</p>
               )}
             </Card>
           </div>
@@ -414,6 +446,7 @@ export default async function SeoPage({
                 <Link
                   key={c.code || "all"}
                   href={href({ cat: c.code, p: 1 })}
+                  aria-current={cat === c.code ? "true" : undefined}
                   className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${cat === c.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
                 >
                   {c.label}
@@ -425,6 +458,7 @@ export default async function SeoPage({
                 <Link
                   key={f.code || "all"}
                   href={href({ statut: f.code, p: 1 })}
+                  aria-current={statut === f.code ? "true" : undefined}
                   className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs lg:min-h-0 ${statut === f.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong text-muted"}`}
                 >
                   {f.label}
@@ -456,7 +490,7 @@ export default async function SeoPage({
                           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                         </a>
                         <span className="flex flex-wrap gap-1.5">
-                          <Badge tone={cost.tone} title={d.costNote}>
+                          <Badge tone={cost.tone} title={d.costNote} className="whitespace-normal!">
                             {cost.label}
                           </Badge>
                           <Badge tone={st.tone}>{st.label}</Badge>
@@ -494,22 +528,22 @@ export default async function SeoPage({
                             Lien officiel : {d.url}
                           </a>
                         </p>
-                        <dl className="mt-2 space-y-1.5 rounded-xl border border-border bg-surface p-3 text-xs">
+                        <div className="mt-2 space-y-1.5 rounded-xl border border-border bg-surface p-3 text-xs">
                           {d.fields.map((f) => {
                             const v = fieldValue(f, i);
                             return (
                               <div key={f} className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
+                                <dl className="min-w-0">
                                   <dt className="font-medium">{FIELD_LABELS[f]}</dt>
                                   <dd className={`whitespace-pre-line break-words ${v ? "" : "text-warning"}`}>
                                     {v ?? "Donnée manquante"}
                                   </dd>
-                                </div>
+                                </dl>
                                 {v && <CopyButton text={v} />}
                               </div>
                             );
                           })}
-                        </dl>
+                        </div>
                         <p className="mt-2 text-xs text-muted">Synchronisation : {d.api.note}</p>
                       </details>
                       {manage && (
@@ -590,6 +624,45 @@ export default async function SeoPage({
           </Card>
         </PhoneFold>
       </div>
-    </>
+
+      {p?.publicSlug && (
+        <Card className="mt-6" data-public-page={p.publicEnabled ? "en-ligne" : "retiree"}>
+          <CardTitle>Page publique du restaurant</CardTitle>
+          <p className="mb-3 text-sm text-muted">
+            {p.publicEnabled ? (
+              <>
+                {pageSeen
+                  ? "En ligne, visible de tous et de Google :"
+                  : "Mise en ligne, mais cachée : une société de test n'est jamais montrée au public."}{" "}
+                <a
+                  href={publicRestaurantUrl(p.publicSlug)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="break-all text-accent underline underline-offset-2"
+                >
+                  {publicRestaurantUrl(p.publicSlug)}
+                </a>
+                . Adresse, horaires et contact suivent cette fiche.
+              </>
+            ) : (
+              "Retirée d'internet. Remise en ligne, elle garde la même adresse."
+            )}
+          </p>
+          {manage && (
+            <ActionForm
+              action={setPublicPageAction}
+              hidden={{ establishmentId: est.id, enabled: p.publicEnabled ? "0" : "1" }}
+              submit={p.publicEnabled ? "Retirer la page" : "Remettre en ligne"}
+              confirm={
+                p.publicEnabled
+                  ? "Retirer la page d'internet ? Les liens déjà partagés ne marcheront plus tant qu'elle est retirée."
+                  : undefined
+              }
+              buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
+            />
+          )}
+        </Card>
+      )}
+    </Fragment>
   );
 }

@@ -1,4 +1,6 @@
 "use client";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
+import { KeptSelect } from "@/components/ui/kept-select";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { Alert, Badge } from "@/components/ui/primitives";
@@ -29,11 +31,11 @@ function YesNo({ name, label, value }: { name: string; label: string; value: boo
   return (
     <label className="block text-meta font-medium text-fg">
       {label}
-      <select name={name} defaultValue={tri(value)} className={`${input} mt-1.5 font-normal`}>
+      <KeptSelect name={name} defaultValue={tri(value)} className={`${input} mt-1.5 font-normal`}>
         <option value="">Non renseigné</option>
         <option value="oui">Oui</option>
         <option value="non">Non</option>
-      </select>
+      </KeptSelect>
     </label>
   );
 }
@@ -52,31 +54,45 @@ export function PmsSettingsForm({
   return (
     <form action={action} className="space-y-4" data-testid="pms-settings">
       <input type="hidden" name="establishmentId" value={establishmentId} />
+      <input
+        type="hidden"
+        name={CHAMPS_LUS}
+        value={champsLus({
+          ...settings,
+          onSite: tri(settings.onSite),
+          takeaway: tri(settings.takeaway),
+          delivery: tri(settings.delivery),
+        })}
+      />
       <label className="block text-meta font-medium text-fg">
         Responsable du plan (nom et fonction)
         <input
           name="responsibleName"
           maxLength={120}
           defaultValue={settings.responsibleName ?? ""}
-          placeholder="Ex. : chef de cuisine"
+          placeholder="Ex. chef de cuisine"
           className={`${input} mt-1.5 font-normal`}
         />
       </label>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
         <YesNo name="onSite" label="Repas sur place" value={settings.onSite} />
         <YesNo name="takeaway" label="Vente à emporter" value={settings.takeaway} />
         <YesNo name="delivery" label="Livraison" value={settings.delivery} />
       </div>
       <label className="block text-meta font-medium text-fg">
         Origine de l&apos;eau
-        <select name="waterSource" defaultValue={settings.waterSource ?? ""} className={`${input} mt-1.5 font-normal`}>
+        <KeptSelect
+          name="waterSource"
+          defaultValue={settings.waterSource ?? ""}
+          className={`${input} mt-1.5 font-normal`}
+        >
           <option value="">Non renseignée</option>
           {waterSources.map((w) => (
             <option key={w.code} value={w.code}>
               {w.label}
             </option>
           ))}
-        </select>
+        </KeptSelect>
       </label>
       <label className="block text-meta font-medium text-fg">
         Précision sur l&apos;eau (facultatif)
@@ -84,7 +100,7 @@ export function PmsSettingsForm({
           name="waterNote"
           maxLength={300}
           defaultValue={settings.waterNote ?? ""}
-          placeholder="Ex. : adoucisseur entretenu par…"
+          placeholder="Ex. adoucisseur entretenu par…"
           className={`${input} mt-1.5 font-normal`}
         />
       </label>
@@ -95,7 +111,7 @@ export function PmsSettingsForm({
           maxLength={600}
           rows={3}
           defaultValue={settings.wasteNote ?? ""}
-          placeholder="Ex. : poubelles à pédale, local poubelles en cour, collecte de la ville chaque soir, huiles usagées reprises par un collecteur."
+          placeholder="Ex. poubelles à pédale, local poubelles en cour, collecte de la ville chaque soir, huiles usagées reprises par un collecteur."
           className={`${area} mt-1.5 font-normal`}
         />
       </label>
@@ -197,15 +213,17 @@ export function PmsCcpForm({
     <form action={action} className="space-y-3" data-testid={`pms-ccp-${family}`}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="family" value={family} />
+      {/* C01-272 : au téléphone, les questions écrites en tête de colonne poussaient « Résultat » hors de l'écran. */}
+      <p className="text-xs text-muted sm:hidden">{CCP_QUESTIONS_SHORT.map((q, i) => `Q${i + 1} ${q}`).join(" · ")}</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table data-arbre className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-muted">
               <th className="py-2 pr-2">Étape</th>
               {CCP_QUESTIONS_SHORT.map((q, i) => (
                 <th key={q} className="px-1 py-2 text-center" title={CCP_QUESTIONS[i]}>
                   Q{i + 1}
-                  <span className="block font-normal">{q}</span>
+                  <span className="block font-normal max-sm:hidden">{q}</span>
                 </th>
               ))}
               <th className="py-2 pl-2">Résultat</th>

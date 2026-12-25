@@ -39,7 +39,7 @@ export const organizations = pgTable(
     createdVia: text("created_via"),
     /** Liste « Bien démarrer » masquée par la direction (page d'accueil). */
     onboardingDismissedAt: timestamp("onboarding_dismissed_at", { withTimezone: true }),
-    /** Étapes de la configuration guidée (/configuration) déclarées « pas concerné » par la direction (clés de src/lib/services/setup-guide.ts). */
+    /** Étapes de la configuration guidée (/configuration) déclarées « pas concerné » par la direction (clés de src/lib/services/account/setup-guide.ts). */
     onboardingSkipped: jsonb("onboarding_skipped")
       .$type<string[]>()
       .notNull()
@@ -51,7 +51,7 @@ export const organizations = pgTable(
     isTest: boolean("is_test").notNull().default(false),
     /** Organisation suspendue par la plateforme (/plateforme) : ses membres ne peuvent plus se connecter tant qu'elle n'est pas réactivée. */
     suspendedAt: timestamp("suspended_at", { withTimezone: true }),
-    /** Service arrêté faute d'abonnement (offre payante) : les envois et publications automatiques s'arrêtent aussi. */
+    /** Accès arrêté faute de paiement ou d'abonnement : les envois et synchronisations automatiques s'arrêtent aussi. */
     serviceStoppedAt: timestamp("service_stopped_at", { withTimezone: true }),
     /**
      * Packs de modules choisis à l'inscription (src/lib/modules/packs.ts) : « haccp », « rh », « achats ».
@@ -130,12 +130,23 @@ export const users = pgTable(
       onDelete: "set null",
     }),
     createdAt: createdAt(),
+    /** Photo de profil (audit 360°) : date du dépôt, pour savoir sans autre lecture qu'il y en a une. L'image est dans user_photos. */
+    photoAt: timestamp("photo_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`),
     uniqueIndex("users_username_lower_uq").on(sql`lower(${t.username})`),
   ],
 );
+
+/** Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position). Une par compte ; RLS sans règle (0309) : lue hors isolation seulement, pour son titulaire. */
+export const userPhotos = pgTable("user_photos", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  data: bytea("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const sessions = pgTable(
   "sessions",
@@ -323,7 +334,7 @@ export const companies = pgTable(
      * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
      */
     /**
-     * Calendrier fiscal et social (v0.162, /conformite/calendrier) : mois de clôture de l'exercice (1 à 12), impôt sur les sociétés,
+     * Calendrier fiscal et social (v0.162, réglé dans /administration) : mois de clôture de l'exercice (1 à 12), impôt sur les sociétés,
      * jour de dépôt de la DSN choisi (5 ou 15). Null : « Donnée manquante » ; règles à faire valider par l'expert-comptable.
      */
     calendarSettings: jsonb("calendar_settings").$type<{
@@ -483,10 +494,18 @@ export const auditLog = pgTable(
   },
   (t) => [
     index("audit_org_idx").on(t.organizationId, t.createdAt),
+    // Journal de toute la plateforme (administration ALTAIR), les plus récents d'abord : sans lui, la table est lue en entier.
+    index("audit_log_recent_idx").on(t.createdAt, t.id),
     index("audit_org_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
     uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq),
     // Historique d'une fiche (v0.462) : tous les événements d'un objet, du plus récent au plus ancien.
     index("audit_log_entity_idx").on(t.organizationId, t.entityType, t.entityId, t.createdAt),
+    // Recherche d'une action toutes sociétés confondues (accusés DPAE, rafales de connexion) : C12-006.
+    index("audit_log_action_idx").on(t.action, t.createdAt),
+    // Lignes non chaînées : toujours vide, il évite au contrôle de la nuit de relire tout le journal pour chaque société (C12-005).
+    index("audit_log_unchained_idx")
+      .on(t.id)
+      .where(sql`${t.chainKey} IS NULL OR ${t.chainSeq} IS NULL OR ${t.prevHash} IS NULL OR ${t.rowHash} IS NULL`),
   ],
 );
 
@@ -605,6 +624,31 @@ export const auditChainChecks = pgTable(
     index("audit_chain_checks_org_idx").on(t.organizationId, t.checkedAt),
     check("audit_chain_checks_ok_ck", sql`${t.ok} = (${t.reason} IS NULL)`),
     check("audit_chain_checks_lines_ck", sql`${t.lines} >= 0`),
+  ],
+);
+
+/**
+ * Envois de formulaire déjà exécutés (audit 360° C12-001) : la clé jointe par le navigateur et la réponse rendue,
+ * pour qu'un envoi répété (coupure de réseau, double toucher) reçoive la même réponse sans refaire l'écriture, quelle que
+ * soit la copie du serveur qui le reçoit. Gardés 15 minutes, puis effacés.
+ */
+export const envoisUniques = pgTable(
+  "envois_uniques",
+  {
+    cle: uuid("cle").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    resultat: jsonb("resultat").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.cle] }),
+    index("envois_uniques_org_idx").on(t.organizationId),
+    index("envois_uniques_created_idx").on(t.createdAt),
   ],
 );
 
@@ -812,6 +856,10 @@ export const businessDocuments = pgTable(
     replacedById: uuid("replaced_by_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
     /** Ligne de la liste « Pièces de l'établissement » (src/lib/business-docs/checklist.ts) ; null pour un document libre. */
     checklistCode: text("checklist_code"),
+    /** Texte du fichier, sans accents ni majuscules, pour la recherche seulement (C05-016) ; jamais affiché. */
+    contentText: text("content_text"),
+    /** Version du fichier déjà lue : différente de file_version, le planificateur relit. */
+    contentVersion: integer("content_version"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: uuid("created_by")
       .notNull()
@@ -990,7 +1038,9 @@ export const pushSubscriptions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint),
+    // Un appareil par société : le téléphone d'une personne reçoit les alertes de toutes ses sociétés (K-901).
+    uniqueIndex("push_subscriptions_org_endpoint_uq").on(t.organizationId, t.endpoint),
+    index("push_subscriptions_endpoint_idx").on(t.endpoint),
     index("push_subscriptions_user_idx").on(t.organizationId, t.userId),
   ],
 );
@@ -1011,8 +1061,22 @@ export const notificationDeliveries = pgTable(
     channel: text("channel").notNull(),
     status: text("status").notNull(),
     title: text("title").notNull(),
-    /** Push en attente : texte et lien à envoyer (vidés après l'envoi). */
-    payload: jsonb("payload").$type<{ body: string; href: string | null } | null>(),
+    /** Push en attente : texte et lien à envoyer (vidés après l'envoi) ; `night` : gardé pour le matin. E-mail d'un rappel répété : sujet et lien. Appareil retiré parce qu'il ne répond plus : son identifiant (`device`). */
+    payload: jsonb("payload").$type<{
+      body: string;
+      href: string | null;
+      kind?: string;
+      night?: boolean;
+      /** Rappel du jour, réuni avec les autres de la même passe (GROUPED). */
+      grouped?: boolean;
+      /** Rien la nuit pour cette alerte et cette personne : un envoi du soir en retard attend 7 h. */
+      quiet?: boolean;
+      /** E-mail au texte écrit exprès : jamais fondu dans le résumé du matin. */
+      own?: boolean;
+      device?: string;
+      /** Cloche coupée par la personne : empreinte du texte, pour reconnaître un doublon sans garder le texte. */
+      mark?: string;
+    } | null>(),
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
     emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
     pushSubscriptionId: uuid("push_subscription_id").references(() => pushSubscriptions.id, { onDelete: "set null" }),
@@ -1067,172 +1131,65 @@ export const platformSettings = pgTable(
 );
 
 /**
- * Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. Aucune donnée de carte ni
- * d'IBAN : elles restent chez le prestataire de paiement (Stripe), seuls ses identifiants sont gardés ici.
+ * Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020).
+ * Commun à la plateforme : aucune organisation. Un changement de prix arrête la ligne et en ouvre une autre : l'historique
+ * des mois passés ne bouge pas. Montants TTC, tels que payés.
  */
-export const billingAccounts = pgTable(
-  "billing_accounts",
-  {
-    organizationId: uuid("organization_id")
-      .primaryKey()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    /** « lancement » (10 premiers membres) ou « essai ». */
-    offer: text("offer").$type<"lancement" | "essai">().notNull(),
-    /** Fin de la période gratuite. */
-    freeUntil: timestamp("free_until", { withTimezone: true }).notNull(),
-    /**
-     * Résumé des abonnements des établissements (`billing_subscriptions`), recalculé à chaque lecture de Stripe : le plus
-     * mauvais statut l'emporte. Vide : jamais abonné.
-     */
-    status: text("status"),
-    /** Modules choisis, les mêmes pour tous les établissements du compte. */
-    packs: jsonb("packs").$type<string[]>(),
-    /** Établissements facturés au prochain mois : la remise de groupe s'applique dès deux. */
-    establishments: integer("establishments"),
-    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
-    /** Ce qui est déjà payé pour le mois en cours : un module retiré reste ouvert, et n'est pas échangé contre un autre. */
-    paidPacks: jsonb("paid_packs").$type<string[]>(),
-    /** Prix unitaire hors taxes réellement facturé par Stripe, en centimes. */
-    unitCents: integer("unit_cents"),
-    /** Fin programmée de tous les abonnements (résiliation demandée). */
-    cancelAt: timestamp("cancel_at", { withTimezone: true }),
-    /** Première facture refusée et toujours due ; gardée après la fin de l'abonnement tant que la dette existe. */
-    pastDueSince: timestamp("past_due_since", { withTimezone: true }),
-    /** Un établissement du compte n'a pas d'abonnement alors que les autres en ont un, depuis cette date. */
-    missingSince: timestamp("missing_since", { withTimezone: true }),
-    /** Paiements contestés auprès de la banque : identifiant Stripe → date, et « réglé » posé dans l'Admin. */
-    disputes: jsonb("disputes")
-      .$type<Record<string, { since: string; settled?: boolean }>>()
-      .notNull()
-      .default(sql`'{}'::jsonb`),
-    /** Prélèvements suspendus parce qu'ALTAIR a suspendu le compte. */
-    collectionPaused: boolean("collection_paused").notNull().default(false),
-    /** Dernière vérification complète auprès de Stripe (une fois par jour). */
-    checkedAt: timestamp("checked_at", { withTimezone: true }),
-    /** Anomalie à regarder par le fondateur (Admin ALTAIR) ; vide : rien à signaler. */
-    alert: text("alert"),
-    /** Rappels déjà envoyés : clé du rappel → date d'envoi. */
-    reminders: jsonb("reminders")
-      .$type<Record<string, string>>()
-      .notNull()
-      .default(sql`'{}'::jsonb`),
-    createdAt: createdAt(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [check("billing_accounts_offer_ck", sql`${t.offer} IN ('lancement', 'essai')`)],
-);
-
-/**
- * Société qui paie : un client Stripe par société du compte, avec sa carte ou son mandat de prélèvement. Sans clé étrangère
- * vers la société : une société supprimée garde ses factures et ses dettes.
- */
-export const billingPayers = pgTable(
-  "billing_payers",
+export const platformCosts = pgTable(
+  "platform_costs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    companyId: uuid("company_id").notNull(),
-    name: text("name").notNull(),
-    stripeCustomerId: text("stripe_customer_id").notNull().unique(),
-    /** Page de paiement ouverte et pas encore terminée. */
-    checkoutSessionId: text("checkout_session_id"),
-    /** Moyen de paiement enregistré chez Stripe, pour l'affichage (« SEPA •••• 3000 ») ; vide : aucun. */
-    method: jsonb("method").$type<{ type: string; label: string }>(),
-    createdAt: createdAt(),
+    label: text("label").notNull(),
+    category: text("category").notNull(),
+    amount: numeric("amount", { precision: 19, scale: 4 }).notNull(),
+    /** mois ou an */
+    period: text("period").notNull(),
+    startedOn: date("started_on").notNull(),
+    /** Dernier jour payé ; null = toujours en cours. */
+    endedOn: date("ended_on"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("billing_payers_company_uq").on(t.organizationId, t.companyId)],
+  (t) => [
+    index("platform_costs_created_by_fkx").on(t.createdBy),
+    check("platform_costs_amount_ck", sql`${t.amount} >= 0`),
+    check(
+      "platform_costs_category_ck",
+      sql`${t.category} IN ('serveur', 'domaine', 'emails', 'applications', 'ia', 'autre')`,
+    ),
+    check("platform_costs_period_ck", sql`${t.period} IN ('mois', 'an')`),
+    check("platform_costs_dates_ck", sql`${t.endedOn} IS NULL OR ${t.endedOn} >= ${t.startedOn}`),
+  ],
 );
 
 /**
- * Abonnement d'un établissement, recopié de Stripe : une facture par établissement. Sans clé étrangère vers l'établissement :
- * supprimé, son abonnement s'arrête à la fin du mois payé et sa dette reste due.
+ * Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au
+ * retour à la normale. Commun à la plateforme : aucune organisation, aucune donnée d'un restaurant. Gardés un an.
  */
-export const billingSubscriptions = pgTable(
-  "billing_subscriptions",
+export const platformIncidents = pgTable(
+  "platform_incidents",
   {
-    stripeSubscriptionId: text("stripe_subscription_id").primaryKey(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    payerId: uuid("payer_id")
-      .notNull()
-      .references(() => billingPayers.id, { onDelete: "cascade" }),
-    establishmentId: uuid("establishment_id").notNull(),
-    /** Statut chez Stripe (trialing, active, past_due, incomplete, unpaid, canceled…). */
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Contrôle en défaut (code de la supervision). */
+    code: text("code").notNull(),
+    label: text("label").notNull(),
+    /** Le plus grave atteint : attention ou panne. */
     status: text("status").notNull(),
-    packs: jsonb("packs").$type<string[]>().notNull(),
-    /** Payé pour le mois en cours ; vide pendant la période gratuite. */
-    paidPacks: jsonb("paid_packs").$type<string[]>(),
-    /** Date du dernier choix de modules : le plus récent vaut pour tous les établissements. */
-    chosenAt: timestamp("chosen_at", { withTimezone: true }).notNull(),
-    unitCents: integer("unit_cents"),
-    /** Remise de groupe posée sur cet abonnement. */
-    discounted: boolean("discounted").notNull().default(false),
-    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
-    cancelAt: timestamp("cancel_at", { withTimezone: true }),
-    /** Résilié par le membre (et non arrêté parce que l'établissement a été supprimé). */
-    resigned: boolean("resigned").notNull().default(false),
-    paused: boolean("paused").notNull().default(false),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    detail: text("detail").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    /** Retour à la normale ; null = en cours. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Administrateurs prévenus (cloche). */
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
   },
   (t) => [
-    index("billing_subscriptions_org_idx").on(t.organizationId),
-    index("billing_subscriptions_payer_idx").on(t.payerId),
+    uniqueIndex("platform_incidents_open_uq")
+      .on(t.code)
+      .where(sql`${t.endedAt} IS NULL`),
+    index("platform_incidents_started_idx").on(t.startedAt),
+    check("platform_incidents_status_ck", sql`${t.status} IN ('attention', 'panne')`),
   ],
 );
-
-/** Facture d'abonnement transmise en facture électronique par Pennylane, plateforme agréée. Aucune pièce gardée ici. */
-export const billingEinvoices = pgTable(
-  "billing_einvoices",
-  {
-    stripeInvoiceId: text("stripe_invoice_id").primaryKey(),
-    /** Vide une fois le compte effacé : la facture reste à transmettre et à suivre. */
-    organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "set null" }),
-    stripeCustomerId: text("stripe_customer_id").notNull(),
-    number: text("number").notNull(),
-    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),
-    pennylaneCustomerId: bigint("pennylane_customer_id", { mode: "number" }),
-    /** Facture déposée dans Pennylane ; vide : pas encore déposée. */
-    pennylaneId: bigint("pennylane_id", { mode: "number" }),
-    /** Statut donné par la plateforme agréée (submitted, sent, approved, refused, rejected…). */
-    platformStatus: text("platform_status"),
-    reason: text("reason"),
-    sentAt: timestamp("sent_at", { withTimezone: true }),
-    /** Annulée ou remboursée dans Stripe : l'avoir se fait dans Pennylane. */
-    undoneAt: timestamp("undone_at", { withTimezone: true }),
-    attempts: integer("attempts").notNull().default(0),
-    error: text("error"),
-    nextTryAt: timestamp("next_try_at", { withTimezone: true }).notNull(),
-    createdAt: createdAt(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    index("billing_einvoices_org_idx").on(t.organizationId),
-    index("billing_einvoices_next_idx").on(t.nextTryAt),
-    index("billing_einvoices_customer_idx").on(t.stripeCustomerId),
-  ],
-);
-
-/**
- * Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule
- * période gratuite par entreprise, même après la suppression du compte. Aucune donnée en clair (HMAC) ; effacées après 3 ans.
- */
-export const billingTrials = pgTable("billing_trials", {
-  keyHash: text("key_hash").primaryKey(),
-  /** Compte qui a reçu la période gratuite (sans lien : la ligne survit à la suppression du compte). */
-  accountRef: uuid("account_ref").notNull(),
-  freeUntil: timestamp("free_until", { withTimezone: true }).notNull(),
-  /** Dette laissée par cette entreprise : client Stripe → facture impayée ou paiement contesté. Survit au compte. */
-  debts: jsonb("debts")
-    .$type<Record<string, "facture" | "litige">>()
-    .notNull()
-    .default(sql`'{}'::jsonb`),
-  /** Dernière fois que cette dette a été constatée ; vide : aucune. */
-  debtAt: timestamp("debt_at", { withTimezone: true }),
-  createdAt: createdAt(),
-});
 
 /** Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). */
 export const establishmentRegulatoryProfiles = pgTable(
@@ -1352,4 +1309,27 @@ export const clientMeasures = pgTable(
     check("client_measures_route_ck", sql`length(${t.route}) <= 200`),
     check("client_measures_message_ck", sql`${t.message} IS NULL OR length(${t.message}) <= 300`),
   ],
+);
+
+/**
+ * Témoins de modification (audit vitesse 360°, chantier 10, tour 29) : une ligne par écriture dans une table suivie, posée par
+ * un déclencheur de la base dans la même transaction que l'écriture (`altair_mark_change`, migration 0321). Une lecture gardée
+ * en mémoire (`src/lib/cache/empreinte.ts`) vérifie ces quelques lignes au lieu de relire un an d'historique. `scope` : salarié
+ * ou établissement touché, vide quand la table est suivie pour toute l'organisation. Aucune clé étrangère, exprès : un témoin
+ * posé pendant la suppression d'une organisation la ferait échouer. Effacés après deux jours :
+ * une lecture n'est jamais gardée plus d'un jour.
+ */
+export const changeMarks = pgTable(
+  "change_marks",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    organizationId: uuid("organization_id").notNull(),
+    source: text("source").notNull(),
+    scope: uuid("scope"),
+    /** Jours extrêmes des lignes touchées ; vides quand la ligne n'a pas de jour (commande pas encore reçue). */
+    dayFrom: date("day_from"),
+    dayTo: date("day_to"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("change_marks_idx").on(t.organizationId, t.source, t.scope, t.id)],
 );

@@ -1,0 +1,198 @@
+/**
+ * Audit 360° RH (tour 45) : un mois tiré au hasard (services validés, pointés, absences, nuits, coupures, pointages incomplets)
+ * donne les mêmes heures à la paie, à la masse salariale, au planning de la comptable, à la bande d'heures et à Mon espace.
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { hourBankBalances } from "@/lib/services/team/hour-bank";
+import { myMonthHours } from "@/lib/services/team/my-counters";
+import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
+import { payrollMonth } from "@/lib/services/team/payroll";
+import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
+import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
+import { setWeekPublished } from "@/lib/services/team/planning";
+import { createEmployee } from "@/lib/services/team/team";
+import { addDays, fmtHours } from "@/lib/team/planning";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, est: string, est2: string;
+const emps: string[] = [];
+/** Tirage reproductible. */
+let seed = Number(process.env.GRAINE ?? 20261225);
+const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+const one = <T>(l: readonly T[]): T => l[pick(l.length)]!;
+const CONTRACTS = ["39", "35", "42", "24", "30.5"];
+const SERVICES = [
+  ["10:00", "15:00", 0],
+  ["11:15", "15:45", 30],
+  ["18:00", "23:30", 20],
+  ["19:00", "02:00", 30],
+  ["22:00", "06:00", 45],
+  ["09:00", "17:30", 60],
+] as const;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Hasard");
+  const co = await createCompany(A.ctx, { legalName: "Hasard SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Hasard Paris" })).id;
+  est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Hasard Lyon" })).id;
+  const org = { organizationId: A.org.id, establishmentId: est };
+  const shifts: (typeof schema.shifts.$inferInsert)[] = [],
+    events: (typeof schema.clockEvents.$inferInsert)[] = [],
+    absences: (typeof schema.planningAbsences.$inferInsert)[] = [];
+  for (let i = 0; i < 10; i++) {
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: `Nora${String.fromCharCode(65 + i)}`,
+      birthName: "Exemple",
+      email: `nora.${i}@test.local`,
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-01",
+        position: "Serveur",
+        weeklyHours: CONTRACTS[i % CONTRACTS.length],
+        hourlyRateGross: "13",
+      },
+    });
+    emps.push(id);
+    await grantEmployeeAccess(A.ctx, id, undefined, ["planning"], "soleil75-paris");
+    // Juin 2026 : quatre semaines entières, du lundi 1er au dimanche 28.
+    for (let n = 0; n < 28; n++) {
+      const date = addDays("2026-06-01", n);
+      const used = new Set<number>();
+      for (let k = pick(3); k > 0; k--) used.add(pick(SERVICES.length));
+      // Les cinq derniers font un jour sur trois en prêt, dans l'autre restaurant de la même société.
+      const at2 = { ...org, establishmentId: i < 5 || pick(3) ? est : est2 };
+      // Pas de services qui se chevauchent : un midi, un soir.
+      const day = [...used].filter((x, _, l) => (x < 2 ? x === Math.min(...l) : x === Math.max(...l)));
+      for (const x of day) {
+        const [startTime, endTime, breakMinutes] = SERVICES[x]!;
+        const done = pick(3) === 0;
+        const moved = done && pick(2) === 0;
+        shifts.push({
+          ...at2,
+          employeeId: id,
+          date,
+          startTime,
+          endTime,
+          breakMinutes,
+          team: "Salle",
+          createdBy: A.ctx.userId,
+          validatedAt: done ? new Date("2026-07-01T10:00:00Z") : null,
+          validatedBy: done ? A.ctx.userId : null,
+          noShow: done && pick(6) === 0,
+          actualStart: moved ? one(["10:10", "18:05", "19:20"]) : null,
+          actualEnd: moved ? one(["23:15", "00:40", "20:05"]) : null,
+          meals: pick(3) ? 0 : one([1, 2]),
+          actualBreakMinutes: moved ? one([0, 15, 40]) : null,
+        });
+      }
+      if (pick(3) === 0) {
+        const from = one([10, 11, 18]);
+        const status = one(["ok", "ok", "ok", "a_valider"]);
+        const at = (h: number, m: number) => new Date(`${date}T${String(h - 2).padStart(2, "0")}:${m}:00Z`);
+        const add = (kind: "in" | "break_start" | "break_end" | "out", when: Date) =>
+          events.push({
+            mealTaken: kind === "out" ? one([null, true, false]) : null,
+            ...at2,
+            employeeId: id,
+            kind,
+            at: when,
+            day: date,
+            source: "borne",
+            status,
+            createdBy: A.ctx.userId,
+          });
+        add("in", at(from, 10 + pick(40)));
+        if (pick(3) === 0) {
+          add("break_start", at(from + 2, 10));
+          add("break_end", at(from + 2, 35));
+        }
+        if (pick(5)) add("out", at(from + 4, 10 + pick(40)));
+      }
+      if (pick(7) === 0) {
+        // Sans prêt : pas de congés payés non plus, le contrôle des majorations ci-dessous reste une règle toute simple.
+        const kind = one([
+          "maladie",
+          i < 5 ? "maladie" : "conge_paye",
+          "repos_hebdo",
+          "sans_solde",
+          "recup_bande",
+          "accident_travail",
+        ]);
+        absences.push({
+          organizationId: A.org.id,
+          employeeId: id,
+          date,
+          kind: kind as never,
+          part: one(["journee", "journee", "matin", "apres_midi"]),
+          createdBy: A.ctx.userId,
+        });
+      }
+    }
+  }
+  await db.insert(schema.shifts).values(shifts);
+  await db.insert(schema.clockEvents).values(events);
+  await db.insert(schema.planningAbsences).values(absences);
+  for (const m of ["2026-06-01", "2026-06-08", "2026-06-15", "2026-06-22"])
+    for (const e of [est, est2]) await setWeekPublished(A.ctx, e, m, true);
+}, 60_000);
+afterAll(async () => {
+  await pool.end();
+});
+
+it("mêmes heures partout sur un mois tiré au hasard", async () => {
+  const pays = [await payrollMonth(A.ctx, est, "2026-06"), await payrollMonth(A.ctx, est2, "2026-06")];
+  const grid = (await monthPlanningData(A.ctx, est, "2026-06")).groups.flatMap((g) => g.rows);
+  const cost = await payrollCostInputs(A.ctx, [est, est2], { from: "2026-06-01", to: "2026-06-30" });
+  const bank = await hourBankBalances(A.ctx, est, "2026-06-28");
+  const absent = await absencesOfPeriod(A.ctx, est, { from: "2026-06-01", to: "2026-06-30" });
+  const cumul = await cumulativeBalances(A.ctx, est, "2026-06-22");
+  const seen = [];
+  for (const id of emps) {
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, id));
+    const [here, there] = pays.map((p) => p.rows.find((r) => r.employee.id === id)?.workedMin ?? 0);
+    const mine = (await myMonthHours((await loadAccessContext(e!.userId!, A.org.id))!, "2026-06"))!;
+    const b = bank.find((x) => x.id === id)!;
+    const text = fmtHours(here! + there!);
+    // Heures majorées de chaque semaine, recomptées à la main : 36e à 39e, 40e à 43e, 44e et plus.
+    if (emps.indexOf(id) < 5) {
+      const row = pays[0]!.rows.find((r) => r.employee.id === id)!;
+      const over = (from: number, to: number) =>
+        mine.weeks.reduce((t, w) => t + Math.max(0, Math.min(w.minutes, to * 60) - from * 60), 0);
+      expect(row.split).toMatchObject({ ot10: over(35, 39), ot20: over(39, 43), ot50: over(43, 168) });
+    }
+    // Repas et jours d'absence : la paie, la feuille du mois et l'onglet Absences comptent pareil (C02-151).
+    const row = pays[0]!.rows.find((r) => r.employee.id === id)!;
+    const sheet = grid.find((r) => r.name.includes(e!.firstName))!;
+    expect([e!.firstName, sheet.meals]).toEqual([e!.firstName, row.meals]);
+    const days = Object.entries(row.absences).filter(([k, v]) => k !== "repos_hebdo" && Number(v) > 0);
+    expect([e!.firstName, Object.fromEntries(days)]).toEqual([
+      e!.firstName,
+      // L'onglet compte en demi-journées.
+      Object.fromEntries(
+        Object.entries(absent.lines.find((l) => l.id === id)?.byKind ?? {}).map(([k, v]) => [k, v / 2]),
+      ),
+    ]);
+    seen.push({
+      who: e!.firstName,
+      paie: text,
+      ici: fmtHours(here!),
+      masse: fmtHours(cost.days.filter((d) => d.employeeId === id).reduce((t, d) => t + d.minutes, 0)),
+      grille: grid.find((r) => r.name.includes(e!.firstName))?.hours,
+      espace: fmtHours(mine.total),
+      bande: b.balance,
+      cumul: cumul.get(id)?.minutes,
+    });
+  }
+  expect(seen.some((s) => s.paie !== "0h")).toBe(true);
+  if (process.env.VOIR) console.table(seen);
+  for (const s of seen) expect(s).toEqual({ ...s, masse: s.paie, grille: s.ici, espace: s.paie, cumul: s.bande });
+});

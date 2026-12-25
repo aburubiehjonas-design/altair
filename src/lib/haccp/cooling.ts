@@ -82,6 +82,11 @@ export function analyseCooling(
   // HACCP-14 : délai jugé à la seconde (2 h 00 min 29 s n'est plus arrondi à 2 h donc « conforme »).
   const over = (from: Date, to: Date) => to.getTime() - from.getTime() > max * 60_000;
   const dangerOver = exit ? over(start.at, exit.at) : false;
+  // Dépassé de quelques secondes (C01-206) : « en 2 h (plus de 2 h) » se contredisait.
+  const exitTooLate = (m: number) =>
+    m <= max
+      ? `zone de danger quittée après plus de ${formatMinutes(max)}`
+      : `zone de danger quittée en ${formatMinutes(m)} (plus de ${formatMinutes(max)})`;
   const last = pts[pts.length - 1]!;
   const elapsedMinutes = minutesBetween(start.at, opts.finished ? last.at : (opts.now ?? last.at));
   const t = target.toString().replace(".", ",");
@@ -92,12 +97,10 @@ export function analyseCooling(
     const end = pts.find((p) => p.kind === "fin") ?? last;
     if (!new D(end.temp).lt(target)) problems.push(`pas descendu sous ${t} °C`);
     if (dangerMinutes === null) problems.push(`jamais mesuré sous ${t} °C`);
-    else if (dangerOver)
-      problems.push(`zone de danger quittée en ${formatMinutes(dangerMinutes)} (plus de ${formatMinutes(max)})`);
+    else if (dangerOver) problems.push(exitTooLate(dangerMinutes));
   } else if (dangerMinutes === null && over(start.at, opts.now ?? last.at))
     problems.push(`délai de ${formatMinutes(max)} dépassé sans passer sous ${t} °C`);
-  else if (dangerMinutes !== null && dangerOver)
-    problems.push(`zone de danger quittée en ${formatMinutes(dangerMinutes)} (plus de ${formatMinutes(max)})`);
+  else if (dangerMinutes !== null && dangerOver) problems.push(exitTooLate(dangerMinutes));
 
   if (opts.checkEveryMinutes) {
     const until = exit ?? last;
@@ -158,4 +161,11 @@ export function validateCoolingSettings(
   )
     return "Le rappel de mesure doit être entre 5 et 120 minutes.";
   return null;
+}
+
+/** Un refroidissement dure deux heures : resté ouvert plus d'un jour, il a été oublié. Il reste à clôturer, mais passe après la saisie du jour. */
+export const COOLING_FORGOTTEN_MS = 24 * 3_600_000;
+export function suivisOublies<T extends { row: { startAt: Date } }>(running: readonly T[], now: Date) {
+  const oubli = (r: T) => now.getTime() - r.row.startAt.getTime() > COOLING_FORGOTTEN_MS;
+  return { encours: running.filter((r) => !oubli(r)), oublies: running.filter(oubli) };
 }

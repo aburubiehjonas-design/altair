@@ -1,3 +1,5 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,7 +12,6 @@ import {
   Money,
   computePurchaseTotals,
   formatEUR,
-  formatQuantity,
   formatUnitPrice,
   formatVatRate,
   type DataStatus,
@@ -104,12 +105,12 @@ export default async function InvoicePage({
         <Card>
           <CardTitle hint={`${pluriel(lines.length, "ligne")}`}>Lignes</CardTitle>
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Désignation</th>
                   <th className="text-right">Qté</th>
-                  <th className="text-right">PU HT</th>
+                  <th className="text-right">Prix unitaire HT</th>
                   <th className="text-right">TVA</th>
                   <th className="text-right">Total HT</th>
                 </tr>
@@ -131,12 +132,18 @@ export default async function InvoicePage({
                         {EXPENSE_CATEGORIES.find((c) => c.code === l.category)?.label}
                       </p>
                     </td>
-                    <td className="num text-right whitespace-nowrap">
-                      {formatQuantity(l.quantity)} {l.unit}
+                    <td data-label="Qté" className="num text-right whitespace-nowrap">
+                      {unitCount(l.quantity, l.unit)}
                     </td>
-                    <td className="num text-right">{formatUnitPrice(l.unitPriceHt)}</td>
-                    <td className="num text-right">{formatVatRate(l.vatRate)}</td>
-                    <td className="num text-right">{formatEUR(Money.of(l.lineHt))}</td>
+                    <td data-label="Prix unitaire HT" className="num text-right">
+                      {formatUnitPrice(l.unitPriceHt)}
+                    </td>
+                    <td data-label="TVA" className="num text-right">
+                      {formatVatRate(l.vatRate)}
+                    </td>
+                    <td data-label="Total HT" className="num text-right">
+                      {formatEUR(Money.of(l.lineHt))}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -171,7 +178,15 @@ export default async function InvoicePage({
               <dt className="mt-2 text-muted">Échéance</dt>
               <dd className="num mt-2 text-right">{inv.dueDate ? day(inv.dueDate) : "—"}</dd>
               <dt className="mt-2 text-muted">Paiement</dt>
-              <dd className="mt-2 text-right">{inv.paidAt ? `Payée le ${day(inv.paidAt)}` : "À payer"}</dd>
+              <dd className="mt-2 text-right">
+                {credit
+                  ? inv.paidAt
+                    ? `Utilisé le ${day(inv.paidAt)}`
+                    : "À déduire"
+                  : inv.paidAt
+                    ? `Payée le ${day(inv.paidAt)}`
+                    : "À payer"}
+              </dd>
             </dl>
             <p className="mt-3 text-xs text-muted">
               HT de ligne = quantité × prix unitaire, arrondi au centime ; TVA calculée par taux sur le total HT du

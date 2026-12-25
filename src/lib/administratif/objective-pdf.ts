@@ -3,6 +3,8 @@
  * (7 pages) et plan du mois (6 pages). Mêmes chiffres que les écrans ; un chiffre absent s'écrit « Donnée manquante ».
  * Version équipe : aucune page ni ligne de salaires.
  */
+import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { D } from "@/lib/finance";
@@ -83,7 +85,7 @@ class Deck {
     readonly foot: string,
     private readonly chars: Set<number>,
   ) {}
-  static async open(title: string, foot: string) {
+  static async open(title: string, foot: string, content: unknown) {
     const doc = await PDFDocument.create();
     doc.setTitle(title);
     doc.setCreator("ALTAIR");
@@ -93,6 +95,7 @@ class Deck {
         doc.embedFont(f),
       ),
     );
+    await pdfPen(doc, [title, foot, content], reg!, bold!, ital!);
     return new Deck(doc, reg!, bold!, ital!, foot, new Set(reg!.getCharacterSet()));
   }
   clean(t: string) {
@@ -102,7 +105,7 @@ class Deck {
         .replace(/\u2212/g, "–")
         .replace(/[‘’]/g, "'"),
     ]
-      .map((c) => (this.chars.has(c.codePointAt(0)!) ? c : pdfFallback(c, this.chars)))
+      .map((c) => (this.chars.has(c.codePointAt(0)!) || canDraw(this.reg, c) ? c : pdfFallback(c, this.chars)))
       .join("");
   }
   /** Texte d'une ligne, réduit s'il dépasse `max`. `y` se compte depuis le haut de la page. */
@@ -110,10 +113,10 @@ class Deck {
     const font = o.font ?? this.reg,
       s = this.clean(t);
     let size = o.size ?? 13;
-    if (o.max) while (size > 7 && font.widthOfTextAtSize(s, size) > o.max) size -= 0.5;
-    const w = font.widthOfTextAtSize(s, size);
+    if (o.max) while (size > 7 && textWidth(font, s, size) > o.max) size -= 0.5;
+    const w = textWidth(font, s, size);
     const at = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x;
-    this.page.drawText(s, { x: at, y: H - y, size, font, color: o.color ?? INK });
+    drawText(this.page, s, { x: at, y: H - y, size, font, color: o.color ?? INK });
     return w;
   }
   /** Paragraphe : renvoie la hauteur utilisée. */
@@ -352,6 +355,7 @@ export async function weekPdf(r: WeekReview, team: boolean): Promise<Uint8Array>
   const d = await Deck.open(
     `Point de la semaine · ${r.establishment}`,
     `${r.establishment} · Semaine ${label}, montants TTC${untilNote(r)}${demo(r.source.isDemo)}`,
+    r,
   );
   d.slide(isoWeek(r.from), `Point de la semaine ${label}`);
   kpiRow(d, periodKpis(r, team), 88, 118);
@@ -376,9 +380,9 @@ export async function weekPdf(r: WeekReview, team: boolean): Promise<Uint8Array>
   );
   d.text(
     r.rest !== null && r.restPerDay !== null
-      ? `Reste à faire en ${monthName(r.month)} : ${euros(r.rest)} en ${r.daysLeft} jour${r.daysLeft > 1 ? "s" : ""}, soit ${euros(r.restPerDay)} par jour.`
+      ? `${r.restPast ? "Il restait à faire" : "Reste à faire"} en ${monthName(r.month)}, à partir du ${dayLabel(r.restFrom)} : ${euros(r.rest)} en ${r.daysLeft} jour${r.daysLeft > 1 ? "s" : ""}, soit ${euros(r.restPerDay)} par jour.`
       : r.rest !== null && !new D(r.rest).gt(0)
-        ? `L'objectif ${ofMonth(r.month)} est atteint.`
+        ? `L'objectif ${ofMonth(r.month)} ${r.restPast ? "était déjà" : "est"} atteint.`
         : "",
     M,
     488,
@@ -410,10 +414,17 @@ export function priorities(r: MonthReview, next: ObjectiveMonth): Insight[] {
           text: "Un seul chiffre à taper dans Administratif › Objectif.",
         },
   );
-  if (next.goal?.average)
+  const tips = "une entrée à partager, un verre conseillé, un café gourmand";
+  // Mois déjà meilleur que l'objectif suivant : « Viser 30 € » après 37 € demandait de faire moins bien (C05-100).
+  if (next.goal?.average && r.average !== null && new D(r.average).gte(next.goal.average))
+    out.push({
+      title: `Garder un couvert moyen de ${cents(r.average)}`,
+      text: `Au moins ${cents(next.goal.average)} pour tenir l'objectif. Continuer : ${tips}.`,
+    });
+  else if (next.goal?.average)
     out.push({
       title: `Viser ${cents(next.goal.average)} de couvert moyen`,
-      text: `${r.average === null ? "" : `${cents(r.average)} en ${monthName(r.month)}. `}Une entrée à partager, un verre conseillé, un café gourmand.`,
+      text: `${r.average === null ? "" : `${cents(r.average)} en ${monthName(r.month)}. `}${tips.replace(/^./, (c) => c.toUpperCase())}.`,
     });
   if (next.monthHours?.hours != null)
     out.push({
@@ -437,6 +448,7 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
   const d = await Deck.open(
     `${title} · ${r.establishment}`,
     `${r.establishment} · ${title}, montants TTC${untilNote(r)}${demo(r.source.isDemo)}`,
+    [r, next],
   );
   const reached = r.pctGap !== null && !isNegative(r.pctGap);
   d.cover({
@@ -451,7 +463,7 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
     last:
       r.yearGrowth === null
         ? `Ventes ${ofMonth(shiftMonth(r.month, -12))} ${shiftMonth(r.month, -12).slice(0, 4)} : donnée manquante`
-        : `${signedPercent(r.yearGrowth)} par rapport à ${monthTitle(shiftMonth(r.month, -12))}`,
+        : `${signedPercent(r.yearGrowth)} par rapport ${r.partial ? "aux mêmes jours de semaine, un an avant" : `à ${monthTitle(shiftMonth(r.month, -12))}`}`,
     quote: "« Le succès, c'est la somme de petits efforts, répétés jour après jour. »",
     by: "Robert Collier",
   });
@@ -637,21 +649,25 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
           r.previousGrowth === null
             ? `Par rapport à ${monthName(prev.month)}`
             : `${signedPercent(r.previousGrowth)} sur ${monthName(prev.month)}`,
-        text: r.previousGrowth === null ? "Donnée manquante." : `${euros(r.totals.sales)} contre ${euros(prev.sales)}.`,
+        text: r.previousFrom
+          ? `Ventes importées à partir du ${dayLabel(r.previousFrom)} : pas de comparaison.`
+          : r.previousGrowth === null
+            ? "Donnée manquante."
+            : `${euros(r.totals.sales)} contre ${euros(prev.sales)}.`,
       },
       {
         title: r.yearGrowth === null ? "Par rapport à l'an dernier" : `${signedPercent(r.yearGrowth)} sur l'an dernier`,
         text:
           r.yearGrowth === null
             ? "Donnée manquante."
-            : `${euros(r.yearBefore)} en ${monthTitle(shiftMonth(r.month, -12))}.`,
+            : `${euros(r.yearBefore)} ${r.partial ? "sur les mêmes jours de semaine, un an avant" : `en ${monthTitle(shiftMonth(r.month, -12))}`}.`,
       },
       {
         title:
           after.goal === null
             ? `Objectif ${ofMonth(after.month)} à fixer`
             : `${monthName(after.month).replace(/^./, (c) => c.toUpperCase())} : ${euros(after.goal)}`,
-        text: r.nextGrowth === null ? "" : `${signedPercent(r.nextGrowth)} à trouver.`,
+        text: r.nextGrowth === null ? "" : `${signedPercent(r.nextGrowth)} par rapport à ${monthName(r.month)}.`,
       },
     ],
     630,
@@ -691,6 +707,7 @@ export async function planPdf(
   const d = await Deck.open(
     `${title} · ${o.establishment}`,
     `${o.establishment} · ${title}, montants TTC${demo(o.source.isDemo)}`,
+    o,
   );
   const g = o.goal;
   const perDay = divide(g?.ttc ?? null, o.openDays);
@@ -886,8 +903,14 @@ export async function planPdf(
   d.text("Les phrases qui vendent", M, 108, { size: 17, font: d.bold });
   phrases.forEach((s, i) => {
     d.text(s.title, M, 142 + i * 68, { size: 13, color: MUTED, max: 460 });
-    d.para(`« ${s.phrase} »`, M, 163 + i * 68, 460, { size: 16, font: d.ital, color: hex("#0c3974") });
+    // Deux lignes au plus : une troisième toucherait le titre de l'étape suivante.
+    const said = `« ${s.phrase} »`;
+    let size = 16;
+    while (size > 10 && wrap(d.clean(said), d.ital, size, 460).length > 2) size -= 0.5;
+    d.para(said, M, 163 + i * 68, 460, { size, font: d.ital, color: hex("#0c3974") });
   });
+  if (!phrases.length)
+    d.para("Donnée manquante : aucune étape de vente n'a de phrase à dire.", M, 142, 460, { size: 13, color: MUTED });
   d.box(540, 92, W - M - 540, 392, NAVY);
   d.text("Le plan d'action", 566, 130, { size: 17, font: d.bold, color: WHITE });
   [...actionPlan(guide.quizDays), "Objectif du jour annoncé à l'équipe"].forEach((t, i) => {

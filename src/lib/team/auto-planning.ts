@@ -10,6 +10,8 @@
  * 3. Attribution : salariés de l'équipe sous contrat ce jour-là, sans absence, sans chevauchement, dans les limites HCR
  *    (11 h 30 par jour en salle, 11 h en cuisine, 48 h par semaine, 11 h de repos, 2 jours de repos). Préférence à qui
  *    fait d'habitude ce shift, puis à qui a le plus d'heures de contrat restantes. Sinon « à pourvoir ».
+ *    Personne n'est proposé contre une règle qui lui est propre (audit 360°, C02-025) : disponibilités déclarées, moins de
+ *    18 ans, temps partiel, titre de travail ; mêmes contrôles que les alertes du planning (`checkEmployeeWeek`).
  *
  * Rien n'est écrit ici : la proposition est relue puis ajoutée en brouillon (jamais publiée sans une personne).
  * Calcul des heures en décimal (aucun flottant sur des montants).
@@ -18,6 +20,7 @@ import { D, toDecimal } from "@/lib/finance/decimal";
 import {
   HCR_DAILY_REST_MIN,
   HCR_WEEKLY_MAX_MIN,
+  checkEmployeeWeek,
   dailyMaxMinutes,
   fmtHours,
   span,
@@ -25,6 +28,7 @@ import {
   workedMinutes,
   type PlannedAbsence,
   type PlannedShift,
+  type WeekCheckOptions,
 } from "./planning";
 
 export const AUTO_HISTORY_WEEKS = 8;
@@ -44,6 +48,8 @@ export interface AutoEmployee {
   team: string;
   /** Minutes hebdomadaires du contrat (null = inconnu). */ contractMinutes: number | null;
   activeDays: string[];
+  /** Règles propres à la personne (âge, disponibilités, temps partiel, titre de travail). */
+  checks?: WeekCheckOptions;
 }
 export interface AutoDayInput {
   date: string;
@@ -64,8 +70,12 @@ export interface AutoPlanningInput {
   historyWeeks: number;
   employees: AutoEmployee[];
   existing: PlannedShift[];
+  /** Shifts des mêmes salariés dans un autre établissement : pris en compte pour eux, jamais pour couvrir le besoin d'ici. */
+  elsewhere?: PlannedShift[];
   /** Shifts de la veille du lundi (repos de 11 h). */
   previousDay: PlannedShift[];
+  /** Shifts du lundi suivant (repos de 11 h après le dimanche). */
+  nextDay?: PlannedShift[];
   absences: PlannedAbsence[];
 }
 
@@ -160,7 +170,12 @@ export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
   for (const s of input.history)
     if (s.employeeId) habit.set(`${s.employeeId}|${pKey(s)}`, (habit.get(`${s.employeeId}|${pKey(s)}`) ?? 0) + 1);
 
-  const plan: PlannedShift[] = [...input.previousDay, ...input.existing];
+  const plan: PlannedShift[] = [
+    ...input.previousDay,
+    ...input.existing,
+    ...(input.elsewhere ?? []),
+    ...(input.nextDay ?? []),
+  ];
   const proposals: ProposedShift[] = [];
   const outDays: AutoPlanningDay[] = [];
   const employees = input.employees;
@@ -172,6 +187,21 @@ export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
   const daysWorked = (empId: string) =>
     new Set(plan.filter((s) => s.employeeId === empId && days.includes(s.date)).map((s) => s.date)).size;
   const absMin = (iso: string) => (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${input.monday}T00:00:00Z`)) / 60_000;
+  /** Vrai si ce shift ferait naître une alerte propre à la personne, absente chez un adulte à temps plein disponible. */
+  const breaksOwnRules = (e: AutoEmployee, date: string, p: Pattern): boolean => {
+    if (!e.checks) return false;
+    const before = plan.filter((s) => s.employeeId === e.id);
+    const after = [...before, { ...p, id: "essai", employeeId: e.id, date }];
+    const check = (shifts: PlannedShift[], opts: WeekCheckOptions) =>
+      checkEmployeeWeek(e.id, e.team, input.monday, shifts, [], opts);
+    // Titre de travail manquant ou expiré : jamais proposé, même si un shift posé à la main porte déjà l'alerte.
+    const known = new Set(
+      [...check(before, e.checks).filter((a) => a.rule !== "titre_travail"), ...check(after, {})].map((a) => a.message),
+    );
+    return check(after, e.checks).some(
+      (a) => !known.has(a.message) && (a.rule !== "titre_travail" || a.date === null || a.date <= date),
+    );
+  };
   const canTake = (e: AutoEmployee, date: string, p: Pattern): boolean => {
     if (!e.activeDays.includes(date)) return false;
     if (input.absences.some((a) => a.employeeId === e.id && a.date === date)) return false;
@@ -199,7 +229,7 @@ export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
     if (minutesOf(e.id, date) + m > dailyMaxMinutes(e.team)) return false;
     if (minutesOf(e.id) + m > HCR_WEEKLY_MAX_MIN) return false;
     if (!own.some((o) => o.date === date) && daysWorked(e.id) >= 5) return false;
-    return true;
+    return !breaksOwnRules(e, date, p);
   };
 
   for (const d of input.days) {

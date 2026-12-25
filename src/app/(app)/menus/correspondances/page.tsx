@@ -1,8 +1,10 @@
+import { KeptSelect } from "@/components/ui/kept-select";
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { addDays, formatEUR, formatQuantity, type Period } from "@/lib/finance";
+import { addDays, formatEUR, formatQuantity, readableQuantity, type Period } from "@/lib/finance";
 import { listProductMappings, listSoldProducts, type SoldProductRow } from "@/lib/services/purchasing/sales-recipes";
 import { COURSES, listRecipes } from "@/lib/services/purchasing/recipes";
 import { todayParis } from "@/lib/web/scope";
@@ -20,6 +22,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { deleteMappingAction, ignoreProductAction, linkByNameAction, setMappingAction } from "./actions";
+import { RecipeChoice } from "./recipe-choice";
 import { matchSoldProductsByName } from "@/lib/finance/sales-name-match";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
@@ -66,12 +69,10 @@ export default async function MappingsPage({
   const recipeOptions = recipes
     .filter((r) => r.recipe.course !== "preparation")
     .concat(recipes.filter((r) => r.recipe.course === "preparation"))
-    .map((r) => (
-      <option key={r.recipe.id} value={r.recipe.id}>
-        {r.recipe.name}
-        {r.recipe.course === "preparation" ? " (préparation)" : ""}
-      </option>
-    ));
+    .map((r) => ({
+      id: r.recipe.id,
+      name: r.recipe.course === "preparation" ? `${r.recipe.name} (préparation)` : r.recipe.name,
+    }));
   const mappingForm = (
     label: string,
     uid: string,
@@ -82,7 +83,11 @@ export default async function MappingsPage({
       <ActionForm
         action={setMappingAction}
         hidden={{ label }}
-        submit="Associer"
+        submit={
+          <>
+            Associer<span className="sr-only"> {label}</span>
+          </>
+        }
         pending="…"
         className="flex flex-wrap items-end gap-2 space-y-0"
         buttonClass={small}
@@ -90,19 +95,13 @@ export default async function MappingsPage({
         <label className="sr-only" htmlFor={`r-${uid}`}>
           Fiche pour {label}
         </label>
-        <select
+        <RecipeChoice
           id={`r-${uid}`}
-          name="recipeId"
-          defaultValue={current?.recipeId ?? ""}
-          required
-          aria-label={`Fiche pour ${label}`}
+          label={label}
+          current={current?.recipeId ?? null}
+          recipes={recipeOptions}
           className={input + " max-w-56"}
-        >
-          <option value="" disabled>
-            Choisir une fiche…
-          </option>
-          {recipeOptions}
-        </select>
+        />
         <label className="sr-only" htmlFor={`p-${uid}`}>
           Portions par vente pour {label}
         </label>
@@ -125,7 +124,7 @@ export default async function MappingsPage({
           className={input + " w-28"}
         />
         {current && (
-          <select
+          <KeptSelect
             name="scope"
             defaultValue="aujourdhui"
             aria-label={`Portée du changement pour ${label}`}
@@ -134,14 +133,18 @@ export default async function MappingsPage({
           >
             <option value="aujourdhui">À partir d&apos;aujourd&apos;hui</option>
             <option value="toujours">Toutes les ventes (correction)</option>
-          </select>
+          </KeptSelect>
         )}
       </ActionForm>
       {(!current || current.recipeId) && (
         <ActionForm
           action={ignoreProductAction}
           hidden={{ label, code: code ?? "", scope: current ? "aujourdhui" : "toujours" }}
-          submit="Hors stock"
+          submit={
+            <>
+              Hors stock<span className="sr-only"> : {label}</span>
+            </>
+          }
           pending="…"
           className="space-y-0"
           buttonClass={small}
@@ -154,7 +157,7 @@ export default async function MappingsPage({
       <PageHeader
         eyebrow="Fiches techniques"
         title="Ventes ↔ fiches"
-        description="Associez chaque produit vendu (libellé de caisse des ventes au format ALTAIR v2) à sa fiche technique. Ventes × fiches donnent la consommation théorique du stock et la matrice de menu engineering. La correspondance s'applique aussi aux ventes passées ; aucune vente n'est modifiée."
+        description="Dites à ALTAIR quelle fiche technique correspond à chaque produit vendu en caisse. Il peut alors calculer ce qui sort du stock et comparer vos plats. Les ventes passées en profitent aussi ; aucune vente n'est modifiée."
       />
       {!canEdit && (
         <Alert tone="info" title="Votre rôle permet la consultation des correspondances, pas leur modification." />
@@ -172,16 +175,20 @@ export default async function MappingsPage({
         </p>
       )}
 
-      <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Filtrer les ventes">
-        <div>
+      <form
+        method="get"
+        className="mb-6 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
+        aria-label="Filtrer les ventes"
+      >
+        <div className="max-sm:col-span-2">
           <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
-          <select
+          <KeptSelect
             id="c-e"
             name="e"
             defaultValue={scope.selection}
-            className="h-10 rounded-btn border border-border px-3 text-meta text-fg"
+            className="h-10 max-sm:w-full rounded-btn border border-border px-3 text-meta text-fg"
           >
             {scope.establishments.length > 1 && <option value="all">Tous</option>}
             {scope.establishments.map((e) => (
@@ -189,7 +196,7 @@ export default async function MappingsPage({
                 {e.name}
               </option>
             ))}
-          </select>
+          </KeptSelect>
         </div>
         <div>
           <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
@@ -200,7 +207,7 @@ export default async function MappingsPage({
             type="date"
             name="from"
             defaultValue={period.from}
-            className="h-10 rounded-btn border border-border px-3 text-meta text-fg"
+            className="h-10 max-sm:w-full rounded-btn border border-border px-3 text-meta text-fg"
           />
         </div>
         <div>
@@ -212,7 +219,7 @@ export default async function MappingsPage({
             type="date"
             name="to"
             defaultValue={period.to}
-            className="h-10 rounded-btn border border-border px-3 text-meta text-fg"
+            className="h-10 max-sm:w-full rounded-btn border border-border px-3 text-meta text-fg"
           />
         </div>
         <SubmitOnChange />
@@ -225,10 +232,12 @@ export default async function MappingsPage({
         <FigureCard figure={sold.coverage} />
         <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
           <h3 className="text-xs font-medium text-muted">Produits vendus sans fiche</h3>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {sold.hasV2 ? unmapped.length : "Donnée manquante"}
-          </p>
-          <p className="mt-2 text-xs text-muted">Sur la période, ventes au format v2</p>
+          {sold.hasV2 ? (
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{unmapped.length}</p>
+          ) : (
+            <p className="mt-2 text-sm font-semibold text-muted">Donnée manquante</p>
+          )}
+          <p className="mt-2 text-xs text-muted">Sur la période, ventes détaillées par produit</p>
         </article>
         <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
           <h3 className="text-xs font-medium text-muted">Correspondances</h3>
@@ -251,9 +260,8 @@ export default async function MappingsPage({
               )
             }
           >
-            La correspondance utilise les colonnes « produit » et « quantite » du format ALTAIR v2 (modèle
-            téléchargeable dans Ventes). Les ventes au format v1 n&apos;ont pas de produit : elles restent « non
-            couvertes ».
+            Vos ventes importées donnent un total, sans le détail des plats. Importez un fichier avec une colonne «
+            produit » et une colonne « quantite » (modèle à télécharger dans Ventes) pour relier chaque plat à sa fiche.
           </EmptyState>
         </Card>
       ) : (
@@ -294,7 +302,7 @@ export default async function MappingsPage({
               <p className="text-sm text-muted">Tous les produits vendus de la période ont une correspondance.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass + " [&_th]:whitespace-nowrap"}>
+                <PhoneTable className={tableClass + " [&_th]:whitespace-nowrap"}>
                   <thead>
                     <tr>
                       <th>Produit vendu</th>
@@ -311,7 +319,7 @@ export default async function MappingsPage({
                       <tr key={r.key} data-unmapped={r.label}>
                         <td className="min-w-40 font-medium">{r.label}</td>
                         <td className="text-muted">{r.code ?? "—"}</td>
-                        <td className="num text-right">{formatQuantity(r.quantity)}</td>
+                        <td className="num text-right">{readableQuantity(r.quantity)}</td>
                         <td className="num text-right text-muted">{r.lines}</td>
                         <td className="text-muted">{day(r.lastSale)}</td>
                         {sold.showAmounts && (
@@ -334,7 +342,7 @@ export default async function MappingsPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             )}
           </Card>
@@ -366,14 +374,14 @@ export default async function MappingsPage({
       )}
 
       <Card className="mt-6">
-        <CardTitle hint="Une fiche par produit vendu ; la clé ignore accents, majuscules et espaces (comme les familles de reporting). Avec un code article, une vente portant ce code suit la correspondance même si son libellé change en caisse.">
+        <CardTitle hint="Une fiche par produit vendu. Majuscules, accents et espaces ne comptent pas. Si le produit a un code article, le lien reste bon même quand son nom change en caisse.">
           Correspondances ({mappings.length})
         </CardTitle>
         {!mappings.length ? (
           <p className="text-sm text-muted">Aucune correspondance pour l&apos;instant.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass + " [&_th]:whitespace-nowrap"}>
+            <PhoneTable className={tableClass + " [&_th]:whitespace-nowrap"}>
               <thead>
                 <tr>
                   <th>Produit vendu</th>
@@ -433,7 +441,7 @@ export default async function MappingsPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
         {sold.rows.length > 0 && (

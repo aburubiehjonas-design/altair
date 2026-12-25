@@ -1,4 +1,6 @@
+import { fr } from "@/lib/site/typo";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
@@ -13,6 +15,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { copyPresenceAction } from "./actions";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Présence" };
 const btn =
@@ -39,29 +42,21 @@ export default async function PresencePage({
   const p = await getPresence(s.ctx, est.id, todayParis(), publicOrigin(h));
   const manage = hasPermission(s.ctx, "marketing.manage");
   const others = scope.establishments.filter((e) => e.id !== est.id);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
-        eyebrow="Marketing · Google"
+        eyebrow={`Marketing · Google · ${est.name}`}
         title="Présence"
-        meta={`${est.name} · vos infos exactes partout. Google et Facebook sont relus en direct et comparés à votre fiche ALTAIR ; les autres sites n'ouvrent pas leurs données aux restaurants, leur état vient de vos vérifications dans Référencement. Chaque lundi matin, ALTAIR vous prévient s'il reste une information importante à corriger.`}
+        description="Vos infos exactes partout. Google et Facebook sont relus en direct et comparés à votre fiche ALTAIR ; les autres sites n'ouvrent pas leurs données aux restaurants, leur état vient de vos vérifications dans Référencement. Chaque lundi matin, ALTAIR vous prévient s'il reste une information importante à corriger."
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
-          {scope.establishments.map((e) => (
-            <Link
-              key={e.id}
-              href={`/referencement/presence?e=${e.id}`}
-              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
-            >
-              {e.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/referencement/presence" establishments={scope.establishments} selected={est.id} />
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
-        <FigureCard figure={p.score} emphasis />
+        <div>
+          <h2 className="sr-only">Chiffres clés</h2>
+          <FigureCard figure={p.score} emphasis />
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-platforms>
           {p.platforms.map((pl) => (
             <Card key={pl.platform} data-platform={pl.platform}>
@@ -121,16 +116,26 @@ export default async function PresencePage({
                 />
                 <span className="min-w-0">
                   <b>{x.label}</b> <Badge tone={TONE[x.kind]}>{ISSUE_LABELS[x.kind]}</Badge>
-                  <span className="block text-muted">{x.advice}</span>
+                  <span className="block text-muted">{fr(x.advice)}</span>
                   {x.external ? (
-                    <a
-                      href={x.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-6 items-center gap-1 text-accent underline underline-offset-2"
-                    >
-                      Ouvrir le site <ExternalLink className="h-3 w-3" aria-hidden />
-                    </a>
+                    <>
+                      <a
+                        href={x.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-6 items-center gap-1 text-accent underline underline-offset-2"
+                      >
+                        Ouvrir le site <ExternalLink className="h-3 w-3" aria-hidden />
+                      </a>
+                      {manage && (
+                        <Link
+                          href={`/referencement?e=${est.id}#sites`}
+                          className="ml-4 inline-flex min-h-6 items-center text-accent underline underline-offset-2"
+                        >
+                          Noter comme vérifié
+                        </Link>
+                      )}
+                    </>
                   ) : (
                     <Link href={x.href} className="text-accent underline underline-offset-2">
                       Corriger
@@ -155,7 +160,7 @@ export default async function PresencePage({
             action={copyPresenceAction}
             hidden={{ to: est.id }}
             submit="Copier dans cet établissement"
-            confirm={`Remplacer les informations cochées de ${est.name} ?`}
+            confirm={`Remplacer les informations cochées de ${est.name} ? Ce qui y était écrit est perdu. Rien ne change sur Google ni sur Facebook.`}
             buttonClass={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}
           >
             <div className="mb-3 max-w-sm">
@@ -200,6 +205,6 @@ export default async function PresencePage({
           .
         </p>
       </Card>
-    </>
+    </Fragment>
   );
 }

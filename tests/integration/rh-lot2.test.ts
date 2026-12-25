@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { punch } from "@/lib/services/team/clock";
-import { matchingShifts, validateMatching } from "@/lib/services/team/emargement";
+import { setPhoneSettings } from "@/lib/services/team/clock-telephone";
+import { matchingShifts, validateEmargement, validateMatching } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
+import { verifyAuditChain } from "@/lib/services/core/audit-chain";
 import { completeMyFile, myMissingFields, quickHire } from "@/lib/services/account/onboarding";
 import { acceptInvite } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -107,6 +109,49 @@ describe("Fin de mois : valider d'un coup ce qui colle (R-17)", () => {
   });
 });
 
+describe("Valider beaucoup de journées en une fois (audit vitesse, tour 21)", () => {
+  it("chaque journée validée une fois, refus nommés dans l'ordre, journal intact", async () => {
+    const ids: string[] = [];
+    for (let d = 1; d <= 12; d++)
+      ids.push(
+        (
+          await createShift(A.ctx, {
+            establishmentId: est,
+            employeeId: ana,
+            date: `2026-10-${String(d).padStart(2, "0")}`,
+            startTime: "11:00",
+            endTime: "15:00",
+            breakMinutes: 0,
+          })
+        ).id,
+      );
+    const heures = { actualStart: "11:05", actualEnd: "15:00", actualBreakMinutes: 0 };
+    const r = await validateEmargement(
+      A.ctx,
+      ids.map((shiftId, i) => ({ shiftId, ...heures, ...(i === 2 || i === 9 ? { actualEnd: "11:05" } : {}) })),
+    );
+    expect(r.validated).toBe(10);
+    expect(r.failed).toEqual([ids[2], ids[9]]);
+    expect(r.errors[0]).toContain("03/10");
+    expect(r.errors[1]).toContain("10/10");
+    const lignes = async () =>
+      (
+        await db
+          .select({ id: schema.auditLog.entityId })
+          .from(schema.auditLog)
+          .where(
+            and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "shift.validate")),
+          )
+      ).filter((l) => ids.includes(l.id!));
+    expect(await lignes()).toHaveLength(10);
+    // Le même shift coché deux fois : validé une fois, une seule ligne au journal, aucun refus.
+    const deux = { shiftId: ids[2]!, ...heures };
+    expect(await validateEmargement(A.ctx, [deux, deux])).toEqual({ validated: 2, errors: [], failed: [] });
+    expect(await lignes()).toHaveLength(11);
+    expect((await verifyAuditChain(A.ctx)).ok).toBe(true);
+  });
+});
+
 describe("Oubli de pointage signalé (R-18)", () => {
   const DAY = "2026-12-01"; // mardi
   it("rappel une seule fois, semaine publiée seulement, rien pour qui a pointé", async () => {
@@ -144,6 +189,13 @@ describe("Oubli de pointage signalé (R-18)", () => {
     });
     // Trop tôt (11 h 10) : rien.
     expect((await runMissedClockAlerts(at(DAY, "11:10"))).sent).toBe(0);
+    // Panne simulée pendant l'envoi : le shift n'est pas marqué prévenu, le rappel part à la passe suivante (C12-027).
+    await db.execute(sql`ALTER TABLE notifications ADD CONSTRAINT zz_panne CHECK (kind <> 'oubli_pointage') NOT VALID`);
+    try {
+      await expect(runMissedClockAlerts(at(DAY, "11:20"))).rejects.toThrow();
+    } finally {
+      await db.execute(sql`ALTER TABLE notifications DROP CONSTRAINT zz_panne`);
+    }
     expect(await runMissedClockAlerts(at(DAY, "11:20"))).toEqual({ sent: 1, establishments: 1 });
     expect((await runMissedClockAlerts(at(DAY, "11:40"))).sent).toBe(0);
     const notes = await db
@@ -162,6 +214,68 @@ describe("Oubli de pointage signalé (R-18)", () => {
       .from(schema.shifts)
       .where(and(eq(schema.shifts.employeeId, ana), eq(schema.shifts.date, DAY)));
     expect(s!.missedClockAlertAt).not.toBeNull();
+  });
+
+  it("le rappel du salarié ouvre l'écran « Pointer » quand le pointage au téléphone est activé, sinon son planning", async () => {
+    const cydUser = (await makeTenant("Cyd2")).ctx.userId;
+    await db.insert(schema.memberships).values({
+      organizationId: A.ctx.organizationId,
+      userId: cydUser,
+      role: "staff",
+    });
+    await db.update(schema.employees).set({ userId: cydUser }).where(eq(schema.employees.id, cyd));
+    const mine = () =>
+      db
+        .select()
+        .from(schema.notifications)
+        .where(and(eq(schema.notifications.userId, cydUser), eq(schema.notifications.kind, "oubli_pointage")));
+    const late = async (startTime: string, endTime: string, hhmm: string) => {
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: cyd,
+        date: DAY,
+        startTime,
+        endTime,
+        breakMinutes: 0,
+      });
+      expect((await runMissedClockAlerts(at(DAY, hhmm))).sent).toBe(1);
+    };
+    await late("12:00", "14:00", "12:20");
+    expect(await mine()).toEqual([expect.objectContaining({ href: "/mon-planning" })]);
+    await setPhoneSettings(A.ctx, est, {
+      phoneEnabled: true,
+      lat: null,
+      lng: null,
+      radiusM: null,
+      autoApply: false,
+    });
+    await late("18:00", "22:00", "18:20");
+    const phone = (await mine()).find((n) => n.title.includes("18 h 00"));
+    expect(phone).toMatchObject({ href: "/mon-planning/pointer" });
+    expect(phone!.body).toContain("Pointez avec votre téléphone");
+  });
+
+  it("responsable lui-même en retard : son rappel, pas une seconde alerte à son nom (audit notifications, tour 25)", async () => {
+    const mine = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.userId, A.ctx.userId), eq(schema.notifications.kind, "oubli_pointage")))
+      ).length;
+    await db.update(schema.employees).set({ userId: A.ctx.userId }).where(eq(schema.employees.id, ana));
+    const before = await mine();
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ana,
+      date: DAY,
+      startTime: "19:00",
+      endTime: "22:00",
+      breakMinutes: 0,
+    });
+    expect((await runMissedClockAlerts(at(DAY, "19:20"))).sent).toBe(1);
+    expect(await mine()).toBe(before + 1);
+    await db.update(schema.employees).set({ userId: null }).where(eq(schema.employees.id, ana));
   });
 });
 

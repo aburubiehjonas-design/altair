@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
-import { createCleaningPreset } from "@/lib/services/haccp/haccp-routines";
+import { createReceptionControl, saveEquipment } from "@/lib/services/haccp/haccp";
+import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { haccpPms, haccpPmsPdf, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { createHaccpShare, publicHaccpSharePms } from "@/lib/services/haccp/haccp-inspector-share";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -141,8 +142,18 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
       { establishmentId: est, from: T, to: T, hours: 4, authorName: "Direction" },
       T,
     );
-    const d = await publicHaccpSharePms(share.token, "203.0.113.9");
+    const d = await publicHaccpSharePms(share.token, "https://altair.test", "203.0.113.9");
     expect(d.establishmentName).toBe("Brasserie du Plan");
+    // C01-120 : scellé comme le dossier, le contrôleur peut vérifier le fichier reçu.
+    const seals = await db
+      .select()
+      .from(schema.haccpSealedExports)
+      .where(and(eq(schema.haccpSealedExports.establishmentId, est), eq(schema.haccpSealedExports.kind, "pms")));
+    expect(seals.map((x) => x.sha256)).toContain(createHash("sha256").update(d.bytes).digest("hex"));
+    for (const from of ["2026-02-31", "2026-02-30"])
+      await expect(
+        createHaccpShare(A.ctx, { establishmentId: est, from, to: from, hours: 4, authorName: "Direction" }, T),
+      ).rejects.toThrow(/Période invalide/);
     const audit = await db
       .select()
       .from(schema.auditLog)
@@ -150,7 +161,7 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
         and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "haccp.share_access")),
       );
     expect(audit.some((a) => (a.after as { kind?: string }).kind === "pms")).toBe(true);
-    await expect(publicHaccpSharePms("x".repeat(43), null)).rejects.toThrow();
+    await expect(publicHaccpSharePms("x".repeat(43), "https://altair.test", null)).rejects.toThrow();
   });
 });
 
@@ -170,5 +181,21 @@ describe("validation sans responsable (v0.390)", () => {
     } finally {
       pmsState.complete = false;
     }
+  });
+});
+
+describe("plan sanitaire avec l'offre HACCP seule (C01-179)", () => {
+  it("un fournisseur noté à la main sur une réception entre dans le plan, une seule fois", async () => {
+    for (const supplierName of ["Primeur du Plan", "primeur du plan "])
+      await createReceptionControl(A.ctx, {
+        establishmentId: est,
+        supplierName,
+        decision: "accepte",
+        lines: [{ label: "Salades", category: "frais_global", temperature: "3" }],
+      } as never);
+    const p = await haccpPms(A.ctx, est);
+    const sec = p.sections.find((s) => s.id === "approvisionnement")!;
+    expect(sec.status).not.toBe("manquant");
+    expect(JSON.stringify(sec.blocks).match(/primeur du plan/gi)).toHaveLength(1);
   });
 });

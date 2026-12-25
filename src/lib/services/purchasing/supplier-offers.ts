@@ -3,11 +3,16 @@
  * Une offre est archivée, jamais supprimée ; chaque écriture est auditée. Le comparatif exclut les transferts entre établissements.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
+import { productVatField } from "@/lib/purchasing/product-vat";
+import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { groupBy } from "@/lib/cache/memo";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import {
   D,
   Money,
@@ -26,7 +31,8 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { packCountFromName } from "@/lib/purchasing/pack-count";
-import { orgFamily, purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/products";
+import { orgFamily } from "@/lib/services/purchasing/products";
+import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -86,7 +92,7 @@ export const offerSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
   /** Nom du conditionnement (« Colis x40pcs ») depuis la fiche produit (v0.357) ; absent = inchangé. */
   packLabel: z
     .string()
@@ -105,7 +111,7 @@ export const offerSchema = z.object({
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ?? "").trim().replace(",", ".") || null)
+    .transform((v) => typedNumber(v ?? "", "") || null)
     .refine(
       (v) => v === null || (/^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)),
       "Unités par colis : un nombre supérieur à 0 (ex. 20)",
@@ -140,6 +146,25 @@ async function orgIsDemo(ctx: AccessContext, dbx: DB) {
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
+type OfferAmount = Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit">;
+type PricedOffer = OfferAmount & Pick<OfferRow, "id" | "priceDate">;
+type OfferPriceSource = "manual" | "import" | "demande_prix";
+const samePrice = (offer: OfferAmount, before?: OfferAmount | null) =>
+  !!before &&
+  new D(before.priceHt).eq(offer.priceHt) &&
+  new D(before.contentQuantity).eq(offer.contentQuantity) &&
+  before.contentUnit === offer.contentUnit;
+const pricePoint = (ctx: AccessContext, offer: PricedOffer, source: OfferPriceSource) => ({
+  organizationId: ctx.organizationId,
+  offerId: offer.id,
+  priceHt: offer.priceHt,
+  contentQuantity: offer.contentQuantity,
+  contentUnit: offer.contentUnit,
+  effectiveDate: offer.priceDate ?? today(),
+  source,
+  createdBy: ctx.userId,
+});
+
 /**
  * Historique des prix d'offre (K-120) : ajoute un point si le prix ou le contenu a changé (ou à la création). Appelée dans la
  * transaction de l'écriture d'origine (droits et organisation déjà vérifiés). Aussi utilisée par l'import de mercuriale.
@@ -148,30 +173,28 @@ export async function recordOfferPriceUnchecked(
   tx: Tx | DB,
   ctx: AccessContext,
   offer: OfferRow,
-  source: "manual" | "import",
-  before?: Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit"> | null,
+  source: OfferPriceSource,
+  before?: OfferAmount | null,
   note: { priceKind?: PriceKind | null; reason?: string | null } = {},
 ) {
-  if (
-    before &&
-    new D(before.priceHt).eq(offer.priceHt) &&
-    new D(before.contentQuantity).eq(offer.contentQuantity) &&
-    before.contentUnit === offer.contentUnit
-  )
-    return false;
+  if (samePrice(offer, before)) return false;
   await tx.insert(schema.supplierOfferPrices).values({
-    organizationId: ctx.organizationId,
-    offerId: offer.id,
-    priceHt: offer.priceHt,
-    contentQuantity: offer.contentQuantity,
-    contentUnit: offer.contentUnit,
-    effectiveDate: offer.priceDate ?? today(),
-    source,
+    ...pricePoint(ctx, offer, source),
     priceKind: note.priceKind ?? null,
     reason: note.reason ?? null,
-    createdBy: ctx.userId,
   });
   return true;
+}
+
+/** Même historique pour une mercuriale entière, écrit par lots de 500 (C12-121). */
+export async function recordOfferPricesUnchecked(
+  tx: Tx | DB,
+  ctx: AccessContext,
+  changes: { offer: PricedOffer; before?: OfferAmount | null }[],
+  source: OfferPriceSource,
+) {
+  const rows = changes.filter((c) => !samePrice(c.offer, c.before)).map((c) => pricePoint(ctx, c.offer, source));
+  for (let i = 0; i < rows.length; i += 500) await tx.insert(schema.supplierOfferPrices).values(rows.slice(i, i + 500));
 }
 
 /**
@@ -179,7 +202,7 @@ export async function recordOfferPriceUnchecked(
  * catalogue et un changement de prix est tracé (source « manual »), comme une mercuriale importée. Les hausses de prix
  * et leur alerte en tiennent compte (K-120). Offre d'un autre fournisseur ou contenu non convertible : rien.
  */
-async function syncCatalogFromOfferUnchecked(tx: Tx, ctx: AccessContext, offer: OfferRow) {
+export async function syncCatalogFromOfferUnchecked(tx: Tx, ctx: AccessContext, offer: OfferRow) {
   const [item] = await tx
     .select()
     .from(schema.purchaseItems)
@@ -275,6 +298,7 @@ export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb) {
       itemName: schema.purchaseItems.name,
       itemUnit: schema.purchaseItems.unit,
       family: schema.purchaseItems.family,
+      vatRate: schema.purchaseItems.vatRate,
     })
     .from(schema.supplierOffers)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.supplierOffers.supplierId))
@@ -331,6 +355,35 @@ export interface OfferPrice {
 }
 
 /**
+ * Prix daté du futur (mercuriale à venir) : jusqu'à ce jour, le prix d'avant reste celui des commandes et du comparatif (C03-025).
+ * Une offre sans prix antérieur garde le sien. Les offres sont déjà filtrées par organisation.
+ */
+async function offersInForce(ctx: AccessContext, offers: OfferRow[], dbx: DB): Promise<OfferRow[]> {
+  const now = today();
+  const upcoming = offers.filter((o) => o.priceDate && o.priceDate > now).map((o) => o.id);
+  if (!upcoming.length) return offers;
+  const P = schema.supplierOfferPrices;
+  const history = await dbx
+    .select()
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.offerId, upcoming), lte(P.effectiveDate, now)))
+    .orderBy(asc(P.effectiveDate), asc(P.createdAt));
+  const inForce = new Map(history.map((h) => [h.offerId, h]));
+  return offers.map((o) => {
+    const h = inForce.get(o.id);
+    return h
+      ? {
+          ...o,
+          priceHt: h.priceHt,
+          contentQuantity: h.contentQuantity,
+          contentUnit: h.contentUnit,
+          priceDate: h.effectiveDate,
+        }
+      : o;
+  });
+}
+
+/**
  * Prix des offres actives d'UN fournisseur pour des produits (préremplissage des bons de commande, K-122, FIN-PURCH-006).
  * Plusieurs offres actives pour un produit : celle dont la référence correspond à la référence fournisseur de la fiche produit
  * (casse ignorée), sinon la plus récente (date du prix, à défaut dernière modification). Les offres sont propres à
@@ -374,10 +427,14 @@ export async function offerPricesForSuppliers(
         isNull(schema.supplierOffers.archivedAt),
       ),
     );
-  const grouped = new Map<string, Map<string, (typeof rows)[number][]>>();
-  for (const o of rows) {
-    if (!wanted.has(o.itemId)) continue;
-    const bySup = grouped.get(o.supplierId) ?? new Map<string, (typeof rows)[number][]>();
+  const current = await offersInForce(
+    ctx,
+    rows.filter((o) => wanted.has(o.itemId)),
+    dbx,
+  );
+  const grouped = new Map<string, Map<string, OfferRow[]>>();
+  for (const o of current) {
+    const bySup = grouped.get(o.supplierId) ?? new Map<string, OfferRow[]>();
     grouped.set(o.supplierId, bySup);
     const l = bySup.get(o.itemId);
     if (l) l.push(o);
@@ -463,7 +520,47 @@ export function offerPackSize(
 }
 
 /** Crée ou met à jour une offre (produit et fournisseur de l'organisation). Une seule offre active par produit, fournisseur et référence. */
-export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB = defaultDb) {
+type OfferValues = Pick<
+  OfferRow,
+  "itemId" | "supplierId" | "supplierRef" | "label" | "priceHt" | "contentQuantity" | "contentUnit" | "priceDate"
+> &
+  Partial<Pick<OfferRow, "packLabel" | "orderPackSize">>;
+
+/** Le prix, ce qu'il couvre et le colis se lisent ensemble : ces cases vont par groupe. */
+const OFFER_PRICE_FIELDS = ["priceHt", "priceMode", "packCount", "contentQuantity", "contentUnit"] as const;
+
+/**
+ * Offre modifiée pendant l'arrivée d'une mercuriale (appli Commande, tour 64) : une case non touchée garde la valeur enregistrée
+ * entre-temps. Un prix non touché reste le prix actuel, avec sa date et son origine, tant qu'il couvre la même quantité.
+ */
+function keepUntouchedOffer(values: OfferValues, before: OfferRow, inchanges: ReadonlySet<string>) {
+  const kept = garder(values, before, new Set([...inchanges].filter((k) => OFFER_TEXT_FIELDS.has(k))));
+  const all = OFFER_PRICE_FIELDS.every((k) => inchanges.has(k));
+  const sameContent =
+    new D(values.contentQuantity).eq(before.contentQuantity) && values.contentUnit === before.contentUnit;
+  if (!all && !(inchanges.has("priceHt") && sameContent)) return { ...kept, source: "manual" as const };
+  return {
+    ...kept,
+    priceHt: before.priceHt,
+    source: before.source,
+    ...(inchanges.has("priceDate") && before.priceDate ? { priceDate: before.priceDate } : {}),
+    ...(all
+      ? {
+          contentQuantity: before.contentQuantity,
+          contentUnit: before.contentUnit,
+          orderPackSize: before.orderPackSize,
+        }
+      : {}),
+  };
+}
+const OFFER_TEXT_FIELDS: ReadonlySet<string> = new Set(["supplierId", "supplierRef", "label", "packLabel"]);
+
+export async function saveOffer(
+  ctx: AccessContext,
+  input: OfferInput,
+  dbx: DB = defaultDb,
+  inchanges: ReadonlySet<string> = new Set(),
+) {
   assertPermission(ctx, "purchases.manage");
   const data = offerSchema.parse(input);
   const [item] = await dbx
@@ -474,10 +571,23 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
   const [sup] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, data.supplierId),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!sup) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
+  // Page ouverte avant une conversion (fût en litres) : « 90 € l'unité » deviendrait 90 € le litre (tour 68).
+  const priced = !OFFER_PRICE_FIELDS.every((k) => inchanges.has(k));
+  if (priced && data.priceMode && data.priceMode !== "autre" && data.contentUnit !== item.unit)
+    throw new SupplierOfferError(
+      `Ce produit se compte maintenant en ${item.unit}, plus en ${data.contentUnit}. Rien n'est enregistré : rechargez la page.`,
+      { code: "conflit" },
+    );
   const content = offerContent(data, item.unit);
-  const values = {
+  const values: OfferValues = {
     itemId: data.itemId,
     supplierId: data.supplierId,
     supplierRef: data.supplierRef,
@@ -505,7 +615,7 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
         if (!before) throw new SupplierOfferError("Offre introuvable ou archivée.", { code: "introuvable" });
         const [row] = await tx
           .update(schema.supplierOffers)
-          .set({ ...values, source: "manual", updatedBy: ctx.userId, updatedAt: new Date() })
+          .set({ ...keepUntouchedOffer(values, before, inchanges), updatedBy: ctx.userId, updatedAt: new Date() })
           .where(eq(schema.supplierOffers.id, data.id))
           .returning();
         const changed = await recordOfferPriceUnchecked(tx, ctx, row!, "manual", before, {
@@ -604,6 +714,7 @@ export async function setOfferHidden(ctx: AccessContext, id: string, hidden: boo
 
 export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
+  await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const r = await tx
@@ -646,7 +757,14 @@ export type OfferBulkOp =
   | { kind: "show" }
   | { kind: "delete" }
   | { kind: "family"; family: string }
-  | { kind: "category"; category: string };
+  | { kind: "category"; category: string }
+  /** TVA des produits cochés : « » la retire (à choisir). */
+  | { kind: "vat"; vatRate: string };
+const bulkVat = (raw: string): string | null => {
+  const r = productVatField.safeParse(raw);
+  if (!r.success) throw new SupplierOfferError("Taux de TVA : 0 %, 5,5 %, 10 % ou 20 %.");
+  return r.data ?? null;
+};
 export const OFFER_BULK_MAX = 5000;
 export async function bulkOffers(
   ctx: AccessContext,
@@ -654,16 +772,19 @@ export async function bulkOffers(
   op: OfferBulkOp,
   dbx: DB = defaultDb,
 ): Promise<{ offers: number; products: number; value: string | null }> {
-  if (op.kind === "family" || op.kind === "category") {
+  if (op.kind === "vat") assertPermission(ctx, "stock.manage");
+  else if (op.kind === "family" || op.kind === "category") {
     if (!hasPermission(ctx, "stock.manage") && !hasPermission(ctx, "purchases.manage"))
       throw new PermissionDeniedError("purchases.manage");
   } else assertPermission(ctx, "purchases.manage");
+  if (op.kind === "delete") await requireAllEstablishments(ctx, dbx);
   const list = [...new Set(ids)].filter(isUuid);
   if (!list.length) throw new SupplierOfferError("Cochez au moins une référence.");
   if (list.length > OFFER_BULK_MAX)
     throw new SupplierOfferError(`Trop de références d'un coup (${OFFER_BULK_MAX} au plus).`);
   if (op.kind === "category" && !PRODUCT_CATEGORIES.some((c) => c.code === op.category))
     throw new SupplierOfferError("Type de produit inconnu.");
+  const vat = op.kind === "vat" ? bulkVat(op.vatRate) : null;
   const family = op.kind === "family" ? await orgFamily(ctx, op.family, dbx) : null;
   return dbx.transaction(async (tx) => {
     const O = schema.supplierOffers,
@@ -722,16 +843,24 @@ export async function bulkOffers(
               .set({ family, updatedAt: now })
               .where(and(where, sql`${I.family} IS DISTINCT FROM ${family}`))
               .returning({ id: I.id })
-          : await tx
-              .update(I)
-              .set({ category: op.category, updatedAt: now })
-              .where(and(where, sql`${I.category} <> ${op.category}`))
-              .returning({ id: I.id });
+          : op.kind === "vat"
+            ? await tx
+                .update(I)
+                .set({ vatRate: vat, updatedAt: now })
+                .where(and(where, sql`${I.vatRate} IS DISTINCT FROM ${vat}::numeric`))
+                .returning({ id: I.id })
+            : await tx
+                .update(I)
+                .set({ category: op.category, updatedAt: now })
+                .where(and(where, sql`${I.category} <> ${op.category}`))
+                .returning({ id: I.id });
       products = r.length;
       after =
         op.kind === "family"
           ? { family, items: r.map((x) => x.id) }
-          : { category: op.category, items: r.map((x) => x.id) };
+          : op.kind === "vat"
+            ? { vatRate: vat, items: r.map((x) => x.id) }
+            : { category: op.category, items: r.map((x) => x.id) };
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -741,7 +870,7 @@ export async function bulkOffers(
       entityId: null,
       after: { ...after, offers, products },
     });
-    return { offers, products, value: op.kind === "family" ? family : op.kind === "category" ? op.category : null };
+    return { offers, products, value: op.kind === "family" ? family : op.kind === "category" ? op.category : vat };
   });
 }
 
@@ -756,6 +885,7 @@ export async function replaceSupplierOffers(
   dbx: DB = defaultDb,
 ): Promise<number> {
   assertPermission(ctx, "purchases.manage");
+  await requireAllEstablishments(ctx, dbx);
   if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const O = schema.supplierOffers;
@@ -801,6 +931,7 @@ export async function archiveSupplierOffers(
 ): Promise<number> {
   assertPermission(ctx, "purchases.manage");
   if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
+  await requireAllEstablishments(ctx, dbx);
   return dbx.transaction(async (tx) => {
     const r = await tx
       .update(schema.supplierOffers)
@@ -865,7 +996,7 @@ async function compareItems(
   establishmentIds?: string[],
 ) {
   const ids = items.map((i) => i.id);
-  const offers = ids.length
+  const found = ids.length
     ? await dbx
         .select({
           offer: schema.supplierOffers,
@@ -883,6 +1014,19 @@ async function compareItems(
         )
         .orderBy(asc(schema.suppliers.name))
     : [];
+  const current = new Map(
+    (
+      await offersInForce(
+        ctx,
+        found.map((x) => x.offer),
+        dbx,
+      )
+    ).map((o) => [o.id, o]),
+  );
+  const offersByItem = groupBy(
+    found.map((x) => ({ ...x, offer: current.get(x.offer.id)! })),
+    (x) => x.offer.itemId,
+  );
   // Établissements : ceux demandés (déjà contrôlés par l'appelant), sinon tous ceux accessibles.
   const ests = establishmentIds ?? (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
   const t = today();
@@ -894,19 +1038,17 @@ async function compareItems(
   ]);
   return items.map((item) => {
     const base = comparisonBaseForItem(item);
-    const all = offers
-      .filter((o) => o.offer.itemId === item.id)
-      .map((o) => ({
-        ...o,
-        priceHt: o.offer.priceHt,
-        contentQuantity: o.offer.contentQuantity,
-        contentUnit: o.offer.contentUnit,
-        excluded: (o.supplierArchivedAt
-          ? "fournisseur archivé"
-          : o.offer.hiddenAt
-            ? "masquée"
-            : null) as OfferExclusion | null,
-      }));
+    const all = (offersByItem.get(item.id) ?? []).map((o) => ({
+      ...o,
+      priceHt: o.offer.priceHt,
+      contentQuantity: o.offer.contentQuantity,
+      contentUnit: o.offer.contentUnit,
+      excluded: (o.supplierArchivedAt
+        ? "fournisseur archivé"
+        : o.offer.hiddenAt
+          ? "masquée"
+          : null) as OfferExclusion | null,
+    }));
     const cmp = compareOffers(
       all.filter((o) => !o.excluded),
       base,

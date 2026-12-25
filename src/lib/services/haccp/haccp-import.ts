@@ -13,22 +13,27 @@ import { parisDayBetween } from "@/lib/db/paris-day";
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
+import { lotCite } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
 import { HaccpError } from "@/lib/haccp/errors";
+import { parEtapes } from "@/lib/imports/par-etapes";
+import { souffleur } from "@/lib/web/souffleur";
 import {
   datesInText,
   dedupText,
   HaccpImportError,
   importKindLabel,
   isImportKind,
+  sansJumeaux,
   kindFromTitle,
   MIXED,
-  parseHaccpHistory,
+  etapesHaccpHistory,
   periodOf,
   type ImportedRow,
   type ImportKind,
+  type ParsedHistory,
   type UnreadableRow,
 } from "@/lib/imports/haccp-history";
 import { parisInstant } from "@/lib/reservations/rules";
@@ -74,6 +79,25 @@ function parisNow(now: Date) {
   return { day: d.split("/").reverse().join("-"), time };
 }
 
+/** Lignes déjà enregistrées (imports annulés exclus), retrouvées par leur clé. */
+async function knownKeys(ctx: AccessContext, establishmentId: string, keys: string[], dbx: Pick<DB, "select">) {
+  const known = new Set<string>();
+  for (let i = 0; i < keys.length; i += CHUNK)
+    for (const r of await dbx
+      .select({ k: R.dedupKey })
+      .from(R)
+      .where(
+        and(
+          eq(R.organizationId, ctx.organizationId),
+          eq(R.establishmentId, establishmentId),
+          inArray(R.dedupKey, keys.slice(i, i + CHUNK)),
+          isNull(R.cancelledAt),
+        ),
+      ))
+      known.add(r.k);
+  return known;
+}
+
 async function prepare(ctx: AccessContext, input: ImportInput, now: Date, dbx: DB): Promise<Prepared> {
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, input.establishmentId, dbx);
@@ -112,9 +136,9 @@ async function prepare(ctx: AccessContext, input: ImportInput, now: Date, dbx: D
 
   const opened = await openHistoryFile(fileName, input.bytes);
   const today = parisNow(now);
-  let parsed: ReturnType<typeof parseHaccpHistory>;
+  let parsed: ParsedHistory;
   try {
-    parsed = parseHaccpHistory(fileName, opened.tables, forced, today);
+    parsed = await parEtapes(etapesHaccpHistory(fileName, opened.tables, forced, today));
   } catch (e) {
     // Un PDF sans tableau lisible est gardé tel quel ; un tableur sans tableau est un refus.
     if (opened.pdfText === null || !(e instanceof HaccpImportError)) throw e;
@@ -137,33 +161,20 @@ async function prepare(ctx: AccessContext, input: ImportInput, now: Date, dbx: D
 
   const unique = new Map<string, ImportedRow>();
   const seen = new Map<string, number>();
+  const souffle = souffleur();
   for (const row of parsed.rows) {
+    await souffle();
     // Deux lignes identiques dans un même fichier sont deux enregistrements : la 2e garde son rang dans sa clé.
     const text = dedupText(row);
     const rank = (seen.get(text) ?? 0) + 1;
     seen.set(text, rank);
     unique.set(hash(rank > 1 ? `${text}#${rank}` : text), row);
   }
-  const known = new Set<string>();
-  const keys = [...unique.keys()];
-  for (let i = 0; i < keys.length; i += CHUNK)
-    for (const r of await dbx
-      .select({ k: R.dedupKey })
-      .from(R)
-      .where(
-        and(
-          eq(R.organizationId, ctx.organizationId),
-          eq(R.establishmentId, input.establishmentId),
-          inArray(R.dedupKey, keys.slice(i, i + CHUNK)),
-          isNull(R.cancelledAt),
-        ),
-      ))
-      known.add(r.k);
+  const known = await knownKeys(ctx, input.establishmentId, [...unique.keys()], dbx);
   const period = periodOf(parsed.rows.map((r) => r.day));
   const twins = await otherFormatMoments(ctx, input.establishmentId, opened.pdfText !== null, period, dbx);
-  const rows = [...unique]
-    .filter(([k, r]) => !known.has(k) && !twins.has(`${r.kind}|${r.day}|${r.time ?? ""}`))
-    .map(([key, row]) => ({ key, row }));
+  const fresh = sansJumeaux(parsed.rows, twins);
+  const rows = [...unique].filter(([k, r]) => !known.has(k) && fresh.has(r)).map(([key, row]) => ({ key, row }));
   const preview: ImportPreview = {
     ...empty,
     kind,
@@ -190,7 +201,7 @@ async function prepare(ctx: AccessContext, input: ImportInput, now: Date, dbx: D
 
 /**
  * Même mois exporté en Excel et en PDF : les textes diffèrent un peu (cellule coupée, icône), l'instant non. Une ligne
- * du même registre, à la même minute, venue de l'autre format est donc la même ligne.
+ * du même registre, à la même minute, venue de l'autre format est donc la même ligne (`sansJumeaux` compte les lignes).
  */
 async function otherFormatMoments(
   ctx: AccessContext,
@@ -199,11 +210,12 @@ async function otherFormatMoments(
   period: Period | null,
   dbx: DB,
 ) {
-  if (!period) return new Set<string>();
+  if (!period) return [];
   const local = sql`(${R.occurredAt} AT TIME ZONE 'Europe/Paris')`;
-  const rows = await dbx
-    .selectDistinct({
+  return dbx
+    .select({
       kind: R.kind,
+      item: R.item,
       day: sql<string>`to_char(${local}, 'YYYY-MM-DD')`,
       time: sql<string>`CASE WHEN ${R.hasTime} THEN to_char(${local}, 'HH24:MI') ELSE '' END`,
     })
@@ -218,7 +230,6 @@ async function otherFormatMoments(
         dayIn(period),
       ),
     );
-  return new Set(rows.map((r) => `${r.kind}|${r.day}|${r.time}`));
 }
 
 /** Ce que contient le fichier, avant d'enregistrer quoi que ce soit. */
@@ -233,13 +244,13 @@ export async function previewHaccpImport(
 
 /** Enregistre un fichier : lignes nouvelles et fichier d'origine, dans la même transaction. */
 export async function commitHaccpImport(ctx: AccessContext, input: ImportInput, now = new Date(), dbx: DB = defaultDb) {
-  const { preview, rows, mime, sha256 } = await prepare(ctx, input, now, dbx);
-  if (preview.mode === "deja" || (preview.mode === "lignes" && preview.kind && !rows.length))
+  const { preview, rows: read, mime, sha256 } = await prepare(ctx, input, now, dbx);
+  if (preview.mode === "deja" || (preview.mode === "lignes" && preview.kind && !read.length))
     return { added: 0, already: true, kind: preview.kind };
   const kind = preview.kind;
   if (!kind) throw new HaccpImportError("Choisissez d'abord ce que contient le fichier.");
   return dbx.transaction(async (tx) => {
-    // Deux envois du même fichier en même temps : le second attend, puis ses lignes sont ignorées par l'index unique.
+    // Deux envois du même fichier en même temps : le second attend, puis ne garde que ses lignes nouvelles.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`haccp_import:${input.establishmentId}`}))`);
     const [dup] = await tx
       .select({ id: B.id })
@@ -253,6 +264,16 @@ export async function commitHaccpImport(ctx: AccessContext, input: ImportInput, 
         ),
       );
     if (dup) return { added: 0, already: true, kind };
+    // Deux fichiers différents qui se recouvrent (mois et trimestre) : les lignes du premier sont lues une fois le verrou pris.
+    const known = await knownKeys(
+      ctx,
+      input.establishmentId,
+      read.map((r) => r.key),
+      tx,
+    );
+    const rows = read.filter((r) => !known.has(r.key));
+    if (preview.mode === "lignes" && !rows.length) return { added: 0, already: true, kind };
+    const duplicates = preview.duplicates + read.length - rows.length;
     const [batch] = await tx
       .insert(B)
       .values({
@@ -267,7 +288,7 @@ export async function commitHaccpImport(ctx: AccessContext, input: ImportInput, 
         periodFrom: preview.period?.from ?? null,
         periodTo: preview.period?.to ?? null,
         recordCount: rows.length,
-        duplicateCount: preview.duplicates,
+        duplicateCount: duplicates,
         unreadableCount: preview.unreadableCount,
         createdBy: ctx.userId,
       })
@@ -309,7 +330,7 @@ export async function commitHaccpImport(ctx: AccessContext, input: ImportInput, 
         fileName: preview.fileName,
         sha256,
         added,
-        duplicates: preview.duplicates,
+        duplicates,
         unreadable: preview.unreadableCount,
         period: preview.period,
       },
@@ -347,7 +368,10 @@ export async function listHaccpImports(
       and(
         eq(B.organizationId, ctx.organizationId),
         eq(B.establishmentId, establishmentId),
-        opts.period ? sql`${B.periodFrom} <= ${opts.period.to} AND ${B.periodTo} >= ${opts.period.from}` : undefined,
+        // Un document dont les dates n'ont pas pu être lues est toujours listé : le taire le ferait oublier.
+        opts.period
+          ? sql`(${B.periodFrom} IS NULL OR (${B.periodFrom} <= ${opts.period.to} AND ${B.periodTo} >= ${opts.period.from}))`
+          : undefined,
       ),
     )
     .orderBy(desc(B.createdAt))
@@ -432,16 +456,19 @@ export async function listImportedRecords(
     .limit(opts.limit);
 }
 
+/** Lignes montrées par une recherche de lot. Au-delà, `incomplete` le dit : un rappel n'oublie rien en silence. */
+const MAX_IMPORTED_LOTS = 1000;
 /** Lignes importées qui citent un lot ou un produit (rappel produit : l'historique d'avant ALTAIR compte aussi). */
 export async function searchImportedLot(
   ctx: AccessContext,
   establishmentIds: string[],
   query: string,
   dbx: DB = defaultDb,
+  max = MAX_IMPORTED_LOTS,
 ) {
   assertPermission(ctx, "haccp.view");
   const q = query.trim().slice(0, 60);
-  if (q.length < 2 || !establishmentIds.length) return [];
+  if (q.length < 2 || !establishmentIds.length) return { rows: [], incomplete: false };
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const rows = await dbx
@@ -454,12 +481,15 @@ export async function searchImportedLot(
         inArray(R.establishmentId, establishmentIds),
         inArray(R.kind, ["tracabilite", "receptions"]),
         isNull(R.cancelledAt),
-        or(contient(R.item, like), contient(R.detail, like)),
+        or(contient(R.item, like), contient(R.detail, like), lotCite(sql`concat_ws(' · ', ${R.item}, ${R.detail})`, q)),
       ),
     )
     .orderBy(desc(R.occurredAt))
-    .limit(100);
-  return rows.map(({ r, establishmentName }) => ({ ...r, establishmentName }));
+    .limit(max + 1);
+  return {
+    rows: rows.slice(0, max).map(({ r, establishmentName }) => ({ ...r, establishmentName })),
+    incomplete: rows.length > max,
+  };
 }
 
 /** Date affichée d'une ligne importée : sans heure quand le fichier ne la donne pas. */

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { LateSalesAlert } from "@/components/finance/late-sales";
 import { strategyBase } from "@/lib/services/finance/strategy";
 import {
   STRATEGY_DISCLAIMER,
   StrategyInputError,
+  awaitingInput,
+  baseGapsText,
   simulateHire,
   simulateProfitGoal,
   simulateSecondSite,
@@ -12,8 +15,10 @@ import {
 } from "@/lib/finance";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
+import { monthLabel } from "@/lib/finance/fixed-charges";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Simulations" };
@@ -54,13 +59,30 @@ function Field({
   );
 }
 
-function Figures({ figures }: { figures: Figure[] }) {
+function Figures({
+  figures,
+  noSales,
+  waiting,
+}: {
+  figures: Figure[];
+  noSales: boolean;
+  waiting?: { keys: readonly string[]; ask: string } | null;
+}) {
+  // Sans aucune vente, l'encadré du haut dit déjà quoi faire : seuls les chiffres connus restent (C19-229).
+  const shown = figures.filter((f) => (noSales ? f.value !== null : !waiting?.keys.includes(f.key)));
   return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {figures.map((f, i) => (
-        <FigureCard key={f.key} figure={f} emphasis={i === 0} />
-      ))}
-    </div>
+    <>
+      {waiting && (
+        <p className="mt-4 text-sm text-muted" data-sim-waiting>
+          {waiting.ask}
+        </p>
+      )}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {shown.map((f, i) => (
+          <FigureCard key={f.key} figure={f} emphasis={i === 0} />
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -73,6 +95,7 @@ export default async function SimulationsPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const base = await strategyBase(s.ctx, scope.establishmentIds, todayParis());
+  const gaps = baseGapsText(base.gaps, monthLabel);
   const v = (k: string) => str(sp[k]);
   const hireIn = {
     grossMonthly: v("brut"),
@@ -116,7 +139,7 @@ export default async function SimulationsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Simulations"
-        description={`Réponses chiffrées aux grandes questions, calculées sur la moyenne mensuelle de vos 3 derniers mois complets (${fmtDay(base.period.from)} → ${fmtDay(base.period.to)}) : ventes importées, achats, charges et masse salariale estimée. Rien n'est enregistré.`}
+        description={`Réponses chiffrées aux grandes questions, calculées sur la moyenne mensuelle ${base.months > 1 ? `de vos ${base.months} derniers mois complets` : "de votre dernier mois complet"} (${fmtDay(base.period.from)} → ${fmtDay(base.period.to)}) : ventes importées, achats, charges et masse salariale estimée. Rien n'est enregistré.`}
         actions={
           scope.establishments.length > 1 ? (
             <form method="get" action="/finance/simulations" className="flex items-end gap-2">
@@ -149,6 +172,41 @@ export default async function SimulationsPage({
       {scope.error && (
         <div className="mb-4">
           <Alert tone="warning" title={scope.error} />
+        </div>
+      )}
+      {base.salesStart && (
+        <div className="mb-4" data-simulation-short-base>
+          <Alert
+            tone="info"
+            title={`Vos ventes commencent le ${fmtDay(base.salesStart)} : la moyenne porte sur ${pluriel(base.months, "mois", "mois")} au lieu de 3. Les réponses seront plus sûres avec le temps.`}
+          />
+        </div>
+      )}
+      {!!base.missingMonths?.length && (
+        <div className="mb-4" data-simulation-missing-months>
+          <Alert
+            tone="info"
+            title={`Aucun chiffre d'affaires connu en ${base.missingMonths.map((m) => monthLabel(m)).join(", ")} : la moyenne porte sur ${pluriel(base.months, "mois", "mois")} au lieu de 3.`}
+          />
+        </div>
+      )}
+      {base.revenueHt !== null && base.sales && (
+        <LateSalesAlert
+          {...base.sales}
+          fromBooks={false}
+          names={new Map(scope.establishments.map((e) => [e.id, e.name]))}
+          effect="ces réponses sont sans doute trop prudentes"
+          holesEffect="ces réponses sont trop prudentes"
+        />
+      )}
+      {base.revenueHt !== null && gaps && (
+        <div className="mb-4" data-simulation-gaps>
+          <Alert tone="warning" title="Réponses trop optimistes : il manque des charges.">
+            Dans la base de calcul : {gaps}. Le vrai résultat est plus bas.{" "}
+            <Link className="text-accent hover:underline" href="/finance/charges">
+              Compléter les charges
+            </Link>
+          </Alert>
         </div>
       )}
       {base.revenueHt === null && (
@@ -187,7 +245,7 @@ export default async function SimulationsPage({
             name="charges"
             label="Charges patronales (%)"
             value={v("charges")}
-            placeholder={base.employerChargePct ?? "à renseigner"}
+            placeholder={base.employerChargePct?.replace(".", ",") ?? "à renseigner"}
             hint="vide = taux des paramètres de masse salariale"
           />
           <Field id="h-ca" name="ca" label="CA HT en plus attendu / mois" value={v("ca")} placeholder="0" />
@@ -202,11 +260,11 @@ export default async function SimulationsPage({
             {hire.value.verdict}
           </p>
         )}
-        <Figures figures={hire.value.figures} />
+        <Figures noSales={base.revenueHt === null} figures={hire.value.figures} waiting={awaitingInput.hire(hireIn)} />
       </Card>
 
       <Card className="mt-6" data-sim-site>
-        <CardTitle hint="Le nouveau site reprend vos ratios actuels (coûts variables, masse salariale) et vos charges fixes hors loyer. Capacité = apport + ce que le résultat prévu du site permet de rembourser.">
+        <CardTitle hint="Le nouveau restaurant garde vos proportions actuelles (produits, salaires) et vos charges fixes, sauf le loyer. Capacité = votre apport, plus ce que son résultat prévu permet de rembourser.">
           Combien puis-je investir dans un deuxième restaurant ?
         </CardTitle>
         {site.error && (
@@ -252,12 +310,12 @@ export default async function SimulationsPage({
             {site.value.verdict}
           </p>
         )}
-        <Figures figures={site.value.figures} />
+        <Figures noSales={base.revenueHt === null} figures={site.value.figures} waiting={awaitingInput.site(siteIn)} />
       </Card>
 
       <Card className="mt-6" data-sim-goal>
         <CardTitle hint="Chaque ligne indique l'effort qui suffirait seul. En pratique, combinez plusieurs leviers plus petits.">
-          Comment gagner {goal.value.target === "5000.00" ? "5 000 €" : "ce montant"} de plus par mois ?
+          Comment gagner {goal.value.target === "5000.00" ? "5\u00a0000\u00a0€" : "ce montant"} de plus par mois ?
         </CardTitle>
         {goal.error && (
           <div className="mb-3">
@@ -282,7 +340,7 @@ export default async function SimulationsPage({
             Calculer
           </button>
         </form>
-        <Figures figures={goal.value.figures} />
+        <Figures noSales={base.revenueHt === null} figures={goal.value.figures} />
         <p className="mt-3 text-sm text-muted">
           Pour passer à l&apos;action : le{" "}
           <Link className="text-accent hover:underline" href="/finance/previsions">

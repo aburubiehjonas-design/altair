@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readPostImage } from "@/lib/services/marketing/social";
+import { readPostImage } from "@/lib/services/marketing/social-images";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Image d'une publication : servie seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "Content-Disposition": "inline",
       },
     });
-  } catch {
-    return new Response("Image introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "reseaux-sociaux/image", "Image introuvable");
   }
 }

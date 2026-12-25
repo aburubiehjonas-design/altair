@@ -74,6 +74,57 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
     expect(r.operatingResult.warnings.join(" ")).toMatch(/1 facture Pennylane non catégorisée.*300,00/);
   });
 
+  it("facture reçue deux fois : la charge comptée deux fois est dite, sans rien retirer à Pennylane (C19-119)", async () => {
+    const R = schema.pennylaneRecords;
+    const before = await getOperatingResult(A.ctx, [est], window);
+    expect(before.operatingResult.warnings.join(" ")).not.toMatch(/deux fois \(même fournisseur/);
+    const [bev] = (await db.select().from(R).where(eq(R.establishmentId, est))).filter(
+      (r) => r.kind === "supplier_invoice" && r.number && r.categories?.some((c) => c.label === "Beverage"),
+    );
+    const { id: _id, ...copy } = bev!;
+    const [dup] = await db
+      .insert(R)
+      .values({ ...copy, externalId: `${copy.externalId}-bis` })
+      .returning({ id: R.id });
+    const r = await getOperatingResult(A.ctx, [est], window);
+    expect(r.operatingResult.warnings.join(" ")).toMatch(
+      /1 facture Pennylane reçue deux fois \(même fournisseur, même numéro, \d+,\d\d € HT\)/,
+    );
+    await db.delete(R).where(eq(R.id, dup!.id));
+  });
+
+  it("facture retirée de Pennylane ignorée, avoir écrit en positif déduit (C19-207, C19-208)", async () => {
+    const R = schema.pennylaneRecords;
+    const all = (await db.select().from(R).where(eq(R.establishmentId, est))).filter(
+      (r) => r.kind === "supplier_invoice" && !(r.raw as { archived_at?: string | null }).archived_at,
+    );
+    const { id: _a, ...none } = all.find((r) => r.categories?.some((c) => /non cat/i.test(c.label)))!;
+    const { id: _b, ...bev } = all.find((r) => r.categories?.some((c) => c.label === "Beverage"))!;
+    const before = await pennylaneCategoriesOverview(A.ctx, [est], today);
+    const ht = (o: typeof before, label: string) => o.rows.find((x) => x.label === label)!.invoicesHt;
+    const added = await db
+      .insert(R)
+      .values([
+        {
+          ...none,
+          externalId: `${none.externalId}-retiree`,
+          raw: { ...(none.raw as object), archived_at: "2026-01-02T10:00:00Z" },
+        },
+        {
+          ...bev,
+          externalId: `${bev.externalId}-avoir`,
+          raw: { ...(bev.raw as object), credit_note: true, invoice_type: "credit_note" },
+        },
+      ])
+      .returning({ id: R.id });
+    const o = await pennylaneCategoriesOverview(A.ctx, [est], today);
+    expect(o.unsorted).toHaveLength(before.unsorted.length);
+    expect(o.unsortedHt).toBe(before.unsortedHt);
+    // L'avoir reprend la facture entière : la catégorie revient à zéro, jamais au double.
+    expect([ht(before, "Beverage"), ht(o, "Beverage")]).toEqual(["265.33", "0.00"]);
+    for (const a of added) await db.delete(R).where(eq(R.id, a.id));
+  });
+
   it("choix manuel en secours, audité ; « Non catégorisé » ne se range pas ; droits", async () => {
     await setPennylaneCategoryTarget(A.ctx, { label: "Beverage", target: "other" });
     let r = await getOperatingResult(A.ctx, [est], window);

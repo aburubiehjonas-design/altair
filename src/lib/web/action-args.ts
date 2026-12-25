@@ -8,9 +8,28 @@
  * Ces gardes sont posées par `scripts/gardes-actions.mjs` et contrôlées par le test actions-arguments.
  */
 
-/** Le formulaire reçu, ou un formulaire vide si l'appel n'en contient pas. */
+/**
+ * Caractères invisibles ramenés par un copier-coller (audit du 23/12, tour 32) : Contacts d'Apple et WhatsApp entourent un
+ * numéro de marques de sens de lecture, une page web glisse des espaces de largeur nulle dans une adresse. À l'écran tout paraît
+ * juste, mais l'adresse est refusée et le client n'est plus retrouvé. Les liants des emojis et du persan (U+200C, U+200D) restent.
+ * Le caractère nul (U+0000, texte copié d'un PDF) part aussi : la base le refuse, et tout l'enregistrement échouait.
+ */
+const INVISIBLE = /[\u0000\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
+/** Le mot de passe d'une personne se compare au signe près : jamais retouché (celui d'une application, copié-collé, l'est). */
+const SECRET = /^(?!appPassword$).*pass/i;
+
+export const withoutInvisible = (s: string): string => s.replace(INVISIBLE, "");
+
+/** Le formulaire reçu, sans caractères invisibles, ou un formulaire vide si l'appel n'en contient pas. */
 export function asForm(value: unknown): FormData {
-  return value instanceof FormData ? value : new FormData();
+  if (!(value instanceof FormData)) return new FormData();
+  const entries = [...value.entries()];
+  if (!entries.some(([k, v]) => typeof v === "string" && !SECRET.test(k) && withoutInvisible(v) !== v)) return value;
+  const clean = new FormData();
+  for (const [k, v] of entries)
+    if (typeof v !== "string") clean.append(k, v, v.name);
+    else clean.append(k, SECRET.test(k) ? v : withoutInvisible(v));
+  return clean;
 }
 
 /** Le texte reçu, ou un texte vide. */

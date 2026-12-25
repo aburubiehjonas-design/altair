@@ -48,6 +48,11 @@ describe("planning", () => {
       [],
     );
     expect(late.map((x) => x.message)).toContain("Repos de 8h avant le 23/11 : 11 h minimum");
+    // Audit 360° (C02-026) : le repos après le dimanche se voit aussi dans la semaine du dimanche, sans compter le lundi.
+    const sunday = [sh("2026-11-29", "18:00", "02:00", 30)];
+    const next = checkEmployeeWeek("e", "Salle", MON, [...sunday, sh("2026-11-30", "10:00", "23:00")], []);
+    expect(next.map((x) => x.message)).toEqual(["Repos de 8h avant le 30/11 : 11 h minimum"]);
+    expect(checkEmployeeWeek("e", "Salle", MON, [sh("2026-11-30", "10:00", "23:00")], [])).toEqual([]);
     const overlap = checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "15:00"), sh(MON, "14:00", "18:00")], []);
     expect(overlap[0]!.message).toMatch(/chevauchent/);
     const split = checkEmployeeWeek("e", "Cuisine", MON, [sh(MON, "10:00", "14:30"), sh(MON, "18:30", "23:00")], []);

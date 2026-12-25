@@ -15,7 +15,10 @@ export function syncIntervalMs(listings: number, perMinute = REVIEW_READS_PER_MI
   return minutes === 1 ? BASE_SYNC_INTERVAL_MS : minutes * 60_000 - 5_000;
 }
 
-export type ListingDue = { key: string; lastSyncAt: Date | null };
+/** Fiche en erreur (droits, fiche introuvable, panne) : relue toutes les 5 minutes, pour garder le quota aux autres. */
+export const FAILING_SYNC_INTERVAL_MS = 5 * 60_000 - 5_000;
+
+export type ListingDue = { key: string; lastSyncAt: Date | null; failing?: boolean };
 
 /** Fiches à lire maintenant : dues, les plus anciennes d'abord, au plus `perMinute`. */
 export function pickDueListings<T extends ListingDue>(
@@ -25,7 +28,11 @@ export function pickDueListings<T extends ListingDue>(
 ): T[] {
   const interval = syncIntervalMs(listings.length, perMinute);
   return listings
-    .filter((l) => !l.lastSyncAt || now.getTime() - l.lastSyncAt.getTime() >= interval)
+    .filter(
+      (l) =>
+        !l.lastSyncAt ||
+        now.getTime() - l.lastSyncAt.getTime() >= (l.failing ? Math.max(interval, FAILING_SYNC_INTERVAL_MS) : interval),
+    )
     .sort((a, b) => (a.lastSyncAt?.getTime() ?? 0) - (b.lastSyncAt?.getTime() ?? 0))
     .slice(0, perMinute);
 }

@@ -10,6 +10,7 @@ import {
   OPEN_STATUS_LABELS,
   SLOTS_PER_DAY,
   TITLE_MAX,
+  fichePart,
   type AttributeDef,
   type AttributeValues,
   type FicheEdit,
@@ -60,7 +61,7 @@ export function GoogleSections({
 }) {
   const form = (section: string, label: string) => ({
     action: saveGoogleSectionAction,
-    hidden: { establishmentId, section },
+    hidden: { establishmentId, section, seen: fichePart(fiche, section) ?? "" },
     submit: `Enregistrer ${label} sur Google`,
   });
   const a = fiche.addressParts;
@@ -148,7 +149,7 @@ export function GoogleSections({
         <section className={box} data-google-section="phone">
           <ActionForm {...form("phone", "les téléphones")}>
             <Label htmlFor="g-phone">Téléphone principal</Label>
-            <Input id="g-phone" name="phone" type="tel" defaultValue={fiche.phone} />
+            <Input id="g-phone" name="phone" type="tel" autoComplete="off" defaultValue={fiche.phone} />
             {Array.from({ length: MAX_ADDITIONAL_PHONES }, (_, n) => (
               <Input
                 key={n}
@@ -178,17 +179,17 @@ export function GoogleSections({
           </p>
           <div className="space-y-2">
             {DAYS.map((d) => (
-              <div key={d} className="grid grid-cols-[84px_1fr] items-center gap-2 text-sm" data-day={d}>
+              <div key={d} className="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-2 text-sm" data-day={d}>
                 <span>{DAY_LABELS[d]}</span>
                 <div className="flex flex-wrap gap-2">
                   {Array.from({ length: Math.max(SLOTS_PER_DAY, fiche.hours[d].length) }, (_, n) => (
-                    <span key={n} className="inline-flex items-center gap-1">
+                    <span key={n} className="inline-flex max-w-full flex-wrap items-center gap-1">
                       <Input
                         aria-label={`${DAY_LABELS[d]}, plage ${n + 1}, ouverture`}
                         name={`h_${d}_${n}_o`}
                         type="time"
                         defaultValue={fiche.hours[d][n]?.open ?? ""}
-                        className="w-28"
+                        className="w-28 max-w-full"
                       />
                       <span aria-hidden>–</span>
                       <Input
@@ -196,7 +197,7 @@ export function GoogleSections({
                         name={`h_${d}_${n}_c`}
                         type="time"
                         defaultValue={fiche.hours[d][n]?.close ?? ""}
-                        className="w-28"
+                        className="w-28 max-w-full"
                       />
                     </span>
                   ))}
@@ -223,7 +224,13 @@ export function GoogleSections({
       <section className={box} data-google-section="specialHours">
         <ActionForm
           {...form("specialHours", "les horaires exceptionnels")}
-          hidden={{ establishmentId, section: "specialHours", sh_count: String(special.length) }}
+          hidden={{
+            establishmentId,
+            section: "specialHours",
+            seen: fichePart(fiche, "specialHours") ?? "",
+            sh_count: String(special.length),
+            sh_known: String(fiche.specialHours.length),
+          }}
         >
           <p className="text-sm font-medium">Horaires exceptionnels (jours fériés, vacances, événements)</p>
           <p className="mb-2 text-xs text-muted">
@@ -247,7 +254,7 @@ export function GoogleSections({
                   name={`sh_${n}_o`}
                   type="time"
                   defaultValue={d.open}
-                  className="w-28"
+                  className="w-28 max-w-full"
                 />
                 <span aria-hidden>–</span>
                 <Input
@@ -255,7 +262,7 @@ export function GoogleSections({
                   name={`sh_${n}_c`}
                   type="time"
                   defaultValue={d.close}
-                  className="w-28"
+                  className="w-28 max-w-full"
                 />
               </div>
             ))}
@@ -314,7 +321,19 @@ function AttributeGroups({ defs, values }: { defs: AttributeDef[]; values: Attri
 
 function AttributeField({ def: d, value }: { def: AttributeDef; value: AttributeValues[string] }) {
   const k = `attr:${d.name}`;
-  const marker = <input type="hidden" name={`attrp:${d.name}`} value="1" />;
+  const marker = (
+    <>
+      <input type="hidden" name={`attrp:${d.name}`} value="1" />
+      <input type="hidden" name={`attro:${d.name}`} value={JSON.stringify(value)} />
+    </>
+  );
+  // Choix gardé par Google mais absent de sa liste actuelle : montré, sinon l'enregistrement l'effacerait.
+  const chosen =
+    d.type === "URL" ? [] : Array.isArray(value) ? value : typeof value === "string" && value ? [value] : [];
+  const options = [
+    ...d.options,
+    ...chosen.filter((v) => !d.options.some((o) => o.value === v)).map((v) => ({ value: v, label: v })),
+  ];
   if (d.type === "BOOL")
     return (
       <label className="text-sm">
@@ -334,7 +353,7 @@ function AttributeField({ def: d, value }: { def: AttributeDef; value: Attribute
         <span className="block">{d.label}</span>
         <Select name={k} defaultValue={typeof value === "string" ? value : ""}>
           <option value="">Non renseigné</option>
-          {d.options.map((o) => (
+          {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
@@ -347,7 +366,17 @@ function AttributeField({ def: d, value }: { def: AttributeDef; value: Attribute
       <label className="text-sm">
         {marker}
         <span className="block">{d.label}</span>
-        <Input name={k} type="url" placeholder="https://" defaultValue={Array.isArray(value) ? (value[0] ?? "") : ""} />
+        {(Array.isArray(value) && value.length ? value : [""]).map((u, n) => (
+          <Input
+            key={n}
+            name={k}
+            type="url"
+            aria-label={n ? `${d.label}, adresse ${n + 1}` : undefined}
+            placeholder="https://"
+            defaultValue={u}
+            className={n ? "mt-2" : undefined}
+          />
+        ))}
       </label>
     );
   const set = Array.isArray(value) ? value : [];
@@ -355,7 +384,7 @@ function AttributeField({ def: d, value }: { def: AttributeDef; value: Attribute
     <fieldset className="text-sm">
       {marker}
       <legend>{d.label}</legend>
-      {d.options.map((o) => (
+      {options.map((o) => (
         <label key={o.value} className="mr-3 inline-flex items-center gap-1">
           <input type="checkbox" name={k} value={o.value} defaultChecked={set.includes(o.value)} /> {o.label}
         </label>

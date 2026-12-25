@@ -3,7 +3,10 @@ import { requirePage } from "@/lib/auth/session";
 import { grantableModuleLevelsFor, grantableRolesFor, listMembers } from "@/lib/services/account/members";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { normalizePacks } from "@/lib/modules/packs";
-import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { Alert, PageHeader } from "@/components/ui/primitives";
+import { Users } from "lucide-react";
+import { SettingsGroup, SettingsPage } from "@/components/ui/settings-list";
+import { pluriel } from "@/lib/format/pluriel";
 import { MembersCard, RolesComparison } from "../members";
 
 export const metadata: Metadata = { title: "Équipe et accès" };
@@ -18,18 +21,13 @@ export default async function MembersPage({
   const removed = (await searchParams).supprime === "1";
   const [members, ests] = await Promise.all([listMembers(s.ctx), listEstablishments(s.ctx)]);
   return (
-    <div className="max-w-3xl">
+    <SettingsPage>
       <PageHeader
         title="Équipe et accès"
-        description="Qui peut se connecter à ALTAIR, à quels modules et à quels restaurants. Un changement de rôle ou d'établissements déconnecte la personne ; le réglage fin s'applique dès sa prochaine page."
+        description="Qui accède à quoi. Changer un rôle ou un établissement déconnecte la personne."
       />
-      {removed && (
-        <div className="mb-4">
-          <Alert tone="success" title="Membre supprimé." />
-        </div>
-      )}
-      <Card data-members>
-        <CardTitle>{members.length === 1 ? "1 membre" : `${members.length} membres`}</CardTitle>
+      {removed && <Alert tone="success" title="Membre supprimé." />}
+      <SettingsGroup title={pluriel(members.length, "membre")} icon={Users} tone="reglages" data-members>
         <MembersCard
           members={members}
           packs={normalizePacks(s.org.modulePacks)}
@@ -39,10 +37,8 @@ export default async function MembersPage({
           allowedRoles={grantableRolesFor(s.ctx)}
           allowedLevels={grantableModuleLevelsFor(s.ctx)}
         />
-      </Card>
-      <div className="mt-4">
-        <RolesComparison packs={normalizePacks(s.org.modulePacks)} />
-      </div>
-    </div>
+      </SettingsGroup>
+      <RolesComparison packs={normalizePacks(s.org.modulePacks)} />
+    </SettingsPage>
   );
 }

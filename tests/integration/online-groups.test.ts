@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import {
   getOnlineSettings,
   publicBookingPage,
@@ -10,6 +10,7 @@ import {
   publicGroupRequest,
   saveOnlineSettings,
 } from "@/lib/services/reservations/online-booking";
+import { dueFollowUps, listLeads, setLeadStage } from "@/lib/services/marketing/commercial";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -63,6 +64,9 @@ describe("demandes de groupe en ligne", () => {
   });
 
   it("crée la demande dans Commercial, relance du jour, cloche et journal", async () => {
+    await expect(
+      publicGroupRequest(token, { ...request(), contactName: "Voir www.piege.test" }, META, NOW),
+    ).rejects.toThrow(/adresse de site/);
     const r = await publicGroupRequest(token, request(), META, NOW);
     const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, r.leadId));
     expect(lead).toMatchObject({
@@ -84,8 +88,8 @@ describe("demandes de groupe en ligne", () => {
       .from(schema.notifications)
       .where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "groupe_en_ligne")));
     expect(notes).toHaveLength(1);
-    // La page Commercial est retirée depuis la v0.747 : la cloche prévient, sans lien mort.
-    expect(notes[0]!.href).toBeNull();
+    // Audit 360° (C04-033) : la cloche ouvre la demande dans Groupes (la page Commercial est retirée depuis la v0.747).
+    expect(notes[0]!.href).toBe(`/groupes?e=${est}&demande=${r.leadId}#demande-${r.leadId}`);
     const audit = await db
       .select()
       .from(schema.auditLog)
@@ -93,10 +97,35 @@ describe("demandes de groupe en ligne", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("C04-033 : la demande se lit et se classe dans Groupes, avec téléphone et message", async () => {
+    const [l] = await listLeads(A.ctx, est, NOW);
+    expect(l).toMatchObject({ contactName: "Sophie Martin", email: "sophie@example.com", stage: "nouveau" });
+    expect(l!.phone).toBeTruthy();
+    expect(l!.notes).toContain("Déjeuner assis");
+    expect(await dueFollowUps(A.ctx, [est], "2026-12-03")).toHaveLength(1);
+
+    await setLeadStage(A.ctx, l!.id, "contacte");
+    expect((await listLeads(A.ctx, est, NOW))[0]!.stage).toBe("contacte");
+    expect(await dueFollowUps(A.ctx, [est], "2026-12-03")).toHaveLength(0);
+    // Classée : encore visible 30 jours, puis seulement en base ; elle se rouvre.
+    await setLeadStage(A.ctx, l!.id, "perdu");
+    expect(await listLeads(A.ctx, est)).toHaveLength(1);
+    expect(await listLeads(A.ctx, est, new Date(Date.now() + 31 * 86_400_000))).toHaveLength(0);
+    await setLeadStage(A.ctx, l!.id, "nouveau");
+    await expect(setLeadStage(A.ctx, l!.id, "inconnue")).rejects.toThrow(/Étape/);
+    await expect(setLeadStage(A.ctx, "x", "perdu")).rejects.toThrow(/introuvable/);
+
+    const B = await makeTenant("Voisin");
+    await expect(listLeads(B.ctx, est, NOW)).rejects.toThrow();
+    await expect(setLeadStage(B.ctx, l!.id, "perdu")).rejects.toThrow(/introuvable/);
+    expect((await listLeads(A.ctx, est, NOW))[0]!.stage).toBe("nouveau");
+  });
+
   it("garde-fous : contact obligatoire, date passée, champ piège, limite par connexion", async () => {
     await expect(publicGroupRequest(token, request({ phone: "", email: "" }), META, NOW)).rejects.toThrow(
       /téléphone ou un e-mail/,
     );
+    await expect(publicGroupRequest(token, request({ phone: "12" }), META, NOW)).rejects.toThrow(/incomplet/);
     await expect(publicGroupRequest(token, request({ eventDate: "2026-11-01" }), META, NOW)).rejects.toThrow(
       /date à venir/,
     );
@@ -108,5 +137,20 @@ describe("demandes de groupe en ligne", () => {
     expect(await publicGroupRequest(token, request(), { ip: "198.51.100.21", userAgent: null }, NOW)).toMatchObject({
       organizationId: A.org.id,
     });
+  });
+
+  it("une rafale au même instant ne dépasse pas la limite, et une demande refusée ne prend pas la place d'une autre", async () => {
+    const ip = { ip: "198.51.100.30", userAgent: null };
+    const avant = (await listLeads(A.ctx, est, NOW)).length;
+    // Refusée après la réservation de la place : elle est rendue.
+    for (let i = 0; i < 6; i++)
+      await expect(publicGroupRequest(token, request({ eventDate: "2026-11-01" }), ip, NOW)).rejects.toThrow(
+        /date à venir/,
+      );
+    const r = await Promise.allSettled(
+      Array.from({ length: 20 }, (_, i) => publicGroupRequest(token, request({ contactName: `Rafale ${i}` }), ip, NOW)),
+    );
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(5);
+    expect((await listLeads(A.ctx, est, NOW)).length - avant).toBe(5);
   });
 });

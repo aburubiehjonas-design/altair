@@ -2,17 +2,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
 import { PDFDocument } from "pdf-lib";
-import { pool } from "@/lib/db/pool";
+import { sql } from "drizzle-orm";
+import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { moveEmployee } from "@/lib/services/team/employee-move";
 import { punch } from "@/lib/services/team/clock";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { sendForSignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
+import { sendForSignature, signMyPeriod, weekSignatures } from "@/lib/services/team/planning-signatures";
 import {
   dayProof,
   presenceBounds,
+  presenceMonths,
   presencePeriodLabel,
   presenceSheet,
   presenceSheetPdf,
@@ -168,8 +171,9 @@ describe("Feuille de présence", () => {
     expect(presencePeriodLabel("semaine", "2026-03-01", "2026-03-07")).toBe("semaine du 1er mars 2026 au 7 mars 2026");
     const base = {
       planned: 1,
-      absences: 0,
+      absences: [],
       punches: [],
+      pending: 0,
       validated: false,
       noShow: false,
       date: "2026-11-03",
@@ -189,7 +193,13 @@ describe("Feuille de présence", () => {
         punches: [{ id: "x", kind: "in", time: "10:00", source: "telephone", photo: false, signature: false }],
       }),
     ).toBe("pointe");
-    expect(dayProof({ ...base, planned: 0, absences: 1 })).toBe("absence");
+    expect(dayProof({ ...base, planned: 0, absences: ["maladie"] })).toBe("absence");
+    // C02-116 : un repos ou un férié chômé n'est pas écrit « Absence » sur la feuille.
+    expect(dayProof({ ...base, planned: 0, absences: ["repos_hebdo"] })).toBe("repos");
+    expect(dayProof({ ...base, planned: 0, absences: ["ferie"] })).toBe("repos");
+    expect(dayProof({ ...base, planned: 0, absences: ["repos_hebdo", "maladie"] })).toBe("absence");
+    expect(dayProof({ ...base, pending: 1 })).toBe("a_valider");
+    expect(dayProof({ ...base, pending: 1, validated: true })).toBe("valide");
   });
 
   it("mois : prévu, réalisé, preuves, absences et signature du planning", async () => {
@@ -245,5 +255,93 @@ describe("Feuille de présence", () => {
     expect((await PDFDocument.load(week.bytes)).getPageCount()).toBe(1);
     await expect(presenceSheet(as("staff"), est, "mois", "2026-11-02", NOW)).rejects.toThrow(PermissionDeniedError);
     await expect(presenceSheet(B.ctx, est, "mois", "2026-11-02", NOW)).rejects.toThrow();
+  });
+
+  it("dossier de contrôle : mêmes réponses que les feuilles mois par mois, sans les construire (C10-019)", async () => {
+    // Octobre : pas venu, validé sans pointage, prévu sans rien, pointé à valider seulement, deux services dont un manqué.
+    await db.execute(sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, no_show, validated_at, created_by)
+      SELECT ${A.ctx.organizationId}, ${est}, ${bob}, 'Cuisine', d::date, '09:00', '15:00', n, v::timestamptz, ${A.ctx.userId} FROM (VALUES
+        ('2026-10-06', true, null), ('2026-10-07', false, '2026-10-08'), ('2026-10-08', false, null), ('2026-10-09', false, null),
+        ('2026-10-10', true, null), ('2026-10-10', false, null)) AS t(d, n, v)`);
+    await db.execute(sql`INSERT INTO clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, status, created_by)
+      VALUES (${A.ctx.organizationId}, ${est}, ${bob}, 'in', '2026-10-09T07:00:00Z', '2026-10-09', 'manuel', 'a_valider', ${A.ctx.userId}),
+        (${A.ctx.organizationId}, ${est}, ${ana}, 'in', '2026-10-12T07:00:00Z', '2026-10-12', 'manuel', 'ok', ${A.ctx.userId})`);
+    const mois = ["2026-09", "2026-10", "2026-11"];
+    const attendu = new Map<string, unknown[]>();
+    for (const month of mois)
+      for (const r of (await presenceSheet(A.ctx, est, "mois", `${month}-01`, NOW)).rows)
+        attendu.set(r.employee.id, [
+          ...(attendu.get(r.employee.id) ?? []),
+          {
+            month,
+            signature: r.signature.status,
+            daysMissing: r.daysMissing,
+            planned: r.plannedMin > 0 || r.days.some((d) => d.absences.length > 0),
+          },
+        ]);
+    const obtenu = await presenceMonths(A.ctx, est, mois, NOW);
+    expect(obtenu).toEqual(attendu);
+    expect(obtenu.get(bob)).toMatchObject([
+      { month: "2026-10", daysMissing: 2, planned: true },
+      { month: "2026-11", daysMissing: 1, planned: true },
+    ]);
+    expect(obtenu.get(ana)?.[0]).toEqual({ month: "2026-10", signature: "aucun", daysMissing: 0, planned: false });
+    // Pointé sans réseau, pas encore accepté : dit, sans heures ni « aucun pointage » (AP-101).
+    const day = (await presenceSheet(A.ctx, est, "jour", "2026-10-09", NOW)).rows.find((r) => r.employee.id === bob)!;
+    expect(day).toMatchObject({ daysMissing: 0, daysPresent: 0, workedMin: 0 });
+    expect(day.days[0]).toMatchObject({
+      proof: "a_valider",
+      pending: [{ kind: "in", time: "09:00" }],
+      punches: [],
+      workedMin: null,
+    });
+    expect((await presenceSheetPdf(A.ctx, est, "jour", "2026-10-09", NOW)).employees).toBe(1);
+    await expect(presenceMonths(as("staff"), est, mois, NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(presenceMonths(B.ctx, est, mois, NOW)).rejects.toThrow();
+  });
+
+  it("C02-064 : coupure validée à moitié, sans pointage : les heures validées comptent, comme pour la paie", async () => {
+    await db.execute(sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, actual_start, actual_end, actual_break_minutes, validated_at, created_by)
+      SELECT ${A.ctx.organizationId}, ${est}, ${bob}, 'Cuisine', '2026-11-10', s, e, a, z, p::int, v::timestamptz, ${A.ctx.userId} FROM (VALUES
+        ('10:00', '14:00', '10:00', '14:30', '0', '2026-11-11'), ('18:00', '22:00', null, null, null, null)) AS t(s, e, a, z, p, v)`);
+    const s = await presenceSheet(A.ctx, est, "jour", "2026-11-10", NOW);
+    expect(s.rows.find((r) => r.employee.id === bob)!.days[0]).toMatchObject({
+      workedMin: 270,
+      validated: false,
+      proof: "manquant",
+    });
+  });
+
+  it("C02-065 : semaine à cheval, un seul mois signé et rien de changé : pas « à re-signer »", async () => {
+    const day = { establishmentId: est, employeeId: ana, startTime: "11:00", endTime: "15:00" };
+    await createShift(A.ctx, { ...day, date: "2026-11-30" });
+    const dec = await createShift(A.ctx, { ...day, date: "2026-12-01" });
+    await sendForSignature(A.ctx, est, "mois", "2026-12-01", [ana]);
+    await signMyPeriod(anaCtx, "mois", "2026-12-01", null, {});
+    const state = async () => (await weekSignatures(A.ctx, est, "2026-11-30")).get(ana)!.status;
+    expect(await state()).toBe("envoye");
+    await db.execute(sql`UPDATE shifts SET end_time = '16:00' WHERE id = ${dec.id}`);
+    expect(await state()).toBe("a_resigner");
+  });
+
+  it("C02-067 : après une mutation, les absences d'avant restent au restaurant quitté", async () => {
+    const [here] = (await db.execute(sql`SELECT company_id FROM establishments WHERE id = ${est}`)).rows as {
+      company_id: string;
+    }[];
+    const lyon = (await createEstablishment(A.ctx, { companyId: here!.company_id, name: "Presence Lyon" })).id;
+    const row = { id: bob, userId: null, establishmentId: est };
+    await setAbsence(A.ctx, { employeeId: bob, date: "2026-11-18", kind: "conge_paye" });
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`UPDATE employees SET establishment_id = ${lyon} WHERE id = ${bob}`);
+      await moveEmployee(tx, A.ctx, row, lyon, "2026-11-16");
+    });
+    const days = async (id: string) =>
+      (await presenceSheet(A.ctx, id, "mois", "2026-11-01", NOW)).rows
+        .find((r) => r.employee.id === bob)
+        ?.days.filter((d) => d.absences.length)
+        .map((d) => d.date);
+    expect(await days(est)).toEqual(["2026-11-04"]);
+    expect(await days(lyon)).toEqual(["2026-11-18"]);
+    expect((await presenceMonths(A.ctx, lyon, ["2026-10", "2026-11"], NOW)).get(bob)).toHaveLength(1);
   });
 });

@@ -7,6 +7,7 @@ import {
   nameScore,
   normalizeText,
   pageHasNir,
+  pageNirs,
   type SplitCandidate,
 } from "@/lib/team/payslip-split";
 
@@ -60,6 +61,19 @@ describe("matchPages", () => {
     ]);
     expect(r[0]!.excerpt.length).toBeLessThanOrEqual(160);
   });
+  it("C02-168 : le bulletin entier d'un inconnu n'est jamais proposé au collègue de la page d'avant", () => {
+    const slip = (name: string) =>
+      `BULLETIN DE PAIE ${name} Salaire de base 169,00 12,51 2114,19 Total cotisations 433,99 Net à payer 1680,20`;
+    const of = (texts: string[]) => matchPages(texts, C).map((p) => [p.employeeId, p.reason]);
+    const known = `${C[0]!.firstName} ${C[0]!.lastName}`;
+    expect(of([slip(known), slip("INCONNU Paul")])[1]).toEqual([null, "aucun"]);
+    // Une vraie deuxième page (titre répété, net à payer seulement à la fin) reste proposée comme suite.
+    const first = `BULLETIN DE PAIE ${known} Salaire de base 169,00 12,51 2114,19 Total brut`;
+    const second = "BULLETIN DE PAIE page 2 Total cotisations 433,99 Net à payer 1680,20";
+    expect(of([first, second])[1]).toEqual([C[0]!.id, "suite"]);
+    // Puis le bulletin entier d'un inconnu, comparé à toutes les pages du bulletin d'avant.
+    expect(of([first, second, slip("INCONNU Paul")])[2]).toEqual([null, "aucun"]);
+  });
   it("une page qui nomme quelqu'un d'inconnu n'est pas une suite", () => {
     const r = matchPages(
       [`${pad} M. Lou FICTIF`, `${pad} Mme C. EXEMPL. serveuse`, `${pad} N SS 1 88 07 75 111 222 33`],
@@ -95,5 +109,54 @@ describe("mois de paie et regroupement", () => {
       ["b", [4]],
     ]);
     expect(monthLabel("2026-02")).toBe("février 2026");
+  });
+});
+
+describe("un nom ne suffit pas toujours (C02-042)", () => {
+  // Numéros fictifs dont la clé de contrôle est calculée.
+  const cle = (core: string) => String(97n - (BigInt(core) % 97n)).padStart(2, "0");
+  const imprime = (core: string) => `N SS ${core} ${cle(core)}`;
+  const chef: SplitCandidate = { id: "chef", firstName: "Paul", lastName: "Martin", birthName: "Martin", nir: null };
+  const inconnu1 = "1880775111222",
+    inconnu2 = "2910669333444";
+  const lire = (textes: string[], qui: SplitCandidate[]) =>
+    matchPages(
+      textes.map((t) => `${pad} ${t}`),
+      qui,
+    ).map((p) => [p.employeeId, p.reason]);
+
+  it("lit les numéros imprimés et contrôle leur clé", () => {
+    expect(pageNirs(imprime(inconnu1))).toEqual([{ core: inconnu1, sure: true }]);
+    expect(pageNirs(`1 88 07 75 111 222 ${cle(inconnu1)}`)).toEqual([{ core: inconnu1, sure: true }]);
+    expect(pageNirs("SIRET 123 456 789 00012, tél. 01 42 00 00 00")).toEqual([]);
+    expect(pageNirs("1 88 07 2A 111 222")).toEqual([{ core: "188072A111222", sure: false }]);
+  });
+
+  it("le responsable qui signe ne reçoit pas le bulletin d'un salarié absent d'ALTAIR", () => {
+    const signe = (core: string) => `Mme X ${imprime(core)} Le gérant Paul MARTIN`;
+    // Son numéro est connu et ce n'est pas celui de la page.
+    expect(lire([signe(inconnu1)], [{ ...chef, nir: "1700175999888" }])).toEqual([[null, "aucun"]]);
+    // Son numéro n'est pas saisi : rien ne dit que ce soit le sien, donc à vérifier.
+    expect(lire([signe(inconnu1)], [chef])).toEqual([["chef", "verifier"]]);
+    expect(lire([signe(inconnu1), signe(inconnu2)], [chef])).toEqual([
+      ["chef", "verifier"],
+      ["chef", "verifier"],
+    ]);
+  });
+
+  it("adresse, mots éparpillés ou état collectif : à vérifier", () => {
+    expect(lire(["Mme Z demeurant 12 rue Paul Martin 75011 Paris"], [chef])).toEqual([["chef", "verifier"]]);
+    expect(lire(["Paul Durant, 3 cité Martin"], [chef])).toEqual([["chef", "verifier"]]);
+    expect(lire(["Journal de paie, établi par Paul Martin"], [chef])).toEqual([["chef", "verifier"]]);
+    // Son vrai bulletin, même s'il habite une rue à son nom.
+    expect(lire([`M. Paul MARTIN, 12 rue Paul Martin`], [chef])).toEqual([["chef", "nom"]]);
+  });
+
+  it("une page avec les numéros de plusieurs personnes n'est donnée à aucune", () => {
+    const a = { ...chef, nir: inconnu1 },
+      b: SplitCandidate = { id: "b2", firstName: "Lou", lastName: "Fictif", birthName: "Fictif", nir: inconnu2 };
+    const liste = `${imprime(inconnu1)} 1 500,00 ${imprime(inconnu2)} 1 600,00`;
+    expect(lire([liste], [a, b])).toEqual([[null, "recap"]]);
+    expect(lire([liste], [a])).toEqual([[null, "recap"]]);
   });
 });

@@ -12,6 +12,8 @@
  * Estimation de gestion : jamais une commande envoyée sans que la personne la relise.
  */
 import { D, packsFor } from "@/lib/finance";
+import { parisTime } from "@/lib/ops/rules";
+import { parisDate } from "@/lib/team/clock";
 
 /** Jours ISO : 1 = lundi … 7 = dimanche. */
 export const WEEKDAYS = [
@@ -125,6 +127,14 @@ export function coverageDays(today: string, plan: Pick<OrderDayPlan, "delivery" 
   return out.length ? out : [today];
 }
 
+/**
+ * Une commande jamais réceptionnée n'est plus « en livraison » au-delà de ce retard : la compter encore baisserait pour toujours
+ * les quantités proposées, et le produit manquerait sans que rien ne le dise.
+ */
+export const STILL_COMING_DAYS = 14;
+/** Plus ancienne date de livraison prévue encore comptée « en livraison » aujourd'hui. */
+export const stillComingFrom = (today: string) => dayAdd(today, -STILL_COMING_DAYS);
+
 export type NeedBasis = "prevision" | "stock_cible" | "aucune";
 export interface ItemNeed {
   /** Colis (ou unités de stock sans conditionnement) à commander ; null = rien à proposer. */
@@ -138,12 +148,14 @@ export interface ItemNeed {
 
 /**
  * Quantité à commander pour un produit (FIN-PURCH-010). `consumption` : consommation prévue sur les jours couverts (null = pas
- * de fiche vendue qui l'utilise). La plus grande des deux bases (prévision, stock cible) l'emporte.
+ * de fiche vendue qui l'utilise). La plus grande des deux bases (prévision, stock cible) l'emporte. `incomingInTime` : part de
+ * `incoming` livrée pendant les jours couverts ; une livraison plus lointaine n'évite pas la rupture d'ici là (C03-191).
  */
 export function itemNeed(input: {
   consumption: D | null;
   stock: D | null;
   incoming: D;
+  incomingInTime?: D;
   minStock: D | null;
   targetStock: D | null;
   packSize: D | null;
@@ -154,7 +166,7 @@ export function itemNeed(input: {
       ? input.consumption
           .plus(input.minStock ?? 0)
           .minus(stock)
-          .minus(input.incoming)
+          .minus(input.incomingInTime ?? input.incoming)
       : null;
   const fromTarget =
     input.targetStock && input.stock !== null ? input.targetStock.minus(stock).minus(input.incoming) : null;
@@ -170,7 +182,8 @@ export function itemNeed(input: {
 
 /**
  * Chiffre d'affaires attendu par jour de la semaine : moyenne des jours de même nom de la fenêtre qui ont eu des ventes.
- * Un jour de la semaine sans aucune vente sur la fenêtre (fermeture habituelle) compte pour 0.
+ * Un jour de la semaine sans aucune vente sur la fenêtre (fermeture habituelle) compte pour 0. Un jour vendu une seule fois
+ * quand les autres l'ont été au moins trois est une ouverture exceptionnelle (C19-156) : on ne commande pas pour lui.
  */
 export function weekdayRevenue(history: readonly { date: string; amountHt: string }[]): Map<number, D> {
   const sums = new Map<number, { s: D; n: number }>();
@@ -181,7 +194,8 @@ export function weekdayRevenue(history: readonly { date: string; amountHt: strin
     cur.n += 1;
     sums.set(w, cur);
   }
-  return new Map([...sums].map(([w, x]) => [w, x.n ? x.s.div(x.n) : new D(0)]));
+  const most = Math.max(0, ...[...sums.values()].map((x) => x.n));
+  return new Map([...sums].map(([w, x]) => [w, x.n === 1 && most >= 3 ? new D(0) : x.s.div(x.n)]));
 }
 
 /**
@@ -212,6 +226,19 @@ export const hasRhythm = (r: SupplierRhythm) =>
 export function earliestDelivery(today: string, nowHHMM: string, r: SupplierRhythm): string | null {
   const late = !!r.cutoff && nowHHMM >= r.cutoff;
   return deliveryFor(late ? dayAdd(today, 1) : today, r);
+}
+
+/**
+ * Date proposée pour une commande préparée maintenant : la première livraison possible du fournisseur, sinon demain. Avant, le
+ * bon s'ouvrait à aujourd'hui + délai, même un jour sans livraison, puis était refusé à l'envoi.
+ */
+export function proposedDelivery(
+  s: { deliveryDays: number[] | null; orderCutoff: string | null; leadTimeDays: number | null },
+  now: Date,
+): string {
+  const today = parisDate(now);
+  const rhythm = { deliveryDays: normalizeDays(s.deliveryDays), cutoff: s.orderCutoff, leadTimeDays: s.leadTimeDays };
+  return (hasRhythm(rhythm) && earliestDelivery(today, parisTime(now), rhythm)) || dayAdd(today, 1);
 }
 
 /**

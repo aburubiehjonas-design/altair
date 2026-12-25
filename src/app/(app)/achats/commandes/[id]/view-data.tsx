@@ -1,20 +1,21 @@
 import { requirePage } from "@/lib/auth/session";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { hasPermission } from "@/lib/auth/permissions";
-import {
-  backorderLinks,
-  getOrder,
-  orderCatalog,
-  orderEmailText,
-  otherOrderableItems,
-  receptionControl,
-  type OrderStatus,
-} from "@/lib/services/purchasing/orders";
+import { backorderLinks } from "@/lib/services/purchasing/orders-reception";
+import { getOrder, orderCatalog, otherOrderableItems } from "@/lib/services/purchasing/orders-lecture";
+import { orderEmailText } from "@/lib/services/purchasing/orders-envoi";
+import { receptionControl } from "@/lib/services/purchasing/orders-controle";
+import { type OrderStatus } from "@/lib/services/purchasing/orders-commun";
 import { type D as Dec } from "@/lib/finance";
 import { D } from "@/lib/finance";
 import { orderVat } from "@/lib/purchasing/product-vat";
 import { type CatalogRow, type OtherItem } from "../order-forms";
-import { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
+import {
+  deliveryNoteControl,
+  deliveryNotePages,
+  pennylaneInvoiceControl,
+} from "@/lib/services/purchasing/supplier-control";
+import { canOpenOrderGroup } from "@/lib/services/purchasing/order-groups";
 import { creditRequestsFor } from "@/lib/services/finance/credit-requests";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { needsTransmission } from "@/lib/purchasing/order-mail-state";
@@ -95,10 +96,13 @@ export async function loadOrderView(
   // Contrôle fournisseur au détail près : bon de livraison lu sur photo, facture Pennylane rapprochée.
   const supplierCheck = status === "sent" || status === "confirmed" || status === "received";
   const bl = supplierCheck ? await deliveryNoteControl(s.ctx, id) : null;
+  const notePages = bl?.scan ? await deliveryNotePages(s.ctx, bl.scan) : [];
   const pl = status === "received" ? await pennylaneInvoiceControl(s.ctx, id) : null;
   const gapPct = (d: Dec | null) =>
     d === null ? "Donnée manquante" : `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`;
   const links = await backorderLinks(s.ctx, id);
+  /** Un gérant d'un seul établissement voit son bon, pas la commande groupée : le lien finissait en « Accès réservé ». */
+  const groupOpen = !!o.groupId && (await canOpenOrderGroup(s.ctx, o.groupId));
   const receiving = (status === "sent" || status === "confirmed") && canManage;
   /** Alertes de gestion (TVA manquante…) : responsables seulement, pas le personnel ni les tablettes (A-09). */
   const manager = !s.tablet && hasPermission(s.ctx, "purchases.approve");
@@ -127,10 +131,12 @@ export async function loadOrderView(
     control,
     supplierCheck,
     bl,
+    notePages,
     pl,
     gapPct,
     links,
     receiving,
+    groupOpen,
     manager,
     receivedRows,
     o,

@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { inflateSync } from "node:zlib";
 
 /**
  * Lecture du texte d'un PDF déposé par un utilisateur, dans un processus séparé et borné (audit cyber du 20/12/2026, CX-08).
@@ -185,17 +184,19 @@ function runChild(
       stdio: ["pipe", "pipe", "ignore"],
     });
     const results: (Raw | null)[] = [];
-    let buf = "";
+    // Morceaux de la réponse en cours : assemblés une seule fois, à sa fin.
+    let parts: string[] = [];
     let size = 0;
     const timer = setTimeout(() => child.kill("SIGKILL"), PDF_SANDBOX_TIMEOUT_MS + files.length * 1_000);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (c: string) => {
       size += c.length;
       if (size > 50_000_000 * Math.max(1, files.length)) return void child.kill("SIGKILL");
-      buf += c;
-      for (let nl = buf.indexOf("\n"); nl >= 0; nl = buf.indexOf("\n")) {
-        const line = buf.slice(0, nl);
-        buf = buf.slice(nl + 1);
+      let from = 0;
+      for (let nl = c.indexOf("\n"); nl >= 0; nl = c.indexOf("\n", from)) {
+        const line = parts.join("") + c.slice(from, nl);
+        parts = [];
+        from = nl + 1;
         try {
           const j = JSON.parse(line) as { ok?: Raw };
           results.push(j.ok ?? null);
@@ -203,6 +204,7 @@ function runChild(
           results.push(null);
         }
       }
+      parts.push(c.slice(from));
     });
     const done = (crashed: boolean) => {
       clearTimeout(timer);
@@ -290,40 +292,3 @@ export async function readPdfSandboxed(bytes: Uint8Array, options: PdfSandboxOpt
 /** Texte d'une liste d'éléments : une ligne par élément marqué fin de ligne, une ligne vide entre deux pages. */
 export const itemsText = (pages: readonly PdfTextItem[][]): string =>
   pages.map((items) => items.map((it) => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n").join("");
-
-/** Décompression totale tolérée pour les flux que pdf-lib ouvre au chargement (flux d'objets et de références). */
-export const PDF_LIB_MAX_INFLATE_BYTES = 100_000_000;
-
-/**
- * pdf-lib (découpage des bulletins) décompresse au chargement tous les flux d'objets (/ObjStm) et de références (/XRef),
- * sans limite : un PDF de 1,4 Mo a fait monter le serveur à 1,6 Go (audit cyber CX-08). Avant PDFDocument.load, ces flux
- * sont décompressés ici avec un plafond total ; un filtre autre que FlateDecode seul sur ces flux (LZW, chaînes de filtres,
- * rien de tel dans un PDF de logiciel de paie) est refusé. false = ne pas ouvrir ce PDF.
- */
-export function pdfLibCanLoad(bytes: Uint8Array): boolean {
-  const s = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
-  const re = /stream\r?\n/g;
-  let budget = PDF_LIB_MAX_INFLATE_BYTES;
-  for (let m = re.exec(s); m; m = re.exec(s)) {
-    if (s.slice(m.index - 3, m.index) === "end") continue;
-    const dict = s.slice(Math.max(0, s.lastIndexOf(" obj", m.index)), m.index);
-    if (!/\/Type\s*\/(ObjStm|XRef)\b/.test(dict)) continue;
-    const filter = /\/Filter\s*(\[[^\]]*\]|\/[A-Za-z0-9]+)/.exec(dict)?.[1]?.replace(/[[\]\s]/g, "");
-    const start = m.index + m[0].length;
-    const end = s.indexOf("endstream", start);
-    if (end < 0) return false;
-    if (!filter) {
-      budget -= end - start;
-    } else if (filter === "/FlateDecode") {
-      try {
-        budget -= inflateSync(bytes.subarray(start, end), { maxOutputLength: Math.max(1, budget) }).length;
-      } catch (e) {
-        if ((e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") return false;
-        // Flux abîmé : pdf-lib le refusera lui-même, sans rien décompresser de plus.
-      }
-    } else return false;
-    if (budget < 0) return false;
-    re.lastIndex = end;
-  }
-  return true;
-}

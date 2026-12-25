@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
  * Schéma de la base en un fichier par domaine (audit de propreté du 20/12/2026, PR-02, v0.645). Les fichiers
  * s'importent dans un seul sens, ce qui évite tout cycle d'imports et dit où ranger une nouvelle table.
  */
-const ORDER = ["colonnes", "commun", "socle", "achats", "rh", "finance", "haccp", "clients", "outils"];
+const ORDER = ["colonnes", "commun", "socle", "achats", "rh", "finance", "haccp", "clients", "outils", "abonnement"];
 const DIR = "src/lib/db/schema";
 
 describe("schéma de la base par domaine", () => {

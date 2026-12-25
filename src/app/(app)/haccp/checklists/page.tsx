@@ -1,13 +1,15 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
-import { checklistDue } from "@/lib/haccp/rules";
-import { parisHHMM } from "@/lib/team/clock";
+import { heure } from "@/lib/haccp/now";
+import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
+import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -29,12 +31,15 @@ export default async function ChecklistsPage({
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
-  const [templates, runs] = est
+  const [templates, runs, now] = est
     ? await Promise.all([
         listChecklistTemplates(s.ctx, est.id, { includeArchived: canManage }),
         listChecklistRuns(s.ctx, [est.id], { from: minus(today, 30), to: today }),
+        haccpNow(s.ctx, est.id),
       ])
-    : [[], []];
+    : [[], [], null];
+  // Mêmes heures limites et mêmes jours fermés que « À faire maintenant » (C01-146).
+  const waiting = new Map(now?.tasks.map((t) => [t.key, t]));
   const active = templates.filter((t) => !t.template.archivedAt);
   return (
     <>
@@ -79,7 +84,7 @@ export default async function ChecklistsPage({
                   className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <p className="font-semibold">{t.name}</p>
                       <p className="text-xs text-muted">
                         {pluriel(t.items.length, "point")} ·{" "}
@@ -87,25 +92,36 @@ export default async function ChecklistsPage({
                       </p>
                     </div>
                     {(() => {
-                      const due = checklistDue(t.dueBy, Number(doneToday) > 0, parisHHMM(new Date()));
-                      return due === "faite" ? (
+                      const task = waiting.get(`liste:${t.id}`);
+                      return Number(doneToday) > 0 ? (
                         <Badge tone="success">Faite aujourd&apos;hui</Badge>
-                      ) : due === "en_retard" ? (
-                        <Badge tone="danger">En retard (avant {t.dueBy})</Badge>
+                      ) : !now?.open ? (
+                        <Badge>Fermé aujourd&apos;hui</Badge>
+                      ) : task?.dueBy ? (
+                        <Badge tone={task.state === "en_retard" ? "danger" : "warning"}>
+                          {task.state === "en_retard"
+                            ? `En retard (avant ${heure(task.dueBy)})`
+                            : `À faire avant ${heure(task.dueBy)}`}
+                        </Badge>
                       ) : (
-                        <Badge tone="warning">{t.dueBy ? `À faire avant ${t.dueBy}` : "À faire"}</Badge>
+                        <Badge>À partir de demain</Badge>
                       );
                     })()}
                   </div>
                   <div className="mt-auto flex flex-wrap items-center gap-1">
                     {canRecord && (
-                      <Link href={`/haccp/checklists/${t.id}`} className={buttonClass("primary") + " mr-2"}>
+                      <Link
+                        href={`/haccp/checklists/${t.id}`}
+                        aria-label={`Remplir ${t.name}`}
+                        className={buttonClass("primary") + " mr-2"}
+                      >
                         Remplir
                       </Link>
                     )}
                     {canManage && (
                       <Link
                         href={`/haccp/checklists/modeles?e=${est.id}&edit=${t.id}`}
+                        aria-label={`Modifier ${t.name}`}
                         className={buttonClass("ghost", "sm")}
                       >
                         Modifier
@@ -125,8 +141,8 @@ export default async function ChecklistsPage({
             </div>
           )}
           {canManage && templates.some((t) => t.template.archivedAt) && (
-            <p className="text-xs text-muted">
-              Archivées :{" "}
+            <div className="text-xs text-muted">
+              Archivées&nbsp;:{" "}
               {templates
                 .filter((t) => t.template.archivedAt)
                 .map((t) => (
@@ -137,52 +153,67 @@ export default async function ChecklistsPage({
                     {t.template.name} <button className="text-accent underline underline-offset-2">réactiver</button>
                   </form>
                 ))}
-            </p>
+            </div>
           )}
           <Card>
             <CardTitle hint="30 derniers jours">Historique</CardTitle>
             {!runs.length ? (
               <EmptyState title="Aucune liste de contrôle remplie">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Date et heure</th>
-                      <th>Liste de contrôle</th>
-                      <th>Résumé</th>
-                      <th>Fait par</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {runs.map(({ run: r, by }) => (
-                      <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num whitespace-nowrap">
-                          <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
-                            {fmtDateTime(r.doneAt)}
-                          </Link>
-                        </td>
-                        <td>
-                          <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
-                            {r.templateName}
-                          </Link>
-                          {r.cancelledAt && (
-                            <p className="text-xs">
-                              <Badge>annulée</Badge> {r.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="text-xs">
-                          <span className="text-success">{r.yesCount} oui</span> ·{" "}
-                          <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
-                          {pluriel(r.naCount, "non évalué", "non évalués")}
-                        </td>
-                        <td className="text-xs">{by}</td>
+              <PhoneMore count={runs.length} step={10}>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Date et heure</th>
+                        <th>Liste de contrôle</th>
+                        <th>Résumé</th>
+                        <th>Fait par</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      <StagedRows
+                        first={30}
+                        rows={runs.map(({ run: r, by }) => (
+                          <tr key={r.id} className={`hover:bg-surface-2 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
+                            <td className="num whitespace-nowrap">
+                              {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
+                              <Link
+                                href={`/haccp/checklists/resultats/${r.id}`}
+                                className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                              >
+                                {fmtDateTime(r.doneAt)}
+                              </Link>
+                            </td>
+                            <td data-label="Liste de contrôle">
+                              <Link
+                                href={`/haccp/checklists/resultats/${r.id}`}
+                                className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                              >
+                                {r.templateName}
+                              </Link>
+                              {r.cancelledAt && (
+                                <p className="text-xs">
+                                  <Badge>Annulée</Badge> {r.cancelReason}
+                                </p>
+                              )}
+                            </td>
+                            <td data-label="Résumé" className="text-xs">
+                              {/* C01-249 : « 0 non · 0 non évalué » sur chaque ligne cachait la seule liste avec un « Non ». */}
+                              <span className="text-success">{r.yesCount} oui</span>
+                              {r.noCount > 0 && <span className="font-semibold text-danger"> · {r.noCount} non</span>}
+                              {r.naCount > 0 && ` · ${pluriel(r.naCount, "non évalué", "non évalués")}`}
+                            </td>
+                            <td data-label="Fait par" className="text-xs">
+                              {by}
+                            </td>
+                          </tr>
+                        ))}
+                      />
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             )}
           </Card>
         </div>

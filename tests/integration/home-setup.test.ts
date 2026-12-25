@@ -3,7 +3,7 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
-import { saveShiftTemplate } from "@/lib/services/team/planning";
+import { saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { homeSetup } from "@/lib/services/steering/home-setup";
 import { setupNeeded } from "@/lib/home/setup";
@@ -77,5 +77,26 @@ describe("Accueil › Mise en place", () => {
     expect(new Set(s!.steps.map((x) => x.module))).toEqual(new Set(["achats"]));
     const staff = { ...A.ctx, role: "staff" as const };
     expect((await homeSetup(staff, ["haccp", "rh", "achats"]))?.steps ?? []).toEqual([]);
+  });
+
+  it("chaque rôle ne voit que les étapes qu'il peut faire ou lire", async () => {
+    const as = async (role: "manager" | "accountant" | "purchasing") =>
+      (await homeSetup({ ...A.ctx, role }, ["haccp", "rh", "achats"]))?.steps.map((x) => x.key) ?? [];
+    // Le gérant ne lit pas la fiche employeur : l'étape n'est pas montrée, au lieu d'être cochée à tort.
+    const manager = await as("manager");
+    expect(manager).toContain("rh-salaries");
+    expect(manager).not.toContain("rh-employeur");
+    // Le comptable gère les factures d'achat ; on ne lui demande pas de passer la première commande.
+    expect(await as("accountant")).toEqual([]);
+    expect(await as("purchasing")).toEqual(["achats-fournisseurs", "achats-prix", "achats-commande"]);
+  });
+
+  it("deuxième restaurant choisi dans l'en-tête : sa propre mise en place, pas celle du premier", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Second SAS" });
+    const second = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Second" })).id;
+    const s = await homeSetup(A.ctx, ["haccp"], undefined, second);
+    expect(s).toMatchObject({ establishmentId: second, establishmentName: "Le Second", multi: true });
+    expect(s!.steps.find((x) => x.key === "haccp-frigos")?.done).toBe(false);
+    expect((await homeSetup(A.ctx, ["haccp"], undefined, "inconnu"))?.establishmentId).not.toBe("inconnu");
   });
 });

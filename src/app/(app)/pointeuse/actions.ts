@@ -1,44 +1,29 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError } from "@/lib/services/team/planning";
-import {
-  ClockError,
-  addManualEvent,
-  applyToPlanning,
-  approveEvent,
-  cancelEvent,
-  kioskQrToken,
-  punch,
-  punchOffline,
-  punchQr,
-  setPhotoMode,
-  setQrEnabled,
-  kioskPhotoNeeded,
-} from "@/lib/services/team/clock";
-import { headers } from "next/headers";
+import { addManualEvent, approveEvent, cancelEvent, validatedHoursNotice } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning, approveDay } from "@/lib/services/team/clock-validation";
+import { setPhotoMode } from "@/lib/services/team/clock-preuves";
+import { setQrEnabled } from "@/lib/services/team/clock-qr";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
-import QRCode from "qrcode";
-import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
+import { CLOCK_KIND_LABEL, parisHHMM, type ClockKind } from "@/lib/team/clock";
 import type { FormState } from "@/components/ui/action-form";
-import { publicOrigin } from "@/lib/http/public-origin";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asText } from "@/lib/web/action-args";
+import {
+  clockErrorMessage,
+  kioskOfflineRequest,
+  kioskPhotoRequest,
+  kioskPunchRequest,
+  kioskQrRequest,
+  type KioskResult,
+  type OfflineInput,
+  type PunchInput,
+  type QrResult,
+} from "./borne/requetes";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 type Perm = "clock.kiosk" | "clock.manage";
-
-const isRefusal = (e: unknown) =>
-  e instanceof ZodError || e instanceof ClockError || e instanceof PlanningError || e instanceof PermissionDeniedError;
-
-function errorMessage(e: unknown, tag: string): string {
-  if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
-  if (e instanceof ClockError || e instanceof PlanningError || e instanceof PermissionDeniedError) return e.message;
-  console.error(`[pointeuse:${tag}]`, e);
-  return "Erreur technique : rien n'a été enregistré.";
-}
 
 async function run(
   perm: Perm,
@@ -50,7 +35,7 @@ async function run(
   try {
     message = await fn(s.ctx);
   } catch (e) {
-    return { status: "error", message: errorMessage(e, tag) };
+    return { status: "error", message: clockErrorMessage(e, tag) };
   }
   revalidatePath("/pointeuse", "layout");
   revalidatePath("/planning");
@@ -69,21 +54,33 @@ export async function manualEventAction(_p: FormState, f: FormData): Promise<For
       reason: str(f, "reason"),
       dst: str(f, "dst") === "ete" || str(f, "dst") === "hiver" ? (str(f, "dst") as "ete" | "hiver") : undefined,
     });
-    return `${CLOCK_KIND_LABEL[r.kind as ClockKind]} ajoutée.`;
+    return `Pointage ajouté : ${CLOCK_KIND_LABEL[r.kind as ClockKind].toLowerCase()} à ${parisHHMM(r.at)}.${await validatedHoursNotice(ctx, r)}`;
   });
 }
 export async function cancelEventAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("clock.manage", "cancel", async (ctx) => {
-    await cancelEvent(ctx, str(f, "id"), str(f, "reason"));
-    return "Pointage annulé (reste visible avec le motif).";
+    const e = await cancelEvent(ctx, str(f, "id"), str(f, "reason"));
+    return `Pointage annulé (reste visible avec le motif).${await validatedHoursNotice(ctx, e)}`;
   });
 }
 export async function approveEventAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("clock.manage", "approve", async (ctx) => {
-    await approveEvent(ctx, str(f, "id"));
-    return "Pointage validé.";
+    const e = await approveEvent(ctx, str(f, "id"));
+    return `Pointage validé.${await validatedHoursNotice(ctx, e)}`;
+  });
+}
+export async function approveDayAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("clock.manage", "approve_day", async (ctx) => {
+    const r = await approveDay(ctx, str(f, "establishmentId"), str(f, "day"));
+    const names = r.alreadyValidated;
+    return `${pluriel(r.approved, "pointage accepté")}.${
+      names.length
+        ? ` Heures déjà validées, non changées : ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` et ${names.length - 5} de plus` : ""}. Rouvrez leur shift dans Émargement pour les reprendre.`
+        : ""
+    }`;
   });
 }
 export async function applyPlanningAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -97,94 +94,31 @@ export async function applyPlanningAction(_p: FormState, f: FormData): Promise<F
   });
 }
 
-/** Signature envoyée par un champ de formulaire (data URL PNG du SignaturePad), 82 000 caractères au plus. */
-function dataUrlBytes(v: string): Buffer | null {
-  const b64 = v.startsWith("data:image/png;base64,") ? v.slice(22) : "";
-  return b64 && b64.length <= 82_000 ? Buffer.from(b64, "base64") : null;
-}
-
-/* Borne : réponses structurées pour l'écran tactile. */
-export type KioskResult =
-  { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string };
-
-export async function kioskPunchAction(input: {
-  establishmentId: string;
-  employeeId: string;
-  kind: ClockKind;
-  photo?: string | null;
-  signature?: string | null;
-  mealTaken?: boolean | null;
-}): Promise<KioskResult> {
+/*
+ * Borne : l'écran passe par la route /tablette/borne depuis la v0.894. Ces actions restent pour les tablettes ouvertes
+ * avant cette version, qui les appellent jusqu'à leur prochain rechargement.
+ */
+export async function kioskPunchAction(input: PunchInput): Promise<KioskResult> {
   const s = await requirePage("clock.kiosk");
-  try {
-    // Pas de code sur la borne (choix du porteur, 2026-12-01) : signature à chaque pointage, photo selon le réglage (v0.412).
-    const raw =
-      typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
-    const sign =
-      typeof input.signature === "string" && input.signature.length <= 82_000
-        ? Buffer.from(input.signature, "base64")
-        : null;
-    const r = await punch(
-      s.ctx,
-      { establishmentId: input.establishmentId, employeeId: input.employeeId, kind: input.kind },
-      new Date(),
-      undefined,
-      raw,
-      { signature: sign, mealTaken: typeof input.mealTaken === "boolean" ? input.mealTaken : null },
-    );
-    revalidatePath("/pointeuse");
-    return { ok: true, firstName: r.firstName, kind: r.kind, time: r.time };
-  } catch (e) {
-    return { ok: false, message: errorMessage(e, "borne") };
-  }
+  return kioskPunchRequest(s.ctx, input);
 }
 
-/** A-28 (v0.560) : la borne demande au serveur si ce pointage est photographié (tirage côté serveur). */
 export async function kioskPhotoNeededAction(input: {
   establishmentId: string;
   employeeId: string;
   kind: ClockKind;
 }): Promise<boolean | null> {
   const s = await requirePage("clock.kiosk");
-  try {
-    return await kioskPhotoNeeded(s.ctx, input);
-  } catch {
-    return null;
-  }
+  return kioskPhotoRequest(s.ctx, input);
 }
 
 export async function kioskOfflineAction(
-  items: {
-    establishmentId: string;
-    employeeId: string;
-    kind: ClockKind;
-    at: string;
-    signature?: string;
-    mealTaken?: boolean;
-  }[],
+  items: OfflineInput[],
 ): Promise<{ sent: number; rejected: string[]; retry: number[] }> {
   if (!Array.isArray(items)) items = [];
   const s = await requirePage("clock.kiosk");
-  let sent = 0;
-  const rejected: string[] = [];
-  const retry: number[] = [];
-  for (const [i, it] of items.slice(0, 200).entries()) {
-    try {
-      const { signature, ...punchInput } = it;
-      const sign =
-        typeof signature === "string" && signature.length <= 82_000 ? Buffer.from(signature, "base64") : null;
-      await punchOffline(s.ctx, punchInput, new Date(), undefined, sign);
-      sent++;
-    } catch (e) {
-      const message = errorMessage(e, "hors_ligne");
-      // Refus motivé : le responsable saisit à la main. Panne passagère (base, serveur) : le pointage reste sur la
-      // tablette et repart à l'envoi suivant, il n'est jamais effacé sans avoir été enregistré.
-      if (isRefusal(e)) rejected.push(message);
-      else retry.push(i);
-    }
-  }
-  if (sent) revalidatePath("/pointeuse");
-  return { sent, rejected, retry };
+  const r = await kioskOfflineRequest(s.ctx, items);
+  return { sent: r.sent, rejected: r.refused.map((x) => x.message), retry: r.retry };
 }
 
 export async function kioskBoardAction(establishmentId: string) {
@@ -215,51 +149,10 @@ export async function setQrAction(_p: FormState, f: FormData): Promise<FormState
   });
 }
 
-/** QR code de la borne (image SVG) ; null si la fonction est coupée. */
-export async function kioskQrAction(
-  establishmentId: string,
-): Promise<{ svg: string; url: string; refreshInMs: number } | null> {
+export async function kioskQrAction(establishmentId: string): Promise<QrResult> {
   establishmentId = asText(establishmentId);
   const s = await requirePage("clock.kiosk");
-  try {
-    const t = await kioskQrToken(s.ctx, establishmentId);
-    if (!t) return null;
-    const h = await headers();
-    const origin = publicOrigin(h);
-    const url = `${origin}/moi/pointer?b=${establishmentId}&t=${encodeURIComponent(t.token)}`;
-    return {
-      svg: await QRCode.toString(url, { type: "svg", margin: 1 }),
-      url,
-      refreshInMs: Math.max(1000, t.refreshInMs),
-    };
-  } catch (e) {
-    errorMessage(e, "qr");
-    return null;
-  }
-}
-
-export async function qrPunchAction(_p: FormState, f: FormData): Promise<FormState> {
-  f = asForm(f);
-  const s = await requirePage("self.view");
-  const kind = str(f, "kind") as ClockKind;
-  try {
-    const r = await punchQr(
-      s.ctx,
-      { establishmentId: str(f, "establishmentId"), token: str(f, "token"), kind },
-      new Date(),
-      undefined,
-      dataUrlBytes(str(f, "signature")),
-    );
-    revalidatePath("/pointeuse", "layout");
-    revalidatePath("/moi/pointer");
-    revalidatePath("/mon-planning/pointer");
-    return {
-      status: "success",
-      message: `${r.firstName}, pointage « ${CLOCK_KIND_LABEL[r.kind]} » enregistré à ${r.time.replace(":", " h ")}.`,
-    };
-  } catch (e) {
-    return { status: "error", message: errorMessage(e, "qr") };
-  }
+  return kioskQrRequest(s.ctx, establishmentId);
 }
 
 /* Émargement (v0.176) : validation des heures réelles, en lot. */
@@ -270,8 +163,11 @@ export type EmargementItem = {
   actualEnd: string | null;
   actualBreakMinutes: number | null;
   meals: number;
+  vu?: string;
 };
-export async function validateEmargementAction(items: EmargementItem[]): Promise<{ ok: boolean; message: string }> {
+export async function validateEmargementAction(
+  items: EmargementItem[],
+): Promise<{ ok: boolean; message: string; failed?: string[] }> {
   const s = await requirePage("clock.manage");
   try {
     const r = await validateEmargement(s.ctx, Array.isArray(items) ? items.slice(0, 200) : []);
@@ -282,10 +178,13 @@ export async function validateEmargementAction(items: EmargementItem[]): Promise
       : "Aucun shift validé.";
     return {
       ok: !r.errors.length,
-      message: r.errors.length ? `${head} À reprendre : ${[...new Set(r.errors)].slice(0, 3).join(" · ")}` : head,
+      failed: r.failed,
+      message: r.errors.length
+        ? `${head} À reprendre : ${[...new Set(r.errors)].slice(0, 3).join(" · ")}${r.errors.length > 3 ? ` · et ${r.errors.length - 3} de plus` : ""}`
+        : head,
     };
   } catch (e) {
-    return { ok: false, message: e instanceof EmargementError ? e.message : errorMessage(e, "emargement") };
+    return { ok: false, message: e instanceof EmargementError ? e.message : clockErrorMessage(e, "emargement") };
   }
 }
 export async function reopenEmargementAction(_p: FormState, f: FormData): Promise<FormState> {

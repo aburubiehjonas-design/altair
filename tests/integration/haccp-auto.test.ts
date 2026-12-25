@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { createReceptionControl, listReadings, saveEquipment } from "@/lib/services/haccp/haccp";
-import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import {
   createSensor,
   ingestSensorReading,
@@ -105,7 +105,7 @@ describe("sondes connectées", () => {
     });
     const rows = await listReadings(A.ctx, [est], { from: "2026-11-30", to: "2026-11-30" });
     expect(rows).toHaveLength(2);
-    expect(rows[0]!.by).toBe("Sonde « Sonde frigo 1 »");
+    expect(rows[0]!.by).toBe("Sonde « frigo 1 »"); // C01-248 : « Sonde » n'est pas écrit deux fois
     expect(rows[0]!.reading.recordedBy).toBeNull();
   });
   it("hors plage : relevé non conforme et UNE action corrective ouverte pour l'épisode", async () => {
@@ -436,6 +436,15 @@ describe("DLC des entamés et préparations maison", () => {
       ["Crème entamée", "aujourdhui"],
       ["Lait ouvert", "demain"],
     ]);
+    // C01-109 : ouverte il y a deux mois, valable deux mois : elle n'était jamais signalée.
+    await label("Moutarde ouverte", "ouverture", day(0));
+    await db.execute(sql`ALTER TABLE trace_labels DISABLE TRIGGER USER`);
+    await db
+      .update(schema.traceLabels)
+      .set({ takenAt: new Date(now.getTime() - 60 * 86_400_000) })
+      .where(eq(schema.traceLabels.productLabel, "Moutarde ouverte"));
+    await db.execute(sql`ALTER TABLE trace_labels ENABLE TRIGGER USER`);
+    expect((await openedProductsWatch(cuisine, est, now)).map((o) => o.productLabel)).toContain("Moutarde ouverte");
     const alerts = await listAlerts(cuisine, [est], day(0));
     expect(alerts.find((a) => a.title.includes("entamé"))).toMatchObject({ severity: "danger" });
     await expect(openedProductsWatch(B.ctx, est, now)).rejects.toThrow();

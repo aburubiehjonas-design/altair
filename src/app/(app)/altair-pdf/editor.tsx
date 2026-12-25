@@ -4,16 +4,30 @@
  * gardées en fractions de la page affichée ; le serveur les dessine dans le PDF (src/lib/pdf-engine/annotate.ts).
  * Rien n'est envoyé tant que l'utilisateur n'a pas appuyé sur « Enregistrer le PDF ».
  */
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as RMouseEvent,
+  type PointerEvent as RPointerEvent,
+  type ReactNode,
+} from "react";
+import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eraser,
   Highlighter,
+  ImagePlus,
+  ListChecks,
   LoaderCircle,
+  MousePointer2,
   PenLine,
+  Redo2,
   Signature,
   Square,
+  StickyNote,
   TextCursorInput,
   Trash2,
   Type,
@@ -23,19 +37,52 @@ import {
 } from "lucide-react";
 import { Alert, Button } from "@/components/ui/primitives";
 import type { Edit, EditColor } from "@/lib/pdf-engine/annotate";
+import type { PageField, PageImage } from "@/lib/pdf-engine/page-objects";
 import type { PageRender } from "@/lib/pdf-engine/preview";
 import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
+import {
+  boxOf,
+  checkboxSize,
+  fitEdit,
+  isMovable,
+  keepsRatio,
+  nearestLine,
+  newImageBox,
+  type EditorImage,
+  type ItemBox,
+  type Movable,
+} from "./editor-items";
+import { FieldInput, Grab, NoteBox } from "./editor-overlays";
+import type { EditHistory } from "./history";
 
-type Mode = "corriger" | "texte" | "surligner" | "dessin" | "forme" | "signer" | "masquer";
+type Mode =
+  | "corriger"
+  | "choisir"
+  | "texte"
+  | "image"
+  | "note"
+  | "champ"
+  | "surligner"
+  | "dessin"
+  | "forme"
+  | "signer"
+  | "masquer";
 const MODES: { mode: Mode; label: string; Icon: typeof Type }[] = [
   { mode: "corriger", label: "Modifier le texte", Icon: TextCursorInput },
-  { mode: "texte", label: "Ajouter du texte", Icon: Type },
+  { mode: "choisir", label: "Déplacer", Icon: MousePointer2 },
+  { mode: "champ", label: "Remplir", Icon: ListChecks },
+  { mode: "texte", label: "Texte", Icon: Type },
+  { mode: "image", label: "Image", Icon: ImagePlus },
+  { mode: "signer", label: "Signer", Icon: Signature },
+  { mode: "note", label: "Note", Icon: StickyNote },
   { mode: "surligner", label: "Surligner", Icon: Highlighter },
   { mode: "dessin", label: "Dessiner", Icon: PenLine },
   { mode: "forme", label: "Forme", Icon: Square },
-  { mode: "signer", label: "Signer", Icon: Signature },
   { mode: "masquer", label: "Masquer", Icon: Eraser },
 ];
+/** Modes où le doigt trace sur la page ; dans les autres, il la fait défiler. */
+const DRAWS = new Set<Mode>(["surligner", "dessin", "forme", "masquer"]);
+const COLORED = new Set<Mode>(["texte", "note", "surligner", "dessin", "forme", "signer"]);
 /** Mêmes couleurs que le serveur (EDIT_COLORS), en CSS. */
 const CSS: Record<EditColor, string> = {
   noir: "#121727",
@@ -47,6 +94,11 @@ const CSS: Record<EditColor, string> = {
 const HINT: Record<Mode, string> = {
   corriger:
     "Touchez une ligne du PDF pour la corriger : elle est réécrite à la même place, dans la police du document, sur le fond d'origine.",
+  choisir:
+    "Touchez un ajout ou une image du document : glissez pour déplacer, tirez le rond pour changer la taille, ou retirez.",
+  champ: "Ce document est un formulaire : remplissez les cadres bleus.",
+  image: "Choisissez une image (JPEG, PNG ou WebP) : elle se pose au milieu de la page, puis vous la placez.",
+  note: "Touchez la page pour poser une note, visible en ouvrant le PDF.",
   texte: "Touchez la page pour écrire.",
   surligner: "Glissez sur la ligne à surligner.",
   dessin: "Dessinez sur la page.",
@@ -63,28 +115,43 @@ export const editLabel = (e: Edit) =>
     forme: "Cadre",
     masquer: "Masque",
     remplacer: "Texte corrigé",
+    note: "Note",
+    image: "Image",
+    "image-doc": e.t === "image-doc" && e.d ? "Image retirée" : "Image modifiée",
+    champ: "Champ",
   })[e.t] + `, page ${e.p}`;
 
 export function PdfEditor({
   pages,
   thumbs,
   loadPage,
-  edits,
-  setEdits,
+  history,
+  images,
+  addImage,
+  imageAccept,
+  saveButton,
   checkFont,
   previewEdits,
 }: {
   pages: number;
   thumbs: string[];
   loadPage: (page: number) => Promise<PageRender | string>;
-  edits: Edit[];
-  setEdits: (fn: (cur: Edit[]) => Edit[]) => void;
+  history: EditHistory<Edit[]>;
+  /** Images envoyées pour ce document : un ajout les désigne par leur rang. */
+  images: EditorImage[];
+  /** Envoie une image ; renvoie son rang et sa taille, ou un message. */
+  addImage: (file: File) => Promise<{ i: number; image: EditorImage } | string>;
+  /** Formats proposés au choix d'une image. */
+  imageAccept: string;
+  /** « Enregistrer », à portée de pouce sur téléphone (le grand bouton est tout en bas). */
+  saveButton: ReactNode;
   /** Police qui écrira une ligne corrigée (demandée au serveur, montrée avant l'enregistrement). */
   checkFont: (line: TextLine, text: string) => Promise<FontVerdict | string>;
   /** Page rendue par le serveur avec ses lignes corrigées : exactement ce qui sera enregistré. */
-  previewEdits: (page: number, modifs: string) => Promise<{ image: string } | { error: string }>;
+  previewEdits: (page: number, edits: Edit[]) => Promise<{ image: string } | { error: string }>;
 }) {
-  const [page, setPage] = useState(1);
+  const { value: edits, set: setEdits, undo, redo } = history;
+  const [page, setPageRaw] = useState(1);
   const [renders, setRenders] = useState<Record<number, PageRender>>({});
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("corriger");
@@ -96,17 +163,55 @@ export function PdfEditor({
   const [color, setColor] = useState<EditColor>("noir");
   const [size, setSize] = useState(12);
   const [draft, setDraft] = useState<Edit | null>(null);
-  const [typing, setTyping] = useState<number | null>(null);
+  /** Texte ou note en cours de frappe : n'entre dans les ajouts qu'une fois fini (`i` = ajout repris, sinon nouveau). */
+  const [typing, setTyping] = useState<{ i: number | null; e: Typed } | null>(null);
+  /** Ajout choisi (son rang) ou image du document (« doc:rang »). */
+  const [picked, setPicked] = useState<number | string | null>(null);
+  const [sending, setSending] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  /** Téléphone : la liste des outils est repliée, seul celui qui sert est affiché. */
+  const [toolsOpen, setToolsOpen] = useState(false);
+  /** Image du document à remplacer par le prochain fichier choisi. */
+  const replacing = useRef<{ k: number; box: ItemBox } | null>(null);
   const [sig, setSig] = useState<[number, number][][]>([]);
   const [px, setPx] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const start = useRef<[number, number] | null>(null);
   const r = renders[page];
   const [exact, setExact] = useState<Record<number, { key: string; image?: string; error?: string }>>({});
-  const fixes = edits.filter((e) => e.t === "remplacer" && e.p === page);
+  const fixes = edits.filter((e) => (e.t === "remplacer" || e.t === "image-doc") && e.p === page);
   const fixKey = fixes.length ? JSON.stringify(fixes) : "";
   const shot = exact[page];
   const exactImage = fixKey && shot?.key === fixKey ? shot.image : undefined;
+  const setPage = (n: number) => {
+    setPageRaw(n);
+    setPicked(null);
+    setTyping(null);
+    setFixing(null);
+  };
+  const undoOnce = useCallback(() => {
+    setPicked(null);
+    undo();
+  }, [undo]);
+  const redoOnce = useCallback(() => {
+    setPicked(null);
+    redo();
+  }, [redo]);
+
+  // Ctrl+Z et Ctrl+Y (ou Maj+Ctrl+Z), sauf pendant la frappe : le navigateur s'en charge alors dans la zone de texte.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
+      const k = e.key.toLowerCase();
+      if (k !== "z" && k !== "y") return;
+      e.preventDefault();
+      if (k === "y" || e.shiftKey) redoOnce();
+      else undoOnce();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [undoOnce, redoOnce]);
 
   // Aperçu exact : la page est redessinée par le serveur (même code que l'enregistrement) après chaque correction.
   // Une seule demande par état de la page ; la réponse n'est gardée que si la page n'a pas changé entre-temps.
@@ -115,7 +220,7 @@ export function PdfEditor({
     if (!fixKey || asked.current[page] === fixKey) return;
     const t = setTimeout(() => {
       asked.current[page] = fixKey;
-      void previewEdits(page, fixKey).then((res) =>
+      void previewEdits(page, JSON.parse(fixKey) as Edit[]).then((res) =>
         setExact((c) => (asked.current[page] === fixKey ? { ...c, [page]: { key: fixKey, ...res } } : c)),
       );
     }, 350);
@@ -128,7 +233,11 @@ export function PdfEditor({
     void loadPage(page).then((res) => {
       if (!live) return;
       if (typeof res === "string") setError(res);
-      else setRenders((c) => ({ ...c, [page]: res }));
+      else {
+        setRenders((c) => ({ ...c, [page]: res }));
+        // Un formulaire s'ouvre prêt à remplir.
+        if (page === 1 && res.fields.length) setMode((m) => (m === "corriger" ? "champ" : m));
+      }
     });
     return () => {
       live = false;
@@ -143,7 +252,7 @@ export function PdfEditor({
     return () => ro.disconnect();
   }, [r]);
 
-  const at = (e: RPointerEvent): [number, number] => {
+  const at = (e: { clientX: number; clientY: number }): [number, number] => {
     const b = box.current!.getBoundingClientRect();
     const c = (v: number) => Math.min(1, Math.max(0, v));
     return [c((e.clientX - b.left) / b.width), c((e.clientY - b.top) / b.height)];
@@ -155,26 +264,93 @@ export function PdfEditor({
     h: Math.max(0.002, Math.abs(b[1] - a[1])),
   });
 
-  const down = (e: RPointerEvent) => {
-    if (!r || mode === "corriger") return;
+  /** Le toucher qui ferme une zone de texte ne doit pas en ouvrir une autre. */
+  const closing = useRef(false);
+  const place = (e: RMouseEvent) => {
+    if (!r || closing.current) return;
     const p = at(e);
-    if (mode === "texte") {
-      // Sans cela, le clic qui suit retire le focus de la zone de texte à peine ouverte (et elle se referme vide).
-      e.preventDefault();
-      setEdits((cur) => [...cur, { t: "texte", p: page, x: p[0], y: p[1], s: size, c: color, v: "" }]);
-      setTyping(edits.length);
-      return;
+    if (mode === "choisir") setPicked(null);
+    if (mode === "corriger") {
+      const near = nearestLine(r.lines, p, r, 14 / scale);
+      if (near) fixStart(near);
     }
-    if (mode === "signer") {
-      if (!sig.length) return;
+    if (mode === "texte")
+      setTyping({ i: null, e: { t: "texte", p: page, x: p[0], y: p[1], s: size, c: color, v: "" } });
+    if (mode === "note") {
+      const b = boxOf({ t: "note", p: page, x: 0, y: 0, c: "jaune", v: "" }, r, measure);
+      const [x, y] = [Math.min(p[0], 1 - b.w), Math.min(p[1], 1 - b.h)];
+      setTyping({ i: null, e: { t: "note", p: page, x, y, c: color === "noir" ? "jaune" : color, v: "" } });
+    }
+    if (mode === "signer" && sig.length) {
       const w = 0.25;
       const h = w * 0.4 * (r.widthPt / r.heightPt);
       const x0 = Math.min(p[0], 1 - w);
       const y0 = Math.min(p[1], 1 - h);
       const pts = sig.map((s) => s.map(([sx, sy]) => [x0 + sx * w, y0 + sy * h] as [number, number]));
-      setEdits((cur) => [...cur, { t: "dessin", p: page, c: color === "jaune" ? "bleu" : color, e: 1.5, pts }]);
-      return;
+      add({ t: "dessin", p: page, c: color === "jaune" ? "bleu" : color, e: 1.5, pts });
     }
+  };
+  const fixStart = (l: TextLine) => {
+    const k = lineKey(page, l);
+    if (!fills[k] && img.current) setFills((c) => ({ ...c, [k]: sampleFill(img.current!, l) }));
+    setFixing(l);
+  };
+  /** Ajoute et choisit aussitôt, pour placer ou agrandir. */
+  const add = (e: Edit) => {
+    setEdits((cur) => [...cur, e]);
+    setPicked(edits.length);
+    setMode("choisir");
+  };
+  const replaceAt = (i: number, e: Edit, tag?: string) => setEdits((cur) => cur.map((x, k) => (k === i ? e : x)), tag);
+  const removeAt = (i: number) => {
+    setPicked(null);
+    setEdits((cur) => cur.filter((_, k) => k !== i));
+  };
+  const doneTyping = () => {
+    if (!typing) return;
+    const { i, e } = typing;
+    setTyping(null);
+    if (!e.v.trim()) {
+      if (i !== null) removeAt(i);
+    } else if (i === null) setEdits((cur) => [...cur, e]);
+    else if (edits[i] !== e) replaceAt(i, e);
+  };
+
+  const onImage = async (file: File | undefined) => {
+    const target = replacing.current;
+    replacing.current = null;
+    if (!file || !r) return;
+    setSending(true);
+    setError(null);
+    const got = await addImage(file);
+    setSending(false);
+    if (typeof got === "string") return setError(got);
+    if (target) changeDoc(target.k, { ...target.box }, { i: got.i });
+    else add({ t: "image", p: page, i: got.i, ...newImageBox(got.image, r) });
+  };
+
+  type DocEdit = Extract<Edit, { t: "image-doc" }>;
+  const docEdit = (k: number) => edits.find((e): e is DocEdit => e.t === "image-doc" && e.p === page && e.k === k);
+  /** Image du document déplacée, remplacée ou retirée : un seul ajout par image. */
+  const changeDoc = (k: number, box: ItemBox, more: { i?: number; d?: true } = {}, tag?: string) => {
+    const { i, d } = { i: docEdit(k)?.i, ...more } as { i?: number; d?: true };
+    const next: Edit = { t: "image-doc", p: page, k, ...(i !== undefined ? { i } : {}), ...(d ? { d } : {}), ...box };
+    setEdits((cur) => [...cur.filter((e) => !(e.t === "image-doc" && e.p === page && e.k === k)), next], tag);
+  };
+  const fieldValue = (f: PageField) => {
+    const e = edits.find((x) => x.t === "champ" && x.n === f.name);
+    return e?.t === "champ" ? e.v : f.value;
+  };
+  const fill = (f: PageField, v: string) =>
+    setEdits((cur) => {
+      const rest = cur.filter((x) => !(x.t === "champ" && x.n === f.name));
+      return v === f.value ? rest : [...rest, { t: "champ", p: page, n: f.name, v }];
+    }, `champ:${f.name}`);
+
+  const down = (e: RPointerEvent) => {
+    closing.current = typing !== null || fixing !== null;
+    if (!r || !DRAWS.has(mode)) return;
+    const p = at(e);
     (e.target as Element).setPointerCapture?.(e.pointerId);
     start.current = p;
     if (mode === "dessin") setDraft({ t: "dessin", p: page, c: color, e: 1.5, pts: [[p]] });
@@ -236,96 +412,176 @@ export function PdfEditor({
       (x): x is Extract<Edit, { t: "remplacer" }> => x.t === "remplacer" && lineKey(x.p, x) === lineKey(page, l),
     );
 
+  const current = MODES.find((m) => m.mode === mode)!;
   const scale = r ? px / r.widthPt : 1;
+  const pickedEdit = typeof picked === "number" ? edits[picked] : undefined;
+  const tint = pickedEdit && "c" in pickedEdit ? pickedEdit.c : null;
+  const hasFields = Object.values(renders).some((x) => x.fields.length);
   const shown = [...edits.map((e, i) => ({ e, i })), ...(draft ? [{ e: draft, i: -1 }] : [])].filter(
     ({ e }) => e.p === page,
   );
 
   return (
     <div className="space-y-3" data-pdf-editor>
-      <div className="flex flex-wrap items-center gap-1 rounded-card border border-border bg-surface p-1.5">
-        {MODES.map(({ mode: m, label, Icon }) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            aria-pressed={mode === m}
-            data-pdf-mode={m}
-            className={`inline-flex h-11 items-center gap-1.5 rounded-btn px-2.5 text-sm lg:h-10 ${mode === m ? "bg-accent-soft font-semibold text-accent" : "hover:bg-surface-2"}`}
-          >
-            <Icon className="h-4 w-4" aria-hidden /> {label}
-          </button>
-        ))}
-        <span className="mx-1 h-6 w-px bg-border" />
-        {mode !== "masquer" &&
-          (Object.keys(CSS) as EditColor[]).map((c) => (
+      <div className="rounded-card border border-border bg-surface p-1.5 max-xl:sticky max-xl:top-[calc(env(safe-area-inset-top)+0.5rem)] max-xl:z-20 max-xl:shadow-sm">
+        <div
+          id="pdf-editor-tools"
+          className={`gap-1 max-md:absolute max-md:-inset-x-px max-md:top-full max-md:mt-1 max-md:rounded-card max-md:border max-md:border-border max-md:bg-surface max-md:p-1.5 max-md:shadow-lg md:flex md:flex-wrap md:pb-1 ${toolsOpen ? "grid grid-cols-3" : "hidden"}`}
+          onKeyDown={(e) => e.key === "Escape" && setToolsOpen(false)}
+          role="toolbar"
+          aria-label="Outils de l'éditeur"
+        >
+          {MODES.filter((m) => m.mode !== "champ" || hasFields).map(({ mode: m, label, Icon }) => (
             <button
-              key={c}
+              key={m}
               type="button"
-              aria-label={`Couleur ${c}`}
-              aria-pressed={color === c}
-              onClick={() => setColor(c)}
-              className={`grid h-11 w-9 place-items-center lg:h-9`}
+              onClick={() => {
+                setMode(m);
+                setToolsOpen(false);
+                if (m !== "choisir") setPicked(null);
+                if (m === "image") {
+                  replacing.current = null;
+                  picker.current?.click();
+                }
+              }}
+              aria-pressed={mode === m}
+              data-pdf-mode={m}
+              className={`inline-flex items-center gap-1.5 rounded-btn text-sm max-md:min-h-14 max-md:flex-col max-md:justify-center max-md:p-1 max-md:text-center max-md:text-xs md:h-11 md:whitespace-nowrap md:px-2.5 lg:h-10 ${mode === m ? "bg-accent-soft font-semibold text-accent" : "hover:bg-surface-2"}`}
             >
-              <span
-                className={`h-6 w-6 rounded-full ${color === c ? "ring-2 ring-accent ring-offset-2" : "ring-1 ring-border"}`}
-                style={{ background: CSS[c] }}
-              />
+              <Icon className="h-4 w-4 shrink-0" aria-hidden /> {label}
             </button>
           ))}
-        {mode === "texte" && (
-          <label className="ml-1 flex items-center gap-1 text-sm text-muted">
-            Taille
-            <select
-              value={size}
-              onChange={(e) => setSize(Number(e.target.value))}
-              className="h-10 rounded-btn border border-border bg-surface px-1 text-fg"
-            >
-              {[8, 10, 12, 14, 18, 24, 32].map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
+        </div>
+        <input
+          ref={picker}
+          type="file"
+          accept={imageAccept}
+          className="sr-only"
+          tabIndex={-1}
+          aria-label="Choisir une image"
+          data-pdf-image
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            void onImage(file);
+          }}
+        />
+        <div className="flex flex-wrap items-center gap-1 border-border md:border-t md:pt-1">
+          <button
+            type="button"
+            onClick={() => setToolsOpen((o) => !o)}
+            aria-expanded={toolsOpen}
+            aria-controls="pdf-editor-tools"
+            data-pdf-tools
+            className="inline-flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-btn bg-accent-soft px-2.5 text-sm font-semibold text-accent md:hidden"
+          >
+            <current.Icon className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate">
+              <span className="sr-only">Outil : </span>
+              {current.label}
+            </span>
+            <ChevronDown
+              className={`ml-auto h-4 w-4 shrink-0 transition ${toolsOpen ? "rotate-180" : ""}`}
+              aria-hidden
+            />
+          </button>
+          <span className="md:order-last md:ml-auto xl:hidden">{saveButton}</span>
+          <span className="basis-full md:hidden" aria-hidden />
+          <button
+            type="button"
+            onClick={undoOnce}
+            disabled={!history.canUndo}
+            aria-label="Annuler"
+            title="Annuler (Ctrl+Z)"
+            data-pdf-undo
+            className={iconButton}
+          >
+            <Undo2 className="h-4 w-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={redoOnce}
+            disabled={!history.canRedo}
+            aria-label="Rétablir"
+            title="Rétablir (Ctrl+Y)"
+            data-pdf-redo
+            className={iconButton}
+          >
+            <Redo2 className="h-4 w-4" aria-hidden />
+          </button>
+          {(COLORED.has(mode) || tint) && (
+            <span className="flex max-lg:order-last max-lg:w-full">
+              {(Object.keys(CSS) as EditColor[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Couleur ${c}`}
+                  aria-pressed={(tint ?? color) === c}
+                  onClick={() => {
+                    setColor(c);
+                    if (tint && typeof picked === "number") replaceAt(picked, { ...pickedEdit, c } as Edit);
+                  }}
+                  className="grid h-11 w-11 place-items-center lg:h-9 lg:w-9"
+                >
+                  <span
+                    className={`h-6 w-6 rounded-full ${(tint ?? color) === c ? "ring-2 ring-accent ring-offset-2" : "ring-1 ring-border"}`}
+                    style={{ background: CSS[c] }}
+                  />
+                </button>
               ))}
-            </select>
-          </label>
-        )}
-        <span className="ml-auto flex items-center">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)]!)}
-            disabled={zoom === ZOOMS[0]}
-            aria-label="Réduire la page"
-            className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-10 lg:w-10"
-          >
-            <ZoomOut className="h-4 w-4" aria-hidden />
-          </button>
-          <span className="num w-12 text-center text-sm text-muted">{Math.round(zoom * 100)} %</span>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)]!)}
-            disabled={zoom === ZOOMS.at(-1)}
-            aria-label="Agrandir la page"
-            data-pdf-zoom
-            className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-10 lg:w-10"
-          >
-            <ZoomIn className="h-4 w-4" aria-hidden />
-          </button>
-        </span>
-        <button
-          type="button"
-          onClick={() => setEdits((cur) => cur.slice(0, -1))}
-          disabled={!edits.length}
-          aria-label="Annuler le dernier ajout"
-          className=" grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-10 lg:w-10"
-        >
-          <Undo2 className="h-4 w-4" aria-hidden />
-        </button>
+              {mode === "texte" && (
+                <label className="ml-1 flex items-center gap-1 text-sm text-muted">
+                  Taille
+                  <select
+                    value={size}
+                    onChange={(e) => setSize(Number(e.target.value))}
+                    className="h-10 rounded-btn border border-border bg-surface px-1 text-fg"
+                  >
+                    {[8, 10, 12, 14, 18, 24, 32].map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </span>
+          )}
+          <span className="flex items-center xl:ml-auto">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)]!)}
+              disabled={zoom === ZOOMS[0]}
+              aria-label="Réduire la page"
+              className={iconButton}
+            >
+              <ZoomOut className="h-4 w-4" aria-hidden />
+            </button>
+            <span className="num w-14 whitespace-nowrap max-sm:sr-only text-center text-sm text-muted">
+              {Math.round(zoom * 100)} %
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)]!)}
+              disabled={zoom === ZOOMS.at(-1)}
+              aria-label="Agrandir la page"
+              data-pdf-zoom
+              className={iconButton}
+            >
+              <ZoomIn className="h-4 w-4" aria-hidden />
+            </button>
+          </span>
+        </div>
       </div>
       <p className="text-sm text-muted">{HINT[mode]}</p>
       {mode === "corriger" && r && !r.lines.length && (
         <Alert
           tone="warning"
-          title="Aucune ligne de texte sur cette page : c'est sans doute une image (scan). Passez d'abord par « Rendre un scan cherchable », ou ajoutez du texte par-dessus."
+          title={
+            r.sideways
+              ? "Le texte de cette page est affiché couché : passez d'abord par « Pivoter », puis corrigez-le ici."
+              : "Aucune ligne de texte sur cette page : c'est sans doute une image (scan). Passez d'abord par « Rendre un scan cherchable », ou ajoutez du texte par-dessus."
+          }
         />
       )}
       <FontSummary edits={edits} verdicts={verdicts} />
@@ -333,11 +589,21 @@ export function PdfEditor({
         <Alert tone="warning" title={`Aperçu exact indisponible : ${shot.error} Le PDF enregistré reste contrôlé.`} />
       )}
       {mode === "signer" && <SignaturePad strokes={sig} setStrokes={setSig} />}
+      {mode === "image" && (
+        <Button type="button" variant="secondary" disabled={sending} onClick={() => picker.current?.click()}>
+          <ImagePlus className="h-4 w-4" aria-hidden /> Choisir une image
+        </Button>
+      )}
+      {sending && (
+        <p className="flex items-center gap-2 text-sm text-muted" role="status">
+          <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> Envoi de l&apos;image…
+        </p>
+      )}
       {error && <Alert tone="danger" title={error} />}
 
       <div className="flex gap-3">
         {pages > 1 && (
-          <ol className="hidden max-h-[46rem] w-24 shrink-0 space-y-2 overflow-y-auto lg:block" aria-label="Pages">
+          <ol className="hidden max-h-184 w-24 shrink-0 space-y-2 overflow-y-auto lg:block" aria-label="Pages">
             {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
               <li key={n}>
                 <button
@@ -376,14 +642,20 @@ export function PdfEditor({
               <div className="max-h-[80vh] overflow-auto" data-pdf-scroll>
                 <div
                   ref={box}
-                  className={`relative mx-auto touch-none select-none bg-white shadow-md ${zoom === 1 ? "w-full max-w-3xl" : ""}`}
+                  className={`relative mx-auto select-none bg-white shadow-md ${DRAWS.has(mode) ? "touch-none" : ""} ${zoom === 1 ? "w-full max-w-3xl" : ""}`}
                   style={{
-                    cursor: mode === "texte" ? "text" : "crosshair",
+                    cursor:
+                      DRAWS.has(mode) || mode === "signer" || mode === "note"
+                        ? "crosshair"
+                        : mode === "texte"
+                          ? "text"
+                          : "default",
                     width: zoom === 1 ? undefined : `${zoom * 48}rem`,
                   }}
                   onPointerDown={down}
                   onPointerMove={move}
                   onPointerUp={up}
+                  onClick={place}
                   data-pdf-page={page}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- page rendue par le serveur en data: URL */}
@@ -407,11 +679,16 @@ export function PdfEditor({
                         w={r.widthPt}
                         h={r.heightPt}
                         hidden={
-                          i === typing ||
-                          (e.t === "remplacer" && !!exactImage) ||
+                          (typing !== null && i === typing.i) ||
+                          ((e.t === "remplacer" || e.t === "image-doc") && !!exactImage) ||
+                          (e.t === "champ" && mode === "champ") ||
                           (e.t === "remplacer" && fixing !== null && lineKey(e.p, e) === lineKey(page, fixing))
                         }
                         fill={e.t === "remplacer" ? fills[lineKey(e.p, e)] : undefined}
+                        url={"i" in e && e.i !== undefined ? images[e.i]?.url : undefined}
+                        from={e.t === "image-doc" ? r.images.find((m) => m.k === e.k) : undefined}
+                        field={e.t === "champ" ? r.fields.find((f) => f.name === e.n) : undefined}
+                        pageUrl={r.image}
                       />
                     ))}
                   </svg>
@@ -423,16 +700,13 @@ export function PdfEditor({
                         <div key={k}>
                           <button
                             type="button"
-                            onPointerDown={(ev) => {
-                              ev.preventDefault();
+                            onClick={(ev) => {
                               ev.stopPropagation();
-                              if (!fills[k] && img.current)
-                                setFills((c) => ({ ...c, [k]: sampleFill(img.current!, l) }));
-                              setFixing(l);
+                              fixStart(l);
                             }}
                             aria-label={`Corriger « ${l.text} »`}
                             data-pdf-line
-                            className={`absolute outline-1 outline-offset-1 hover:outline hover:outline-accent ${fixed && !exactImage ? "outline outline-accent/60" : "outline-dashed outline-transparent"}`}
+                            className={`absolute min-h-0 min-w-0 outline-1 outline-offset-1 hover:outline max-lg:pointer-events-none hover:outline-accent ${fixed && !exactImage ? "outline outline-accent/60" : "outline-dashed outline-transparent"}`}
                             style={{
                               left: `${l.x * 100}%`,
                               top: `${l.y * 100}%`,
@@ -457,17 +731,107 @@ export function PdfEditor({
                       }}
                     />
                   )}
-                  {typing !== null && edits[typing]?.t === "texte" && edits[typing].p === page && (
+                  {mode === "champ" &&
+                    r.fields.map((f) => (
+                      <FieldInput
+                        key={`${f.name}:${f.x}:${f.y}`}
+                        field={f}
+                        value={fieldValue(f)}
+                        scale={scale}
+                        pageH={r.heightPt}
+                        touch={checkboxSize(f, r.fields, r) * scale}
+                        onChange={(v) => fill(f, v)}
+                      />
+                    ))}
+                  {mode === "choisir" &&
+                    // Les plus grandes dessous : une petite image posée sur un fond reste saisissable.
+                    [...r.images]
+                      .sort((a, b) => b.w * b.h - a.w * a.h)
+                      .map((m) => {
+                        const e = docEdit(m.k);
+                        if (e?.d) return null;
+                        const id = `doc:${m.k}`;
+                        const box = { x: (e ?? m).x, y: (e ?? m).y, w: (e ?? m).w, h: (e ?? m).h };
+                        return (
+                          <Grab
+                            key={id}
+                            box={box}
+                            label="Image du document"
+                            selected={picked === id}
+                            // Un fond de page ne part pas sous le doigt : il faut d'abord le choisir.
+                            pinned={m.w * m.h > 0.6}
+                            resizable
+                            ratio
+                            onSelect={() => setPicked(id)}
+                            onChange={(to, nudge) => changeDoc(m.k, to, {}, nudge ? `doc:${page}:${m.k}` : undefined)}
+                            onRemove={() => {
+                              setPicked(null);
+                              changeDoc(m.k, box, { d: true });
+                            }}
+                          >
+                            <ItemAction
+                              label="Remplacer"
+                              Icon={ImagePlus}
+                              onClick={() => {
+                                replacing.current = { k: m.k, box };
+                                picker.current?.click();
+                              }}
+                            />
+                            <ItemAction
+                              label="Retirer"
+                              Icon={Trash2}
+                              onClick={() => {
+                                setPicked(null);
+                                changeDoc(m.k, box, { d: true });
+                              }}
+                            />
+                          </Grab>
+                        );
+                      })}
+                  {mode === "choisir" &&
+                    edits.map((e, i) => {
+                      if (e.p !== page || !isMovable(e) || e.t === "image-doc" || typing?.i === i) return null;
+                      const box = boxOf(e, r, measure);
+                      const open =
+                        e.t === "texte" || e.t === "note"
+                          ? () => {
+                              setPicked(null);
+                              setTyping({ i, e });
+                            }
+                          : undefined;
+                      return (
+                        <Grab
+                          key={i}
+                          box={box}
+                          label={editLabel(e)}
+                          selected={picked === i}
+                          resizable={e.t !== "note"}
+                          ratio={keepsRatio(e)}
+                          onSelect={() => setPicked(i)}
+                          onChange={(to, nudge) => replaceAt(i, fitEdit(e, box, to), nudge ? `place:${i}` : undefined)}
+                          onRemove={() => removeAt(i)}
+                          onOpen={open}
+                        >
+                          {open && <ItemAction label="Écrire" Icon={PenLine} onClick={open} />}
+                          <ItemAction label="Retirer" Icon={Trash2} onClick={() => removeAt(i)} />
+                        </Grab>
+                      );
+                    })}
+                  {typing?.e.t === "texte" && (
                     <TextBox
-                      edit={edits[typing] as Extract<Edit, { t: "texte" }>}
+                      edit={typing.e}
                       scale={scale}
-                      onChange={(v) =>
-                        setEdits((cur) => cur.map((x, k) => (k === typing && x.t === "texte" ? { ...x, v } : x)))
-                      }
-                      onDone={() => {
-                        setEdits((cur) => cur.filter((x, k) => !(k === typing && x.t === "texte" && !x.v.trim())));
-                        setTyping(null);
-                      }}
+                      onChange={(v) => setTyping((c) => c && { ...c, e: { ...c.e, v } })}
+                      onDone={doneTyping}
+                    />
+                  )}
+                  {typing?.e.t === "note" && (
+                    <NoteBox
+                      x={typing.e.x}
+                      y={typing.e.y}
+                      value={typing.e.v}
+                      onChange={(v) => setTyping((c) => c && { ...c, e: { ...c.e, v } })}
+                      onDone={doneTyping}
                     />
                   )}
                 </div>
@@ -507,7 +871,99 @@ export function PdfEditor({
   );
 }
 
-function Shape({ e, w, h, hidden, fill }: { e: Edit; w: number; h: number; hidden?: boolean; fill?: string }) {
+type Typed = Extract<Movable, { t: "texte" | "note" }>;
+const iconButton =
+  "grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-10 lg:w-10";
+
+/** Largeur d'une ligne en Helvetica, taille 1 (même police que le PDF enregistré). */
+function measure(line: string): number {
+  const g = (measure.canvas ??= document.createElement("canvas")).getContext("2d");
+  if (!g) return line.length * 0.55;
+  g.font = "100px Helvetica, Arial, sans-serif";
+  return g.measureText(line).width / 100;
+}
+measure.canvas = undefined as HTMLCanvasElement | undefined;
+
+function ItemAction({ label, Icon, onClick }: { label: string; Icon: typeof Type; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="inline-flex h-11 items-center gap-1.5 px-3 text-sm text-fg hover:bg-surface-2 lg:h-9"
+    >
+      <Icon className="h-4 w-4" aria-hidden /> {label}
+    </button>
+  );
+}
+
+function Shape({
+  e,
+  w,
+  h,
+  hidden,
+  fill,
+  url,
+  from,
+  field,
+  pageUrl,
+}: {
+  e: Edit;
+  w: number;
+  h: number;
+  hidden?: boolean;
+  fill?: string;
+  /** Image envoyée. */
+  url?: string;
+  /** Place d'origine d'une image du document. */
+  from?: PageImage;
+  field?: PageField;
+  pageUrl?: string;
+}) {
+  if (e.t === "champ") {
+    if (hidden || !field) return null;
+    const f = { x: field.x * w, y: field.y * h, width: field.w * w, height: field.h * h };
+    const s = Math.max(6, Math.min(12, f.height * 0.65));
+    const v = field.kind === "case" ? (e.v ? "✓" : "") : e.v;
+    return (
+      <g>
+        <rect {...f} fill="#fff" stroke="#cbd5e1" strokeWidth={0.6} />
+        <text x={f.x + 2} y={f.y + Math.min(f.height * 0.75, s * 1.2)} fontSize={s} fill="#121727">
+          {v}
+        </text>
+      </g>
+    );
+  }
+  if (e.t === "note") {
+    if (hidden) return null;
+    const [x, y] = [e.x * w, e.y * h];
+    return (
+      <g>
+        <rect x={x + 1} y={y + 1} width={18} height={18} rx={2} fill={CSS[e.c]} stroke="#121727" strokeWidth={0.8} />
+        <path d={`M${x + 5} ${y + 7}h10M${x + 5} ${y + 11}h10M${x + 5} ${y + 15}h6`} stroke="#121727" />
+      </g>
+    );
+  }
+  if (e.t === "image")
+    return <image href={url} x={e.x * w} y={e.y * h} width={e.w * w} height={e.h * h} preserveAspectRatio="none" />;
+  if (e.t === "image-doc") {
+    // En attendant l'aperçu exact : l'ancienne place blanchie, l'image à la nouvelle.
+    if (hidden || !from) return null;
+    const to = { x: e.x * w, y: e.y * h, width: e.w * w, height: e.h * h };
+    return (
+      <g>
+        <rect x={from.x * w} y={from.y * h} width={from.w * w} height={from.h * h} fill="#fff" />
+        {!e.d && url && <image href={url} {...to} preserveAspectRatio="xMidYMid meet" />}
+        {!e.d && !url && (
+          <svg {...to} viewBox={`${from.x * w} ${from.y * h} ${from.w * w} ${from.h * h}`} preserveAspectRatio="none">
+            <image href={pageUrl} width={w} height={h} preserveAspectRatio="none" />
+          </svg>
+        )}
+      </g>
+    );
+  }
   if (e.t === "remplacer")
     return hidden ? null : (
       <g>
@@ -576,6 +1032,7 @@ function TextBox({
       onChange={(e) => onChange(e.target.value.slice(0, 500))}
       onBlur={onDone}
       onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (e.key === "Escape") onDone();
       }}
@@ -719,6 +1176,7 @@ function LineBox({
       onChange={(e) => setV(e.target.value.slice(0, 500))}
       onBlur={() => finish(v)}
       onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (e.key === "Enter") finish(v);
         if (e.key === "Escape") finish(value);

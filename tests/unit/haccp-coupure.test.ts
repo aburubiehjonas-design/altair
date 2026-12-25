@@ -27,6 +27,17 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
     }
     expect(bad).toEqual([]);
   });
+  it("bon de passage nuisibles signé par lien public : constat et signature gardés, une seule signature", () => {
+    const form = readFileSync("src/app/nuisibles/[jeton]/form.tsx", "utf8");
+    expect(form).toMatch(
+      /sansCoupure\(\(p: TechState, f: FormData\) => avecDelai\(signVisitAction\(token, p, f\), 20_000\), \{ uneFois: true \}\)/,
+    );
+    expect(form).toContain("onSubmit={submit}");
+    // « Aucune activité » : la liste des nuisibles ne part pas, elle ne peut pas contredire le constat (C01-041).
+    expect(form).toContain('disabled={activity === "aucune"}');
+    // Sans compte ni organisation, la clé d'envoi ne protège pas : `signVisit` reconnaît la même signature renvoyée.
+    expect(readFileSync("src/lib/services/haccp/pest-control.ts", "utf8")).toContain("alreadySigned(token, ");
+  });
   it("durées de conservation : l'envoi ligne par ligne est protégé", () => {
     expect(readFileSync(`${ROOT}/etiquettes/conservation/shelf-row.tsx`, "utf8")).toContain(
       "sansCoupure(saveShelfLifeAction)",
@@ -35,15 +46,35 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
   it("Wi-Fi sans Internet : tournée, nettoyage et saisies gardées partent avec un délai (tour 11)", () => {
     const sync = readFileSync(`${ROOT}/offline-sync.tsx`, "utf8");
     for (const a of ["recordCleaningAction", "syncOfflineHaccpAction", "syncOfflineReadingsAction"])
-      expect(sync).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
+      expect(sync).toMatch(new RegExp(String.raw`(?:avecDelai\(|enFond\(\s*\(\) =>)\s*${a}\(`));
     expect(readFileSync(`${ROOT}/round-form.tsx`, "utf8")).toMatch(/avecDelai\(\s*submitRoundAction\(/);
     for (const [f, a] of [
       ["huiles/oil-form.tsx", "recordOilAction"],
       ["refroidissement/cooling-forms.tsx", "coolingMeasureAction"],
     ]) {
       const src = readFileSync(`${ROOT}/${f}`, "utf8");
-      expect(src).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
+      expect(src).toMatch(new RegExp(String.raw`(?:avecDelai\(|enFond\(\s*\(\) =>)\s*${a}\(`));
       expect(src).toContain('fd.set("clientRef", clientRef)');
     }
+  });
+  it("C01-089 : appareil hors ligne, un écran qui garde la saisie n'est pas arrêté avant par useKeptSubmit", () => {
+    const bad: string[] = [];
+    for (const f of walk(ROOT)) {
+      const src = readFileSync(f, "utf8");
+      // Chaque action qui appelle `keep()` sans réseau est envoyée par le premier `useKeptSubmit` qui la suit.
+      for (const m of src.matchAll(/if \(isOffline\(\)\) return keep\(\);/g)) {
+        const next = /useKeptSubmit\([^)]*\)/.exec(src.slice(m.index))?.[0];
+        if (!next?.includes("offline: true")) bad.push(`${path.relative(ROOT, f)}: ${next}`);
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(readFileSync(`${ROOT}/huiles/oil-form.tsx`, "utf8")).toContain("isOffline()) return keep()");
+  });
+  it("listes de contrôle et « C'est fait » de l'accueil : même délai, sans attendre la requête en suspens (v0.896)", () => {
+    const list = readFileSync(`${ROOT}/checklists/fill-form.tsx`, "utf8");
+    expect(list).toMatch(/avecDelai\(\s*submitChecklistAction\(/);
+    expect(list).toContain("useEnvoiGarde(");
+    expect(list).toContain('name="clientRef"');
+    expect(readFileSync(`${ROOT}/offline-sync.tsx`, "utf8")).not.toContain("useActionState(");
   });
 });

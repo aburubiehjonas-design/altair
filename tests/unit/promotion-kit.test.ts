@@ -24,7 +24,8 @@ const KIT = readFileSync("src/lib/platform/promotion-kit.ts", "utf8");
 describe("Faire connaître ALTAIR : kit de communication", () => {
   it("respecte les décisions du porteur : membres, aucune promesse « à vie »", () => {
     // Aucun nom de concurrent : vérifié pour tout le dépôt par tests/unit/depot-public.test.ts.
-    expect(KIT).not.toMatch(/gratuit|jamais payant|à vie\b/i);
+    // ALTAIR a un prix depuis le 25/12 : seul « essai gratuit » est vrai.
+    expect(KIT).not.toMatch(/(?<!essai )gratuit|sans paiement|sans engagement|jamais payant|à vie\b/i);
     // Les restaurants sont des « membres » d'ALTAIR (porteur, 21/12) : jamais « client » dans les textes publiés.
     const published = [
       ...NETWORKS.map((n) => n.bio),
@@ -33,7 +34,7 @@ describe("Faire connaître ALTAIR : kit de communication", () => {
       ...CALLOUTS,
     ].join("\n");
     expect(published).not.toMatch(/\bclients?\b/i);
-    expect(published).toMatch(/sans engagement/);
+    expect(published).toMatch(/essai gratuit/);
   });
 
   it("chaque biographie tient dans la limite de son réseau", () => {
@@ -114,6 +115,21 @@ describe("Faire connaître ALTAIR : adresses des réseaux", () => {
       "https://facebook.com/altair.paris",
     );
     expect(normalizeSocialUrl("linkedin", "  ")).toBeNull();
+  });
+  it("garde le numéro d'une page Facebook sans nom, sans le suivi (C14-064)", () => {
+    const page = "https://www.facebook.com/profile.php?id=61550000000000";
+    expect(normalizeSocialUrl("facebook", page)).toBe(page);
+    expect(normalizeSocialUrl("facebook", `${page}&locale=fr_FR#fil`)).toBe(page);
+    expect(normalizeSocialUrl("facebook", "https://www.facebook.com/profile.php?sk=about&id=61550000000000")).toBe(
+      page,
+    );
+    expect(normalizeSocialUrl("facebook", "https://www.facebook.com/people/Altair/61550000000000/?ref=x")).toBe(
+      "https://www.facebook.com/people/Altair/61550000000000",
+    );
+    expect(() => normalizeSocialUrl("facebook", "https://www.facebook.com/profile.php")).toThrow(/Facebook/);
+    expect(normalizeSocialUrl("instagram", "https://www.instagram.com/altair.paris/?igsh=abc#x")).toBe(
+      "https://www.instagram.com/altair.paris",
+    );
   });
   it("refuse une adresse d'un autre site ou d'un autre réseau", () => {
     expect(() => normalizeSocialUrl("instagram", "https://evil.example/altair")).toThrow(/Instagram/);

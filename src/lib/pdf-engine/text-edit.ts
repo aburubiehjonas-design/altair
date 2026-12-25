@@ -23,12 +23,13 @@ import {
   PDFRawStream,
   PDFRef,
   PDFStream,
-  decodePDFRawStream,
   type PDFObject,
 } from "pdf-lib";
+import { openPdf } from "./open-pdf";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { plainXml } from "./parse";
 import { preparePdf, type InputFile } from "./prepare";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { streamBytes } from "./stream-bytes";
 
 // ————————————————————————————————————————— lignes de la page —————————————————————————————————————————
 
@@ -56,16 +57,6 @@ export type Align = "g" | "c" | "d";
 const ZOOM = 3;
 const LINES_MAX = 2000;
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-const unescapeXml = (s: string) =>
-  s
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
-      e[0] === "#"
-        ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
-        : (ENTITIES[e] ?? m),
-    );
-
 /** Lit la sortie `pdftohtml -xml -zoom 3` d'une page. Règle pure. */
 export function parsePdftohtmlXml(xml: string): { width: number; height: number; lines: TextLine[] } {
   const page = /<page\b[^>]*\bheight="([\d.]+)"[^>]*\bwidth="([\d.]+)"/.exec(xml);
@@ -75,14 +66,13 @@ export function parsePdftohtmlXml(xml: string): { width: number; height: number;
   const specs = new Map<string, { size: number; family: string; color: string }>();
   for (const m of xml.matchAll(/<fontspec\b([^>]*)\/>/g)) {
     const a = attrs(m[1]!);
-    if (a.id)
-      specs.set(a.id, { size: Number(a.size), family: unescapeXml(a.family ?? ""), color: a.color ?? "#000000" });
+    if (a.id) specs.set(a.id, { size: Number(a.size), family: plainXml(a.family ?? ""), color: a.color ?? "#000000" });
   }
   const lines: TextLine[] = [];
   for (const m of xml.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
     const a = attrs(m[1]!);
     const spec = specs.get(a.font ?? "");
-    const text = unescapeXml(m[2]!).replace(/\s+/g, " ").trim();
+    const text = plainXml(m[2]!).replace(/\s+/g, " ").trim();
     const [top, left, w, h] = [a.top, a.left, a.width, a.height].map(Number) as [number, number, number, number];
     if (!spec || !text || !(w > 0) || !(h > 0) || !width || !height) continue;
     lines.push({
@@ -124,7 +114,7 @@ export function parseBboxWords(html: string, landscape: boolean): Word[] {
       y0: Number(a.yMin) / H,
       x1: Number(a.xMax) / W,
       y1: Number(a.yMax) / H,
-      t: unescapeXml(m[2]!),
+      t: plainXml(m[2]!),
     });
   }
   return out;
@@ -146,12 +136,23 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
   });
   function split(l: TextLine): TextLine[] {
     const tol = l.h * 0.35;
+    // Un mot à cheval sur deux styles (« **Modèle**, ») est lu d'un bloc : chaque ligne n'en prend que ce qui lui revient.
+    const edge = 1 / Math.max(1, pageW);
+    const tokens = l.text.split(" ");
     const inside = words
-      .filter((w) => {
-        const cx = (w.x0 + w.x1) / 2;
-        return Math.abs(w.y0 - l.y) < tol && Math.abs(w.y1 - (l.y + l.h)) < tol && cx > l.x && cx < l.x + l.w;
-      })
-      .sort((a, b) => a.x0 - b.x0);
+      .filter(
+        (w) =>
+          Math.abs(w.y0 - l.y) < tol &&
+          Math.abs(w.y1 - (l.y + l.h)) < tol &&
+          Math.min(w.x1, l.x + l.w) - Math.max(w.x0, l.x) > Math.min(edge, (w.x1 - w.x0) / 2),
+      )
+      .map((w) => ({
+        ...w,
+        x0: w.x0 < l.x - edge ? l.x : w.x0,
+        x1: w.x1 > l.x + l.w + edge ? l.x + l.w : w.x1,
+      }))
+      .sort((a, b) => a.x0 - b.x0)
+      .map((w, i, all) => (all.length === tokens.length ? { ...w, t: tokens[i]! } : w));
     if (!inside.length) return [l];
     const groups: Word[][] = [[inside[0]!]];
     for (const w of inside.slice(1)) {
@@ -222,6 +223,30 @@ export function alignShift(align: Align, oldWidth: number, newWidth: number): nu
   return align === "c" ? (oldWidth - newWidth) / 2 : align === "d" ? oldWidth - newWidth : 0;
 }
 
+/**
+ * Espacement de la ligne d'origine, à garder : `word` après chaque espace (ligne justifiée, qui se recale sur l'ancienne
+ * largeur), `letter` après chaque lettre (titre espacé). Largeurs en points, `natural` = sans espacement. Règle pure.
+ */
+export function keptSpacing(
+  before: { text: string; width: number; natural: number },
+  after: { text: string; natural: number },
+  size: number,
+): { word: number; letter: number } {
+  const none = { word: 0, letter: 0 };
+  const extra = before.width - before.natural;
+  const spaces = (t: string) => t.split(" ").length - 1;
+  const [n, m] = [spaces(before.text), spaces(after.text)];
+  const each = extra / Math.max(1, n) / size;
+  if (n && Math.abs(each) < 0.45) {
+    // Presque rien (approche des lettres, justification légère) : le même écart suffit, sans se recaler.
+    if (Math.abs(each) < 0.03) return { word: each * size, letter: 0 };
+    if (each < 0 || !m) return none;
+    return { word: Math.min(0.45, Math.max(-0.06, (before.width - after.natural) / m / size)) * size, letter: 0 };
+  }
+  const letter = extra / Math.max(1, before.text.length - 1);
+  return letter > 0.03 * size && letter < 1.5 * size ? { word: 0, letter } : none;
+}
+
 // ————————————————————————————————————————— encodage des polices —————————————————————————————————————————
 
 /** Codes d'une police : caractère Unicode → code (octets en hexadécimal) ; `bytes` = longueur d'un code. */
@@ -242,35 +267,54 @@ const pad = (n: number, bytes: number) =>
     .padStart(bytes * 2, "0")
     .toUpperCase();
 
+/** Textes entre deux mots d'une table de police, en une seule lecture (C13-031) ; un bloc jamais fermé est ignoré. */
+const blocs = (texte: string, debut: string, fin: string): string[] =>
+  texte
+    .split(debut)
+    .slice(1)
+    .flatMap((p) => (p.includes(fin) ? [p.slice(0, p.indexOf(fin))] : []));
+
+/**
+ * Lectures permises (lettres, chasses, texte des tables) pour toutes les polices d'un document. Une police normale en demande
+ * quelques centaines, une police chinoise 60 000 ; au-delà, elles se lisent sans leurs tables (C13-115).
+ */
+export type Reads = { left: number };
+export const fontReads = (): Reads => ({ left: 1_500_000 });
+
 /** Lit une table ToUnicode (bfchar, bfrange, codespacerange) à l'envers : lettre → code. Règle pure. */
-export function parseToUnicode(cmap: string): FontCodes {
+export function parseToUnicode(cmap: string, reads = fontReads()): FontCodes {
+  reads.left -= cmap.length >> 5;
   const map = new Map<string, string>();
   let bytes = 0;
-  const cs = /begincodespacerange([\s\S]*?)endcodespacerange/.exec(cmap);
-  if (cs) {
-    const m = /<([0-9a-f]+)>/i.exec(cs[1]!);
+  const cs = blocs(cmap, "begincodespacerange", "endcodespacerange")[0];
+  if (cs !== undefined) {
+    const m = /<([0-9a-f]+)>/i.exec(cs);
     if (m) bytes = m[1]!.length / 2;
   }
   const put = (code: string, uni: string) => {
-    if ([...uni].length !== 1) return; // ligatures : jamais réutilisées pour une seule lettre
+    reads.left--;
+    if (uni.length > 2 || [...uni].length !== 1) return; // ligatures : jamais réutilisées pour une seule lettre
     if (!bytes) bytes = code.length / 2;
     if (!map.has(uni)) map.set(uni, code.toUpperCase());
   };
-  for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
-    for (const m of block[1]!.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi)) put(m[1]!, hexToStr(m[2]!));
-  for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
-    for (const m of block[1]!.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(<[0-9a-f]*>|\[[^\]]*\])/gi)) {
+  for (const block of blocs(cmap, "beginbfchar", "endbfchar"))
+    for (const m of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi))
+      if (reads.left > 0 && m[2]!.length <= 8) put(m[1]!, hexToStr(m[2]!));
+  for (const block of blocs(cmap, "beginbfrange", "endbfrange")) {
+    for (const m of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(<[0-9a-f]*>|\[[^\][]*\])/gi)) {
       const lo = parseInt(m[1]!, 16),
         hi = parseInt(m[2]!, 16),
         n = m[1]!.length / 2;
+      if (reads.left <= 0) break;
       if (hi < lo || hi - lo > 0xffff) continue;
       if (m[3]!.startsWith("[")) {
         const dst = [...m[3]!.matchAll(/<([0-9a-f]*)>/gi)].map((d) => d[1]!);
-        dst.forEach((d, i) => lo + i <= hi && put(pad(lo + i, n), hexToStr(d)));
-      } else {
+        dst.forEach((d, i) => reads.left > 0 && d.length <= 8 && lo + i <= hi && put(pad(lo + i, n), hexToStr(d)));
+      } else if (m[3]!.length <= 10) {
         const start = hexToStr(m[3]!.slice(1, -1));
         const base = start.charCodeAt(start.length - 1);
-        for (let c = lo; c <= hi; c++) put(pad(c, n), start.slice(0, -1) + String.fromCharCode(base + c - lo));
+        for (let c = lo; c <= hi && reads.left > 0; c++)
+          put(pad(c, n), start.slice(0, -1) + String.fromCharCode(base + c - lo));
       }
     }
   }
@@ -365,7 +409,7 @@ export function glyphChar(name: string): string | null {
 }
 
 /** Codes d'une police simple sans ToUnicode : WinAnsi + /Differences, seulement les codes ayant une largeur. */
-function simpleCodes(font: PDFDict): FontCodes {
+function simpleCodes(font: PDFDict, reads: Reads): FontCodes {
   const map = new Map<string, string>();
   const first = numOf(font.lookup(PDFName.of("FirstChar"))) ?? 0;
   const widths = font.lookup(PDFName.of("Widths"));
@@ -380,7 +424,7 @@ function simpleCodes(font: PDFDict): FontCodes {
   if (encName !== "/MacRomanEncoding") for (let c = 32; c < 256; c++) byCode.set(c, winAnsi(c));
   if (enc instanceof PDFDict) {
     const diff = enc.lookup(PDFName.of("Differences"));
-    if (diff instanceof PDFArray) {
+    if (diff instanceof PDFArray && (reads.left -= diff.size()) > 0) {
       let code = 0;
       for (let i = 0; i < diff.size(); i++) {
         const v = diff.lookup(i);
@@ -412,6 +456,13 @@ export function encodeWith(codes: FontCodes, text: string): { hex: string; missi
   return { hex, missing };
 }
 
+/** Texte codé pour l'instruction TJ, avec `word` (en fraction de la taille) ajouté après chaque espace. Règle pure. */
+export function spacedText(codes: FontCodes, text: string, word: number): string {
+  const kern = word ? ` ${Math.round(-word * 1000)} ` : "";
+  const parts = text.split(/(?<= )/).map((t) => `<${encodeWith(codes, t).hex}>`);
+  return `[${parts.join(kern)}]`;
+}
+
 // ————————————————————————————————————————— polices du document —————————————————————————————————————————
 
 export interface DocFont {
@@ -440,17 +491,19 @@ export function textWidth(f: DocFont, hex: string): number | null {
   return w / 1000;
 }
 
-/** Chasses d'une police CID (/W : « c [w1 w2 …] » ou « c1 c2 w »), /DW par défaut. */
-function cidWidths(kid: PDFDict): { map: Map<number, number>; dflt: number } {
+/** Chasses d'une police CID (/W : « c [w1 w2 …] » ou « c1 c2 w »), /DW par défaut ; null au-delà des lectures permises. */
+function cidWidths(kid: PDFDict, reads: Reads): { map: Map<number, number>; dflt: number } | null {
   const map = new Map<number, number>();
   const W = kid.lookup(PDFName.of("W"));
   if (W instanceof PDFArray) {
     let i = 0;
     while (i < W.size() && map.size < 70000) {
+      if (--reads.left < 0) return null;
       const c1 = numOf(W.lookup(i));
       const next = W.lookup(i + 1);
       if (c1 === null) break;
       if (next instanceof PDFArray) {
+        if ((reads.left -= next.size()) < 0) return null;
         for (let j = 0; j < next.size(); j++) {
           const v = numOf(next.lookup(j));
           if (v !== null) map.set(c1 + j, v);
@@ -460,6 +513,7 @@ function cidWidths(kid: PDFDict): { map: Map<number, number>; dflt: number } {
         const c2 = numOf(next);
         const v = numOf(W.lookup(i + 2));
         if (c2 === null || v === null) break;
+        if ((reads.left -= Math.min(70000, Math.max(0, c2 - c1))) < 0) return null;
         for (let c = c1; c <= c2 && c - c1 < 70000; c++) map.set(c, v);
         i += 3;
       }
@@ -469,9 +523,13 @@ function cidWidths(kid: PDFDict): { map: Map<number, number>; dflt: number } {
 }
 
 /** Chasses d'une police simple (/FirstChar + /Widths) ; null pour une police standard sans tableau. */
-function simpleWidths(f: PDFDict, desc: PDFDict | null): { map: Map<number, number>; dflt: number } | null {
+function simpleWidths(
+  f: PDFDict,
+  desc: PDFDict | null,
+  reads: Reads,
+): { map: Map<number, number>; dflt: number } | null {
   const arr = f.lookup(PDFName.of("Widths"));
-  if (!(arr instanceof PDFArray)) return null;
+  if (!(arr instanceof PDFArray) || (reads.left -= arr.size()) < 0) return null;
   const first = numOf(f.lookup(PDFName.of("FirstChar"))) ?? 0;
   const map = new Map<number, number>();
   for (let i = 0; i < arr.size(); i++) {
@@ -481,12 +539,28 @@ function simpleWidths(f: PDFDict, desc: PDFDict | null): { map: Map<number, numb
   return { map, dflt: numOf(desc?.lookup(PDFName.of("MissingWidth"))) ?? 0 };
 }
 
+/** Chasses d'une police de la page, pour suivre le texte lettre à lettre ; null si on ne sait pas les lire. */
+export function glyphWidths(f: PDFDict, reads: Reads): { bytes: 1 | 2; map: Map<number, number>; dflt: number } | null {
+  const sub = f.lookup(PDFName.of("Subtype"));
+  if (sub === PDFName.of("Type3")) return null;
+  if (sub !== PDFName.of("Type0")) {
+    const w = simpleWidths(f, null, reads);
+    return w && { bytes: 1, ...w };
+  }
+  const kids = f.lookup(PDFName.of("DescendantFonts"));
+  const kid = kids instanceof PDFArray ? kids.lookup(0) : undefined;
+  if (!(kid instanceof PDFDict) || f.lookup(PDFName.of("Encoding")) !== PDFName.of("Identity-H")) return null;
+  const w = cidWidths(kid, reads);
+  return w && { bytes: 2, ...w };
+}
+
 /** Toutes les polices du document qu'on sait réécrire (pages et formulaires XObject, sans doublon). */
 export function docFonts(doc: PDFDocument): DocFont[] {
   const out: DocFont[] = [];
   const seenRes = new Set<PDFObject>();
   const seenFont = new Set<string>();
   const ctx = doc.context;
+  const reads = fontReads();
   const walk = (res: PDFObject | undefined, depth: number) => {
     if (!(res instanceof PDFDict) || seenRes.has(res) || depth > 8) return;
     seenRes.add(res);
@@ -498,7 +572,7 @@ export function docFonts(doc: PDFDocument): DocFont[] {
         seenFont.add(ref.toString());
         const f = ctx.lookup(ref);
         if (f instanceof PDFDict) {
-          const df = describeFont(f, ref);
+          const df = describeFont(f, ref, reads);
           if (df) out.push(df);
         }
       }
@@ -513,7 +587,34 @@ export function docFonts(doc: PDFDocument): DocFont[] {
   return out;
 }
 
-function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
+/** Hauteurs des polices que tout lecteur connaît, quand le PDF ne les donne pas. */
+const KNOWN: [RegExp, number, number][] = [
+  [/^(Helvetica|Arial)/, 0.718, 0.207],
+  [/^Times/, 0.683, 0.217],
+  [/^Courier/, 0.629, 0.157],
+];
+
+/**
+ * Hauteur au-dessus et profondeur sous la ligne de base, comme Poppler les prend pour le cadre d'une ligne : la taille de la
+ * police s'en déduit. LibreOffice 7.4 les écrit nulles. Règle pure.
+ */
+export function lineHeight(name: string, ascent: number | null, descent: number | null) {
+  const [, up, down] = KNOWN.find(([is]) => is.test(name)) ?? [null, 0.95, 0.35];
+  const given = (v: number | null, dflt: number) => {
+    const t = Math.abs(v ?? 0) / 1000;
+    return t > 0 && t < 1.9 ? t : dflt;
+  };
+  return { ascent: Math.min(1.05, given(ascent, up)), descent: Math.min(0.4, given(descent, down)) };
+}
+
+/** Taille de la police d'une ligne : tirée de sa hauteur si elle s'accorde à la taille lue (arrondie), sinon celle-ci. */
+export function lineSize(height: number, span: number, read: number): number {
+  const exact = span > 0 ? Math.round((height / span) * 100) / 100 : 0;
+  return Math.abs(exact - read) <= 0.35 + 0.03 * read ? exact : read;
+}
+
+function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
+  if (reads.left <= 0) return null;
   const base = f.lookup(PDFName.of("BaseFont"));
   const name = base instanceof PDFName ? base.decodeText() : "";
   if (!name) return null;
@@ -532,12 +633,12 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
   const tu = f.lookup(PDFName.of("ToUnicode"));
   if (tu instanceof PDFRawStream) {
     try {
-      codes = parseToUnicode(Buffer.from(decodePDFRawStream(tu).decode()).toString("latin1"));
+      codes = parseToUnicode(Buffer.from(streamBytes(tu)).toString("latin1"), reads);
     } catch {
       codes = null;
     }
   }
-  if (!codes && !(sub instanceof PDFName && sub.asString() === "/Type0")) codes = simpleCodes(f);
+  if (!codes && !(sub instanceof PDFName && sub.asString() === "/Type0")) codes = simpleCodes(f, reads);
   if (!codes || !codes.map.size) return null;
   const d = desc instanceof PDFDict ? desc : null;
   const flags = numOf(d?.lookup(PDFName.of("Flags"))) ?? 0;
@@ -549,15 +650,14 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
     name,
     ref,
     codes,
-    ascent: asc && asc > 300 && asc < 1300 ? asc / 1000 : 0.8,
-    descent: desc_ && desc_ < 0 && desc_ > -700 ? -desc_ / 1000 : 0.2,
+    ...lineHeight(name, asc, desc_),
     serif:
       (flags & 2) !== 0 || /serif|times|garamond|georgia|playfair|lora|baskerville|didot|bodoni/i.test(plain)
         ? !/sans/i.test(plain)
         : false,
     bold: weight >= 600 || /bold|black|heavy|semibold|demi/i.test(plain) || (flags & 0x40000) !== 0,
     italic: (flags & 64) !== 0 || /italic|oblique/i.test(plain),
-    widths: cid ? cidWidths(cid) : simpleWidths(f, d),
+    widths: cid ? cidWidths(cid, reads) : simpleWidths(f, d, reads),
   };
 }
 
@@ -667,18 +767,20 @@ export async function checkTextEdit(
 ): Promise<FontVerdict> {
   const text = line.text.replace(/\s+/g, " ").trim().slice(0, 500);
   if (!text) return { mode: "meme", police: familyOf(line.font) || line.font };
-  return oneJobAtATime(() =>
-    withWorkDir(async (dir) => {
-      const p = await preparePdf(dir, 0, f);
-      const bytes = await readFile(p.path);
-      if (!pdfLibCanLoad(bytes)) throw new PdfEngineError("Ce PDF est trop lourd à ouvrir dans l'éditeur.");
-      const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => {
-        throw new PdfEngineError(
-          "Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».",
-        );
-      });
-      return (await fontVerdict(dir, docFonts(doc), line.font.slice(0, 200), line.original.slice(0, 2000), text))
-        .verdict;
-    }),
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const p = await preparePdf(dir, 0, f);
+        const bytes = await readFile(p.path);
+        const doc = await openPdf(bytes, { updateMetadata: false }).catch((e: unknown) => {
+          if (e instanceof PdfEngineError) throw new PdfEngineError("Ce PDF est trop lourd à ouvrir dans l'éditeur.");
+          throw new PdfEngineError(
+            "Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».",
+          );
+        });
+        return (await fontVerdict(dir, docFonts(doc), line.font.slice(0, 200), line.original.slice(0, 2000), text))
+          .verdict;
+      }),
+    "court",
   );
 }

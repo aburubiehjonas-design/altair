@@ -1,0 +1,237 @@
+/** Audit 360°, chantier 08, tour 13 : planning à publier, pointages, transport et comptes en panne dans « À faire ». Fictif. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { brokenConnections } from "@/lib/services/account/connect";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { homeTodo } from "@/lib/services/steering/home-todo";
+import { clockToFix, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
+import { createEmployee } from "@/lib/services/team/team";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Jeudi 17/12/2026 : semaine du 14, semaine prochaine le 21.
+const TODAY = "2026-12-17",
+  MONDAY = "2026-12-14",
+  NEXT = "2026-12-21";
+const now = new Date(`${TODAY}T10:00:00Z`);
+type Tenant = Awaited<ReturnType<typeof makeTenant>>;
+let A: Tenant, B: Tenant;
+let est: string, estB: string, lina: string;
+
+const publish = (t: Tenant, establishmentId: string, weekStart: string) =>
+  db.insert(schema.planningWeeks).values({
+    organizationId: t.ctx.organizationId,
+    establishmentId,
+    weekStart,
+    publishedAt: now,
+    publishedBy: t.ctx.userId,
+  });
+const shift = (date: string, extra = {}) =>
+  db.insert(schema.shifts).values({
+    organizationId: A.ctx.organizationId,
+    establishmentId: est,
+    employeeId: lina,
+    team: "Salle",
+    date,
+    startTime: "10:00",
+    endTime: "15:00",
+    createdBy: A.ctx.userId,
+    ...extra,
+  });
+const punch = (day: string, hour: string, kind: string, status = "ok") =>
+  db.insert(schema.clockEvents).values({
+    organizationId: A.ctx.organizationId,
+    establishmentId: est,
+    employeeId: lina,
+    kind,
+    at: new Date(`${day}T${hour}:00Z`),
+    day,
+    source: "borne",
+    status,
+    createdBy: A.ctx.userId,
+  });
+const connection = (provider: string, extra: Partial<typeof schema.integrationConnections.$inferInsert>) =>
+  db.insert(schema.integrationConnections).values({
+    organizationId: A.ctx.organizationId,
+    provider,
+    secretEnc: "fictif",
+    status: "connected",
+    ...extra,
+  });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  const make = async (name: string) => {
+    const t = await makeTenant(name);
+    const co = await createCompany(t.ctx, { legalName: `${name} SAS` });
+    return { t, id: (await createEstablishment(t.ctx, { companyId: co.id, name })).id };
+  };
+  ({ t: A, id: est } = await make("Accueil Fictif"));
+  ({ t: B, id: estB } = await make("Voisin"));
+  lina = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Lina",
+      birthName: "Exemple",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    })
+  ).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("planning à publier", () => {
+  it("ne demande rien à un restaurant qui ne publie jamais", async () => {
+    await shift(TODAY);
+    expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([]);
+  });
+
+  it("semaine commencée et pas publiée, puis semaine prochaine à partir du jeudi", async () => {
+    await publish(A, est, "2026-12-07");
+    expect(await weeksToPublish(A.ctx, [est], "2026-12-16")).toEqual([
+      { establishmentId: est, weekStart: MONDAY, empty: false },
+    ]);
+    await publish(A, est, MONDAY);
+    expect(await weeksToPublish(A.ctx, [est], "2026-12-16")).toEqual([]);
+    expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([{ establishmentId: est, weekStart: NEXT, empty: true }]);
+  });
+
+  it("semaine de fermeture : rien à préparer, sauf si des shifts y sont posés", async () => {
+    await db.insert(schema.haccpDaySettings).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      closures: [{ from: NEXT, to: "2026-12-27", label: "Congés" }],
+    });
+    expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([]);
+    await shift("2026-12-22");
+    expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([
+      { establishmentId: est, weekStart: NEXT, empty: false },
+    ]);
+  });
+
+  it("C02-108 : publiée pour la salle seulement, elle reste à publier tant que la cuisine y a des shifts", async () => {
+    const W = schema.planningWeeks;
+    await publish(A, est, NEXT);
+    const next = and(eq(W.establishmentId, est), eq(W.weekStart, NEXT));
+    await db
+      .update(W)
+      .set({ publishedTeams: ["Salle"] })
+      .where(next);
+    expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([]);
+    await shift("2026-12-23", { team: "Cuisine" });
+    expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([
+      { establishmentId: est, weekStart: NEXT, empty: false },
+    ]);
+    await db.delete(W).where(next);
+    await db.delete(schema.shifts).where(eq(schema.shifts.team, "Cuisine"));
+  });
+});
+
+describe("pointages à corriger", () => {
+  it("départ oublié la veille, pas le service en cours ni une journée complète ou validée", async () => {
+    await punch("2026-12-14", "09:00", "in");
+    await punch("2026-12-14", "14:00", "out");
+    await punch("2026-12-15", "09:00", "in");
+    await shift("2026-12-15", { validatedAt: now, validatedBy: A.ctx.userId });
+    await punch(TODAY, "09:00", "in");
+    expect(await clockToFix(A.ctx, [est], TODAY, now)).toEqual([]);
+    await punch("2026-12-16", "09:00", "in");
+    await punch("2026-12-16", "12:00", "break_start");
+    await punch("2026-12-13", "09:00", "in", "a_valider");
+    expect(await clockToFix(A.ctx, [est], TODAY, now)).toEqual([
+      { establishmentId: est, missing: 1, offline: 1, day: "2026-12-13", names: ["Lina Exemple"] },
+    ]);
+  });
+});
+
+describe("comptes reliés en panne", () => {
+  it("signale un compte refusé et trois échecs de suite, jamais un seul échec", async () => {
+    await connection("pennylane", {
+      establishmentId: est,
+      autoSync: true,
+      status: "error",
+      consecutiveFailures: 1,
+    });
+    expect(await brokenConnections(A.ctx, [est], ["finance", "marketing"])).toEqual([]);
+    await db
+      .update(schema.integrationConnections)
+      .set({ consecutiveFailures: 3 })
+      .where(eq(schema.integrationConnections.provider, "pennylane"));
+    await connection("google_business", { status: "error", lastError: "Accès retiré" });
+    const list = await brokenConnections(A.ctx, [est], ["finance", "marketing"]);
+    expect(list.map((c) => [c.key, c.places])).toEqual([
+      ["pennylane", ["Accueil Fictif"]],
+      ["google", []],
+    ]);
+    // Module non coché : le compte ne sert plus, on n'en parle pas.
+    expect(await brokenConnections(A.ctx, [est], ["haccp"])).toEqual([]);
+  });
+});
+
+describe("« À faire » de l'accueil", () => {
+  it("montre les cinq nouvelles lignes avec un lien vers la bonne page", async () => {
+    await db.insert(schema.employeeTransportPasses).values({
+      organizationId: A.ctx.organizationId,
+      employeeId: lina,
+      kind: "navigo_mois",
+      coverStart: "2026-12-01",
+      coverEnd: "2026-12-31",
+      amount: "90.80",
+      review: "a_verifier",
+      source: "salarie",
+      createdBy: A.ctx.userId,
+    });
+    const { tasks, failed } = await homeTodo(A.ctx, ["rh", "finance", "marketing"], now);
+    expect(failed).toEqual([]);
+    const by = (key: string) => tasks.find((t) => t.key.startsWith(key));
+    expect(by("rh-planning")).toMatchObject({
+      title: "Publier le planning du 21/12",
+      level: "semaine",
+      href: `/planning?e=${est}&semaine=${NEXT}`,
+    });
+    expect(by("rh-pointages")).toMatchObject({
+      title: "2 pointages à corriger",
+      detail: "Lina Exemple · depuis le 13/12",
+      href: `/pointeuse/emargement?e=${est}&d=2026-12-13`,
+    });
+    expect(by("rh-transport")).toMatchObject({
+      title: "Justificatif de transport à vérifier",
+      href: `/rh/transports?e=${est}&mois=2026-12`,
+    });
+    expect(by("administratif-connexion-pennylane")).toMatchObject({
+      title: "Pennylane ne répond plus",
+      href: "/administration/connexions#cx-pennylane",
+    });
+    expect(by("administratif-connexion-google")).toBeDefined();
+  });
+
+  it("un mois verrouillé ne se corrige plus : ses pointages ne sont plus à faire", async () => {
+    await db
+      .insert(schema.periodCloses)
+      .values({ organizationId: A.ctx.organizationId, establishmentId: est, month: "2026-12", snapshot: {} });
+    expect(await clockToFix(A.ctx, [est], TODAY, now)).toEqual([]);
+  });
+
+  it("isole les organisations et exige les droits", async () => {
+    expect(await weeksToPublish(B.ctx, [est], TODAY)).toEqual([]);
+    expect(await clockToFix(B.ctx, [est], TODAY, now)).toEqual([]);
+    expect(await transportToReview(B.ctx, [est])).toEqual([]);
+    expect(await brokenConnections(B.ctx, [estB], ["finance", "marketing"])).toEqual([]);
+    const staff: AccessContext = { ...A.ctx, role: "staff" };
+    for (const call of [
+      weeksToPublish(staff, [est], TODAY),
+      clockToFix(staff, [est], TODAY, now),
+      transportToReview(staff, [est]),
+      brokenConnections(staff, [est], ["finance"]),
+    ])
+      await expect(call).rejects.toBeInstanceOf(PermissionDeniedError);
+    const n = await db
+      .select()
+      .from(schema.planningWeeks)
+      .where(and(eq(schema.planningWeeks.organizationId, B.ctx.organizationId)));
+    expect(n).toEqual([]);
+  });
+});

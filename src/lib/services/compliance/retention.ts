@@ -15,10 +15,14 @@ import { sealPlainHealthData } from "@/lib/db/sealed-text-backfill";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import {
   AUDIT_IP_BATCH,
+  CONVERSATION_DAYS,
   DEVICE_MONTHS,
   EXPIRED_SESSION_DAYS,
+  ORPHAN_ATTACHMENT_DAYS,
+  PAYSLIP_MONTHS,
   NOTICE_DAYS,
   NOTICE_REPEAT_DAYS,
   NOTICE_WINDOW_DAYS,
@@ -28,10 +32,15 @@ import {
   ruleOf,
   type RetentionRuleKey,
 } from "@/lib/privacy/retention";
+import { LINK_KEY_MASK, LINK_KEY_SQL } from "@/lib/mail/liens";
+import { STALE_DAYS } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
+import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
+import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
+import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const DAY = 86_400_000;
@@ -42,12 +51,21 @@ const monthsAgo = (now: Date, months: number) => {
   return d;
 };
 
+const BULLETIN = sql`f.organization_id = e.organization_id AND f.category = 'bulletin'`;
+/** Le salarié `e` a un bulletin à garder. `cutoff` : date limite de la règle « Fiche d'un salarié parti ». */
+const bulletinGarde = (cutoff: string) =>
+  sql`EXISTS (SELECT 1 FROM employee_files f WHERE f.employee_id = e.id AND ${BULLETIN}
+    AND f.created_at >= ${cutoff}::timestamptz - ${PAYSLIP_MONTHS - ruleOf("salarie_identite")!.months} * interval '1 month')`;
+
 /** Identifiants des fiches de l'organisation arrivées à échéance à `cutoff` (date limite de la règle). */
 function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
   const c = cutoff.toISOString();
   switch (key) {
     case "salarie_identite":
-      return sql`SELECT id FROM employees WHERE organization_id = ${org} AND archived_at < ${c} AND anonymized_at IS NULL`;
+      // Une fiche déjà anonymisée revient une fois : quand son dernier bulletin a fait son temps (C13-147).
+      return sql`SELECT e.id FROM employees e WHERE e.organization_id = ${org} AND e.archived_at < ${c}
+      AND (e.anonymized_at IS NULL OR (EXISTS (SELECT 1 FROM employee_files f WHERE f.employee_id = e.id AND ${BULLETIN})
+        AND NOT ${bulletinGarde(c)}))`;
     case "salarie_banque":
       return sql`SELECT id FROM employees WHERE organization_id = ${org} AND archived_at < ${c}
       AND (iban_enc IS NOT NULL OR social_security_enc IS NOT NULL OR bic IS NOT NULL OR account_holder IS NOT NULL)`;
@@ -59,10 +77,12 @@ function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
     case "candidats":
       return sql`SELECT id FROM candidates WHERE organization_id = ${org} AND stage <> 'embauche' AND last_contact_at < ${c}`;
     case "clients":
+      // Une fiche créée ou modifiée depuis est écartée avant de chercher ses visites (C10-056).
       return sql`SELECT cu.id FROM customers cu WHERE cu.organization_id = ${org} AND cu.anonymized_at IS NULL
-      AND greatest(cu.created_at, cu.updated_at, (SELECT max(r.starts_at) FROM reservations r WHERE r.customer_id = cu.id),
-        (SELECT max(le.created_at) FROM loyalty_events le WHERE le.customer_id = cu.id),
-        (SELECT max(lc.last_stamp_at) FROM loyalty_cards lc WHERE lc.customer_id = cu.id)) < ${c}`;
+      AND cu.created_at < ${c} AND cu.updated_at < ${c}
+      AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.customer_id = cu.id AND r.starts_at >= ${c})
+      AND NOT EXISTS (SELECT 1 FROM loyalty_events le WHERE le.customer_id = cu.id AND le.created_at >= ${c})
+      AND NOT EXISTS (SELECT 1 FROM loyalty_cards lc WHERE lc.customer_id = cu.id AND lc.last_stamp_at >= ${c})`;
     case "prospects":
       return sql`SELECT id FROM leads WHERE organization_id = ${org} AND greatest(created_at, updated_at, closed_at) < ${c}`;
     case "devis_acceptes":
@@ -108,6 +128,18 @@ async function eraseFormerAccounts(tx: Tx, org: string, list: SQL, now: Date): P
   );
 }
 
+/** Conversations avec IA.LTAIR qui citent ces personnes : lues avant que leur nom ne soit remplacé. */
+async function forgetInChats(tx: Tx, table: "employees" | "customers", org: string, list: SQL): Promise<void> {
+  const { rows } = await tx.execute<{ name: string }>(
+    sql`SELECT concat_ws(' ', first_name, last_name) AS name FROM ${sql.identifier(table)} WHERE organization_id = ${org} AND id IN (${list})`,
+  );
+  await oublierDansConversations(
+    tx,
+    org,
+    rows.map((r) => r.name),
+  );
+}
+
 /** Effacement ou anonymisation d'une liste de fiches (déjà filtrées par organisation et par les fiches gardées). */
 async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], now: Date): Promise<void> {
   const list = sql.join(
@@ -116,9 +148,16 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
   );
   const n = now.toISOString();
   switch (key) {
-    case "salarie_identite":
-      await tx.execute(sql`UPDATE employees SET first_name = 'Ancien', last_name = 'salarié n° ' || registry_number, birth_name = 'salarié n° ' || registry_number,
-        gender = NULL, birth_date = NULL, birth_place = NULL, nationality = NULL, birth_country = NULL, birth_department = NULL, family_situation = NULL,
+    case "salarie_identite": {
+      await forgetInChats(tx, "employees", org, list);
+      // Bulletins de paie (Code du travail D3243-8, C13-147) : tant qu'il en reste à garder, le nom et la date de naissance restent
+      // aussi, sinon personne ne pourrait les retrouver pour les rendre au salarié.
+      const garde = bulletinGarde(monthsAgo(now, ruleOf(key)!.months).toISOString());
+      await tx.execute(sql`UPDATE employees e SET first_name = CASE WHEN ${garde} THEN first_name ELSE 'Ancien' END,
+        last_name = CASE WHEN ${garde} THEN last_name ELSE 'salarié n° ' || registry_number END,
+        birth_name = CASE WHEN ${garde} THEN birth_name ELSE 'salarié n° ' || registry_number END,
+        birth_date = CASE WHEN ${garde} THEN birth_date END,
+        gender = NULL, birth_place = NULL, nationality = NULL, birth_country = NULL, birth_department = NULL, family_situation = NULL,
         work_permit_type = NULL, work_permit_number = NULL, work_permit_expiry = NULL, work_permits = '[]'::jsonb, email = NULL, phone = NULL,
         address_line = NULL, postal_code = NULL, city = NULL, emergency_contact = NULL, emergency_phone = NULL, disability = false,
         medical_visit_date = NULL, medical_visit_next_due = NULL, reinforced_medical = false, notes = NULL, anonymized_at = ${n}, updated_at = ${n}
@@ -134,11 +173,12 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
         "employee_availabilities",
         "sales_server_links",
         "candidates",
-        "employee_files",
       ])
         await tx.execute(
           sql`DELETE FROM ${sql.identifier(t)} WHERE organization_id = ${org} AND employee_id IN (${list})`,
         );
+      await tx.execute(sql`DELETE FROM employee_files x USING employees e WHERE e.id = x.employee_id
+        AND x.organization_id = ${org} AND x.employee_id IN (${list}) AND (x.category <> 'bulletin' OR NOT ${garde})`);
       // Textes libres écrits par ou sur la personne ; les dates, types et montants restent.
       await tx.execute(
         sql`UPDATE absence_requests SET comment = NULL, decision_note = NULL WHERE organization_id = ${org} AND employee_id IN (${list})`,
@@ -153,7 +193,9 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
         sql`DELETE FROM employee_signatures WHERE organization_id = ${org} AND employee_id IN (${list})`,
       );
       await eraseFormerAccounts(tx, org, list, now);
+      await forgetTabletPeople(tx, org, { employeeIds: ids });
       return;
+    }
     case "salarie_banque":
       await tx.execute(sql`UPDATE employees SET iban_enc = NULL, social_security_enc = NULL, bic = NULL, account_holder = NULL, updated_at = ${n}
         WHERE organization_id = ${org} AND id IN (${list})`);
@@ -173,6 +215,7 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
       );
       return;
     case "clients":
+      await forgetInChats(tx, "customers", org, list);
       await tx.execute(sql`UPDATE customers SET first_name = NULL, last_name = ${ANON}, phone = NULL, email = NULL, notes = NULL, allergies = NULL,
         preferences = NULL, birthday = NULL, vip = false, tags = '{}', consent_email = false, consent_sms = false, consent_whatsapp = false, consent_email_tracking = false,
         consent_at = ${n}, consent_source = 'effacement', anonymized_at = ${n}, updated_at = ${n} WHERE organization_id = ${org} AND id IN (${list})`);
@@ -228,6 +271,54 @@ async function stateOf(dbx: DB | Tx, org: string, key: RetentionRuleKey) {
     .from(S)
     .where(and(eq(S.organizationId, org), eq(S.ruleKey, key)));
   return s!;
+}
+
+/**
+ * Règles d'une organisation qui ont une fiche arrivée à échéance ou proche de l'être (préavis compris), lues en une seule
+ * requête (C12-030). Pour les autres, il n'y a rien à annoncer ni à effacer : `markQuiet` note seulement le passage.
+ */
+async function busyRules(dbx: DB, org: string, now: Date): Promise<Set<RetentionRuleKey>> {
+  const parts = RETENTION_RULES.map((r) => {
+    const soon = new Date(monthsAgo(now, r.months).getTime() + NOTICE_WINDOW_DAYS * DAY);
+    return sql`SELECT ${r.key}::text AS k WHERE EXISTS (SELECT 1 FROM (${dueQuery(r.key, org, soon)}) d
+      WHERE NOT EXISTS (SELECT 1 FROM retention_holds h WHERE h.organization_id = ${org} AND h.rule_key = ${r.key} AND h.entity_id = d.id))`;
+  });
+  const { rows } = await dbx.execute<{ k: RetentionRuleKey }>(sql.join(parts, sql` UNION ALL `));
+  return new Set(rows.map((r) => r.k));
+}
+
+/** Règles sans rien à faire : même trace qu'un passage de `runRetentionRule` qui n'a rien trouvé. */
+async function markQuiet(dbx: DB, org: string, keys: RetentionRuleKey[], now: Date): Promise<void> {
+  if (!keys.length) return;
+  const S = schema.retentionStates;
+  const noticeOld = new Date(now.getTime() - NOTICE_DAYS * DAY).toISOString();
+  await dbx
+    .insert(S)
+    .values(keys.map((ruleKey) => ({ organizationId: org, ruleKey, lastRunAt: now })))
+    .onConflictDoUpdate({
+      target: [S.organizationId, S.ruleKey],
+      set: {
+        lastRunAt: now,
+        lastApplied: sql`CASE WHEN ${S.firstNoticeAt} <= ${noticeOld} THEN 0 ELSE ${S.lastApplied} END`,
+      },
+    });
+}
+
+/** Règles à dérouler une par une. Une lecture groupée refusée ne fait rien sauter : toutes sont alors déroulées. */
+async function rulesToRun(dbx: DB, org: string, now: Date) {
+  try {
+    const busy = await busyRules(dbx, org, now);
+    await markQuiet(
+      dbx,
+      org,
+      RETENTION_RULES.filter((r) => !busy.has(r.key)).map((r) => r.key),
+      now,
+    );
+    return RETENTION_RULES.filter((r) => busy.has(r.key));
+  } catch (e) {
+    console.error(`[conservation] lecture groupée en échec pour ${org}, règles déroulées une par une`, e);
+    return RETENTION_RULES;
+  }
 }
 
 /** Une règle pour une organisation : préavis, puis effacement si le préavis a 30 jours. */
@@ -289,7 +380,15 @@ export async function runRetention(
   opts: { hour?: number; force?: boolean } = {},
   dbx: DB = defaultDb,
 ) {
-  const out = { organizations: 0, notified: 0, applied: 0, technical: 0, auditIps: 0, healthSealed: 0 };
+  const out = {
+    organizations: 0,
+    notified: 0,
+    applied: 0,
+    technical: 0,
+    auditIps: 0,
+    healthSealed: 0,
+    failed: [] as string[],
+  };
   if (!opts.force && (opts.hour ?? 2) < 2) return out;
   const S = schema.retentionStates;
   const orgs = await dbx
@@ -303,31 +402,65 @@ export async function runRetention(
     );
   for (const o of orgs) {
     out.organizations++;
-    for (const r of RETENTION_RULES) {
+    for (const r of await rulesToRun(dbx, o.id, now)) {
       try {
         const x = await runRetentionRule(o.id, r.key, now, dbx);
         out.notified += x.notified;
         out.applied += x.applied;
       } catch (e) {
+        out.failed.push(r.label);
         console.error(`[conservation] règle ${r.key} en échec pour ${o.id}`, e);
       }
     }
   }
-  // Traces techniques hors organisation, sans préavis : appareils connus, essais de connexion, sessions et codes expirés.
-  try {
-    const dev = await dbx.execute(
+  // Traces techniques hors organisation, sans préavis. Chacune à part (C12-028) : une qui échoue n'empêche pas les suivantes.
+  const avant = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  // Une session expirée ne sert plus à rien, mais gardait l'adresse IP et l'appareil sans limite (audit du 23/12/2026).
+  const old = avant(EXPIRED_SESSION_DAYS * DAY);
+  const traces: [label: string, counted: boolean, query: SQL][] = [
+    [
+      "appareils connus",
+      true,
       sql`DELETE FROM known_devices WHERE last_seen_at < ${monthsAgo(now, DEVICE_MONTHS).toISOString()}`,
-    );
-    const thr = await dbx.execute(
-      sql`DELETE FROM auth_throttle WHERE created_at < ${new Date(now.getTime() - THROTTLE_HOURS * 3600_000).toISOString()}`,
-    );
-    // Une session expirée ne sert plus à rien, mais gardait l'adresse IP et l'appareil sans limite (audit du 23/12/2026).
-    const old = new Date(now.getTime() - EXPIRED_SESSION_DAYS * DAY).toISOString();
-    const ses = await dbx.execute(sql`DELETE FROM sessions WHERE expires_at < ${old}`);
-    const mfa = await dbx.execute(sql`DELETE FROM mfa_challenges WHERE expires_at < ${old}`);
-    out.technical = (dev.rowCount ?? 0) + (thr.rowCount ?? 0) + (ses.rowCount ?? 0) + (mfa.rowCount ?? 0);
-  } catch (e) {
-    console.error("[conservation] traces techniques", e);
+    ],
+    [
+      "essais de connexion",
+      true,
+      sql`DELETE FROM auth_throttle WHERE created_at < ${avant(THROTTLE_HOURS * 3600_000)}`,
+    ],
+    ["sessions expirées", true, sql`DELETE FROM sessions WHERE expires_at < ${old}`],
+    ["codes expirés", true, sql`DELETE FROM mfa_challenges WHERE expires_at < ${old}`],
+    // Conversations avec IA.LTAIR : un an sans question (v0.907). Leur auteur peut les effacer avant.
+    [
+      "conversations IA.LTAIR",
+      true,
+      sql`DELETE FROM ai_conversations WHERE updated_at < ${avant(CONVERSATION_DAYS * DAY)}`,
+    ],
+    // Réponses des envois de formulaire (15 minutes utiles) : elles peuvent citer un nom.
+    ["envois de formulaire", false, sql`DELETE FROM envois_uniques WHERE created_at < ${avant(ENVOI_GARDE_MS)}`],
+    // Pièces jointes dont l'e-mail a été effacé (C12-019) : plus personne ne peut les ouvrir, mais elles portaient des noms.
+    [
+      "pièces jointes sans e-mail",
+      true,
+      sql`DELETE FROM email_attachments a WHERE a.created_at < ${avant(ORPHAN_ATTACHMENT_DAYS * DAY)}
+        AND NOT EXISTS (SELECT 1 FROM email_outbox o WHERE o.attachment_id = a.id)`,
+    ],
+    // Liens personnels des e-mails partis, ou en échec et trop anciens pour être renvoyés (C13-041) : le message reste, sans la clé.
+    [
+      "liens des e-mails partis",
+      false,
+      sql`UPDATE email_outbox SET text = regexp_replace(text, ${LINK_KEY_SQL}, ${`\\1${LINK_KEY_MASK}`}, 'g')
+        WHERE (status = 'envoye' OR (status = 'echec' AND created_at < ${avant(STALE_DAYS * DAY)})) AND text ~ ${LINK_KEY_SQL}`,
+    ],
+  ];
+  for (const [label, counted, query] of traces) {
+    try {
+      const r = await dbx.execute(query);
+      if (counted) out.technical += r.rowCount ?? 0;
+    } catch (e) {
+      out.failed.push(label);
+      console.error(`[conservation] ${label}`, e);
+    }
   }
   // Adresse IP du journal « qui a fait quoi » après 1 an (AUDIT_IP_MONTHS, durée tenue par la base) ; le reste de la ligne reste.
   try {
@@ -338,12 +471,14 @@ export async function runRetention(
     if (Number(r.rows[0]?.skipped ?? 0) > 0)
       console.error(`[conservation] ${pluriel(r.rows[0]?.skipped, "ligne")} du journal non intactes : IP gardée`);
   } catch (e) {
+    out.failed.push("adresses IP du journal");
     console.error("[conservation] IP du journal", e);
   }
   // Données de santé écrites en clair avant leur chiffrement (allergies, audit sécurité tour 1) : scellées par lots.
   try {
     out.healthSealed = await sealPlainHealthData(dbx);
   } catch (e) {
+    out.failed.push("chiffrement des données de santé");
     console.error("[conservation] chiffrement des données de santé", e);
   }
   return out;
@@ -353,12 +488,20 @@ export async function runRetention(
 export async function retentionOverview(ctx: AccessContext, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "privacy.view");
   const org = ctx.organizationId;
+  // Les fiches gardées portent un motif écrit (litige…) sur une personne : jamais montrées à qui ne voit pas tous les établissements.
+  const wholeAccount = await coversAllEstablishments(ctx, dbx);
   const S = schema.retentionStates,
     H = schema.retentionHolds;
   const [states, holds] = await Promise.all([
     dbx.select().from(S).where(eq(S.organizationId, org)),
     dbx.select().from(H).where(eq(H.organizationId, org)),
   ]);
+  const names = new Map<string, string>();
+  if (wholeAccount)
+    for (const r of RETENTION_RULES) {
+      const ids = holds.filter((h) => h.ruleKey === r.key).map((h) => h.entityId);
+      for (const x of await recordLabels(dbx, r.key, org, ids)) names.set(`${r.key}:${x.id}`, x.label);
+    }
   const rules = [];
   for (const r of RETENTION_RULES) {
     const cutoff = monthsAgo(now, r.months);
@@ -374,10 +517,15 @@ export async function retentionOverview(ctx: AccessContext, now = new Date(), db
       firstNoticeAt: st?.firstNoticeAt ?? null,
       lastRunAt: st?.lastRunAt ?? null,
       lastApplied: st?.lastApplied ?? 0,
-      holds: holds.filter((h) => h.ruleKey === r.key),
+      // Le nom de la fiche gardée (C07-061) : sans lui, deux litiges ne se distinguaient pas au moment d'en libérer un.
+      holds: wholeAccount
+        ? holds
+            .filter((h) => h.ruleKey === r.key)
+            .map((h) => ({ ...h, label: names.get(`${r.key}:${h.entityId}`) ?? null }))
+        : [],
     });
   }
-  return { rules, canManage: hasPermission(ctx, "privacy.manage") };
+  return { rules, wholeAccount, canManage: wholeAccount && hasPermission(ctx, "privacy.manage") };
 }
 
 /** Garder une fiche au-delà de sa durée, avec un motif écrit (litige en cours…). Tracé. */
@@ -388,6 +536,7 @@ export async function holdRecord(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "privacy.manage");
+  await requireAllEstablishments(ctx, dbx);
   const rule = ruleOf(input.ruleKey);
   const reason = input.reason.trim();
   if (!rule || !HOLDABLE.includes(rule.key)) throw new RetentionError("Règle inconnue.");
@@ -430,6 +579,7 @@ export async function holdRecord(
 /** Ne plus garder une fiche : elle repart avec la règle (au prochain passage, après le préavis déjà donné). */
 export async function releaseHold(ctx: AccessContext, holdId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "privacy.manage");
+  await requireAllEstablishments(ctx, dbx);
   const H = schema.retentionHolds;
   return dbx.transaction(async (tx) => {
     const [h] = await tx
@@ -491,6 +641,7 @@ export async function upcomingRecords(
   assertPermission(ctx, "privacy.view");
   const rule = ruleOf(key);
   if (!rule || !HOLDABLE.includes(rule.key)) return [];
+  if (!(await coversAllEstablishments(ctx, dbx))) return [];
   const ids = (
     await dueIds(
       dbx,
@@ -498,17 +649,24 @@ export async function upcomingRecords(
       ctx.organizationId,
       new Date(monthsAgo(now, rule.months).getTime() + NOTICE_WINDOW_DAYS * DAY),
     )
-  ).slice(0, 100);
+  ).slice(0, 1000);
+  return (await recordLabels(dbx, rule.key, ctx.organizationId, ids)).sort((a, b) =>
+    a.label.localeCompare(b.label, "fr"),
+  );
+}
+
+/** Libellé court des fiches d'une règle, dans l'organisation seulement. */
+async function recordLabels(dbx: DB, key: RetentionRuleKey, org: string, ids: readonly string[]) {
   if (!ids.length) return [];
   const q = labelQuery(
-    rule.key,
+    key,
     sql.join(
       ids.map((id) => sql`${id}::uuid`),
       sql`, `,
     ),
-  )!;
-  const rows = await dbx.execute<{ id: string; label: string }>(q);
-  return rows.rows.sort((a, b) => a.label.localeCompare(b.label, "fr"));
+  );
+  if (!q) return [];
+  return (await dbx.execute<{ id: string; label: string }>(sql`${q} AND organization_id = ${org}`)).rows;
 }
 
 export class RetentionError extends DomainError {}

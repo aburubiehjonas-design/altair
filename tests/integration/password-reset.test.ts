@@ -90,6 +90,23 @@ describe("mot de passe oublié", () => {
     expect((await requestPasswordReset("oubli@test.local", META)).sent).toBe(false);
   });
 
+  it("limite tenue quand les demandes arrivent ensemble, un seul lien valable (C13-128)", async () => {
+    const r = await inviteMember(A.ctx, {
+      name: "Rafale",
+      email: "rafale@test.local",
+      role: "manager",
+      allEstablishments: true,
+    });
+    await acceptInvite(r.token!, PW, META);
+    const essais = await Promise.all(Array.from({ length: 8 }, () => requestPasswordReset("rafale@test.local", META)));
+    expect(essais.filter((x) => x.sent)).toHaveLength(3);
+    const m = (await listMembers(A.ctx)).find((x) => x.email === "rafale@test.local")!;
+    // Deux administrateurs au même instant : un seul des deux liens ouvre le compte.
+    const liens = await Promise.all([memberResetLink(A.ctx, m.id), memberResetLink(A.ctx, m.id)]);
+    const valables = (await Promise.all(liens.map((l) => resetInfo(l.token)))).filter(Boolean);
+    expect(valables).toHaveLength(1);
+  });
+
   it("lien donné par l'administrateur pour un membre déjà connecté", async () => {
     const m = (await listMembers(A.ctx)).find((x) => x.email === "oubli@test.local")!;
     const r = await memberResetLink(A.ctx, m.id);
@@ -245,6 +262,53 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
       .update(schema.organizations)
       .set({ createdVia: "inscription" })
       .where(eq(schema.organizations.id, S.org.id));
+  });
+
+  it("restaurant avec sa propre boîte : le lien part de la boîte d'ALTAIR (C13-079)", async () => {
+    const B = await makeTenant("BoiteReliee");
+    const [o] = await db.select().from(schema.users).where(eq(schema.users.id, B.userId));
+    await db.insert(schema.integrationConnections).values({
+      organizationId: B.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "autre.boite@example.com", senderName: "Resto", appUrl: "https://altair.example" },
+    });
+    const parRestaurant = async () =>
+      (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, B.org.id))).length;
+    await db
+      .update(schema.users)
+      // Propriétaire dont le compte vient d'une autre organisation : même protection.
+      .set({ lastLoginAt: new Date(), createdByOrganizationId: T.org.id })
+      .where(eq(schema.users.id, B.userId));
+    expect(await requestPasswordReset(o!.email, M)).toMatchObject({ sent: true, organizationId: T.org.id });
+    expect(await parRestaurant()).toBe(0);
+    // Limite de l'heure atteinte : même règle pour le propriétaire.
+    await db.insert(schema.auditLog).values(
+      Array.from({ length: PLATFORM_RESET_MAX_PER_ORG_HOUR }, () => ({
+        organizationId: B.org.id,
+        userId: B.userId,
+        action: "auth.reset_request",
+        entityType: "user",
+        entityId: B.userId,
+        after: { emailed: true, via: "plateforme" },
+      })),
+    );
+    expect(await requestPasswordReset(o!.email, M)).toEqual({ ok: true, sent: false });
+    expect(await parRestaurant()).toBe(0);
+    // Un salarié, lui, reçoit toujours son lien.
+    const r = await inviteMember(B.ctx, {
+      name: "Salarié",
+      email: "salarie.boite@ailleurs.example",
+      role: "staff",
+      allEstablishments: true,
+    });
+    await acceptInvite(r.token!, PW, M);
+    await login("salarie.boite@ailleurs.example", PW, M);
+    expect(await requestPasswordReset("salarie.boite@ailleurs.example", M)).toMatchObject({
+      sent: true,
+      organizationId: B.org.id,
+    });
   });
 
   it(`au plus ${PLATFORM_RESET_MAX_PER_ORG_HOUR} liens par heure pour un même restaurant par la boîte de la plateforme`, async () => {

@@ -113,6 +113,9 @@ services:
       # sinon la ligne est absente et l'application garde le planificateur comme avant.
       ALTAIR_SCHEDULER: ${ALTAIR_APP_SCHEDULER:-${ALTAIR_SCHEDULER:-on}}
       ALTAIR_WORKER: ${ALTAIR_WORKER:-}
+      # Photos et signatures de pointage (C12-010) : « dossier » les sort de la base, « base » (défaut) les y remet la nuit.
+      ALTAIR_FILE_STORAGE: ${ALTAIR_FILE_STORAGE:-base}
+      ALTAIR_FILE_DIR: /data/fichiers
       ALTAIR_HEARTBEAT_URL: ${ALTAIR_HEARTBEAT_URL:-}
       ALTAIR_MAIL_TRANSPORT: ${ALTAIR_MAIL_TRANSPORT:-}
       ALTAIR_PUSH_TRANSPORT: ${ALTAIR_PUSH_TRANSPORT:-}
@@ -120,16 +123,15 @@ services:
       ALTAIR_RAPPELCONSO: ${ALTAIR_RAPPELCONSO:-}
       # Délai maximal d'une requête SQL de l'application (TEC-004), en millisecondes.
       ALTAIR_DB_STATEMENT_TIMEOUT_MS: ${ALTAIR_DB_STATEMENT_TIMEOUT_MS:-30000}
+      # Plusieurs serveurs sur la même base (RUNBOOK) : « on », et un dossier monté sur tous. Vides = un seul serveur.
+      ALTAIR_PLUSIEURS_SERVEURS: ${ALTAIR_PLUSIEURS_SERVEURS:-}
+      ALTAIR_DOSSIER_PARTAGE: ${ALTAIR_DOSSIER_PARTAGE:-}
       ALTAIR_PLATFORM_MAIL_ORG: ${ALTAIR_PLATFORM_MAIL_ORG:-}
       # Adresse publique (liens des e-mails, retour de la connexion Google) et application Google d'ALTAIR.
       ALTAIR_DOMAIN: ${ALTAIR_DOMAIN:-}
       APP_URL: ${APP_URL:-}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
-      # Abonnement des membres (offre payante) : vides, le paiement reste fermé et personne n'est coupé.
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-      PENNYLANE_BILLING_TOKEN: ${PENNYLANE_BILLING_TOKEN:-}
       # Suivi des erreurs (Sentry, v0.840.1) : vide = éteint, rien n'est envoyé.
       SENTRY_DSN: ${SENTRY_DSN:-}
       META_APP_ID: ${META_APP_ID:-}
@@ -154,6 +156,8 @@ services:
       ALTAIR_APNS_KEY_ID: ${ALTAIR_APNS_KEY_ID:-}
       ALTAIR_APNS_TEAM_ID: ${ALTAIR_APNS_TEAM_ID:-}
       ALTAIR_ENV: production
+      # Antivirus des fichiers reçus (K-703) : écrit par deploy/antivirus.sh on ; vide = éteint, rien n'est appelé.
+      ALTAIR_ANTIVIRUS_HOST: ${ALTAIR_ANTIVIRUS_HOST:-}
       # Copies du serveur (scripts/cluster-server.cjs) et mémoire de chacune : 2 × 700 Mo tiennent dans le conteneur de 2 Go (700 recommandés par le test de charge, audit OPS-06) (marge pour la mémoire hors tas : photos, rendu).
       ALTAIR_APP_WORKERS: ${ALTAIR_APP_WORKERS:-2}
       ALTAIR_APP_WORKER_HEAP_MB: ${ALTAIR_APP_WORKER_HEAP_MB:-700}
@@ -162,6 +166,8 @@ services:
     networks: [internal]
     read_only: true
     tmpfs: [/tmp, /app/.next/cache]
+    # Fichiers gardés hors de la base (C12-010) : photos et signatures de pointage si ALTAIR_FILE_STORAGE=dossier.
+    volumes: ["fichiers:/data/fichiers"]
     security_opt: ["no-new-privileges:true"]
     # Audit cyber du 20/12/2026 (CX-04) : aucun privilège du noyau (l'application tourne sous « node », port 3000).
     cap_drop: [ALL]
@@ -191,11 +197,41 @@ services:
     networks: [internal]
     read_only: true
     tmpfs: [/tmp, /app/.next/cache]
+    volumes: ["fichiers:/data/fichiers"]
     security_opt: ["no-new-privileges:true"]
     # Audit cyber du 20/12/2026 (CX-04) : aucun privilège du noyau (l'application tourne sous « node », port 3000).
     cap_drop: [ALL]
     mem_limit: ${ALTAIR_WORKER_MEM:-768m}
     cpus: ${ALTAIR_WORKER_CPUS:-0.5}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Antivirus des fichiers reçus (K-703, audit 360° chantier 13, tour 50) : ClamAV, gratuit. Démarré seulement avec
+  # ALTAIR_ANTIVIRUS=on dans .env (deploy/antivirus.sh on|off). Les fichiers lui arrivent en mémoire par le réseau interne :
+  # aucun port publié, aucun dossier d'ALTAIR partagé. Il sort seulement pour télécharger ses signatures, une fois par jour.
+  antivirus:
+    image: clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    restart: unless-stopped
+    profiles: [antivirus]
+    environment:
+      # Une vidéo fait 100 Mo au plus (src/lib/files/antivirus.ts) ; 20 s d'analyse au plus par fichier.
+      CLAMD_CONF_StreamMaxLength: 115M
+      CLAMD_CONF_MaxScanSize: 400M
+      CLAMD_CONF_MaxFileSize: 115M
+      CLAMD_CONF_MaxScanTime: "20000"
+      # Signatures relues sans garder l'ancien jeu à côté : 1 Go de mémoire au lieu de 2 pendant la mise à jour.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    volumes:
+      - clamav_db:/var/lib/clamav
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    mem_limit: ${ALTAIR_ANTIVIRUS_MEM:-1536m}
+    cpus: ${ALTAIR_ANTIVIRUS_CPUS:-1.0}
     logging:
       driver: json-file
       options:
@@ -223,6 +259,8 @@ services:
 
 volumes:
   pgdata:
+  fichiers:
+  clamav_db:
   caddy_data:
   caddy_config:
 

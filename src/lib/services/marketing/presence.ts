@@ -13,14 +13,15 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { membersWith } from "@/lib/services/core/notification-center";
+import { membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
 import { percentFigure } from "@/lib/reports/closing";
 import { alertSummary, isCopyField, presenceReport, type CopyField } from "@/lib/seo/presence";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { getVisibility } from "./visibility";
-import { getFacebookPage, getMetaStatus } from "./social";
+import { getFacebookPage, getMetaStatus } from "./social-connexion";
 import { GOOGLE_LISTING_PROVIDER } from "./google-review-cleanup";
 import { SeoError } from "./seo";
 
@@ -64,7 +65,7 @@ export async function getPresence(
       error: fbError,
       page: page ? { about: page.about, phone: page.phone, website: page.website, hours: page.hours } : null,
     },
-    sites: v.sites.map((s) => ({ code: s.code, label: s.label, check: s.check, url: s.url })),
+    sites: v.sites.map((s) => ({ code: s.code, label: s.label, check: s.check, url: s.url, checked: !!s.checkedAt })),
   });
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
@@ -105,36 +106,49 @@ export async function copyPresence(
   await requireEstablishment(ctx, input.from, dbx);
   await requireEstablishment(ctx, input.to, dbx);
   const sp = schema.seoProfiles;
-  const read = async (id: string) =>
+  const read = async (id: string, q: Pick<DB, "select"> = dbx) =>
     (
-      await dbx
+      await q
         .select()
         .from(sp)
         .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, id)))
     )[0] ?? null;
   const src = await read(input.from);
   if (!src) throw new SeoError("La fiche Référencement de l'établissement source est vide.");
-  const values = Object.fromEntries(fields.map((f) => [f, src[f]])) as Partial<typeof src>;
-  const cur = await read(input.to);
-  const [row] = cur
-    ? await dbx
-        .update(sp)
-        .set({ ...values, updatedBy: ctx.userId, updatedAt: new Date() })
-        .where(eq(sp.id, cur.id))
-        .returning({ id: sp.id })
-    : await dbx
-        .insert(sp)
-        .values({ organizationId: ctx.organizationId, establishmentId: input.to, ...values, updatedBy: ctx.userId })
-        .returning({ id: sp.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.profile.copy",
-    entityType: "seo_profile",
-    entityId: row!.id,
-    after: { from: input.from, to: input.to, fields },
+  // Une information vide dans l'établissement source n'efface jamais celle de l'autre.
+  const isEmpty = (v: unknown) =>
+    v == null || v === "" || (typeof v === "object" && Object.values(v as object).every((x) => !x));
+  const copied = fields.filter((f) => !isEmpty(src[f]));
+  const skipped = fields.filter((f) => isEmpty(src[f]));
+  if (!copied.length)
+    throw new SeoError(
+      "Rien à copier : ces informations sont vides dans la fiche Référencement de l'établissement source.",
+    );
+  const values = Object.fromEntries(copied.map((f) => [f, src[f]])) as Partial<typeof src>;
+  return dbx.transaction(async (tx) => {
+    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
+    await unSeulGeste(tx, `fiche-seo:${input.to}`);
+    const cur = await read(input.to, tx);
+    const [row] = cur
+      ? await tx
+          .update(sp)
+          .set({ ...values, updatedBy: ctx.userId, updatedAt: new Date() })
+          .where(eq(sp.id, cur.id))
+          .returning({ id: sp.id })
+      : await tx
+          .insert(sp)
+          .values({ organizationId: ctx.organizationId, establishmentId: input.to, ...values, updatedBy: ctx.userId })
+          .returning({ id: sp.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "seo.profile.copy",
+      entityType: "seo_profile",
+      entityId: row!.id,
+      after: { from: input.from, to: input.to, fields: copied },
+    });
+    return { copied, skipped };
   });
-  return fields;
 }
 
 const parisParts = (now: Date) => {
@@ -151,11 +165,15 @@ const parisParts = (now: Date) => {
   return { weekday: g("weekday"), hour: Number(g("hour")), day: `${g("year")}-${g("month")}-${g("day")}` };
 };
 
+/** Établissements déjà relus ce lundi (le planificateur repasse tous les quarts d'heure) : jour fait, ou prochain essai. */
+const mondayRead = new Map<string, { day: string; retryAt: number | null }>();
+const RETRY_MS = 3_600_000;
+
 /**
  * Alerte du lundi (à partir de 9 h, Paris) : pour chaque établissement relié à Google ou Facebook d'une organisation réelle,
  * une notification « N informations à corriger en ligne » aux personnes qui gèrent le Marketing de cet établissement, si
  * des alertes importantes (poids ≥ 2) restent. Une seule par établissement et par semaine (notification déjà créée dans
- * les 20 dernières heures = rien). Lecture seule chez Google et Meta.
+ * les 20 dernières heures = rien) ; tout est juste = une seule lecture ce jour-là, lecture en échec = nouvel essai une heure après. Lecture seule chez Google et Meta.
  */
 export async function runPresenceAlerts(
   now: Date,
@@ -182,6 +200,8 @@ export async function runPresenceAlerts(
     checked = 0;
   for (const r of rows) {
     const est = r.establishmentId!;
+    const seen = mondayRead.get(est);
+    if (seen?.day === t.day && (seen.retryAt === null || now.getTime() < seen.retryAt)) continue;
     const href = `/referencement/presence?e=${est}`;
     const N = schema.notifications;
     const [already] = await dbx
@@ -203,8 +223,14 @@ export async function runPresenceAlerts(
     if (!ctx) continue;
     try {
       checked++;
+      mondayRead.set(est, { day: t.day, retryAt: now.getTime() + RETRY_MS });
       const p = await getPresence(ctx, est, t.day, null, dbx, metaFetcher);
+      // Google ou Facebook n'a pas répondu : l'établissement est relu une heure plus tard.
+      if (!p.issues.some((x) => x.code.endsWith(".lecture"))) mondayRead.set(est, { day: t.day, retryAt: null });
       const s = alertSummary(p.issues);
+      // L'alerte des lundis d'avant (C16-135) : corrigée, ou redite par la nouvelle. Une lecture en panne ne prouve rien.
+      if (s || !p.issues.some((x) => x.code.endsWith(".lecture")))
+        await settleNotifications(dbx, r.organizationId, { kinds: ["presence_a_corriger"], href });
       if (!s) continue;
       await notify(dbx, r.organizationId, to, { kind: "presence_a_corriger", title: s.title, body: s.body, href });
       notified++;

@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
-import { saveChecklistTemplate, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import {
   getHaccpDaySettings,
   haccpNow,
@@ -137,6 +138,19 @@ describe("À faire maintenant (v0.383)", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("C01-087 : un rappel qui n'a pas pu partir n'est pas noté comme envoyé", async () => {
+    await db.execute(
+      sql`ALTER TABLE notifications ADD CONSTRAINT panne_test CHECK (kind <> 'haccp_en_retard') NOT VALID`,
+    );
+    try {
+      await expect(runHaccpLateAlerts(at("11:50"))).rejects.toThrow();
+    } finally {
+      await db.execute(sql`ALTER TABLE notifications DROP CONSTRAINT panne_test`);
+    }
+    // Le test suivant envoie ce même rappel : il n'a pas été perdu.
+    expect(await db.select().from(schema.haccpLateAlerts)).toHaveLength(0);
+  });
+
   it("rappelle une seule fois au responsable une tâche en retard", async () => {
     // 11:50 : liste « Ouverture » (11:30) en retard de 20 min ≥ 15 min.
     const r1 = await runHaccpLateAlerts(at("11:50"));
@@ -153,7 +167,7 @@ describe("À faire maintenant (v0.383)", () => {
         ),
       );
     expect(notes).toHaveLength(1);
-    expect(notes[0]!.title).toBe("HACCP en retard à Le Bistrot : Ouverture");
+    expect(notes[0]!.title).toBe("HACCP en retard au Bistrot : Ouverture");
     expect(notes[0]!.userId).toBe(A.userId);
     const other = await db
       .select()
@@ -267,5 +281,42 @@ describe("À faire maintenant (v0.383)", () => {
     await saveWitnessSamples(A.ctx, est, true);
     expect((await getHaccpDaySettings(A.ctx, est)).witnessSamples).toBe(true);
     await expect(saveWitnessSamples(B.ctx, est, false)).rejects.toThrow();
+  });
+});
+
+describe("Tournée du matin oubliée (C01-212)", () => {
+  it("le relevé du soir, fait à l'heure, ne déclenche pas de rappel pour le soir", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Soir SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soir" })).id;
+    const f = (
+      await saveEquipment(A.ctx, null, {
+        establishmentId: e,
+        name: "Frigo bar",
+        kind: "refrigerateur",
+        tempMin: "0",
+        tempMax: "4",
+        readingsPerDay: 2,
+      })
+    ).id;
+    // Créé la veille : le jour du test est une journée entière.
+    await db.execute(sql`UPDATE equipment SET created_at = '2026-12-13T09:00:00Z' WHERE id = ${f}`);
+    await recordTemperatures(
+      A.ctx,
+      {
+        establishmentId: e,
+        entries: [{ equipmentId: f, temperature: "3", clientRef: "5b0b6f0e-1c1a-4d7e-9b44-2f6a1c3d9e12" }],
+        offline: { readAt: at("19:05").toISOString() },
+      },
+      db,
+      at("19:06"),
+    );
+    const n = await haccpNow(A.ctx, e, at("19:40"));
+    expect(n.tasks.map((t) => [t.key, t.state])).toEqual([["releve:11:00", "en_retard"]]);
+    await runHaccpLateAlerts(at("19:40"));
+    const keys = await db
+      .select({ k: schema.haccpLateAlerts.taskKey })
+      .from(schema.haccpLateAlerts)
+      .where(eq(schema.haccpLateAlerts.establishmentId, e));
+    expect(keys.map((x) => x.k)).toEqual(["releve:11:00"]);
   });
 });

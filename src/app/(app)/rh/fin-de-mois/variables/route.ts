@@ -5,6 +5,7 @@ import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { visibleFields, type VariableRow } from "@/lib/team/month-close";
 import { requestIp } from "@/lib/web/request-ip";
+import { fileFailure } from "@/lib/http/file-failure";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
       : await monthVariables(s.ctx, est, month);
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
-    return new Response("Introuvable", { status: 404 });
+    return fileFailure(e, "rh/fin-de-mois/variables", "Introuvable");
   }
   const fields = visibleFields(hasPermission(s.ctx, "team.sensitive"));
   const bytes = xlsxDoc(
@@ -47,6 +48,8 @@ export async function GET(req: Request) {
     // journalisé sous clock.view (avant le 20/12/2026, il échouait sur clock.manage).
     permission: hasPermission(s.ctx, "clock.manage") ? "clock.manage" : "clock.view",
     source: "data_export",
+    // Le nom du fichier est le même pour tous les restaurants : le suivi d'envoi lit l'établissement ici (C19-115).
+    entityId: est,
     fileName,
     disposition: "attachment",
     bytes,

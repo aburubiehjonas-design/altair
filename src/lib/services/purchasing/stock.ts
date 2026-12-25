@@ -4,8 +4,10 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { createHash } from "node:crypto";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { anyUuid } from "@/lib/db/uuid-list";
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -15,11 +17,13 @@ import {
   lastTransferPricesUnchecked,
   transferValuesByCategoryUnchecked,
 } from "@/lib/services/purchasing/stock-transfer-moves";
+import { allFor } from "@/lib/db/concurrency";
 import { writeAudit } from "@/lib/services/core/audit";
 import { closeConsumedLotsUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
+import { deliveredOrderOf, neverDelivered, stockEntryDate } from "@/lib/services/purchasing/stock-entry-date";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -32,8 +36,8 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 export const qtyStr = z
   .string()
   .trim()
@@ -41,31 +45,52 @@ export const qtyStr = z
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
 
 export type PriceSource = "facture" | "reception" | "catalogue" | "transfert" | "pennylane";
-/**
- * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
- * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
- * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue daté du jour du dernier achat ou plus récent
- * (mercuriale importée) l'emporte : on chiffre au prix du jour. La valorisation du stock reste aux prix payés.
- * Une entrée par transfert entre établissements (FIN-STOCK-008), plus récente que la dernière facture ou réception, donne le
- * dernier prix de l'établissement d'arrivée (source « transfert »), sauf avec `excludeTransfers` (détection des hausses,
- * mercuriale, comparatif d'offres, coût des fiches techniques à l'échelle de l'organisation : un transfert n'est pas un prix
- * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
- * Ne vérifie aucun droit (AC-19, audit Achats du 18/12/2026) : l'appelant contrôle la permission et le périmètre.
- */
-export async function lastPricesUnchecked(
+type DerniersAchats = Awaited<ReturnType<typeof derniersAchatsUncached>>;
+/** Derniers prix facturés et reçus, relus seulement quand un achat a changé (vitesse, tour 29). */
+const KEPT_LAST = new LectureGardee<DerniersAchats>((v) => v.rows.length + v.rec.length, 120_000);
+
+async function derniersAchats(
   ctx: AccessContext,
   establishmentIds: string[],
-  asOf: string | null,
-  itemIds?: string[],
-  dbx: DB = defaultDb,
-  opts: { preferNewerCatalog?: boolean; excludeTransfers?: boolean } = {},
+  jour: string,
+  borne: boolean,
+  itemIds: string[] | undefined,
+  dbx: DB,
+): Promise<DerniersAchats> {
+  const org = ctx.organizationId,
+    read = () => derniersAchatsUncached(ctx, establishmentIds, jour, borne, itemIds, dbx);
+  if (dbx !== defaultDb) return read();
+  const items = itemIds
+    ? createHash("sha1")
+        .update([...itemIds].sort().join())
+        .digest("hex")
+    : "tous";
+  return KEPT_LAST.lire(
+    `${org}|${[...establishmentIds].sort().join()}|${jour}|${borne}|${items}`,
+    () =>
+      empreinteDe(dbx, [
+        { suivie: "purchase_invoices", org },
+        { suivie: "purchase_invoice_lines", org },
+        // Commandes reçues seulement ; leurs lignes ne peuvent plus changer (altair_order_lines_frozen).
+        { suivie: "purchase_orders", org, scopes: establishmentIds, recues: true },
+        { suivie: "suppliers", org },
+        // Sans liste, tous les articles de l'organisation sont cherchés : un article ajouté compte.
+        ...(itemIds ? [] : [{ table: schema.purchaseItems, where: eq(schema.purchaseItems.organizationId, org) }]),
+      ]),
+    read,
+  );
+}
+
+async function derniersAchatsUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  jour: string,
+  /** Vrai : rien après `jour`. Faux : sans limite, `jour` ne sert qu'à la fenêtre des réceptions récentes. */
+  borne: boolean,
+  itemIds: string[] | undefined,
+  dbx: DB,
 ) {
-  /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
-  const out = new Map<
-    string,
-    { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null }
-  >();
-  if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
+  const asOf = borne ? jour : null;
   // Test de charge 20 restaurants (vitesse lot 2) : une seule ligne par produit lue en base (DISTINCT ON), plus tout l'historique.
   const rows = await dbx
     .selectDistinctOn([schema.purchaseInvoiceLines.itemId], {
@@ -95,15 +120,6 @@ export async function lastPricesUnchecked(
       desc(schema.purchaseInvoices.invoiceDate),
       desc(schema.purchaseInvoiceLines.createdAt),
     );
-  for (const r of rows)
-    if (r.itemId && !out.has(r.itemId))
-      out.set(r.itemId, {
-        price: r.price,
-        date: r.date,
-        supplier: r.supplier,
-        source: "facture",
-        supplierId: r.supplierId,
-      });
   // Réceptions de commandes : prix réellement livré, retenu s'il est plus récent que la dernière facture.
   // PERF-01 (audit performance 19/12/2026) : on lit d'abord les réceptions des RECENT_PRICE_DAYS derniers jours ; seuls les
   // articles sans réception récente vont chercher plus loin. Résultat identique (la dernière réception d'un article trouvée
@@ -139,7 +155,7 @@ export async function lastPricesUnchecked(
         desc(schema.purchaseOrders.receivedDate),
         desc(schema.purchaseOrders.updatedAt),
       );
-  const since = addDays(asOf ?? parisToday(), -RECENT_PRICE_DAYS);
+  const since = addDays(jour, -RECENT_PRICE_DAYS);
   const recent = await receptions([
     sql`${schema.purchaseOrders.receivedDate} >= ${since}::date`,
     itemIds ? anyUuid(schema.purchaseOrderLines.itemId, itemIds) : undefined,
@@ -165,6 +181,45 @@ export async function lastPricesUnchecked(
         ])),
       ]
     : recent;
+  return { rows, rec };
+}
+
+/**
+ * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
+ * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
+ * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue daté du jour du dernier achat ou plus récent
+ * (mercuriale importée) l'emporte : on chiffre au prix du jour. La valorisation du stock reste aux prix payés.
+ * Une entrée par transfert entre établissements (FIN-STOCK-008), plus récente que la dernière facture ou réception, donne le
+ * dernier prix de l'établissement d'arrivée (source « transfert »), sauf avec `excludeTransfers` (détection des hausses,
+ * mercuriale, comparatif d'offres, coût des fiches techniques à l'échelle de l'organisation : un transfert n'est pas un prix
+ * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
+ * Ne vérifie aucun droit (AC-19, audit Achats du 18/12/2026) : l'appelant contrôle la permission et le périmètre.
+ */
+export async function lastPricesUnchecked(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  asOf: string | null,
+  itemIds?: string[],
+  dbx: DB = defaultDb,
+  opts: { preferNewerCatalog?: boolean; excludeTransfers?: boolean } = {},
+) {
+  /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
+  const out = new Map<
+    string,
+    { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null }
+  >();
+  if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
+  const { rows, rec } = await derniersAchats(ctx, establishmentIds, asOf ?? parisToday(), asOf !== null, itemIds, dbx);
+  for (const r of rows)
+    if (r.itemId && !out.has(r.itemId))
+      out.set(r.itemId, {
+        price: r.price,
+        date: r.date,
+        supplier: r.supplier,
+        source: "facture",
+        supplierId: r.supplierId,
+      });
+  // Réception : prix réellement livré, retenu s'il est plus récent que la dernière facture.
   const seen = new Set<string>();
   for (const r of rec) {
     if (seen.has(r.itemId) || !r.price || !r.date) continue;
@@ -227,6 +282,7 @@ export async function lastPricesUnchecked(
       supplier: schema.suppliers.name,
       supplierId: schema.purchaseItems.defaultSupplierId,
       createdAt: schema.purchaseItems.createdAt,
+      convertedAt: schema.purchaseItems.unitConvertedAt,
     })
     .from(schema.purchaseItems)
     .leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseItems.defaultSupplierId))
@@ -238,26 +294,57 @@ export async function lastPricesUnchecked(
       ),
     );
   // La fiche produit ne garde que le dernier prix catalogue : pour une date passée, on relit l'historique des changements.
-  const history = asOf
-    ? await catalogPricesAsOf(
-        ctx,
-        asOf,
-        catalog.filter((c) => c.date && c.date > asOf).map((c) => c.id),
-        dbx,
-      )
-    : new Map<string, { price: string; date: string; supplier: string | null }>();
+  // Sans date demandée, c'est aujourd'hui : une mercuriale à venir n'est pas utilisée avant sa date (C03-025).
+  const day = asOf ?? parisToday();
+  const history = await catalogPricesAsOf(
+    ctx,
+    day,
+    catalog.filter((c) => c.date && c.date > day).map((c) => c.id),
+    dbx,
+  );
+  // Prix posé à la création du produit, le jour même d'un achat : l'achat est forcément venu après, son prix l'emporte (C03-038).
+  const sameDay = opts.preferNewerCatalog
+    ? catalog.filter((c) => c.date && out.get(c.id)?.date === c.date && parisDate(c.createdAt) === c.date)
+    : [];
+  const H = schema.catalogPriceChanges;
+  const changed = new Set(
+    sameDay.length
+      ? (
+          await dbx
+            .selectDistinct({ id: H.itemId })
+            .from(H)
+            .where(
+              and(
+                eq(H.organizationId, ctx.organizationId),
+                anyUuid(
+                  H.itemId,
+                  sameDay.map((c) => c.id),
+                ),
+              ),
+            )
+        ).map((r) => r.id)
+      : [],
+  );
+  const typedAtCreation = new Set(sameDay.filter((c) => !changed.has(c.id)).map((c) => c.id));
   for (const c of catalog) {
     let cand: { price: string; date: string; supplier: string | null } | undefined;
-    if (!asOf || (c.date ?? "0001-01-01") <= asOf) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
+    if ((c.date ?? "0001-01-01") <= day) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
     else {
       const h = history.get(c.id);
       // Ancien prix d'un changement manuel postérieur : retenu seulement si le produit existait déjà à cette date.
-      if (h && (h.date || parisDate(c.createdAt) <= asOf)) cand = h;
+      if (h && (h.date || parisDate(c.createdAt) <= day)) cand = h;
     }
     if (!cand) continue;
     const cur = out.get(c.id);
     // À date égale, le prix catalogue l'emporte : une mercuriale appliquée le jour d'une réception est le prix du jour.
-    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date))
+    // Produit passé au litre ou au kilo : un achat d'avant est un prix par fût, le prix converti de la fiche le remplace (C03-077).
+    const converted = c.convertedAt ? parisDate(c.convertedAt) : null;
+    const oldUnit = !!cur && !!converted && cur.date <= converted && cand.date >= converted;
+    if (
+      !cur ||
+      oldUnit ||
+      (opts.preferNewerCatalog && cand.date && cand.date >= cur.date && !typedAtCreation.has(c.id))
+    )
       out.set(c.id, {
         price: cand.price,
         date: cand.date,
@@ -325,13 +412,24 @@ export async function accessibleEstablishmentIds(ctx: AccessContext, dbx: DB) {
   return (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
 }
 
-/** Articles actifs de l'organisation (base des inventaires et des fiches techniques). */
-export async function listItems(ctx: AccessContext, dbx: DB = defaultDb) {
+/**
+ * Articles actifs de l'organisation (base des inventaires et des fiches techniques). `keep` : articles à montrer même
+ * archivés, par exemple ceux déjà comptés dans un inventaire en cours, dont la valeur sera validée avec le reste.
+ */
+export async function listItems(ctx: AccessContext, dbx: DB = defaultDb, keep: readonly string[] = []) {
   assertPermission(ctx, "stock.view");
   return dbx
     .select()
     .from(schema.purchaseItems)
-    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
+    .where(
+      and(
+        eq(schema.purchaseItems.organizationId, ctx.organizationId),
+        or(
+          isNull(schema.purchaseItems.archivedAt),
+          keep.length ? inArray(schema.purchaseItems.id, [...keep]) : undefined,
+        ),
+      ),
+    )
     .orderBy(asc(schema.purchaseItems.category), asc(sql`lower(${schema.purchaseItems.name})`));
 }
 
@@ -386,6 +484,8 @@ export async function createInventory(
     })
     .parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  // Un inventaire validé ne s'annule pas : daté de l'an prochain par erreur, il resterait « le dernier » jusque-là.
+  if (data.countDate > parisToday()) throw new StockError("La date de l'inventaire ne peut pas être dans le futur.");
   await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.countDate, (m) => new StockError(m), {
     inventory: true,
   });
@@ -459,7 +559,8 @@ export async function getInventory(ctx: AccessContext, id: string, dbx: DB = def
 export async function saveInventoryCounts(
   ctx: AccessContext,
   id: string,
-  counts: { itemId: string; quantity: string }[],
+  /** `unit` : unité affichée au moment du comptage ; une page restée ouverte pendant une conversion est refusée. */
+  counts: { itemId: string; quantity: string; unit?: string }[],
   dbx: DB = defaultDb,
   opts: { merge?: boolean } = {},
 ) {
@@ -472,13 +573,13 @@ export async function saveInventoryCounts(
   const parsed = filled.map((c, i) => {
     const q = qtyStr.safeParse(c.quantity);
     if (!q.success || !isUuid(c.itemId)) throw new StockError(`Ligne ${i + 1} : quantité invalide (ex. 2,5).`);
-    return { itemId: c.itemId, quantity: q.data };
+    return { itemId: c.itemId, quantity: q.data, unit: c.unit };
   });
   if (new Set(parsed.map((p) => p.itemId)).size !== parsed.length)
     throw new StockError("Un article apparaît deux fois.");
   const items = parsed.length
     ? await dbx
-        .select({ id: schema.purchaseItems.id })
+        .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit })
         .from(schema.purchaseItems)
         .where(
           and(
@@ -491,6 +592,12 @@ export async function saveInventoryCounts(
         )
     : [];
   if (items.length !== parsed.length) throw new StockError("Article inconnu dans cet inventaire.");
+  const shownIn = new Map(parsed.map((p) => [p.itemId, p.unit]));
+  const moved = items.find((i) => shownIn.get(i.id) && shownIn.get(i.id) !== i.unit);
+  if (moved)
+    throw new StockError(
+      `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${shownIn.get(moved.id)} : rechargez la page et recomptez ce produit.`,
+    );
   return dbx.transaction(async (tx) => {
     await lockDraftInventory(ctx, tx, id, "Inventaire déjà validé : il ne peut plus être modifié.");
     if (opts.merge) {
@@ -525,12 +632,45 @@ export async function saveInventoryCounts(
   });
 }
 
+/**
+ * Comptage renvoyé alors que cette personne vient de valider cet inventaire avec les mêmes quantités (la réponse s'était
+ * perdue, chantier appli Commande) : rend le nombre d'articles comptés, ou `null` si la saisie est vraiment différente.
+ */
+export async function countsAlreadyValidated(
+  ctx: AccessContext,
+  id: string,
+  counts: { itemId: string; quantity: string }[],
+  dbx: DB = defaultDb,
+): Promise<number | null> {
+  assertPermission(ctx, "stock.manage");
+  const inv = await loadInventory(ctx, id, dbx);
+  if (!inv || inv.status !== "validated" || inv.validatedBy !== ctx.userId) return null;
+  const lines = await dbx
+    .select({ itemId: schema.inventoryLines.itemId, quantity: schema.inventoryLines.quantity })
+    .from(schema.inventoryLines)
+    .where(
+      and(eq(schema.inventoryLines.inventoryId, id), eq(schema.inventoryLines.organizationId, ctx.organizationId)),
+    );
+  const saved = new Map(lines.map((l) => [l.itemId, l.quantity]));
+  const same = counts.every((c) => {
+    const kept = saved.get(c.itemId);
+    if (c.quantity.trim() === "") return kept === undefined;
+    const q = qtyStr.safeParse(c.quantity);
+    return kept !== undefined && q.success && new D(kept).eq(q.data);
+  });
+  return same ? lines.length : null;
+}
+
 /** Valide : chaque ligne est valorisée selon la méthode de l'organisation (dernier prix, CUMP ou FIFO) à la date d'inventaire, puis l'inventaire est figé. */
 export async function validateInventory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   const data = await getInventory(ctx, id, dbx);
   if (!data) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (data.inv.status !== "draft") throw new StockError("Inventaire déjà validé.");
+  if (data.inv.countDate > parisToday())
+    throw new StockError(
+      `Cet inventaire est daté du ${frDate(data.inv.countDate)} : il se valide à partir de ce jour. Si la date est fausse, supprimez ce brouillon et recommencez avec la bonne date.`,
+    );
   await assertStockPeriodOpen(
     dbx,
     ctx.organizationId,
@@ -602,6 +742,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
         throw new StockError(
           "Les quantités de cet inventaire viennent d'être modifiées : rechargez la page puis validez à nouveau.",
         );
+      const valued: { id: string; cost: string; value: string }[] = [];
       for (const l of data.lines) {
         const last = prices.get(l.line.itemId)!.price;
         const pl = prevLines.get(l.line.itemId);
@@ -613,11 +754,16 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
         const cost = (v.unitCost ?? toDecimal(last)).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed();
         const value = v.value ?? inventoryLineValue(l.line.quantity, last)!;
         total = total.add(value);
-        await tx
-          .update(schema.inventoryLines)
-          .set({ unitCost: cost, value: value.toFixed() })
-          .where(eq(schema.inventoryLines.id, l.line.id));
+        valued.push({ id: l.line.id, cost, value: value.toFixed() });
       }
+      // Une seule requête par paquet de 500 lignes : ligne par ligne, 1 000 produits faisaient 1 000 allers-retours.
+      for (let i = 0; i < valued.length; i += 500)
+        await tx.execute(sql`UPDATE inventory_lines l SET unit_cost = v.cost::numeric, value = v.value::numeric
+          FROM (VALUES ${sql.join(
+            valued.slice(i, i + 500).map((v) => sql`(${v.id}, ${v.cost}, ${v.value})`),
+            sql`, `,
+          )}) AS v(id, cost, value)
+          WHERE l.id = v.id::uuid AND l.inventory_id = ${id} AND l.organization_id = ${ctx.organizationId}`);
       await tx
         .update(schema.inventories)
         .set({ status: "validated", totalValue: total.toFixed(), validatedBy: ctx.userId, validatedAt: new Date() })
@@ -678,7 +824,7 @@ export async function consumptionBetween(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "stock.view");
-  const [a, b] = await Promise.all([getInventory(ctx, openingId, dbx), getInventory(ctx, closingId, dbx)]);
+  const [a, b] = await allFor(dbx, [() => getInventory(ctx, openingId, dbx), () => getInventory(ctx, closingId, dbx)]);
   if (!a || !b) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (a.inv.status !== "validated" || b.inv.status !== "validated")
     throw new StockError("Les deux inventaires doivent être validés.");
@@ -686,6 +832,11 @@ export async function consumptionBetween(
     throw new StockError("Les deux inventaires doivent concerner le même établissement.");
   if (a.inv.countDate >= b.inv.countDate)
     throw new StockError("L'inventaire initial doit précéder l'inventaire final.");
+  // CA19-02 : une marchandise entre en stock le jour de la livraison, pas le jour de sa facture. La facture d'une commande
+  // livrée compte donc à la date de réception (à son prix), et l'avoir d'un produit jamais arrivé avec elle : une livraison du
+  // 29 facturée le 3 du mois suivant disparaissait du premier inventaire et gonflait le suivant. Les autres avoirs (produit
+  // rendu, erreur de prix) gardent leur date.
+  const stockDate = stockEntryDate();
   const purchases = await dbx
     .select({
       kind: schema.purchaseInvoices.kind,
@@ -694,13 +845,19 @@ export async function consumptionBetween(
     })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .leftJoin(schema.purchaseOrders, deliveredOrderOf())
     .where(
       and(
         eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
         eq(schema.purchaseInvoices.establishmentId, a.inv.establishmentId),
-        gt(schema.purchaseInvoices.invoiceDate, a.inv.countDate),
-        lte(schema.purchaseInvoices.invoiceDate, b.inv.countDate),
+        sql`${stockDate} > ${a.inv.countDate}::date`,
+        sql`${stockDate} <= ${b.inv.countDate}::date`,
         isNull(schema.purchaseInvoices.cancelledAt),
+        // C19-212 : avoir d'un produit jamais livré (ou facturé en trop), sur une commande sans facture saisie. La réception ne
+        // compte que ce qui est arrivé : déduire aussi cet avoir retirerait la même marchandise deux fois.
+        sql`NOT (${neverDelivered()} AND ${schema.purchaseInvoices.purchaseOrderId} IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM purchase_invoices f WHERE f.purchase_order_id = ${schema.purchaseInvoices.purchaseOrderId}
+            AND f.cancelled_at IS NULL AND f.kind = 'invoice'))`,
       ),
     );
   const cats = new Map<string, { opening: Money; purchases: Money; transfers: Money; closing: Money }>();
@@ -722,6 +879,7 @@ export async function consumptionBetween(
     );
   // AC-09 (audit Achats du 18/12/2026) : un restaurant ne saisit pas de factures ; ses achats sont ses réceptions de
   // commande. Une réception sans facture reliée compte au prix livré (une facture issue d'une réception est déjà comptée).
+  // Un avoir porte lui aussi le numéro de la commande : il ne remplace pas la facture (C19-211).
   const O = schema.purchaseOrders,
     OL = schema.purchaseOrderLines;
   const received = await dbx
@@ -741,7 +899,7 @@ export async function consumptionBetween(
         gt(O.receivedDate, a.inv.countDate),
         lte(O.receivedDate, b.inv.countDate),
         sql`${OL.receivedQuantity} > 0`,
-        sql`NOT EXISTS (SELECT 1 FROM purchase_invoices pi WHERE pi.purchase_order_id = ${O.id} AND pi.cancelled_at IS NULL)`,
+        sql`NOT EXISTS (SELECT 1 FROM purchase_invoices pi WHERE pi.purchase_order_id = ${O.id} AND pi.cancelled_at IS NULL AND pi.kind = 'invoice')`,
       ),
     );
   for (const r of received)

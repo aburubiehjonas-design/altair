@@ -13,8 +13,10 @@ import {
   saveEmployerSignature,
   saveEmployerStamp,
   updateEmployer,
+  withCompanyMarks,
 } from "@/lib/services/team/hr-documents";
 import { saveMailSettings } from "@/lib/services/core/mail";
+import { openFileData } from "@/lib/team/file-crypt";
 import { requestSignature, signWithMySignature, SignatureError } from "@/lib/services/team/signatures";
 import { PlanningSignatureError, mySignatureOnFile, saveMySignature } from "@/lib/services/team/planning-signatures";
 import { acceptInvite, grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-space";
@@ -32,6 +34,15 @@ const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
 // Plus petit JPEG reconnu par ses premiers octets (le PDF n'est pas généré avec : contrôle d'entrée seulement).
 const JPEG_HEAD = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]).toString("base64")}`;
 
+const mentions = {
+  representativeName: "Jean DUPONT",
+  representativeTitle: "Président",
+  siret: "123 456 789 00007",
+  addressLine: "1 rue Exemple",
+  postalCode: "75000",
+  city: "Paris",
+};
+
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Tampon");
@@ -46,14 +57,7 @@ beforeAll(async () => {
       city: "Paris",
     })
   ).id;
-  await updateEmployer(A.ctx, est, {
-    representativeName: "Jean DUPONT",
-    representativeTitle: "Président",
-    siret: "123 456 789 00007",
-    addressLine: "1 rue Exemple",
-    postalCode: "75000",
-    city: "Paris",
-  });
+  await updateEmployer(A.ctx, est, mentions);
   await saveMailSettings(
     A.ctx,
     { address: "resto@gmail.com", senderName: "Tampon", appPassword: "abcd efgh ijkl mnop" },
@@ -127,6 +131,32 @@ describe("Signataire de l'établissement (v0.286)", () => {
     expect(actions).toEqual(expect.arrayContaining(["employer.initials_set", "employer.stamp_set"]));
   });
 
+  it("le gérant change : ni l'ancienne signature ni l'ancien paraphe ne sont apposés, le tampon reste (C07-037)", async () => {
+    const nommer = (representativeName: string) => updateEmployer(A.ctx, est, { ...mentions, representativeName });
+    await saveEmployerSignature(A.ctx, est, testPngDataUrl());
+    await saveEmployerInitials(A.ctx, est, "JD");
+    // Même personne écrite autrement : rien ne change.
+    await nommer("M. DUPONT Jean");
+    expect(await employerSignatureInfo(A.ctx, est)).toMatchObject({ initials: "JD", replacedSigner: null });
+    await nommer("Zoé Exemple");
+    expect(await employerSignatureInfo(A.ctx, est)).toMatchObject({
+      dataUrl: null,
+      initialsCustom: false,
+      replacedSigner: "Jean DUPONT",
+    });
+    expect((await employerSignatureInfo(A.ctx, est)).stampDataUrl).not.toBeNull();
+    const [co] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id));
+    expect((await withCompanyMarks(A.org.id, co!.id, [])).sig).toMatchObject({ png: null, signerName: "Zoé Exemple" });
+    // Le nouveau trace la sienne : elle sert aussitôt, sans le paraphe de l'ancien.
+    await saveEmployerSignature(A.ctx, est, testPngDataUrl());
+    const info = await employerSignatureInfo(A.ctx, est);
+    expect(info).toMatchObject({ replacedSigner: null, initialsCustom: false });
+    expect(info.dataUrl).not.toBeNull();
+    await deleteEmployerSignature(A.ctx, est);
+    await nommer("Jean DUPONT");
+    expect((await employerSignatureInfo(A.ctx, est)).dataUrl).toBeNull();
+  });
+
   it("signature et tampon apposés et déplaçables ; tampon retiré à la demande ; supprimer la signature garde le tampon", async () => {
     const bare = await generateHrDocument(A.ctx, emp, "attestation", null, undefined, { noStamp: "1" });
     const stamped = await generateHrDocument(A.ctx, emp, "attestation", null);
@@ -157,7 +187,7 @@ describe("Signataire de l'établissement (v0.286)", () => {
   });
 });
 
-describe("Mentions employeur dans Administration › établissement (v0.286)", () => {
+describe("Mentions employeur dans Réglages › Mes restaurants (v0.286)", () => {
   it("le formulaire compact garde SIRET, APE et adresse de la fiche de l'établissement", async () => {
     await updateEmployer(
       A.ctx,
@@ -207,11 +237,36 @@ describe("Mon planning › Ma signature (v0.286)", () => {
       { current: "Responsable-Connu-1", next: "Le-Mien-Rien-Qu-A-Moi-7", keepSessionId: "aucune" },
       META,
     );
-    await signWithMySignature(empCtx, id, META);
+    // C12-130 : tracé enregistré abîmé (envoi coupé) → refus clair, jamais un contrat « signé » sans signature.
+    const mine = eq(schema.employeeSignatures.employeeId, emp);
+    await db
+      .update(schema.employeeSignatures)
+      .set({ png: row!.png.subarray(0, 60) })
+      .where(mine);
+    await expect(signWithMySignature(empCtx, id, META)).rejects.toThrow(/abîmée/);
+    await db.update(schema.employeeSignatures).set({ png: row!.png }).where(mine);
+    // Boîte du restaurant déliée entre-temps : aucun e-mail ne part, ALTAIR ne l'annonce pas au salarié.
+    await db
+      .delete(schema.integrationConnections)
+      .where(
+        and(
+          eq(schema.integrationConnections.organizationId, A.org.id),
+          eq(schema.integrationConnections.provider, "gmail"),
+        ),
+      );
+    expect(await signWithMySignature(empCtx, id, META)).toMatchObject({ emailed: false });
     const [r] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id));
     expect(r!.status).toBe("signe");
     expect(r!.signedName).toBe("Léa Martin");
     expect(r!.drawnSignature!.length).toBe(row!.png.length);
+    // C12-131 : le certificat dit la preuve réelle, sans inventer un code reçu par e-mail ni un nom saisi.
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    const signed = new Uint8Array(openFileData(r!.signedPdf!));
+    const { text } = await extractText(await getDocumentProxy(signed), { mergePages: true });
+    const certificat = text.slice(text.indexOf("CERTIFICAT DE SIGNATURE"));
+    expect(certificat).toContain("connecté à son compte personnel");
+    expect(certificat).not.toContain("code à usage unique");
+    expect(certificat).not.toContain("Lu et approuvé");
     await expect(signWithMySignature(empCtx, id, META)).rejects.toThrow(/déjà signé/);
     const [audit] = await db
       .select()

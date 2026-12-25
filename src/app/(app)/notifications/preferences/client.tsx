@@ -1,8 +1,11 @@
 "use client";
-import { GESTE_COUPURE, envoiSansCoupure, estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { GESTE_COUPURE, envoiSansCoupure, estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { useEffect, useState, useTransition } from "react";
+import { showToast } from "@/components/ui/toast";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { pushPublicKeyAction, savePushAction, togglePreferenceAction } from "../actions";
+import { deviceLabel } from "@/lib/notify/device-label";
+import { freshSubscription, webPushInput } from "@/lib/notify/web-push-client";
 import { activateNativePush, nativePushAvailable } from "@/components/shell/app-push";
 
 /** Interrupteur d'un canal pour un sujet (enregistré tout de suite). */
@@ -11,14 +14,16 @@ export function PrefToggle({
   channel,
   enabled,
   label,
+  short,
 }: {
   category: string;
   channel: string;
   enabled: boolean;
   label: string;
+  /** Nom du canal affiché à côté de la case au téléphone (à l'ordinateur, il est en tête de colonne). */
+  short?: string;
 }) {
   const [on, setOn] = useState(enabled);
-  const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   useEffect(() => {
@@ -27,17 +32,16 @@ export function PrefToggle({
     return () => clearTimeout(t);
   }, [saved]);
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+    <label className="relative inline-flex min-h-11 min-w-8 cursor-pointer items-center gap-2 text-sm">
       <input
         type="checkbox"
-        className="h-4 w-4 accent-[var(--accent)]"
+        className="h-5 w-5 shrink-0 accent-[var(--accent)]"
         checked={on}
         disabled={pending}
         aria-label={label}
         onChange={(e) => {
           const next = e.currentTarget.checked;
           setOn(next);
-          setErr(null);
           setSaved(false);
           start(async () => {
             const r = await envoiSansCoupure(togglePreferenceAction(category, channel, next), {
@@ -46,59 +50,40 @@ export function PrefToggle({
             });
             if (r.status === "error") {
               setOn(!next);
-              setErr(r.message);
+              showToast(r.message ?? "Réglage non enregistré.", "erreur");
             } else setSaved(true);
           });
         }}
       />
-      {pending && <span className="text-xs text-muted">Enregistrement…</span>}
-      {saved && !pending && (
-        <span role="status" className="text-xs font-semibold text-success" data-pref-saved>
-          Enregistré
+      {short && (
+        <span aria-hidden className="text-xs font-medium text-fg @2xl:hidden">
+          {short}
         </span>
       )}
-      {err && (
-        <span role="alert" className="text-xs text-danger">
-          {err}
+      {/* Sous la case, sans déplacer la ligne. */}
+      {saved && !pending && (
+        <span
+          role="status"
+          className="absolute left-0 top-full -mt-2.5 whitespace-nowrap text-xs font-semibold text-success @2xl:left-1/2 @2xl:-translate-x-1/2"
+          data-pref-saved
+        >
+          Enregistré
         </span>
       )}
     </label>
   );
 }
 
-function b64ToBytes(b64: string) {
-  const s = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(s, (c) => c.charCodeAt(0));
-}
-function deviceLabel() {
-  const ua = navigator.userAgent;
-  const b = /Edg\//.test(ua)
-    ? "Edge"
-    : /Firefox\//.test(ua)
-      ? "Firefox"
-      : /Chrome\//.test(ua)
-        ? "Chrome"
-        : /Safari\//.test(ua)
-          ? "Safari"
-          : "Navigateur";
-  const o = /Android/.test(ua)
-    ? "Android"
-    : /iPhone|iPad/.test(ua)
-      ? "iPhone/iPad"
-      : /Mac OS X/.test(ua)
-        ? "Mac"
-        : /Windows/.test(ua)
-          ? "Windows"
-          : /Linux/.test(ua)
-            ? "Linux"
-            : "appareil";
-  return `${b} sur ${o}`;
-}
-
 type PushState = "checking" | "unsupported" | "denied" | "ready" | "on" | "native" | "app-old";
 
 /** Activer les notifications push sur ce navigateur (service worker + abonnement Web Push). */
-export function PushActivate() {
+export function PushActivate({
+  lost = [],
+  registered = true,
+}: {
+  /** Noms des appareils retirés parce qu'ils ne répondaient plus. */ lost?: readonly string[];
+  /** La personne a au moins un appareil enregistré ici. */ registered?: boolean;
+}) {
   // Ce que le navigateur dit tout de suite ; l'abonnement existant se vérifie ensuite (asynchrone).
   const known = useClientValue<PushState | null>(() => {
     // Application des stores (v0.414) : notifications du téléphone par l'application elle-même, pas par le navigateur.
@@ -135,20 +120,22 @@ export function PushActivate() {
         }
         const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
         await navigator.serviceWorker.ready;
-        const sub =
-          (await reg.pushManager.getSubscription()) ??
-          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }));
-        const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-        const r = await savePushAction({ endpoint: j.endpoint, keys: j.keys, label: deviceLabel() });
+        // Après un retrait, réenregistrer l'abonnement gardé par le navigateur le faisait retirer au premier envoi, sans fin.
+        const kept = lost.includes(deviceLabel(navigator.userAgent)) ? null : await reg.pushManager.getSubscription();
+        const sub = kept ?? (await freshSubscription(reg, key));
+        const r = await savePushAction(webPushInput(sub));
         setMsg(r.message);
         if (r.status === "success") setState("on");
       } catch (e) {
         setMsg(
-          estCoupureReseau(e) ? GESTE_COUPURE : `Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`,
+          estCoupureReseau(e)
+            ? selonPanne(e, GESTE_COUPURE)
+            : `Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`,
         );
       }
     });
-  if (state === "checking") return null;
+  // Place du bouton gardée pendant la vérification : le reste de la page ne descend pas quand il arrive.
+  if (state === "checking") return <div aria-hidden className="h-10 pointer-coarse:h-11" data-push-checking />;
   return (
     <div className="space-y-2 text-sm">
       {state === "app-old" && (
@@ -171,7 +158,7 @@ export function PushActivate() {
               }
             })
           }
-          className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           {pending ? "Activation…" : "Activer sur ce téléphone"}
         </button>
@@ -193,9 +180,13 @@ export function PushActivate() {
           type="button"
           onClick={activate}
           disabled={pending}
-          className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
-          {pending ? "Activation…" : state === "on" ? "Réenregistrer cet appareil" : "Activer sur cet appareil"}
+          {pending
+            ? "Activation…"
+            : state === "on" && registered
+              ? "Réenregistrer cet appareil"
+              : "Activer sur cet appareil"}
         </button>
       )}
       {msg && (

@@ -12,22 +12,23 @@
  * - Jamais : aucun prix de vente modifié, aucune commande passée, aucune réponse au fournisseur.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { mapLimit } from "@/lib/db/concurrency";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, not, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { servedOrg } from "@/lib/db/served";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
 import { withTenant, withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { estInfecte } from "@/lib/services/core/fichiers-recus";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { platformInboxBox } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
-import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/price-import";
+import { applyPriceList, previewPriceList, type PreviewLine } from "@/lib/services/purchasing/price-import";
 import { extractPriceRows, readTable, type PriceListRow } from "@/lib/imports/price-list";
-import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
-import { ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
+import { ocrBest, type OcrMime } from "@/lib/ocr/tesseract";
 import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
 import {
@@ -36,11 +37,14 @@ import {
   autoDecision,
   bareEmail,
   inboxAddress,
+  looksLikePriceList,
   newInboxToken,
-  pickPriceListAttachment,
+  priceListAttachments,
   supplierFromSender,
   tokensFromRecipients,
 } from "@/lib/purchasing/price-list-inbox";
+import { LECTURE_PAR_MAIL_MS, lectureDisponible, noterLecture } from "@/lib/purchasing/budget-lecture";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class PriceListInboxError extends DomainError {}
 
@@ -54,8 +58,17 @@ export interface InboxMessage {
   date: Date;
   recipients: string[];
   attachments: { fileName: string; mime: string; size: number; content: Uint8Array }[];
+  /** Pièce (ou e-mail entier, nom absent) au-dessus de la limite de poids : pas lue, signalée au restaurant. */
+  tooHeavy?: { fileName: string | null };
 }
-export type InboxFetcher = (box: { user: string; pass: string }, since: Date) => Promise<InboxMessage[]>;
+/** E-mail vu par ses seuls en-têtes, avant tout téléchargement. */
+export type InboxHeader = { messageId: string; tokens: string[] };
+/** `aLire` répond, dans l'ordre reçu, si chaque e-mail mérite d'être téléchargé. */
+export type InboxFetcher = (
+  box: { user: string; pass: string },
+  since: Date,
+  aLire: (list: InboxHeader[]) => Promise<boolean[]>,
+) => Promise<InboxMessage[]>;
 
 type Inbox = typeof schema.priceListInboxes.$inferSelect;
 
@@ -309,7 +322,7 @@ async function readPriceList(a: { fileName: string; mime: string; content: Uint8
   if (attachmentKind(a) === "scan") {
     const mime = ocrMime(a);
     if (!mime) return null;
-    const text = await ocrDocument(a.content, mime);
+    const text = await ocrBest(a.content, mime, priceCount, Infinity);
     return { rows: priceRowsFromText(text).rows, text };
   }
   const table = readTable(a.fileName, a.content);
@@ -331,91 +344,164 @@ type OrgOutcome = {
   pending: PendingPriceLine[];
 };
 
+/** Taux écrit dans le fichier ; sans lui, la fiche garde le sien ou reçoit celui de sa famille. */
+const fileRate = (l: PreviewLine) => (l.vat?.from === "fichier" ? { vatRate: l.vat.rate } : {});
+const pendingLine = (
+  l: PreviewLine,
+  variation: string | null,
+  reason: PendingPriceLine["reason"],
+): PendingPriceLine => ({
+  line: l.line,
+  ref: l.ref,
+  name: l.name,
+  rawPrice: l.rawPrice,
+  itemId: l.item?.id ?? null,
+  itemName: l.item?.name ?? null,
+  unit: l.item?.unit ?? null,
+  ...fileRate(l),
+  newPrice: l.newPrice,
+  oldPrice: l.oldPrice,
+  variation,
+  reason,
+});
+
+/** Lignes gardées au plus par mercuriale. */
+export const PENDING_MAX = 300;
+/**
+ * Lignes gardées : celles qu'on peut appliquer d'abord, puis les produits reconnus sans prix, puis les inconnus. Un tarif de
+ * 2 000 lignes dont 40 seulement concernent le restaurant remplissait la liste d'inconnus et perdait ces 40-là (C03-200).
+ */
+function keptPending(lines: PendingPriceLine[]) {
+  const rank = (p: PendingPriceLine) => (p.itemId ? (p.newPrice ? 0 : 1) : 2);
+  return [...lines].sort((a, b) => rank(a) - rank(b)).slice(0, PENDING_MAX);
+}
+
 async function applyInOrg(
   orgId: string,
-  inbox: Inbox,
+  ctx: AccessContext | null,
   msg: InboxMessage,
   file: { fileName: string; rows: PriceListRow[]; text: string },
   effectiveDate: string,
   dbx: DB,
 ): Promise<OrgOutcome> {
   const base = { organizationId: orgId, supplierId: null, applied: 0, increases: 0, pending: [] };
-  const ctx = await actorIn(orgId, inbox, dbx);
   if (!ctx) return { ...base, status: "erreur" };
-  return withTenant(orgId, async () => {
-    const suppliers = await dbx
-      .select({
-        id: schema.suppliers.id,
-        name: schema.suppliers.name,
-        email: schema.suppliers.email,
-        orderEmail: schema.suppliers.orderEmail,
-      })
-      .from(schema.suppliers)
-      .where(
-        and(
-          eq(schema.suppliers.organizationId, orgId),
-          isNull(schema.suppliers.archivedAt),
-          isNull(schema.suppliers.deletedAt),
-        ),
-      );
-    const bySender = supplierFromSender(suppliers, msg.from);
-    const supplier =
-      bySender ?? recognizeSupplier(suppliers, file.fileName, `${msg.subject ?? ""}\n${msg.from ?? ""}\n${file.text}`);
-    // Application seule réservée à l'adresse (ou au domaine d'entreprise) d'un fournisseur de la fiche, prouvée par Gmail :
-    // un nom dans l'objet ou un « De » tapé à la main ne suffisent pas (audit sécurité du 21/12/2026).
-    const trusted = !!bySender && msg.senderVerified === true;
-    if (!supplier) return { ...base, status: "fournisseur_inconnu" as const };
-    const preview = await previewPriceList(ctx, supplier.id, file.rows, "unit", dbx);
-    const toApply: { itemId: string; priceHt: string; ref: string | null }[] = [];
-    const pending: PendingPriceLine[] = [];
-    for (const l of preview) {
-      const variation = l.variation?.toString() ?? null;
-      const d = autoDecision({
-        status: l.status,
-        itemId: l.item?.id ?? null,
-        newPrice: l.newPrice,
-        variation,
-        trusted,
-      });
-      if (d === "appliquer") {
-        // Prix inchangé : rien à écrire (l'historique ne garde que les changements).
-        if (l.status !== "identique") toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref });
-      } else
-        pending.push({
-          line: l.line,
-          ref: l.ref,
-          name: l.name,
-          rawPrice: l.rawPrice,
-          itemId: l.item?.id ?? null,
-          itemName: l.item?.name ?? null,
-          newPrice: l.newPrice,
-          oldPrice: l.oldPrice,
-          variation,
-          reason: d,
-        });
-    }
-    let applied = 0,
-      increases = 0;
-    if (toApply.length) {
-      const r = await applyPriceList(
-        ctx,
-        supplier.id,
-        { fileName: `${file.fileName} (reçue par e-mail)`.slice(0, 200), effectiveDate, basis: "unit", lines: toApply },
-        dbx,
-      );
-      applied = r.applied;
-      increases = r.increases;
-    }
-    return {
-      organizationId: orgId,
-      supplierId: supplier.id,
-      status: pending.length ? ("a_verifier" as const) : ("appliquee" as const),
-      applied,
-      increases,
-      pending: pending.slice(0, 300),
-    };
-  });
+  const suppliers = await dbx
+    .select({
+      id: schema.suppliers.id,
+      name: schema.suppliers.name,
+      email: schema.suppliers.email,
+      orderEmail: schema.suppliers.orderEmail,
+    })
+    .from(schema.suppliers)
+    .where(
+      and(
+        eq(schema.suppliers.organizationId, orgId),
+        isNull(schema.suppliers.archivedAt),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
+  const bySender = supplierFromSender(suppliers, msg.from);
+  const supplier =
+    bySender ?? recognizeSupplier(suppliers, file.fileName, `${msg.subject ?? ""}\n${msg.from ?? ""}\n${file.text}`);
+  // Application seule réservée à l'adresse (ou au domaine d'entreprise) d'un fournisseur de la fiche, prouvée par Gmail :
+  // un nom dans l'objet ou un « De » tapé à la main ne suffisent pas (audit sécurité du 21/12/2026).
+  const trusted = !!bySender && msg.senderVerified === true;
+  if (!supplier) return { ...base, status: "fournisseur_inconnu" as const };
+  const preview = await previewPriceList(ctx, supplier.id, file.rows, "unit", dbx);
+  const toApply: { itemId: string; priceHt: string; ref: string | null; unit: string }[] = [];
+  const pending: PendingPriceLine[] = [];
+  for (const l of preview) {
+    const variation = l.variation?.toString() ?? null;
+    const d = autoDecision({
+      status: l.status,
+      itemId: l.item?.id ?? null,
+      newPrice: l.newPrice,
+      variation,
+      trusted,
+    });
+    if (d === "appliquer") {
+      // Prix inchangé : rien à écrire (l'historique ne garde que les changements).
+      if (l.status !== "identique")
+        toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref, unit: l.item!.unit, ...fileRate(l) });
+    } else pending.push(pendingLine(l, variation, d));
+  }
+  let applied = 0,
+    increases = 0;
+  if (toApply.length) {
+    const r = await applyPriceList(
+      ctx,
+      supplier.id,
+      { fileName: `${file.fileName} (reçue par e-mail)`.slice(0, 200), effectiveDate, basis: "unit", lines: toApply },
+      dbx,
+    );
+    applied = r.applied;
+    increases = r.increases;
+  }
+  return {
+    organizationId: orgId,
+    supplierId: supplier.id,
+    status: pending.length ? ("a_verifier" as const) : ("appliquee" as const),
+    applied,
+    increases,
+    pending: keptPending(pending),
+  };
 }
+
+/** E-mails enregistrés au plus par adresse et par 24 heures : l'adresse est donnée à des tiers, chaque pièce reste en base. */
+export const INBOX_MAILS_PER_DAY = 40;
+/** Texte d'un en-tête : la base refuse le caractère nul, l'e-mail serait alors relu à chaque passage. */
+const headerText = (s: string, max: number) => s.replaceAll("\0", "").slice(0, max);
+const storedId = (messageId: string) => headerText(messageId, 500);
+
+/** Adresses actives, parmi ces jetons, qui n'ont pas encore cet e-mail et n'ont pas atteint leur plafond du jour. */
+/**
+ * E-mail pris en charge mais pas fini (C12-086) : statut « erreur » avec le numéro de l'essai, remplacé par « traite » à la fin.
+ * Un serveur redémarré au milieu (chaque mise en ligne) le laissait « traité » : les restaurants restants ne recevaient jamais
+ * leurs prix, sans rien savoir. Il est repris après une demi-heure, trois essais au plus.
+ */
+const REPRISE_MS = 30 * 60_000,
+  ESSAIS_MAX = 3;
+const essai = (n: number) => `essai ${n}`;
+const aReprendre = (now: Date) => {
+  const M = schema.priceListMails;
+  return and(
+    eq(M.status, "erreur"),
+    lt(M.createdAt, new Date(now.getTime() - REPRISE_MS)),
+    isNotNull(M.error),
+    // Un passage de plus que les essais : il ne lit plus rien, il prévient les restaurants restés sans leurs prix (C12-101).
+    ne(M.error, essai(ESSAIS_MAX + 1)),
+  );
+};
+async function inboxesFor(messageId: string, tokens: string[], now: Date, dbx: DB) {
+  if (!tokens.length) return [];
+  const I = schema.priceListInboxes,
+    M = schema.priceListMails;
+  const inboxes = await dbx
+    .select()
+    .from(I)
+    .where(
+      and(
+        inArray(I.token, tokens),
+        isNull(I.disabledAt),
+        notExists(
+          dbx
+            .select({ x: sql`1` })
+            .from(M)
+            .where(and(eq(M.inboxId, I.id), eq(M.messageId, storedId(messageId)), not(aReprendre(now)!))),
+        ),
+        sql`(SELECT count(*) FROM ${M} WHERE ${M.inboxId} = ${I.id} AND ${M.createdAt} > ${new Date(now.getTime() - 86_400_000)}) < ${INBOX_MAILS_PER_DAY}`,
+      ),
+    );
+  // Temps de lecture du jour épuisé : rien n'est enregistré, l'e-mail est repris à un passage suivant.
+  return inboxes.filter((i) => lectureDisponible(i.id, now));
+}
+
+/** Tri avant téléchargement : un e-mail déjà traité, ou d'une adresse inondée, ne coûte plus que ses en-têtes. */
+export const mailsToRead = (list: InboxHeader[], now = new Date(), dbx: DB = defaultDb): Promise<boolean[]> =>
+  withoutTenant(() =>
+    mapLimit(dbx, list, 1, async (m) => (await inboxesFor(m.messageId, m.tokens, now, dbx)).length > 0),
+  );
 
 /**
  * Traite un e-mail reçu sur une adresse de mercuriales. Idempotent : un e-mail déjà enregistré pour cette adresse est ignoré.
@@ -426,146 +512,252 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
     // Sans isolation (ADR-180) : l'adresse d'un groupe alimente des établissements de plusieurs comptes clients.
     const tokens = tokensFromRecipients(msg.recipients);
     if (!tokens.length) return null;
-    const inboxes = await dbx
-      .select()
-      .from(schema.priceListInboxes)
-      .where(and(inArray(schema.priceListInboxes.token, tokens), isNull(schema.priceListInboxes.disabledAt)));
-    let accounts = 0;
+    const inboxes = await inboxesFor(msg.messageId, tokens, now, dbx);
+    if (!inboxes.length) return { accounts: 0 };
+    const M = schema.priceListMails;
+    const debut = performance.now();
+    const files = await readAttachments(msg.attachments);
+    for (const i of inboxes) noterLecture(i.id, performance.now() - debut, now);
+    const updated = new Set<string>();
     for (const inbox of inboxes) {
-      const [dup] = await dbx
-        .select({ id: schema.priceListMails.id })
-        .from(schema.priceListMails)
-        .where(and(eq(schema.priceListMails.inboxId, inbox.id), eq(schema.priceListMails.messageId, msg.messageId)))
-        .limit(1);
-      if (dup) continue;
-      const att = pickPriceListAttachment(msg.attachments);
-      const header = {
+      const header = (att: InboxMessage["attachments"][number] | null, messageId: string) => ({
         inboxId: inbox.id,
-        messageId: msg.messageId.slice(0, 500),
-        fromAddress: bareEmail(msg.from),
-        subject: msg.subject?.slice(0, 300) ?? null,
+        messageId,
+        fromAddress: bareEmail(msg.from?.replaceAll("\0", "")),
+        subject: msg.subject ? headerText(msg.subject, 300) : null,
         receivedAt: msg.date,
-        fileName: att?.fileName.slice(0, 200) ?? null,
-        mime: att?.mime.slice(0, 120) ?? null,
+        fileName: att ? headerText(att.fileName, 200) : null,
+        mime: att ? headerText(att.mime, 120) : null,
         content: att ? Buffer.from(att.content) : null,
+      });
+      /** Pièce non lue, enregistrée et, si `prevenir`, signalée au restaurant (C03-199) : le fournisseur la croit reçue. */
+      const nonLue = async (
+        att: InboxMessage["attachments"][number] | null,
+        messageId: string,
+        etat: { status: "illisible" | "sans_piece"; error?: string; fileName?: string | null },
+        prevenir: boolean,
+      ) => {
+        const [mail] = await dbx
+          .insert(M)
+          .values({ ...header(att, messageId), ...etat })
+          .onConflictDoNothing()
+          .returning({ id: M.id });
+        if (mail && prevenir)
+          for (const orgId of await openAccountsOf(inbox, dbx))
+            await withTenant(orgId, () => dbx.transaction((tx) => saveOutcome(mail.id, inbox, failed(orgId), msg, tx)));
       };
-      if (!att) {
-        await dbx
-          .insert(schema.priceListMails)
-          .values({ ...header, status: "sans_piece" })
-          .onConflictDoNothing();
+      const id = storedId(msg.messageId);
+      if (!files.read.length) {
+        const att = files.late ?? files.unread;
+        if (files.late) await nonLue(att, id, { status: "illisible", error: TOO_LONG }, true);
+        else if (att) await nonLue(att, id, { status: "illisible" }, looksLikePriceList(att));
+        else if (msg.tooHeavy)
+          await nonLue(
+            null,
+            id,
+            {
+              status: "illisible",
+              error: TOO_HEAVY,
+              fileName: msg.tooHeavy.fileName ? headerText(msg.tooHeavy.fileName, 200) : null,
+            },
+            true,
+          );
+        else await nonLue(null, id, { status: "sans_piece" }, false);
         continue;
       }
-      let file: Awaited<ReturnType<typeof readPriceList>> = null;
-      try {
-        file = await readPriceList(att);
-      } catch (e) {
-        console.error("[mercuriales e-mail] lecture", e);
-      }
-      if (!file || !file.rows.length) {
-        await dbx
-          .insert(schema.priceListMails)
-          .values({ ...header, status: "illisible" })
-          .onConflictDoNothing();
-        continue;
-      }
-      const [mail] = await dbx
-        .insert(schema.priceListMails)
-        .values({ ...header, status: "traite" })
-        .onConflictDoNothing()
-        .returning();
-      if (!mail) continue;
-      const effectiveDate = todayParis(msg.date < now ? msg.date : now);
-      for (const [orgId] of await targetsOf(inbox, dbx)) {
-        const [org] = await dbx
-          .select({ isDemo: schema.organizations.isDemo })
-          .from(schema.organizations)
-          .where(and(eq(schema.organizations.id, orgId), servedOrg()));
-        if (!org) continue;
-        let out: OrgOutcome;
-        try {
-          out = await applyInOrg(orgId, inbox, msg, { fileName: att.fileName, ...file }, effectiveDate, dbx);
-        } catch (e) {
-          console.error("[mercuriales e-mail] application", orgId, e);
-          out = {
-            organizationId: orgId,
-            status: "erreur",
-            supplierId: null,
-            applied: 0,
-            increases: 0,
-            pending: [],
-          };
+      if (files.late) await nonLue(files.late, `${id}#suite`, { status: "illisible", error: TOO_LONG }, true);
+      // Une mercuriale par pièce, la première rangée en dernier sous l'identifiant de l'e-mail : tant qu'une autre n'est pas
+      // finie (serveur redémarré), l'e-mail compte comme non lu et sera repris.
+      let running = false;
+      for (const i of [...files.read.keys()].reverse()) {
+        const { att, ...file } = files.read[i]!;
+        const messageId = i ? `${id}#${i + 1}` : id;
+        if (!i && running) break;
+        const [mail] = await dbx
+          .insert(M)
+          .values({ ...header(att, messageId), status: "erreur", error: essai(1), createdAt: now })
+          .onConflictDoUpdate({
+            target: [M.inboxId, M.messageId],
+            set: {
+              createdAt: now,
+              error: sql`'essai ' || (split_part(${M.error}, ' ', 2)::int + 1)`,
+            },
+            // Relu au moment d'écrire : si l'autre copie du serveur vient de le reprendre, celle-ci ne prend rien.
+            setWhere: aReprendre(now),
+          })
+          .returning({ id: M.id, error: M.error });
+        if (!mail) {
+          const [other] = await dbx
+            .select({ status: M.status, error: M.error })
+            .from(M)
+            .where(and(eq(M.inboxId, inbox.id), eq(M.messageId, messageId)));
+          running ||= other?.status === "erreur" && other.error !== essai(ESSAIS_MAX + 1);
+          continue;
         }
-        await saveOutcome(mail.id, inbox, out, msg, dbx);
-        if (out.applied) accounts++;
+        const dejaFaits = new Set(
+          (
+            await dbx
+              .select({ id: schema.priceListMailResults.organizationId })
+              .from(schema.priceListMailResults)
+              .where(eq(schema.priceListMailResults.mailId, mail.id))
+          ).map((r) => r.id),
+        );
+        const effectiveDate = todayParis(msg.date < now ? msg.date : now);
+        for (const orgId of await openAccountsOf(inbox, dbx)) {
+          if (dejaFaits.has(orgId)) continue;
+          let out: OrgOutcome;
+          try {
+            if (mail.error === essai(ESSAIS_MAX + 1)) throw new Error(`interrompue ${ESSAIS_MAX} fois`);
+            const ctx = await actorIn(orgId, inbox, dbx);
+            const lue = { fileName: att.fileName, ...file };
+            // Prix et compte rendu ensemble (C12-101) : arrêté entre les deux, le serveur reprenait l'e-mail, trouvait les prix déjà
+            // là, et annonçait « 0 prix, 0 hausse » sans prévenir personne.
+            out = await withTenant(orgId, () =>
+              dbx.transaction(async (tx) => {
+                const o = await applyInOrg(orgId, ctx, msg, lue, effectiveDate, tx as unknown as DB);
+                await saveOutcome(mail.id, inbox, o, msg, tx);
+                return o;
+              }),
+            );
+          } catch (e) {
+            console.error("[mercuriales e-mail] application", orgId, e);
+            out = failed(orgId);
+            const refus = out;
+            await withTenant(orgId, () => dbx.transaction((tx) => saveOutcome(mail.id, inbox, refus, msg, tx)));
+          }
+          if (out.applied) updated.add(`${inbox.id}:${orgId}`);
+        }
+        await dbx.update(M).set({ status: "traite", error: null }).where(eq(M.id, mail.id));
       }
     }
-    return { accounts };
+    return { accounts: updated.size };
   });
 }
 
-async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: InboxMessage, dbx: DB) {
-  await withTenant(out.organizationId, () =>
-    dbx.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(schema.priceListMailResults)
-        .values({
-          organizationId: out.organizationId,
-          mailId,
-          supplierId: out.supplierId,
-          status: out.status,
-          applied: out.applied,
-          increases: out.increases,
-          pending: out.pending,
-        })
-        .onConflictDoNothing()
-        .returning({ id: schema.priceListMailResults.id });
-      if (!row) return;
-      await writeAudit(tx, {
-        organizationId: out.organizationId,
-        userId: null,
-        action: "price_list.mail",
-        entityType: "supplier",
-        entityId: out.supplierId,
-        after: {
-          resultId: row.id,
-          inboxId: inbox.id,
-          from: bareEmail(msg.from),
-          status: out.status,
-          applied: out.applied,
-          increases: out.increases,
-          pending: out.pending.length,
-        },
-      });
-      // Les personnes qui gèrent les produits sont prévenues de ce qui reste à faire (rien si tout est appliqué sans hausse).
-      if (out.status === "appliquee" && !out.increases) return;
-      const recipients = (
-        await tx
-          .select({ userId: schema.memberships.userId })
-          .from(schema.memberships)
-          .where(eq(schema.memberships.organizationId, out.organizationId))
-      ).map((m) => m.userId);
-      const ctxs = await Promise.all(recipients.map((u) => loadAccessContext(u, out.organizationId, dbx)));
-      const who = ctxs.filter((c) => c && hasPermission(c, "stock.manage")).map((c) => c!.userId);
-      await dispatchNotification(tx, out.organizationId, who, {
-        category: "commandes",
-        kind: "mercuriale_recue",
-        title:
-          out.status === "fournisseur_inconnu"
-            ? "Mercuriale reçue d'un expéditeur inconnu"
-            : out.status === "erreur"
-              ? "Mercuriale reçue non appliquée"
-              : out.pending.length
-                ? `Mercuriale reçue : ${pluriel(out.pending.length, "ligne")} à vérifier`
-                : `Mercuriale reçue : ${pluriel(out.increases, "hausse")} de prix`,
-        body: `${bareEmail(msg.from) ?? "Expéditeur inconnu"}${msg.subject ? ` · ${msg.subject.slice(0, 120)}` : ""}`,
-        href: `/achats/mercuriales/recues#r-${row.id}`,
-      });
-    }),
+/** Marque d'un e-mail ou d'une pièce au-dessus de la limite de poids (colonne `error`, statut « illisible »). */
+export const TOO_HEAVY = "trop_lourd";
+/** Marque des pièces laissées de côté quand les premières ont pris tout le temps de lecture de l'e-mail (C13-125). */
+export const TOO_LONG = "trop_long";
+const failed = (organizationId: string): OrgOutcome => ({
+  organizationId,
+  status: "erreur",
+  supplierId: null,
+  applied: 0,
+  increases: 0,
+  pending: [],
+});
+
+/** Comptes visés par une adresse, sans les comptes suspendus. */
+async function openAccountsOf(inbox: Inbox, dbx: DB): Promise<string[]> {
+  const ids = [...(await targetsOf(inbox, dbx)).keys()];
+  if (!ids.length) return [];
+  const open = new Set(
+    (
+      await dbx
+        .select({ id: schema.organizations.id })
+        .from(schema.organizations)
+        .where(and(inArray(schema.organizations.id, ids), isNull(schema.organizations.suspendedAt)))
+    ).map((o) => o.id),
   );
+  return ids.filter((id) => open.has(id));
+}
+
+type ReadFile = NonNullable<Awaited<ReturnType<typeof readPriceList>>> & { att: InboxMessage["attachments"][number] };
+/**
+ * Toutes les mercuriales d'un e-mail (C03-198) : avant, seule la première pièce était lue, et des conditions générales en PDF
+ * jointes avant le tarif le faisaient perdre. `unread` : à défaut, la pièce qui aurait dû être lue. `late` : la première pièce
+ * laissée de côté parce que les autres ont pris tout le temps de lecture.
+ */
+async function readAttachments(recues: InboxMessage["attachments"]) {
+  // Une pièce jointe infectée est écartée : ni lue, ni gardée, ni transmise à l'équipe.
+  const attachments: typeof recues = [];
+  for (const att of recues) if (!(await estInfecte(att.content))) attachments.push(att);
+  const ranks = priceListAttachments(attachments);
+  const debut = performance.now();
+  let late: InboxMessage["attachments"][number] | null = null;
+  for (const rank of ranks) {
+    const read: ReadFile[] = [];
+    for (const att of rank) {
+      if (performance.now() - debut > LECTURE_PAR_MAIL_MS) {
+        late = att;
+        break;
+      }
+      try {
+        const file = await readPriceList(att);
+        if (file?.rows.length) read.push({ att, ...file });
+      } catch (e) {
+        if (!(e instanceof DomainError)) console.error("[mercuriales e-mail] lecture", e);
+      }
+    }
+    if (read.length || late) return { read, unread: null, late };
+  }
+  return { read: [], unread: ranks[0]?.[0] ?? null, late };
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: InboxMessage, tx: Tx) {
+  const [row] = await tx
+    .insert(schema.priceListMailResults)
+    .values({
+      organizationId: out.organizationId,
+      mailId,
+      supplierId: out.supplierId,
+      status: out.status,
+      applied: out.applied,
+      increases: out.increases,
+      pending: out.pending,
+    })
+    .onConflictDoNothing()
+    .returning({ id: schema.priceListMailResults.id });
+  if (!row) return;
+  await writeAudit(tx, {
+    organizationId: out.organizationId,
+    userId: null,
+    action: "price_list.mail",
+    entityType: "supplier",
+    entityId: out.supplierId,
+    after: {
+      resultId: row.id,
+      inboxId: inbox.id,
+      from: bareEmail(msg.from),
+      status: out.status,
+      applied: out.applied,
+      increases: out.increases,
+      pending: out.pending.length,
+    },
+  });
+  // Les personnes qui gèrent les produits sont prévenues de ce qui reste à faire (rien si tout est appliqué sans hausse).
+  if (out.status === "appliquee" && !out.increases) return;
+  const recipients = (
+    await tx
+      .select({ userId: schema.memberships.userId })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.organizationId, out.organizationId))
+  ).map((m) => m.userId);
+  const ctxs = await mapLimit(tx, recipients, 1, (u) => loadAccessContext(u, out.organizationId, tx));
+  const who = ctxs.filter((c) => c && hasPermission(c, "stock.manage")).map((c) => c!.userId);
+  await dispatchNotification(tx, out.organizationId, who, {
+    category: "commandes",
+    kind: "mercuriale_recue",
+    title:
+      out.status === "fournisseur_inconnu"
+        ? "Mercuriale reçue d'un expéditeur inconnu"
+        : out.status === "erreur"
+          ? "Mercuriale reçue non appliquée"
+          : out.pending.length
+            ? `Mercuriale reçue : ${pluriel(out.pending.length, "ligne")} à vérifier`
+            : `Mercuriale reçue : ${pluriel(out.increases, "hausse")} de prix`,
+    body: `${bareEmail(msg.from) ?? "Expéditeur inconnu"}${msg.subject ? ` · ${msg.subject.slice(0, 120)}` : ""}`,
+    href: `/achats/mercuriales/recues#r-${row.id}`,
+  });
 }
 
 /* ───────────── Passage planifié ───────────── */
+
+/** E-mails dont le traitement échoue : trois essais, puis ils laissent la place aux autres (oublié au redémarrage). */
+const failures = new Map<string, number>();
+const MAX_TRIES = 3;
 
 /** Lit la boîte d'ALTAIR et traite les mercuriales des derniers jours. Rien si la boîte n'est pas reliée ou sans adresse active. */
 export async function runPriceListInbox(now = new Date(), fetcher?: InboxFetcher, dbx: DB = defaultDb) {
@@ -581,12 +773,17 @@ export async function runPriceListInbox(now = new Date(), fetcher?: InboxFetcher
   if (!box) return { messages: 0, accounts: 0, skipped: "boîte non reliée" as const };
   const fetch = fetcher ?? (await import("@/lib/mail/imap-inbox")).fetchInboxMessages;
   const since = new Date(now.getTime() - INBOX_LOOKBACK_DAYS * 86_400_000);
-  const list = await fetch(box, since);
+  const list = await fetch(box, since, async (headers) => {
+    const wanted = await mailsToRead(headers, now, dbx);
+    return headers.map((h, i) => wanted[i]! && (failures.get(h.messageId) ?? 0) < MAX_TRIES);
+  });
   let messages = 0,
     accounts = 0;
   for (const m of list) {
     const r = await processPriceListMail(m, now, dbx).catch((e) => {
       console.error("[mercuriales e-mail]", m.messageId, e);
+      if (failures.size > 1000) failures.clear();
+      failures.set(m.messageId, (failures.get(m.messageId) ?? 0) + 1);
       return null;
     });
     if (r) {
@@ -612,6 +809,9 @@ export async function receivedPriceLists(ctx: AccessContext, limit = 30, dbx: DB
         subject: M.subject,
         receivedAt: M.receivedAt,
         fileName: M.fileName,
+        hasFile: sql<boolean>`${M.content} IS NOT NULL`,
+        mailStatus: M.status,
+        mailError: M.error,
         supplierName: schema.suppliers.name,
       })
       .from(R)
@@ -675,27 +875,49 @@ export async function applyPendingPriceLines(
   if (!r.supplierId)
     throw new PriceListInboxError("Fournisseur inconnu : importez cette mercuriale depuis la fiche du fournisseur.");
   const pick = new Set(lines);
-  const chosen = r.pending.filter((p) => pick.has(p.line) && p.itemId && p.newPrice);
-  if (!chosen.length) throw new PriceListInboxError("Aucune ligne applicable cochée.");
-  const res = await applyPriceList(
-    ctx,
-    r.supplierId,
-    {
-      fileName: "Mercuriale reçue par e-mail (vérifiée)",
-      effectiveDate: todayParis(),
-      basis: "unit",
-      lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref })),
-    },
-    dbx,
+  // Prix datés du jour de réception, pas du jour de la vérification : une mercuriale vérifiée en retard ne remplace pas une plus
+  // récente (C03-028). En-tête de l'e-mail lu sans isolation (table de la plateforme), à partir du résultat de ce compte.
+  const [mail] = await withoutTenant(() =>
+    dbx
+      .select({ receivedAt: schema.priceListMails.receivedAt })
+      .from(schema.priceListMails)
+      .where(eq(schema.priceListMails.id, r.mailId)),
   );
-  const left = r.pending.filter((p) => !chosen.includes(p));
-  await dbx.transaction(async (tx) => {
+  const now = new Date();
+  const supplierId = r.supplierId;
+  return dbx.transaction(async (tx) => {
+    // Liste relue en la tenant (C12-018) : deux personnes qui la vérifient ne remettent pas les lignes de l'autre.
+    const [encore] = await tx
+      .select()
+      .from(schema.priceListMailResults)
+      .where(eq(schema.priceListMailResults.id, r.id))
+      .for("update");
+    const chosen = (encore?.pending ?? []).filter((p) => pick.has(p.line) && p.itemId && p.newPrice);
+    if (!encore || !chosen.length) throw new PriceListInboxError("Aucune ligne applicable cochée.");
+    const res = await applyPriceList(
+      ctx,
+      supplierId,
+      {
+        fileName: "Mercuriale reçue par e-mail (vérifiée)",
+        effectiveDate: todayParis(mail && mail.receivedAt < now ? mail.receivedAt : now),
+        basis: "unit",
+        lines: chosen.map((p) => ({
+          itemId: p.itemId!,
+          priceHt: p.newPrice!,
+          ref: p.ref,
+          unit: p.unit,
+          vatRate: p.vatRate,
+        })),
+      },
+      tx as unknown as DB,
+    );
+    const left = encore.pending.filter((p) => !chosen.includes(p));
     await tx
       .update(schema.priceListMailResults)
       .set({
         pending: left,
-        applied: r.applied + res.applied,
-        increases: r.increases + res.increases,
+        applied: encore.applied + res.applied,
+        increases: encore.increases + res.increases,
         status: left.length ? "a_verifier" : "appliquee",
         reviewedAt: left.length ? null : new Date(),
       })
@@ -708,8 +930,63 @@ export async function applyPendingPriceLines(
       entityId: r.supplierId,
       after: { resultId: r.id, applied: res.applied, left: left.length },
     });
+    return { applied: res.applied, left: left.length, outdated: res.outdated };
   });
-  return { applied: res.applied, left: left.length };
+}
+
+/**
+ * Fournisseur choisi à la main pour une mercuriale non reconnue (C03-201) : le fichier déjà reçu est relu et ses lignes attendent
+ * une vérification, comme pour un expéditeur non prouvé. Avant, il fallait le télécharger puis l'importer de nouveau.
+ */
+export async function assignReceivedPriceList(
+  ctx: AccessContext,
+  resultId: string,
+  supplierId: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "stock.manage");
+  const r = await loadResult(ctx, resultId, dbx);
+  if (r.status !== "fournisseur_inconnu")
+    throw new PriceListInboxError("Le fournisseur de cette mercuriale est déjà connu.");
+  const stored = await receivedPriceListFile(ctx, resultId, dbx);
+  const file = stored && (await readPriceList(stored));
+  if (!file?.rows.length) throw new PriceListInboxError("Aucun prix lisible dans ce fichier.");
+  const pending: PendingPriceLine[] = [];
+  for (const l of await previewPriceList(ctx, supplierId, file.rows, "unit", dbx)) {
+    const variation = l.variation?.toString() ?? null;
+    const d = autoDecision({
+      status: l.status,
+      itemId: l.item?.id ?? null,
+      newPrice: l.newPrice,
+      variation,
+      trusted: false,
+    });
+    if (d !== "appliquer") pending.push(pendingLine(l, variation, d));
+  }
+  const kept = keptPending(pending);
+  await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(schema.priceListMailResults)
+      .set({ supplierId, pending: kept, status: kept.length ? "a_verifier" : "appliquee" })
+      .where(
+        and(
+          eq(schema.priceListMailResults.id, r.id),
+          eq(schema.priceListMailResults.organizationId, ctx.organizationId),
+          eq(schema.priceListMailResults.status, "fournisseur_inconnu"),
+        ),
+      )
+      .returning({ id: schema.priceListMailResults.id });
+    if (!done.length) throw new PriceListInboxError("Le fournisseur de cette mercuriale est déjà connu.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "price_list.mail_supplier",
+      entityType: "supplier",
+      entityId: supplierId,
+      after: { resultId: r.id, pending: kept.length },
+    });
+  });
+  return { pending: kept.length };
 }
 
 /** Lignes restantes laissées de côté (rien n'est appliqué) : la mercuriale ne s'affiche plus comme à vérifier. */
@@ -739,7 +1016,7 @@ export const groupReceivedPriceLists = (adminUserId: string, groupId: string, db
     const M = schema.priceListMails,
       I = schema.priceListInboxes;
     const mails = await dbx
-      .select({ m: M })
+      .select({ m: sansFichiers(M) })
       .from(M)
       .innerJoin(I, eq(I.id, M.inboxId))
       .where(eq(I.groupId, groupId))

@@ -1,6 +1,8 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { listImportBatches } from "@/lib/services/finance/sales";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -29,6 +31,7 @@ export default async function SalesPage({
   ]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   const canImport = hasPermission(s.ctx, "sales.import");
+  const canForgetProfile = canImport && (await coversAllEstablishments(s.ctx));
   return (
     <>
       <PageHeader
@@ -57,7 +60,7 @@ export default async function SalesPage({
       />
       <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">
         <Card>
-          <CardTitle hint="Fichier Excel ou CSV : format ALTAIR ou export de votre caisse tel quel (colonnes associées une seule fois). Les exports « Synthèse » de Cashpad (par mois) vont dans l'historique mensuel. Import tout-ou-rien : une seule ligne invalide bloque le fichier entier.">
+          <CardTitle hint="Déposez le fichier de votre caisse (Excel ou CSV) tel quel : vous associez les colonnes une seule fois. Les exports « Synthèse » de Cashpad vont dans l'historique mensuel. Une seule ligne fausse, et rien n'est importé : ALTAIR vous dit laquelle.">
             Nouvel import
           </CardTitle>
           {!scope.establishments.length ? (
@@ -71,28 +74,40 @@ export default async function SalesPage({
             <Alert tone="info" title="Votre rôle permet la consultation mais pas l'import." />
           )}
         </Card>
-        <Card>
+        <Card className="max-sm:[&>header]:flex-col">
           <CardTitle
             action={
               <span className="flex shrink-0 gap-2">
                 <a href="/ventes/modele" className={buttonClass("secondary", "sm") + " whitespace-nowrap"}>
-                  Modèle v1
+                  Simple (v1)
                 </a>
                 <a href="/ventes/modele?format=v2" className={buttonClass("secondary", "sm") + " whitespace-nowrap"}>
-                  Modèle v2
+                  Détaillé (v2)
                 </a>
               </span>
             }
           >
-            Formats acceptés
+            Préparer un fichier soi-même
           </CardTitle>
-          <p className="text-xs text-muted">
-            Séparateur point-virgule, virgule ou tabulation. Décimales avec virgule ou point. Dates AAAA-MM-JJ ou
-            JJ/MM/AAAA. En détection automatique, un fichier est lu en v2 seulement s&apos;il a une colonne{" "}
-            <code>type_ligne</code> (comme le modèle v2), sinon en v1 ; vous pouvez aussi choisir le format.
+          <p className="text-sm text-muted">
+            Seulement si votre caisse n&apos;exporte rien : remplissez un de ces modèles. Le détaillé ajoute
+            l&apos;heure, les produits, les remises et les paiements.
           </p>
-          <details className="mt-3" open>
-            <summary className="cursor-pointer text-sm font-medium">ALTAIR v1 (simple)</summary>
+          <details className="mt-3" data-format-help>
+            <summary className="cursor-pointer text-sm font-medium text-accent hover:underline">
+              Règles du fichier
+            </summary>
+            <p className="mt-2 text-xs text-muted">
+              Séparateur point-virgule, virgule ou tabulation. Décimales avec virgule ou point. Dates AAAA-MM-JJ ou
+              JJ/MM/AAAA. En détection automatique, un fichier est lu comme détaillé seulement s&apos;il a une colonne{" "}
+              <code>type_ligne</code> (comme le modèle détaillé), sinon comme simple ; vous pouvez aussi choisir le
+              format.
+            </p>
+          </details>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-medium text-accent hover:underline">
+              Colonnes du modèle simple (v1)
+            </summary>
             <ul className="mt-2 grid grid-cols-2 gap-1 text-xs">
               {SALES_TEMPLATE_HEADERS.map((h) => (
                 <li key={h}>
@@ -109,13 +124,13 @@ export default async function SalesPage({
             </p>
           </details>
           <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium">
-              ALTAIR v2 (enrichi : heure, service, produit, remises, paiements…)
+            <summary className="cursor-pointer text-sm font-medium text-accent hover:underline">
+              Colonnes du modèle détaillé (v2)
             </summary>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">
               <li>
-                Gardez la colonne <code>type_ligne</code> (même vide = article) pour que le fichier soit reconnu en v2,
-                ou choisissez « ALTAIR v2 » dans le formulaire.
+                Gardez la colonne <code>type_ligne</code> (même vide = article) pour que le fichier soit reconnu, ou
+                choisissez « Détaillé (v2) » dans le formulaire.
               </li>
               <li>
                 Une ligne par article vendu. <code>reference</code> est le <strong>numéro de ticket</strong>, identique
@@ -138,12 +153,12 @@ export default async function SalesPage({
                 <code>canal</code> : sur place, à emporter, livraison, click and collect, autre.
               </li>
               <li>
-                Colonne absente : information non fournie (« Donnée manquante »). Cellule vide de remise ou
+                Colonne absente : information non fournie («&nbsp;Donnée manquante&nbsp;»). Cellule vide de remise ou
                 d&apos;offert : 0,00 €.
               </li>
             </ul>
             <div className="mt-2 overflow-x-auto">
-              <table className={tableClass} data-testid="sales-v2-columns">
+              <PhoneTable className={tableClass} data-testid="sales-v2-columns">
                 <thead>
                   <tr>
                     <th>Colonne</th>
@@ -172,12 +187,12 @@ export default async function SalesPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </details>
-          <p className="mt-3 text-xs text-warning">
-            Formats pivots ALTAIR : le format d&apos;export natif Cashpad n&apos;a pas encore été analysé. Cashpad reste
-            la caisse officielle, non modifiée.
+          <p className="mt-3 text-xs text-muted">
+            L&apos;export d&apos;origine de Cashpad n&apos;a pas encore pu être essayé : associez ses colonnes au
+            premier import.
           </p>
         </Card>
       </div>
@@ -192,7 +207,7 @@ export default async function SalesPage({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} [&_th.text-right]:text-right`}>
+            <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
               <thead>
                 <tr>
                   <th>Profil</th>
@@ -223,7 +238,7 @@ export default async function SalesPage({
                             })
                           : "—"}
                       </td>
-                      {canImport && (
+                      {canForgetProfile && (
                         <td>
                           <ActionForm
                             action={deleteImportProfileAction}
@@ -239,17 +254,21 @@ export default async function SalesPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>
       <Card className="mt-6">
-        <CardTitle hint="50 derniers imports, horodatés et attribués.">Historique des imports</CardTitle>
+        <CardTitle hint="Les 50 derniers imports, avec leur date et leur auteur.">Historique des imports</CardTitle>
         {batches.length === 0 ? (
-          <EmptyState title="Aucun import pour le moment" />
+          <EmptyState title="Aucun import pour le moment">
+            Chaque fichier de caisse importé apparaîtra ici, avec sa date et la personne qui l&apos;a envoyé.
+          </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} [&_tbody_td]:px-2.5 [&_thead_th]:px-2.5 [&_th.text-right]:text-right`}>
+            <PhoneTable
+              className={`${tableClass} [&_tbody_td]:px-2.5 [&_thead_th]:px-2.5 [&_th.text-right]:text-right`}
+            >
               <thead>
                 <tr>
                   <th>Date</th>
@@ -281,11 +300,11 @@ export default async function SalesPage({
                       {b.source === "cashpad"
                         ? "Caisse Cashpad"
                         : b.source === "csv_altair_v2"
-                          ? `v2${b.paymentCount ? ` · ${pluriel(b.paymentCount, "paiement")}` : ""}`
-                          : "v1"}
+                          ? `Détaillé${b.paymentCount ? ` · ${pluriel(b.paymentCount.toLocaleString("fr-FR"), "paiement")}` : ""}`
+                          : "Simple"}
                     </td>
                     <td className="num whitespace-nowrap">
-                      {day(b.periodFrom)} → {day(b.periodTo)}
+                      {b.periodFrom === b.periodTo ? day(b.periodFrom) : `${day(b.periodFrom)} → ${day(b.periodTo)}`}
                     </td>
                     <td className="num text-right">{b.rowCount.toLocaleString("fr-FR")}</td>
                     <td className="num text-right">{formatEUR(Money.of(b.totalTtc))}</td>
@@ -335,7 +354,7 @@ export default async function SalesPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

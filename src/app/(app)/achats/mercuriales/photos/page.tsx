@@ -26,7 +26,7 @@ export default async function PhotoLotPage() {
         title="Photos des produits en lot"
         description="Déposez un ZIP d'images (une par produit, nommée comme le produit). ALTAIR pose chaque image sur le bon produit, partout : Commander, panier, mercuriales, stock."
         actions={
-          <Link href="/achats/mercuriales" className={buttonClass("secondary", "sm") + " h-10"}>
+          <Link href="/achats/mercuriales" className={buttonClass("secondary", "sm") + " h-10 max-sm:hidden"}>
             <ArrowLeft className="h-4 w-4" /> Mercuriales
           </Link>
         }
@@ -34,7 +34,7 @@ export default async function PhotoLotPage() {
       {canManage ? (
         <PhotoLotForm products={products} />
       ) : (
-        <Alert tone="warning" title="Vous n'avez pas le droit de modifier les produits." />
+        <Alert tone="warning" title="Votre accès ne permet pas de changer les produits. Demandez à la direction." />
       )}
     </>
   );

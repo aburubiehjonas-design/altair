@@ -6,7 +6,7 @@
  * (« Donnée manquante » à l'écran), jamais 0 inventé.
  */
 import { adsOverview } from "@/lib/services/marketing/ads";
-import { and, desc, eq, gt, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -20,17 +20,22 @@ import {
   locationOf,
   orgConnection,
 } from "@/lib/services/marketing/google-connection";
-import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
+import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
+import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
+import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
-import { getMetaStatus, listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
+import { listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
+import { LATE_APPROVAL_DAYS, failedPosts, failedPostsAlert } from "@/lib/services/marketing/social-suivi";
 
-const V = schema.reviews,
-  P = schema.reviewPublications;
+const V = schema.reviews;
 
 export interface TodayAlert {
   tone: "danger" | "warning";
   text: string;
   href: string;
+  /** Dans l'appli MARKETING, quand `href` est une page gardée pour l'ordinateur et que le téléphone suffit. */
+  appHref?: string;
 }
 
 export async function marketingToday(
@@ -61,45 +66,26 @@ export async function marketingToday(
       .select({ n: sql<number>`count(*)::int` })
       .from(V)
       .where(and(scope, gte(V.reviewedOn, addDaysIso(today, -6))));
-    // À relire : réponses retenues (1-2 ★, sensibles, autre langue, mot interdit), puis avis 1-2 ★ récents sans réponse ni réponse prévue.
-    const [held] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), eq(P.status, "blocked")));
-    const [lowOpen] = await dbx
+    // Même condition pour le nombre, la liste et la page Avis (« À relire ») : ils ne peuvent pas se contredire.
+    const toRead = and(scope, needsPerson(today, now));
+    const [toReviewCount] = await dbx
       .select({ n: sql<number>`count(*)::int` })
       .from(V)
-      .leftJoin(P, eq(P.reviewId, V.id))
-      .where(
-        and(
-          scope,
-          lte(V.rating, 2),
-          isNull(V.replyText),
-          gte(V.reviewedOn, addDaysIso(today, -30)),
-          sql`(${P.id} IS NULL OR ${P.status} IN ('cancelled', 'skipped'))`,
-        ),
-      );
+      .where(toRead);
     const toReview = await dbx
       .select({ id: V.id, rating: V.rating, author: V.author, text: V.text, reviewedOn: V.reviewedOn })
       .from(V)
-      .leftJoin(P, eq(P.reviewId, V.id))
-      .where(
-        and(
-          scope,
-          isNull(V.replyText),
-          sql`(${P.status} = 'blocked' OR (${V.rating} <= 2 AND ${V.reviewedOn} >= ${addDaysIso(today, -30)} AND (${P.id} IS NULL OR ${P.status} IN ('cancelled', 'skipped'))))`,
-        ),
-      )
+      .where(toRead)
       .orderBy(V.rating, desc(V.reviewedOn))
       .limit(3);
-    const broken = (await brokenPublishedReplies(ctx, est.id, dbx)).length;
+    const broken = await brokenPublishedReplies(ctx, est.id, dbx);
     // Avis par mois sur 6 mois (MKX-16) : le dernier relevé de Google dit si la lecture est complète.
     const months = await dbx
       .select({ month: sql<string>`to_char(${V.reviewedOn}, 'YYYY-MM')`, n: sql<number>`count(*)::int` })
       .from(V)
       .where(and(scope, gte(V.reviewedOn, `${addDaysIso(today, -200).slice(0, 7)}-01`)))
       .groupBy(sql`1`);
-    return { all, last90, week, held, lowOpen, toReview, broken, months };
+    return { all, last90, week, toReviewCount, toReview, broken, months };
   };
   const rv = reviewsOk ? await reviewPart() : null;
 
@@ -122,11 +108,17 @@ export async function marketingToday(
   const viewsPrev = insights ? insights.prev28.views : null;
 
   // Réseaux sociaux (droit Marketing) : prochaines publications, à valider, connexion Meta.
-  const posts = social
-    ? (await listPosts(ctx, [est.id], today, addDaysIso(today, 13), dbx))
-        .filter((p) => p.scheduledAt.getTime() >= now.getTime() && ["a_valider", "planifie"].includes(p.status))
-        .slice(0, 3)
+  const listed = social
+    ? (await listPosts(ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 13), dbx))
+        // À valider dont l'heure est passée : comptée dans le titre, donc montrée aussi.
+        .filter(
+          (p) => p.status === "a_valider" || (p.status === "planifie" && p.scheduledAt.getTime() >= now.getTime()),
+        )
     : [];
+  // Les retards les plus récents d'abord, sans prendre toutes les places : les prochaines publications restent visibles (C04-189).
+  const next = listed.filter((p) => p.scheduledAt.getTime() >= now.getTime());
+  const late = listed.filter((p) => p.scheduledAt.getTime() < now.getTime());
+  const posts = [...late.slice(-Math.max(1, 3 - next.length)), ...next].slice(0, 3);
   const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
   const meta = social ? await getMetaStatus(ctx, est.id, dbx, now) : null;
 
@@ -160,17 +152,26 @@ export async function marketingToday(
       text: `${groups.toValidate} groupe${groups.toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
       href: `/groupes?e=${est.id}`,
     });
-  if (!googleOk)
+  // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
+  if (!googleOk && oc?.status === "error" && locationOf(ec))
+    alerts.push({
+      tone: "danger",
+      text: "Google : connexion coupée, avis et vues ne se mettent plus à jour. Reliez à nouveau le compte.",
+      href: "/administration/connexions",
+    });
+  else if (!googleOk)
     alerts.push({
       tone: "warning",
       text: "Fiche Google non reliée : avis et vues ne se mettent pas à jour.",
       href: "/administration/connexions",
     });
-  if (rv?.broken)
+  if (rv?.broken.length)
     alerts.push({
       tone: "danger",
-      text: `${rv.broken} réponse${rv.broken > 1 ? "s" : ""} publiée${rv.broken > 1 ? "s" : ""} avec « @[Prénom] » à corriger.`,
+      text: `${rv.broken.length} réponse${rv.broken.length > 1 ? "s" : ""} publiée${rv.broken.length > 1 ? "s" : ""} avec « @[Prénom] » à corriger.`,
       href: "/reputation/reponses",
+      // L'avis se corrige au téléphone : le premier dont la correction n'est pas déjà en route.
+      appHref: `/reputation/${(rv.broken.find((b) => !b.pending) ?? rv.broken[0]!).reviewId}`,
     });
   if (meta && meta.state === "error")
     alerts.push({
@@ -180,6 +181,22 @@ export async function marketingToday(
     });
   else if (meta && meta.state !== "connected")
     alerts.push({ tone: "warning", text: "Instagram / Facebook non reliés.", href: "/administration/connexions" });
+
+  const failedAlert = social ? failedPostsAlert(await failedPosts(ctx, est.id, now, dbx), est.id) : null;
+  if (failedAlert) alerts.push(failedAlert);
+
+  // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
+  // essai déjà prévu n'est pas annoncé.
+  const stuckPosts = reviewsOk ? (await googlePostQueue(ctx, [est.id], dbx)).filter(isStoppedGooglePost) : [];
+  if (stuckPosts.length)
+    alerts.push({
+      tone: "danger",
+      text: `${stuckPosts.length} actualité${stuckPosts.length > 1 ? "s" : ""} Google non partie${stuckPosts.length > 1 ? "s" : ""} : corriger ou relancer.`,
+      href:
+        stuckPosts.length === 1
+          ? `/reputation/actualites/${stuckPosts[0]!.id}`
+          : `/reputation/actualites?e=${est.id}#en-echec`,
+    });
 
   // Publicité en lecture (v0.639) : budget prévu dépassé ou presque, accès Meta en erreur ou bientôt expiré.
   const ads = social ? (await adsOverview(ctx, est.id, today, dbx, now)).meta : null;
@@ -211,9 +228,9 @@ export async function marketingToday(
     rating: rv?.all?.n ? { average: rv.all.avg, count: rv.all.n } : null,
     rating90: rv?.last90?.n ? { average: rv.last90.avg, count: rv.last90.n } : null,
     newThisWeek: rv ? (rv.week?.n ?? 0) : null,
-    toReviewCount: rv ? (rv.held?.n ?? 0) + (rv.lowOpen?.n ?? 0) : 0,
+    toReviewCount: rv ? (rv.toReviewCount?.n ?? 0) : 0,
     toReview: rv?.toReview ?? [],
-    broken: rv?.broken ?? 0,
+    broken: rv?.broken.length ?? 0,
     trend,
     bookings,
     views,

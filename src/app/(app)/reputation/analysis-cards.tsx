@@ -27,7 +27,7 @@ function Cell({ f, suffix = "", estimate }: { f: Figure; suffix?: string; estima
 export function MonthlyRatingCard({ monthly }: { monthly: Awaited<ReturnType<typeof reputationMonthly>> }) {
   return (
     <Card className="min-w-0" data-rating-analysis>
-      <CardTitle hint="12 derniers mois. Un mois sans avis est marqué « — » (Donnée manquante), jamais 0.">
+      <CardTitle hint="12 derniers mois. Un mois sans avis est marqué « — » (Donnée manquante), jamais 0.">
         Analyse des notes
       </CardTitle>
       {monthly.every((p) => p.figure.value === null) ? (
@@ -45,7 +45,7 @@ export function ComparisonCard({ cmp }: { cmp: Awaited<ReturnType<typeof reputat
   return (
     <Card className="mt-6" data-comparison>
       <CardTitle
-        hint={`Du ${frDay(cmp.period.from)} au ${frDay(cmp.period.to)}. Délai : compté depuis l'enregistrement de la réponse dans ALTAIR.`}
+        hint={`Du ${frDay(cmp.period.from)} au ${frDay(cmp.period.to)}. Délai : du jour de l'avis au jour de la réponse.`}
       >
         Comparatif entre établissements
       </CardTitle>

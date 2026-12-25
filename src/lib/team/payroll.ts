@@ -5,6 +5,8 @@
  * C'est une aide à la saisie : le bulletin reste établi par le cabinet de paie (contingent, repos compensateur,
  * modulation, cadres au forfait et temps partiel aménagé ne sont pas traités).
  */
+import { paidAbsenceTenths, type PaidAbsenceDay } from "./hour-bank-absences";
+
 export const LEGAL_WEEK_MIN = 35 * 60;
 
 export type WeekSplit = {
@@ -37,6 +39,21 @@ export function splitWeek(workedMin: number, contractMin: number | null): WeekSp
     ot10: band(35 * 60, 39 * 60),
     ot20: band(39 * 60, 43 * 60),
     ot50: Math.max(0, w - 43 * 60),
+  };
+}
+
+/**
+ * Heures majorées comprises dans le salaire d'une semaine payée sur la base du contrat (bande d'heures) : chaque jour sous
+ * contrat porte 1/7 de celles de sa semaine, comme les heures dues (`contractWeek`). Une embauche le jeudi à 39 h donnait les
+ * 4 heures de la semaine entière (C02-183). `weekly` : durée hebdomadaire de chaque jour, null hors contrat.
+ */
+export function contractualWeekSplit(weekly: readonly (number | null)[]): WeekSplit {
+  const sum = weekly.reduce((t, m) => (m === null ? t : addSplits(t, splitWeek(m, m))), EMPTY_SPLIT);
+  return {
+    ...EMPTY_SPLIT,
+    ot10: Math.round(sum.ot10 / 7),
+    ot20: Math.round(sum.ot20 / 7),
+    ot50: Math.round(sum.ot50 / 7),
   };
 }
 
@@ -97,6 +114,32 @@ export function splitWithRest(
   return { paid: { ...split, ot10: keep10, ot20: keep20, ot50: keep50 }, restMin, restCreditMin };
 }
 
+/**
+ * Congés payés comptés dans le seuil des heures supplémentaires d'une semaine (audit 360°, C02-001). Depuis l'arrêt de la
+ * Cour de cassation du 10 septembre 2025 (n° 23-14.455, service-public.gouv.fr A18461), un jour de congé payé pris dans la
+ * semaine compte pour savoir si le seuil de 35 h est dépassé ; le BOSS le compte pour sa durée habituelle (exemple :
+ * 24 h travaillées + 2 jours de congé de 7 h = 38 h, soit 3 h supplémentaires).
+ *
+ * Durée habituelle d'un jour : 1/5 de la semaine du contrat, comme la bande d'heures et le repos compensateur. Jours
+ * travaillés et jours de congé ne dépassent jamais 5 ensemble : un congé posé sur un jour de repos (décompte en jours
+ * ouvrables) n'ajoute rien. Extra et temps partiel : 0 (l'arrêt porte sur les heures supplémentaires d'un temps complet).
+ * Ces minutes ne sont ni travaillées ni payées ici : elles déplacent seulement le seuil.
+ */
+export function paidLeaveThresholdMinutes(
+  contractMin: number | null,
+  leave: readonly PaidAbsenceDay[],
+  workedDates: Iterable<string>,
+): number {
+  if (contractMin === null || contractMin < LEGAL_WEEK_MIN || !leave.length) return 0;
+  const worked = new Set(workedDates);
+  // Journée entière de congé et heures le même jour : les heures priment.
+  const kept = leave.filter((a) => a.part !== "journee" || !worked.has(a.date));
+  const half = new Set(kept.filter((a) => a.part !== "journee").map((a) => a.date));
+  const used = [...worked].reduce((t, d) => t + (half.has(d) ? 1 : 2), 0);
+  const tenths = [...paidAbsenceTenths(kept).values()].reduce((t, n) => t + n, 0);
+  return Math.round((contractMin * Math.min(tenths, Math.max(0, 10 - used))) / 10);
+}
+
 export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 };
 
 /**
@@ -104,12 +147,14 @@ export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, 
  * majorées reviennent à l'établissement où elles ont été faites, dans l'ordre des jours (la 36e heure est celle du jour
  * où le cumul de la semaine dépasse 35 h). Un même jour dans deux établissements : la part majorée du jour est partagée
  * au prorata des minutes de chacun (reste à l'établissement qui a le plus d'heures ce jour-là), jamais selon l'ordre des
- * identifiants. Renvoie la part de chaque établissement.
+ * identifiants. Renvoie la part de chaque établissement. `leaveMin` : congés payés de la semaine comptés dans le seuil
+ * (`paidLeaveThresholdMinutes`), placés avant les heures travaillées : toutes les heures majorées restent des heures faites.
  */
 export function splitWeekAcross(
   days: readonly { date: string; establishmentId: string; minutes: number }[],
   contractMin: number | null,
   split: (workedMin: number, contractMin: number | null) => WeekSplit = splitWeek,
+  leaveMin = 0,
 ): Map<string, WeekSplit> {
   const out = new Map<string, WeekSplit>();
   const byDate = new Map<string, Map<string, number>>();
@@ -119,7 +164,7 @@ export function splitWeekAcross(
     g.set(d.establishmentId, (g.get(d.establishmentId) ?? 0) + m);
     byDate.set(d.date, g);
   }
-  let cum = 0;
+  let cum = Math.max(0, Math.round(leaveMin));
   for (const date of [...byDate.keys()].sort()) {
     const g = [...byDate.get(date)!.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const total = g.reduce((t, [, m]) => t + m, 0);

@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DpaeError, sendDpae } from "@/lib/services/team/dpae";
 import { SpaceError } from "@/lib/services/team/employee-space";
-import { TeamError } from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -13,7 +13,7 @@ function fail(e: unknown): FormState {
   if (e instanceof DpaeError || e instanceof SpaceError || e instanceof TeamError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[dpae]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 function refresh() {
   revalidatePath("/equipe", "layout");

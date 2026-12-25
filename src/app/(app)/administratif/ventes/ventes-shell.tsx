@@ -10,6 +10,7 @@ export function VentesShell({
   description,
   est,
   ests,
+  steps = true,
   quiz,
   results,
   actions,
@@ -19,13 +20,14 @@ export function VentesShell({
   description: ReactNode;
   est: { id: string };
   ests: { id: string; name: string }[];
+  steps?: boolean;
   quiz: boolean;
   results: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   const tabs = [
-    { path: "", label: "Étapes", show: true },
+    { path: "", label: "Étapes", show: steps },
     { path: "/qcm", label: "QCM", show: quiz },
     { path: "/resultats", label: "Résultats", show: results },
   ].filter((t) => t.show);

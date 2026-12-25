@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { writeAudit } from "@/lib/services/core/audit";
-import { isLive } from "@/lib/billing/state";
 import { DomainError } from "@/lib/errors";
 
 export class ModulePacksError extends DomainError {}
@@ -17,29 +17,36 @@ export async function getModulePacks(ctx: AccessContext, dbx: DB = defaultDb): P
   return normalizePacks(o?.p);
 }
 
-/** Change les packs de l'organisation (direction : structure.manage). Au moins un pack ; tracé dans l'audit. */
+/**
+ * Change les packs de l'organisation (direction : structure.manage). Au moins un pack ; tracé dans l'audit.
+ * `vus` : modules cochés à l'ouverture de la page. Seules les cases touchées changent alors, et un module qu'une autre
+ * personne vient d'activer n'est pas coupé pour toute l'équipe (C07-095).
+ */
 export async function setModulePacks(
   ctx: AccessContext,
   packs: readonly string[],
   dbx: DB = defaultDb,
+  vus: readonly string[] | null = null,
 ): Promise<PackCode[]> {
   assertPermission(ctx, "structure.manage");
-  const next = PACK_CODES.filter((c) => packs.includes(c));
-  if (!next.length || packs.some((p) => !isPackCode(p)))
+  await requireAllEstablishments(ctx, dbx);
+  const coches = PACK_CODES.filter((c) => packs.includes(c));
+  if (!coches.length || packs.some((p) => !isPackCode(p)))
     throw new ModulePacksError("Choisissez au moins un module : HACCP, RH & Planning, Achats, Marketing ou Finance.");
   return dbx.transaction(async (tx) => {
-    // Abonnement payé : changer de modules change le prix, donc seulement depuis la page Abonnement. Pendant la période
-    // gratuite, tous les modules restent offerts.
-    const [billing] = await tx
-      .select({ status: schema.billingAccounts.status })
-      .from(schema.billingAccounts)
-      .where(eq(schema.billingAccounts.organizationId, ctx.organizationId));
-    if (isLive(billing?.status) && billing?.status !== "trialing")
-      throw new ModulePacksError("Vos modules se changent dans Réglages › Abonnement, avec le nouveau prix affiché.");
     const [before] = await tx
       .select({ p: schema.organizations.modulePacks })
       .from(schema.organizations)
-      .where(eq(schema.organizations.id, ctx.organizationId));
+      .where(eq(schema.organizations.id, ctx.organizationId))
+      .for("no key update");
+    const actuels = normalizePacks(before?.p);
+    const next = vus
+      ? PACK_CODES.filter((c) => (vus.includes(c) === packs.includes(c) ? actuels.includes(c) : packs.includes(c)))
+      : coches;
+    if (!next.length)
+      throw new ModulePacksError(
+        "Une autre personne vient de changer les modules : rechargez la page, puis choisissez.",
+      );
     await tx
       .update(schema.organizations)
       .set({ modulePacks: [...next], modulesChosenAt: new Date() })
@@ -51,7 +58,7 @@ export async function setModulePacks(
       action: "organization.module_packs",
       entityType: "organization",
       entityId: ctx.organizationId,
-      before: { packs: normalizePacks(before?.p) },
+      before: { packs: actuels },
       after: { packs: next },
     });
     return next;

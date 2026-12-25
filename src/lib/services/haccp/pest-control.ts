@@ -4,21 +4,27 @@
  * une activité constatée ou un passage en retard ouvre une action corrective HACCP et prévient les responsables.
  * Rien ici n'est une obligation réglementaire chiffrée : la fréquence est celle du contrat (« à valider par un professionnel », K-060).
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { hashToken } from "@/lib/services/core/auth";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { motifSaisi } from "@/lib/format/motif";
+import { REGISTRE_NUISIBLES_JOURS, nextContractVisit, passageTropAncien } from "@/lib/haccp/contrat-passages";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const C = schema.pestControlContracts,
   V = schema.pestControlVisits,
@@ -37,7 +43,7 @@ const optDay = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -79,7 +85,10 @@ export const contractSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+      .refine(
+        (v) => v === null || estAdresseMail(v, 160),
+        "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+      ),
     startsOn: optDay,
     endsOn: optDay,
     visitsPerYear: z
@@ -98,6 +107,17 @@ export const contractSchema = z
     path: ["endsOn"],
   });
 
+/** Contrat en cours d'un restaurant : un deuxième contrat le range, la personne doit le savoir avant (C12-058). */
+export async function activePestContractId(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx
+    .select({ id: C.id })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)));
+  return row?.id ?? "";
+}
+
 /** Crée ou modifie le contrat (un seul contrat actif par établissement : le précédent est archivé). */
 export async function saveContract(
   ctx: AccessContext,
@@ -112,28 +132,32 @@ export async function saveContract(
     if (id) {
       if (!isUuid(id)) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       const [before] = await tx
-        .select()
+        .select(sansFichiers(C))
         .from(C)
         .where(
           and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)),
         );
       if (!before) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
+      // Écran resté ouvert pendant un changement de prestataire : la modification partait dans l'ancien contrat, sans le dire.
+      if (before.archivedAt) throw new HaccpError("Ce contrat a été remplacé depuis. Rechargez la page.");
       const [after] = await tx
         .update(C)
         .set({ ...data, updatedAt: new Date() })
         .where(eq(C.id, id))
-        .returning();
+        .returning(sansFichiers(C));
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         action: "pest_contract.update",
         entityType: "pest_control_contract",
         entityId: id,
-        before: { ...before, trapPlan: undefined },
-        after: { ...after!, trapPlan: undefined },
+        before,
+        after: after!,
       });
       return after!;
     }
+    // C01-200 : deux nouveaux contrats au même instant restaient tous les deux actifs, avec des rappels en double.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`pest_contract:${data.establishmentId}`}))`);
     await tx
       .update(C)
       .set({ archivedAt: new Date() })
@@ -147,14 +171,14 @@ export async function saveContract(
     const [row] = await tx
       .insert(C)
       .values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId })
-      .returning();
+      .returning(sansFichiers(C));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "pest_contract.create",
       entityType: "pest_control_contract",
       entityId: row!.id,
-      after: { ...row!, trapPlan: undefined },
+      after: row!,
     });
     return row!;
   });
@@ -246,6 +270,19 @@ async function docTarget(ctx: AccessContext, kind: PestDocKind, id: string, dbx:
   return { establishmentId: v.est, contractId: null, visitId: id };
 }
 
+/** Fichiers relus avant toute écriture : un refus après l'enregistrement ferait saisir le passage deux fois (C01-077). */
+export function checkPestFiles(files: PestDocFile[]) {
+  const list = files.filter((f) => f.bytes.length > 0);
+  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
+  if (list.length > MAX_PEST_DOCS) throw new HaccpError(`${MAX_PEST_DOCS} fichiers au maximum.`);
+  return list.map((f) => {
+    if (f.bytes.length > MAX_PLAN_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
+    const mime = sniffMime(f.bytes);
+    if (!mime || !PLAN_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
+    return { ...f, mime };
+  });
+}
+
 /** Joindre un ou plusieurs fichiers (photo ou PDF, 5 Mo chacun) au contrat ou à un passage. Type lu dans le fichier, pas dans son nom. */
 export async function addPestDocuments(
   ctx: AccessContext,
@@ -255,14 +292,7 @@ export async function addPestDocuments(
   dbx: DB = defaultDb,
 ) {
   const t = await docTarget(ctx, kind, targetId, dbx);
-  const list = files.filter((f) => f.bytes.length > 0);
-  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
-  const checked = list.map((f) => {
-    if (f.bytes.length > MAX_PLAN_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
-    const mime = sniffMime(f.bytes);
-    if (!mime || !PLAN_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
-    return { ...f, mime };
-  });
+  const checked = checkPestFiles(files);
   return dbx.transaction(async (tx) => {
     const owner = kind === "contrat" ? eq(D.contractId, targetId) : eq(D.visitId, targetId);
     const [{ n }] = (await tx
@@ -396,17 +426,22 @@ export const visitSchema = z.object({
 
 async function openForActivity(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
-  v: typeof V.$inferSelect,
+  v: Omit<typeof V.$inferSelect, "signature">,
   estName: string,
   by: string | null,
+  before: Omit<typeof V.$inferSelect, "signature"> | null = null,
 ) {
-  if (!v.activity || v.activity === "aucune" || v.correctiveActionId) return null;
+  if (!v.activity || v.activity === "aucune") return null;
+  // C01-084 : l'équipe avait noté une activité faible, le technicien constate une activité forte en signant. L'écart déjà
+  // ouvert (ou déjà clos) disait « faible » et personne n'était prévenu : l'aggravation ouvre le sien.
+  const worse = !!before && before.activity === "faible" && v.activity === "forte";
+  if (v.correctiveActionId && !worse) return null;
   const id = await openCorrectiveActionTx(tx, {
     organizationId: v.organizationId,
     establishmentId: v.establishmentId,
     source: "nuisibles",
     sourceId: v.id,
-    dedupKey: `nuisibles:${v.id}`,
+    dedupKey: v.correctiveActionId ? `nuisibles:${v.id}:aggrave` : `nuisibles:${v.id}`,
     title: `Nuisibles : ${activityLabel(v.activity).toLowerCase()} constatée le ${v.visitOn.split("-").reverse().join("/")}`,
     detail: [
       v.pests.length ? `Nuisibles : ${v.pests.map(pestLabel).join(", ")}.` : null,
@@ -417,12 +452,17 @@ async function openForActivity(
       .join(" "),
     createdBy: by,
   });
-  await tx.update(V).set({ correctiveActionId: id }).where(eq(V.id, v.id));
+  // Une aggravation garde le lien vers le premier écart : un passage signé ne se modifie plus (garde en base).
+  if (!v.correctiveActionId) await tx.update(V).set({ correctiveActionId: id }).where(eq(V.id, v.id));
   const who = await membersWith(tx, v.organizationId, "haccp.manage", v.establishmentId);
   await dispatchNotification(tx, v.organizationId, who, {
     category: "hygiene",
     kind: "nuisibles_activite",
-    title: `${estName} : nuisibles signalés`,
+    title:
+      `${estName} : ${worse ? "nuisibles, activité forte confirmée par le technicien" : "nuisibles signalés"}`.slice(
+        0,
+        200,
+      ),
     body: `${activityLabel(v.activity)}${v.pests.length ? ` · ${v.pests.map(pestLabel).join(", ")}` : ""}`,
     href: `/haccp/nuisibles?e=${v.establishmentId}`,
   });
@@ -444,6 +484,13 @@ export async function recordVisit(
   const est = await requireEstablishment(ctx, data.establishmentId, dbx);
   const now = opts.now ?? new Date();
   if (data.visitOn > parisDay(now)) throw new HaccpError("Le passage ne peut pas être dans le futur.");
+  const ancien = passageTropAncien(data.visitOn, addDays(parisDay(now), -REGISTRE_NUISIBLES_JOURS));
+  if (ancien) throw new HaccpError(ancien);
+  // C01-161 : des nuisibles cochés sans activité ne prévenaient personne et n'ouvraient aucun écart.
+  if (data.pests.length && data.activity === "aucune")
+    throw new HaccpError("« Aucune activité » et des nuisibles cochés : corrigez l'un des deux.");
+  if (data.pests.length && !data.activity && !opts.withSignLink)
+    throw new HaccpError("Nuisibles cochés : indiquez aussi l'activité constatée, faible ou forte.");
   const [contract] = await dbx
     .select({ id: C.id })
     .from(C)
@@ -489,13 +536,16 @@ export async function renewSignLink(ctx: AccessContext, visitId: string, now = n
   if (v.signedAt) throw new HaccpError("Ce passage est déjà signé.");
   const token = randomBytes(24).toString("base64url");
   await dbx.transaction(async (tx) => {
-    await tx
+    // Signé ou annulé entre-temps : le nouveau lien serait mort, on le dit au lieu de le donner (C01-221).
+    const [done] = await tx
       .update(V)
       .set({
         signTokenHash: hashToken(token),
         signTokenExpiresAt: new Date(now.getTime() + SIGN_LINK_DAYS * 86_400_000),
       })
-      .where(eq(V.id, v.id));
+      .where(and(eq(V.id, v.id), isNull(V.signedAt), isNull(V.cancelledAt)))
+      .returning({ id: V.id });
+    if (!done) throw new HaccpError("Ce passage vient d'être signé ou annulé. Rechargez la page.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -509,7 +559,7 @@ export async function renewSignLink(ctx: AccessContext, visitId: string, now = n
 
 export async function cancelVisit(ctx: AccessContext, visitId: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(visitId)) throw new HaccpError("Passage introuvable.", { code: "introuvable" });
   const [v] = await dbx
@@ -534,33 +584,38 @@ export async function cancelVisit(ctx: AccessContext, visitId: string, reason: s
       before: { ...v, signature: undefined },
       after: { ...after!, signature: undefined },
     });
+    await closeForCancelledSourceTx(tx, ctx, { source: "nuisibles", sourceIds: [v.id], why });
   });
 }
 
-/** Prochain passage attendu d'après la fréquence du contrat (null sans fréquence ou sans contrat). */
-export function nextVisitDue(
-  lastVisitOn: string | null,
-  startsOn: string | null,
-  visitsPerYear: number | null,
-): string | null {
-  if (!visitsPerYear) return null;
-  const base = lastVisitOn ?? startsOn;
-  if (!base) return null;
-  return addDays(base, Math.round(365 / visitsPerYear));
-}
+export { nextContractVisit as nextVisitDue } from "@/lib/haccp/contrat-passages";
 
 export async function pestOverview(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [contract] = await dbx
-    .select({ c: C, hasPlan: C.trapPlanSize })
+    .select({ c: sansFichiers(C), hasPlan: C.trapPlanSize })
     .from(C)
     .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)))
     .orderBy(desc(C.createdAt))
     .limit(1);
-  const since = addDays(parisDay(now), -730);
+  const former = await dbx
+    .select({
+      id: C.id,
+      providerName: C.providerName,
+      startsOn: C.startsOn,
+      endsOn: C.endsOn,
+      archivedAt: C.archivedAt,
+      hasPlan: sql<boolean>`${C.trapPlanSize} IS NOT NULL`,
+    })
+    .from(C)
+    .where(
+      and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNotNull(C.archivedAt)),
+    )
+    .orderBy(desc(C.archivedAt));
+  const since = addDays(parisDay(now), -REGISTRE_NUISIBLES_JOURS);
   const visits = await dbx
-    .select({ v: V, by: schema.users.displayName })
+    .select({ v: sansFichiers(V), by: schema.users.displayName })
     .from(V)
     .innerJoin(schema.users, eq(schema.users.id, V.recordedBy))
     .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId), gte(V.visitOn, since)))
@@ -568,19 +623,19 @@ export async function pestOverview(ctx: AccessContext, establishmentId: string, 
   const live = visits.filter((x) => !x.v.cancelledAt);
   const lastContract = live.find((x) => x.v.kind === "contrat")?.v.visitOn ?? null;
   const c = contract?.c ?? null;
-  const due = c ? nextVisitDue(lastContract, c.startsOn, c.visitsPerYear) : null;
+  const due = c ? nextContractVisit(lastContract, c.startsOn, c.visitsPerYear) : null;
   const today = parisDay(now);
   const docs = await documentsFor(
     ctx,
-    c ? [c.id] : [],
+    [...(c ? [c.id] : []), ...former.map((x) => x.id)],
     visits.map((x) => x.v.id),
     dbx,
   );
   return {
-    contract: c ? { ...c, trapPlan: undefined, hasPlan: !!contract!.hasPlan, documents: docs.get(c.id) ?? [] } : null,
+    contract: c ? { ...c, hasPlan: !!contract!.hasPlan, documents: docs.get(c.id) ?? [] } : null,
+    formerContracts: former.map((x) => ({ ...x, documents: docs.get(x.id) ?? [] })),
     visits: visits.map(({ v, by }) => ({
       ...v,
-      signature: undefined,
       documents: docs.get(v.id) ?? [],
       hasSignature: !!v.signedAt,
       signLinkValid: !!v.signTokenHash && !!v.signTokenExpiresAt && v.signTokenExpiresAt > now && !v.signedAt,
@@ -589,7 +644,11 @@ export async function pestOverview(ctx: AccessContext, establishmentId: string, 
     nextDue: due,
     late: !!due && due < today,
     contractExpired: !!c?.endsOn && c.endsOn < today,
+    // C01-055 : prévenir 30 jours avant la fin, pas le lendemain.
+    contractEndsSoon: !!c?.endsOn && c.endsOn >= today && c.endsOn <= addDays(today, 30),
     last12: live.filter((x) => x.v.visitOn >= addDays(today, -365)).length,
+    // C01-163 : « 4 / 4 prévus » avec quatre interventions ponctuelles et aucun passage du contrat.
+    last12Contract: live.filter((x) => x.v.kind === "contrat" && x.v.visitOn >= addDays(today, -365)).length,
     withActivity: live.filter((x) => x.v.activity && x.v.activity !== "aucune" && x.v.visitOn >= addDays(today, -365))
       .length,
   };
@@ -612,14 +671,30 @@ export async function readVisitSignature(ctx: AccessContext, visitId: string, db
 async function visitByToken(token: string, now: Date, dbx: DB) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const [row] = await dbx
-    .select({ v: V, est: schema.establishments.name, c: C })
+    .select({ v: sansFichiers(V), est: schema.establishments.name, c: sansFichiers(C) })
     .from(V)
     .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
     .leftJoin(C, eq(C.id, V.contractId))
-    .where(eq(V.signTokenHash, hashToken(token)));
+    .where(and(eq(V.signTokenHash, hashToken(token)), organisationOuverte(V.organizationId)));
   if (!row || row.v.cancelledAt || row.v.signedAt || !row.v.signTokenExpiresAt || row.v.signTokenExpiresAt <= now)
     return null;
   return row;
+}
+
+/**
+ * Réponse perdue (réseau coupé juste après l'écriture) : le technicien renvoie exactement la même signature dans le quart
+ * d'heure. Elle est déjà enregistrée : il reçoit la confirmation, pas « lien plus valable », et rien n'est réécrit.
+ */
+async function alreadySigned(token: string, name: string, png: Uint8Array, now: Date, dbx: Pick<DB, "select">) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  const [row] = await dbx
+    .select({ v: V, est: schema.establishments.name })
+    .from(V)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
+    .where(eq(V.signTokenHash, hashToken(token)));
+  if (!row?.v.signedAt || !row.v.signature || row.v.cancelledAt || row.v.signerName !== name) return null;
+  if (now.getTime() - row.v.signedAt.getTime() > 15 * 60_000 || !Buffer.from(png).equals(row.v.signature)) return null;
+  return { establishmentName: row.est };
 }
 
 /** Ce que voit le technicien : établissement, prestataire, date, ce que l'équipe a déjà noté. */
@@ -677,10 +752,13 @@ export async function signVisit(
   }
   if (!png) throw new HaccpError("Tracez votre signature pour valider le passage.");
   const row = await visitByToken(token, now, dbx);
-  if (!row)
+  if (!row) {
+    const deja = await alreadySigned(token, data.technicianName, png, now, dbx);
+    if (deja) return deja;
     throw new HaccpError(
       "Ce lien n'est plus valable (déjà signé, annulé ou expiré). Demandez un nouveau lien au restaurant.",
     );
+  }
   return dbx.transaction(async (tx) => {
     const [after] = await tx
       .update(V)
@@ -695,12 +773,16 @@ export async function signVisit(
         signature: Buffer.from(png),
         signedAt: now,
         signerName: data.technicianName,
-        signTokenHash: null,
+        // Le lien est mort (signé, sans échéance) ; son empreinte reste pour reconnaître la même signature renvoyée.
         signTokenExpiresAt: null,
       })
-      .where(and(eq(V.id, row.v.id), isNull(V.signedAt)))
+      .where(and(eq(V.id, row.v.id), isNull(V.signedAt), isNull(V.cancelledAt)))
       .returning();
-    if (!after) throw new HaccpError("Ce passage vient d'être signé.");
+    if (!after) {
+      const deja = await alreadySigned(token, data.technicianName, png, now, tx);
+      if (deja) return deja;
+      throw new HaccpError("Ce passage vient d'être signé ou annulé. Demandez un nouveau lien au restaurant.");
+    }
     await writeAudit(tx, {
       organizationId: after.organizationId,
       userId: null,
@@ -715,61 +797,90 @@ export async function signVisit(
         signedAt: now.toISOString(),
       },
     });
-    await openForActivity(tx, after, row.est, null);
+    await openForActivity(tx, after, row.est, null, row.v);
     return { establishmentName: row.est };
   });
 }
 
 /**
  * Planificateur : passage prévu au contrat en retard de plus de 15 jours, ou contrat arrivé à échéance → une action
- * corrective par contrat et par mois (pas de relance quotidienne).
+ * corrective à la fois : tant qu'elle est ouverte, le mois suivant n'en ouvre pas une deuxième (C01-160). Close sans que
+ * le passage ou le contrat soit réglé, elle revient le mois suivant.
  */
 export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
   const today = parisDay(now),
     month = today.slice(0, 7);
-  const contracts = await dbx.select().from(C).where(isNull(C.archivedAt));
+  // Sans le plan des pièges (jusqu'à 5 Mo par contrat) : cette passe relit les contrats de tous les restaurants (C01-220).
+  const contracts = await dbx.select(sansFichiers(C)).from(C).where(isNull(C.archivedAt));
+  const suite = chacun("nuisibles");
   let opened = 0;
   for (const c of contracts) {
-    const [last] = await dbx
-      .select({ d: V.visitOn })
-      .from(V)
-      .where(and(eq(V.contractId, c.id), eq(V.kind, "contrat"), isNull(V.cancelledAt)))
-      .orderBy(desc(V.visitOn))
-      .limit(1);
-    const due = nextVisitDue(last?.d ?? null, c.startsOn, c.visitsPerYear);
-    const items: { key: string; title: string; detail: string }[] = [];
-    if (due && addDays(due, 15) < today)
-      items.push({
-        key: `nuisibles_retard:${c.id}:${month}`,
-        title: `Passage nuisibles en retard (prévu vers le ${due.split("-").reverse().join("/")})`,
-        detail: `Contrat ${c.providerName} : ${pluriel(c.visitsPerYear, "passage")} par an. Appelez le prestataire, puis notez le passage dans ALTAIR (Nuisibles).`,
-      });
-    if (c.endsOn && c.endsOn < today)
-      items.push({
-        key: `nuisibles_contrat:${c.id}:${month}`,
-        title: `Contrat nuisibles échu le ${c.endsOn.split("-").reverse().join("/")}`,
-        detail: `Contrat ${c.providerName} : renouvelez-le ou enregistrez le nouveau contrat dans ALTAIR (Nuisibles).`,
-      });
-    for (const it of items) {
-      const [exists] = await dbx
-        .select({ id: CA.id })
-        .from(CA)
-        .where(and(eq(CA.organizationId, c.organizationId), eq(CA.dedupKey, it.key)));
-      if (exists) continue;
-      await dbx.transaction((tx) =>
-        openCorrectiveActionTx(tx, {
-          organizationId: c.organizationId,
-          establishmentId: c.establishmentId,
-          source: "nuisibles",
-          sourceId: c.id,
-          dedupKey: it.key,
-          title: it.title,
-          detail: it.detail,
-          detectedAt: now,
-        }),
-      );
-      opened++;
-    }
+    await suite.essayer(
+      `contrat ${c.id}`,
+      async () => {
+        // C01-025 : passages de l'établissement (comme la page), pas du seul contrat : après un renouvellement, le passage fait
+        // sous l'ancien contrat compte encore et n'ouvre plus un faux retard.
+        const [last] = await dbx
+          .select({ d: V.visitOn })
+          .from(V)
+          .where(
+            and(
+              eq(V.organizationId, c.organizationId),
+              eq(V.establishmentId, c.establishmentId),
+              eq(V.kind, "contrat"),
+              isNull(V.cancelledAt),
+            ),
+          )
+          .orderBy(desc(V.visitOn))
+          .limit(1);
+        const due = nextContractVisit(last?.d ?? null, c.startsOn, c.visitsPerYear);
+        const items: { key: string; title: string; detail: string }[] = [];
+        if (due && addDays(due, 15) < today)
+          items.push({
+            key: `nuisibles_retard:${c.id}:${month}`,
+            title: `Passage nuisibles en retard (prévu vers le ${due.split("-").reverse().join("/")})`,
+            detail: `Contrat ${c.providerName} : ${pluriel(c.visitsPerYear, "passage")} par an. Appelez le prestataire, puis notez le passage dans ALTAIR (Nuisibles).`,
+          });
+        if (c.endsOn && c.endsOn < today)
+          items.push({
+            key: `nuisibles_contrat:${c.id}:${month}`,
+            title: `Contrat nuisibles échu le ${c.endsOn.split("-").reverse().join("/")}`,
+            detail: `Contrat ${c.providerName} : renouvelez-le ou enregistrez le nouveau contrat dans ALTAIR (Nuisibles).`,
+          });
+        for (const it of items) {
+          const [exists] = await dbx
+            .select({ id: CA.id })
+            .from(CA)
+            .where(
+              and(
+                eq(CA.organizationId, c.organizationId),
+                eq(CA.establishmentId, c.establishmentId),
+                or(
+                  eq(CA.dedupKey, it.key),
+                  and(isNull(CA.closedAt), like(CA.dedupKey, `${it.key.slice(0, it.key.indexOf(":") + 1)}%`)),
+                ),
+              ),
+            )
+            .limit(1);
+          if (exists) continue;
+          await dbx.transaction((tx) =>
+            openCorrectiveActionTx(tx, {
+              organizationId: c.organizationId,
+              establishmentId: c.establishmentId,
+              source: "nuisibles",
+              sourceId: c.id,
+              dedupKey: it.key,
+              title: it.title,
+              detail: it.detail,
+              detectedAt: now,
+            }),
+          );
+          opened++;
+        }
+      },
+      c.organizationId,
+    );
   }
+  suite.conclure();
   return { opened };
 }

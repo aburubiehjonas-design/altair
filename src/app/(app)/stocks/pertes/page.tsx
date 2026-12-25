@@ -1,9 +1,14 @@
+import { Pager } from "@/components/ui/pager";
+import { pageParam } from "@/lib/web/params";
+import { unitCount } from "@/lib/format/quantite";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import { lossUnits } from "@/lib/purchasing/loss-units";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { LOSS_REASONS, listLosses } from "@/lib/services/purchasing/products";
+import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
+import { listLosses } from "@/lib/services/purchasing/stocks-pertes";
 import { listItems } from "@/lib/services/purchasing/stock";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
@@ -27,6 +32,8 @@ const TAB_LABEL: Record<string, string> = {
   offert: "Offert client",
 };
 const reasonLabel = (c: string) => TAB_LABEL[c] ?? LOSS_REASONS.find((r) => r.code === c)?.label ?? c;
+/** Déclarations par page : une longue liste devenait interminable au téléphone. */
+const PAGE = 30;
 const MAIN = ["casse", "peremption", "repas_personnel", "offert"];
 
 /**
@@ -42,6 +49,10 @@ export default async function LossesPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const preItem = typeof sp.produit === "string" ? sp.produit : undefined;
+  const preQuantity =
+    typeof sp.quantite === "string" && /^\d{1,9}(\.\d{1,4})?$/.test(sp.quantite)
+      ? formatQuantity(sp.quantite)
+      : undefined;
   const canManage = hasPermission(s.ctx, "stock.manage");
   const [losses, items, own] = await Promise.all([
     listLosses(s.ctx, scope.establishmentIds, scope.period),
@@ -61,14 +72,24 @@ export default async function LossesPage({
     return `/stocks/pertes${p.size ? `?${p}` : ""}`;
   };
   const rows = losses.rows.filter((r) => !motif || r.loss.reason === motif);
-  const shownValue = Money.sum(
-    rows.filter((r) => !r.loss.cancelledAt && r.loss.value).map((r) => Money.of(r.loss.value!)),
-  );
+  // Une perte annulée ne compte plus : seule sur l'onglet, elle affichait « 0,00 € » au lieu de « Donnée manquante ».
+  const counted = rows.filter((r) => !r.loss.cancelledAt);
+  const valued = counted.filter((r) => r.loss.value);
+  const shownValue = Money.sum(valued.map((r) => Money.of(r.loss.value!)));
+  const unvalued = counted.length - valued.length;
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const page = pageParam(sp.p, pages);
+  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
   return (
     <>
       <ModuleHeader title="Déclarations">
         {canManage && items.length > 0 && scope.establishments.length > 0 && (
-          <ModalButton label="Nouvelle déclaration" title="Nouvelle déclaration" id="nouvelle-declaration">
+          <ModalButton
+            label="Nouvelle déclaration"
+            title="Nouvelle déclaration"
+            id="nouvelle-declaration"
+            startOpen={!!preItem && items.some((i) => i.id === preItem)}
+          >
             <LossForm
               establishments={scope.establishments}
               items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, units: lossUnits(i) }))}
@@ -77,6 +98,7 @@ export default async function LossesPage({
                 establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
                 lossDate: todayParis(),
                 reason: motif || undefined,
+                quantity: preQuantity,
                 itemId: preItem && items.some((i) => i.id === preItem) ? preItem : undefined,
               }}
             />
@@ -98,11 +120,12 @@ export default async function LossesPage({
           selected={scope.selection}
           from={scope.period.from}
           to={scope.period.to}
+          hidden={motif ? { motif } : undefined}
         />
         <p className="text-sm text-muted">
           Valeur HT de l&apos;onglet :{" "}
           <span className="num font-semibold text-fg">
-            {rows.some((r) => r.loss.value) ? formatEUR(shownValue) : "Donnée manquante"}
+            {valued.length ? formatEUR(shownValue) : "Donnée manquante"}
           </span>
         </p>
       </div>
@@ -126,7 +149,7 @@ export default async function LossesPage({
         </EmptyState>
       ) : (
         <div className="overflow-x-auto rounded-3xl border border-border bg-surface shadow-xs" data-loss-list>
-          <table className="w-full min-w-[720px] text-sm">
+          <table className={`w-full text-sm md:min-w-[720px] ${PHONE_CARDS_TROIS} max-md:[&_tbody_tr]:px-4`}>
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
                 <th className="px-5 py-3">Produit</th>
@@ -138,7 +161,7 @@ export default async function LossesPage({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ loss, name, unit, establishmentName }) => (
+              {shown.map(({ loss, name, unit, establishmentName }) => (
                 <tr
                   key={loss.id}
                   className={`border-b border-border last:border-0 ${loss.cancelledAt ? "opacity-50" : ""}`}
@@ -156,11 +179,22 @@ export default async function LossesPage({
                         <span className="block text-xs text-muted">
                           {[establishmentName, loss.comment].filter(Boolean).join(" · ")}
                         </span>
+                        {/* Au téléphone, date, motif et quantité tiennent sur une ligne : une déclaration par quart d'écran. */}
+                        <span className="num block text-sm md:hidden">
+                          {day(loss.lossDate)} · {reasonLabel(loss.reason)} · {unitCount(loss.quantity, unit)}
+                        </span>
+                        {loss.cancelledAt && (
+                          <span className="block text-xs md:hidden">
+                            <Badge>annulée</Badge> {loss.cancelReason}
+                          </span>
+                        )}
                       </span>
                     </span>
                   </td>
-                  <td className="num px-3 py-3">{day(loss.lossDate)}</td>
-                  <td className="px-3 py-3">
+                  <td className="num px-3 py-3 max-md:hidden!" data-label="Date">
+                    {day(loss.lossDate)}
+                  </td>
+                  <td className="px-3 py-3 max-md:hidden!" data-label="Motif">
                     <Badge tone="neutral">{reasonLabel(loss.reason)}</Badge>
                     {loss.cancelledAt && (
                       <p className="mt-1 text-xs">
@@ -168,18 +202,24 @@ export default async function LossesPage({
                       </p>
                     )}
                   </td>
-                  <td className="num px-3 py-3 text-right">
-                    {formatQuantity(loss.quantity)} {unit}
+                  <td className="num px-3 py-3 text-right max-md:hidden!" data-label="Quantité">
+                    {unitCount(loss.quantity, unit)}
                   </td>
-                  <td className="num px-3 py-3 text-right font-semibold">
+                  <td className="num px-3 py-3 case-large text-right font-semibold max-md:-my-2 max-md:self-center">
+                    <span className="font-normal text-muted md:hidden">Valeur HT : </span>
                     {loss.value ? (
                       formatEUR(Money.of(loss.value))
                     ) : (
-                      <span className="text-xs font-normal text-muted">Donnée manquante</span>
+                      <span
+                        data-manque="Aucun prix d'achat connu pour ce produit."
+                        className="text-xs font-normal text-muted"
+                      >
+                        Donnée manquante
+                      </span>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-right">
-                    {canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} />}
+                  <td className="px-3 py-3 text-right max-md:-my-2">
+                    {canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} name={name} />}
                   </td>
                 </tr>
               ))}
@@ -187,9 +227,21 @@ export default async function LossesPage({
           </table>
         </div>
       )}
-      {losses.unvalued > 0 && (
+      {pages > 1 && (
+        <Pager
+          className="mt-4"
+          page={page}
+          pages={pages}
+          label="Pages des déclarations"
+          href={(n) => {
+            const h = href(motif);
+            return n > 1 ? `${h}${h.includes("?") ? "&" : "?"}p=${n}` : h;
+          }}
+        />
+      )}
+      {unvalued > 0 && (
         <p className="mt-3 text-xs text-warning">
-          {pluriel(losses.unvalued, "perte")} sans prix connu, non valorisée{losses.unvalued > 1 ? "s" : ""}.
+          {pluriel(unvalued, "perte")} sans prix connu, non valorisée{unvalued > 1 ? "s" : ""}.
         </p>
       )}
       <p className="mt-3 text-xs text-muted">

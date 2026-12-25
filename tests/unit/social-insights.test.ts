@@ -39,14 +39,15 @@ describe("meilleurs horaires de publication", () => {
       const posts = [
         ...Array.from({ length: 4 }, () => ({ weekday: 3, hour: 12, reach: 1000, interactions: 20 })),
         ...Array.from({ length: 3 }, () => ({ weekday: 3, hour: 18, reach: 1000, interactions: 80 })),
-        { weekday: 6, hour: 10, reach: 500, interactions: 50 },
+        { weekday: 6, hour: 10, reach: 500, interactions: 50 }, // une seule à 10 h : pas une preuve
         { weekday: 6, hour: 11, reach: null, interactions: 5 }, // ignorée : pas de portée
       ];
       const r = bestPostingTimes({ posts, tickets: [{ weekday: 3, hour: 20, tickets: 100 }] });
       expect(r[3]).toMatchObject({ time: "18:00", method: "statistiques" });
-      expect(r[3]!.reason).toMatch(/8 % .* le mercredi, d'après 8 publications/);
-      expect(r[6]).toMatchObject({ time: "10:00", method: "statistiques" });
-      expect(r[0]).toMatchObject({ time: "10:00", method: "statistiques" }); // 10 % : meilleur taux toutes journées
+      expect(r[3]!.reason).toMatch(/8 % .* le mercredi, d'après 3 publications à cette heure \(8 mesurées en tout\)/);
+      // Le samedi n'a qu'une publication par heure : l'horaire vient de toutes les journées.
+      expect(r[6]).toMatchObject({ time: "18:00", method: "statistiques" });
+      expect(r[0]).toMatchObject({ time: "18:00", method: "statistiques" });
       expect(r[0]!.reason).toMatch(/tous jours confondus/);
       // Une publication de moins : on revient aux ventes.
       expect(

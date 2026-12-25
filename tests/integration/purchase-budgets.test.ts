@@ -4,8 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
+import { ApprovalRequiredError } from "@/lib/services/purchasing/orders-commun";
 import {
-  ApprovalRequiredError,
   approveOrder,
   createOrder,
   rejectOrder,
@@ -13,6 +13,7 @@ import {
   sendOrRequestApproval,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import {
   budgetBoard,
   pendingApprovals,
@@ -21,6 +22,8 @@ import {
 } from "@/lib/services/purchasing/purchase-budgets";
 import type { CostCenter } from "@/lib/purchasing/cost-centers";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -128,6 +131,76 @@ describe("Budgets par poste et commandes à valider", () => {
     expect((await board()).bar.gauge.spent.toFixed()).toBe("240.00");
     const boss = await order(A.ctx, beurre, "3", "10");
     expect((await sendOrRequestApproval(A.ctx, boss)).sent).toBe(true);
+  });
+
+  it("frais de livraison : comptés dans le budget avant et après la réception, jamais sur une commande non livrée", async () => {
+    const livreur = (
+      await createSupplier(A.ctx, { name: "Livreur payant", deliveryFeeMode: "fixed", deliveryFeeFixed: "12" })
+    ).id;
+    const eponge = (
+      await createProduct(A.ctx, {
+        name: "Éponge",
+        unit: "pièce",
+        category: "other",
+        defaultSupplierId: livreur,
+        catalogPriceHt: "2",
+      })
+    ).id;
+    const spent = async () => (await board()).salle.gauge.spent;
+    const place = async (receivedQuantity: string) => {
+      const o = await createOrder(A.ctx, { establishmentId: est, supplierId: livreur, expectedDate: day });
+      await saveOrderDraft(A.ctx, o.id, {
+        expectedDate: day,
+        costCenter: "salle",
+        lines: [{ itemId: eponge, amount: "10", unitPriceHt: "2" }],
+      });
+      await sendOrder(A.ctx, o.id);
+      const sent = await spent();
+      const [l] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, o.id));
+      await receiveOrder(A.ctx, o.id, {
+        receivedDate: todayParis(),
+        lines: [{ lineId: l!.id, receivedQuantity, receivedUnitPriceHt: "2" }],
+      });
+      return { sent, received: await spent() };
+    };
+    const start = await spent();
+    const full = await place("10");
+    expect(full.sent.sub(start).toFixed()).toBe("32.00");
+    expect(full.received.sub(start).toFixed()).toBe("32.00");
+    const nothing = await place("0");
+    expect(nothing.sent.sub(full.received).toFixed()).toBe("32.00");
+    expect(nothing.received.sub(full.received).toFixed()).toBe("0.00");
+  });
+
+  it("rien de livré : les frais suivent le reliquat ; livré en partie : ils restent sur la commande", async () => {
+    const O = schema.purchaseOrders;
+    const [livreur] = await db.select().from(schema.suppliers).where(eq(schema.suppliers.name, "Livreur payant"));
+    const [eponge] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.name, "Éponge"));
+    const reliquat = async (receivedQuantity: string, receivedDate: string) => {
+      const o = await createOrder(A.ctx, { establishmentId: est, supplierId: livreur!.id, expectedDate: day });
+      await saveOrderDraft(A.ctx, o.id, {
+        expectedDate: day,
+        costCenter: "salle",
+        lines: [{ itemId: eponge!.id, amount: "10", unitPriceHt: "2" }],
+      });
+      await sendOrder(A.ctx, o.id);
+      const before = (await board()).salle.gauge.spent;
+      const [l] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, o.id));
+      await receiveOrder(A.ctx, o.id, {
+        receivedDate,
+        backorder: true,
+        lines: [{ lineId: l!.id, receivedQuantity, receivedUnitPriceHt: "2" }],
+      });
+      const [bo] = await db.select().from(O).where(eq(O.backorderOfId, o.id));
+      return { bo: bo!, change: (await board()).salle.gauge.spent.sub(before).toFixed() };
+    };
+    const nothing = await reliquat("0", todayParis());
+    expect([nothing.bo.deliveryFeeHt, nothing.bo.totalHt, nothing.change]).toEqual(["12.0000", "32.0000", "0.00"]);
+    const part = await reliquat("4", todayParis());
+    expect([part.bo.deliveryFeeHt, part.bo.totalHt, part.change]).toEqual(["0.0000", "12.0000", "0.00"]);
+    // Réception saisie dix jours après : le reste est attendu à partir d'aujourd'hui, pas déjà en retard.
+    const late = await reliquat("4", addDays(todayParis(), -10));
+    expect(late.bo.expectedDate! >= todayParis()).toBe(true);
   });
 
   it("aucune fuite entre organisations", async () => {

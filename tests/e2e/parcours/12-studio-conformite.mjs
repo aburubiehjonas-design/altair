@@ -20,7 +20,7 @@ export default async function parcours({ step, shot, loginAs }) {
         .locator("#mf-files")
         .setInputFiles({ name: "menu-brunch-e2e.pdf", mimeType: "application/pdf", buffer: pdf });
       await g.page.locator("[data-files-upload] button[type=submit]").click();
-      await g.page.getByText("Fichier rangé.").waitFor();
+      await g.page.getByText("Fichier rangé dans « Menus ».").waitFor();
       const file = g.page.locator("[data-file]", { hasText: "menu brunch e2e" });
       await file.waitFor();
       assert.match(await file.innerText(), /Menu/);
@@ -64,6 +64,61 @@ export default async function parcours({ step, shot, loginAs }) {
     },
   );
 
+  await step("Administratif : la pièce choisie tient après la lecture du fichier, Entrée envoie l'e-mail", async () => {
+    const g = await loginAs("demo.direction@altair.local");
+    await g.page.waitForURL(BASE + "/");
+    await g.page.goto(BASE + "/administratif/documents?piece=assur", { waitUntil: "networkidle" });
+    const file = {
+      name: "bail commercial.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from(`%PDF-1.4\n% ${Date.now()}\n`),
+    };
+    await g.page.locator("#deposer input[name=file]").setInputFiles(file);
+    await g.page.locator("[data-deposit-confirm]").waitFor();
+    assert.equal(await g.page.locator("#d-piece").inputValue(), "assur", "C05-076 : la pièce demandée est gardée");
+    // C05-079 : la pièce devinée pour un fichier ne reste pas quand on en choisit un autre que rien ne désigne.
+    await g.page.goto(BASE + "/administratif/documents", { waitUntil: "networkidle" });
+    await g.page.locator("#deposer input[name=file]").setInputFiles(file);
+    await g.page.waitForFunction(() => document.querySelector("#d-piece")?.value === "bail");
+    await g.page.locator("#deposer input[name=file]").setInputFiles({ ...file, name: "scan 12.pdf" });
+    await g.page.waitForFunction(() => document.querySelector("#d-piece")?.value === "");
+    await g.page.goto(BASE + "/administratif/controles/hygiene", { waitUntil: "networkidle" });
+    await g.page.locator("#give-mail").fill("controle@exemple.test");
+    await g.page.locator("#give-mail").press("Enter");
+    // Avec ou sans boîte d'envoi, la réponse parle de l'e-mail (C05-077) : avant, un QR code se créait sans rien dire.
+    await g.page
+      .locator("[data-give]")
+      .getByText(/Lien envoyé à|Aucune boîte d'envoi/)
+      .waitFor();
+    await g.ctx.close();
+  });
+  await step("registre de sécurité : une liste modifiée garde son nouveau choix après l'enregistrement", async () => {
+    const g = await loginAs("demo.direction@altair.local");
+    await g.page.waitForURL(BASE + "/");
+    await g.page.goto(BASE + "/administratif/securite", { waitUntil: "networkidle" });
+    const card = g.page.locator("[data-safety-devices]");
+    const place = `Bar e2e ${Date.now() % 100000}`;
+    await card.locator("summary", { hasText: "Ajouter un moyen de secours" }).click();
+    const add = card.locator("form").last();
+    await add.locator("[name=kind]").selectOption("extincteur");
+    await add.locator("[name=location]").fill(place);
+    await add.locator("button[type=submit]").click();
+    const row = card.locator("[data-device]", { hasText: place });
+    await row.waitFor();
+    await row.locator("summary").click();
+    await row.locator("[name=kind]").selectOption("couverture");
+    await row.locator("button", { hasText: "Enregistrer" }).click();
+    await card.locator('[data-device="couverture"]', { hasText: place }).waitFor();
+    await row.getByText("Moyen de secours corrigé.").waitFor();
+    // C06-071 : la liste revenait à « Extincteur », et un second envoi le remettait.
+    assert.equal(await row.locator("[name=kind]").inputValue(), "couverture");
+    await row.locator("button", { hasText: "Enregistrer" }).click();
+    await g.page.waitForLoadState("networkidle");
+    await g.page.reload();
+    await card.locator('[data-device="couverture"]', { hasText: place }).waitFor();
+    await g.ctx.close();
+  });
+
   await step("masse salariale : prévu, réel, ratio et détail par jour", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");
@@ -88,7 +143,7 @@ export default async function parcours({ step, shot, loginAs }) {
     await g.page.fill("#pb-label", "Prime e2e");
     await g.page.fill("#pb-amount", "120");
     await g.page.click("button:has-text('Ajouter la prime')");
-    await g.page.getByText("Prime ajoutée.").waitFor();
+    await g.page.getByText("Prime ajoutée :").waitFor();
     const row = g.page.locator("[data-bonus='Prime e2e']");
     await row.waitFor();
     await row.locator("input[name=reason]").fill("Test e2e");
@@ -174,7 +229,10 @@ export default async function parcours({ step, shot, loginAs }) {
     await g.page.waitForURL(BASE + "/");
     await g.page.goto(BASE + "/rh/duerp");
     await g.page.waitForLoadState("networkidle");
-    await g.page.getByText("Modèle à valider par un professionnel").first().waitFor();
+    await g.page
+      .locator("[data-duerp-disclaimer]")
+      .getByText(/à valider par un professionnel/)
+      .waitFor();
     await g.page.click("button:has-text('Charger le modèle restaurant')");
     // La carte « Démarrer » disparaît dès que la page se met à jour : on attend les unités chargées, pas le message.
     await g.page.locator("[data-unit='Cuisine']").waitFor();

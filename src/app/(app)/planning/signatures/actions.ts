@@ -29,7 +29,7 @@ export async function sendForSignatureAction(_p: FormState, f: FormData): Promis
     if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[planning, envoi signature]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été envoyé." };
+    return { status: "error", message: "Erreur technique : rien n'a été envoyé. Réessayez dans un instant." };
   }
 }
 
@@ -58,6 +58,6 @@ export async function setSignatureAutoAction(_p: FormState, f: FormData): Promis
     if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[planning, envoi automatique]", e);
-    return { status: "error", message: "Erreur technique : réglage non enregistré." };
+    return { status: "error", message: "Erreur technique : réglage non enregistré. Réessayez dans un instant." };
   }
 }

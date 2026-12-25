@@ -5,10 +5,10 @@ import { ArrowRight, Check } from "lucide-react";
 import { shotOg } from "@/lib/site/shots";
 import { SiteLink as Link } from "@/components/site/link";
 import { JsonLd } from "@/components/site/json-ld";
-import { FinalCta, PageHero } from "@/components/site/parts";
+import { AdaptiveShot, Captured, FinalCta, PageHero } from "@/components/site/parts";
 import { FaqList } from "@/components/site/scenes";
 import { moduleBySlug } from "@/lib/site/catalog";
-import { CONSEILS, CONSEILS_HOME, conseilBySlug, conseilPath } from "@/lib/site/conseils";
+import { CONSEILS, CONSEILS_HOME, conseilBySlug, conseilPath, conseilShot, dayFr } from "@/lib/site/conseils";
 import { article, breadcrumb, faqPage } from "@/lib/site/schema";
 import { siteSignupOpen } from "@/lib/site/signup";
 
@@ -30,33 +30,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-const MONTHS = [
-  "janvier",
-  "février",
-  "mars",
-  "avril",
-  "mai",
-  "juin",
-  "juillet",
-  "août",
-  "septembre",
-  "octobre",
-  "novembre",
-  "décembre",
-];
-const dayFr = (iso: string) => {
-  const [y, mo, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS[(mo ?? 1) - 1]} ${y}`;
-};
-
 /** Article de conseil (21/12/2026) : la règle, sa source, et le module ALTAIR qui fait le travail. */
 export default async function ConseilPage({ params }: Props) {
   const c = conseilBySlug((await params).slug);
   if (!c) notFound();
   const m = moduleBySlug(c.module)!;
   const signupOpen = await siteSignupOpen();
-  const others = CONSEILS.filter((x) => x.slug !== c.slug);
+  // Six au plus, ceux de la même rubrique d'abord : au téléphone, onze liens faisaient un écran et demi.
+  const others = CONSEILS.filter((x) => x.slug !== c.slug)
+    .sort((a, b) => Number(b.theme === c.theme) - Number(a.theme === c.theme))
+    .slice(0, 6);
   const path = conseilPath(c.slug);
+  const ecran = conseilShot(c);
   return (
     <>
       <JsonLd
@@ -71,15 +56,17 @@ export default async function ConseilPage({ params }: Props) {
       />
       <PageHero eyebrow="Conseils pratiques" title={c.h1} lead={c.lead} />
 
-      <article className="st-wrap py-20 sm:py-28">
-        <div className="mx-auto max-w-3xl space-y-14">
+      <article className="st-wrap py-14 sm:py-20">
+        <div className="mx-auto max-w-3xl">
           <Link href={CONSEILS_HOME} className="st-link text-sm font-semibold">
             <ArrowRight className="h-4 w-4 rotate-180" aria-hidden />
             Tous les conseils pratiques
           </Link>
-          <p className="!mt-4 text-sm text-muted">
-            Sources relues le {dayFr(c.checkedOn)}. Ces repères informent : ils ne remplacent ni les textes officiels ni
-            l&apos;avis d&apos;un professionnel.
+        </div>
+        <div className="mx-auto mt-3 max-w-3xl space-y-12">
+          <p className="text-sm text-muted">
+            Sources relues le {dayFr(c.checkedOn)}. Ces repères informent&nbsp;: ils ne remplacent ni les textes
+            officiels ni l&apos;avis d&apos;un professionnel.
           </p>
           {c.sections.map((s) => (
             <section key={s.h2}>
@@ -99,7 +86,7 @@ export default async function ConseilPage({ params }: Props) {
                   aria-label={`Tableau : ${s.h2}`}
                   className="mt-6 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs focus-visible:outline-2 focus-visible:outline-accent"
                 >
-                  <table className="w-full text-left text-base">
+                  <table className="st-tableau w-full text-left text-base">
                     <thead className="bg-bg">
                       <tr>
                         {s.table.head.map((h) => (
@@ -113,7 +100,7 @@ export default async function ConseilPage({ params }: Props) {
                       {s.table.rows.map(([a, b]) => (
                         <tr key={a} className="border-t border-border">
                           <td className="px-4 py-3 text-fg">{a}</td>
-                          <td className="whitespace-nowrap px-4 py-3 font-semibold text-fg">{b}</td>
+                          <td className="px-4 py-3 font-semibold text-fg sm:whitespace-nowrap">{b}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -132,20 +119,28 @@ export default async function ConseilPage({ params }: Props) {
               )}
             </section>
           ))}
-          <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-fg shadow-xs">
-            {c.altair}{" "}
-            <Link href={`/decouvrir/modules/${m.slug}`} className="st-link font-semibold">
-              Découvrir le module {m.name}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </p>
+          <aside aria-label="Avec ALTAIR">
+            <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-fg shadow-xs">
+              {c.altair}{" "}
+              <Link href={`/decouvrir/modules/${m.slug}`} className="st-link font-semibold">
+                Découvrir le module {m.name}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </p>
+            {ecran && (
+              <div className="mt-8">
+                <AdaptiveShot shot={ecran} />
+                <Captured />
+              </div>
+            )}
+          </aside>
           <section aria-label="Sources">
             <h2 className="font-display text-xl font-bold text-fg">Sources</h2>
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted">
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted">
               {c.sources.map((s) => (
                 <li key={s.label}>
                   {s.url ? (
-                    <a href={s.url} rel="noopener nofollow" target="_blank" className="inline-block py-1.5 underline">
+                    <a href={s.url} rel="noopener nofollow" target="_blank" className="py-1.5 underline">
                       {s.label}
                     </a>
                   ) : (
@@ -171,12 +166,12 @@ export default async function ConseilPage({ params }: Props) {
 
       <nav aria-label="À lire aussi" className="st-wrap py-20">
         <p className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-muted">À lire aussi</p>
-        <ul className="mx-auto mt-6 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mx-auto mt-6 flex max-w-5xl flex-wrap justify-center gap-3">
           {others.map((o) => (
-            <li key={o.slug}>
+            <li key={o.slug} className="st-voisin">
               <Link
                 href={conseilPath(o.slug)}
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5 font-display font-semibold text-fg shadow-xs hover:shadow-pop"
+                className="group flex h-full items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5 font-display font-semibold text-fg shadow-xs hover:shadow-pop"
               >
                 {o.label}
                 <ArrowRight

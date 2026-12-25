@@ -125,7 +125,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       await p.goto(BASE + "/banque/pennylane");
       acceptNextConfirm(p);
       await p.getByRole("button", { name: "Déconnecter Pennylane et effacer les pièces lues" }).click();
-      await p.getByText(/Pennylane déconnecté\. Jeton effacé et \d+ pièces? lues?/).waitFor();
+      await p.getByText(/Pennylane déconnecté\. Clé effacée et \d+ pièces? lues?/).waitFor();
       await p.getByText("Déconnecté", { exact: true }).waitFor();
     },
   );
@@ -140,6 +140,9 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       await p.getByRole("link", { name: "Connecter", exact: true }).first().click();
       await p.locator("[data-cashpad-connection]").waitFor();
       await p.locator("[data-cashpad-guide]").waitFor();
+      // C07-101 : un lien vers un compte ouvre sa ligne, sans clic de plus.
+      await p.goto(BASE + "/administration/connexions#cx-google");
+      await p.locator('details[open][data-connection="google"]').waitFor();
       // Réglages › Connexions : ligne Cashpad « À relier » qui mène à Ventes › Caisse Cashpad.
       await p.goto(BASE + "/administration/connexions");
       await p.locator('[data-connection="cashpad"]').getByText("À relier").waitFor();
@@ -166,9 +169,9 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       await row.locator('select[name="enabled"]').selectOption("1");
       await row.locator('select[name="intervalHours"]').selectOption("6");
       await row.getByRole("button", { name: "Enregistrer" }).click();
-      await p.getByText("Synchronisation automatique activée (toutes les 6 h).").waitFor();
-      await row.getByRole("button", { name: "Synchroniser maintenant" }).click();
-      await p.getByText(/Synchronisation terminée/).waitFor();
+      await p.getByText("Lecture automatique activée (toutes les 6 h).").waitFor();
+      await row.getByRole("button", { name: "Lire maintenant" }).click();
+      await p.getByText(/Lecture terminée/).waitFor();
       await shot(p, "35b-connect-pennylane");
       acceptNextConfirm(p);
       await row.getByRole("button", { name: "Déconnecter et effacer les données lues" }).click();
@@ -187,8 +190,9 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       const p = owner.page;
       await p.goto(BASE + "/connect/comptes");
       await p.locator("[data-accounts-progress]").waitFor();
-      assert.equal(await p.locator("[data-account]").count(), 9);
-      assert.equal(await p.locator('[data-account="boite_mail"]').getAttribute("data-state"), "waiting");
+      assert.equal(await p.locator("[data-account]").count(), 8);
+      // Module Boîte mail retiré : plus proposé à un restaurant qui n'en a jamais relié (C07-054).
+      assert.equal(await p.locator('[data-account="boite_mail"]').count(), 0);
       assert.equal(await p.locator('[data-account="google"]').getAttribute("data-state"), "waiting");
       assert.equal(await p.locator('[data-account="google"] [data-account-action]').count(), 0);
       assert.equal(await p.locator('[data-account="caisse"]').getAttribute("data-state"), "fallback");

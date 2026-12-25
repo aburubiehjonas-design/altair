@@ -1,8 +1,9 @@
+import { HintedTextarea } from "@/components/marketing/hinted-textarea";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { formatEUR } from "@/lib/finance/money";
+import { Money, formatEUR } from "@/lib/finance/money";
 import { CAMPAIGN_SITE_STATES } from "@/lib/marketing/campaign";
 import { SOCIAL_NETWORKS } from "@/lib/social/rules";
 import { listGroupCampaigns, sharedCampaignPhotos } from "@/lib/services/marketing/group-campaigns";
@@ -45,11 +46,11 @@ export default async function GroupCampaignsPage({
         description="Écrivez une fois : chaque établissement reçoit sa version à valider, peut l'adapter, et rien ne part sans sa validation."
       />
       {manage && scope.establishments.length > 1 && (
-        <Card className="mb-4" data-campaign-form>
+        <Card className="mb-4 max-w-3xl" data-campaign-form>
           <CardTitle hint="Marqueurs : {etablissement} (nom de l'établissement), {ville}. Le budget est un montant prévu, pour suivre le total du groupe : ALTAIR ne dépense rien.">
             Nouvelle campagne
           </CardTitle>
-          <ActionForm action={createGroupCampaignAction} submit="Envoyer aux établissements pour validation">
+          <ActionForm action={createGroupCampaignAction} uneFois submit="Envoyer aux établissements pour validation">
             <div className="mt-3 space-y-4">
               <div>
                 <Label htmlFor="c-title" required>
@@ -60,7 +61,8 @@ export default async function GroupCampaignsPage({
               {google && (
                 <div>
                   <Label htmlFor="c-google">Actualité Google (facultatif)</Label>
-                  <textarea
+                  <HintedTextarea
+                    google
                     id="c-google"
                     name="googleText"
                     maxLength={1500}
@@ -71,7 +73,7 @@ export default async function GroupCampaignsPage({
               )}
               <div>
                 <Label htmlFor="c-social">Instagram / Facebook (facultatif)</Label>
-                <textarea id="c-social" name="socialCaption" maxLength={2200} className={area} />
+                <HintedTextarea id="c-social" name="socialCaption" maxLength={2200} className={area} />
                 <fieldset className="mt-2 flex flex-wrap gap-4 text-sm">
                   <legend className="sr-only">Réseaux</legend>
                   {SOCIAL_NETWORKS.map((n) => (
@@ -91,7 +93,7 @@ export default async function GroupCampaignsPage({
                         >
                           <input type="radio" name="mediaId" value={p.id} className="sr-only" />
                           <Img
-                            src={`/media/${p.id}`}
+                            src={`/media/${p.id}?vignette=1`}
                             alt={p.title}
                             className="aspect-square w-full rounded object-cover"
                           />
@@ -119,17 +121,20 @@ export default async function GroupCampaignsPage({
                 <legend className="mb-1 text-meta font-medium">Établissements et budget prévu</legend>
                 <ul className="space-y-2">
                   {scope.establishments.map((e) => (
-                    <li key={e.id} className="flex flex-wrap items-center gap-3">
-                      <label className="inline-flex min-h-11 min-w-48 items-center gap-2 text-sm">
-                        <input type="checkbox" name="site" value={e.id} defaultChecked /> {e.name}
-                        {e.city ? <span className="text-muted">· {e.city}</span> : null}
+                    <li key={e.id} className="flex items-center gap-3">
+                      <label className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm">
+                        <input type="checkbox" name="site" value={e.id} defaultChecked className="shrink-0" />
+                        <span className="min-w-0 flex-1">
+                          {e.name}
+                          {e.city ? <span className="text-muted"> · {e.city}</span> : null}
+                        </span>
                       </label>
                       <Input
                         name={`budget_${e.id}`}
                         inputMode="decimal"
                         placeholder="Budget prévu (€)"
                         aria-label={`Budget prévu pour ${e.name}`}
-                        className="w-40"
+                        className="w-40 shrink-0"
                       />
                     </li>
                   ))}
@@ -176,7 +181,7 @@ export default async function GroupCampaignsPage({
                     <li key={site.establishmentId} className="flex flex-wrap items-center gap-2 py-2">
                       <span className="min-w-40 font-medium">{site.name}</span>
                       <Badge tone={st.tone as Tone}>{st.label}</Badge>
-                      {site.budget && <span className="text-muted">{site.budget.replace(".", ",")} €</span>}
+                      {site.budget && <span className="text-muted">{formatEUR(Money.of(site.budget))}</span>}
                       {site.note && <span className="text-danger">{site.note}</span>}
                       {site.state === "a_valider" && (
                         <span className="ml-auto flex gap-3">
@@ -204,6 +209,9 @@ export default async function GroupCampaignsPage({
               </ul>
             </Card>
           ))}
+          {campaigns.length >= 20 && (
+            <p className="text-xs text-muted">Les 20 campagnes les plus récentes sont affichées.</p>
+          )}
         </div>
       )}
     </>

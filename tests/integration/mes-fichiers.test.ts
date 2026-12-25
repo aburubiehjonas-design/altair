@@ -1,3 +1,4 @@
+import { createCanvas } from "@napi-rs/canvas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -5,12 +6,15 @@ import {
   MarketingFileError,
   addMarketingFile,
   archiveMarketingFile,
+  listArchivedMarketingFiles,
   listMarketingFiles,
   readMarketingFile,
+  restoreMarketingFile,
   updateMarketingFile,
 } from "@/lib/services/marketing/marketing-files";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { matchesSearch } from "@/lib/fichiers/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Mes fichiers (v0.523) : données fictives uniquement.
@@ -18,7 +22,7 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 let est: string, est2: string;
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
 const PDF = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+const PNG = new Uint8Array(createCanvas(40, 30).toBuffer("image/png"));
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -63,6 +67,26 @@ describe("Mes fichiers", () => {
       .from(schema.auditLog)
       .where(eq(schema.auditLog.entityId, id));
     expect(audit.map((a) => a.action)).toContain("marketing_file.add");
+  });
+
+  it("refuse une image dont la copie a été interrompue", async () => {
+    const bytes = PNG.subarray(0, PNG.length - 20);
+    await expect(
+      addMarketingFile(A.ctx, { establishmentId: est, kind: "affiche", fileName: "coupee.png", bytes }),
+    ).rejects.toThrow(/incomplète/);
+  });
+
+  it("dépôt renvoyé après une coupure : un seul fichier ; retiré puis redéposé : de nouveau rangé ; date impossible refusée", async () => {
+    const input = { establishmentId: est, kind: "menu", fileName: "brunch.pdf", bytes: PDF };
+    const id = await addMarketingFile(A.ctx, input);
+    expect(await addMarketingFile(A.ctx, input)).toBe(id);
+    await expect(
+      updateMarketingFile(A.ctx, id, { title: "Brunch", kind: "menu", fileDate: "2026-02-31" }),
+    ).rejects.toThrow(/Date incomplète/);
+    await archiveMarketingFile(A.ctx, id);
+    const again = await addMarketingFile(A.ctx, input);
+    expect(again).not.toBe(id);
+    await archiveMarketingFile(A.ctx, again);
   });
 
   it("refuse les formats inconnus, les fichiers vides et les types inventés", async () => {
@@ -110,5 +134,25 @@ describe("Mes fichiers", () => {
     await expect(listMarketingFiles(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
     await expect(readMarketingFile(B.ctx, id)).rejects.toThrow(MarketingFileError);
     await expect(readMarketingFile(A.ctx, "pas-un-id")).rejects.toThrow(MarketingFileError);
+  });
+
+  it("fichier retiré par erreur : listé, remis une seule fois, droits et cloisonnement (tour 21)", async () => {
+    const id = await addMarketingFile(A.ctx, { establishmentId: est, kind: "menu", fileName: "remis.pdf", bytes: PDF });
+    await archiveMarketingFile(A.ctx, id);
+    expect((await listArchivedMarketingFiles(A.ctx, est))[0]).toMatchObject({ id, title: "remis" });
+    await expect(restoreMarketingFile(as("viewer"), id)).rejects.toThrow(PermissionDeniedError);
+    await expect(listArchivedMarketingFiles(as("viewer"), est)).rejects.toThrow(PermissionDeniedError);
+    await expect(restoreMarketingFile(B.ctx, id)).rejects.toThrow(MarketingFileError);
+    await expect(restoreMarketingFile(A.ctx, "pas-un-id")).rejects.toThrow(MarketingFileError);
+    await restoreMarketingFile(A.ctx, id);
+    await restoreMarketingFile(A.ctx, id);
+    expect((await listMarketingFiles(A.ctx, est)).some((r) => r.id === id)).toBe(true);
+    expect((await listArchivedMarketingFiles(A.ctx, est)).some((r) => r.id === id)).toBe(false);
+  });
+
+  it("recherche : tous les mots, dans n'importe quel ordre, sans accents", () => {
+    expect(matchesSearch("Menu de Noël 2026", "noel menu")).toBe(true);
+    expect(matchesSearch("Menu de Noël 2026", "menu été")).toBe(false);
+    expect(matchesSearch("Menu de Noël 2026", "  ")).toBe(true);
   });
 });

@@ -1,3 +1,5 @@
+import { OpenedSince } from "@/components/ui/opened-since";
+import { unitCount } from "@/lib/format/quantite";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
@@ -7,7 +9,7 @@ import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { offerPackSize, type offerComparison } from "@/lib/services/purchasing/supplier-offers";
 import { offerUnitPrice } from "@/lib/finance";
 import { archiveOfferAction, saveOfferAction, setOfferHiddenAction } from "../../../achats/actions";
-import { OfferFields, type OfferMode } from "./offer-fields";
+import { OfferFields, type OfferFieldsInitial, type OfferMode } from "./offer-fields";
 
 type Comparison = NonNullable<Awaited<ReturnType<typeof offerComparison>>>;
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
@@ -28,6 +30,7 @@ export function ProductOffers({
   suppliers,
   logos,
   canManage,
+  canDelete,
   open,
 }: {
   itemId: string;
@@ -37,6 +40,8 @@ export function ProductOffers({
   suppliers: { id: string; name: string }[];
   logos: Map<string, number | null>;
   canManage: boolean;
+  /** Faux pour une personne limitée à un établissement : l'offre sert à tous. */
+  canDelete: boolean;
   open: string | null;
 }) {
   const rows = cmp?.rows ?? [];
@@ -82,7 +87,7 @@ export function ProductOffers({
                   logo={logos.get(o.supplierId) ?? null}
                   size="sm"
                 />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <p className="font-semibold">{r.offer.supplierName}</p>
                   <p className="text-xs text-muted">
                     {[o.supplierRef ? `Réf. ${o.supplierRef}` : null, o.label, o.packLabel]
@@ -90,12 +95,12 @@ export function ProductOffers({
                       .join(" · ") || "Sans référence"}
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="ml-auto text-right">
                   <p className="num font-semibold">
                     {r.normalized ? `${formatUnitPrice(r.normalized)} ${per}` : "Donnée manquante"}
                   </p>
                   <p className="num text-xs text-muted">
-                    {formatEUR(Money.of(o.priceHt))} / {formatQuantity(o.contentQuantity)} {o.contentUnit} ·{" "}
+                    {formatEUR(Money.of(o.priceHt))} / {unitCount(o.contentQuantity, o.contentUnit)} ·{" "}
                     {day(o.priceDate)}
                   </p>
                   {pack && unitPrice && (
@@ -116,25 +121,17 @@ export function ProductOffers({
                     action={saveOfferAction}
                     submit="Enregistrer"
                     hidden={{ id: o.id, itemId }}
+                    lus={shownOffer(initialOffer(o, unit), unit)}
                     className="mt-3"
                   >
+                    <OpenedSince />
                     <OfferFields
                       prefix={o.id}
                       unit={unit}
                       units={units}
                       suppliers={suppliers}
                       itemName={itemName}
-                      initial={{
-                        supplierId: o.supplierId,
-                        supplierRef: o.supplierRef ?? "",
-                        label: o.label ?? "",
-                        packLabel: o.packLabel ?? "",
-                        priceHt: priceInput(o.priceHt),
-                        contentQuantity: plain(o.contentQuantity),
-                        contentUnit: o.contentUnit,
-                        priceDate: o.priceDate ?? "",
-                        ...initialMode(o, unit),
-                      }}
+                      initial={initialOffer(o, unit)}
                     />
                   </ActionForm>
                   <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-border pt-3">
@@ -145,14 +142,16 @@ export function ProductOffers({
                       buttonClass={`${link} text-muted hover:text-fg`}
                       className="space-y-0"
                     />
-                    <ActionForm
-                      action={archiveOfferAction}
-                      submit="Supprimer l'offre"
-                      hidden={{ id: o.id }}
-                      buttonClass={`${link} text-danger`}
-                      className="space-y-0"
-                      confirm={`Supprimer cette offre de ${r.offer.supplierName} ? Le produit ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
-                    />
+                    {canDelete && (
+                      <ActionForm
+                        action={archiveOfferAction}
+                        submit="Supprimer l'offre"
+                        hidden={{ id: o.id }}
+                        buttonClass={`${link} text-danger`}
+                        className="space-y-0"
+                        confirm={`Supprimer cette offre de ${r.offer.supplierName} ? Le produit ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                      />
+                    )}
                   </div>
                 </details>
               )}
@@ -205,4 +204,32 @@ function initialMode(
   if (q === 1) return { mode: "unite", packCount: pack };
   if (!o.orderPackSize || Number(o.orderPackSize) === q) return { mode: "colis", packCount: plain(o.contentQuantity) };
   return { mode: "autre", packCount: pack };
+}
+
+function initialOffer(
+  o: Parameters<typeof initialMode>[0] & {
+    supplierId: string;
+    supplierRef: string | null;
+    label: string | null;
+    priceHt: string;
+    priceDate: string | null;
+  },
+  unit: string,
+): OfferFieldsInitial {
+  return {
+    supplierId: o.supplierId,
+    supplierRef: o.supplierRef ?? "",
+    label: o.label ?? "",
+    packLabel: o.packLabel ?? "",
+    priceHt: priceInput(o.priceHt),
+    contentQuantity: plain(o.contentQuantity),
+    contentUnit: o.contentUnit,
+    priceDate: o.priceDate ?? "",
+    ...initialMode(o, unit),
+  };
+}
+
+/** Ce que les cases envoient si personne n'y touche (les cases cachées de `OfferFields` comprises). */
+function shownOffer({ mode, ...i }: OfferFieldsInitial, unit: string): Record<string, string> {
+  return { ...i, priceMode: mode, contentUnit: mode === "autre" ? i.contentUnit || unit : unit };
 }

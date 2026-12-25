@@ -11,33 +11,174 @@ const MAX_SIDE = 1600;
  */
 export const LABEL_PHOTO = { maxSide: 1200, quality: 0.7 } as const;
 
-export async function shrinkPhoto(file: File, opts: { maxSide?: number; quality?: number } = {}): Promise<Blob> {
+interface Redraw {
+  maxSide?: number;
+  quality?: number;
+  /** Photo à redresser, en degrés dans le sens des aiguilles d'une montre. */
+  turn?: 90 | 180 | 270;
+}
+
+export async function shrinkPhoto(file: File, opts: Redraw = {}): Promise<Blob> {
+  return (await redrawPhoto(file, opts)) ?? file;
+}
+
+/** Photo redessinée en JPEG, ou `null` si l'appareil ne sait pas la lire (HEIC sur Android, fichier abîmé ou vide). */
+async function redrawPhoto(file: File, opts: Redraw): Promise<Blob | null> {
   const maxSide = opts.maxSide ?? MAX_SIDE,
     quality = opts.quality ?? 0.82;
   try {
-    const bmp = await createImageBitmap(file);
-    const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * k);
-    c.height = Math.round(bmp.height * k);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    bmp.close();
-    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", quality));
-    return blob ?? file;
+    const { image, width, height, free } = await decode(file);
+    try {
+      const k = Math.min(1, maxSide / Math.max(width, height));
+      const c = document.createElement("canvas");
+      const w = Math.max(1, Math.round(width * k)),
+        h = Math.max(1, Math.round(height * k)),
+        turn = opts.turn ?? 0,
+        lying = turn === 90 || turn === 270;
+      c.width = lying ? h : w;
+      c.height = lying ? w : h;
+      const g = c.getContext("2d")!;
+      // Une capture d'écran à fond transparent devenait noire en JPEG.
+      if (!isCameraPhoto(file)) {
+        g.fillStyle = "#fff";
+        g.fillRect(0, 0, c.width, c.height);
+      }
+      if (turn) {
+        g.translate(c.width / 2, c.height / 2);
+        g.rotate((turn * Math.PI) / 180);
+        g.translate(-w / 2, -h / 2);
+      }
+      g.drawImage(image, 0, 0, w, h);
+      return await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", quality));
+    } finally {
+      free();
+    }
   } catch {
-    return file;
+    return null;
   }
 }
+
+/**
+ * Image prête à dessiner, à l'endroit. `createImageBitmap` manque de mémoire sur une photo de 50 ou 100 Mpx, et d'anciens
+ * Safari n'acceptent pas l'orientation demandée : la balise image prend alors le relais (appli HACCP, tour 16).
+ */
+async function decode(
+  file: File,
+): Promise<{ image: CanvasImageSource; width: number; height: number; free: () => void }> {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    return { image: bmp, width: bmp.width, height: bmp.height, free: () => bmp.close() };
+  } catch {
+    const url = URL.createObjectURL(file);
+    const free = () => URL.revokeObjectURL(url);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      if (!img.naturalWidth) throw new Error("image vide");
+      return { image: img, width: img.naturalWidth, height: img.naturalHeight, free };
+    } catch (e) {
+      free();
+      throw e;
+    }
+  }
+}
+
+/** Le serveur la lira même si cet appareil n'a pas pu la redessiner (mémoire pleine). */
+const lisibleParLeServeur = (f: File) =>
+  f.size > 0 && f.size <= 5 * 1024 * 1024 && /^image\/(jpe?g|png|webp)$/i.test(f.type);
+
+/**
+ * Photos choisies pour un envoi (appli HACCP, tour 16). Une par une : dix photos décodées ensemble remplissaient la mémoire
+ * du téléphone. Une photo illisible est écartée tout de suite au lieu de bloquer l'enregistrement des autres, et rien n'est
+ * laissé de côté en silence : `probleme` le dit.
+ */
+export async function preparerPhotos(
+  files: Iterable<File> | null,
+  o: {
+    taille?: { maxSide?: number; quality?: number };
+    /** Places restantes. */
+    places?: number;
+    prete: (blob: Blob, f: File) => void | Promise<void>;
+  },
+): Promise<string | null> {
+  const list = Array.from(files ?? []);
+  let places = o.places ?? Infinity,
+    enTrop = 0;
+  const illisibles: string[] = [];
+  for (const f of list) {
+    if (places <= 0) {
+      enTrop++;
+      continue;
+    }
+    const blob = (await redrawPhoto(f, o.taille ?? {})) ?? (lisibleParLeServeur(f) ? f : null);
+    if (!blob) {
+      illisibles.push(f.name);
+      continue;
+    }
+    places--;
+    await o.prete(blob, f);
+  }
+  return photosEcartees(illisibles, enTrop);
+}
+
+/** Message pour les photos qui ne partiront pas, `null` si toutes sont prêtes. */
+export function photosEcartees(illisibles: readonly string[], enTrop: number): string | null {
+  const parts: string[] = [];
+  if (illisibles.length === 1)
+    parts.push(
+      `« ${illisibles[0]} » n'est pas lisible sur cet appareil et n'est pas gardée. Reprenez-la avec l'appareil photo.`,
+    );
+  else if (illisibles.length)
+    parts.push(
+      `${illisibles.length} photos ne sont pas lisibles sur cet appareil et ne sont pas gardées. Reprenez-les avec l'appareil photo.`,
+    );
+  if (enTrop)
+    parts.push(
+      enTrop === 1
+        ? "1 photo en trop n'a pas été prise : ajoutez-la après cet envoi."
+        : `${enTrop} photos en trop n'ont pas été prises : ajoutez-les après cet envoi.`,
+    );
+  return parts.join(" ") || null;
+}
+
+/**
+ * Photo réduite à joindre à un envoi, avec la date de la photo choisie. Un `Blob` ajouté tel quel est daté de l'instant de
+ * l'envoi : la clé d'envoi changeait à chaque essai, et la même photo renvoyée après une coupure était enregistrée deux fois
+ * (appli HACCP, tour 8).
+ */
+export const photoFile = (blob: Blob, name: string, lastModified: number): File =>
+  new File([blob], name, { type: blob.type || "image/jpeg", lastModified });
 
 /**
  * HACCP-13 : réduit sur place la photo choisie dans un champ fichier (réception, listes de contrôle), pour que le
  * formulaire envoie ~300 Ko au lieu de 3 à 5 Mo. En cas d'échec, la photo d'origine reste dans le champ.
  */
-export async function shrinkInputPhoto(input: HTMLInputElement, opts: { maxSide?: number; quality?: number } = {}) {
+export function shrinkInputPhoto(
+  input: HTMLInputElement,
+  opts: { maxSide?: number; quality?: number } = {},
+): Promise<void> {
   const f = input.files?.[0];
-  if (!f || !f.type.startsWith("image/")) return;
-  // La page s'en occupe avec sa propre taille : la réduction générale (`preparePhotos`) n'y touche pas.
+  if (!f || !f.type.startsWith("image/")) return Promise.resolve();
+  // La page s'en occupe avec sa propre taille : la réduction générale (`preparePhotos`) n'y touche pas, elle l'attend.
   input.dataset.photoReduite = "1";
+  const fini = replaceInputPhoto(input, f, opts);
+  enReduction.set(input, fini);
+  return fini;
+}
+
+/**
+ * Réduction lancée par la page sur ce champ. « Enregistrer » touché juste après la photo attend sa fin : l'originale partait
+ * (12 Mo refusés, ou position GPS envoyée).
+ */
+const enReduction = new WeakMap<HTMLInputElement, Promise<void>>();
+export const reductionEnCours = (input: HTMLInputElement): Promise<void> => enReduction.get(input) ?? Promise.resolve();
+
+async function replaceInputPhoto(
+  input: HTMLInputElement,
+  f: File,
+  opts: { maxSide?: number; quality?: number },
+): Promise<void> {
   const blob = await shrinkPhoto(f, opts);
   // Autre photo choisie entre-temps : on ne la remplace pas par la précédente.
   // Une photo d'appareil est remplacée même si la copie pèse autant : l'originale contient la position GPS.

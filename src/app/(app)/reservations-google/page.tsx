@@ -1,30 +1,35 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { todayParis } from "@/lib/web/scope";
-import { listServices } from "@/lib/services/reservations/reservations";
-import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { listServices, upcomingExceptions } from "@/lib/services/reservations/reservations-services";
+import { getOnlineSettings, isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
-import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
-import { formatPhone } from "@/lib/contact";
+import { BOOKING_TARGETS } from "@/lib/reservations/channels";
+import { isCounted, openDays } from "@/lib/reservations/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ServiceForm } from "./service-form";
-import { confirmAction, googleButtonAction, openPageAction, servicesAction } from "./actions";
+import { BookingDay, BookingRow, CancelledRow, FoldedDay } from "./booking-rows";
+import { AddBooking } from "./booking-form";
+import { googleListingInfo } from "@/lib/services/marketing/seo";
+import { closedButBookable, closedStatus, upcomingSpecialDays } from "@/lib/seo/opening-ld";
+import { ClosedDays } from "./closed-days";
+import { googleButtonAction, openPageAction, servicesAction } from "./actions";
 
 export const metadata: Metadata = { title: "Réservations" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
-const dayTitle = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+/** Venues à noter montrées d'un coup. */
+const TO_RECORD_SHOWN = 40;
 const small =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const H2 = ({ n, children }: { n?: number; children: React.ReactNode }) => (
@@ -50,6 +55,8 @@ export default async function ReservationsGooglePage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   /** Audit Marketing MK-30 : la liste montre toutes les réservations, un filtre garde celles venues de Google. */
   const onlyGoogle = sp.v === "google";
+  /** Jour visé par une notification : le volet qui le contient s'ouvre. */
+  const jour = typeof sp.j === "string" ? sp.j : null;
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const today = todayParis();
@@ -57,30 +64,57 @@ export default async function ReservationsGooglePage({
   const canSettings = hasPermission(s.ctx, "reservations.settings");
   const canPlace = canSettings && hasPermission(s.ctx, "marketing.manage");
   const canManage = hasPermission(s.ctx, "reservations.manage");
-  const [services, online, button, upcoming, clients] = await Promise.all([
+  const [services, online, upcoming, clients, exceptions, listing] = await Promise.all([
     listServices(s.ctx, est.id),
     getOnlineSettings(s.ctx, est.id),
-    getGoogleButton(s.ctx, est.id, origin),
     upcomingReservations(s.ctx, est.id, today),
     bookingClients(s.ctx, est.id, today),
+    upcomingExceptions(s.ctx, est.id, today),
+    googleListingInfo(s.ctx.organizationId, est.id),
   ]);
+  // Fermé sur la fiche Google mais encore réservable : le client trouverait porte close.
+  const closedOnGoogle = online.enabled
+    ? closedButBookable(upcomingSpecialDays(listing?.specialDays, today), services, exceptions)
+    : [];
+  /** Ouverte dans les réglages, mais coupée pour les clients (C21-129). */
+  const pageCut = online.enabled && Boolean(online.token) && !(await isPublicBookingOpen(online.token!));
   const pageUrl = online.token ? `${origin}/reserver/${online.token}` : null;
   const covers = upcoming.days.reduce((a, d) => a + d.covers, 0);
-  const days = onlyGoogle
-    ? upcoming.days
-        .map((d) => {
-          const rows = d.rows.filter((r) => r.source === "google");
-          return { ...d, rows, covers: rows.reduce((a, r) => a + r.covers, 0) };
-        })
-        .filter((d) => d.rows.length)
-    : upcoming.days;
+  const bySource = (list: typeof upcoming.days) =>
+    onlyGoogle
+      ? list
+          .map((d) => {
+            const rows = d.rows.filter((r) => r.source === "google");
+            return { ...d, rows, covers: rows.reduce((a, r) => a + (isCounted(r.status) ? r.covers : 0), 0) };
+          })
+          .filter((d) => d.rows.length)
+      : list;
+  const days = bySource(upcoming.days),
+    later = bySource(upcoming.later);
+  const laterRows = later.flatMap((d) => d.rows);
+  const laterPending = laterRows.filter((r) => r.status === "en_attente").length;
+  // Un restaurant très demandé : quelques jours en entier, les autres repliés (1 000 réservations pesaient 5,5 Mo, C04-198).
+  const shownDays = openDays(days, jour),
+    shownLater = openDays(later, jour);
+  const dayBlock = (d: (typeof days)[number], shown: Set<string>) =>
+    shown.has(d.day) ? (
+      <BookingDay key={d.day} d={d} today={today} manage={canManage} />
+    ) : (
+      <FoldedDay
+        key={d.day}
+        d={d}
+        href={`/reservations-google?${new URLSearchParams({ e: est.id, ...(onlyGoogle ? { v: "google" } : {}), j: d.day })}#jour-${d.day}`}
+      />
+    );
+  const toRecord = upcoming.toRecord.slice(0, TO_RECORD_SHOWN),
+    toRecordRest = upcoming.toRecord.length - toRecord.length;
   const ready = online.enabled && services.some((x) => x.active);
   return (
     <>
       <PageHeader
         eyebrow="Marketing · Réservations"
         title="Réservations"
-        description="Toutes vos réservations à venir : Google, votre site, le téléphone. Le bouton « Réserver » de votre fiche Google mène à votre page ALTAIR, sans commission."
+        description="Google, votre site, le téléphone : vos réservations à venir au même endroit."
         actions={
           <EstablishmentPicker action="/reservations-google" establishments={scope.establishments} selected={est.id} />
         }
@@ -122,6 +156,16 @@ export default async function ReservationsGooglePage({
         <div className="min-w-0 space-y-4">
           <H2 n={1}>Votre page de réservation</H2>
           <Card data-booking-page>
+            {pageCut && (
+              <div className="mb-3" data-page-cut>
+                <Alert tone="warning" title="Page coupée : vos clients ne peuvent pas réserver en ligne.">
+                  La personne qui l&apos;avait ouverte n&apos;a plus l&apos;accès nécessaire.{" "}
+                  {canSettings && canManage
+                    ? "Appuyez sur «\u00a0Enregistrer\u00a0» ci-dessous pour la rouvrir à votre nom."
+                    : "Demandez à la direction de l'ouvrir de nouveau."}
+                </Alert>
+              </div>
+            )}
             {!services.length ? (
               canSettings ? (
                 <>
@@ -181,7 +225,22 @@ export default async function ReservationsGooglePage({
                   </details>
                 )}
                 {canSettings ? (
-                  <ActionForm action={openPageAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
+                  <ActionForm
+                    action={openPageAction}
+                    hidden={{
+                      establishmentId: est.id,
+                      [CHAMPS_LUS]: champsLus({
+                        enabled: online.enabled ? "1" : "",
+                        autoConfirm: online.autoConfirm ? "1" : "",
+                        maxCovers: String(online.maxCovers),
+                        leadMinutes: String(online.leadMinutes),
+                        days: String(online.days),
+                        message: online.message,
+                        ...(hasPermission(s.ctx, "quotes.manage") ? { groups: online.groups ? "1" : "" } : {}),
+                      }),
+                    }}
+                    submit="Enregistrer"
+                  >
                     <label className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"
@@ -202,6 +261,24 @@ export default async function ReservationsGooglePage({
                       />
                       Confirmer tout de suite
                     </label>
+                    {hasPermission(s.ctx, "quotes.manage") && (
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          name="groups"
+                          value="1"
+                          defaultChecked={online.groups}
+                          className="h-5 w-5 shrink-0"
+                        />
+                        <span>
+                          Accepter les demandes de groupe (reçues dans{" "}
+                          <Link href={`/groupes?e=${est.id}`} className="text-accent underline">
+                            Groupes
+                          </Link>
+                          )
+                        </span>
+                      </label>
+                    )}
                     <div className="max-w-40">
                       <Label htmlFor="rg-max">Personnes max.</Label>
                       <Input
@@ -213,13 +290,67 @@ export default async function ReservationsGooglePage({
                         defaultValue={online.maxCovers}
                       />
                     </div>
+                    <details>
+                      <summary className="cursor-pointer text-sm text-accent">Délai, horizon et message</summary>
+                      <div className="mt-3 space-y-3">
+                        <div className="grid max-w-md grid-cols-2 gap-3">
+                          <div>
+                            <Label htmlFor="rg-lead">Délai minimum (minutes)</Label>
+                            <Input
+                              id="rg-lead"
+                              name="leadMinutes"
+                              type="number"
+                              min={0}
+                              max={2880}
+                              defaultValue={online.leadMinutes}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="rg-days">Jours ouverts d&apos;avance</Label>
+                            <Input
+                              id="rg-days"
+                              name="days"
+                              type="number"
+                              min={1}
+                              max={365}
+                              defaultValue={online.days}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <Label htmlFor="rg-message">Message affiché aux clients</Label>
+                          <Input id="rg-message" name="message" maxLength={400} defaultValue={online.message ?? ""} />
+                        </div>
+                      </div>
+                    </details>
                   </ActionForm>
                 ) : (
-                  <p className="text-sm">{online.enabled ? "Ouverte." : "Fermée."}</p>
+                  <p className="text-sm">{pageCut ? "Coupée." : online.enabled ? "Ouverte." : "Fermée."}</p>
                 )}
               </>
             )}
-            {online.enabled && pageUrl && (
+            {services.length > 0 && (
+              <ClosedDays
+                establishmentId={est.id}
+                today={today}
+                exceptions={exceptions}
+                services={services.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
+                manage={canSettings}
+                closedOnGoogle={closedOnGoogle}
+              />
+            )}
+            {online.enabled && closedStatus(listing?.openStatus) && (
+              <div className="mt-3" data-google-closed>
+                <Alert tone="warning" title="Votre fiche Google indique que le restaurant est fermé.">
+                  La page de réservation accepte encore des clients : fermez-la ici, ou corrigez votre fiche dans{" "}
+                  <Link href={`/referencement?e=${est.id}`} className="text-accent underline">
+                    Référencement
+                  </Link>
+                  .
+                </Alert>
+              </div>
+            )}
+            {online.enabled && !pageCut && pageUrl && (
               <p className="mt-3 text-sm">
                 Votre page :{" "}
                 <a
@@ -237,61 +368,22 @@ export default async function ReservationsGooglePage({
 
           <H2 n={2}>Bouton « Réserver » sur Google</H2>
           <Card data-google-button>
-            {button.google === "non_relie" ? (
-              <Alert tone="info" title="Fiche Google pas encore reliée">
-                <Link href="/reputation" className="text-accent underline">
-                  Reliez votre fiche Google
-                </Link>
-                , puis revenez ici : un clic suffit pour poser le bouton.
-              </Alert>
-            ) : (
-              <>
-                {button.error && (
-                  <div className="mb-3">
-                    <Alert tone="warning" title="Google ne répond pas">
-                      {button.error}
-                    </Alert>
-                  </div>
-                )}
-                {button.placed ? (
-                  <p className="mb-3 text-sm">
-                    <Badge tone="success">Posé</Badge> Votre fiche Google mène à votre page ALTAIR.
-                  </p>
-                ) : (
-                  <p className="mb-3 text-sm text-muted">
-                    Pas encore posé : un clic et le bouton « Réserver une table » de votre fiche mène à votre page
-                    ALTAIR.
-                  </p>
-                )}
-                {button.links.filter((l) => l.uri !== button.ours).length > 0 && (
-                  <div className="mb-3 text-xs text-muted">
-                    <p className="mb-1">Autres liens de réservation sur votre fiche :</p>
-                    <ul className="space-y-0.5">
-                      {button.links
-                        .filter((l) => l.uri !== button.ours)
-                        .map((l) => (
-                          <li key={l.name} className="break-all">
-                            {l.provider === "plateforme" ? "Plateforme" : "Votre lien"} · {l.uri}
-                            {l.preferred ? " (affiché en premier)" : ""}
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
-                )}
-                {canPlace &&
-                  !button.placed &&
-                  (ready ? (
-                    <ActionForm
-                      action={googleButtonAction}
-                      hidden={{ establishmentId: est.id }}
-                      submit="Poser le bouton sur Google"
-                      pending="Envoi à Google…"
-                    />
-                  ) : (
-                    <p className="text-sm text-warning">Ouvrez d&apos;abord votre page de réservation (étape 1).</p>
-                  ))}
-              </>
-            )}
+            {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
+            <Suspense
+              key={est.id}
+              fallback={
+                <p role="status" className="text-sm text-muted">
+                  Lecture de votre fiche Google…
+                </p>
+              }
+            >
+              <GoogleButtonState
+                read={() => getGoogleButton(s.ctx, est.id, origin)}
+                establishmentId={est.id}
+                canPlace={canPlace}
+                ready={ready}
+              />
+            </Suspense>
           </Card>
 
           <H2>Clients</H2>
@@ -311,7 +403,7 @@ export default async function ReservationsGooglePage({
                     Voir les clients
                   </Link>
                   {hasPermission(s.ctx, "marketing.manage") && (
-                    <Link href="/marketing/nouvelle" className={small}>
+                    <Link href={`/marketing/nouvelle?e=${est.id}`} className={small}>
                       Newsletter
                     </Link>
                   )}
@@ -349,76 +441,149 @@ export default async function ReservationsGooglePage({
               })}
             </nav>
           </div>
+          {canManage && <AddBooking establishmentId={est.id} today={today} buttonClass={small} />}
           {!days.length ? (
             <EmptyState title={onlyGoogle ? "Aucune réservation venue de Google" : "Aucune réservation à venir"}>
               Elles apparaissent ici dès qu&apos;un client réserve depuis Google, votre site ou par téléphone.
             </EmptyState>
           ) : (
-            days.map((d) => (
-              <Card key={d.day} className="!p-0" data-day={d.day}>
-                <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
-                  <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
-                  <span className="num text-sm">
-                    <b>{d.covers}</b> couverts · {d.rows.length} rés.
-                  </span>
-                </div>
+            days.map((d) => dayBlock(d, shownDays))
+          )}
+          {later.length > 0 && (
+            <details data-later open={later.some((d) => d.day === jour)}>
+              <summary className={`${small} cursor-pointer list-none`}>
+                Plus tard : {pluriel(laterRows.length, "réservation")}
+                {laterPending ? ` · ${laterPending} à confirmer` : ""}
+              </summary>
+              <div className="mt-3 space-y-4">{later.map((d) => dayBlock(d, shownLater))}</div>
+            </details>
+          )}
+          {upcoming.cancelled.length > 0 && !onlyGoogle && (
+            <details data-cancelled-list open={upcoming.cancelled.some((r) => r.day === jour)}>
+              <summary className={`${small} cursor-pointer list-none`}>
+                Annulées : {pluriel(upcoming.cancelled.length, "réservation")}
+              </summary>
+              <Card className="mt-3 !p-0">
                 <ul className="divide-y divide-border">
-                  {d.rows.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm">
-                      <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">
-                        {r.time.replace(":", " h ")}
-                      </span>
-                      <span className="min-w-0 flex-1 basis-52">
-                        <span className="font-medium">{r.name}</span> · {r.covers} pers.
-                        {r.phone ? (
-                          <span className="text-muted">
-                            {" · "}
-                            <a
-                              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
-                              className="whitespace-nowrap text-accent underline underline-offset-2"
-                            >
-                              {formatPhone(r.phone)}
-                            </a>
-                          </span>
-                        ) : null}
-                        {r.request && <span className="block text-xs text-muted">{r.request}</span>}
-                      </span>
-                      {r.source === "google" ? (
-                        <Badge tone="info">Google</Badge>
-                      ) : (
-                        <Badge>{sourceLabel(r.source)}</Badge>
-                      )}
-                      {r.status === "en_attente" && canManage ? (
-                        <span className="flex w-full gap-1.5 sm:w-auto">
-                          <ActionForm
-                            action={confirmAction}
-                            hidden={{ id: r.id, status: "confirmee" }}
-                            submit="Confirmer"
-                            pending="…"
-                            className="space-y-1"
-                            buttonClass={`${small} border-success/60 text-success`}
-                          />
-                          <ActionForm
-                            action={confirmAction}
-                            hidden={{ id: r.id, status: "annulee" }}
-                            submit="Refuser"
-                            pending="…"
-                            className="space-y-1"
-                            buttonClass={`${small} border-danger/50 text-danger`}
-                            confirm="Refuser cette réservation ? Le client est prévenu par e-mail s'il l'a laissé."
-                          />
-                        </span>
-                      ) : (
-                        <Badge tone={r.status === "en_attente" ? "warning" : "neutral"}>{statusLabel(r.status)}</Badge>
-                      )}
-                    </li>
+                  {upcoming.cancelled.map((r) => (
+                    <CancelledRow key={r.id} r={r} manage={canManage} />
                   ))}
                 </ul>
               </Card>
-            ))
+            </details>
+          )}
+          {canManage && upcoming.toRecord.length > 0 && (
+            <details data-to-record>
+              <summary className={`${small} cursor-pointer list-none`}>
+                Venues à noter : {pluriel(upcoming.toRecord.length, "réservation passée", "réservations passées")}
+              </summary>
+              <Card className="mt-3 !p-0">
+                <p className="border-b border-border px-5 py-3 text-xs text-muted">
+                  Notez qui est venu : les visites comptent dans la fiche client et la fidélité.
+                </p>
+                <ul className="divide-y divide-border">
+                  {toRecord.map((r) => (
+                    <BookingRow key={r.id} r={r} today={today} manage showDay />
+                  ))}
+                </ul>
+                {toRecordRest > 0 && (
+                  <p className="border-t border-border px-5 py-3 text-xs text-muted" data-to-record-rest>
+                    {toRecordRest === 1 ? "Une autre s'affichera" : `${toRecordRest} autres s'afficheront`} ici à mesure
+                    que vous notez celles-ci.
+                  </p>
+                )}
+              </Card>
+            </details>
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+async function GoogleButtonState({
+  read,
+  establishmentId,
+  canPlace,
+  ready,
+}: {
+  read: () => ReturnType<typeof getGoogleButton>;
+  establishmentId: string;
+  canPlace: boolean;
+  ready: boolean;
+}) {
+  const button = await read();
+  return (
+    <>
+      {button.google === "non_relie" ? (
+        <Alert tone="info" title="Fiche Google pas encore reliée">
+          <Link href="/administration/connexions" className="text-accent underline">
+            Reliez votre fiche Google
+          </Link>
+          , puis revenez ici : un clic suffit pour poser le bouton.
+        </Alert>
+      ) : (
+        <>
+          {button.error && (
+            <div className="mb-3">
+              <Alert tone="warning" title="Google ne répond pas">
+                {button.error}
+              </Alert>
+            </div>
+          )}
+          {button.placed && !button.leadsTo ? (
+            <div className="mb-3">
+              <Alert tone="warning" title="Bouton posé, mais page de réservation fermée">
+                Un client qui appuie sur « Réserver » depuis Google ne peut pas réserver. Rouvrez votre page (étape 1).
+              </Alert>
+            </div>
+          ) : button.placed ? (
+            <p className="mb-3 text-sm">
+              <Badge tone="success">Posé</Badge> Votre fiche Google mène à{" "}
+              {button.leadsTo === "altair"
+                ? "votre page ALTAIR"
+                : `votre page ${BOOKING_TARGETS.find((t) => t.code === button.leadsTo)?.label}`}
+              .
+            </p>
+          ) : button.error ? (
+            <p className="mb-3 text-sm text-muted">
+              ALTAIR ne sait pas si le bouton est posé tant que Google ne répond pas : rechargez la page plus tard.
+            </p>
+          ) : (
+            <p className="mb-3 text-sm text-muted">
+              Pas encore posé : un clic et le bouton « Réserver une table » de votre fiche mène à votre page ALTAIR.
+            </p>
+          )}
+          {button.links.filter((l) => l.uri !== button.ours).length > 0 && (
+            <div className="mb-3 text-xs text-muted">
+              <p className="mb-1">Autres liens de réservation sur votre fiche :</p>
+              <ul className="space-y-0.5">
+                {button.links
+                  .filter((l) => l.uri !== button.ours)
+                  .map((l) => (
+                    <li key={l.name} className="break-all">
+                      {l.provider === "plateforme" ? "Plateforme" : "Votre lien"} · {l.uri}
+                      {l.preferred ? " (affiché en premier)" : ""}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+          {canPlace &&
+            !button.placed &&
+            !button.error &&
+            (ready ? (
+              <ActionForm
+                action={googleButtonAction}
+                hidden={{ establishmentId: establishmentId }}
+                submit="Poser le bouton sur Google"
+                pending="Envoi à Google…"
+              />
+            ) : (
+              <p className="text-sm text-warning">Ouvrez d&apos;abord votre page de réservation (étape 1).</p>
+            ))}
+        </>
+      )}
     </>
   );
 }

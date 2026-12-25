@@ -14,13 +14,23 @@ import {
   saveStep,
   sendQuizNotes,
 } from "@/lib/services/administratif/administratif-ventes";
+import { leftText } from "@/lib/services/administratif/administratif-postes";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+/** Le retrait d'une étape ou d'une question peut laisser un QCM activé sans assez de questions : on le dit tout de suite. */
+const shortText = (r: { short: boolean }) =>
+  r.short
+    ? " Attention : il n'y a plus assez de questions, le QCM ne s'ouvre plus. Ajoutez une étape ou une question."
+    : "";
+const stopIf = (other: string | null) => {
+  if (other) throw new DomainError(other);
+};
 async function run(
   permission: "compliance.manage" | "team.manage",
   fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
@@ -34,7 +44,7 @@ async function run(
     if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
     if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[administratif ventes]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -43,7 +53,21 @@ export async function saveStepAction(_p: FormState, f: FormData): Promise<FormSt
   const id = str(f, "id") || null;
   return run("compliance.manage", (ctx) =>
     uneSeuleFois(f, ctx.userId, async () => {
-      await saveStep(
+      stopIf(
+        id &&
+          (await changedByOther(
+            ctx,
+            {
+              entityType: "sales_guide",
+              entityId: str(f, "establishmentId"),
+              action: "sales_guide.step",
+              part: { key: "id", value: id },
+              label: "cette étape",
+            },
+            f,
+          )),
+      );
+      const r = await saveStep(
         ctx,
         str(f, "establishmentId"),
         {
@@ -54,7 +78,7 @@ export async function saveStepAction(_p: FormState, f: FormData): Promise<FormSt
         },
         id,
       );
-      return id ? "Étape modifiée." : "Étape ajoutée.";
+      return (id ? "Étape modifiée." : "Étape ajoutée.") + shortText(r);
     }),
   );
 }
@@ -68,8 +92,8 @@ export async function moveStepAction(_p: FormState, f: FormData): Promise<FormSt
 export async function removeStepAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("compliance.manage", async (ctx) => {
-    await removeStep(ctx, str(f, "establishmentId"), str(f, "id"));
-    return "Étape retirée.";
+    const r = await removeStep(ctx, str(f, "establishmentId"), str(f, "id"));
+    return "Étape retirée." + shortText(r);
   });
 }
 
@@ -77,6 +101,19 @@ export async function saveQuizAction(_p: FormState, f: FormData): Promise<FormSt
   f = asForm(f);
   const enable = str(f, "enable") === "1";
   return run("compliance.manage", async (ctx) => {
+    if (enable)
+      stopIf(
+        await changedByOther(
+          ctx,
+          {
+            entityType: "sales_guide",
+            entityId: str(f, "establishmentId"),
+            action: "sales_quiz.settings",
+            label: "les réglages du QCM",
+          },
+          f,
+        ),
+      );
     await saveQuizSettings(
       ctx,
       str(f, "establishmentId"),
@@ -98,6 +135,20 @@ export async function saveQuestionAction(_p: FormState, f: FormData): Promise<Fo
   return run("compliance.manage", (ctx) =>
     uneSeuleFois(f, ctx.userId, async () => {
       const key = str(f, "key") || null;
+      stopIf(
+        key &&
+          (await changedByOther(
+            ctx,
+            {
+              entityType: "sales_guide",
+              entityId: str(f, "establishmentId"),
+              action: "sales_quiz.question",
+              part: { key: "id", value: key },
+              label: "cette question",
+            },
+            f,
+          )),
+      );
       await saveQuestion(
         ctx,
         str(f, "establishmentId"),
@@ -111,18 +162,20 @@ export async function saveQuestionAction(_p: FormState, f: FormData): Promise<Fo
 export async function removeQuestionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("compliance.manage", async (ctx) => {
-    await removeQuestion(ctx, str(f, "establishmentId"), str(f, "key"));
-    return "Question retirée.";
+    const r = await removeQuestion(ctx, str(f, "establishmentId"), str(f, "key"));
+    return "Question retirée." + shortText(r);
   });
 }
 export async function sendNotesAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("team.manage", (ctx) =>
     uneSeuleFois(f, ctx.userId, async () => {
-      const { sent, noMail } = await sendQuizNotes(ctx, str(f, "establishmentId"));
+      const { sent, noMail, ...rest } = await sendQuizNotes(ctx, str(f, "establishmentId"));
       if (sent) deliverAfterResponse(ctx.organizationId);
       const missing = noMail.length ? ` E-mail manquant sur la fiche : ${noMail.join(", ")}.` : "";
-      return (sent ? `Note envoyée à ${pluriel(sent, "salarié")}.` : "Aucune note à envoyer.") + missing;
+      return (
+        (sent ? `Note envoyée à ${pluriel(sent, "salarié")}.` : "Aucune note à envoyer.") + leftText(rest) + missing
+      );
     }),
   );
 }

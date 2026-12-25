@@ -23,18 +23,30 @@ export function shotOg(src: string, alt: string) {
  * téléphone à la place de la capture réduite (site 100/100). Un test vérifie que chaque fichier existe.
  */
 export const PHONE_TWINS = [
+  "accueil",
   "achats_catalogue",
+  "administratif",
+  "administratif_affichage",
+  "administratif_controles",
+  "administratif_securite",
   "administration",
   "equipe",
+  "fiches_techniques",
   "finance",
+  "finance_restaurants",
   "haccp",
   "haccp_nettoyage",
   "haccp_releves",
   "haccp_tracabilite",
+  "haccp_visite",
+  "ialtair",
+  "ialtair_documents",
+  "journal",
   "planning",
   "pointeuse",
   "reputation",
   "rh",
+  "rh_fin_de_mois",
   "stocks_inventaires",
 ] as const;
 

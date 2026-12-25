@@ -17,7 +17,7 @@ export const CLOCK_KIND_LABEL: Record<ClockKind, string> = {
 export const CLOCK_SOURCE_LABEL: Record<string, string> = {
   borne: "Borne",
   manuel: "Saisie du responsable",
-  hors_ligne: "Borne hors ligne",
+  hors_ligne: "Hors ligne",
   qr: "QR code (téléphone)",
   telephone: "Téléphone",
 };
@@ -39,10 +39,31 @@ const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   hourCycle: "h23",
 });
-const parts = (d: Date) => {
+type ParisParts = { y: string; m: string; d: string; h: number; min: number };
+const computeParts = (d: Date | number): ParisParts => {
   const p = PARIS_PARTS.formatToParts(d);
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
   return { y: g("year"), m: g("month"), d: g("day"), h: Number(g("hour")), min: Number(g("minute")) };
+};
+/**
+ * Audit vitesse du 23/12/2026 : l'heure de Paris de chaque quart d'heure est gardée en mémoire (un mois de pointages en
+ * demandait des milliers à Intl). Le décalage de Paris est un multiple de 15 minutes depuis 1911 et ne change qu'à une
+ * heure pile : à l'intérieur d'un quart d'heure, seule la minute avance. Avant 1911, calcul direct.
+ */
+const QUARTER = 15 * 60_000;
+const SINCE_1912 = Date.UTC(1912, 0, 1);
+const quarters = new Map<number, ParisParts>();
+const parts = (d: Date): ParisParts => {
+  const t = d.getTime();
+  if (!(t >= SINCE_1912)) return computeParts(d);
+  const start = Math.floor(t / QUARTER) * QUARTER;
+  let q = quarters.get(start);
+  if (!q) {
+    q = computeParts(start);
+    if (quarters.size >= 8000) quarters.clear();
+    quarters.set(start, q);
+  }
+  return { ...q, min: q.min + Math.floor((t - start) / 60_000) };
 };
 
 /** Heure de Paris « HH:MM ». */
@@ -57,10 +78,10 @@ export function parisDate(d: Date): string {
   return `${p.y}-${p.m}-${p.d}`;
 }
 
-/** Journée de service d'un pointage (avant 5 h : la veille). */
-export function serviceDay(at: Date): string {
+/** Journée de service d'un pointage (avant 5 h : la veille). L'HACCP a sa propre limite (src/lib/haccp/service-time.ts). */
+export function serviceDay(at: Date, cutoffHour: number = SERVICE_DAY_CUTOFF_HOUR): string {
   const p = parts(at);
-  if (p.h >= SERVICE_DAY_CUTOFF_HOUR) return `${p.y}-${p.m}-${p.d}`;
+  if (p.h >= cutoffHour) return `${p.y}-${p.m}-${p.d}`;
   const prev = new Date(Date.UTC(Number(p.y), Number(p.m) - 1, Number(p.d) - 1));
   return prev.toISOString().slice(0, 10);
 }
@@ -103,6 +124,8 @@ export type ClockSession = {
 };
 
 const minutesBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
+
+export const MISSING_OUT = "Départ non pointé";
 
 /**
  * Regroupe les pointages d'une journée en périodes de travail (arrivée → départ), pauses déduites.
@@ -148,7 +171,7 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
     }
   }
   if (cur) close(null);
-  if (sessions.some((s) => s.end === null)) issues.push("Départ non pointé");
+  if (sessions.some((s) => s.end === null)) issues.push(MISSING_OUT);
   return { sessions, issues };
 }
 
@@ -332,6 +355,13 @@ export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: 
   };
 }
 
+/**
+ * Quelqu'un d'attendu aujourd'hui sans aucun pointage : « En retard » pendant son service, comme sur l'émargement, puis
+ * « Pas pointé » une fois le dernier service fini (C02-172). null : son heure n'est pas encore passée, ou il a pointé.
+ */
+export const lateLabel = (g: Pick<PlanGaps, "noClock" | "nowMinutes" | "plannedEndMinutes">) =>
+  !g.noClock ? null : g.plannedEndMinutes !== null && g.nowMinutes >= g.plannedEndMinutes ? "Pas pointé" : "En retard";
+
 /** Écarts entre le prévu et le pointé (retard, départ anticipé, absence, présence hors planning). */
 export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): string[] {
   const g = planGaps(shifts, sessions, now, day);
@@ -382,6 +412,24 @@ const dayBefore = (iso: string) => {
   d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
 };
+
+/** Au-delà de la fin prévue, un départ toujours pas pointé est signalé (avant, le salarié finit simplement son service). */
+export const STILL_WORKING_MINUTES = 30;
+/**
+ * Le salarié est-il en train de travailler ? Dernière période ouverte depuis moins de 16 h, et fin prévue pas dépassée de
+ * plus d'une demi-heure (sans shift ce jour-là : tant qu'elle est ouverte). Son départ n'est alors pas un oubli.
+ */
+export function stillWorking(sessions: ClockSession[], shifts: PlannedShift[], day: string, now: Date): boolean {
+  const last = sessions.at(-1);
+  if (!last || last.end || now.getTime() - last.start.getTime() >= NIGHT_SERVICE_MAX_MS) return false;
+  // Un autre départ manque plus tôt dans la journée : celui-là est bien un oubli.
+  if (sessions.slice(0, -1).some((x) => !x.end)) return false;
+  if (!shifts.length) return true;
+  const from = serviceMinutes(parisHHMM(last.start));
+  const mine = shifts.map(plannedRange).reduce((a, b) => (Math.abs(b.start - from) < Math.abs(a.start - from) ? b : a));
+  const daysLater = Math.round((Date.parse(serviceDay(now)) - Date.parse(day)) / 86_400_000);
+  return serviceMinutes(parisHHMM(now)) + daysLater * 1440 <= mine.end + STILL_WORKING_MINUTES;
+}
 
 /**
  * Journée de service d'un pointage (RH-05, v0.542). La coupure de 5 h ne suffit pas aux services de nuit :

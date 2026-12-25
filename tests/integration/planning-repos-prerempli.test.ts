@@ -5,17 +5,16 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { saveAvailability } from "@/lib/services/team/employee-file";
+import { addShiftFromTemplate, saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import {
-  addShiftFromTemplate,
   createShift,
   moveAbsences,
-  monthPlanningData,
   planningFavoriteAbsences,
   prefillWeeklyRest,
   removeAbsence,
-  saveShiftTemplate,
   setPlanningFavoriteAbsence,
 } from "@/lib/services/team/planning";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -195,5 +194,15 @@ describe("shift prédéfini avec repas sur place compris", () => {
     const month = await monthPlanningData(A.ctx, est, "2026-12");
     const row = month.groups.flatMap((g) => g.rows).find((r) => r.name.startsWith("Tom"))!;
     expect(row.meals).toBe(1);
+  });
+});
+
+describe("favoris touchés au même instant", () => {
+  it("C07-078 : quatre étoiles à la fois, aucune ne se perd", async () => {
+    const kinds = ["conge_paye", "maladie", "ferie", "formation"];
+    for (const k of kinds) await setPlanningFavoriteAbsence(A.ctx, est, k, false);
+    await Promise.all([1, 2, 3, 4, 5, 6].map(() => pool.query("select pg_sleep(0.05)")));
+    await Promise.all(kinds.map((k) => setPlanningFavoriteAbsence(A.ctx, est, k, true)));
+    expect(await planningFavoriteAbsences(A.ctx, est)).toEqual(expect.arrayContaining(kinds));
   });
 });

@@ -1,17 +1,15 @@
 import type { ReactNode } from "react";
-import { Building2, CreditCard, Download, Landmark } from "lucide-react";
-import { GROUP_DISCOUNT_PERCENT, priceLabel, quote, type Quote } from "@/lib/billing/pricing";
-import { isLive } from "@/lib/billing/state";
-import { isPackCode } from "@/lib/modules/packs";
-import type { InvoiceRow } from "@/lib/services/billing/subscription";
-import type { Line, Place } from "@/lib/services/billing/subscription-sync";
-import type { Payer } from "@/lib/services/billing/stripe-objects";
+import { Building2, Download, FileText, Landmark } from "lucide-react";
+import { dayFr } from "@/lib/billing/calendar";
+import { GROUP_DISCOUNT_PERCENT, centsLabel, groupEligible, monthQuote, priceLabel } from "@/lib/billing/pricing";
+import type { Place, Subscription } from "@/lib/services/billing/accounts";
+import type { Invoice, Mandate } from "@/lib/services/billing/invoices";
+import { stopDay } from "@/lib/services/billing/subscription";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
-import { portalAction } from "./actions";
-
-export const day = (d: Date) =>
-  d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
+import { CopyButton } from "@/components/ui/copy-button";
+import { declareTransferAction, resumeAction, stopAction } from "./actions";
+import { IbanForm } from "./sign-form";
 
 /** Bandeau du haut : l'essentiel en un regard (montant ou temps gratuit restant, prochaine date). */
 export function Hero({
@@ -63,122 +61,216 @@ export function Hero({
   );
 }
 
-function placeBadge(l: Line | undefined) {
-  if (!l || !(isLive(l.status) || l.status === "incomplete")) return <Badge tone="warning">Sans abonnement</Badge>;
-  if (l.status === "incomplete") return <Badge tone="danger">Paiement à valider</Badge>;
-  if (l.status === "past_due") return <Badge tone="danger">Paiement refusé</Badge>;
-  if (l.cancelAt) return <Badge tone="warning">Fin prévue</Badge>;
-  return <Badge tone="success">{l.status === "trialing" ? "Gratuit" : "Actif"}</Badge>;
-}
+const Row = ({ label, value, copy }: { label: string; value: string; copy: string }) => (
+  <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+    <div className="min-w-0">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="num break-all text-sm font-semibold">{value}</dd>
+    </div>
+    <CopyButton text={copy} />
+  </div>
+);
 
-/** Un établissement, un abonnement, une facture ; et la remise de groupe, qui s'applique toute seule. */
-export function Places({ places, lines, group }: { places: Place[]; lines: Line[] | null; group: Quote | null }) {
+/** Factures à régler par virement : tout ce qu'il faut recopier dans l'application de sa banque. */
+export function ToPay({ owed, iban }: { owed: Invoice[]; iban: string }) {
   return (
-    <Card data-etablissements>
-      <CardTitle hint="Une facture par établissement, au nom de sa société.">Mes établissements</CardTitle>
-      <ul className="divide-y divide-border">
-        {places.map((p) => {
-          const mine = (lines ?? []).filter((x) => x.establishmentId === p.id);
-          const l = mine.find((x) => isLive(x.status)) ?? mine.find((x) => x.status === "incomplete");
-          const packs = (l?.packs ?? []).filter(isPackCode);
-          const q = l && packs.length ? quote(packs, 1, l.discounted, l.unitCents) : null;
-          return (
-            <li key={p.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
-                <Building2 className="h-5 w-5" aria-hidden />
+    <Card data-facture-due>
+      <CardTitle hint="Depuis l'application de votre banque, de préférence en virement instantané.">
+        {owed.length > 1 ? "Factures à régler par virement" : "Facture à régler par virement"}
+      </CardTitle>
+      <ul className="space-y-4">
+        {owed.map((i) => (
+          <li key={i.id} className="rounded-tile border border-border p-4">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <span className="num text-2xl font-bold">{centsLabel(i.ttcCents)}</span>
+              <span className="text-meta text-muted">
+                {i.place}, du {dayFr(i.periodStart)} au {dayFr(i.periodEnd)}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="break-words text-body font-semibold">{p.name}</p>
-                <p className="break-words text-meta text-muted">{p.company}</p>
-              </div>
-              <div className="shrink-0 text-right">
-                {q && (
-                  <p className="num text-sm font-semibold">
-                    {l!.discounted && (
-                      <s className="mr-1.5 font-normal text-muted max-[23rem]:mr-0 max-[23rem]:block">
-                        <span className="sr-only">au lieu de </span>
-                        {priceLabel(q.gross)}
-                      </s>
-                    )}
-                    {priceLabel(q.ht)} HT
-                  </p>
-                )}
-                {lines && placeBadge(l)}
-              </div>
-            </li>
-          );
-        })}
+            </p>
+            {i.refusal && (
+              <p className="mt-1 text-sm text-danger">Prélèvement refusé par votre banque : {i.refusal}.</p>
+            )}
+            <dl className="mt-2 divide-y divide-border">
+              <Row label="Bénéficiaire : AJM. IBAN" value={iban.replace(/(.{4})(?=.)/g, "$1 ")} copy={iban} />
+              <Row label="Référence à écrire dans le virement" value={i.number} copy={i.number} />
+            </dl>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              {i.declaredAt ? (
+                <p className="text-sm text-muted">
+                  Virement annoncé. L&apos;accès ouvre dès que l&apos;argent est reçu.
+                </p>
+              ) : (
+                <ActionForm
+                  action={declareTransferAction}
+                  hidden={{ id: i.id }}
+                  submit="J'ai fait le virement"
+                  pending="…"
+                  quoi={i.number}
+                />
+              )}
+              <InvoiceLink invoice={i} label="Facture PDF" />
+            </div>
+          </li>
+        ))}
       </ul>
-      <p
-        className={`mt-4 rounded-tile px-4 py-3 text-sm ${group?.group ? "bg-success/8 font-semibold text-success" : "bg-surface-2 text-muted"}`}
-        data-remise={group?.group ? "active" : "possible"}
-      >
-        {group?.group
-          ? `Remise groupe de ${GROUP_DISCOUNT_PERCENT}\u00a0% appliquée : vous économisez ${priceLabel(group.discount)} HT par mois.`
-          : `Dès le deuxième établissement abonné, ${GROUP_DISCOUNT_PERCENT}\u00a0% de remise automatique sur chaque facture.`}
-      </p>
     </Card>
   );
 }
 
-/** Moyen de paiement de chaque société, modifiable dans l'espace sécurisé de Stripe. */
-export function Payers({ payers }: { payers: Payer[] }) {
+function InvoiceLink({ invoice: i, label }: { invoice: Invoice; label?: string }) {
+  const name = `Télécharger ${i.kind === "avoir" ? "l'avoir" : "la facture"} ${i.number} en PDF`;
   return (
-    <Card data-moyen-paiement>
-      <CardTitle hint="Enregistré chez Stripe. ALTAIR ne voit ni votre numéro de carte, ni votre IBAN.">
-        Moyen de paiement
-      </CardTitle>
-      <ul className="space-y-3">
-        {payers.map((p) => {
-          const Icon = p.method?.type === "card" ? CreditCard : Landmark;
+    <a
+      href={`/administration/abonnement/facture/${i.id}`}
+      aria-label={name}
+      className={
+        label
+          ? buttonClass("secondary")
+          : "grid h-11 w-11 shrink-0 place-items-center rounded-btn border border-border hover:bg-surface-2"
+      }
+    >
+      <Download className="h-4 w-4" aria-hidden />
+      {label}
+    </a>
+  );
+}
+
+/** Un restaurant, un abonnement, une facture ; et la remise de groupe, qui s'applique toute seule. */
+export function Places({
+  places,
+  live,
+  reminders,
+  today,
+}: {
+  places: Place[];
+  live: Subscription[];
+  reminders: Readonly<Record<string, string>>;
+  today: string;
+}) {
+  const group = groupEligible(live.length);
+  return (
+    <Card data-etablissements>
+      <CardTitle hint="Une facture par restaurant, au nom de sa société.">Mes restaurants</CardTitle>
+      <ul className="divide-y divide-border">
+        {places.map((p) => {
+          const s = live.find((x) => x.establishmentId === p.id);
+          const stop = s && !s.endsOn ? stopDay(s, reminders, today) : null;
           return (
-            <li key={p.id} className="rounded-tile border border-border p-4">
-              <div className="flex items-center gap-3">
-                <Icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
+            <li key={p.id} className="py-4 first:pt-0 last:pb-0">
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
+                  <Building2 className="h-5 w-5" aria-hidden />
+                </span>
                 <div className="min-w-0 flex-1">
-                  <p className="num text-body font-semibold">{p.method?.label ?? "Aucun moyen de paiement"}</p>
-                  <p className="truncate text-meta text-muted">{p.name}</p>
+                  <p className="break-words text-body font-semibold">{p.name}</p>
+                  <p className="break-words text-meta text-muted">
+                    {s
+                      ? s.endsOn
+                        ? `S'arrête le ${dayFr(s.endsOn)}`
+                        : `Engagement jusqu'au ${dayFr(s.engagedUntil)}, puis repris pour un an`
+                      : p.company}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  {s && (
+                    <p className="num text-sm font-semibold">{priceLabel(monthQuote(group, s.priceCents).ht)} HT</p>
+                  )}
+                  <Badge tone={!s || s.endsOn ? "warning" : "success"}>
+                    {!s ? "Sans abonnement" : s.endsOn ? "Fin prévue" : "Abonné"}
+                  </Badge>
                 </div>
               </div>
-              <ActionForm
-                action={portalAction}
-                hidden={{ payer: p.id }}
-                submit={p.method ? "Changer" : "Ajouter"}
-                pending="Ouverture…"
-                className="mt-3"
-                buttonClass={`${buttonClass("secondary")} w-full`}
-              />
-              {p.method?.type === "sepa_debit" && (
-                <p className="mt-3 text-meta text-muted">
-                  Vous recevez un e-mail avant chaque débit. La banque confirme en 6 jours ouvrés environ : votre accès
-                  reste ouvert pendant ce temps.
-                </p>
+              {s && (
+                <ActionForm
+                  action={s.endsOn ? resumeAction : stopAction}
+                  hidden={{ id: s.id }}
+                  submit={s.endsOn ? "Garder mon abonnement" : "Demander l'arrêt"}
+                  quoi={p.name}
+                  pending="…"
+                  className="mt-2 pl-[3.25rem]"
+                  buttonClass="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-2 hover:text-fg"
+                  {...(stop
+                    ? {
+                        confirm: `Arrêter l'abonnement de ${p.name} ? L'accès et les paiements continuent jusqu'au ${dayFr(stop)}.`,
+                      }
+                    : {})}
+                />
               )}
             </li>
           );
         })}
       </ul>
+      <p
+        className={`mt-4 rounded-tile px-4 py-3 text-sm ${group ? "bg-success/8 font-semibold text-success" : "bg-surface-2 text-muted"}`}
+        data-remise={group ? "active" : "possible"}
+      >
+        {group
+          ? `Remise de groupe de ${GROUP_DISCOUNT_PERCENT}\u00a0% sur chaque facture.`
+          : `Dès le deuxième restaurant abonné, ${GROUP_DISCOUNT_PERCENT}\u00a0% de remise automatique sur chaque facture.`}
+      </p>
     </Card>
   );
 }
 
-const INVOICE: Record<InvoiceRow["state"], { label: string; tone: "success" | "info" | "danger" | "neutral" }> = {
-  payee: { label: "Payée", tone: "success" },
-  "en-cours": { label: "Prélèvement en cours", tone: "info" },
+/** Compte prélevé de chaque société, et le document signé. */
+export function BankAccounts({ mandates }: { mandates: Mandate[] }) {
+  return (
+    <Card data-moyen-paiement>
+      <CardTitle hint="Chiffré dans ALTAIR. Seuls les quatre derniers caractères s'affichent.">
+        Compte prélevé
+      </CardTitle>
+      <ul className="space-y-3">
+        {mandates.map((m) => (
+          <li key={m.id} className="rounded-tile border border-border p-4">
+            <div className="flex items-center gap-3">
+              <Landmark className="h-5 w-5 shrink-0 text-accent" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="num text-body font-semibold">IBAN ···· {m.ibanLast4}</p>
+                <p className="break-words text-meta text-muted">{m.debtorName}</p>
+              </div>
+            </div>
+            {m.refusals > 0 && (
+              <p className="mt-2 text-sm text-danger">
+                {m.refusals > 1
+                  ? "Ce compte ne peut plus être prélevé : vos factures se règlent par virement. Changez de compte pour revenir au prélèvement."
+                  : "Le dernier prélèvement a été refusé sur ce compte."}
+              </p>
+            )}
+            <a href={`/administration/abonnement/mandat/${m.id}`} className={`${buttonClass("secondary")} mt-3 w-full`}>
+              <FileText className="h-4 w-4" aria-hidden /> Document signé
+            </a>
+            <details className="mt-3">
+              <summary className="cursor-pointer py-2 text-sm font-medium text-accent">Changer de compte</summary>
+              <div className="mt-2">
+                <IbanForm companyId={m.companyId} name={m.debtorName} />
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+export const INVOICE_STATUS: Record<
+  Invoice["status"],
+  { label: string; tone: "success" | "info" | "danger" | "neutral" }
+> = {
+  "a-prelever": { label: "Bientôt prélevée", tone: "info" },
+  "en-banque": { label: "Prélèvement en cours", tone: "info" },
   "a-regler": { label: "À régler", tone: "danger" },
+  payee: { label: "Payée", tone: "success" },
   annulee: { label: "Annulée", tone: "neutral" },
 };
 
-export function Invoices({ rows }: { rows: InvoiceRow[] | null }) {
+export function Invoices({ rows }: { rows: Invoice[] }) {
   return (
     <Card data-factures>
       <CardTitle hint="Créées automatiquement et envoyées par e-mail, avec la TVA.">Mes factures</CardTitle>
-      {!rows ? (
+      {!rows.length ? (
         <p className="text-sm text-muted">
-          Vos factures ne s&apos;affichent pas pour le moment. Rechargez la page dans une minute.
+          Votre première facture apparaîtra ici, quelques jours avant le premier paiement.
         </p>
-      ) : !rows.length ? (
-        <p className="text-sm text-muted">Votre première facture apparaîtra ici le jour du premier paiement.</p>
       ) : (
         <ul className="divide-y divide-border">
           {rows.map((r) => (
@@ -186,24 +278,19 @@ export function Invoices({ rows }: { rows: InvoiceRow[] | null }) {
               <div className="min-w-0 flex-1">
                 <p className="break-words font-semibold">{r.place}</p>
                 <p className="break-words text-meta text-muted">
-                  {r.date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
-                  {r.number && ` · ${r.number}`}
-                  {r.electronic && " · électronique"}
+                  {dayFr(r.issuedOn)} · {r.number}
+                  {r.einvoiceSentAt && " · électronique"}
                 </p>
               </div>
               <div className="shrink-0 text-right">
-                <p className="num font-semibold">{priceLabel(r.ttc)} TTC</p>
-                <Badge tone={INVOICE[r.state].tone}>{INVOICE[r.state].label}</Badge>
+                <p className="num font-semibold">{centsLabel(r.ttcCents)}</p>
+                {r.kind === "avoir" ? (
+                  <Badge>Avoir</Badge>
+                ) : (
+                  <Badge tone={INVOICE_STATUS[r.status].tone}>{INVOICE_STATUS[r.status].label}</Badge>
+                )}
               </div>
-              {r.pdf && (
-                <a
-                  href={r.pdf}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-btn border border-border hover:bg-surface-2"
-                  aria-label={`Télécharger la facture ${r.number ?? ""} de ${r.place} en PDF`}
-                >
-                  <Download className="h-4 w-4" aria-hidden />
-                </a>
-              )}
+              <InvoiceLink invoice={r} />
             </li>
           ))}
         </ul>

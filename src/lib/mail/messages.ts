@@ -1,4 +1,6 @@
 /** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
+import { aLieu } from "@/lib/format/lieu";
+import { withoutAbsenceReason } from "@/lib/notify/private-push";
 
 /** Retirée quand l'e-mail part de la boîte ALTAIR de secours, qui ne transmet pas les réponses (mail.ts). */
 export const REPLY_HINT = " Pour répondre, répondez simplement à cet e-mail.";
@@ -135,7 +137,7 @@ export function planningMail(o: {
   /** Restaurant d'accueil d'un salarié en prêt. */
   place?: string | null;
 }) {
-  const at = o.place ? ` à ${o.place}` : "";
+  const at = o.place ? ` ${aLieu(o.place)}` : "";
   // v0.395 : les jours changés sont marqués « (modifié) » pour que le salarié les repère d'un coup d'œil.
   const mark = new Set(o.changedDays ?? []);
   const off = [...mark]
@@ -160,12 +162,26 @@ export function planningWithdrawnMail(o: {
   sender: string;
   place?: string | null;
 }) {
-  const at = o.place ? ` à ${o.place}` : "";
+  const at = o.place ? ` ${aLieu(o.place)}` : "";
   return {
     subject: `Planning retiré${at} : semaine du ${frDate(o.monday)}`,
     text: `Bonjour ${o.firstName},\n\nLe planning${at} de la semaine du ${frDate(o.monday)} au ${frDate(o.sunday)} a été retiré pour être corrigé. Les horaires reçus précédemment ne sont plus valables : vous recevrez la nouvelle version dès sa publication.${sign(o.sender)}`,
   };
 }
+
+/** IBAN de la fiche salarié changé par un responsable : jamais le numéro, même en partie. */
+export function ibanChangeMail(o: { firstName: string; what: string; sender: string }) {
+  return {
+    subject: `${o.what} (ALTAIR)`,
+    text: `Bonjour ${o.firstName},\n\n${o.what}. C'est sur ce compte que votre salaire est versé.\n\nSi vous l'avez demandé, il n'y a rien à faire. Sinon, prévenez tout de suite le responsable de votre restaurant, de vive voix ou par téléphone.\n\nALTAIR ne vous demandera jamais votre IBAN par e-mail.${sign(o.sender)}`,
+  };
+}
+
+/**
+ * E-mails d'absence sans le motif (C16-155) : la demande part vers la boîte du restaurant, souvent partagée, et tout e-mail
+ * s'affiche sur l'écran verrouillé. « Arrêt maladie » et le mot du salarié se lisent dans ALTAIR.
+ */
+const absenceDates = (what: string) => withoutAbsenceReason(what)?.replace(/^Absence /, "") ?? "";
 
 export function absenceRequestMail(o: {
   employee: string;
@@ -176,7 +192,9 @@ export function absenceRequestMail(o: {
 }) {
   return {
     subject: `Demande d'absence : ${o.employee}`,
-    text: `Bonjour,\n\n${o.employee} demande : ${o.what}.${o.comment ? `\nMessage : « ${o.comment} »` : ""}\n\nAcceptez ou refusez la demande dans ALTAIR : ${o.link}${sign(o.sender)}`,
+    text:
+      `Bonjour,\n\n${o.employee} demande une absence ${absenceDates(o.what)}`.trimEnd() +
+      `.${o.comment ? "\nUn message accompagne la demande." : ""}\n\nLe motif se lit dans ALTAIR. Acceptez ou refusez la demande : ${o.link}${sign(o.sender)}`,
   };
 }
 
@@ -190,9 +208,16 @@ export function absenceDecisionMail(o: {
 }) {
   return {
     subject: o.accepted ? "Demande d'absence acceptée" : "Demande d'absence refusée",
-    text: `Bonjour ${o.firstName},\n\nVotre demande (${o.what}) a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
+    text:
+      `Bonjour ${o.firstName},\n\nVotre demande d'absence ${absenceDates(o.what)}`.trimEnd() +
+      ` a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
   };
 }
+
+/** Objet d'un e-mail : « Avertissement » ou « Rupture… » ne s'y écrit pas, il se lit sans ouvrir le téléphone. */
+const SENSITIVE_DOC = /avertissement|rupture|licenciement|sanction|mise à pied|acompte|solde de tout compte/i;
+const docInSubject = (before: string, title: string, sep = " : ") =>
+  SENSITIVE_DOC.test(title) ? before : `${before}${sep}${title}`;
 
 export function signatureRequestMail(o: {
   firstName: string;
@@ -203,7 +228,7 @@ export function signatureRequestMail(o: {
   sender: string;
 }) {
   return {
-    subject: `Document à signer : ${o.title}`,
+    subject: docInSubject("Document à signer", o.title),
     text: `Bonjour ${o.firstName},\n\n${o.organization} vous adresse un document à signer électroniquement : ${o.title}.\n\n1. Ouvrez ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}) :\n${o.link}\n2. Lisez le document.\n3. Demandez votre code de signature : il vous est envoyé par e-mail à cette même adresse.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
   };
 }
@@ -218,7 +243,7 @@ export function signatureReminderMail(o: {
   sender: string;
 }) {
   return {
-    subject: `Rappel : document à signer, ${o.title}`,
+    subject: docInSubject("Rappel : document à signer", o.title, ", "),
     text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\nVous pouvez aussi signer depuis votre espace salarié ALTAIR (Mon profil). Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
   };
 }
@@ -239,7 +264,7 @@ export function signatureDoneMail(o: {
   sender: string;
 }) {
   return {
-    subject: o.forEmployer ? `Document signé par ${o.employee} : ${o.title}` : `Document signé : ${o.title}`,
+    subject: docInSubject(o.forEmployer ? `Document signé par ${o.employee}` : "Document signé", o.title),
     text: o.forEmployer
       ? `Bonjour,\n\n${o.employee} a signé « ${o.title} » le ${frDateTime(o.signedAt)}.\nLe document signé, avec son certificat de signature, est joint et rangé sur la fiche du salarié (onglet Documents).${sign(o.sender)}`
       : `Bonjour ${o.firstName},\n\nVous avez signé « ${o.title} » le ${frDateTime(o.signedAt)}. Votre exemplaire signé est joint à cet e-mail et reste disponible dans votre espace salarié (Mon profil).${sign(o.sender)}`,
@@ -248,7 +273,7 @@ export function signatureDoneMail(o: {
 
 export function signatureRefusedMail(o: { employee: string; title: string; note: string | null; sender: string }) {
   return {
-    subject: `Signature refusée par ${o.employee} : ${o.title}`,
+    subject: docInSubject(`Signature refusée par ${o.employee}`, o.title),
     text: `Bonjour,\n\n${o.employee} a refusé de signer « ${o.title} ».${o.note ? `\nMotif : « ${o.note} »` : ""}${sign(o.sender)}`,
   };
 }
@@ -270,7 +295,7 @@ export function reservationConfirmedMail(o: {
   manageLink?: string | null;
 }) {
   return {
-    subject: `Votre réservation au ${o.restaurant} : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    subject: `Votre réservation ${aLieu(o.restaurant)} : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
     text: `Bonjour ${o.name},\n\nNous avons le plaisir de confirmer votre réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `\n- ${o.restaurant}, ${o.address}` : ""}${o.request ? `\n\nVotre demande : « ${o.request} »` : ""}\n\n${hindrance(o.manageLink, "Un empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler.")}\n\nÀ très bientôt,${sign(o.sender)}`,
   };
 }
@@ -299,7 +324,7 @@ export function groupRequestedMail(o: {
   sender: string;
 }) {
   return {
-    subject: `Demande reçue : ${o.kind.toLowerCase()} au ${o.restaurant}`,
+    subject: `Demande reçue : ${o.kind.toLowerCase()} ${aLieu(o.restaurant)}`,
     text: `Bonjour ${o.name},\n\nNous avons bien reçu votre demande :\n\n- ${o.kind}\n- ${o.guests} personne${o.guests > 1 ? "s" : ""}${o.day ? `\n- ${frDate(o.day)}` : ""}\n\nRien n'est encore réservé : nous revenons vers vous très vite avec une proposition. Une précision ? Répondez simplement à cet e-mail.${sign(o.sender)}`,
   };
 }
@@ -314,7 +339,7 @@ export function reservationChangedMail(o: {
 }) {
   return {
     subject: `Réservation modifiée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} a été modifiée. La voici à jour :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nPour toute question, répondez simplement à cet e-mail.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVotre réservation ${aLieu(o.restaurant)} a été modifiée. La voici à jour :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nPour toute question, répondez simplement à cet e-mail.${sign(o.sender)}`,
   };
 }
 
@@ -327,7 +352,7 @@ export function reservationCancelledMail(o: {
 }) {
   return {
     subject: `Réservation annulée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois : répondez à cet e-mail pour réserver une autre date.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVotre réservation ${aLieu(o.restaurant)} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois : répondez à cet e-mail pour réserver une autre date.${sign(o.sender)}`,
   };
 }
 
@@ -343,7 +368,7 @@ export function waitlistOfferMail(o: {
 }) {
   return {
     subject: `Une table s'est libérée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nVous étiez sur notre liste d'attente : une table pour ${o.covers} personne${o.covers > 1 ? "s" : ""} vient de se libérer au ${o.restaurant} le ${frDate(o.day)} à ${o.time.replace(":", " h ")}.\n\nPour la réserver, répondez à cet e-mail${o.phone ? ` ou appelez-nous au ${o.phone}` : ""} dès que possible : la place est proposée dans l'ordre de la liste d'attente.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVous étiez sur notre liste d'attente : une table pour ${o.covers} personne${o.covers > 1 ? "s" : ""} vient de se libérer ${aLieu(o.restaurant)} le ${frDate(o.day)} à ${o.time.replace(":", " h ")}.\n\nPour la réserver, répondez à cet e-mail${o.phone ? ` ou appelez-nous au ${o.phone}` : ""} dès que possible : la place est proposée dans l'ordre de la liste d'attente.${sign(o.sender)}`,
   };
 }
 

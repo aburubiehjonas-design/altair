@@ -1,12 +1,16 @@
+import { listDraftKey } from "@/lib/purchasing/form-drafts";
+import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { pluriel } from "@/lib/format/pluriel";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { listOrderTemplates, templateItemOptions } from "@/lib/services/purchasing/order-templates";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { TemplateForm } from "./template-form";
 import { prepareTemplateAction, toggleTemplateAction } from "./actions";
@@ -34,7 +38,7 @@ export default async function OrderTemplatesPage({
         title="Commandes récurrentes"
         description="Votre liste habituelle chez un fournisseur, saisie une fois. Les jours choisis, ALTAIR prépare le brouillon au prix du jour et vous prévient : vous relisez, ajustez puis validez. Rien n'est envoyé au fournisseur sans vous."
         actions={
-          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">
+          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Commandes
           </Link>
         }
@@ -50,24 +54,27 @@ export default async function OrderTemplatesPage({
               <li key={t.id} className="flex flex-wrap items-center gap-3 py-3" data-template={t.id}>
                 {/* Au téléphone, le nom prend toute la ligne et les boutons passent dessous (il tombait à 14 px de large). */}
                 <div className="min-w-0 max-sm:basis-full sm:flex-1">
-                  <Link
-                    href={`/achats/commandes/recurrentes/${t.id}`}
+                  <LienOuTexte
+                    href={canManage ? `/achats/commandes/recurrentes/${t.id}` : null}
                     className="font-semibold text-fg hover:underline"
                   >
                     {t.name}
-                  </Link>{" "}
+                  </LienOuTexte>{" "}
                   {!t.active && <Badge tone="neutral">en pause</Badge>}
+                  {t.supplierArchived && <Badge tone="warning">Fournisseur archivé : plus préparée</Badge>}
                   <p className="text-xs text-muted">
-                    {t.supplierName} · {t.lineCount} produit{t.lineCount > 1 ? "s" : ""} ·{" "}
+                    {t.supplierName} · {t.lineCount} produit{t.lineCount > 1 ? "s" : ""}
+                    {t.archivedCount > 0 && `, dont ${pluriel(t.archivedCount, "archivé")}`} ·{" "}
                     {t.weekdays.length
                       ? `préparée le ${t.weekdays.map((d) => WEEKDAYS[d - 1]!.short.toLowerCase()).join(", ")}`
                       : "sur demande seulement"}{" "}
                     · dernière préparation : {day(t.lastPreparedOn)}
                   </p>
                 </div>
-                {canManage && (
+                {canManage && !t.supplierArchived && (
                   <ActionForm
                     action={prepareTemplateAction}
+                    uneFois
                     hidden={{ id: t.id }}
                     submit="Préparer maintenant"
                     pending="Préparation…"
@@ -90,20 +97,28 @@ export default async function OrderTemplatesPage({
       </Card>
       {canManage && suppliers.length > 0 && scope.establishments.length > 0 && (
         <Card>
-          <CardTitle>Nouvelle commande récurrente</CardTitle>
-          <TemplateForm
-            id={null}
-            establishments={scope.establishments}
-            suppliers={suppliers}
-            items={items}
-            initial={{
-              establishmentId: scope.establishments[0]!.id,
-              supplierId: suppliers[0]!.id,
-              name: "",
-              weekdays: [],
-              lines: [],
-            }}
-          />
+          {/* Une liste existe déjà : la page montre d'abord les commandes, le formulaire s'ouvre d'un toucher. */}
+          <details open={!list.length} data-template-new>
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-lead font-semibold text-fg">
+              <Plus className="h-4 w-4 text-accent" aria-hidden /> Nouvelle commande récurrente
+            </summary>
+            <div className="mt-3">
+              <TemplateForm
+                id={null}
+                establishments={scope.establishments}
+                suppliers={suppliers}
+                items={items}
+                draftKey={listDraftKey("recurrente", s.ctx.organizationId, s.ctx.userId, "nouvelle")}
+                initial={{
+                  establishmentId: scope.establishments[0]!.id,
+                  supplierId: "",
+                  name: "",
+                  weekdays: [],
+                  lines: [],
+                }}
+              />
+            </div>
+          </details>
         </Card>
       )}
     </>

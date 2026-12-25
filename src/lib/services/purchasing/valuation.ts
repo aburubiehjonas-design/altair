@@ -1,9 +1,11 @@
 /**
  * Méthode de valorisation du stock de l'organisation et entrées datées servant au CUMP / FIFO (FINANCIAL_RULES §15).
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { DEFAULT_VALUATION_METHOD, isValuationMethod, type StockLot, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
@@ -12,16 +14,19 @@ import { DomainError } from "@/lib/errors";
 export class ValuationError extends DomainError {}
 
 export async function getValuationMethod(ctx: AccessContext, dbx: DB = defaultDb): Promise<ValuationMethod> {
-  const [o] = await dbx
-    .select({ m: schema.organizations.stockValuation })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, ctx.organizationId));
+  const [o] = await parAffichage(dbx, ["valorisation", ctx.organizationId], async () =>
+    dbx
+      .select({ m: schema.organizations.stockValuation })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, ctx.organizationId)),
+  );
   return o && isValuationMethod(o.m) ? o.m : DEFAULT_VALUATION_METHOD;
 }
 
 /** Change la méthode. Les inventaires déjà validés gardent la valeur figée à leur validation. */
 export async function setValuationMethod(ctx: AccessContext, method: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "structure.manage");
+  await requireAllEstablishments(ctx, dbx);
   if (!isValuationMethod(method)) throw new ValuationError("Méthode de valorisation inconnue.");
   const before = await getValuationMethod(ctx, dbx);
   if (before === method) return;

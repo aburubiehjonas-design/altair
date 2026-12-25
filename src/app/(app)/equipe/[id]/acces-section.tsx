@@ -1,7 +1,7 @@
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { AccessPartsFields } from "@/components/team/access-parts-fields";
-import { describeParts } from "@/lib/team/access-parts";
+import { describeParts, partsFingerprint } from "@/lib/team/access-parts";
 import { accessKindAction, grantAccessAction, revokeAccessAction, setPasswordAction } from "../space-actions";
 import { Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
 import { setManagerAction } from "../fiche-actions";
@@ -13,6 +13,8 @@ import type { EmployeeView } from "./view-data";
 /** Onglet Accès à ALTAIR : responsable, accès salarié, transfert, sortie. */
 export function AccesSection({ v }: { v: EmployeeView }) {
   const { hiddenParts, tab, blockers, canManage, today, access, origin, hierarchy, targets, candidates, e } = v;
+  // Rien pour un accès pas encore ouvert ou un compte de responsable.
+  const shown = access?.linked && access.active ? partsFingerprint(access.parts) : "";
   return (
     <>
       {tab === "acces" && (
@@ -29,7 +31,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                 className="flex flex-wrap items-end gap-2 space-y-0"
                 buttonClass="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
               >
-                <div className="min-w-[16rem]">
+                <div className="min-w-64">
                   <Label htmlFor="mgr">Responsable</Label>
                   <Select id="mgr" name="managerId" defaultValue={hierarchy.manager?.id ?? ""}>
                     <option value="">Aucun</option>
@@ -65,8 +67,10 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                     ? "Compte partagé avec une autre organisation : la personne utilise son mot de passe habituel (« mot de passe oublié » sinon)."
                     : access.lastLoginAt
                       ? `Dernière connexion le ${access.lastLoginAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
-                      : access.pendingInviteUntil
-                        ? `Lien d'invitation valable jusqu'au ${access.pendingInviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.`
+                      : access.inviteUntil
+                        ? access.inviteUntil > new Date()
+                          ? `Lien d'invitation valable jusqu'au ${access.inviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.`
+                          : `Invitation expirée le ${access.inviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}${canManage ? " : touchez « Enregistrer » pour en envoyer une nouvelle" : ""}.`
                         : "Pas encore connecté."}
                 </p>
               ) : (
@@ -81,7 +85,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                   {(!access.linked || !access.active || (!access.lastLoginAt && !access.shared)) && access.email && (
                     <ActionForm
                       action={grantAccessAction}
-                      hidden={{ employeeId: e.id }}
+                      hidden={{ employeeId: e.id, shown }}
                       submit={access.linked && access.active ? "Enregistrer" : "Ouvrir l'accès"}
                       pending="Ouverture…"
                       className="min-w-0 flex-1"
@@ -97,7 +101,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                   {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
                     <ActionForm
                       action={accessKindAction}
-                      hidden={{ employeeId: e.id }}
+                      hidden={{ employeeId: e.id, shown }}
                       submit="Enregistrer les accès"
                       buttonClass="inline-flex h-10 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                       className="min-w-0 flex-1"
@@ -166,7 +170,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                     submit="Transférer"
                     pending="Transfert…"
                     className="grid gap-2 sm:grid-cols-[1fr_170px_auto] sm:items-end sm:space-y-0"
-                    confirm={`Transférer ${e.firstName} ${e.lastName} vers l'établissement choisi ?`}
+                    confirm={`Transférer ${e.firstName} ${e.lastName} vers l'établissement choisi ? Vérifiez l'établissement et la date avant de confirmer.`}
                   >
                     <div>
                       <Label htmlFor="tr-target" required>

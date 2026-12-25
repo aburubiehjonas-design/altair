@@ -1,10 +1,10 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
-import { haccpDashboard } from "@/lib/services/haccp/haccp";
+import { haccpDashboard, temperatureTotals, type ModuleStat } from "@/lib/services/haccp/haccp";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -41,21 +41,21 @@ export default async function HaccpDailyPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const canRecord = hasPermission(s.ctx, "haccp.record");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const fin = typeof sp.fin === "string" && isCalendarDay(sp.fin) ? sp.fin : undefined;
   // État des enregistrements de chaque établissement (déplacé de l'accueil, H-01) : dernier enregistrement par registre.
   const all = scope.establishments.map((e) => e.id);
-  const [grid, board, routines, traces] = est
+  const [grid, board, routines, traces, totals] = est
     ? await Promise.all([
         haccpDailyGrid(s.ctx, est.id, { days: 7, endDay: fin }),
         haccpDashboard(s.ctx, all),
         Promise.all(all.map(async (id) => [id, await routineStats(s.ctx, id)] as const)).then((l) => new Map(l)),
         Promise.all(all.map(async (id) => [id, await traceStats(s.ctx, id)] as const)).then((l) => new Map(l)),
+        temperatureTotals(s.ctx, all),
       ])
-    : ([null, [], new Map(), new Map()] as const);
+    : ([null, [], new Map(), new Map(), new Map<string, number>()] as const);
   const last = grid?.days.at(-1);
   const link = (d: string) => `/haccp/suivi?e=${est?.id}&fin=${d}`;
   return (
@@ -106,7 +106,7 @@ export default async function HaccpDailyPage({
             )}
           </div>
           <div className="overflow-x-auto [direction:rtl]">
-            <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm [direction:ltr]">
+            <table className="w-full min-w-[500px] border-separate border-spacing-1 text-sm [direction:ltr]">
               <thead>
                 <tr>
                   <th className="sticky left-0 z-[1] bg-surface text-left text-xs font-semibold text-muted">Module</th>
@@ -129,11 +129,11 @@ export default async function HaccpDailyPage({
                   <tr key={r.module}>
                     <th
                       scope="row"
-                      className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-meta"
+                      className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:max-w-24 max-sm:text-xs"
                     >
                       {/* Tour 5 HACCP (v0.857) : 17 px de haut sur la tablette ; au doigt, la ligne entière devient touchable (44 px). */}
                       <Link
-                        href={canRecord ? r.href : readHref(r.href)}
+                        href={lienOuvrable(s.ctx, r.href) ?? r.href}
                         className="hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                       >
                         {r.label}
@@ -176,9 +176,9 @@ export default async function HaccpDailyPage({
             </table>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au
-            nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif
-            paramétré). « — » : rien de prévu ce jour-là.
+            Vert&nbsp;: tout est fait · orange&nbsp;: en partie · rouge&nbsp;: rien de fait. Les relevés sont comptés
+            jusqu&apos;au nombre prévu par équipement&nbsp;; huiles et étiquettes&nbsp;: nombre d&apos;enregistrements
+            (aucun objectif paramétré). «&nbsp;—&nbsp;»&nbsp;: rien de prévu ce jour-là.
           </p>
         </Card>
       )}
@@ -193,17 +193,13 @@ export default async function HaccpDailyPage({
             role="region"
             aria-label="État des enregistrements HACCP (défilement horizontal)"
           >
-            <table className={tableClass}>
+            <table data-cartes="tablette" className={tableClass}>
               <thead>
                 <tr>
                   <th>Établissement</th>
-                  <th>Températures</th>
-                  <th>Livraisons</th>
-                  <th>Nettoyage</th>
-                  <th>Contrôles</th>
-                  <th>Huiles</th>
-                  <th>T° plats</th>
-                  <th>Traçabilité</th>
+                  {BOARD_COLUMNS.map((c) => (
+                    <th key={c}>{c}</th>
+                  ))}
                   <th>Relevés du jour</th>
                 </tr>
               </thead>
@@ -211,25 +207,35 @@ export default async function HaccpDailyPage({
                 {board.map((b) => {
                   const r = routines.get(b.establishmentId),
                     t = traces.get(b.establishmentId);
-                  const cells = [
-                    b.temperatures,
+                  const cells: ModuleStat[] = [
+                    { ...b.temperatures, total: totals.get(b.establishmentId) ?? 0 },
                     b.receptions,
                     ...(r && t ? [r.cleaning, r.checklists, r.oils, t.productTemps, t.traces] : []),
                   ];
                   return (
                     <tr key={b.establishmentId}>
                       <td className="font-medium">{b.name}</td>
-                      {cells.map((m, i) => (
-                        <td key={i}>
-                          <FreshBadge f={m.freshness} />
-                          {m.last && (
-                            <p className="mt-1 text-xs text-muted">
-                              {fmtDateTime(m.last)} · total {m.total}
-                            </p>
-                          )}
+                      {cells.every((m) => !m.last) ? (
+                        // Aucun registre commencé : dit une fois, pas sept (C01-038).
+                        <td colSpan={cells.length}>
+                          <FreshBadge f={cells[0]!.freshness} />
+                          <span className="ml-2 text-xs text-muted">aucun enregistrement pour l&apos;instant</span>
                         </td>
-                      ))}
-                      <td className="num">{b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}</td>
+                      ) : (
+                        cells.map((m, i) => (
+                          <td key={i} data-label={BOARD_COLUMNS[i]}>
+                            <FreshBadge f={m.freshness} />
+                            {m.last && (
+                              <p className="mt-1 text-xs text-muted">
+                                {fmtDateTime(m.last)} · total {m.total.toLocaleString("fr-FR")}
+                              </p>
+                            )}
+                          </td>
+                        ))
+                      )}
+                      <td data-label="Relevés du jour" className="num">
+                        {b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}
+                      </td>
                     </tr>
                   );
                 })}
@@ -242,9 +248,5 @@ export default async function HaccpDailyPage({
   );
 }
 
-/** Accès en lecture seule (AP-10, audit applis v0.571) : la ligne mène à la page de consultation, pas à la saisie. */
-function readHref(href: string): string {
-  return href
-    .replace("/haccp/releves", "/haccp/temperatures")
-    .replace("/haccp/receptions/nouvelle", "/haccp/receptions");
-}
+/** Colonnes de « État des enregistrements », dans l'ordre des cellules ; servent d'étiquettes sur téléphone et tablette. */
+const BOARD_COLUMNS = ["Températures", "Livraisons", "Nettoyage", "Contrôles", "Huiles", "T° plats", "Traçabilité"];

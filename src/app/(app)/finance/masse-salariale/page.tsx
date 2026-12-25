@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -5,21 +6,24 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { getPayrollTracking, PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { Alert, Card, CardTitle, Input, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { salesArrivals } from "@/lib/services/finance/forecast";
+import { LateSalesAlert } from "@/components/finance/late-sales";
 import { FigureCard, formatFigure } from "@/components/finance/figure";
 import { PayrollTrackingView } from "@/components/finance/payroll-tracking-view";
 import { PayrollSettings } from "@/components/finance/payroll-settings";
 import type { Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { payrollPeriod } from "@/lib/web/payroll-period";
+import { payrollPeriod, periodToDate } from "@/lib/web/payroll-period";
 import { loadScope } from "../../scope-data";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Masse salariale" };
 /** Tablette en portrait : colonnes resserrées, « % CA prévu » sortait de l'écran (audit 23/12). */
 const TABLET_TIGHT = "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5";
+const fr = (iso: string) => iso.split("-").reverse().join("/");
 const fig = (f: Figure | undefined) => (!f || f.value === null ? "Donnée manquante" : formatFigure(f));
 
 export default async function PayrollSettingsPage({
@@ -42,6 +46,24 @@ export default async function PayrollSettingsPage({
   const sp = await searchParams;
   const { period, presets } = payrollPeriod(sp, today);
   const canBonus = hasPermission(s.ctx, "team.sensitive") && hasPermission(s.ctx, "team.view");
+  // Audit 100/100 C-04 : les salaires et cotisations lus dans les charges (saisies ou Pennylane), le même chiffre
+  // que Mon argent et Résultat, s'affichent même sans coefficient ; aucun taux n'est jamais inventé.
+  // C19-005 : arrêté à aujourd'hui, comme Mon argent. Le mois entier de charges rapporté au CA des seuls jours passés
+  // gonflait le « Coût du personnel » (49 % au lieu de 37 % le 23 du mois).
+  const booksPeriod = periodToDate(period, today);
+  // Lu en même temps que le suivi : les deux ne dépendent pas l'un de l'autre.
+  const booksRead =
+    scope.establishmentIds.length && booksPeriod
+      ? getOperatingResult(s.ctx, est ? [est.id] : scope.establishmentIds, booksPeriod).catch((e: unknown) => {
+          console.error("[masse salariale] charges illisibles", e);
+          return null;
+        })
+      : Promise.resolve(null);
+  // C19-142 : des ventes pas encore reçues gonflent « Coût du personnel » (charges du mois ÷ ventes reçues).
+  const arrivalsRead =
+    scope.establishmentIds.length && booksPeriod
+      ? salesArrivals(s.ctx, est ? [est.id] : scope.establishmentIds, booksPeriod, today)
+      : Promise.resolve({ late: [], holes: [] });
   const [versions, tr, bonuses, people] = est
     ? await Promise.all([
         getPayrollParameters(s.ctx, est.id),
@@ -59,15 +81,8 @@ export default async function PayrollSettingsPage({
         canBonus ? listEmployees(s.ctx, [est.id]) : Promise.resolve([]),
       ])
     : ([[], null, [], []] as const);
+  const [books, arrivals] = await Promise.all([booksRead, arrivalsRead]);
   const t = typeof tr === "string" ? null : tr;
-  // Audit 100/100 C-04 : les salaires et cotisations lus dans les charges (saisies ou Pennylane), le même chiffre
-  // que Mon argent et Résultat, s'affichent même sans coefficient ; aucun taux n'est jamais inventé.
-  const books = scope.establishmentIds.length
-    ? await getOperatingResult(s.ctx, est ? [est.id] : scope.establishmentIds, period).catch((e: unknown) => {
-        console.error("[masse salariale] charges illisibles", e);
-        return null;
-      })
-    : null;
   const noCoefficient = est !== null && !versions.some((v) => v.employerChargePct !== null);
   const overview = all
     ? await Promise.all(
@@ -89,7 +104,7 @@ export default async function PayrollSettingsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Masse salariale"
-        description="Prévu (planning) et réel (heures validées, sinon pointées) × taux horaire brut du contrat × (1 + coefficient de charges patronales), comparés au chiffre d'affaires importé. Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de paie ou expert-comptable) ni la comptabilité Pennylane."
+        description="Ce que coûte l'équipe, prévu au planning et réel d'après les heures validées ou pointées, comparé à vos ventes. Le calcul : heures × taux horaire brut, plus les charges patronales. C'est une estimation : les bulletins de paie et Pennylane restent la référence."
         actions={
           <form
             method="get"
@@ -136,14 +151,29 @@ export default async function PayrollSettingsPage({
       {books && (
         <section aria-label="Salaires et cotisations comptabilisés" className="mb-4" data-payroll-books>
           <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <h2 className="sr-only">Chiffres clés</h2>
+
             <FigureCard compact figure={books.payrollChargesHt} />
             <FigureCard compact figure={books.laborCostRatio} lowerIsBetter />
           </div>
           <p className="mt-2 text-xs text-muted">
-            Charges « salaires et cotisations » de la période, saisies ou lues dans Pennylane : le même chiffre que Mon
-            argent et Résultat. Le suivi ci-dessous part, lui, des heures du planning et de la pointeuse.
+            Charges « salaires et cotisations »{" "}
+            {booksPeriod && booksPeriod.to !== period.to
+              ? `du ${fr(booksPeriod.from)} au ${fr(booksPeriod.to)}`
+              : "de la période"}
+            , saisies ou lues dans Pennylane : le même chiffre que Mon argent et Résultat. Le suivi ci-dessous part,
+            lui, des heures du planning et de la pointeuse.
           </p>
         </section>
+      )}
+      {books && books.laborCostRatio.value !== null && (
+        <LateSalesAlert
+          {...arrivals}
+          fromBooks={books.revenueFromBooks === "all"}
+          names={new Map(scope.establishments.map((e) => [e.id, e.name]))}
+          effect="le coût du personnel rapporté aux ventes est sans doute trop élevé"
+          holesEffect="le coût du personnel rapporté aux ventes est trop élevé"
+        />
       )}
       {noCoefficient && (
         <div className="mb-4" data-missing-coefficient>
@@ -166,7 +196,7 @@ export default async function PayrollSettingsPage({
           <CardTitle hint="Estimation par les heures : planning et pointeuse × taux horaire × (1 + charges patronales). Choisissez un établissement pour le détail jour par jour et le taux de charges.">
             Par établissement
           </CardTitle>
-          <table className={`${tableClass} ${TABLET_TIGHT}`}>
+          <PhoneTable className={`${tableClass} ${TABLET_TIGHT}`}>
             <thead>
               <tr>
                 <th>Établissement</th>
@@ -195,7 +225,7 @@ export default async function PayrollSettingsPage({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
         </Card>
       ) : !est ? (
         <Alert tone="info" title="Aucun établissement accessible." />
@@ -206,6 +236,7 @@ export default async function PayrollSettingsPage({
               <Link
                 key={x.key}
                 href={`/finance/masse-salariale?e=${est.id}&p=${x.key}`}
+                aria-current={x.from === period.from && x.to === period.to ? "true" : undefined}
                 className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${x.from === period.from && x.to === period.to ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
               >
                 {x.label}

@@ -76,10 +76,11 @@ const FR_DAY = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "di
 /** Rang du jour de la semaine, 0 = lundi. */
 export const weekdayOf = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 export const zhDate = (day: string) => `${Number(day.slice(5, 7))}月${Number(day.slice(8, 10))}日`;
+/** « 24 décembre », et « 1er janvier » pour le premier du mois. */
 export const frDate = (day: string) =>
-  new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(
-    new Date(`${day}T12:00:00Z`),
-  );
+  new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })
+    .format(new Date(`${day}T12:00:00Z`))
+    .replace(/^1(?=\s)/, "1er");
 
 /** Horaires (jour 1 = lundi) → phrases chinoise et française, jours identiques regroupés. null si aucun horaire. */
 export function hoursSentences(h: readonly { day: number; opens: string; closes: string }[]) {
@@ -87,7 +88,8 @@ export function hoursSentences(h: readonly { day: number; opens: string; closes:
   const line = (d: number) =>
     h
       .filter((x) => x.day === d)
-      .map((x) => `${x.opens}–${x.closes}`)
+      // « 23:59 » est la façon dont un logiciel écrit minuit : jamais montré tel quel aux clients (C04-221).
+      .map((x) => `${x.opens}–${x.closes === "23:59" ? "24:00" : x.closes}`)
       .join("、");
   const groups: { from: number; to: number; t: string }[] = [];
   for (let d = 1; d <= 7; d++) {
@@ -110,7 +112,9 @@ export function hoursSentences(h: readonly { day: number; opens: string; closes:
         : `du ${FR_DAY[g.from - 1]} au ${FR_DAY[g.to - 1]}`;
   return {
     zh: groups.map((g) => `${zhDays(g)} ${g.t || "休息"}`).join("，"),
-    fr: groups.map((g) => `${frDays(g)} ${g.t ? g.t.replaceAll("、", " et ") : "fermé"}`).join(", "),
+    fr: groups
+      .map((g) => `${frDays(g)} ${g.t ? g.t.replaceAll("、", " et ").replace(/–(?:24|00):00/g, "–minuit") : "fermé"}`)
+      .join(", "),
   };
 }
 
@@ -118,7 +122,15 @@ export function hoursSentences(h: readonly { day: number; opens: string; closes:
 
 export type Subject =
   | { kind: "plat"; name: string; zh: string | null; price: string | null }
-  | { kind: "menu"; name: string; price: string | null; courses: number }
+  | {
+      kind: "menu";
+      name: string;
+      price: string | null;
+      courses: number;
+      /** Menu proposé sur une période (Noël, Saint-Valentin…) : les dates sont écrites. */
+      from?: string | null;
+      to?: string | null;
+    }
   | { kind: "soiree"; event: string; day: string; time: string }
   | { kind: "fermeture"; from: string; to: string }
   | { kind: "ambiance" };
@@ -180,6 +192,14 @@ export function propose(s: Subject, f: XhsFacts): Proposal {
     titleFr = `${foodFr} ${placeFr} : menu${n ? ` en ${s.courses} plats` : ""}`;
     zh.push(n ? `一顿饭吃到${n}道菜。` : "来试试我们的套餐。");
     fr.push(n ? `${s.courses} plats en un seul repas.` : "Venez essayer notre menu.");
+    const { from, to } = s;
+    if (from && to)
+      fact(
+        from === to ? `供应日期：${zhDate(from)}` : `供应日期：${zhDate(from)}至${zhDate(to)}`,
+        from === to ? `Proposé le ${frDate(from)}` : `Proposé du ${frDate(from)} au ${frDate(to)}`,
+      );
+    else if (from) fact(`供应日期：${zhDate(from)}起`, `Proposé à partir du ${frDate(from)}`);
+    else if (to) fact(`供应日期：${zhDate(to)}前（含当天）`, `Proposé jusqu'au ${frDate(to)} compris`);
     practical(s.price);
     book();
     own = [{ zh: "#套餐", fr: "menu" }];
@@ -286,6 +306,10 @@ export function checkPost(p: {
   at: Date | null;
   now: Date;
   closedDays: readonly string[];
+  /** Dernier jour où l'annonce a un sens : jour de la soirée, dernier jour de fermeture ou du menu. */
+  lastDay?: string | null;
+  /** Jour de la soirée annoncée : le restaurant doit être ouvert. */
+  eventDay?: string | null;
 }): Check[] {
   const c = (code: Check["code"], bad: boolean, ko: string, ok: string, soft = false): Check => ({
     code,
@@ -298,6 +322,8 @@ export function checkPost(p: {
   const total = len(fullText(p.body, p.tags));
   const past = !!p.at && p.at.getTime() < p.now.getTime() - 60_000;
   const closed = !!p.at && p.kind !== "fermeture" && p.closedDays.includes(parisDay(p.at));
+  const eventClosed = !!p.eventDay && p.closedDays.includes(p.eventDay);
+  const late = !!p.at && !past && !!p.lastDay && parisDay(p.at) > p.lastDay;
   return [
     c(
       "photos",
@@ -323,14 +349,25 @@ export function checkPost(p: {
       "mots",
       !!abs,
       `Mot excessif : « ${abs} » peut freiner la publication`,
-      "Aucun mot excessif (« meilleur », « numéro 1 »)",
+      "Aucun mot excessif (« meilleur », « numéro 1 »)",
       true,
     ),
-    c("date", !p.at || past, p.at ? "Cette heure est déjà passée" : "Choisissez un jour et une heure", "Date à venir"),
+    c(
+      "date",
+      !p.at || past || late,
+      late
+        ? `Trop tard : ${p.kind === "fermeture" ? "la fermeture sera finie" : p.kind === "menu" ? "ce menu ne sera plus proposé" : "la soirée sera passée"} (${frDate(p.lastDay!)})`
+        : p.at
+          ? "Cette heure est déjà passée"
+          : "Choisissez un jour et une heure",
+      "Date à venir",
+    ),
     c(
       "ouverture",
-      closed,
-      "Le restaurant est fermé ce jour-là",
+      closed || eventClosed,
+      eventClosed
+        ? `Le restaurant est noté fermé le jour de la soirée (${frDate(p.eventDay!)})`
+        : "Le restaurant est fermé ce jour-là",
       p.kind === "fermeture" ? "Fermeture annoncée" : "Aucune fermeture connue ce jour-là",
       true,
     ),
@@ -359,20 +396,23 @@ const TOPICS: readonly [Topic, RegExp][] = [
     "sante",
     /拉肚子|食物中毒|吃坏|吃壞|吐了|生病|腹泻|腹瀉|intoxi|\bmalades?\b|\bvomi|food poison|\b(?:got|felt|was) sick\b/i,
   ],
-  ["allergie", /过敏|過敏|花生|麸质|麩質|无麸|allerg|gluten|arachide|cacahu|peanut/i],
+  ["allergie", /过敏|過敏|花生|坚果|堅果|乳糖|麸质|麩質|无麸|allerg|gluten|arachide|cacahu|peanut/i],
   [
     "plainte",
-    /难吃|難吃|不好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|disappoint|terrible/i,
+    /难吃|難吃|避雷|(?:^|[^不没沒会會])踩雷|(?:^|[^值])不值|宰客|差评|差評|恶心|噁心|(?:骗|騙)|不会再|不會再|不卫生|不衛生|头发|頭髮|蟑螂|虫子|蟲子|太(?:贵|貴|咸|鹹|久|腻|膩|硬)|有点(?:贵|咸|腻|硬)|有點(?:貴|鹹|膩|硬)|服务差|服務差|\btrop (?:chère?s?|salée?s?|cuite?s?|longs?|longue)(?![\p{L}])|\bplus jamais\b|\bcafards?\b|\bcheveux?\b|不(?:太|怎么|怎麼|是很)?(?:好吃|喜欢|喜歡|推荐|推薦|新鲜|新鮮)|(?:没|沒)(?:有|那么|那麼|想象中)[^，。！？]{0,6}好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|horrible|dégo[uû]t|immangeable|\bpas (?:du tout |très |vraiment |trop |si )?(?:bon(?:ne)?s?|super|excellente?s?|délicieu\w*|aimé|apprécié|frais|fraîche)(?![\p{L}])|disappoint|terrible|awful|disgusting|\bnot (?:very |that |so |really )?(?:good|great|tasty|fresh)\b|\b(?:didn|don)['’]t like\b|\bwas (?:cold|slow|rude|bad)\b/iu,
   ],
-  ["resa", /预约|預約|预订|預訂|订位|訂位|订座|留位|réserv|reserv|\bbook/i],
+  ["resa", /预约|預約|预订|預訂|订位|訂位|订座|留位|预定|預定|(?:提前|需要|要)[订訂]|有位|réserv|reserv|\bbook/i],
   [
     "paiement",
-    /支付宝|支付寶|微信支付|刷卡|付款|信用卡|alipay|wechat pay|carte (?:bancaire|bleue)|\bpayer\b|\bpaiement/i,
+    /支付宝|支付寶|微信支付|刷卡|现金|現金|付款|信用卡|alipay|wechat pay|carte (?:bancaire|bleue)|\bpayer\b|\bpaiement/i,
   ],
   ["carte", /菜单|菜單|\bmenus?\b|\bla carte\b/i],
   ["prix", /多少钱|多少錢|价格|價格|价钱|人均|贵吗|貴嗎|\bprix\b|combien|\bprice/i],
-  ["horaires", /几点|幾點|营业|營業|开门|開門|关门|關門|horaire|\bouvert|\bheures?\b|\bopen\b/i],
-  ["adresse", /在哪|哪里|哪裡|地址|怎么走|怎麼走|地铁|地鐵|adresse|métro|(?:^|[^\p{L}])où(?:[^\p{L}]|$)|\bwhere\b/iu],
+  ["horaires", /几点|幾點|营业|營業|开门|開門|关门|關門|开吗|開嗎|horaire|\bouvert|\bheures?\b|\bopen\b/i],
+  [
+    "adresse",
+    /在哪|哪里|哪裡|几区|幾區|哪个区|哪個區|地址|怎么走|怎麼走|地铁|地鐵|adresse|métro|(?:^|[^\p{L}])où(?:[^\p{L}]|$)|\bwhere\b/iu,
+  ],
   ["merci", /好吃|喜欢|喜歡|不错|不錯|赞|讚|想去|délicieu|excellent|\bbravo\b|\bsuper\b|\bmerci\b|\bthanks?\b/i],
 ];
 const HEAD: Record<Topic | "autre", string> = {
@@ -402,9 +442,11 @@ export function answerComment(comment: string, f: XhsFacts, today: string): Answ
   if (!t) return null;
   const chinese = /\p{Script=Han}/u.test(t);
   const question = /[吗嗎？?]/.test(t);
-  let found: (Topic | "autre")[] = TOPICS.filter(([k, re]) => re.test(t) && !(k === "merci" && question)).map(
-    ([k]) => k,
-  );
+  // « 不错，但是… », « bon mais… » : un compliment avec une réserve ne reçoit pas un simple merci.
+  const reserve = /但|可是|不过|不過|就是|\bmais\b|\bbut\b/i.test(t);
+  let found: (Topic | "autre")[] = TOPICS.filter(
+    ([k, re]) => re.test(t) && !(k === "merci" && (question || reserve)),
+  ).map(([k]) => k);
   const serious = (["sante", "allergie", "plainte"] as const).find((k) => found.includes(k));
   if (serious) found = [serious];
   else {
@@ -499,9 +541,13 @@ export function answerComment(comment: string, f: XhsFacts, today: string): Answ
 
 /* ──────────────── Compte et rappels ──────────────── */
 
-/** Lien de profil ou numéro Xiaohongshu → identifiant gardé ; null si ce n'est pas un profil. */
+/**
+ * Lien de profil ou numéro Xiaohongshu → identifiant gardé ; null si ce n'est pas un profil. « Partager » dans l'application
+ * copie une phrase avec le lien dedans : le lien y est repris.
+ */
 export function parseProfile(raw: string): string | null {
-  const v = raw.trim();
+  const text = raw.trim();
+  const v = /[^\x21-\x7e]/.test(text) ? (/https?:\/\/[\x21-\x7e]+/i.exec(text)?.[0] ?? text) : text;
   const m =
     /^(?:https?:\/\/)?(?:www\.)?(xiaohongshu\.com\/user\/profile\/[\w-]{4,64}|xhslink\.com\/[\w/-]{4,64})\/?(?:[?#].*)?$/i.exec(
       v,
@@ -530,8 +576,7 @@ export function commentReminder(publishedAt: Date, step: number): Date | null {
   return h === undefined ? null : notAtNight(new Date(publishedAt.getTime() + h * 3_600_000));
 }
 
-/** Mardi et vendredi à 18 h 30 : jours des publications préparées depuis les photos. */
-export const AUTO_WEEKDAYS: readonly number[] = [1, 4];
+/** Heure de départ des publications préparées depuis les photos. */
 export const AUTO_TIME = "18:30";
 
 /* ──────────────── Statistiques recopiées ──────────────── */

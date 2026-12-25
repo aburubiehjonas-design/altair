@@ -8,8 +8,12 @@ import {
   previewCompanyDeletion,
   type CompanyDeletionPreview,
 } from "@/lib/services/account/company-deletion";
+import { isTransferBlocker } from "@/lib/services/account/establishment-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
+import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { DeletionGroups, totalEfface } from "@/components/admin/deletion-groups";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
@@ -30,7 +34,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
   if (!(await canDeleteStructure(s.ctx))) {
     return (
       <>
-        <PageHeader eyebrow="Administration" title="Supprimer une société" />
+        <PageHeader eyebrow="Réglages" title="Supprimer une société" />
         <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
         <p className="mt-4 text-sm">
           <Link href="/administration" className="underline">
@@ -51,28 +55,28 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader
-        eyebrow="Administration"
+        eyebrow="Réglages"
         title={`Supprimer la société « ${p.company.legalName} »`}
-        description="La suppression est définitive : la société, ses établissements et toutes leurs données sont effacés, rien ne pourra être récupéré ensuite."
+        description="Suppression définitive : la société, ses établissements et toutes leurs données."
       />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
-          <CardTitle hint={`${pluriel(p.total, "élément")} au total`}>Ce qui sera effacé</CardTitle>
+          <CardTitle hint={p.total ? totalEfface(p.total) : undefined}>Ce qui sera effacé</CardTitle>
           <ul className="space-y-3 text-sm">
             <li data-deletion-company>
-              <p className="font-medium">
+              <p className="font-semibold text-fg">
                 Société « {p.company.legalName} »
                 {p.company.siren ? <span className="text-muted"> · SIREN {p.company.siren}</span> : null}
               </p>
             </li>
             <li data-deletion-establishments={p.establishments.length}>
-              <p className="font-medium">
+              <p className="font-semibold text-fg">
                 {p.establishments.length === 0
                   ? "Aucun établissement rattaché"
                   : `${pluriel(p.establishments.length, "établissement")}`}
               </p>
               {p.establishments.length > 0 && (
-                <ul className="mt-1 list-disc space-y-0.5 pl-8 text-xs text-muted">
+                <ul className="mt-1 space-y-0.5 text-meta text-muted">
                   {p.establishments.map((e) => (
                     <li key={e.id}>{e.name}</li>
                   ))}
@@ -81,8 +85,8 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
             </li>
             {p.holdings.length > 0 && (
               <li data-deletion-holdings>
-                <p className="font-medium">Participations ({p.holdings.length})</p>
-                <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted">
+                <p className="font-semibold text-fg">Participations ({p.holdings.length})</p>
+                <ul className="mt-1 space-y-0.5 text-meta text-muted">
                   {p.holdings.map((h, i) => (
                     <li key={i}>
                       {h.direction === "détient" ? (
@@ -99,64 +103,56 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
                 </ul>
               </li>
             )}
-            {p.groups
-              .filter((g) => g.key !== "structure")
-              .map((g) => (
-                <li key={g.key} data-deletion-group={g.key}>
-                  <p className="font-medium">
-                    {g.label} <span className="num text-muted">({g.total})</span>
-                  </p>
-                  <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted">
-                    {g.items.map((i) => (
-                      <li key={i.table}>
-                        {i.label} : <span className="num">{i.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
           </ul>
-          <p className="mt-3 text-xs text-muted">
+          <div className="mt-4">
+            <DeletionGroups groups={p.groups.filter((g) => g.key !== "structure")} />
+          </div>
+          <p className="mt-4 text-meta text-muted">
             Les photos et documents enregistrés pour ces établissements sont effacés avec eux, ainsi que les connexions
             (Pennylane…) et leurs clés.
             {p.accessesRemoved > 0
-              ? ` ${p.accessesRemoved} accès de membres à ces établissements seront retirés ; les comptes restent actifs.`
+              ? ` ${p.accessesRemoved} accès de membres à ces établissements ${p.accessesRemoved > 1 ? "seront retirés" : "sera retiré"} ; les comptes restent actifs.`
               : " Les comptes des membres restent actifs."}
             {p.membersLosingAllAccess > 0
-              ? ` ${pluriel(p.membersLosingAllAccess, "membre")} n'auront plus accès à aucun établissement : pensez à leur en attribuer un autre ou à les retirer.`
+              ? p.membersLosingAllAccess === 1
+                ? " 1 membre n'aura plus accès à aucun établissement : pensez à lui en attribuer un autre ou à le retirer."
+                : ` ${pluriel(p.membersLosingAllAccess, "membre")} n'auront plus accès à aucun établissement : pensez à leur en attribuer un autre ou à les retirer.`
               : ""}{" "}
             Le journal d&apos;audit est conservé.
           </p>
         </Card>
-        <Card data-archive-card>
-          <CardTitle>1. Gardez une archive</CardTitle>
-          <ArchiveStep archivedAt={fr(archivedAt)} />
-        </Card>
-        <Card className="xl:col-span-2">
-          <CardTitle>2. Confirmer la suppression</CardTitle>
-          {p.isLast && (
-            <div className="mb-3" data-deletion-last>
-              <Alert tone="warning" title={LAST_COMPANY_MESSAGE} />
-            </div>
-          )}
-          {p.blockers.length > 0 ? (
-            <Alert tone="danger" title="Suppression impossible pour le moment.">
-              Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.
-            </Alert>
-          ) : (
-            <DeleteCompanyForm
-              id={p.company.id}
-              name={p.company.legalName}
-              establishments={p.establishments.length}
-              archived={!!archivedAt}
-            />
-          )}
-          <p className="mt-4 text-sm">
-            <Link href="/administration" className="underline">
-              Annuler et revenir à Mes restaurants
-            </Link>
-          </p>
-        </Card>
+        <div className="space-y-6">
+          <Card data-archive-card>
+            <CardTitle>1. Gardez une archive</CardTitle>
+            <ArchiveStep archivedAt={fr(archivedAt)} />
+          </Card>
+          <Card>
+            <CardTitle>2. Confirmer la suppression</CardTitle>
+            {p.isLast && (
+              <div className="mb-3" data-deletion-last>
+                <Alert tone="warning" title={LAST_COMPANY_MESSAGE} />
+              </div>
+            )}
+            {p.blockers.length > 0 ? (
+              <Alert tone="danger" title="Suppression impossible pour le moment.">
+                Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.
+                {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}
+              </Alert>
+            ) : (
+              <DeleteCompanyForm
+                id={p.company.id}
+                name={p.company.legalName}
+                establishments={p.establishments.length}
+                archived={!!archivedAt}
+              />
+            )}
+            <p className="mt-4 text-sm">
+              <Link href="/administration" className="underline">
+                Annuler et revenir à Mes restaurants
+              </Link>
+            </p>
+          </Card>
+        </div>
       </div>
     </>
   );

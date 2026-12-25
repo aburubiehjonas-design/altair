@@ -3,6 +3,8 @@ import { PhoneFold } from "@/components/ui/phone-fold";
 import Link from "next/link";
 import { CheckCircle2, CircleAlert, GraduationCap, PenLine } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { equipeDansHaccp } from "@/lib/haccp/hors-pack";
+import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, newcomerSteps, trainingObligationMet } from "@/lib/haccp/personnel";
@@ -11,7 +13,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { ProofForm, RenewalForm, SignRulesForm } from "./forms";
+import { AjouterPersonneForm, ProofForm, RetirerPersonneForm, RenewalForm, SignRulesForm } from "./forms";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Personnel et hygiène" };
@@ -33,6 +35,8 @@ export default async function HaccpPersonnelPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
+  // Tour 27 : la page Équipe est fermée à un restaurant qui n'a que le HACCP ; l'équipe se tient alors ici.
+  const gereEquipe = !s.tablet && hasPermission(s.ctx, "team.manage") && equipeDansHaccp(viewOf(s.org!));
   const today = todayParis();
   const board = est ? await personnelBoard(s.ctx, est.id, today) : null;
   const q = est ? `?e=${est.id}` : "";
@@ -68,7 +72,10 @@ export default async function HaccpPersonnelPage({
             <Card id="signer" className="mx-auto max-w-3xl">
               <CardTitle
                 action={
-                  <Link href={`/haccp/personnel${q}`} className="text-sm text-accent hover:underline">
+                  <Link
+                    href={`/haccp/personnel${q}`}
+                    className="inline-flex min-h-11 items-center text-sm text-accent hover:underline"
+                  >
                     Annuler
                   </Link>
                 }
@@ -86,7 +93,7 @@ export default async function HaccpPersonnelPage({
           <section
             aria-label="État du personnel"
             data-personnel-tone={st.tone}
-            className={`flex items-start gap-4 rounded-2xl border p-4 shadow-xs ${st.tone === "danger" ? "border-danger/40 bg-danger/[0.06]" : st.tone === "warning" ? "border-warning/40 bg-warning/[0.06]" : "border-success/35 bg-success/[0.06]"}`}
+            className={`flex items-start gap-4 rounded-2xl border p-4 shadow-xs ${st.tone === "danger" ? "border-danger/40 bg-danger/6" : st.tone === "warning" ? "border-warning/40 bg-warning/6" : "border-success/35 bg-success/6"}`}
           >
             {st.tone === "success" ? (
               <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-success" aria-hidden />
@@ -123,7 +130,7 @@ export default async function HaccpPersonnelPage({
                 </p>
               )}
               <p className="text-sm text-muted">
-                Règles signées : {st.signed}/{st.staff}
+                Règles signées&nbsp;: {st.signed}/{st.staff}
                 {st.withoutProof ? ` · ${pluriel(st.withoutProof, "attestation")} à photographier` : ""}
               </p>
             </div>
@@ -184,10 +191,16 @@ export default async function HaccpPersonnelPage({
           <Card>
             <CardTitle>Équipe</CardTitle>
             {!board.rows.length ? (
-              <EmptyState title="Aucun salarié" />
+              <EmptyState title="Aucun salarié">
+                {gereEquipe
+                  ? "Ajoutez votre équipe ci-dessous : chacun touchera son prénom sur la tablette."
+                  : s.tablet || equipeDansHaccp(viewOf(s.org!))
+                    ? "Demandez à votre responsable d'ajouter l'équipe."
+                    : "Ajoutez d'abord vos salariés dans Équipe."}
+              </EmptyState>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Salarié</th>
@@ -203,8 +216,9 @@ export default async function HaccpPersonnelPage({
                         <td>
                           <span className="font-medium">{r.name}</span>
                           <span className="block text-xs text-muted">{r.team}</span>
+                          {gereEquipe && <RetirerPersonneForm employeeId={r.employeeId} name={r.name} />}
                         </td>
-                        <td>
+                        <td data-label="Formation">
                           {r.training ? (
                             <>
                               <Badge tone="success">Formé</Badge>
@@ -218,7 +232,7 @@ export default async function HaccpPersonnelPage({
                             <Badge tone="neutral">Non formé</Badge>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Attestation" data-vide={r.training ? undefined : ""}>
                           {r.training?.fileTrainingId && s.tablet ? (
                             <span className="text-xs text-muted">Enregistrée</span>
                           ) : r.training?.fileTrainingId ? (
@@ -236,7 +250,7 @@ export default async function HaccpPersonnelPage({
                             <span className="text-xs text-muted">—</span>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Rappel" data-vide={r.training ? undefined : ""}>
                           {r.training ? (
                             canManage ? (
                               <details>
@@ -261,7 +275,7 @@ export default async function HaccpPersonnelPage({
                             <span className="text-xs text-muted">—</span>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Accueil (règles signées)">
                           {r.signedAt && r.signedVersion === board.version && s.tablet ? (
                             <span className="text-sm text-success">Signé {fmtSigned(r.signedAt)}</span>
                           ) : r.signedAt && r.signedVersion === board.version ? (
@@ -276,6 +290,7 @@ export default async function HaccpPersonnelPage({
                           ) : canRecord ? (
                             <Link
                               href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${r.employeeId}#signer`}
+                              aria-label={`Signer pour ${r.name}`}
                               className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
                             >
                               Signer
@@ -292,32 +307,45 @@ export default async function HaccpPersonnelPage({
             )}
           </Card>
 
-          {canManage && board.rows.length > 0 && (
-            <Card>
-              <CardTitle>
-                <span className="inline-flex items-center gap-2">
-                  <GraduationCap className="h-5 w-5 text-accent" aria-hidden />
-                  Ajouter une attestation
-                </span>
-              </CardTitle>
-              <ProofForm
-                establishmentId={est.id}
-                staff={board.rows.map((r) => ({ id: r.employeeId, name: r.name }))}
-                today={today}
-              />
+          {gereEquipe && (
+            <Card data-ajouter-personne>
+              <CardTitle>Ajouter une personne</CardTitle>
+              <AjouterPersonneForm establishmentId={est.id} />
             </Card>
           )}
 
-          <Card>
-            <CardTitle hint={`Version ${board.version}`}>Règles d&apos;hygiène</CardTitle>
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
-              {HYGIENE_RULES.map((r) => (
-                <li key={r.title}>
-                  <span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span>
-                </li>
-              ))}
-            </ol>
-          </Card>
+          <div
+            className={
+              canManage && board.rows.length > 0 ? "grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start" : undefined
+            }
+          >
+            {canManage && board.rows.length > 0 && (
+              <Card>
+                <CardTitle>
+                  <span className="inline-flex items-center gap-2">
+                    <GraduationCap className="h-5 w-5 text-accent" aria-hidden />
+                    Ajouter une attestation
+                  </span>
+                </CardTitle>
+                <ProofForm
+                  establishmentId={est.id}
+                  staff={board.rows.map((r) => ({ id: r.employeeId, name: r.name }))}
+                  today={today}
+                />
+              </Card>
+            )}
+
+            <Card>
+              <CardTitle hint={`Version ${board.version}`}>Règles d&apos;hygiène</CardTitle>
+              <ol className="list-decimal space-y-1 pl-5 text-sm">
+                {HYGIENE_RULES.map((r) => (
+                  <li key={r.title}>
+                    <span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </div>
           <p className="text-xs text-muted">{HYGIENE_TRAINING_SOURCE}</p>
         </div>
       )}

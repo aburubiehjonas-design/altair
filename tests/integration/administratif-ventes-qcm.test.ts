@@ -24,6 +24,7 @@ import {
   saveStep,
   sendQuizNotes,
 } from "@/lib/services/administratif/administratif-ventes";
+import { quizDaysOf } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -126,19 +127,63 @@ describe("QCM", () => {
     await removeQuestion(A.ctx, est, mine.key);
     await expect(removeQuestion(A.ctx, est, mine.key)).rejects.toThrow(/introuvable/);
   });
+  it("s'arrête sans poste coché, garde les postes vides ou écrits autrement, prévient s'il manque des questions", async () => {
+    const extra = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Ventes Deux SAS" })).id,
+        name: "Bistrot Sans Équipe",
+      })
+    ).id;
+    await saveQuizSettings(A.ctx, extra, { ...settings, days: [1, 2, 3, 4, 5, 6, 7], positions: ["Serveur"] }, true);
+    expect((await quizDaysOf(A.ctx, extra)).quizDays).toBe("tous les jours");
+    await saveQuizSettings(A.ctx, extra, { ...settings, positions: ["Serveur"] }, true);
+    expect((await quizDaysOf(A.ctx, extra)).quizDays).toBe("lundi");
+    let b = await quizBoard(A.ctx, extra, "2026-12-20");
+    expect([b.positions, b.chosen]).toEqual([[{ position: "Serveur", count: 0 }], ["Serveur"]]);
+    // Retraits jusqu'à ne plus pouvoir faire dix questions : le dernier le dit, et le QCM n'a plus rien à poser.
+    const short: boolean[] = [];
+    for (const s of b.guide.steps.slice(1)) short.push((await removeStep(A.ctx, extra, s.id)).short);
+    expect([short[0], short.at(-1)]).toEqual([false, true]);
+    b = await quizBoard(A.ctx, extra, "2026-12-20");
+    expect(b.questions).toEqual([]);
+    await saveQuizSettings(A.ctx, extra, { size: 10, days: [], positions: [] }, false);
+    expect((await quizBoard(A.ctx, extra)).guide).toMatchObject({ enabled: false, days: [1], positions: ["Serveur"] });
+
+    await saveQuizSettings(A.ctx, est, { ...settings, positions: ["CHEF DE RANG"] }, false);
+    b = await quizBoard(A.ctx, est, "2026-12-20");
+    expect([b.chosen, b.positions.length]).toEqual([["Chef de rang"], 3]);
+  });
+  it("la date de l'affiche suit sa version, pas les réglages du QCM (C05-084)", async () => {
+    const old = new Date("2026-01-05T10:00:00Z");
+    const G = schema.salesGuides;
+    await db.update(G).set({ updatedAt: old }).where(eq(G.establishmentId, est));
+    const before = await salesGuide(A.ctx, est);
+    await saveQuizSettings(A.ctx, est, settings, false);
+    await redrawQuiz(A.ctx, est);
+    const step = before.steps[0]!;
+    await saveStep(A.ctx, est, step, step.id);
+    expect(await salesGuide(A.ctx, est)).toMatchObject({ version: before.version, updatedAt: old });
+    await saveStep(A.ctx, est, { ...step, instruction: `${step.instruction} Merci.` }, step.id);
+    const after = await salesGuide(A.ctx, est);
+    expect(after.version).toBe(before.version + 1);
+    expect(after.updatedAt!.getTime()).toBeGreaterThan(old.getTime());
+  });
   it("rien dans Mon espace sans activation ; la note d'information d'abord", async () => {
     expect(await myQuizStatus(A.ctx, NOON)).toBeNull();
     await saveQuizSettings(A.ctx, est, settings, true, db, "2026-12-21");
     expect(await myQuizStatus(A.ctx, NOON)).toBeNull();
+    // C05-098 : aucune note envoyée, la page ne renvoie pas vers des documents vides.
+    expect((await myQuiz(A.ctx, NOON))?.state).toBe("sans_note");
     expect((await quizNotePdf(A.ctx, est)).length).toBeGreaterThan(1000);
     await saveMailSettings(
       A.ctx,
       { address: "resto@gmail.com", senderName: "Bistrot Ventes", appPassword: "abcdabcdabcdabcd" },
       "https://altair.exemple.test",
     );
-    expect(await sendQuizNotes(A.ctx, est)).toEqual({ sent: 2, noMail: [] });
-    expect(await sendQuizNotes(A.ctx, est)).toEqual({ sent: 0, noMail: [] });
+    expect(await sendQuizNotes(A.ctx, est)).toMatchObject({ sent: 2, left: [], noMail: [] });
+    expect(await sendQuizNotes(A.ctx, est)).toMatchObject({ sent: 0, left: [], noMail: [] });
     expect((await myQuizStatus(A.ctx, NOON))?.state).toBe("note");
+    expect((await myQuiz(A.ctx, NOON))?.state).toBe("note");
     await db
       .update(schema.signatureRequests)
       .set({ status: "signe", signedAt: NOON })
@@ -190,6 +235,12 @@ describe("QCM", () => {
       .where(and(eq(schema.auditLog.action, "sales_quiz.answer"), eq(schema.auditLog.entityId, first)));
     expect(JSON.stringify(log!.after)).not.toMatch(/14|correct/);
   });
+  it("après minuit, le service du dimanche soir n'est pas déjà passé au QCM du lundi (C05-030)", async () => {
+    expect(await myQuizStatus(A.ctx, new Date("2026-12-27T23:30:00Z"))).toMatchObject({
+      state: "fait",
+      day: "2026-12-21",
+    });
+  });
   it("le QCM suivant s'ouvre le jour choisi et garde ses questions même si une étape change", async () => {
     const next = new Date("2026-12-28T11:00:00Z");
     await punch(lina, "in", new Date("2026-12-28T09:00:00Z"), "2026-12-28");
@@ -222,6 +273,38 @@ describe("QCM", () => {
     await db.insert(schema.planningWeeks).values({ ...org, weekStart: "2027-01-25", publishedAt: at });
     expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
     expect((await myQuizStatus(A.ctx, new Date("2027-01-25T15:00:00Z")))?.state).toBe("attente");
+    // C02-111 : brouillon de son équipe, puis absence posée le jour même.
+    const week = and(eq(schema.planningWeeks.establishmentId, est), eq(schema.planningWeeks.weekStart, "2027-01-25"));
+    await db
+      .update(schema.planningWeeks)
+      .set({ publishedTeams: ["Cuisine"] })
+      .where(week);
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("attente");
+    await db.update(schema.planningWeeks).set({ publishedTeams: null }).where(week);
+    const [sick] = await db
+      .insert(schema.planningAbsences)
+      .values({
+        organizationId: org.organizationId,
+        employeeId: lina,
+        date: "2027-01-25",
+        kind: "maladie",
+        createdBy: A.ctx.userId,
+      } as never)
+      .returning();
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("attente");
+    await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, sick!.id));
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
+  });
+  it("sans question à poser, pas de « QCM à faire » qui mène à une page vide", async () => {
+    const at = new Date("2027-01-25T11:00:00Z");
+    const guide = eq(schema.salesGuides.establishmentId, est);
+    const [kept] = await db.select().from(schema.salesGuides).where(guide);
+    await db.delete(schema.salesQuizzes).where(eq(schema.salesQuizzes.day, "2027-01-25"));
+    await db.update(schema.salesGuides).set({ steps: [], quizCustom: [] }).where(guide);
+    expect(await myQuiz(A.ctx, at)).toBeNull();
+    expect(await myQuizStatus(A.ctx, at)).toBeNull();
+    await db.update(schema.salesGuides).set({ steps: kept!.steps, quizCustom: kept!.quizCustom }).where(guide);
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
   });
   it("arrêté : plus rien dans Mon espace ; notes effacées après 12 mois", async () => {
     await saveQuizSettings(A.ctx, est, settings, false);

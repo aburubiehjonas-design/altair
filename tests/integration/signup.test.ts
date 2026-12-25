@@ -11,9 +11,12 @@ import {
   confirmSignupEmail,
   formStamp,
   lookupSiretForSignup,
+  purgeUnverifiedSignups,
   registerRestaurant,
+  resendVerification,
   signupAvailability,
 } from "@/lib/services/account/signup";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { chooserSummary, setModulePacks } from "@/lib/services/account/module-packs";
 import { dismissGettingStarted, gettingStarted } from "@/lib/services/account/getting-started";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -181,6 +184,20 @@ describe("inscription : création et confirmation de l'adresse e-mail", () => {
     expect((await login("camille@test.local", PW, META)).ok).toBe(true);
   });
 
+  it("lien de confirmation : 20 essais ensemble, 5 mots de passe examinés au plus (C13-013)", async () => {
+    const ip = "10.13.1.1";
+    const form = { stamp: formStamp(Date.now() - 10_000, ip), honeypot: "" };
+    await registerRestaurant(input("rafale-lien@test.local"), { ...META, ip }, form);
+    const token = await linkToken("rafale-lien@test.local");
+    const r = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => confirmSignupEmail(token, `faux-${i}`, { ...META, ip: `10.13.2.${i}` })),
+    );
+    expect(r.every((x) => !x.ok)).toBe(true);
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "rafale-lien@test.local"));
+    const seen = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, u!.id));
+    expect(seen.filter((x) => x.action === "auth.email_verify_failed").length).toBeLessThanOrEqual(5);
+  });
+
   it("modules à choisir à la première connexion : le choix les enregistre et ferme l'écran", async () => {
     const r = await registerRestaurant(input("packs@test.local", { modulePacks: ["rh"] }), META, guard());
     expect(r).toMatchObject({ ok: true, outcome: "created" });
@@ -266,7 +283,7 @@ describe("inscription : création et confirmation de l'adresse e-mail", () => {
     });
     expect(
       await registerRestaurant(input("bad3@test.local", { contactEmail: "pas-un-mail" }), META, guard()),
-    ).toMatchObject({ ok: false, error: "E-mail de la société invalide." });
+    ).toMatchObject({ ok: false, error: expect.stringMatching(/^E-mail de la société : vérifiez/) });
   });
 });
 
@@ -427,6 +444,19 @@ describe("inscription : protections contre les abus", () => {
     expect(await db.select().from(schema.users).where(eq(schema.users.email, "champs@test.local"))).toHaveLength(0);
   });
 
+  it("une rafale d'inscriptions au même instant ne dépasse pas la limite par connexion", async () => {
+    const ip = { ...META, ip: "203.0.113.77" };
+    const r = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        registerRestaurant(input(`rafale${i}@test.local`, { companyName: `Rafale ${i}` }), ip, {
+          stamp: formStamp(Date.now() - 10_000, ip.ip),
+          honeypot: "",
+        }),
+      ),
+    );
+    expect(r.filter((x) => x.ok)).toHaveLength(SIGNUP_LIMITS.perIpHour);
+  });
+
   it("au plus 5 inscriptions par heure depuis une même adresse IP", async () => {
     for (let i = 0; i < SIGNUP_LIMITS.perIpHour; i++) {
       expect(
@@ -463,5 +493,102 @@ describe("après l'inscription", () => {
     await expect(gettingStarted({ ...ctx, role: "staff" })).rejects.toBeInstanceOf(PermissionDeniedError);
     await dismissGettingStarted(ctx);
     expect((await gettingStarted(ctx)).show).toBe(false);
+  });
+});
+
+describe("inscriptions jamais confirmées (C12-067)", () => {
+  const compte = async (email: string) => {
+    const [row] = await db
+      .select({ u: schema.users, org: schema.organizations.name, orgId: schema.organizations.id })
+      .from(schema.users)
+      .innerJoin(schema.memberships, eq(schema.memberships.userId, schema.users.id))
+      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+      .where(eq(schema.users.id, ids.get(email)!));
+    return row!;
+  };
+  const ids = new Map<string, string>();
+  const inscrit = async (email: string, companyName: string) => {
+    expect(await registerRestaurant(input(email, { companyName }), META, guard())).toMatchObject({ ok: true });
+    const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email));
+    ids.set(email, u!.id);
+    // Inscrit depuis huit jours sans confirmer.
+    await db
+      .update(schema.users)
+      .set({ createdAt: new Date(Date.now() - 8 * 86_400_000) })
+      .where(eq(schema.users.id, u!.id));
+  };
+
+  it("le lien se renvoie, puis le compte jamais confirmé est effacé et son adresse redevient libre", async () => {
+    await inscrit("oublie@test.local", "Oublié SAS");
+    const { orgId } = await compte("oublie@test.local");
+    // Fiche remplie depuis le SIRET : tout doit partir avec le compte (C14-131).
+    await db
+      .update(schema.companies)
+      .set({ siren: "123456789", hrSettings: { representativeName: "Camille Essai" } })
+      .where(eq(schema.companies.organizationId, orgId));
+    await db
+      .update(schema.establishments)
+      .set({ addressLine: "1 rue Fictive", contactEmail: "contact@test.local", contactPhone: "0100000000" })
+      .where(eq(schema.establishments.organizationId, orgId));
+    const avant = await outboxTo("oublie@test.local");
+    expect(await resendVerification("oublie@test.local", META)).toMatchObject({ ok: true, sent: true });
+    expect(await outboxTo("oublie@test.local")).toBe(avant + 1);
+    expect(await resendVerification("inconnu@test.local", META)).toEqual({ ok: true, sent: false });
+
+    expect(await purgeUnverifiedSignups()).toBe(1);
+    const c = await compte("oublie@test.local");
+    expect(c.u.disabledAt).not.toBeNull();
+    expect(c.u.email).not.toContain("oublie");
+    expect(c.org).not.toBe("Oublié SAS");
+    const [societe] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, orgId));
+    expect(societe).toMatchObject({ legalName: PURGED_SIGNUP_NAME, siren: null, hrSettings: null });
+    const [resto] = await db
+      .select()
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, orgId));
+    expect(resto).toMatchObject({ name: PURGED_SIGNUP_NAME, city: null, addressLine: null, contactEmail: null });
+    expect(resto!.contactPhone).toBeNull();
+    expect(await purgeUnverifiedSignups()).toBe(0);
+    expect(await registerRestaurant(input("oublie@test.local"), META, guard())).toMatchObject({ ok: true });
+  });
+
+  it("renvois demandés ensemble : la limite par compte tient (C13-128)", async () => {
+    await registerRestaurant(input("rafale@test.local"), META, guard());
+    const deja = await outboxTo("rafale@test.local");
+    await Promise.all(Array.from({ length: 6 }, () => resendVerification("rafale@test.local", META)));
+    expect(deja).toBe(1);
+    expect(await outboxTo("rafale@test.local")).toBe(SIGNUP_LIMITS.verifyPerUserHour);
+  });
+
+  it("adresse confirmée pendant le nettoyage : le compte, le restaurant et les sessions restent intacts", async () => {
+    await inscrit("tardif@test.local", "Tardif SAS");
+    const { u, orgId } = await compte("tardif@test.local");
+    let nettoyage: Promise<number> | null = null;
+    await db.transaction(async (tx) => {
+      await tx.update(schema.users).set({ emailVerificationPending: false }).where(eq(schema.users.id, u.id));
+      nettoyage = purgeUnverifiedSignups();
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    expect(await nettoyage!).toBe(0);
+    const c = await compte("tardif@test.local");
+    expect(c).toMatchObject({ org: "Tardif SAS", orgId });
+    expect(c.u).toMatchObject({ email: "tardif@test.local", disabledAt: null });
+  });
+
+  it("confirmation pendant que le compte est tenu par le nettoyage : elle attend, sans blocage (C12-074)", async () => {
+    await inscrit("croise@test.local", "Croisé SAS");
+    const { u } = await compte("croise@test.local");
+    const token = await linkToken("croise@test.local");
+    let confirmation: Promise<PromiseSettledResult<unknown>[]> | null = null;
+    await db.transaction(async (tx) => {
+      await tx.select().from(schema.users).where(eq(schema.users.id, u.id)).for("update");
+      confirmation = Promise.allSettled([confirmSignupEmail(token, PW, META)]);
+      await new Promise((r) => setTimeout(r, 1000));
+      await tx
+        .update(schema.accountInvites)
+        .set({ createdAt: new Date() })
+        .where(eq(schema.accountInvites.userId, u.id));
+    });
+    expect((await confirmation!)[0]).toMatchObject({ status: "fulfilled", value: { ok: true } });
   });
 });

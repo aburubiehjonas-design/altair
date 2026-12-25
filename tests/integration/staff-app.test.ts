@@ -4,15 +4,16 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createUser } from "@/lib/services/core/auth";
 import { createShift } from "@/lib/services/team/planning";
+import { ClockError } from "@/lib/services/team/clock-commun";
 import {
-  ClockError,
   getPhoneSettings,
   myPhoneClock,
+  phoneClockOpen,
   punchPhone,
   punchPhoneOffline,
-  runClockAutoApply,
   setPhoneSettings,
-} from "@/lib/services/team/clock";
+} from "@/lib/services/team/clock-telephone";
+import { runClockAutoApply } from "@/lib/services/team/clock-validation";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -85,10 +86,12 @@ describe("pointage depuis le téléphone", () => {
     const mine = await myPhoneClock(evaCtx, T0);
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ establishmentName: "Bistrot Appli", phoneEnabled: false, state: "absent" });
+    expect(await phoneClockOpen(evaCtx, T0)).toBe(false);
   });
 
   it("sans zone : pointe d'où il veut, source « telephone », heure du serveur", async () => {
     await setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
+    expect(await phoneClockOpen(evaCtx, T0)).toBe(true);
     const r = await punchPhone(evaCtx, { establishmentId: est, kind: "in", position: null }, T0, db, SIG);
     expect(r).toMatchObject({ firstName: "Eva", kind: "in", time: "09:58" });
     const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, r.id));
@@ -176,10 +179,21 @@ describe("pointage depuis le téléphone", () => {
     expect((await getPhoneSettings(A.ctx, est)).autoApplyBy).toBe(A.userId);
     // Avant 6 h : rien.
     expect(await runClockAutoApply(new Date("2026-11-24T05:30:00+01:00"))).toEqual({ establishments: 0, applied: 0 });
-    expect(await runClockAutoApply(new Date("2026-11-24T06:10:00+01:00"))).toMatchObject({
-      establishments: 1,
-      applied: 1,
-    });
+    // Serveur arrêté avant la fin : la journée n'est pas marquée faite, elle est reprise à la passe suivante (C12-088).
+    await pool.query(`CREATE FUNCTION essai_arret() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      RAISE EXCEPTION 'arrêt simulé'; END $$`);
+    await pool.query(
+      "CREATE TRIGGER essai_arret BEFORE UPDATE ON clock_qr_settings FOR EACH ROW EXECUTE FUNCTION essai_arret()",
+    );
+    try {
+      await expect(runClockAutoApply(new Date("2026-11-24T06:10:00+01:00"))).rejects.toThrow();
+    } finally {
+      await pool.query("DROP TRIGGER essai_arret ON clock_qr_settings; DROP FUNCTION essai_arret()");
+    }
+    expect(
+      (await db.select().from(schema.shifts).where(eq(schema.shifts.id, shift.id)))[0]!.validatedAt,
+    ).not.toBeNull();
+    expect(await runClockAutoApply(new Date("2026-11-24T06:20:00+01:00"))).toMatchObject({ establishments: 1 });
     const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, shift.id));
     expect(s).toMatchObject({ actualStart: "09:58", actualEnd: "16:38", actualBreakMinutes: 30 });
     expect(s!.validatedAt).not.toBeNull();
@@ -249,6 +263,14 @@ describe("salarié prêté : pointage par téléphone dans le restaurant du renf
       startTime: "10:00",
       endTime: "15:00",
     });
+    const next = new Date("2026-12-02T10:05:00+01:00");
+    // Onglet « Pointer » : téléphone coupé chez lui, ouvert seulement le jour où il est prêté à l'annexe.
+    const home = (await myPhoneClock(_leoCtx, next))[0]!;
+    const setHome = (phoneEnabled: boolean) =>
+      setPhoneSettings(A.ctx, est, { phoneEnabled, lat: null, lng: null, radiusM: null, autoApply: false });
+    await setHome(false);
+    expect([await phoneClockOpen(_leoCtx, DAY), await phoneClockOpen(_leoCtx, next)]).toEqual([true, false]);
+    await setHome(home.phoneEnabled);
     const spots = await myPhoneClock(_leoCtx, DAY);
     expect(spots.map((x) => [x.establishmentName, x.loan])).toEqual([
       ["Bistrot Appli", false],
@@ -258,7 +280,6 @@ describe("salarié prêté : pointage par téléphone dans le restaurant du renf
     const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, r.id));
     expect(ev).toMatchObject({ establishmentId: est2, employeeId: leo, source: "telephone" });
     // Deux jours plus tard, pas de shift dans l'annexe : plus de pointage par téléphone là-bas.
-    const next = new Date("2026-12-02T10:05:00+01:00");
     expect((await myPhoneClock(_leoCtx, next)).map((x) => x.establishmentName)).toEqual(["Bistrot Appli"]);
     await expect(
       punchPhone(_leoCtx, { establishmentId: est2, kind: "in", position: null }, next, db, SIG),

@@ -10,7 +10,9 @@ import {
   validateInventory,
 } from "@/lib/services/purchasing/stock";
 import { recipeItemOptions } from "@/lib/services/purchasing/recipes";
-import { createProduct, productMovements, stockLevels } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import {
   cancelTransfer,
@@ -280,15 +282,16 @@ describe("Refus", () => {
     );
     // Autre organisation : refusée dès l'accès aux établissements (avant tout contrôle d'inventaire).
     await expect(createTransfer(B.ctx, tr("1", { transferDate: "2026-11-27" }))).rejects.toThrow(PermissionDeniedError);
-    // Isolation du contrôle K-123 : un inventaire validé rattaché à une autre organisation (ligne forcée en base,
-    // même établissement) ne bloque pas un transfert de l'organisation A daté du même jour.
-    await db.insert(schema.inventories).values({
-      organizationId: B.ctx.organizationId,
-      establishmentId: L,
-      countDate: "2026-11-28",
-      status: "validated",
-      createdBy: B.ctx.userId,
-    });
+    // Un inventaire d'une autre organisation sur ce même établissement ne peut plus exister : la base le refuse (C12-007).
+    await expect(
+      db.insert(schema.inventories).values({
+        organizationId: B.ctx.organizationId,
+        establishmentId: L,
+        countDate: "2026-11-28",
+        status: "validated",
+        createdBy: B.ctx.userId,
+      }),
+    ).rejects.toMatchObject({ cause: { constraint: "inventories_establishment_id_org_fk" } });
     const ok = await createTransfer(A.ctx, tr("1", { transferDate: "2026-11-28" }));
     expect(ok.transferDate).toBe("2026-11-28");
     await cancelTransfer(A.ctx, ok.id, "test isolation K-123");
@@ -297,5 +300,21 @@ describe("Refus", () => {
   it("un établissement ayant des transferts ne peut pas être supprimé", async () => {
     const preview = await previewEstablishmentDeletion(A.ctx, L);
     expect(preview.blockers.join(" ")).toMatch(/transferts de stock avec un autre établissement \(\d+\)/);
+  });
+});
+
+describe("Transferts simultanés et transfert daté d'avant (audit 360° Achats, tour 3)", () => {
+  it("deux transferts en même temps ne sortent pas deux fois le même stock ; le stock d'aujourd'hui compte aussi", async () => {
+    const day = "2026-11-28";
+    const inStock = (await level(P, day)).quantity!;
+    expect(inStock.gt(0)).toBe(true);
+    const all = tr(inStock.toString(), { transferDate: day });
+    const both = await Promise.allSettled([createTransfer(A.ctx, all), createTransfer(A.ctx, all)]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((await level(P, day)).quantity!.toString()).toBe("0");
+    // La veille, le stock y était encore : refusé quand même, il est sorti depuis.
+    const before = tr("1", { transferDate: "2026-11-27" });
+    await expect(createTransfer(A.ctx, before)).rejects.toThrow(/n'en reste que 0 kg aujourd'hui/);
+    await createTransfer(A.ctx, { ...before, allowBeyondStock: true });
   });
 });

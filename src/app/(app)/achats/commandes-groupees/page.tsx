@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -40,7 +41,7 @@ export default async function OrderGroupsPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Commandes groupées"
-        description="Une seule commande chez un fournisseur pour plusieurs établissements : un bon par établissement, prérempli avec ses quantités recommandées, les frais de livraison répartis au prorata, et un seul e-mail au fournisseur avec la liste et l'adresse de chacun."
+        description="Une seule commande chez un fournisseur pour plusieurs restaurants. Chacun a son bon avec ses quantités, et les frais de livraison sont partagés selon les montants. Le fournisseur reçoit un seul e-mail avec la liste et l'adresse de chacun."
         actions={
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">
             ← Commandes
@@ -57,13 +58,14 @@ export default async function OrderGroupsPage({
         ) : !suppliers.length ? null : (
           <Card className="mb-6">
             <CardTitle>Nouvelle commande groupée</CardTitle>
-            <ActionForm action={createGroupAction} submit="Créer et préremplir" pending="Préparation…">
+            <ActionForm action={createGroupAction} uneFois submit="Créer et préremplir" pending="Préparation…">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <Label htmlFor="g-s" required>
                     Fournisseur
                   </Label>
-                  <Select id="g-s" name="supplierId">
+                  <Select id="g-s" name="supplierId" required defaultValue="">
+                    <option value="">Choisir un fournisseur…</option>
                     {suppliers.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}
@@ -98,10 +100,12 @@ export default async function OrderGroupsPage({
         ))}
       <Card>
         {!groups.length ? (
-          <EmptyState title="Aucune commande groupée" />
+          <EmptyState title="Aucune commande groupée">
+            Vos commandes groupées apparaîtront ici, avec leur avancement.
+          </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Commande</th>
@@ -113,20 +117,26 @@ export default async function OrderGroupsPage({
                 </tr>
               </thead>
               <tbody>
-                {groups.map(({ g, supplierName, orders, totalHt }) => (
+                {groups.map(({ g, status, supplierName, orders, totalHt }) => (
                   <tr key={g.id}>
                     <td>
                       <Link href={`/achats/commandes-groupees/${g.id}`} className="font-medium hover:text-accent">
                         {g.number ?? "Brouillon"}
                       </Link>
                     </td>
-                    <td>{supplierName}</td>
-                    <td className="text-xs">{day(g.expectedDate)}</td>
-                    <td className="num text-right">{orders}</td>
-                    <td className="num text-right">{formatEUR(Money.of(totalHt))}</td>
-                    <td>
-                      <Badge tone={g.status === "sent" ? "warning" : g.status === "cancelled" ? "danger" : "neutral"}>
-                        {GROUP_STATUS[g.status]}
+                    <td data-label="Fournisseur">{supplierName}</td>
+                    <td data-label="Livraison" className="text-xs">
+                      {day(g.expectedDate)}
+                    </td>
+                    <td data-label="Établissements" className="num text-right">
+                      {orders}
+                    </td>
+                    <td data-label="Total HT" className="num text-right">
+                      {formatEUR(Money.of(totalHt))}
+                    </td>
+                    <td data-label="Statut">
+                      <Badge tone={status === "sent" ? "warning" : status === "cancelled" ? "danger" : "neutral"}>
+                        {GROUP_STATUS[status]}
                       </Badge>
                     </td>
                   </tr>

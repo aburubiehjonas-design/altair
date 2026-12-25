@@ -1,3 +1,5 @@
+import { rechargerEnGardant } from "@/lib/web/saisie-gardee";
+
 /**
  * Onglet resté ouvert pendant une mise en ligne (K-xxx, « le site bug à chaque mise en ligne », 20/12/2026).
  *
@@ -64,6 +66,6 @@ export function rechargerSiNouvelleVersion(e: unknown): boolean {
     stockage = null;
   }
   if (!autoriserRechargement(stockage)) return false;
-  window.location.reload();
+  rechargerEnGardant();
   return true;
 }

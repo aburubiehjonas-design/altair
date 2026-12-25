@@ -1,3 +1,4 @@
+import { cleNom } from "@/lib/format/sans-accent";
 /**
  * Image automatique de chaque produit (v0.203, demandes du porteur du 05/12/2026 : « je rajoute des tomates, il y a déjà
  * l'image de la tomate », puis « image des vrais produits pas logo ») : aucune saisie. Le nom du produit (puis sa famille)
@@ -5,11 +6,14 @@
  * et l'illustration livrée avec ALTAIR (`public/produits/*.svg`, Microsoft Fluent Emoji, licence MIT) sert de secours.
  * Seuls les logos des fournisseurs restent déposés par l'établissement.
  */
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 /** Mots-clés (sans accents, minuscules ; `|` = ou ; mot entier, pluriel accepté) → illustration. Du plus précis au plus général. */
 const RULES: ReadonlyArray<readonly [string, string]> = [
   // Couverts d'abord (bug porteur 19/12, v0.619) : « Cuillère à café » montrait une tasse de café.
   ["cuillere|fourchette|couteau|couvert", "fork-and-knife-with-plate"],
+  // « Chocolat au lait » était rangé en crèmerie, à cause du mot « lait » (25/12/2026).
+  ["chocolat au lait|chocolat lait", "chocolate-bar"],
   ["glacon|glace pilee", "ice"],
   ["glace|sorbet|creme glacee", "soft-ice-cream"],
   ["champagne|cremant|prosecco|cava|mousseux", "bottle-with-popping-cork"],
@@ -171,6 +175,8 @@ function matchRule(text: string | null | undefined): { icon: string; word: strin
   return found;
 }
 const match = (text: string | null | undefined) => matchRule(text)?.icon ?? null;
+/** Illustration trouvée dans un texte (nom ou famille), ou null si aucun mot n'est connu. */
+export const knownProductIcon = match;
 
 /** Seul un mot reconnu par les règles peut être cherché en photo, jamais un texte libre (ni nom de produit, ni donnée du restaurant). */
 export function isPhotoWord(word: string): boolean {
@@ -229,7 +235,7 @@ export function productPhotoWord(name: string, family?: string | null): string |
 
 /** Nom de l'illustration du produit (sans chemin). */
 export function productIcon(name: string, family?: string | null, category?: string | null): string {
-  return match(name) ?? match(family) ?? (category ? BY_CATEGORY[category] : undefined) ?? DEFAULT_ICON;
+  return match(name) ?? match(family) ?? (category ? valeurDe(BY_CATEGORY, category) : undefined) ?? DEFAULT_ICON;
 }
 
 /** Illustration de secours (fichier livré avec ALTAIR). */
@@ -400,7 +406,7 @@ export function unitFromText(raw: string | null | undefined): string | null {
     futs: "fût",
     lot: "lot",
   };
-  return map[u] ?? null;
+  return valeurDe(map, u) ?? null;
 }
 
 /**
@@ -438,7 +444,8 @@ const FAMILY_ICON: Record<string, string> = {
   Consommables: "roll-of-paper",
 };
 /** Clé d'une famille (sans accents, casse ni ponctuation) : sert aussi aux icônes choisies par l'administration ALTAIR (v0.308). */
-export const familyKey = (family: string) => normalizeProductName(family);
+// Nom écrit dans un autre alphabet : ses propres lettres, sinon toutes ces catégories partageaient une clé vide (C03-197).
+export const familyKey = (family: string) => normalizeProductName(family) || cleNom(family);
 /** Icônes de famille choisies par l'administration ALTAIR (clé de famille → nom d'illustration). */
 export type FamilyIconMap = Readonly<Record<string, string>>;
 

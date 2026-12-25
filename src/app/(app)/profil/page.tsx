@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import QRCode from "qrcode";
+import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
 import { MODULE_ACCESS_LABEL, moduleAccessOf } from "@/lib/auth/module-roles";
@@ -15,7 +16,6 @@ import {
   History,
   KeyRound,
   LayoutGrid,
-  MonitorSmartphone,
   Plug,
   ShieldCheck,
   Smartphone,
@@ -23,13 +23,18 @@ import {
   Users,
 } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listAdminDevices } from "@/lib/services/platform/admin-devices";
+import { listDevices } from "@/lib/services/account/connected-devices";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { PACKS, pathHidden, viewOf } from "@/lib/modules/packs";
+import { nomsComptesARelier } from "@/lib/modules/comptes-a-relier";
+import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstallCard } from "@/components/shell/install-hint";
 import { AccountSubNav } from "@/components/shell/account-sub-nav";
 import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
+import { accountOverview } from "@/lib/services/account/my-account";
+import { LogoutButton, MyDataGroup, NameRow, OwnerForm, PhotoRow, DevicesRow } from "./compte-lignes";
+import { storeAppAllows, storeAppDesktopOnly, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Mon compte" };
@@ -45,15 +50,18 @@ export default async function ProfilePage({
   searchParams: Promise<{ secours?: string; "2fa"?: string }>;
 }) {
   const s = await requirePage(undefined, { arret: true });
+  const assisted = !!s.assistance;
   const sp = await searchParams;
   const secours = sp.secours;
   const forced = sp["2fa"] === "obligatoire";
   const st = await getSecurityStatus(s.user.id);
+  const account = await accountOverview(s.user.id);
   const canEncrypt = encryptionAvailable();
   // Compte administrateur de la plateforme : code obligatoire à chaque connexion (ADR-2FA-ADMIN), même si ALTAIR_MFA est coupé.
   const adminMfa = s.user.platformAdmin;
   const mfaOn = mfaAvailableFor(adminMfa);
-  const devices = adminMfa ? await listAdminDevices(s.user.id, s.sessionId) : null;
+  // Pendant une assistance ALTAIR, les appareils du client ne sont pas montrés.
+  const devices = s.assistance ? null : await listDevices(s.user.id, s.sessionId);
   const pending = st.totpPending && canEncrypt ? await pendingTotp(s.user.id) : null;
   // QR code vers Mon profil, pour ouvrir ALTAIR sur le téléphone depuis un ordinateur (adresse publique du site seulement).
   const appUrl =
@@ -67,6 +75,7 @@ export default async function ProfilePage({
     : null;
 
   const view = viewOf(s.org);
+  const comptes = nomsComptesARelier(s.ctx, view);
   const openPacks = PACKS.filter((p) => view.packs.includes(p.code) && !pathHidden(p.dashboard, view)).map(
     (p) => p.label,
   );
@@ -77,6 +86,15 @@ export default async function ProfilePage({
     s.ctx.permissions ?? new Set(ROLE_PERMISSIONS[s.ctx.role]),
     normalizePacks(s.org.modulePacks),
   ).filter((m) => m.level !== "aucun");
+  // Application des stores : les pages d'un autre module y sont retirées. Un groupe sans aucune ligne ne s'affiche pas (C18-043).
+  const app = storeAppFromUserAgent((await headers()).get("user-agent"));
+  const opens = (href: string) => !app || storeAppAllows(app, href) || storeAppDesktopOnly(app, href);
+  const otherOrgs = s.orgs.filter((o) => o.id !== s.org.id);
+  const structure = canStructure && opens("/administration");
+  const team = hasPermission(s.ctx, "members.manage") && opens("/administration/membres");
+  const modules = canStructure && opens("/administration/modules");
+  const links = comptes.length > 0 && opens("/administration/connexions");
+  const journal = hasPermission(s.ctx, "audit.view") && opens("/administration/journal");
   const initials =
     st.displayName
       .split(/\s+/)
@@ -112,20 +130,19 @@ export default async function ProfilePage({
 
         {/* Identité en une ligne : pastille, nom, e-mail, rôle (v0.636.1, demande de Jonas du 19/12). */}
         <section
-          className="flex items-center gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
+          className="flex items-start gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:items-center sm:p-5 shadow-xs"
           data-identity
         >
-          <span
-            aria-hidden
-            className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-lg font-semibold text-white"
-          >
-            {initials}
-          </span>
+          <Avatar initials={initials} photo={photoUrl(s.user.id, s.user.photoAt)} className="h-14 w-14 text-lg" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-semibold leading-tight text-fg">{st.displayName}</p>
-            <p className="truncate text-sm text-muted">{st.email}</p>
+            <p className="text-lg font-semibold leading-tight text-fg [overflow-wrap:anywhere]">{st.displayName}</p>
+            <p className="text-sm text-muted [overflow-wrap:anywhere]">{st.email}</p>
             <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              {s.ctx.role !== "module" && <Badge tone="accent">{ROLE_LABEL[s.ctx.role]}</Badge>}
+              {s.ctx.role !== "module" && (
+                <Badge tone="accent" className="max-w-full !whitespace-normal">
+                  {ROLE_LABEL[s.ctx.role]}
+                </Badge>
+              )}
               <Badge className="max-w-full !whitespace-normal">{s.org.name}</Badge>
               {s.user.platformAdmin && <Badge tone="info">Administrateur ALTAIR</Badge>}
             </p>
@@ -153,6 +170,12 @@ export default async function ProfilePage({
                 </>
               )}
             </p>
+            {/* C18-044 : le même compte ouvre plusieurs restaurants ; les accès ci-dessus sont ceux du restaurant ouvert. */}
+            {otherOrgs.length > 0 && (
+              <p className="mt-1.5 text-xs text-muted [overflow-wrap:anywhere]" data-other-orgs>
+                Ce compte ouvre aussi : {otherOrgs.map((o) => o.name).join(", ")}.
+              </p>
+            )}
           </div>
         </section>
 
@@ -163,8 +186,12 @@ export default async function ProfilePage({
             hint={st.username ? `${st.email} · ${st.username}` : st.email}
             data-login-card
           >
-            <LoginForm email={st.email} username={st.username} />
+            <OwnerForm assistance={assisted}>
+              <LoginForm email={st.email} username={st.username} />
+            </OwnerForm>
           </SettingsDisclosure>
+          <PhotoRow photo={photoUrl(s.user.id, s.user.photoAt)} assistance={assisted} />
+          <NameRow name={st.displayName} employee={account.employee} assistance={assisted} />
           <SettingsDisclosure
             icon={KeyRound}
             label="Mot de passe"
@@ -173,7 +200,9 @@ export default async function ProfilePage({
             }
             data-password-card
           >
-            <PasswordForm />
+            <OwnerForm assistance={assisted}>
+              <PasswordForm email={s.user.email} />
+            </OwnerForm>
           </SettingsDisclosure>
           {mfaOn && (
             <SettingsDisclosure
@@ -228,19 +257,7 @@ export default async function ProfilePage({
               )}
             </SettingsDisclosure>
           )}
-          {devices && (
-            <SettingsLink
-              href="/profil/appareils"
-              icon={MonitorSmartphone}
-              label="Appareils connectés"
-              hint={
-                devices.connected.length > 1
-                  ? `${pluriel(devices.connected.length, "appareil")} connectés maintenant`
-                  : "Seulement cet appareil"
-              }
-              data-devices-link
-            />
-          )}
+          {devices && <DevicesRow connected={devices.connected.length} href="/profil/appareils" />}
           <SettingsLink
             href="/notifications/preferences"
             icon={Bell}
@@ -249,9 +266,9 @@ export default async function ProfilePage({
           />
         </SettingsGroup>
 
-        {!console_ && (
+        {!console_ && (structure || team || modules || links || journal) && (
           <SettingsGroup title="Mon établissement" data-establishment-group>
-            {canStructure && (
+            {structure && (
               <SettingsLink
                 href="/administration"
                 icon={Store}
@@ -264,7 +281,7 @@ export default async function ProfilePage({
                 value={ests.length ? pluriel(ests.length, "restaurant") : undefined}
               />
             )}
-            {hasPermission(s.ctx, "members.manage") && (
+            {team && (
               <SettingsLink
                 href="/administration/membres"
                 icon={Users}
@@ -273,7 +290,7 @@ export default async function ProfilePage({
               />
             )}
             {/* Audit du 23/12 (CO-02) : la page Modules demande le droit de voir la structure. */}
-            {canStructure && (
+            {modules && (
               <SettingsLink
                 href="/administration/modules"
                 icon={LayoutGrid}
@@ -281,13 +298,15 @@ export default async function ProfilePage({
                 hint={openPacks.length ? openPacks.join(", ") : "Réglages de chaque module"}
               />
             )}
-            <SettingsLink
-              href="/administration/connexions"
-              icon={Plug}
-              label="Connexions"
-              hint="Google, Facebook, Instagram, Pennylane"
-            />
-            {hasPermission(s.ctx, "audit.view") && (
+            {links && (
+              <SettingsLink
+                href="/administration/connexions"
+                icon={Plug}
+                label="Connexions"
+                hint={comptes.join(", ")}
+              />
+            )}
+            {journal && (
               <SettingsLink
                 href="/administration/journal"
                 icon={History}
@@ -298,15 +317,20 @@ export default async function ProfilePage({
           </SettingsGroup>
         )}
 
+        <MyDataGroup account={account} assistance={assisted} orgs={s.orgs.map((o) => o.name)} inApp={!!app} />
+
         <SettingsGroup title="Sur mon téléphone" data-install-group>
-          <SettingsDisclosure
-            icon={Smartphone}
-            label="ALTAIR sur mon téléphone"
-            hint="Gratuit, en plein écran comme une application"
-            data-install-card
-          >
-            <InstallCard qrSvg={installQr} />
-          </SettingsDisclosure>
+          {/* Déjà dans une application des stores : rien à installer (C18-043). */}
+          {!app && (
+            <SettingsDisclosure
+              icon={Smartphone}
+              label="ALTAIR sur mon téléphone"
+              hint="Gratuit, en plein écran comme une application"
+              data-install-card
+            >
+              <InstallCard qrSvg={installQr} />
+            </SettingsDisclosure>
+          )}
           <SettingsLink
             href="/aide/applications"
             icon={Download}
@@ -315,6 +339,7 @@ export default async function ProfilePage({
             data-store-apps
           />
         </SettingsGroup>
+        <LogoutButton />
       </SettingsPage>
     </>
   );

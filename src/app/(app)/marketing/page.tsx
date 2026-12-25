@@ -9,6 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Newsletter" };
 const stamp = (d: Date) =>
@@ -31,6 +32,7 @@ export default async function MarketingPage({
         ? segmentCounts(s.ctx, scope.establishments[0]!.id, today)
         : Promise.resolve(null),
   ]);
+  const est = scope.selection !== "all" ? scope.selection : null;
   return (
     <>
       <PageHeader
@@ -40,7 +42,7 @@ export default async function MarketingPage({
         actions={
           manage ? (
             <Link
-              href="/marketing/nouvelle"
+              href={lienEtablissement("/marketing/nouvelle", est)}
               className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"
             >
               <Plus className="h-4 w-4" aria-hidden />
@@ -114,7 +116,10 @@ export default async function MarketingPage({
           title="Aucune campagne pour l'instant"
           action={
             manage ? (
-              <Link href="/marketing/nouvelle" className="text-sm text-accent hover:underline">
+              <Link
+                href={lienEtablissement("/marketing/nouvelle", est)}
+                className="text-sm text-accent hover:underline"
+              >
                 Préparer une campagne
               </Link>
             ) : undefined
@@ -136,24 +141,24 @@ export default async function MarketingPage({
                 >
                   <Megaphone className="h-5 w-5 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 block font-medium">{c.title}</span>
+                    <span className="line-clamp-2 font-medium">{c.title}</span>
                     <span className="block text-xs text-muted">
                       {segmentLabel(c.segment)}
                       {scope.selection === "all" ? ` · ${c.establishment}` : ""}
                       {c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${pluriel(c.recipientsCount, "client")}` : ""}
                     </span>
-                    {c.results && (
-                      <span className="block text-xs" data-campaign-stats>
-                        {c.results.measured > 0 &&
-                          `${rate(c.results.opened, c.results.measured)} % d'ouverture · ${rate(c.results.clicked, c.results.measured)} % de clics · ${pluriel(c.results.bookedAfterClick, "réservation")} après un clic · `}
-                        {pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours ·{" "}
-                        {pluriel(c.results.unsubscribed, "désabonnement")}
-                      </span>
-                    )}
                   </span>
                   <Badge tone={c.status === "envoyee" ? "success" : "neutral"}>
                     {c.status === "envoyee" ? "Envoyée" : "Brouillon"}
                   </Badge>
+                  {c.results && (
+                    <span className="w-full pl-8 text-xs" data-campaign-stats>
+                      {c.results.measured > 0 &&
+                        `${rate(c.results.opened, c.results.measured)} % d'ouverture · ${rate(c.results.clicked, c.results.measured)} % de clics · ${pluriel(c.results.bookedAfterClick, "réservation")} après un clic · `}
+                      {pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours ·{" "}
+                      {pluriel(c.results.unsubscribed, "désabonnement")}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}

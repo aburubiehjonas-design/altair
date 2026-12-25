@@ -1,3 +1,5 @@
+import { pourquoiManque } from "@/lib/help/manques";
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -28,7 +30,7 @@ function V({ f }: { f: Figure }) {
   const title = [f.formula, ...f.warnings].join(" · ");
   if (f.value === null)
     return (
-      <span className="text-xs text-muted" title={title} data-figure={f.key}>
+      <span data-manque={pourquoiManque(f)} className="text-xs text-muted" title={title} data-figure={f.key}>
         Donnée manquante
       </span>
     );
@@ -90,7 +92,7 @@ export default async function ServersPage({
       <PageHeader
         eyebrow="ALTAIR Ventes"
         title="Serveurs et productivité"
-        description="Chaque nom de serveur de la caisse est relié à sa fiche salarié, automatiquement quand le prénom ou le nom suffit. Le CA par heure travaillée utilise les heures validées, pointées, sinon le planning publié : aucune saisie en plus. Estimation de gestion, jamais une évaluation individuelle officielle."
+        description="ALTAIR relie chaque nom de la caisse à la fiche du salarié. Les ventes par heure utilisent les heures validées ou pointées, sinon le planning publié. C'est une estimation, jamais une évaluation officielle d'une personne."
         actions={
           <span className="flex flex-wrap items-end gap-2 [&>a]:h-10">
             <Link
@@ -114,11 +116,6 @@ export default async function ServersPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      {d.isDemo && (
-        <div className="mb-4">
-          <Badge tone="warning">DÉMO</Badge>
-        </div>
-      )}
       {d.rows.length === 0 ? (
         <EmptyState title="Aucun nom de serveur dans les ventes de la période">
           Importez un fichier de caisse qui contient la colonne « serveur » : le classement se construit tout seul.
@@ -134,14 +131,14 @@ export default async function ServersPage({
           )}
           <Card data-section="server-ranking">
             <CardTitle hint="Classement par CA HT par heure travaillée ; sans heures connues, le serveur apparaît sans rang.">
-              Classement
+              Classement {d.isDemo && <Badge tone="warning">DÉMO</Badge>}
             </CardTitle>
             <div className="overflow-x-auto">
-              <table className={`${tableClass} [&_th.text-right]:text-right`}>
+              <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
                 <thead>
                   <tr>
-                    <th>Rang</th>
                     <th>Serveur (caisse)</th>
+                    <th>Rang</th>
                     <th>Salarié</th>
                     <th className="text-right">CA HT</th>
                     <th className="text-right">Tickets</th>
@@ -160,11 +157,11 @@ export default async function ServersPage({
                         : `${Math.floor(Number(r.minutes.value) / 60)} h ${String(Number(r.minutes.value) % 60).padStart(2, "0")}`;
                     return (
                       <tr key={`${r.establishmentId}|${r.serverKey}`} data-server={r.serverKey}>
-                        <td className="num">{r.rank || "—"}</td>
                         <td>
                           {r.serverLabel}
                           {multi && <span className="block text-xs text-muted">{estName[r.establishmentId]}</span>}
                         </td>
+                        <td className="num">{r.rank || "—"}</td>
                         <td>
                           <span className="mr-1">
                             {r.employeeName ?? (r.source === "manual" ? "Pas un salarié" : "—")}
@@ -183,7 +180,7 @@ export default async function ServersPage({
                                 name="employeeId"
                                 aria-label={`Salarié pour ${r.serverLabel}`}
                                 defaultValue={r.source === "manual" ? (r.employeeId ?? "aucun") : "auto"}
-                                className="h-8 w-auto min-w-36 max-w-52 text-xs"
+                                className="h-8 w-auto max-w-full text-xs"
                               >
                                 <option value="auto">
                                   Automatique{r.source === "auto" && r.employeeName ? ` (${r.employeeName})` : ""}
@@ -229,7 +226,7 @@ export default async function ServersPage({
                     );
                   })}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
             <p className="mt-2 text-xs text-muted">
               ★ salarié dont le nom correspond. Un ticket partagé compte pour chaque serveur. Les heures sont celles du

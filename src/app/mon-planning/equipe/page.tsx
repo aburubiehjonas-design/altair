@@ -18,12 +18,16 @@ export default async function MySpaceTeam({
       <TeamPlanningScreen
         sp={{ ...sp, vue: sp.vue === "jour" ? "jour" : "semaine" }}
         base="/mon-planning/equipe"
-        profileHref="/mon-planning/moi"
+        signHref="/mon-planning/documents"
         title="L'équipe"
         description="Le planning publié de votre équipe, au jour ou à la semaine."
       />
-      <p className="mt-6 text-sm">
-        <Link href="/mon-planning/equipe/annuaire" className="font-medium text-accent" data-team-directory-link>
+      <p className="mt-4 text-sm">
+        <Link
+          href="/mon-planning/equipe/annuaire"
+          className="inline-flex min-h-11 items-center font-medium text-accent"
+          data-team-directory-link
+        >
           Les collègues de l&apos;établissement
         </Link>
       </p>

@@ -33,7 +33,9 @@ export interface MoneyCard {
 }
 
 const pct = (num: Money, den: Money) =>
-  den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
+  den.isZero() || den.isNegative()
+    ? null
+    : num.amount.div(den.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
 
 function shareOf(amount: Figure, revenue: Figure, base = "CA"): Figure {
@@ -97,6 +99,33 @@ const DRINK_WORDS = new Set([
   "cidre",
   "infusion",
   "infusions",
+  // C19-068 : pluriels et rayons courants d'une caisse, comptés jusque-là en nourriture.
+  "whiskys",
+  "whiskies",
+  "rhums",
+  "gins",
+  "vodkas",
+  "tequila",
+  "tequilas",
+  "pastis",
+  "cidres",
+  "sake",
+  "sakes",
+  "digeo",
+  "digeos",
+  "mocktail",
+  "mocktails",
+  "spritz",
+  "sirop",
+  "sirops",
+  "limonade",
+  "limonades",
+  "smoothie",
+  "smoothies",
+  "milkshake",
+  "milkshakes",
+  "tisane",
+  "tisanes",
 ]);
 
 /**
@@ -123,6 +152,25 @@ export function salesSide(category: string | null | undefined): "food" | "drinks
 const AMBIGUOUS_DRINK_WORDS = new Set(["bar", "cafe", "cafes", "jus", "chaud", "chauds", "chaudes", "froides"]);
 const FRUIT_WORDS = new Set(["fruit", "fruits", "orange", "oranges", "pomme", "pommes", "presse", "presses", "frais"]);
 const STOP_WORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "et", "a", "au", "aux"]);
+
+/**
+ * Coût nourriture ou boissons en % de son propre CA quand la caisse distingue les deux (C-03), sinon en % du CA total.
+ * Une seule règle pour Mon argent, Budget, les objectifs calculés et l'alerte de coût nourriture (C19-094).
+ */
+export function costOnSide(r: OperatingResult, split: RevenueSplit | null, side: "food" | "beverage"): Figure {
+  const f = side === "food" ? r.foodCostRatio : r.beverageCostRatio;
+  const base = side === "food" ? "CA nourriture" : "CA boissons";
+  const sideHt = side === "food" ? split?.foodHt : split?.drinksHt;
+  const amount = r.chargesByCategory.find((c) => c.category === side)?.amountHt;
+  if (!sideHt || amount === undefined || f.value === null) return f;
+  const den = Money.of(sideHt);
+  if (den.isZero() || den.isNegative()) return f;
+  return {
+    ...f,
+    value: Money.of(amount).amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
+    formula: `${f.label} HT ÷ ${base} HT × 100`,
+  };
+}
 
 /** Les huit cartes de « Mon argent » pour une période. */
 export function moneyCards(r: OperatingResult, losses: LossTotal, split: RevenueSplit | null = null): MoneyCard[] {

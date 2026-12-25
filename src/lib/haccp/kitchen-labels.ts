@@ -140,6 +140,22 @@ export function labelDlc(input: {
   return { dlc, days: input.days, capped: false };
 }
 
+/**
+ * Durée écrite à côté de la date : « J+5 », ou « date d'origine » quand celle du fabricant, plus courte, l'a emporté
+ * (C01-176). « 26/12 (J+5) » sous une ouverture du 24 disait deux choses contraires au contrôleur.
+ */
+export function shelfText(l: {
+  dlc: string;
+  originalDlc: string | null;
+  producedAt: Date;
+  shelfLifeDays: number;
+}): string {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(l.producedAt);
+  return l.dlc === l.originalDlc && l.dlc < addDaysIso(day, l.shelfLifeDays)
+    ? "date d'origine"
+    : `J+${l.shelfLifeDays}`;
+}
+
 /** N° de lot interne : L + AAMMJJ + « - » + séquence du jour sur 2 chiffres (3 au-delà de 99). */
 export function formatLotNumber(day: string, seq: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(seq) || seq < 1)
@@ -172,6 +188,8 @@ export interface CompositionRecipe {
 export interface CompositionItem {
   name: string;
   allergens: readonly string[];
+  /** Allergènes vérifiés sur l'emballage ou la fiche du fournisseur. */
+  verified: boolean;
 }
 
 /**
@@ -197,6 +215,7 @@ export function buildComposition(
         node: {
           name: it?.name ?? "Ingrédient",
           allergens: normalizeAllergens(it?.allergens ?? []),
+          ...(it?.verified ? {} : { toCheck: true }),
         } as KitchenLabelIngredient,
       };
     }
@@ -208,7 +227,8 @@ export function buildComposition(
       node: {
         name: sub?.name ?? "Préparation",
         allergens: normalizeAllergens(sub?.allergens ?? []),
-        ...(parts.length ? { parts } : {}),
+        // Sous-recette sans ingrédient : rien ne dit ce qu'elle contient.
+        ...(parts.length ? { parts } : { toCheck: true }),
       } as KitchenLabelIngredient,
     };
   });
@@ -221,8 +241,60 @@ export function buildComposition(
   return rows.map((x) => x.node);
 }
 
+/**
+ * C01-096 : la liste des allergènes est-elle peut-être incomplète ? Même règle que la page Allergènes : un produit non
+ * vérifié, ou une fiche sans ingrédient. L'étiquette affichait « Allergènes : LAIT » comme une liste sûre.
+ */
+export const allergensToCheck = (list: readonly KitchenLabelIngredient[]): boolean =>
+  !list.length || list.some((x) => !!x.toCheck || (!!x.parts?.length && allergensToCheck(x.parts)));
+
 export type Segment = { text: string; bold: boolean };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * Mots entiers qui citent l'allergène. Le début du nom suffisait : « Sauce laitue » passait pour citer le lait, et
+ * « Salade de fruits » les fruits à coque, sans que l'allergène soit écrit (C01-149).
+ */
+const NAMED: Record<string, RegExp> = {
+  gluten: /\bgluten\b/,
+  crustaces: /\bcrustaces?\b/,
+  oeufs: /\boeufs?\b/,
+  poissons: /\bpoissons?\b/,
+  arachides: /\barachides?\b/,
+  soja: /\bsoja\b/,
+  lait: /\blait\b/,
+  fruits_coque: /\bfruits? a coques?\b/,
+  celeri: /\bceleris?\b/,
+  moutarde: /\bmoutardes?\b/,
+  sesame: /\bsesames?\b/,
+  sulfites: /\bsulfites?\b/,
+  lupin: /\blupins?\b/,
+  mollusques: /\bmollusques?\b/,
+};
+/**
+ * Mots qui nomment l'allergène sans dire qu'il est là (C01-175) : « lait de coco » et « lait d'amande » ne citent pas le lait,
+ * « pain sans gluten » ne cite pas le gluten. Dans le doute (« lait de montagne »), l'allergène est écrit une fois de trop.
+ */
+const LISTED = Object.values(NAMED)
+  .map((r) => r.source.replaceAll("\\b", ""))
+  .join("|")
+  // « sans blé ni gluten » : la céréale fait partie de la liste, sans citer l'allergène à elle seule (C01-194).
+  .concat("|ble|froment|seigle|orge|avoine|epeautre");
+const FALSE_NAMES: readonly [RegExp, string][] = [
+  [
+    new RegExp(
+      `(?:\\bsans (?:aucune? )?|\\b0 ?% (?:de )?)(?:traces? d(?:e |'))?(?:${LISTED})\\b(?:(?: ni | et | ou |, )(?:sans )?(?:aucune? )?(?:${LISTED})\\b)*`,
+      "g",
+    ),
+    " ",
+  ],
+  [/\blait (?:d'|de |du |des )(?!(?:la )?(?:vache|brebis|chevre|bufflonne|jument)s?\b)/g, " "],
+  [/\blait vegetal\b/g, " "],
+];
+const names = (ingredient: string, allergen: string) => {
+  const text = fold(ingredient).replace(/œ/g, "oe").replace(/[’‘]/g, "'").replace(/\s+/g, " ");
+  return !!NAMED[allergen]?.test(FALSE_NAMES.reduce((t, [r, by]) => t.replace(r, by), text));
+};
 
 /**
  * Texte INCO en segments : un ingrédient allergène est en gras ; si son nom ne cite pas l'allergène, celui-ci est ajouté en gras
@@ -237,7 +309,7 @@ export function compositionSegments(list: readonly KitchenLabelIngredient[]): Se
   };
   list.forEach((x, i) => {
     if (i > 0) push(", ", false);
-    const missing = x.allergens.filter((a) => !fold(x.name).includes(fold(allergenLabel(a)).split(" ")[0]!));
+    const missing = x.allergens.filter((a) => !names(x.name, a));
     push(x.name, x.allergens.length > 0);
     if (missing.length) {
       push(" (", false);

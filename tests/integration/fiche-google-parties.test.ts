@@ -194,7 +194,7 @@ describe("fiche Google partie par partie", () => {
       }),
     );
     expect(r.status).toBe("success");
-    expect(r.message).toMatch(/Seulement la description envoyé/);
+    expect(r.message).toMatch(/Envoyé à Google : la description, rien d.autre/);
     expect(patches).toHaveLength(1);
     expect(patches[0]!.mask).toBe("profile.description");
     expect(Object.keys(patches[0]!.body)).toEqual(["profile"]);
@@ -356,6 +356,13 @@ describe("fiche Google partie par partie", () => {
     });
     await saveGoogleSectionAction(IDLE, fd({ establishmentId: est, section: "labels", labels: "Paris 11, test" }));
     expect(patches[2]).toEqual({ mask: "labels", body: { labels: ["Paris 11", "test"] } });
+    // Fiche à relire à la prochaine lecture, sans toucher au reste de la connexion.
+    const IC = schema.integrationConnections;
+    const [ic] = await db.select().from(IC).where(eq(IC.establishmentId, est));
+    expect(ic!.publicConfig).toMatchObject({
+      locationName: expect.stringMatching(/locations\/10$/),
+      insightsRefresh: true,
+    });
     expect(patches).toHaveLength(3);
   });
 
@@ -384,6 +391,25 @@ describe("fiche Google partie par partie", () => {
       mask: "attributes/has_wi_fi",
       body: { name: "locations/10/attributes", attributes: [] },
     });
+  });
+
+  it("attributs laissés tels qu'affichés : rien ne part, même s'ils ont changé sur Google entre-temps", async () => {
+    attrPatches.length = 0;
+    const f = fd({
+      establishmentId: est,
+      // Affiché « Non » à l'ouverture de la page, passé à « Oui » sur Google depuis.
+      "attrp:attributes/has_wi_fi": "1",
+      "attro:attributes/has_wi_fi": "false",
+      "attr:attributes/has_wi_fi": "false",
+      "attrp:attributes/pay_methods": "1",
+      "attro:attributes/pay_methods": "null",
+      "attrp:attributes/url_menu": "1",
+      "attro:attributes/url_menu": '["http://ancien.example","https://deux.example"]',
+    });
+    f.append("attr:attributes/url_menu", "http://ancien.example");
+    f.append("attr:attributes/url_menu", "https://deux.example");
+    expect(await saveGoogleAttributesAction(IDLE, f)).toMatchObject({ status: "success" });
+    expect(attrPatches).toHaveLength(0);
   });
 
   it("lecture seule : refusé, rien envoyé", async () => {

@@ -14,6 +14,7 @@ import {
 } from "@/lib/imports/supplier-file";
 import { iconCandidates, isPublicHost, siteDomainFromEmails } from "@/lib/purchasing/supplier-logo-fetch";
 import { orderMailboxes, supplierSchema } from "@/lib/services/purchasing/purchases";
+import { extractText, getDocumentProxy } from "unpdf";
 import { euros, qty, renderOrderPdf, unitEuros } from "@/lib/purchasing/order-pdf";
 
 describe("Import fournisseurs : lecture", () => {
@@ -147,6 +148,40 @@ describe("Bon de commande PDF", () => {
       issuer: "Restaurant",
     });
     expect(Buffer.from(pdf).subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
+  it("bon de commande : nom du produit et consigne de livraison imprimés en entier (C03-215)", async () => {
+    const name = "Huile d'olive vierge extra biologique des Pouilles première pression bidon de 5 litres";
+    const comment = `${"Livrer par la cour arrière, sonner deux fois au portail vert. ".repeat(6)}Code du portail : 4821B.\n${"ligne\n".repeat(14)}Fin de consigne.`;
+    const party = { name: "Restaurant", lines: [] };
+    const pdf = await renderOrderPdf({
+      number: "BC-2026-0002",
+      orderedOn: "2026-12-05",
+      deliveryOn: "2026-12-08",
+      supplier: party,
+      delivery: party,
+      billing: party,
+      lines: Array.from({ length: 30 }, () => ({
+        name,
+        ref: "HO5",
+        quantity: "3",
+        packaging: null,
+        billedQuantity: "3",
+        billedUnit: "pièce",
+        unitPriceHt: "42",
+        lineHt: "126",
+      })),
+      linesHt: "3780",
+      deliveryFeeHt: null,
+      totalHt: "3780",
+      comment,
+      issuer: "Restaurant",
+    });
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), { mergePages: true });
+    const flat = text.replace(/\s+/g, " ");
+    expect(flat.split("bidon de 5 litres").length - 1).toBe(30);
+    expect(flat).toContain("4821B");
+    expect(flat).toContain("Fin de consigne.");
   });
 });
 

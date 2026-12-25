@@ -1,21 +1,41 @@
+// Formats créés une seule fois (audit vitesse 360°, lot 7) : en créer un coûte bien plus que de s'en servir.
+const DATE_TIME = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const TIME = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+const FR_DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" });
+const ISO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+
+/** Jour à Paris, « AAAA-MM-JJ » (aujourd'hui par défaut). */
+export const jourParis = (d: Date = new Date()) => ISO_DAY.format(d);
 /** Date et heure à Paris : « 28/11/2026 09:42 ». */
-export const fmtDateTime = (d: Date | string) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
-    .format(new Date(d))
-    .replace(",", "");
-export const fmtTime = (d: Date | string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(
-    new Date(d),
-  );
+export const fmtDateTime = (d: Date | string) => DATE_TIME.format(new Date(d)).replace(",", "");
+/**
+ * Étiquette saisie après coup : seul le jour est connu, rangé à midi pile (12:00:00.000 UTC). L'heure n'est pas écrite,
+ * « 13:00 » s'imprimait comme une heure relevée (C01-147).
+ */
+export const fmtLabelTime = (d: Date | string) => {
+  const t = new Date(d);
+  return t.toISOString().endsWith("T12:00:00.000Z") ? FR_DAY.format(t) : fmtDateTime(t);
+};
+export const fmtTime = (d: Date | string) => TIME.format(new Date(d));
+/**
+ * Moment d'une opération encore en cours : « à 19:40 » le jour même, « le 24/12 à 19:40 » ensuite. L'heure seule faisait
+ * croire qu'un refroidissement oublié depuis des semaines avait commencé dans la soirée (C01-195).
+ */
+export const aMoment = (d: Date | string, now: Date = new Date()) => {
+  const t = new Date(d);
+  return jourParis(t) === jourParis(now)
+    ? `à ${TIME.format(t)}`
+    : `le ${FR_DAY.format(t).slice(0, 5)} à ${TIME.format(t)}`;
+};
 /** Jour à Paris : « 28/11/2026 ». */
-export const frDate = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+export const frDate = (d: Date) => (Number.isNaN(d.getTime()) ? "Invalid Date" : FR_DAY.format(d));
 /** Date et heure courtes à Paris : « 12 déc. 09:42 » (idées, notifications). */
 export const frDateTime = (d: Date) =>
   d.toLocaleString("fr-FR", {

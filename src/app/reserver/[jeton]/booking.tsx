@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useChanged } from "@/lib/react/use-changed";
-import { bookAction, timesAction, type BookState } from "./actions";
+import { bookAction, nextDayAction, timesAction, type BookState } from "./actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
@@ -13,6 +13,7 @@ type Info = {
   lastDay: string;
   autoConfirm: boolean;
   whatsapp?: string | null;
+  mails: boolean;
 };
 const frDay = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", {
@@ -23,32 +24,52 @@ const frDay = (d: string) =>
   });
 
 export function PublicBooking({ token, info, via = null }: { token: string; info: Info; via?: string | null }) {
+  /** Case « nouvelles par e-mail » cochée sans adresse : dit avant l'envoi, la réservation n'est jamais bloquée (C04-184). */
+  const [hasMail, setHasMail] = useState(false);
+  const [wantsMail, setWantsMail] = useState(false);
   const [day, setDay] = useState(info.firstDay);
   const [covers, setCovers] = useState(2);
   const [times, setTimes] = useState<{ time: string; service: string }[] | null>(null);
   const [time, setTime] = useState("");
   const [loading, start] = useTransition();
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState<false | "coupure" | "panne">(false);
+  const [attempt, setAttempt] = useState(0);
+  /** Coordonnées affichées dès la première heure choisie, puis gardées : changer de date ne les efface plus. */
+  const [opened, setOpened] = useState(false);
+  const [searching, search] = useTransition();
+  const [noNext, setNoNext] = useState<string | null>(null);
   const [state, action, pending] = useActionState<BookState, FormData>(sansCoupure(bookAction), {
     status: "idle",
     message: null,
   });
   const actionSubmit = useKeptSubmit(state, action);
   // Autre jour ou autre nombre de couverts : l'heure choisie n'est plus valable.
-  if (useChanged(`${day}|${covers}`)) setTime("");
+  if (useChanged(`${day}|${covers}`)) {
+    setTime("");
+    setNoNext(null);
+  }
   useEffect(() => {
+    if (state.status === "done") return;
     start(async () => {
       try {
-        setTimes(await timesAction(token, day, covers));
+        const free = await timesAction(token, day, covers);
+        if (!free) {
+          setOffline("panne");
+          setTimes([]);
+          return;
+        }
+        setTimes(free);
+        setTime((t) => (free.some((x) => x.time === t) ? t : ""));
         setOffline(false);
       } catch (e) {
         // Coupure de réseau : on le dit au lieu d'une page d'erreur ; le choix du jour et des couverts reste.
         if (!estCoupureReseau(e)) throw e;
-        setOffline(true);
+        setOffline("coupure");
         setTimes([]);
       }
     });
-  }, [token, day, covers]);
+    // Refus (heure prise entre-temps) : les heures sont relues, celles qui ne sont plus libres disparaissent.
+  }, [token, day, covers, state, attempt]);
   if (state.status === "done")
     return (
       <div role="status" className="space-y-2 text-sm" data-booking-done>
@@ -58,11 +79,25 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
         </p>
         <p className="text-muted">
           {state.confirmed
-            ? "À bientôt ! Une confirmation vous est envoyée par e-mail si vous l'avez indiqué."
-            : "Le restaurant vous confirme votre table très vite (par téléphone ou par e-mail)."}
+            ? state.emailed
+              ? "À bientôt ! Une confirmation vous est envoyée par e-mail."
+              : "À bientôt ! Aucun e-mail ne vous est envoyé : gardez le lien ci-dessous."
+            : `Le restaurant vous confirme votre table très vite, par téléphone${state.emailed ? " ou par e-mail" : ""}.`}
         </p>
+        {state.manage && (
+          <p>
+            <a href={state.manage} className="inline-flex min-h-11 items-center text-accent underline" data-manage-link>
+              Voir ou annuler ma réservation
+            </a>
+          </p>
+        )}
       </div>
     );
+  const refused = state.status === "error" && (
+    <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">
+      {state.message}
+    </p>
+  );
   const services = [...new Set((times ?? []).map((t) => t.service))];
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
@@ -110,15 +145,51 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
         {loading || times === null ? (
           <p className="text-sm text-muted">Recherche des disponibilités…</p>
         ) : offline ? (
-          <p role="alert" className="text-sm text-danger" data-offline>
-            Pas de connexion : impossible de lire les disponibilités. Vérifiez le réseau, puis changez de jour ou
-            revenez.
-          </p>
+          <div role="alert" className="space-y-2 text-sm" data-offline={offline}>
+            <p className="text-danger">
+              {offline === "coupure"
+                ? "Pas de connexion : impossible de lire les disponibilités. Vérifiez le réseau, puis réessayez."
+                : "Les disponibilités ne s'affichent pas pour le moment. Réessayez, ou appelez le restaurant."}
+            </p>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3 font-semibold text-fg shadow-xs hover:border-accent"
+            >
+              Réessayer
+            </button>
+          </div>
         ) : !times.length ? (
-          <p className="text-sm text-muted" data-no-times>
-            Aucune disponibilité ce jour-là pour {covers} personne{covers > 1 ? "s" : ""}. Essayez une autre date ou
-            appelez le restaurant.
-          </p>
+          <div className="space-y-2 text-sm text-muted" data-no-times>
+            <p>
+              Aucune disponibilité ce jour-là pour {covers} personne{covers > 1 ? "s" : ""}. Essayez une autre date ou
+              appelez le restaurant.
+            </p>
+            {noNext ? (
+              <p role="status">{noNext}</p>
+            ) : (
+              <button
+                type="button"
+                disabled={searching}
+                onClick={() =>
+                  search(async () => {
+                    try {
+                      const next = await nextDayAction(token, day, covers);
+                      if (next.day) setDay(next.day);
+                      else setNoNext(next.refus ?? "Rien de libre dans le mois qui suit : appelez le restaurant.");
+                    } catch (e) {
+                      if (!estCoupureReseau(e)) throw e;
+                      setOffline("coupure");
+                    }
+                  })
+                }
+                className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3 font-semibold text-fg shadow-xs hover:border-accent disabled:opacity-50"
+                data-next-day
+              >
+                {searching ? "Recherche…" : "Prochaine date libre"}
+              </button>
+            )}
+          </div>
         ) : (
           services.map((sv) => (
             <div key={sv} className="mb-2">
@@ -130,7 +201,10 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
                     <button
                       key={t.time}
                       type="button"
-                      onClick={() => setTime(t.time)}
+                      onClick={() => {
+                        setTime(t.time);
+                        setOpened(true);
+                      }}
                       aria-pressed={time === t.time}
                       data-time={t.time}
                       className={`num h-11 min-w-16 rounded-btn border px-3 text-sm font-semibold ${time === t.time ? "border-accent bg-accent text-white shadow-accent" : "border-border bg-surface shadow-xs hover:border-accent"}`}
@@ -143,8 +217,9 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           ))
         )}
       </fieldset>
-      {time && (
-        <div className="space-y-3 border-t border-border pt-4">
+      {!time && !loading && refused}
+      {opened && (
+        <div className={time ? "space-y-3 border-t border-border pt-4" : "hidden"} data-contact>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="bk-name" required>
@@ -164,8 +239,14 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             <Input id="bk-phone" name="phone" type="tel" required autoComplete="tel" />
           </div>
           <div>
-            <Label htmlFor="bk-email">E-mail (pour recevoir la confirmation)</Label>
-            <Input id="bk-email" name="email" type="email" autoComplete="email" />
+            <Label htmlFor="bk-email">{info.mails ? "E-mail (pour recevoir la confirmation)" : "E-mail"}</Label>
+            <Input
+              id="bk-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              onChange={(e) => setHasMail(e.target.value.trim() !== "")}
+            />
           </div>
           <div>
             <Label htmlFor="bk-req">Une demande particulière ?</Label>
@@ -176,9 +257,20 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
               Les nouvelles du restaurant (soirées, menus, événements)
             </legend>
             <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" name="consentEmail" value="1" className="h-5 w-5 shrink-0" />
+              <input
+                type="checkbox"
+                name="consentEmail"
+                value="1"
+                className="h-5 w-5 shrink-0"
+                onChange={(e) => setWantsMail(e.target.checked)}
+              />
               Par e-mail
             </label>
+            {wantsMail && !hasMail && (
+              <p role="status" className="text-xs font-semibold text-fg" data-mail-missing>
+                Indiquez votre e-mail plus haut pour recevoir les nouvelles.
+              </p>
+            )}
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="consentWhatsapp" value="1" className="h-5 w-5 shrink-0" />
               Par WhatsApp
@@ -200,11 +292,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             </a>
             .
           </p>
-          {state.status === "error" && (
-            <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">
-              {state.message}
-            </p>
-          )}
+          {refused}
           <Button type="submit" className="w-full" disabled={pending}>
             {pending
               ? "Envoi…"

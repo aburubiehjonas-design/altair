@@ -4,15 +4,15 @@
  * signature existantes (Mon espace › Documents) et ne vaut que pour la version signée.
  */
 import { nomFichier } from "@/lib/format/sans-accent";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
-import { PDFDocument } from "pdf-lib";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   JOB_SHEET_KIND,
   JOB_SHEET_LABEL,
-  SHEET_FOOTER,
+  sheetFooter,
   SHEET_SECTIONS,
   positionKey,
   sheetFor,
@@ -26,7 +26,7 @@ import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadEmployer, withCompanyMarks } from "@/lib/services/team/hr-documents";
-import { sendForSignature } from "@/lib/services/team/signatures";
+import { SignatureError, cancelSheetSignatures, sendForSignature } from "@/lib/services/team/signatures";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
 
@@ -71,12 +71,20 @@ const loadSheets = (ctx: AccessContext, establishmentId: string, dbx: DB) =>
 type Sheet = Awaited<ReturnType<typeof loadSheets>>[number];
 
 /** Salariés présents ou à venir de l'établissement et intitulé de leur contrat en cours (sinon du prochain). */
-export async function staffOf(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+export async function staffOf(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+  /** Contrat qui part à signer : son poste l'emporte sur celui du contrat en cours (C05-101). */
+  contractId?: string | null,
+) {
   const E = schema.employees,
     K = schema.employeeContracts;
   const rows = await dbx
     .select({
       id: E.id,
+      contractId: K.id,
       firstName: E.firstName,
       lastName: E.lastName,
       email: E.email,
@@ -96,6 +104,8 @@ export async function staffOf(ctx: AccessContext, establishmentId: string, today
     // Contrats triés par début : le dernier commencé l'emporte ; un contrat à venir ne remplace pas celui en cours.
     if (!by.has(r.id) || r.start <= today) by.set(r.id, r);
   }
+  const chosen = contractId ? rows.find((r) => r.contractId === contractId && r.kind !== "dirigeant") : null;
+  if (chosen) by.set(chosen.id, chosen);
   return [...by.values()];
 }
 
@@ -110,9 +120,17 @@ export interface SheetHolder {
   requestId: string | null;
 }
 
-async function holders(ctx: AccessContext, sheets: Sheet[], establishmentId: string, today: string, dbx: DB) {
-  const staff = await staffOf(ctx, establishmentId, today, dbx);
+async function holders(
+  ctx: AccessContext,
+  sheets: Sheet[],
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+  contractId?: string | null,
+) {
+  const staff = await staffOf(ctx, establishmentId, today, dbx, contractId);
   const S = schema.signatureRequests;
+  const now = new Date();
   const requests = staff.length
     ? await dbx
         .select({
@@ -122,6 +140,7 @@ async function holders(ctx: AccessContext, sheets: Sheet[], establishmentId: str
           version: S.jobSheetVersion,
           status: S.status,
           signedAt: S.signedAt,
+          expiresAt: S.expiresAt,
         })
         .from(S)
         .where(
@@ -152,7 +171,8 @@ async function holders(ctx: AccessContext, sheets: Sheet[], establishmentId: str
     const state: SignState =
       signed?.version === sheet.version
         ? "signee"
-        : current?.status === "en_attente"
+        : // Lien expiré : la fiche est à renvoyer, elle n'attend plus personne.
+          current?.status === "en_attente" && current.expiresAt > now
           ? "a_signer"
           : current?.status === "refuse"
             ? "refusee"
@@ -189,12 +209,14 @@ export async function listJobSheets(
 }
 export type JobSheetRow = Awaited<ReturnType<typeof listJobSheets>>["sheets"][number];
 
-async function mustSheet(ctx: AccessContext, id: string, dbx: DB) {
+async function mustSheet(ctx: AccessContext, id: string, dbx: DB, retired = false) {
   const [s] = z.string().uuid().safeParse(id).success
     ? await dbx
         .select(columns)
         .from(J)
-        .where(and(eq(J.id, id), eq(J.organizationId, ctx.organizationId), isNull(J.archivedAt)))
+        .where(
+          and(eq(J.id, id), eq(J.organizationId, ctx.organizationId), (retired ? isNotNull : isNull)(J.archivedAt)),
+        )
     : [];
   if (!s) throw new NotFoundError("Fiche de poste introuvable.");
   await requireEstablishment(ctx, s.establishmentId, dbx);
@@ -210,6 +232,10 @@ export async function getJobSheet(ctx: AccessContext, id: string, today = todayP
   const { by } = await holders(ctx, all, s.establishmentId, today, dbx);
   return { ...s, holders: by.get(s.id) ?? [] };
 }
+
+/** Une écriture de fiche à la fois par établissement : sans lui, deux enregistrements simultanés créent la fiche en double. */
+const lockSheets = (tx: DB, establishmentId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`fiches-poste:${establishmentId}`}))`);
 
 /** Un intitulé de contrat ne renvoie qu'à une fiche : sinon on ne saurait pas laquelle faire signer. */
 async function assertFree(
@@ -238,21 +264,26 @@ export async function saveJobSheet(
   assertPermission(ctx, "compliance.manage");
   const v = jobSheetSchema.parse(input);
   const est = await requireEstablishment(ctx, v.establishmentId, dbx);
-  const before = id ? await mustSheet(ctx, id, dbx) : null;
+  const seen = id ? await mustSheet(ctx, id, dbx) : null;
   const sections = v.sections as SheetSections;
-  if (!before?.pdfName && !v.mission && !SHEET_SECTIONS.some((s) => sections[s.code]?.length))
+  if (!seen?.pdfName && !v.mission && !SHEET_SECTIONS.some((s) => sections[s.code]?.length))
     throw new JobSheetError("Écrivez au moins la mission ou une ligne.");
-  await assertFree(ctx, before?.establishmentId ?? est.id, v, id, dbx);
   const text = (s: { title: string; mission: string; sections: SheetSections }) =>
     JSON.stringify([s.title, s.mission, SHEET_SECTIONS.map((x) => s.sections[x.code] ?? [])]);
-  const changed =
-    !!before && !before.pdfName && text(before) !== text({ title: v.title, mission: v.mission, sections });
   const data = { title: v.title, team: v.team, positions: v.positions, mission: v.mission, sections };
   return dbx.transaction(async (tx) => {
+    const at = seen?.establishmentId ?? est.id;
+    await lockSheets(tx, at);
+    // Relue sous le verrou : deux textes différents ne portent jamais le même numéro de version.
+    const before = seen ? await mustSheet(ctx, seen.id, tx) : null;
+    await assertFree(ctx, at, v, id, tx);
+    const changed =
+      !!before && !before.pdfName && text(before) !== text({ title: v.title, mission: v.mission, sections });
     const [row] = before
       ? await tx
           .update(J)
-          .set({ ...data, version: before.version + (changed ? 1 : 0), updatedAt: new Date() })
+          // La date est imprimée à côté du numéro de version : elle ne bouge qu'avec lui, comme sur l'exemplaire signé (C05-074).
+          .set({ ...data, ...(changed ? { version: before.version + 1, updatedAt: new Date() } : {}) })
           .where(and(eq(J.id, before.id), eq(J.organizationId, ctx.organizationId)))
           .returning({ id: J.id, version: J.version })
       : await tx
@@ -285,17 +316,21 @@ export async function saveJobSheet(
 export async function createMissingSheets(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   assertPermission(ctx, "team.view");
-  const { sheets, without } = await listJobSheets(ctx, establishmentId, todayParis(), dbx);
-  const taken = new Set(sheets.flatMap((s) => [s.title, ...s.positions]).map(positionKey));
-  const created: string[] = [];
-  for (const w of without) {
-    const t = templateFor(w.position);
-    if (!t || taken.has(positionKey(t.title))) continue;
-    await createFromTemplate(ctx, establishmentId, t.code, taken, dbx);
-    for (const p of [t.title, ...t.positions]) taken.add(positionKey(p));
-    created.push(t.title);
-  }
-  return created;
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    await lockSheets(tx, est.id);
+    const { sheets, without } = await listJobSheets(ctx, est.id, todayParis(), tx);
+    const taken = new Set(sheets.flatMap((s) => [s.title, ...s.positions]).map(positionKey));
+    const created: string[] = [];
+    for (const w of without) {
+      const t = templateFor(w.position);
+      if (!t || taken.has(positionKey(t.title))) continue;
+      await createFromTemplate(ctx, est.id, t.code, taken, tx);
+      for (const p of [t.title, ...t.positions]) taken.add(positionKey(p));
+      created.push(t.title);
+    }
+    return created;
+  });
 }
 
 async function createFromTemplate(
@@ -333,16 +368,17 @@ export async function importJobSheet(
   assertPermission(ctx, "compliance.manage");
   const v = jobSheetSchema.parse(input);
   const est = await requireEstablishment(ctx, v.establishmentId, dbx);
-  const before = id ? await mustSheet(ctx, id, dbx) : null;
+  const seen = id ? await mustSheet(ctx, id, dbx) : null;
   if (!file.bytes.length) throw new JobSheetError("Choisissez le PDF de la fiche.");
   if (file.bytes.length > MAX_SHEET_BYTES) throw new JobSheetError("Fichier trop lourd : 4,5 Mo au maximum.");
   try {
     // Relu dès maintenant : un PDF protégé ou abîmé bloquerait au moment de signer.
-    await PDFDocument.load(file.bytes);
+    await openPdf(file.bytes);
   } catch {
-    throw new JobSheetError("Ce fichier n'est pas un PDF lisible, ou il est protégé par un mot de passe.");
+    throw new JobSheetError(
+      "Ce PDF est abîmé ou protégé, il ne peut pas être signé. Ouvrez-le, faites « Imprimer » puis « Enregistrer en PDF », et importez cette copie.",
+    );
   }
-  await assertFree(ctx, before?.establishmentId ?? est.id, v, id, dbx);
   const pdfName = file.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "fiche-de-poste.pdf";
   const data = {
     title: v.title,
@@ -354,6 +390,11 @@ export async function importJobSheet(
     pdfName,
   };
   return dbx.transaction(async (tx) => {
+    const at = seen?.establishmentId ?? est.id;
+    await lockSheets(tx, at);
+    // Relue sous le verrou : deux textes différents ne portent jamais le même numéro de version.
+    const before = seen ? await mustSheet(ctx, seen.id, tx) : null;
+    await assertFree(ctx, at, v, id, tx);
     const [row] = before
       ? await tx
           .update(J)
@@ -376,24 +417,60 @@ export async function importJobSheet(
   });
 }
 
-/** Retire une fiche (archivée) : les exemplaires déjà signés restent dans le dossier des salariés. */
+/** Retire une fiche (archivée) : les exemplaires signés restent au dossier des salariés, les demandes en attente sont annulées. */
 export async function archiveJobSheet(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   const s = await mustSheet(ctx, id, dbx);
   await dbx.transaction(async (tx) => {
     await tx
       .update(J)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
+      .set({ archivedAt: new Date() })
       .where(and(eq(J.id, s.id), eq(J.organizationId, ctx.organizationId)));
+    const cancelled = await cancelSheetSignatures(ctx, s.id, tx);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "job_sheet.archive",
       entityType: "job_sheet",
       entityId: s.id,
+      after: { title: s.title, cancelled },
+    });
+  });
+}
+
+/** Fiches retirées, les plus récentes d'abord. */
+export async function retiredSheets(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: J.id, title: J.title, team: J.team, archivedAt: J.archivedAt })
+    .from(J)
+    .where(and(eq(J.organizationId, ctx.organizationId), eq(J.establishmentId, est.id), isNotNull(J.archivedAt)))
+    .orderBy(desc(J.archivedAt))
+    .limit(50);
+}
+
+/** Remet une fiche retirée, avec sa version et ses signatures ; refusé si une autre fiche a pris le poste entre-temps. */
+export async function restoreJobSheet(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const s = await mustSheet(ctx, id, dbx, true);
+  await dbx.transaction(async (tx) => {
+    await lockSheets(tx, s.establishmentId);
+    await assertFree(ctx, s.establishmentId, s, s.id, tx);
+    await tx
+      .update(J)
+      .set({ archivedAt: null })
+      .where(and(eq(J.id, s.id), eq(J.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "job_sheet.restore",
+      entityType: "job_sheet",
+      entityId: s.id,
       after: { title: s.title },
     });
   });
+  return { title: s.title };
 }
 
 async function sheetPdf(
@@ -402,7 +479,7 @@ async function sheetPdf(
   employee: { firstName: string; lastName: string } | null,
   dbx: DB,
 ) {
-  const { employer, company } = await loadEmployer(ctx, s.establishmentId, dbx);
+  const { employer, company, establishment } = await loadEmployer(ctx, s.establishmentId, dbx);
   const fileName = `fiche-de-poste-${nomFichier(s.title)}${employee ? `-${nomFichier(`${employee.firstName}-${employee.lastName}`)}` : ""}.pdf`;
   if (s.pdfName) {
     const [f] = await dbx
@@ -432,7 +509,7 @@ async function sheetPdf(
         : [];
     }),
     { kind: "space", size: 6 },
-    { kind: "para", text: SHEET_FOOTER, size: 8 },
+    { kind: "para", text: sheetFooter(establishment.idcc), size: 8 },
     {
       kind: "signatures",
       left: ["L'Employeur", employer.representativeName ?? "", employer.representativeTitle ?? ""],
@@ -464,11 +541,12 @@ export async function sendJobSheet(
   employeeId: string,
   dbx: DB = defaultDb,
   today = todayParis(),
+  contractId?: string | null,
 ) {
   assertPermission(ctx, "team.manage");
   const s = await mustSheet(ctx, id, dbx);
   const all = await loadSheets(ctx, s.establishmentId, dbx);
-  const p = (await staffOf(ctx, s.establishmentId, today, dbx)).find((x) => x.id === employeeId);
+  const p = (await staffOf(ctx, s.establishmentId, today, dbx, contractId)).find((x) => x.id === employeeId);
   if (!p || sheetFor(p.position, all)?.id !== s.id)
     throw new JobSheetError("Ce salarié n'a pas ce poste sur son contrat en cours.");
   const { bytes, fileName, employer } = await sheetPdf(ctx, s, p, dbx);
@@ -492,28 +570,54 @@ export async function sendJobSheet(
   );
 }
 
+/**
+ * Envoi groupé à signer : un envoi refusé (adresse, limite d'e-mails) n'arrête pas les suivants et ne cache pas ceux qui sont
+ * partis. Rien n'est parti : l'erreur remonte telle quelle.
+ */
+export async function sendEach<T>(rows: readonly T[], nameOf: (x: T) => string, send: (x: T) => Promise<unknown>) {
+  const left: string[] = [],
+    errors: SignatureError[] = [];
+  let sent = 0;
+  for (const x of rows)
+    try {
+      await send(x);
+      sent++;
+    } catch (e) {
+      if (!(e instanceof SignatureError)) throw e;
+      errors.push(e);
+      left.push(nameOf(x));
+    }
+  if (errors[0] && !sent) throw errors[0];
+  return { sent, left, why: errors[0]?.message ?? null };
+}
+/** « Pas envoyé à Noa. Limite d'envoi… » ; vide quand tout est parti. */
+export const leftText = (r: { left: string[]; why: string | null }) =>
+  r.left.length ? ` Pas envoyé à ${r.left.join(", ")}. ${r.why}` : "";
+
 /** Envoie la fiche à tous les salariés du poste qui n'ont ni signé ni reçu la version en cours. */
 export async function sendJobSheetToAll(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const s = await getJobSheet(ctx, id, todayParis(), dbx);
   const due = (s.holders ?? []).filter((h) => h.state === "a_envoyer" || h.state === "ancienne");
   const noMail = due.filter((h) => !h.hasEmail).map((h) => h.name);
-  let sent = 0;
-  for (const h of due.filter((x) => x.hasEmail)) {
-    await sendJobSheet(ctx, id, h.id, dbx);
-    sent++;
-  }
-  return { sent, noMail };
+  const r = await sendEach(
+    due.filter((x) => x.hasEmail),
+    (h) => h.name,
+    (h) => sendJobSheet(ctx, id, h.id, dbx),
+  );
+  return { ...r, noMail };
 }
 
 /**
  * À l'embauche (contrat envoyé à signer) : la fiche du poste part avec, si elle existe et n'est pas déjà signée ou en attente.
+ * Nouveau poste à venir : c'est la fiche du contrat envoyé, pas celle du poste d'aujourd'hui.
  * Renvoie le titre de la fiche envoyée, sinon null.
  */
 export async function sendSheetWithContract(
   ctx: AccessContext,
   employeeId: string,
   dbx: DB = defaultDb,
+  contractId?: string | null,
 ): Promise<string | null> {
   assertPermission(ctx, "team.manage");
   const [e] = await dbx
@@ -524,12 +628,12 @@ export async function sendSheetWithContract(
   await requireEstablishment(ctx, e.est, dbx);
   const sheets = await loadSheets(ctx, e.est, dbx);
   if (!sheets.length) return null;
-  const { by } = await holders(ctx, sheets, e.est, todayParis(), dbx);
+  const { by } = await holders(ctx, sheets, e.est, todayParis(), dbx, contractId);
   for (const s of sheets) {
     const h = by.get(s.id)!.find((x) => x.id === employeeId);
     if (!h) continue;
     if (h.state !== "a_envoyer" && h.state !== "ancienne") return null;
-    await sendJobSheet(ctx, s.id, employeeId, dbx);
+    await sendJobSheet(ctx, s.id, employeeId, dbx, todayParis(), contractId);
     return s.title;
   }
   return null;

@@ -17,19 +17,26 @@
  * - Le journal d'audit (ajout seul, chaîné) n'est jamais touché : la ligne de l'organisation reste, marquée supprimée
  *   (deleted_at), et disparaît de la console.
  * - Les comptes des membres qui n'appartiennent à aucune autre société sont anonymisés et désactivés (adresse libérée).
+ * - Programmée à J+30 (`deleteClient`, annulable) ou immédiate et sans retour (`deleteClientNow`).
  * - Refusée pour une organisation de test ou dont un administrateur de la plateforme est membre ; nom retapé exigé.
  */
+import { cleanAssistanceReason, memeNom, uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "@/lib/services/core/auth";
+import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
+import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { hasPgCode } from "@/lib/errors";
 import { validRestaurantStyle } from "@/lib/etablissement/style";
-import { cleanAssistanceReason, pairAssistanceVisits, type AssistanceVisit } from "@/lib/platform/assistance";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
+import { pairAssistanceVisits, type AssistanceVisit } from "@/lib/platform/assistance";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /**
@@ -59,6 +66,8 @@ export type PlatformClient = {
   suspendedAt: Date | null;
   /** Suppression programmée depuis l'administration ou fermeture demandée par le propriétaire : date d'effacement (AA-03). */
   eraseOn: Date | null;
+  /** Fermeture demandée par le restaurant lui-même : l'annuler va contre sa demande (C14-060). */
+  closureByClient: boolean;
   modulePacks: string[];
   companies: { id: string; legalName: string; siren: string | null }[];
   establishments: {
@@ -84,7 +93,7 @@ export type PlatformClient = {
   }[];
 };
 
-async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
+export async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
   const id = idSchema.safeParse(organizationId);
   if (!id.success) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   const q = dbx
@@ -96,6 +105,19 @@ async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
   return org;
 }
 
+/** L'effacement prévu a-t-il été demandé par le restaurant, et non par l'administration ? */
+async function requestedByClient(
+  dbx: DB | Tx,
+  org: { closureRequestedAt: Date | null; closureRequestedBy: string | null },
+): Promise<boolean> {
+  if (!org.closureRequestedAt || !org.closureRequestedBy) return false;
+  const [by] = await dbx
+    .select({ platformAdmin: schema.users.platformAdmin })
+    .from(schema.users)
+    .where(eq(schema.users.id, org.closureRequestedBy));
+  return !!by && !by.platformAdmin;
+}
+
 /** Fiche d'un client : sociétés, établissements et comptes (informations de compte seulement). */
 async function getPlatformClientUnscoped(
   adminUserId: string,
@@ -104,7 +126,7 @@ async function getPlatformClientUnscoped(
 ): Promise<PlatformClient> {
   await assertPlatformAdmin(adminUserId, dbx);
   const org = await loadOrg(dbx, organizationId);
-  const [companies, establishments, members] = await Promise.all([
+  const [companies, establishments, members, closureByClient] = await Promise.all([
     dbx
       .select({ id: schema.companies.id, legalName: schema.companies.legalName, siren: schema.companies.siren })
       .from(schema.companies)
@@ -138,6 +160,7 @@ async function getPlatformClientUnscoped(
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(eq(schema.memberships.organizationId, org.id))
       .orderBy(asc(schema.memberships.createdAt)),
+    requestedByClient(dbx, org),
   ]);
   const ge = schema.establishmentGroupEstablishments,
     g = schema.establishmentGroups;
@@ -164,6 +187,7 @@ async function getPlatformClientUnscoped(
     eraseOn: org.closureRequestedAt
       ? new Date(org.closureRequestedAt.getTime() + CLIENT_DELETE_DAYS * 86_400_000)
       : null,
+    closureByClient,
     modulePacks: org.modulePacks,
     companies,
     establishments: establishments.map((e) => ({
@@ -341,20 +365,41 @@ export type SwitchTarget = { id: string; name: string; establishments: string[];
 /**
  * Sélecteur sous le logo (v0.307) : tous les clients de la plateforme (super-administrateur seul depuis v0.525), avec leurs
  * établissements, pour passer de l'un à l'autre sans repasser par la console. Les sociétés dont l'administrateur est membre n'y sont pas (elles
- * sont déjà dans sa liste). `available` : l'assistance peut s'ouvrir (client actif, propriétaire actif).
+ * sont déjà dans sa liste). `available` : l'assistance peut s'ouvrir (client actif, propriétaire actif). `q` cherche dans le nom du
+ * client et de ses établissements ; `limit` borne la liste (C14-041 : elle part avec chaque page).
  */
-async function listSwitchTargetsUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<SwitchTarget[]> {
+async function listSwitchTargetsUnscoped(
+  adminUserId: string,
+  input: { q?: string; limit?: number } = {},
+  dbx: DB = defaultDb,
+): Promise<SwitchTarget[]> {
   await assertPlatformAdmin(adminUserId, dbx);
   const o = schema.organizations,
     m = schema.memberships,
     u = schema.users,
     e = schema.establishments;
   const mine = dbx.select({ id: m.organizationId }).from(m).where(eq(m.userId, adminUserId));
-  const orgs = await dbx
+  const q = uneLigne(input.q ?? "").slice(0, 100);
+  const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+  const query = dbx
     .select({ id: o.id, name: o.name, suspendedAt: o.suspendedAt })
     .from(o)
-    .where(and(isNull(o.deletedAt), notInArray(o.id, mine)))
-    .orderBy(sql`lower(${o.name})`);
+    .where(
+      and(
+        isNull(o.deletedAt),
+        ne(o.name, PURGED_SIGNUP_NAME),
+        notInArray(o.id, mine),
+        q
+          ? or(
+              contient(o.name, like),
+              inArray(o.id, dbx.select({ id: e.organizationId }).from(e).where(contient(e.name, like))),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(sql`lower(${o.name})`, asc(o.id))
+    .$dynamic();
+  const orgs = await (input.limit ? query.limit(input.limit) : query);
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
   const [ests, owners] = await Promise.all([
@@ -372,10 +417,12 @@ async function listSwitchTargetsUnscoped(adminUserId: string, dbx: DB = defaultD
       ),
   ]);
   const withOwner = new Set(owners.map((x) => x.org));
+  const names = new Map<string, string[]>();
+  for (const r of ests) names.set(r.org, [...(names.get(r.org) ?? []), r.name]);
   return orgs.map((x) => ({
     id: x.id,
     name: x.name,
-    establishments: ests.filter((r) => r.org === x.id).map((r) => r.name),
+    establishments: names.get(x.id) ?? [],
     available: !x.suspendedAt && withOwner.has(x.id),
   }));
 }
@@ -388,10 +435,8 @@ async function clientDeletionPreviewUnscoped(adminUserId: string, organizationId
     ? "Organisation de test : elle ne se supprime pas d'ici."
     : c.members.some((m) => m.platformAdmin)
       ? "Un administrateur ALTAIR en est membre."
-      : c.eraseOn
-        ? `Suppression déjà prévue le ${c.eraseOn.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
-        : null;
-  // Date d'effacement si la suppression est demandée maintenant (AA-03 : J+30).
+      : null;
+  // Déjà prévue (`c.eraseOn`) : il ne reste que l'effacement immédiat. Date d'effacement si la suppression est demandée maintenant (AA-03 : J+30).
   return { client: c, blocker, eraseOn: new Date(Date.now() + CLIENT_DELETE_DAYS * 86_400_000) };
 }
 
@@ -411,6 +456,10 @@ const qi = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
 async function purgeOrganizationData(tx: Tx, orgId: string) {
   if (!UUID.test(orgId)) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   await tx.execute(sql`SELECT set_config('altair.purge_organization', ${orgId}, true)`);
+  // Attend les écritures en cours, puis retient les suivantes : sans ces verrous, un restaurant qui enregistre sans arrêt
+  // annulait l'effacement à chaque essai (CA14-03). Jamais sur `organizations`, lue par le journal d'audit (K-806).
+  await tx.execute(sql`SELECT id FROM companies WHERE organization_id = ${orgId} ORDER BY id FOR UPDATE`);
+  await tx.execute(sql`SELECT id FROM establishments WHERE organization_id = ${orgId} ORDER BY id FOR UPDATE`);
   const fks = (
     await tx.execute(sql`
     SELECT cc.relname AS child, a.attname AS col, pc.relname AS parent, pa.attname AS pcol, c.confdeltype::text AS action
@@ -461,8 +510,34 @@ async function purgeOrganizationData(tx: Tx, orgId: string) {
     counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
   }
   await visit("organizations", `id = '${orgId}'::uuid`, ["organizations"]);
+  // En dernier : la base note aussi les effacements ci-dessus, et ces témoins n'ont pas de lien vers l'organisation.
+  await tx.delete(schema.changeMarks).where(eq(schema.changeMarks.organizationId, orgId));
   await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
   return counts;
+}
+
+const ERASE_TRIES = 4;
+/** Clé étrangère refusée ou verrous croisés : quelqu'un écrivait dans les données qu'on efface. */
+const WRITTEN_MEANWHILE = ["23503", "40P01"];
+
+/**
+ * Deuxième passage après un effacement (C14-149) : une écriture partie juste avant et validée juste après laissait une ligne
+ * (un client de réservation, par exemple) pour toujours. Le planificateur repasse pendant les trois heures qui suivent.
+ */
+export async function purgeLeftovers(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const O = schema.organizations;
+  return withoutTenant(async () => {
+    const recent = await dbx
+      .select({ id: O.id })
+      .from(O)
+      .where(and(gt(O.deletedAt, new Date(now.getTime() - 3 * 3_600_000)), eq(O.isTest, false)));
+    let rows = 0;
+    for (const { id } of recent) {
+      const counts = await dbx.transaction((tx) => purgeOrganizationData(tx, id));
+      rows += [...counts.values()].reduce((s, n) => s + n, 0);
+    }
+    return rows;
+  });
 }
 
 /**
@@ -480,7 +555,7 @@ async function deleteClientUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, input.organizationId, true);
-    if (input.confirmName.trim() !== org.name.trim())
+    if (!memeNom(input.confirmName, org.name))
       throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
     if (org.isTest) throw new PlatformActionError("Organisation de test : elle ne se supprime pas d'ici.");
     const [admin] = await tx
@@ -490,8 +565,15 @@ async function deleteClientUnscoped(
       .where(and(eq(schema.memberships.organizationId, org.id), eq(schema.users.platformAdmin, true)))
       .limit(1);
     if (admin) throw new PlatformActionError("Un administrateur ALTAIR en est membre : suppression refusée.");
-    const eraseOn = new Date((org.closureRequestedAt ?? now).getTime() + CLIENT_DELETE_DAYS * 86_400_000);
-    if (org.closureRequestedAt) return { eraseOn, alreadyPlanned: true };
+    // Fermeture demandée par le restaurant pendant que cette page était ouverte : son compte resterait ouvert, et il pourrait
+    // annuler, alors que l'écran promet le contraire. La suppression la remplace, à la date affichée (C14-089).
+    const byClient = await requestedByClient(tx, org);
+    if (org.closureRequestedAt && !byClient)
+      return {
+        eraseOn: new Date(org.closureRequestedAt.getTime() + CLIENT_DELETE_DAYS * 86_400_000),
+        alreadyPlanned: true,
+      };
+    const eraseOn = new Date(now.getTime() + CLIENT_DELETE_DAYS * 86_400_000);
     await tx
       .update(schema.organizations)
       .set({ closureRequestedAt: now, closureRequestedBy: adminUserId, suspendedAt: org.suspendedAt ?? now })
@@ -504,7 +586,7 @@ async function deleteClientUnscoped(
       action: "platform.client_delete_planned",
       entityType: "organization",
       entityId: org.id,
-      before: { name: org.name, suspendedAt: org.suspendedAt?.toISOString() ?? null },
+      before: { name: org.name, suspendedAt: org.suspendedAt?.toISOString() ?? null, byClient },
       after: { eraseOn: eraseOn.toISOString(), suspendedAt: (org.suspendedAt ?? now).toISOString() },
       ip: meta.ip,
     });
@@ -512,7 +594,46 @@ async function deleteClientUnscoped(
   });
 }
 
-/** Annule une suppression programmée (rien n'a été effacé). Le client reste suspendu : « Réactiver » le rouvre. */
+/**
+ * Efface un client tout de suite et sans retour (demande de Jonas, 25/12/2026) : mêmes gardes et même effacement que le 31e
+ * jour, sans l'attendre. Vaut aussi pour une suppression déjà prévue, par l'administration ou par le restaurant. Confirmation :
+ * nom exact retapé et code à 6 chiffres (vérifié par l'action) ; la trace reste au journal avec l'auteur.
+ */
+async function deleteClientNowUnscoped(
+  adminUserId: string,
+  input: { organizationId: string; confirmName: string },
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const erase = () =>
+    dbx.transaction(async (tx) => {
+      const org = await loadOrg(tx, input.organizationId, true);
+      if (!memeNom(input.confirmName, org.name))
+        throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
+      const erased = await eraseOrganization(tx, org, {
+        userId: adminUserId,
+        action: "platform.client_delete",
+        ip: meta.ip,
+      });
+      return { ...erased, organizationId: org.id };
+    });
+  // Restaurant en plein service : une vente ou un relevé enregistré pendant l'effacement l'annule en entier. On recommence.
+  let done: Awaited<ReturnType<typeof erase>> | undefined;
+  for (let left = ERASE_TRIES; !done; left--)
+    try {
+      done = await erase();
+    } catch (e) {
+      if (left <= 1 || !hasPgCode(e, WRITTEN_MEANWHILE)) throw e;
+    }
+  await closeGoogleCards({ organizationId: done.organizationId, userId: adminUserId }, done.googleCards, dbx);
+  return { rows: done.rows, accountsAnonymized: done.accountsAnonymized };
+}
+
+/**
+ * Annule un effacement programmé (rien n'a été effacé). Un client suspendu le reste : « Réactiver » le rouvre. `byClient` : la
+ * demande venait du restaurant, l'administration l'annule à sa place.
+ */
 async function cancelClientDeletionUnscoped(
   adminUserId: string,
   organizationId: string,
@@ -522,7 +643,8 @@ async function cancelClientDeletionUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, organizationId, true);
-    if (!org.closureRequestedAt) return { cancelled: false };
+    if (!org.closureRequestedAt) return { cancelled: false, suspended: !!org.suspendedAt };
+    const byClient = await requestedByClient(tx, org);
     await tx
       .update(schema.organizations)
       .set({ closureRequestedAt: null, closureRequestedBy: null })
@@ -533,10 +655,10 @@ async function cancelClientDeletionUnscoped(
       action: "platform.client_delete_cancel",
       entityType: "organization",
       entityId: org.id,
-      before: { requestedAt: org.closureRequestedAt.toISOString() },
+      before: { requestedAt: org.closureRequestedAt.toISOString(), byClient },
       ip: meta.ip,
     });
-    return { cancelled: true };
+    return { cancelled: true, suspended: !!org.suspendedAt };
   });
 }
 
@@ -572,9 +694,43 @@ export async function eraseOrganization(
   const keep = new Set(others.map((o) => o.userId));
   const orphans = memberIds.filter((id) => !keep.has(id));
 
+  const LC = schema.loyaltyCards;
+  const googleCards = (
+    await tx
+      .select({ id: LC.id })
+      .from(LC)
+      .where(and(eq(LC.organizationId, org.id), isNotNull(LC.googleWalletAt)))
+  ).map((c) => c.id);
   const counts = await purgeOrganizationData(tx, org.id);
   const now = new Date();
+  // Gérant de groupe sans autre client : retiré aussi de ses groupes. Il y restait sous le nom « Compte supprimé » et
+  // recevait encore un accès quand on ajoutait un établissement au groupe (C14-051).
+  if (orphans.length)
+    await tx
+      .delete(schema.establishmentGroupManagers)
+      .where(inArray(schema.establishmentGroupManagers.userId, orphans));
+  // Membres retirés avant la fermeture : leur nom et leur adresse restaient pour toujours, sans aucun compte pour les effacer
+  // (C07-056). Jamais une personne encore membre ou salariée ailleurs, ni un administrateur ALTAIR.
+  const L = schema.auditLog,
+    U = schema.users;
+  const former = (
+    await tx
+      .select({ id: U.id })
+      .from(U)
+      .where(
+        and(
+          eq(U.platformAdmin, false),
+          notLike(U.email, "%@altair.invalid"),
+          sql`${U.id}::text in (select ${L.before}->>'userId' from ${L} where ${L.organizationId} = ${org.id} and ${L.action} = 'member.remove')`,
+          sql`not exists (select 1 from ${schema.memberships} m where m.user_id = ${U.id})`,
+          sql`not exists (select 1 from ${schema.employees} e where e.user_id = ${U.id})`,
+        ),
+      )
+  ).map((u) => u.id);
+  orphans.push(...former.filter((id) => !orphans.includes(id)));
   await anonymizeAccounts(tx, orphans, now);
+  // Prénoms des salariés sur les comptes de tablette : sans rattachement, ils restaient pour toujours (C14-129).
+  await forgetTabletPeople(tx, org.id);
   await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
   await tx
     .update(schema.organizations)
@@ -592,7 +748,8 @@ export async function eraseOrganization(
     after: { deletedAt: now.toISOString(), rows, accountsAnonymized: orphans.length },
     ip: actor.ip,
   });
-  return { rows, accountsAnonymized: orphans.length };
+  // Cartes à désactiver chez Google une fois la transaction terminée (`closeGoogleCards`, C21-127).
+  return { rows, accountsAnonymized: orphans.length, googleCards };
 }
 
 /** Renomme un client (nom affiché partout : menu, profil, documents). L'adresse interne (slug) ne change pas. */
@@ -603,8 +760,9 @@ async function renameClientUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const name = input.name.replace(/\s+/g, " ").trim();
+  const name = uneLigne(input.name);
   if (name.length < 2 || name.length > 80) throw new PlatformActionError("Le nom doit faire entre 2 et 80 caractères.");
+  if (name === PURGED_SIGNUP_NAME) throw new PlatformActionError("Ce nom est réservé : choisissez-en un autre.");
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, input.organizationId, true);
     if (org.name === name) return { changed: false };
@@ -648,6 +806,9 @@ export const cancelClientDeletion = (...a: Parameters<typeof cancelClientDeletio
   withoutTenant(() => cancelClientDeletionUnscoped(...a));
 export const deleteClient = (...a: Parameters<typeof deleteClientUnscoped>) =>
   withoutTenant(() => deleteClientUnscoped(...a));
+/** Sans isolation (ADR-180) : effacement immédiat de toutes les lignes d'une autre organisation. */
+export const deleteClientNow = (...a: Parameters<typeof deleteClientNowUnscoped>) =>
+  withoutTenant(() => deleteClientNowUnscoped(...a));
 
 /* ──────────────── Type de restaurant (déplacé des fonds d'affiche en v0.523) ──────────────── */
 

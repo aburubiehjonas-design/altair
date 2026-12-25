@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -77,7 +78,7 @@ export default async function TicketDetailPage({
         <Card data-section="ticket-lines">
           <CardTitle>Articles</CardTitle>
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th>Heure</th>
@@ -125,7 +126,7 @@ export default async function TicketDetailPage({
                   {r.withServerDetail && <td />}
                 </tr>
               </tfoot>
-            </table>
+            </PhoneTable>
           </div>
         </Card>
         <div className="grid content-start gap-6">

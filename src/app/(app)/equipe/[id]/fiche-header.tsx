@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
-import { contractKindLabel } from "@/lib/team/hr";
+import { contractKindLabel, contractToShow, endAfterAmendments } from "@/lib/team/hr";
+import { cn } from "@/components/ui/cn";
 import { Badge } from "@/components/ui/primitives";
 import { ChevronRight, Users } from "lucide-react";
 import { RowHistory } from "@/components/ui/row-history";
@@ -9,7 +10,10 @@ import type { EmployeeView } from "./view-data";
 
 /** En-tête de la fiche : identité, contrat en cours, actions. */
 export function FicheHeader({ v }: { v: EmployeeView }) {
-  const { s, tab, data, chains, canPrivacyExport, role, hierarchy, e, current } = v;
+  const { s, tab, data, chains, canPrivacyExport, role, hierarchy, e, contracts, today } = v;
+  // Sans contrat en cours : dates du dernier contrat, ou du prochain, au lieu de « Non renseigné » (CA02-90).
+  const { version: current, since } = contractToShow(chains, v.current, today);
+  const until = current ? endAfterAmendments(contracts, current).endDate : null;
   return (
     <>
       <section
@@ -77,17 +81,17 @@ export function FicheHeader({ v }: { v: EmployeeView }) {
             )}
           </div>
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:mt-7 sm:grid-cols-3 sm:gap-5 lg:grid-cols-6">
+        {/* Au téléphone, ce rappel reste au premier onglet : répété sur les autres, il poussait leur contenu sous l'écran. */}
+        <dl
+          className={cn(
+            "mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:mt-7 sm:grid-cols-3 sm:gap-5 lg:grid-cols-6",
+            tab !== "informations" && "max-sm:hidden",
+          )}
+        >
           {(
             [
-              [
-                "Début du contrat",
-                longDay(
-                  chains.find((c) => c.versions.some((v) => v.id === current?.id))?.root.startDate ??
-                    current?.startDate,
-                ),
-              ],
-              ["Fin du contrat", current ? (current.endDate ? longDay(current.endDate) : "-") : null],
+              ["Début du contrat", longDay(since)],
+              ["Fin du contrat", current ? (until ? longDay(until) : "-") : null],
               ["Type de contrat", current ? contractKindLabel(current.kind) : null],
               ["Établissement", data.establishmentName],
               ["Équipe", e.team],

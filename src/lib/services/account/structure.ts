@@ -1,16 +1,23 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { parAffichage } from "@/lib/cache/par-affichage";
+import { estAdresseMail } from "@/lib/format/adresse-mail";
+import { fusionner } from "@/lib/web/saisie-fusion";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { apeField, isValidIdcc, isValidSiren, siretField } from "@/lib/structure/identifiers";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { canDeleteHolding } from "@/lib/services/account/structure-deletion-rights";
-import { NotFoundError } from "@/lib/errors";
+import { DomainError, NotFoundError } from "@/lib/errors";
+import { toDecimal } from "@/lib/finance";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
-  const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
-  return o ?? null;
+  return parAffichage(dbx, ["organisation", ctx.organizationId], async () => {
+    const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+    return o ?? null;
+  });
 }
 
 /** Établissements visibles par l'utilisateur (filtrés par tenant ET par périmètre). */
@@ -130,74 +137,124 @@ function mergeHr(
   return hr as NonNullable<typeof prev>;
 }
 
-export async function createCompany(ctx: AccessContext, input: z.input<typeof companySchema>, dbx: DB = defaultDb) {
-  assertPermission(ctx, "structure.manage");
-  const { representativeName, representativeTitle, registeredAddress, ...data } = companySchema.parse(input);
-  const hrSettings = mergeHr(null, { representativeName, representativeTitle, registeredAddress });
-  const [c] = await dbx
-    .insert(schema.companies)
-    .values({
-      ...data,
-      hrSettings: Object.keys(hrSettings).length ? hrSettings : null,
-      organizationId: ctx.organizationId,
-    })
-    .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "company.create",
-    entityType: "company",
-    entityId: c!.id,
-    after: c,
-  });
-  return c!;
+/** Saisie refusée avec une explication (SIREN déjà utilisé, participations impossibles). */
+export class StructureError extends DomainError {
+  constructor(message: string) {
+    super(message);
+    this.name = "StructureError";
+  }
 }
 
-/** Modifier la fiche d'une société (v0.282) : raison sociale, forme, SIREN, TVA, représentant, siège. Holding inchangé. */
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * SIREN d'une société (audit 360° C07-005) : clé de Luhn, et une seule fiche par SIREN dans le compte. Appelé seulement
+ * quand le SIREN est nouveau ou changé : une fiche ancienne reste modifiable telle quelle.
+ */
+async function assertUsableSiren(tx: Tx, organizationId: string, siren: string, exceptId: string | null) {
+  if (!isValidSiren(siren))
+    throw new StructureError("SIREN invalide : la clé de contrôle ne correspond pas (vérifiez une faute de frappe).");
+  // Deux fiches créées au même instant : la seconde attend et voit la première (C13-127).
+  await unSeulGeste(tx, `siren:${organizationId}`);
+  const C = schema.companies;
+  const [twin] = await tx
+    .select({ name: C.legalName })
+    .from(C)
+    .where(and(eq(C.organizationId, organizationId), eq(C.siren, siren), ...(exceptId ? [ne(C.id, exceptId)] : [])))
+    .limit(1);
+  if (twin) throw new StructureError(`Ce SIREN est déjà celui de « ${twin.name} » : modifiez plutôt sa fiche.`);
+}
+
+export async function createCompany(ctx: AccessContext, input: z.input<typeof companySchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  // C07-002 : un accès limité à certains restaurants ne verrait pas la société qu'il vient de créer.
+  assertWholeGroup(ctx);
+  const { representativeName, representativeTitle, registeredAddress, ...data } = companySchema.parse(input);
+  const hrSettings = mergeHr(null, { representativeName, representativeTitle, registeredAddress });
+  return dbx.transaction(async (tx) => {
+    if (data.siren) await assertUsableSiren(tx, ctx.organizationId, data.siren, null);
+    const [c] = await tx
+      .insert(schema.companies)
+      .values({
+        ...data,
+        hrSettings: Object.keys(hrSettings).length ? hrSettings : null,
+        organizationId: ctx.organizationId,
+      })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "company.create",
+      entityType: "company",
+      entityId: c!.id,
+      after: c,
+    });
+    return c!;
+  });
+}
+
+/** Modifier la fiche d'une société (v0.282) : raison sociale, forme, SIREN, TVA, représentant, siège. `isHolding` absent : inchangé. */
 export async function updateCompany(
   ctx: AccessContext,
   companyId: string,
-  input: Omit<z.input<typeof companySchema>, "isHolding">,
+  input: z.input<typeof companySchema>,
   dbx: DB = defaultDb,
+  /** Champs que la personne n'a pas touchés : ils gardent la valeur enregistrée entre-temps (C07-017). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "structure.manage");
   const C = schema.companies;
-  const [prev] = await dbx
-    .select()
-    .from(C)
-    .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)));
-  if (!prev) throw new NotFoundError("Société introuvable.");
   if (ctx.establishmentIds !== null && !(await scopedCompanyIds(ctx, dbx)).includes(companyId))
     throw new NotFoundError("Société introuvable.");
-  const {
-    representativeName,
-    representativeTitle,
-    registeredAddress,
-    isHolding: _h,
-    ...data
-  } = companySchema.parse({ ...input, isHolding: prev.isHolding });
-  const hrSettings = mergeHr(prev.hrSettings, { representativeName, representativeTitle, registeredAddress });
-  const [c] = await dbx
-    .update(C)
-    .set({ ...data, hrSettings })
-    .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)))
-    .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "company.update",
-    entityType: "company",
-    entityId: companyId,
-    before: {
-      legalName: prev.legalName,
-      legalForm: prev.legalForm,
-      siren: prev.siren,
-      vatNumber: prev.vatNumber,
-      hrSettings: prev.hrSettings,
-    },
-    after: c,
+  await requireWholeCompany(ctx, companyId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [prev] = await tx
+      .select()
+      .from(C)
+      .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)))
+      .for("no key update");
+    if (!prev) throw new NotFoundError("Société introuvable.");
+    const { representativeName, representativeTitle, registeredAddress, ...data } = companySchema.parse({
+      ...fusionner(
+        input,
+        {
+          legalName: prev.legalName,
+          legalForm: prev.legalForm,
+          siren: prev.siren,
+          vatNumber: prev.vatNumber,
+          representativeName: prev.hrSettings?.representativeName,
+          representativeTitle: prev.hrSettings?.representativeTitle,
+          registeredAddress: prev.hrSettings?.registeredAddress,
+        },
+        untouched,
+      ),
+      isHolding: input.isHolding === undefined || untouched.has("isHolding") ? prev.isHolding : input.isHolding,
+    });
+    const hrSettings = mergeHr(prev.hrSettings, { representativeName, representativeTitle, registeredAddress });
+    if (data.siren && data.siren !== prev.siren) await assertUsableSiren(tx, ctx.organizationId, data.siren, companyId);
+    const [c] = await tx
+      .update(C)
+      .set({ ...data, hrSettings })
+      .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)))
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "company.update",
+      entityType: "company",
+      entityId: companyId,
+      before: {
+        legalName: prev.legalName,
+        legalForm: prev.legalForm,
+        siren: prev.siren,
+        vatNumber: prev.vatNumber,
+        isHolding: prev.isHolding,
+        hrSettings: prev.hrSettings,
+      },
+      after: c,
+    });
+    return c!;
   });
-  return c!;
 }
 
 export const establishmentSchema = z.object({
@@ -240,10 +297,7 @@ export const establishmentSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v ?? "").trim().toLowerCase() || null)
-    .refine(
-      (v) => v === null || (v.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
-      "E-mail de l'établissement invalide.",
-    ),
+    .refine((v) => v === null || estAdresseMail(v), "E-mail de l'établissement invalide."),
   contactPhone: z
     .string()
     .optional()
@@ -263,7 +317,9 @@ export async function createEstablishment(
     .select()
     .from(schema.companies)
     .where(and(eq(schema.companies.id, data.companyId), eq(schema.companies.organizationId, ctx.organizationId)));
-  if (!company) throw new NotFoundError("Société introuvable dans cette organisation");
+  // C07-003 : un accès limité ne rattache un restaurant qu'à une société de son périmètre.
+  if (!company || (ctx.establishmentIds !== null && !(await scopedCompanyIds(ctx, dbx)).includes(company.id)))
+    throw new NotFoundError("Société introuvable dans cette organisation");
   return dbx.transaction(async (tx) => {
     const [e] = await tx
       .insert(schema.establishments)
@@ -295,6 +351,20 @@ export async function createEstablishment(
   });
 }
 
+/**
+ * Autre restaurant du compte qui porte déjà ce SIRET (C07-005). Simple avertissement : un bar et un restaurant à la même
+ * adresse peuvent partager un SIRET, l'enregistrement n'est donc jamais refusé.
+ */
+export async function sameSiretName(
+  ctx: AccessContext,
+  e: { id: string; siret: string | null },
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  if (!e.siret) return null;
+  const twin = (await listEstablishments(ctx, dbx)).find((r) => r.e.id !== e.id && r.e.siret === e.siret);
+  return twin?.e.name ?? null;
+}
+
 export const establishmentUpdateSchema = establishmentSchema.omit({ companyId: true });
 
 /** Fiche de l'établissement : nom, type, adresse, SIRET (clé de Luhn), APE (NN.NNL) et convention collective. */
@@ -303,11 +373,19 @@ export async function updateEstablishment(
   establishmentId: string,
   input: z.input<typeof establishmentUpdateSchema>,
   dbx: DB = defaultDb,
+  /** Champs que la personne n'a pas touchés : ils gardent la valeur enregistrée entre-temps (C07-017). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "structure.manage");
-  const before = await requireEstablishment(ctx, establishmentId, dbx);
-  const data = establishmentUpdateSchema.parse(input);
+  const { id } = await requireEstablishment(ctx, establishmentId, dbx);
   return dbx.transaction(async (tx) => {
+    const [before] = await tx
+      .select()
+      .from(schema.establishments)
+      .where(and(eq(schema.establishments.id, id), eq(schema.establishments.organizationId, ctx.organizationId)))
+      .for("no key update");
+    if (!before) throw new NotFoundError("Établissement introuvable.");
+    const data = establishmentUpdateSchema.parse(fusionner(input, before, untouched));
     const [e] = await tx
       .update(schema.establishments)
       .set(data)
@@ -351,6 +429,28 @@ export const holdingSchema = z
   })
   .refine((v) => v.parentCompanyId !== v.childCompanyId, "Une société ne peut pas se détenir elle-même");
 
+type HoldingLink = { parentCompanyId: string; childCompanyId: string; ownershipPct: string };
+
+/**
+ * Participation impossible (C07-005) : plus de 100 % d'une même société, ou une société qui contrôlerait (plus de 50 %) celle
+ * qui la contrôle déjà, même par l'intermédiaire d'une autre. Null = possible. Règle pure.
+ */
+export function holdingProblem(existing: readonly HoldingLink[], added: HoldingLink): string | null {
+  const already = existing
+    .filter((h) => h.childCompanyId === added.childCompanyId && h.parentCompanyId !== added.parentCompanyId)
+    .reduce((sum, h) => sum.plus(toDecimal(h.ownershipPct)), toDecimal("0"));
+  if (already.plus(toDecimal(added.ownershipPct)).gt(100))
+    return `Total supérieur à 100 % : ${already.toString().replace(".", ",")} % de cette société sont déjà détenus.`;
+  const controls = (h: HoldingLink) => toDecimal(h.ownershipPct).gt(50);
+  if (!controls(added)) return null;
+  const reached = new Set([added.childCompanyId]);
+  for (const id of reached)
+    for (const h of existing) if (h.parentCompanyId === id && controls(h)) reached.add(h.childCompanyId);
+  return reached.has(added.parentCompanyId)
+    ? "Boucle impossible : la société détenue contrôle déjà la société détentrice."
+    : null;
+}
+
 export async function createHolding(ctx: AccessContext, input: z.input<typeof holdingSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "structure.manage");
   assertWholeGroup(ctx);
@@ -365,19 +465,32 @@ export async function createHolding(ctx: AccessContext, input: z.input<typeof ho
       ),
     );
   if (owned.length !== 2) throw new NotFoundError("Sociétés introuvables dans cette organisation");
-  const [h] = await dbx
-    .insert(schema.companyHoldings)
-    .values({ ...data, organizationId: ctx.organizationId })
-    .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "holding.create",
-    entityType: "company_holding",
-    entityId: h!.id,
-    after: h,
+  return dbx.transaction(async (tx) => {
+    // Total et boucle se lisent sur tout le groupe : les participations s'enregistrent l'une après l'autre (C07-016).
+    // Toutes les sociétés, dans le même ordre : deux participations croisées ne se bloquent pas entre elles.
+    await tx.execute(
+      sql`SELECT id FROM companies WHERE organization_id = ${ctx.organizationId} ORDER BY id FOR NO KEY UPDATE`,
+    );
+    const all = await tx
+      .select()
+      .from(schema.companyHoldings)
+      .where(eq(schema.companyHoldings.organizationId, ctx.organizationId));
+    const problem = holdingProblem(all, data);
+    if (problem) throw new StructureError(problem);
+    const [h] = await tx
+      .insert(schema.companyHoldings)
+      .values({ ...data, organizationId: ctx.organizationId })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "holding.create",
+      entityType: "company_holding",
+      entityId: h!.id,
+      after: h,
+    });
+    return h!;
   });
-  return h!;
 }
 
 /**

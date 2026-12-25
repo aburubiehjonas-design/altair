@@ -3,6 +3,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addAccident } from "@/lib/services/administratif/administratif-registre";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
+import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { extractText, getDocumentProxy } from "unpdf";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { createEmployee } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
@@ -14,9 +18,13 @@ import { deleteEstablishment } from "@/lib/services/account/establishment-deleti
 import {
   AccountClosureError,
   cancelAccountClosure,
+  remindAccountClosures,
   requestAccountClosure,
   runAccountClosures,
 } from "@/lib/services/account/account-closure";
+import { removeMember } from "@/lib/services/account/members";
+import { insertUser } from "@/lib/services/core/auth";
+import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const PDF = new TextEncoder().encode("%PDF-1.4\n% document de test\n");
@@ -89,6 +97,9 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     expect(strFromU8(files[est]!)).not.toContain("Voisine");
     // IBAN déchiffré pour le restaurant ; aucun mot de passe, jeton ni code.
     const emp = strFromU8(files[names.find((n) => n.endsWith("/salariés.csv"))!]!);
+    // C07-063 : titres de colonnes en français, avec le nom d'origine pour reprendre les données.
+    expect(emp.split("\n")[0]).toContain("prénom (first_name)");
+    expect(emp.split("\n")[0]).toContain("date de naissance (birth_date)");
     expect(emp).toContain("FR7630006000011234567890189");
     expect(emp.split("\r\n")[0]).not.toMatch(/_enc|password|token/);
     // Montants : aucun flottant, virgule décimale.
@@ -105,6 +116,76 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     for (const n of names) expect(strFromU8(files[n]!)).not.toContain("ALTAIR-CHIFFRE-1:");
   });
 
+  it("registre des accidents bénins et allergies : chiffrés dans la base, lisibles dans l'archive (C06-133)", async () => {
+    await addAccident(
+      A.ctx,
+      {
+        establishmentId: estA,
+        personName: "Camille Fictif",
+        occurredOn: "2026-12-01",
+        occurredTime: "11:30",
+        place: "Cuisine",
+        circumstances: "Coupure en épluchant (fictif)",
+        injury: "Index gauche",
+        care: "Pansement",
+      },
+      "2026-12-02",
+    );
+    await db.insert(schema.customers).values({
+      organizationId: A.org.id,
+      establishmentId: estA,
+      lastName: "Fictif",
+      allergies: "Arachide (fictif)",
+    } as never);
+    const { files } = await unzip(A);
+    const csv = (end: string) => strFromU8(files[Object.keys(files).find((n) => n.endsWith(end))!]!);
+    const register = csv("/accidents bénins.csv");
+    for (const x of ["Camille Fictif", "Coupure en épluchant (fictif)", "Index gauche", "Pansement"])
+      expect(register).toContain(x);
+    expect(register.split("\r\n")[0]).toContain("personne concernée (person_name)");
+    const all = Object.keys(files).filter((n) => n.endsWith(".csv"));
+    expect(all.some((n) => strFromU8(files[n]!).includes("Arachide (fictif)"))).toBe(true);
+    for (const n of all) expect(strFromU8(files[n]!)).not.toMatch(/(^|[;"\n])v[12]\.[\w-]+\.[\w-]+\.[\w-]+/);
+  });
+
+  it("document unique, registre de sécurité et accidents sortent en PDF lisibles, toutes versions (C06-138)", async () => {
+    const unit = await saveDuerpUnit(A.ctx, { establishmentId: estA, name: "Cuisine fictive" });
+    const risk = await saveDuerpRisk(A.ctx, { unitId: unit.id, hazard: "coupure", situation: "Découpe fictive une" });
+    await publishDuerp(A.ctx, estA, { note: "Création", authorName: "Direction Fictive" });
+    await saveDuerpRisk(A.ctx, { id: risk.id, unitId: unit.id, hazard: "coupure", situation: "Découpe fictive deux" });
+    await publishDuerp(A.ctx, estA, { note: "Mise à jour", authorName: "Direction Fictive" });
+    // Équipement remis à un salarié : sa fiche part aussi (C06-145).
+    const [emp] = await db.select().from(schema.employees).where(eq(schema.employees.organizationId, A.org.id));
+    await addRegisterEntry(
+      A.ctx,
+      {
+        establishmentId: estA,
+        kind: "epi",
+        topic: "gants_coupure",
+        title: "Gants anticoupure fictifs",
+        performedOn: "2026-12-01",
+        employeeId: emp!.id,
+      },
+      "2026-12-02",
+    );
+    const { files } = await unzip(A);
+    const names = Object.keys(files).filter((n) => n.startsWith("Registres de"));
+    // L'établissement de Lyon n'a rien : aucun fichier vide.
+    expect(names.every((n) => n.includes("/Exportee Paris/"))).toBe(true);
+    const text = async (end: string) => {
+      const pdf = await getDocumentProxy(files[names.find((n) => n.endsWith(end))!]!.slice());
+      return (await extractText(pdf, { mergePages: true })).text;
+    };
+    expect(await text("document-unique-version-1.pdf")).toContain("Découpe fictive une");
+    expect(await text("document-unique-version-2.pdf")).toContain("Découpe fictive deux");
+    expect(names.some((n) => n.endsWith("registre-des-accidents-benins.pdf"))).toBe(true);
+    const gear = await text("equipements-remis-aux-salaries.pdf");
+    expect(gear).toContain("Gants anticoupure fictifs");
+    expect(gear).toContain(emp!.lastName);
+    expect(strFromU8(files["LISEZ-MOI.txt"]!)).toContain("Registres de sécurité");
+    expect(files["FICHIERS-ILLISIBLES.txt"]).toBeUndefined();
+  });
+
   it("est tracé (audit + téléchargements) et réservé au propriétaire", async () => {
     expect(await hasRecentExport(A.org.id)).toBe(true);
     expect(await hasRecentExport(B.org.id)).toBe(false);
@@ -117,6 +198,45 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     await expect(exportOrganizationData({ ...A.ctx, establishmentIds: [estA] })).rejects.toBeInstanceOf(
       PermissionDeniedError,
     );
+  });
+
+  it("garde le format d'une pièce chiffrée et signale une pièce illisible sans perdre le reste (C07-030)", async () => {
+    const [emp] = await db.select().from(schema.employees).where(eq(schema.employees.organizationId, A.org.id));
+    const [bad] = await db
+      .insert(schema.employeeFiles)
+      .values({
+        organizationId: A.org.id,
+        employeeId: emp!.id,
+        category: "autre",
+        title: "Abîmée (fictive)",
+        fileName: "abimee.pdf",
+        mime: "application/pdf",
+        size: 3,
+        data: Buffer.from("ALTAIR-CHIFFRE-1:contenu-abime"),
+        uploadedBy: A.userId,
+      })
+      .returning({ id: schema.employeeFiles.id });
+    const { files } = await unzip(A);
+    const names = Object.keys(files);
+    const piece = names.find(
+      (n) => n.startsWith("Fichiers/") && strFromU8(files[n]!).includes("PIECE-FICTIVE-EXPORT"),
+    )!;
+    expect(piece).toMatch(/\.pdf$/);
+    expect(strFromU8(files["FICHIERS-ILLISIBLES.txt"]!)).toContain(bad!.id);
+    expect(names.some((n) => n.endsWith("/salariés.csv"))).toBe(true);
+    await db.delete(schema.employeeFiles).where(eq(schema.employeeFiles.id, bad!.id));
+  });
+
+  it("un téléchargement coupé ne vaut pas archive (C07-029)", async () => {
+    const D = await makeTenant("Coupee");
+    await setup(D, "Coupee");
+    const out = await exportOrganizationData(D.ctx);
+    const reader = zipStream(out.entries).getReader();
+    await reader.read();
+    await reader.cancel();
+    expect(await hasRecentExport(D.org.id)).toBe(false);
+    await unzip(D);
+    expect(await hasRecentExport(D.org.id)).toBe(true);
   });
 
   it("reconnaît les formats de fichiers courants", () => {
@@ -150,6 +270,56 @@ describe("Archive avant suppression (REG-013)", () => {
 });
 
 describe("Fermer mon compte (AUTONOMIE-004)", () => {
+  const tabletAccount = async (organizationId: string) =>
+    (
+      await insertUser(db, {
+        email: tabletPersonEmail(crypto.randomUUID(), crypto.randomUUID()),
+        displayName: "Tom F. · Tablette HACCP Cuisine",
+        disabled: true,
+        createdByOrganizationId: organizationId,
+      })
+    ).id;
+  it("le propriétaire est prévenu : demande, rappel une semaine avant (une fois), annulation, restaurant supprimé (C07-055)", async () => {
+    const R = await makeTenant("Rappelee");
+    const est = await setup(R, "Rappelee");
+    await unzip(R);
+    const bell = async () =>
+      (
+        await db
+          .select({ kind: schema.notifications.kind })
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.organizationId, R.org.id), eq(schema.notifications.userId, R.userId)))
+          .orderBy(schema.notifications.createdAt)
+      ).map((n) => n.kind);
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    const at = (days: number) => new Date(t0.getTime() + days * 86_400_000);
+    await requestAccountClosure(R.ctx, { confirmName: "Rappelee" }, undefined, t0);
+    expect(await bell()).toEqual(["archive_telechargee", "fermeture_demandee"]);
+    expect(await remindAccountClosures(at(22))).toBe(0);
+    expect(await remindAccountClosures(at(23.5))).toBe(1);
+    expect(await remindAccountClosures(at(24))).toBe(0);
+    expect(await bell()).toEqual(["archive_telechargee", "fermeture_demandee", "fermeture_rappel"]);
+    await cancelAccountClosure(R.ctx);
+    expect(await remindAccountClosures(at(25))).toBe(0);
+    // Redemandée plus tard : nouveau rappel. Compte suspendu : aucun.
+    await requestAccountClosure(R.ctx, { confirmName: "Rappelee" }, undefined, at(30));
+    const suspend = (d: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt: d }).where(eq(schema.organizations.id, R.org.id));
+    await suspend(t0);
+    expect(await remindAccountClosures(at(54))).toBe(0);
+    await suspend(null);
+    expect(await remindAccountClosures(at(54))).toBe(1);
+    await cancelAccountClosure(R.ctx);
+    await deleteEstablishment(R.ctx, { establishmentId: est, confirmName: "Rappelee Paris" });
+    expect((await bell()).slice(3)).toEqual([
+      "fermeture_annulee",
+      "fermeture_demandee",
+      "fermeture_rappel",
+      "fermeture_annulee",
+      "restaurant_supprime",
+    ]);
+  });
+
   it("exige l'archive, le nom exact et le propriétaire", async () => {
     await expect(requestAccountClosure(B.ctx, { confirmName: "Voisine" })).rejects.toBeInstanceOf(ArchiveRequiredError);
     await expect(requestAccountClosure(A.ctx, { confirmName: "Autre nom" })).rejects.toBeInstanceOf(
@@ -195,6 +365,88 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
       )
     ).rows as { n: number }[];
     expect(n!.n).toBe(1);
+  });
+
+  it("effacement : un membre retiré avant la fermeture est effacé aussi, sauf s'il travaille ailleurs (C07-056)", async () => {
+    const F = await makeTenant("Finie");
+    await setup(F, "Finie");
+    const add = async (email: string, organizationId = F.org.id) => {
+      const [known] = await db.select().from(schema.users).where(eq(schema.users.email, email));
+      const u =
+        known ??
+        (
+          await db.insert(schema.users).values({ email, displayName: "Ancien Membre", passwordHash: "x" }).returning()
+        )[0]!;
+      const [m] = await db
+        .insert(schema.memberships)
+        .values({ userId: u.id, organizationId, role: "admin", allEstablishments: true })
+        .returning();
+      return { user: u.id, membership: m!.id };
+    };
+    const gone = await add("parti@test.local");
+    const elsewhere = await add("ailleurs@test.local");
+    await add("ailleurs@test.local", B.org.id);
+    await removeMember(F.ctx, gone.membership);
+    await removeMember(F.ctx, elsewhere.membership);
+    // Prénom d'un salarié sur un compte de tablette : sans rattachement, il restait pour toujours (C14-129).
+    const tablet = await tabletAccount(F.org.id);
+    const other = await tabletAccount(B.org.id);
+    await unzip(F);
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    await requestAccountClosure(F.ctx, { confirmName: "Finie" }, undefined, t0);
+    expect((await runAccountClosures(new Date(t0.getTime() + 31 * 86_400_000))).closed).toBe(1);
+    const email = async (id: string) =>
+      (await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, id)))[0]!.e;
+    expect(await email(gone.user)).toMatch(/@altair\.invalid$/);
+    expect(await email(elsewhere.user)).toBe("ailleurs@test.local");
+    const shown = async (id: string) =>
+      (await db.select({ n: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, id)))[0]!.n;
+    expect(await shown(tablet)).toBe("Compte supprimé");
+    expect(await shown(other)).toBe("Tom F. · Tablette HACCP Cuisine");
+  });
+
+  it("deux demandes en même temps : une seule programme la fermeture ; plus d'annulation après l'effacement (C07-031)", async () => {
+    const D = await makeTenant("Double");
+    await setup(D, "Double");
+    await unzip(D);
+    const twice = await Promise.allSettled([
+      requestAccountClosure(D.ctx, { confirmName: "Double" }),
+      requestAccountClosure(D.ctx, { confirmName: "Double" }),
+    ]);
+    expect(twice.filter((r) => r.status === "fulfilled").length).toBe(1);
+    const lines = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(eq(schema.auditLog.organizationId, D.org.id), eq(schema.auditLog.action, "organization.closure_request")),
+      );
+    expect(lines.length).toBe(1);
+    // L'effacement passe pendant que l'annulation attend : elle ne doit pas annoncer un compte resté ouvert.
+    let cancel!: Promise<unknown>;
+    await db.transaction(async (tx) => {
+      await tx.update(schema.organizations).set({ deletedAt: new Date() }).where(eq(schema.organizations.id, D.org.id));
+      cancel = cancelAccountClosure(D.ctx).then(
+        () => "annulée",
+        (e: unknown) => e,
+      );
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    expect(await cancel).toBeInstanceOf(AccountClosureError);
+  });
+
+  it("refuse la fermeture tant qu'un administrateur ALTAIR est membre, au lieu de promettre un effacement impossible (C14-127)", async () => {
+    const G = await makeTenant("Accompagnee");
+    await db
+      .insert(schema.fileDownloads)
+      .values({ organizationId: G.org.id, source: "organization_export", fileName: "g.zip", disposition: "zip" });
+    const E = await makeTenant("Equipe");
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, E.userId));
+    await db.insert(schema.memberships).values({ organizationId: G.org.id, userId: E.userId, role: "admin" });
+    await expect(requestAccountClosure(G.ctx, { confirmName: G.org.name })).rejects.toThrow(/administrateur ALTAIR/);
+    await db
+      .delete(schema.memberships)
+      .where(and(eq(schema.memberships.organizationId, G.org.id), eq(schema.memberships.userId, E.userId)));
+    expect((await requestAccountClosure(G.ctx, { confirmName: G.org.name })).eraseOn).toBeInstanceOf(Date);
   });
 
   it("ne ferme jamais le compte de test interne", async () => {

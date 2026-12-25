@@ -6,10 +6,13 @@
  * fournisseur si la personne le demande, puis attend sa réception.
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
+import { packKey } from "@/lib/purchasing/cart-packs";
+import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -25,22 +28,21 @@ const frDay = (iso: string) =>
 import { rankOffers } from "@/lib/purchasing/best-supplier";
 import { productImage } from "@/lib/purchasing/product-images";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers";
 import { orderPlan } from "@/lib/services/purchasing/order-planning";
-import { namePackSize } from "@/lib/purchasing/pack-count";
+import { orderPack, type OrderPack } from "@/lib/purchasing/pack-count";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";
 import { habitByItem, type Habit } from "@/lib/purchasing/order-habits";
+import { OrderError, feeRule } from "@/lib/services/purchasing/orders-commun";
 import {
-  OrderError,
   assertFranco,
   createOrder,
-  emailOrderToSupplier,
-  feeRule,
+  holdItemsUnchecked,
   saveOrderDraft,
   sendOrRequestApproval,
-  type OrderEmailResult,
 } from "@/lib/services/purchasing/orders";
+import { emailOrderToSupplier, type OrderEmailResult } from "@/lib/services/purchasing/orders-envoi";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -76,7 +78,10 @@ export interface CatalogItem {
   packSize: string | null;
   stock: string | null;
   status: string;
-  /** Quantité proposée (colis, ou unités de stock sans conditionnement) d'après la prévision et le stock cible. */
+  /**
+   * Quantité proposée d'après la prévision et le stock cible, toujours en UNITÉS DE STOCK (C03-001) : l'écran la ramène aux colis
+   * du fournisseur choisi, qui n'a pas forcément le colis de la fiche.
+   */
   suggested: string | null;
   /** D'où vient la quantité proposée (lot 2, A-14) : stock cible réglé, ou habitude des commandes passées. */
   suggestedFrom: "stock" | "habitude" | null;
@@ -174,6 +179,8 @@ async function dishesByItem(ctx: AccessContext, dbx: DB): Promise<Map<string, st
   return out;
 }
 
+const packFields = (p: OrderPack) => ({ packSize: p.size, packLabel: p.label });
+
 /** Quantité proposée : le stock cible réglé passe d'abord, sinon l'habitude quand le produit est à recommander. */
 function suggestion(
   fromStock: string | undefined,
@@ -241,7 +248,7 @@ export async function orderingCatalog(
         (plan) =>
           new Map<string, string>(
             plan.suppliers.flatMap((p) =>
-              p.lines.filter((l) => l.need.packs).map((l) => [l.itemId, l.need.packs!.toFixed(4)] as const),
+              p.lines.filter((l) => l.need.packs).map((l) => [l.itemId, l.need.units!.toFixed(4)] as const),
             ),
           ),
       )
@@ -276,9 +283,6 @@ export async function orderingCatalog(
     const base = comparisonBase(r.item.unit);
     const offers: CatalogOffer[] = [];
     const hiddenAt = new Set<string>();
-    // Pack lu dans le nom (bug porteur 14/12 : « Coca cola 6×1.5L » à 1,56 € « / bouteille ») : sans colis saisi ni sur l'offre ni
-    // sur la fiche, un produit compté à l'unité dont le nom dit « 6×1.5L » se commande par pack de 6 (prix du pack = 6 × prix unitaire).
-    const namePack = namePackSize(r.item);
     for (const [sid, m] of offerMaps) {
       const o = m.get(r.item.id);
       // Offre masquée dans la mercuriale (v0.222) : ce fournisseur n'est plus proposé pour ce produit.
@@ -294,14 +298,7 @@ export async function orderingCatalog(
         source: "mercuriale",
         priceDate: o.priceDate,
         label: o.label,
-        packSize: o.packSize ?? r.item.packSize ?? namePack,
-        packLabel: o.packSize
-          ? (o.packLabel ?? r.item.packLabel ?? "Colis")
-          : r.item.packSize
-            ? r.item.packLabel
-            : namePack
-              ? "Pack"
-              : r.item.packLabel,
+        ...packFields(orderPack(r.item, o)),
       });
     }
     const def = r.item.defaultSupplierId;
@@ -319,8 +316,8 @@ export async function orderingCatalog(
           source: last ? "dernier_prix" : "catalogue",
           priceDate: last?.date ?? r.item.catalogPriceDate ?? null,
           label: null,
-          packSize: r.item.packSize ?? namePack,
-          packLabel: r.item.packSize ? r.item.packLabel : namePack ? "Pack" : r.item.packLabel,
+          // Même colis que celui de l'enregistrement du bon, même si le prix de l'offre est illisible.
+          ...packFields(orderPack(r.item, offerMaps.get(def)?.get(r.item.id))),
         });
     }
     if (!offers.length) continue;
@@ -379,7 +376,9 @@ export const cartSchema = z.object({
           .string()
           .trim()
           .transform((v) => v.replace(",", "."))
-          .refine((v) => /^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide"),
+          .refine((v) => /^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité illisible (ex. 2,5)."),
+        /** Unité et colis affichés au panier (`packKey`) : une page restée ouverte pendant leur changement est refusée. */
+        pack: z.string().max(80).optional(),
       }),
     )
     .min(1, "Le panier est vide.")
@@ -400,8 +399,8 @@ export const cartSchema = z.object({
       z.object({
         expectedDate: z
           .string()
-          .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison invalide")
-          .refine(isCalendarDay, "Date de livraison invalide")
+          .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison incomplète : choisissez le jour, le mois et l'année.")
+          .refine(isCalendarDay, "Date de livraison incomplète : choisissez le jour, le mois et l'année.")
           .optional()
           .nullable(),
         comment: z.string().trim().max(500, "Commentaire : 500 caractères au plus").optional().nullable(),
@@ -427,11 +426,16 @@ export interface CartResult {
   pendingApproval?: string;
   /** Panier déjà reçu avec ce même identifiant d'envoi : rien n'a été recréé ni renvoyé (ACH100-05). */
   alreadySubmitted?: boolean;
+  /** Même contenu déjà commandé depuis moins de 5 minutes par un autre envoi : dit à la personne. */
+  sameCart?: boolean;
 }
 
 /** Panier déjà reçu (ACH100-05) : commandes créées par le premier envoi. */
 class CartAlreadySubmitted extends Error {
-  constructor(readonly orderIds: string[]) {
+  constructor(
+    readonly orderIds: string[],
+    readonly twin = false,
+  ) {
     super("Panier déjà envoyé");
   }
 }
@@ -461,6 +465,59 @@ async function previousCartOrders(
   if (!row) return null;
   const ids = (row.after as { orderIds?: unknown } | null)?.orderIds;
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Même panier reçu d'un second appareil (panier partagé) dans ce délai : un doublon, pas une nouvelle commande. */
+const SAME_CART_MINUTES = 5;
+
+/**
+ * Empreinte d'un panier : poste, produits, fournisseurs, quantités, dates de livraison et envoi (ou brouillon). Sans le poste,
+ * « 2 cartons d'eau » du bar étaient pris pour ceux que la cuisine venait de commander, et ne partaient pas (C03-236).
+ */
+function cartFingerprint(data: z.output<typeof cartSchema>): string {
+  const lines = data.lines.map((l) => `${l.itemId}:${l.supplierId}:${new D(l.amount).toString()}`).sort();
+  const dates = Object.entries(data.suppliers ?? {})
+    .map(([id, o]) => `${id}:${o?.expectedDate ?? ""}`)
+    .sort();
+  return createHash("sha256")
+    .update(JSON.stringify([data.send, data.costCenter ?? null, lines, dates]))
+    .digest("hex");
+}
+
+/**
+ * Tablette et téléphone ouverts sur le même panier partagé : validé sur les deux à quelques secondes d'écart, il partait
+ * deux fois chez le fournisseur (identifiants d'envoi différents). Une commande annulée ou supprimée depuis ne compte pas.
+ */
+async function sameCartOrders(
+  dbx: DB,
+  organizationId: string,
+  establishmentId: string,
+  fingerprint: string,
+): Promise<string[] | null> {
+  const A = schema.auditLog,
+    O = schema.purchaseOrders;
+  const [row] = await dbx
+    .select({ after: A.after })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "establishment"),
+        eq(A.entityId, establishmentId),
+        eq(A.action, "purchase_order.cart"),
+        sql`${A.createdAt} > now() - make_interval(mins => ${SAME_CART_MINUTES})`,
+        sql`${A.after}->>'fingerprint' = ${fingerprint}`,
+      ),
+    )
+    .orderBy(desc(A.createdAt))
+    .limit(1);
+  const ids = (row?.after as { orderIds?: unknown } | null)?.orderIds;
+  if (!Array.isArray(ids) || !ids.length) return null;
+  const alive = await dbx
+    .select({ id: O.id })
+    .from(O)
+    .where(and(eq(O.organizationId, organizationId), inArray(O.id, ids as string[]), ne(O.status, "cancelled")));
+  return alive.length === ids.length ? (ids as string[]) : null;
 }
 
 /** Résultat d'un panier déjà reçu, relu depuis ses commandes (aucun envoi, aucun e-mail). */
@@ -535,6 +592,11 @@ export async function submitCart(
       throw new OrderError(
         `${it?.name ?? "Un produit"} n'a pas de prix connu chez ce fournisseur : choisissez-en un autre.`,
       );
+    // « 3 bouteilles » validées après l'ajout d'un colis de 6 sur la fiche partaient en 3 cartons (appli Commande, tour 57).
+    if (l.pack && l.pack !== packKey(it.unit, off.packSize))
+      throw new OrderError(
+        `Le colis de « ${it.name} » a changé pendant votre commande : rechargez la page, puis vérifiez sa quantité.`,
+      );
     const g = groups.get(l.supplierId) ?? [];
     g.push({
       itemId: l.itemId,
@@ -546,11 +608,15 @@ export async function submitCart(
     groups.set(l.supplierId, g);
   }
   const today = todayParis(now);
+  const fingerprint = cartFingerprint(data);
   let created: { id: string; supplierId: string; expectedDate: string }[];
   try {
     created = await createCartOrders();
   } catch (e) {
-    if (e instanceof CartAlreadySubmitted) return alreadySubmittedResults(ctx, e.orderIds, dbx);
+    if (e instanceof CartAlreadySubmitted) {
+      const done = await alreadySubmittedResults(ctx, e.orderIds, dbx);
+      return e.twin ? done.map((x) => ({ ...x, sameCart: true })) : done;
+    }
     throw e;
   }
   async function createCartOrders() {
@@ -561,8 +627,21 @@ export async function submitCart(
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`altair:cart:${data.submissionId}`}))`);
         const prev = await previousCartOrders(t, ctx.organizationId, data.establishmentId, data.submissionId);
         if (prev) throw new CartAlreadySubmitted(prev);
+        // Puis le même panier validé sur un autre appareil : un seul à la fois par établissement et par contenu.
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext(${`altair:cart:${data.establishmentId}:${fingerprint}`}))`,
+        );
+        const twin = await sameCartOrders(t, ctx.organizationId, data.establishmentId, fingerprint);
+        if (twin) throw new CartAlreadySubmitted(twin, true);
       }
       const out: { id: string; supplierId: string; expectedDate: string }[] = [];
+      // Tenus avant la première ligne de journal ; passés en litres depuis la lecture du catalogue, prix et quantité seraient faux.
+      const held = await holdItemsUnchecked(tx, ctx.organizationId, [...new Set(data.lines.map((l) => l.itemId))]);
+      const converted = held.find((i) => i.unit !== items.get(i.id)!.unit);
+      if (converted)
+        throw new OrderError(
+          `« ${converted.name} » a changé d'unité pendant votre commande : rechargez la page, puis vérifiez sa quantité.`,
+        );
       for (const [sid, lines] of groups) {
         const s = sups.get(sid);
         if (!s) throw new OrderError("Fournisseur introuvable ou archivé.", { code: "introuvable" });
@@ -604,7 +683,9 @@ export async function submitCart(
           orders: out.length,
           lines: data.lines.length,
           send: data.send,
-          ...(data.submissionId ? { submissionId: data.submissionId, orderIds: out.map((o) => o.id) } : {}),
+          ...(data.submissionId
+            ? { submissionId: data.submissionId, fingerprint, orderIds: out.map((o) => o.id) }
+            : {}),
         },
       });
       return out;
@@ -629,7 +710,7 @@ export async function submitCart(
         error =
           e instanceof OrderError || e instanceof FinancialInputError
             ? e.message
-            : "Erreur technique : ce bon est resté en brouillon.";
+            : "Erreur technique : ce bon est resté en brouillon. Réessayez dans un instant.";
       }
       // E-mail du bon : une panne de préparation n'est pas une « adresse invalide » (AC-02) ; la commande est à transmettre.
       if (number && data.email)
@@ -722,7 +803,7 @@ export async function receptionsByDate(
       supplierName: r.supplierName,
       establishmentName: r.establishmentName,
       lines: r.lines,
-      totalHt: r.o.status === "received" ? (r.o.receivedHt ?? r.o.totalHt) : r.o.totalHt,
+      totalHt: orderAmountHt(r.o).toFixed(),
       state,
       confirmed: r.o.status === "confirmed",
       emailed: !!r.o.emailedTo,

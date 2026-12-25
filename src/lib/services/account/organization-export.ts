@@ -9,33 +9,44 @@
  *   sans modifier ce fichier. Filtre organization_id explicite, en plus de l'isolation RLS de la session.
  * - Jamais exportés : sessions, invitations, abonnements push, et toute colonne de secret (mot de passe, jeton, code, clé
  *   chiffrée). Exception : l'IBAN et le n° de sécurité sociale des salariés, déchiffrés (ce sont les données du restaurant).
+ *   Les textes scellés (registre des accidents bénins, allergies) sortent en clair aussi : les tables sont lues sans passer
+ *   par Drizzle, et sans la clé d'ALTAIR l'archive serait illisible, alors que ce registre se garde 5 ans (C06-133).
  * - Valeurs telles qu'en base (texte PostgreSQL, aucun flottant) ; nombres décimaux avec une virgule ; CSV « ; » en UTF-8.
  * - Archive produite en flux (src/lib/files/zip.ts) : chaque fichier est lu au moment de l'ajouter.
- * - Chaque export est tracé (journal d'audit + journal des téléchargements, source « organization_export ») : c'est ce
- *   journal qui prouve que l'archive a été prise avant une suppression ou une fermeture (hasRecentExport).
+ * - Chaque export est tracé au journal d'audit avant le premier octet. Le journal des téléchargements (source
+ *   « organization_export ») n'est écrit qu'une fois l'archive lue jusqu'au bout : c'est lui qui prouve que l'archive a été
+ *   prise avant une suppression ou une fermeture (hasRecentExport), un téléchargement coupé n'autorise rien (C07-029).
  */
-import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
+import { extensionSure } from "@/lib/files/nom-fichier";
+import { lirePreuve, preuveDeTable } from "@/lib/services/team/preuves-pointage";
+import { FILE_SEAL_MAGIC, isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
-import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { open } from "@/lib/auth/secret-box";
+import { SEALED_TEXT_COLUMNS, openText } from "@/lib/db/sealed-text";
 import { csvCell, csvTable } from "@/lib/web/csv";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { todayParis } from "@/lib/web/scope";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
+import { safetyArchiveFiles } from "@/lib/services/account/export-securite";
 import { writeAudit } from "@/lib/services/core/audit";
+import { columnLabel } from "@/lib/compliance/journal-fields";
 import { tableLabel } from "@/lib/services/account/establishment-deletion";
-import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
+import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
 import { NotFoundError } from "@/lib/errors";
 
-/** Tables jamais exportées : connexions, invitations et abonnements techniques. */
-const SKIP_TABLES = new Set(["sessions", "account_invites", "push_subscriptions"]);
+/** Tables jamais exportées : connexions, invitations, abonnements et témoins techniques (aucune donnée du restaurant). */
+const SKIP_TABLES = new Set(["sessions", "account_invites", "push_subscriptions", "change_marks"]);
 /** Colonnes de secret, jamais exportées (mot de passe, jeton, code, clé chiffrée). */
 const SECRET_COLUMN = /(password|secret|totp|token)|_enc$|(pin|code)_hash$/;
 /** Colonnes chiffrées rendues en clair : données des salariés utiles au restaurant (paie, déclarations). */
 const DECRYPT: Record<string, Record<string, string>> = {
   employees: { iban_enc: "iban", social_security_enc: "numero_securite_sociale" },
 };
+
+const SEALED_TEXT = new Set(SEALED_TEXT_COLUMNS.map((x) => `${x.table}.${x.column}`));
 
 interface Col {
   name: string;
@@ -63,6 +74,19 @@ export function extensionFromHeader(hex: string): string {
   if (h.startsWith("504b0304")) return "zip";
   if (h.startsWith("3c737667") || h.startsWith("3c3f786d")) return "svg";
   return "bin";
+}
+
+/** Fichier rangé dans le dossier (C12-010) : la base n'en garde que la sorte. */
+const extensionFromMime = (mime: string) =>
+  ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" })[mime] ?? "bin";
+
+/** Début d'une pièce chiffrée dans la base (file-crypt.ts), en hexadécimal : ses premiers octets ne disent pas son format. */
+const SEALED_HEADER = FILE_SEAL_MAGIC.subarray(0, 12).toString("hex");
+
+/** Extension d'un fichier exporté : ses premiers octets, sinon (pièce chiffrée) le nom d'origine gardé sur la même ligne. */
+export function exportedExtension(header: string, fileName: string | null | undefined, mime?: string | null): string {
+  if (header.toLowerCase() !== SEALED_HEADER) return extensionFromHeader(header);
+  return extensionSure(fileName, mime).slice(1) || "bin";
 }
 
 async function loadTables(dbx: DB): Promise<Table[]> {
@@ -120,11 +144,13 @@ async function tableEntries(
         : `${q(c.name)}::text AS ${q(c.name)}`,
     )
     .join(", ");
+  // Tri sur la colonne de la table, nommée en entier (C07-034) : seule, elle désignait la colonne convertie en texte, donc
+  // toute la table relue et triée à chaque paquet, et un ordre faux pour une clé numérique (« 10 » avant « 9 »).
   const page = async (after: string | null) =>
     (
       await dbx.execute(
         t.pk
-          ? sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid${after === null ? sql`` : sql` AND ${sql.raw(q(t.pk))} > ${after}`} ORDER BY ${sql.raw(q(t.pk))} LIMIT ${EXPORT_PAGE}`
+          ? sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid${after === null ? sql`` : sql` AND ${sql.raw(q(t.pk))} > ${after}`} ORDER BY ${sql.raw(`${q(t.name)}.${q(t.pk)}`)} LIMIT ${EXPORT_PAGE}`
           : sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid`,
       )
     ).rows as Record<string, string | null>[];
@@ -132,7 +158,7 @@ async function tableEntries(
   if (!first.length) return { csv: null, files: [] };
   const files: { path: string; col: string; key: string }[] = [];
   const folder = tableLabel(t.name)?.label ?? t.name;
-  const head = t.cols.map((c) => DECRYPT[t.name]?.[c.name] ?? c.name);
+  const head = t.cols.map((c) => DECRYPT[t.name]?.[c.name] ?? columnLabel(c.name));
   const cells = (r: Record<string, string | null>) =>
     t.cols.map((c) => {
       const v = r[c.name];
@@ -144,10 +170,18 @@ async function tableEntries(
           return "illisible (clé de chiffrement)";
         }
       }
+      if (SEALED_TEXT.has(`${t.name}.${c.name}`)) return openText(v);
       if (c.udt === "bytea") {
         const key = t.pk ? r[t.pk] : null;
         if (!key) return "fichier non exporté";
-        const path = safeZipName(["Fichiers", folder, `${key.slice(0, 36)}-${c.name}.${extensionFromHeader(v)}`], used);
+        const path = safeZipName(
+          [
+            "Fichiers",
+            folder,
+            `${key.slice(0, 36)}-${c.name}.${v === "" && r.mime ? extensionFromMime(r.mime) : exportedExtension(v, r.file_name, r.mime)}`,
+          ],
+          used,
+        );
         files.push({ path, col: c.name, key });
         return path;
       }
@@ -168,8 +202,15 @@ async function tableEntries(
   return { csv: { name: safeZipName(csvPath(t.name), used), parts: parts(), compress: true }, files };
 }
 
-async function* entries(dbx: DB, orgId: string, intro: ZipEntry[]): AsyncGenerator<ZipEntry> {
+async function* entries(
+  dbx: DB,
+  ctx: AccessContext,
+  intro: ZipEntry[],
+  onComplete: () => Promise<void>,
+): AsyncGenerator<ZipEntry> {
+  const orgId = ctx.organizationId;
   for (const e of intro) yield e;
+  const unreadable: string[] = [];
   const used = new Set<string>(intro.map((e) => e.name.toLowerCase()));
   for (const t of await loadTables(dbx)) {
     const { csv, files } = await tableEntries(dbx, orgId, t, used);
@@ -178,29 +219,69 @@ async function* entries(dbx: DB, orgId: string, intro: ZipEntry[]): AsyncGenerat
     for (const f of files) {
       const [row] = (
         await dbx.execute(
-          sql`SELECT ${sql.raw(q(f.col))} AS b FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid AND ${sql.raw(q(t.pk!))}::text = ${f.key}`,
+          // Clé comparée dans son propre type (C10-021) : convertie en texte, toute la table était relue pour chaque fichier.
+          sql`SELECT ${sql.raw(q(f.col))} AS b FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid AND ${sql.raw(q(t.pk!))} = ${f.key}`,
         )
       ).rows as { b: Buffer | null }[];
       if (!row?.b) continue;
       // Pièces des salariés chiffrées dans la base (A-06, N-06) : l'archive les rend lisibles.
-      const plain = isSealedFile(row.b) ? openFileData(row.b) : row.b;
+      // Une pièce illisible (clé changée, contenu abîmé) est signalée à la fin, sans priver du reste de l'archive (C07-030).
+      let plain: Buffer;
+      try {
+        const preuve = row.b.length ? null : preuveDeTable(t.name);
+        if (preuve) {
+          const bytes = await lirePreuve(preuve, orgId, f.key, row.b);
+          if (!bytes) throw new Error("fichier absent du dossier");
+          yield { name: f.path, bytes: new Uint8Array(bytes) };
+          continue;
+        }
+        plain = isSealedFile(row.b) ? openFileData(row.b) : row.b;
+      } catch (e) {
+        console.error("[export complet] pièce illisible", t.name, f.key, e);
+        unreadable.push(f.path);
+        continue;
+      }
       yield { name: f.path, bytes: new Uint8Array(plain.buffer, plain.byteOffset, plain.byteLength) };
     }
   }
+  // Droit vérifié plus haut (assertCanDeleteStructure) : l'archive est celle du propriétaire, tous établissements.
+  for (const f of await safetyArchiveFiles({ ...fullScope(ctx), role: "owner" }, dbx)) {
+    const name = safeZipName(f.path, used);
+    try {
+      yield { name, bytes: await f.pdf() };
+    } catch (e) {
+      console.error("[export complet] registre non produit", name, e);
+      unreadable.push(name);
+    }
+  }
+  if (unreadable.length)
+    yield {
+      name: "FICHIERS-ILLISIBLES.txt",
+      compress: true,
+      bytes: new TextEncoder().encode(
+        `Ces fichiers n'ont pas pu être relus et manquent dans l'archive :\n\n${unreadable.join("\n")}\n`,
+      ),
+    };
+  await onComplete();
 }
 
 const README = (org: string, date: string) => `Export complet ALTAIR, compte « ${org} », le ${date}.
 
 - Un fichier CSV par sorte de donnée, rangé par thème (séparateur « ; », UTF-8, s'ouvre dans Excel ou LibreOffice).
 - Le dossier « Fichiers » contient les photos, PDF et signatures ; la colonne du CSV indique le chemin de chacun.
+- Le dossier « Registres de sécurité » contient, en PDF, chaque version publiée du document unique, le registre de sécurité,
+  celui des accidents bénins et la fiche des équipements remis aux salariés.
+- Les titres de colonnes courants sont en français, suivis du nom d'origine entre parenthèses (utile pour reprendre les
+  données ailleurs). Les colonnes plus techniques gardent seulement leur nom d'origine.
 - Les dates sont en temps universel (UTC). Les montants gardent tous leurs chiffres, avec une virgule.
 - Mots de passe, jetons et codes de connexion ne sont jamais exportés.
 
-Gardez cette archive : registre du personnel, paie et HACCP ont des durées de conservation légales.
+Gardez cette archive : registre du personnel, paie, HACCP, document unique et registre des accidents ont des durées de
+conservation légales.
 `;
 
 /**
- * Prépare l'export complet (archive en flux). Trace l'export (audit + journal des téléchargements) avant le premier octet.
+ * Prépare l'export complet (archive en flux). Trace l'export (audit) avant le premier octet, puis l'archive prise à la fin.
  */
 export async function exportOrganizationData(
   ctx: AccessContext,
@@ -223,6 +304,9 @@ export async function exportOrganizationData(
       email: u.email,
       role: m.role,
       all: m.allEstablishments,
+      places: sql<
+        string | null
+      >`(SELECT string_agg(e.name, ', ' ORDER BY e.name) FROM membership_establishments me JOIN establishments e ON e.id = me.establishment_id WHERE me.membership_id = ${m.id})`,
       lastLoginAt: sql<string | null>`${u.lastLoginAt}::text`,
     })
     .from(m)
@@ -246,28 +330,31 @@ export async function exportOrganizationData(
       compress: true,
       bytes: new TextEncoder().encode(
         csvTable(
-          ["nom", "email", "role", "tous_les_etablissements", "derniere_connexion"],
+          ["nom", "email", "role", "tous_les_etablissements", "etablissements", "derniere_connexion"],
           members.map((x) => [
             x.name,
             x.email,
             ROLE_LABEL[x.role as Role] ?? x.role,
             x.all ? "oui" : "non",
+            x.all ? null : x.places,
             x.lastLoginAt,
           ]),
         ),
       ),
     },
   ];
-  await dbx.transaction(async (tx) => {
-    await tx.insert(schema.fileDownloads).values({
+  const taken = async () => {
+    await dbx.insert(schema.fileDownloads).values({
       organizationId: org.id,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "organization_export",
       fileName,
       sensitivity: "confidentiel",
       disposition: "zip",
       ip: opts.ip ?? null,
     });
+  };
+  await dbx.transaction(async (tx) => {
     await writeAudit(tx, {
       organizationId: org.id,
       userId: ctx.userId,
@@ -276,6 +363,13 @@ export async function exportOrganizationData(
       entityId: org.id,
       after: { fileName },
     });
+    // Toutes les données du compte sortent d'ALTAIR : le propriétaire le sait, même si sa session a servi à un autre (C07-058).
+    await noticeOwners(tx, org.id, {
+      kind: "archive_telechargee",
+      title: "Archive complète du compte téléchargée",
+      body: `Elle contient toutes les données de « ${org.name} », salariés et paie compris. Si ce n'était pas vous, changez votre mot de passe dans Mon compte.`,
+      href: "/profil",
+    });
   });
-  return { fileName, entries: entries(dbx, org.id, intro) };
+  return { fileName, entries: entries(dbx, ctx, intro, taken) };
 }

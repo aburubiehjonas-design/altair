@@ -3,6 +3,7 @@ import {
   detectSubscriptions,
   subscriptionDueSoon,
   subscriptionTotals,
+  type DeclaredCharge,
   type Payment,
 } from "@/lib/finance/subscriptions";
 
@@ -17,7 +18,66 @@ const pay = (key: string, date: string, ht: string, est = "e1"): Payment => ({
   establishmentId: est,
 });
 
+const charge = (over: Partial<DeclaredCharge>): DeclaredCharge => ({
+  id: "c",
+  label: "Charge",
+  category: "telecom_software",
+  recurrence: "monthly",
+  amountHt: "100.00",
+  amountTtc: "120.00",
+  start: "2026-01-01",
+  until: null,
+  establishmentId: "e1",
+  ...over,
+});
+
 describe("FIN-SUBS-001 : détection", () => {
+  it("coût annuel exact : 100 € par an restent 100 €, sans passer par le mensuel arrondi", () => {
+    const list = detectSubscriptions(
+      [pay("Nom de domaine", "2025-02-01", "100.00"), pay("Nom de domaine", "2026-02-01", "100.00")],
+      [],
+      TODAY,
+    );
+    expect(list[0]).toMatchObject({ monthlyHt: "8.33", yearlyHt: "100.00" });
+  });
+
+  it("charge saisie le 31 : l'échéance reste en fin de mois, sans dérive après février", () => {
+    const [x] = detectSubscriptions([], [charge({ start: "2026-01-31" })], "2026-05-15");
+    expect(x).toMatchObject({ lastDate: "2026-04-30", nextDate: "2026-05-31", endsOn: null });
+  });
+
+  it("charge saisie qui se termine : aucune échéance annoncée après la date de fin", () => {
+    const [x] = detectSubscriptions([], [charge({ until: "2026-12-15" })], TODAY);
+    expect(x).toMatchObject({ status: "actif", nextDate: null, endsOn: "2026-12-15" });
+    expect(subscriptionDueSoon(x!, TODAY)).toBe(false);
+  });
+
+  it("deux établissements payés à des jours différents : un abonnement chacun au lieu d'aucun", () => {
+    const days = ["2026-09", "2026-10", "2026-11"];
+    const list = detectSubscriptions(
+      days.flatMap((m) => [pay("Musique", `${m}-01`, "30.00", "e1"), pay("Musique", `${m}-15`, "40.00", "e2")]),
+      [],
+      TODAY,
+    );
+    expect(list.map((x) => [x.establishmentIds, x.monthlyHt])).toEqual([
+      [["e2"], "40.00"],
+      [["e1"], "30.00"],
+    ]);
+  });
+
+  it("charge saisie et factures du même fournisseur : comptées une fois, la catégorie saisie est gardée", () => {
+    const paid = ["2026-09-05", "2026-10-05", "2026-11-05"].map((d) => pay("Opérateur", d, "100.00"));
+    const same = detectSubscriptions(paid, [charge({ supplier: "OPERATEUR" })], TODAY);
+    expect(same.map((x) => [x.origin, x.category])).toEqual([["facture", "telecom_software"]]);
+    // Autre montant, autre établissement ou fournisseur non saisi : ce sont deux charges.
+    for (const over of [
+      { supplier: "Opérateur", amountHt: "300.00" },
+      { supplier: "Opérateur", establishmentId: "e2" },
+      {},
+    ])
+      expect(detectSubscriptions(paid, [charge(over)], TODAY)).toHaveLength(2);
+  });
+
   it("mensuel stable : repéré, coût mensuel et annuel, prochaine échéance, hausse signalée", () => {
     const list = detectSubscriptions(
       [

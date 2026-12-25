@@ -1,0 +1,296 @@
+"use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { DomainError } from "@/lib/errors";
+import {
+  addRegisterEntry,
+  cancelRegisterEntry,
+  correctRegisterEntry,
+  restoreRegisterEntry,
+  type RegisterEntryInput,
+} from "@/lib/services/compliance/registers";
+import {
+  addAccident,
+  addSafetyDevice,
+  archiveSafetyDevice,
+  cancelAccident,
+  correctAccident,
+  eraseOldAccidents,
+  restoreAccident,
+  restoreSafetyDevice,
+  updateSafetyDevice,
+} from "@/lib/services/administratif/administratif-registre";
+import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
+import {
+  addSafetyTraining,
+  setSafetyTrainingCancelled,
+  updateSafetyTraining,
+} from "@/lib/services/administratif/administratif-formations";
+import { db } from "@/lib/db/pool";
+import type { DeviceKind, SafetyTraining } from "@/lib/admin/safety";
+import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
+import { todayParis } from "@/lib/web/scope";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+type Ctx = Awaited<ReturnType<typeof requirePage>>["ctx"];
+
+/** Une écriture du registre : droit de gestion, une seule exécution par envoi, erreurs métier lisibles. */
+async function run(f: FormData, message: string, write: (ctx: Ctx) => Promise<unknown>): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      await write(s.ctx);
+    } catch (e) {
+      if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
+      if (e instanceof DomainError || e instanceof PermissionDeniedError)
+        return { status: "error", message: e.message };
+      console.error("[registre de sécurité]", e);
+      return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
+    }
+    revalidatePath("/administratif", "layout");
+    return { status: "success", message };
+  });
+}
+
+const entryOf = (f: FormData) => ({
+  topic: str(f, "topic"),
+  title: str(f, "title"),
+  organism: str(f, "organism"),
+  performedOn: str(f, "performedOn"),
+  nextDueOn: str(f, "nextDueOn"),
+  result: str(f, "result") as RegisterEntryInput["result"],
+  participants: str(f, "participants") as RegisterEntryInput["participants"],
+  durationMinutes: str(f, "durationMinutes") as RegisterEntryInput["durationMinutes"],
+  observations: str(f, "observations"),
+});
+
+export async function addEntryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Ajouté au registre.", (ctx) =>
+    addRegisterEntry(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        kind: str(f, "kind") as RegisterEntryInput["kind"],
+        ...entryOf(f),
+      },
+      todayParis(),
+    ),
+  );
+}
+
+const gearOf = (f: FormData) => ({
+  topic: str(f, "topic"),
+  title: str(f, "title"),
+  employeeId: str(f, "employeeId"),
+  performedOn: str(f, "performedOn"),
+  nextDueOn: str(f, "nextDueOn"),
+  quantity: str(f, "quantity") as RegisterEntryInput["quantity"],
+  size: str(f, "size"),
+});
+
+export async function addGearAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Équipement noté.", (ctx) =>
+    addRegisterEntry(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        kind: "epi",
+        ...gearOf(f),
+      },
+      todayParis(),
+    ),
+  );
+}
+
+export async function correctGearAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Équipement corrigé. L'ancienne ligne reste au registre, annulée.", (ctx) =>
+    correctRegisterEntry(ctx, str(f, "id"), gearOf(f), todayParis()),
+  );
+}
+
+const trainingOf = (f: FormData) => ({
+  category: str(f, "category") as SafetyTraining,
+  title: str(f, "title"),
+  provider: str(f, "provider"),
+  doneOn: str(f, "doneOn"),
+  validUntil: str(f, "validUntil"),
+});
+
+export async function addTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Formation notée.", (ctx) =>
+    addSafetyTraining(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        employeeId: str(f, "employeeId"),
+        ...trainingOf(f),
+      },
+      todayParis(),
+    ),
+  );
+}
+
+export async function correctTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Formation corrigée.", async (ctx) => {
+    const other = await changedByOther(
+      ctx,
+      { entityType: "employee_training", entityId: str(f, "id"), action: "safety_training.update" },
+      f,
+      db,
+    );
+    if (other) throw new DomainError(other);
+    await updateSafetyTraining(ctx, str(f, "id"), trainingOf(f), todayParis());
+  });
+}
+
+export async function cancelTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Formation annulée.", (ctx) => setSafetyTrainingCancelled(ctx, str(f, "id"), true));
+}
+
+export async function restoreTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Formation remise au registre.", (ctx) => setSafetyTrainingCancelled(ctx, str(f, "id"), false));
+}
+
+export async function addVigilanceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Attestation notée.", (ctx) =>
+    addRegisterEntry(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        kind: "vigilance",
+        topic: "urssaf",
+        supplierId: str(f, "supplierId"),
+        performedOn: str(f, "performedOn"),
+      },
+      todayParis(),
+    ),
+  );
+}
+
+export async function correctEntryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Ligne corrigée. L'ancienne reste au registre, annulée.", (ctx) =>
+    correctRegisterEntry(ctx, str(f, "id"), entryOf(f), todayParis()),
+  );
+}
+
+export async function cancelEntryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Ligne annulée.", (ctx) => cancelRegisterEntry(ctx, str(f, "id"), str(f, "reason")));
+}
+
+export async function restoreEntryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Ligne remise au registre.", (ctx) => restoreRegisterEntry(ctx, str(f, "id")));
+}
+
+export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Moyen de secours ajouté.", (ctx) =>
+    addSafetyDevice(ctx, {
+      establishmentId: str(f, "establishmentId"),
+      kind: str(f, "kind") as DeviceKind,
+      location: str(f, "location"),
+      detail: str(f, "detail"),
+      installedOn: str(f, "installedOn"),
+    }),
+  );
+}
+
+export async function updateDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Moyen de secours corrigé.", async (ctx) => {
+    const autre = await changedByOther(
+      ctx,
+      { entityType: "safety_device", entityId: str(f, "id"), action: "safety_device.update" },
+      f,
+    );
+    if (autre) throw new DomainError(autre);
+    return updateSafetyDevice(ctx, str(f, "id"), {
+      kind: str(f, "kind") as DeviceKind,
+      location: str(f, "location"),
+      detail: str(f, "detail"),
+      installedOn: str(f, "installedOn"),
+    });
+  });
+}
+
+export async function archiveDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Moyen de secours retiré.", (ctx) => archiveSafetyDevice(ctx, str(f, "id")));
+}
+
+export async function restoreDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Moyen de secours remis au registre.", (ctx) => restoreSafetyDevice(ctx, str(f, "id")));
+}
+
+const accidentOf = (f: FormData) => ({
+  employeeId: str(f, "employeeId"),
+  personName: str(f, "personName"),
+  occurredOn: str(f, "occurredOn"),
+  occurredTime: str(f, "occurredTime"),
+  place: str(f, "place"),
+  circumstances: str(f, "circumstances"),
+  injury: str(f, "injury"),
+  care: str(f, "care"),
+  caregiver: str(f, "caregiver"),
+  witness: str(f, "witness"),
+});
+
+export async function addAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Accident noté dans le registre.", (ctx) =>
+    addAccident(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        ...accidentOf(f),
+      },
+      todayParis(),
+    ),
+  );
+}
+
+export async function correctAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Accident corrigé : il porte un nouveau numéro.", (ctx) =>
+    correctAccident(ctx, str(f, "id"), accidentOf(f), todayParis()),
+  );
+}
+
+export async function cancelAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Accident annulé.", (ctx) => cancelAccident(ctx, str(f, "id"), str(f, "reason")));
+}
+
+export async function restoreAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Accident remis au registre.", (ctx) => restoreAccident(ctx, str(f, "id")));
+}
+
+export async function declareAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const declared = str(f, "declared") !== "non";
+  return run(f, declared ? "Noté : le rappel s'arrête." : "Rappel remis.", (ctx) =>
+    markDeclared(ctx, str(f, "establishmentId"), str(f, "id"), declared, new Date(), todayParis(), db),
+  );
+}
+
+export async function eraseAccidentsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Accidents de plus de 5 ans effacés.", (ctx) => eraseOldAccidents(ctx, str(f, "establishmentId")));
+}

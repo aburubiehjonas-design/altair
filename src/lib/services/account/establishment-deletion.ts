@@ -16,11 +16,16 @@
  *   sinon la suppression est refusée (rien n'est effacé).
  * - Les comptes utilisateurs restent ; seuls leurs accès à cet établissement disparaissent.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { assertNoSubscription } from "@/lib/services/billing/accounts";
+import { memeNom } from "@/lib/platform/texte";
+import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
+import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { allFor, mapLimit } from "@/lib/db/concurrency";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { archiveHaccpBeforePurge } from "@/lib/services/haccp/haccp-archive";
 import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
@@ -36,7 +41,10 @@ export class EstablishmentDeletionError extends DomainError {
   }
 }
 
-/** Libellés lisibles, regroupés par thème, pour l'écran de confirmation et le journal d'audit. */
+/**
+ * Libellés lisibles, regroupés par thème : écran de confirmation, journal et noms des fichiers de l'archive complète.
+ * Toute table qui porte `organization_id` est décrite ici (C07-062, tests/integration/tables-nommees.test.ts).
+ */
 const GROUPS: { key: string; label: string; tables: Record<string, string> }[] = [
   {
     key: "structure",
@@ -45,6 +53,8 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       companies: "société",
       company_holdings: "participations entre sociétés",
       establishments: "établissements",
+      establishment_group_establishments: "restaurants des groupes",
+      establishment_fee_rules: "commissions des plateformes et redevances",
     },
   },
   {
@@ -56,6 +66,14 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       sales_payments: "paiements de tickets",
       sales_service_periods: "horaires de service",
       monthly_budgets: "budgets mensuels",
+      sales_families: "familles de ventes",
+      sales_family_rules: "règles de classement des ventes",
+      sales_import_profiles: "modèles d'import de caisse",
+      sales_month_history: "ventes mensuelles des années passées",
+      sales_product_recipes: "plats de la caisse reliés aux fiches techniques",
+      sales_product_recipe_history: "historique des plats reliés aux fiches techniques",
+      sales_server_links: "serveurs de la caisse reliés aux salariés",
+      forecast_events: "événements de prévision",
     },
   },
   {
@@ -70,6 +88,36 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       credit_request_lines: "lignes d'avoir",
       credit_request_photos: "photos d'avoir",
       expense_entries: "charges saisies",
+      suppliers: "fournisseurs",
+      supplier_customer_refs: "numéros de client chez les fournisseurs",
+      supplier_logos: "logos des fournisseurs",
+      supplier_offers: "articles proposés par les fournisseurs",
+      supplier_offer_prices: "prix des fournisseurs",
+      supplier_payment_notices: "avis de paiement aux fournisseurs",
+      supplier_payment_notice_settings: "réglages des avis de paiement",
+      purchase_items: "produits achetés",
+      purchase_families: "familles de produits",
+      purchase_budgets: "budgets d'achat",
+      purchase_carts: "paniers en cours",
+      purchase_order_groups: "commandes groupées",
+      purchasing_weekly_digests: "résumés d'achat de la semaine",
+      order_templates: "commandes types",
+      order_template_lines: "lignes des commandes types",
+      catalog_price_changes: "changements de prix du catalogue",
+      price_list_inboxes: "adresses de réception des tarifs",
+      price_list_mail_results: "tarifs reçus par e-mail",
+      price_requests: "demandes de prix",
+      price_request_lines: "lignes des demandes de prix",
+      price_request_offers: "réponses aux demandes de prix",
+      price_request_suppliers: "fournisseurs consultés",
+      credit_request_receipts: "avoirs reçus",
+      delivery_note_scans: "bons de livraison photographiés",
+      invoice_label_links: "libellés de facture reliés aux produits",
+      platform_offer_account_prices: "prix du catalogue commun pour ce compte",
+      platform_offer_assignments: "articles du catalogue commun attribués",
+      platform_offer_hidden: "articles du catalogue commun masqués",
+      platform_supplier_assignments: "fournisseurs du catalogue commun attribués",
+      platform_supplier_hidden: "fournisseurs du catalogue commun masqués",
     },
   },
   {
@@ -96,6 +144,31 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       employee_reviews: "entretiens",
       employee_skills: "compétences évaluées",
       staff_meals: "repas du personnel",
+      clock_event_photos: "photos de pointage",
+      clock_event_signatures: "signatures de pointage",
+      clock_qr_settings: "réglages du pointage par QR code",
+      employee_availabilities: "disponibilités",
+      employee_health_coverages: "mutuelles des salariés",
+      employee_signatures: "signatures des salariés",
+      employee_transport_allowances: "indemnités de transport",
+      employee_transport_passes: "titres de transport",
+      employee_transport_requests: "demandes de remboursement de transport",
+      employer_signatures: "signatures de l'employeur",
+      establishment_contract_trames: "trames de contrat",
+      job_sheets: "fiches de poste",
+      skills: "compétences",
+      leave_settings: "réglages des congés",
+      leave_adjustments: "corrections des compteurs de congés",
+      hour_bank_adjustments: "corrections du compteur d'heures",
+      payroll_bonuses: "primes",
+      payroll_deductions: "retenues sur salaire",
+      payroll_month_closings: "mois de paie clôturés",
+      payslip_batches: "lots de bulletins de paie",
+      planning_day_budgets: "budgets du planning par jour",
+      planning_notices: "plannings envoyés",
+      planning_rest_prefills: "repos préremplis",
+      planning_signature_requests: "demandes de signature du planning",
+      planning_signatures: "plannings signés",
     },
   },
   {
@@ -128,6 +201,20 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       haccp_pms_versions: "versions validées du plan de maîtrise sanitaire",
       haccp_import_batches: "fichiers d'historique HACCP importés",
       haccp_imported_records: "enregistrements HACCP importés",
+      reception_control_photos: "photos des contrôles à réception",
+      haccp_day_settings: "heures et jours des contrôles HACCP",
+      haccp_establishment_archives: "archives HACCP d'établissements supprimés",
+      haccp_late_alerts: "alertes de contrôles en retard",
+      haccp_pms_profiles: "plan de maîtrise sanitaire",
+      haccp_sealed_exports: "dossiers HACCP scellés",
+      haccp_sealed_archives: "empreintes des dossiers scellés d'établissements supprimés",
+      hygiene_rule_signatures: "règles d'hygiène signées",
+      lab_contracts: "contrats de laboratoire",
+      lab_documents: "rapports de laboratoire",
+      lab_visits: "passages du laboratoire",
+      pest_control_contracts: "contrats de lutte contre les nuisibles",
+      pest_control_documents: "documents de lutte contre les nuisibles",
+      pest_control_visits: "passages de lutte contre les nuisibles",
     },
   },
   {
@@ -137,6 +224,11 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       business_documents: "documents (factures clients, bons…)",
       business_document_versions: "fichiers remplacés des documents",
       quotes: "devis",
+      media_assets: "photothèque",
+      sales_guides: "étapes de vente",
+      sales_quizzes: "questionnaires de vente",
+      sales_quiz_answers: "réponses aux questionnaires de vente",
+      objective_sendings: "envois des objectifs",
     },
   },
   {
@@ -151,6 +243,8 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       stock_transfers: "transferts de stock",
       stock_transfer_lines: "lignes de transfert",
       purchase_control_settings: "seuils d'achat",
+      stock_expiry_lots: "lots et dates limites",
+      express_counts: "inventaires express",
     },
   },
   {
@@ -164,6 +258,16 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       pennylane_records: "pièces lues dans Pennylane",
       treasury_settings: "réglages de trésorerie (TVA, seuil)",
       integration_connections: "connexions (Pennylane, fiche Google…)",
+      bank_rules: "règles de classement bancaire",
+      fixed_assets: "immobilisations",
+      period_closes: "mois clôturés",
+      pennylane_category_mappings: "catégories Pennylane reliées",
+      pennylane_category_spreads: "charges Pennylane étalées",
+      pennylane_item_prices: "prix lus dans les factures Pennylane",
+      pennylane_match_decisions: "rapprochements Pennylane décidés",
+      integration_sync_runs: "lectures des connexions",
+      ad_budgets: "budgets publicitaires",
+      ad_spend_days: "dépenses publicitaires par jour",
     },
   },
   {
@@ -184,6 +288,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       review_publications: "réponses publiées ou prévues sur Google",
       google_post_settings: "réglages des actualités Google",
       google_posts: "actualités Google prévues ou publiées",
+      google_listing_photos: "photos envoyées sur la fiche Google",
       leads: "contacts commerciaux",
       lead_activities: "suivis commerciaux",
       marketing_campaigns: "campagnes",
@@ -193,6 +298,20 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       set_menus: "menus prédéfinis",
       seo_profiles: "fiches de référencement",
       seo_listings: "suivi des annuaires",
+      customers: "clients",
+      reservation_waitlist: "liste d'attente",
+      group_bookings: "réservations de groupe",
+      group_booking_changes: "modifications des réservations de groupe",
+      partner_booking_imports: "réservations reçues des partenaires",
+      booking_channels: "canaux de réservation",
+      booking_button_clicks: "clics sur le bouton de réservation",
+      loyalty_cards: "cartes de fidélité",
+      loyalty_wallet_registrations: "cartes de fidélité sur téléphone",
+      review_platforms: "plateformes d'avis",
+      review_platform_ratings: "notes sur les plateformes d'avis",
+      review_qr_scans: "QR code d'avis scannés",
+      group_campaigns: "campagnes communes du groupe",
+      group_campaign_sites: "restaurants des campagnes communes",
     },
   },
   {
@@ -205,6 +324,11 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       social_posts: "publications Instagram et Facebook",
       xiaohongshu_profiles: "compte et réglages Xiaohongshu",
       xiaohongshu_posts: "publications Xiaohongshu",
+      social_videos: "vidéos",
+      social_video_parts: "morceaux de vidéos en cours d'envoi",
+      marketing_files: "fichiers marketing",
+      whatsapp_settings: "réglages WhatsApp",
+      whatsapp_sends: "envois WhatsApp",
     },
   },
   {
@@ -214,11 +338,17 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       establishment_regulatory_profiles: "profil réglementaire",
       compliance_items: "suivi des obligations",
       privacy_requests: "demandes RGPD de l'établissement",
+      register_entries: "lignes du registre de sécurité et des analyses",
+      safety_devices: "moyens de secours",
+      accident_records: "accidents bénins",
       duerp_units: "unités de travail du DUERP",
       duerp_risks: "risques du DUERP",
       duerp_versions: "versions publiées du DUERP",
       posting_records: "affichages",
       inspection_shares: "liens temporaires pour le contrôleur",
+      directory_contacts: "annuaire",
+      retention_holds: "fiches gardées au-delà de leur durée",
+      retention_states: "suivi des durées de conservation",
     },
   },
   {
@@ -232,6 +362,67 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       maintenance_quotes: "devis de réparation",
       maintenance_invoices: "factures de réparation et d'entretien",
       incidents: "incidents",
+    },
+  },
+  {
+    key: "recipes",
+    label: "Fiches techniques",
+    tables: {
+      recipes: "fiches techniques",
+      recipe_lines: "ingrédients des fiches techniques",
+      recipe_versions: "versions des fiches techniques",
+      recipe_categories: "catégories de fiches techniques",
+      dish_quality_checks: "contrôles qualité des plats",
+      allergen_pages: "pages publiques des allergènes",
+    },
+  },
+  {
+    key: "mail",
+    label: "E-mails, notifications et automatisations",
+    tables: {
+      mail_accounts: "boîtes e-mail reliées",
+      mail_messages: "e-mails lus",
+      mail_documents: "pièces jointes lues",
+      email_outbox: "e-mails envoyés",
+      email_attachments: "pièces jointes envoyées",
+      notifications: "notifications",
+      notification_deliveries: "envois des notifications",
+      notification_preferences: "préférences de notification",
+      notification_templates: "modèles de notification",
+      automation_rules: "automatisations",
+      automation_settings: "réglages des automatisations",
+      automation_runs: "exécutions des automatisations",
+      automation_occurrences: "déclenchements des automatisations",
+      automation_pending: "automatisations en attente",
+      automation_approvals: "accords donnés aux automatisations",
+      automation_drafts: "brouillons préparés",
+      report_schedules: "rapports programmés",
+    },
+  },
+  {
+    key: "account",
+    label: "Compte, accès et journal",
+    tables: {
+      memberships: "accès des membres",
+      membership_establishments: "restaurants des membres",
+      account_invites: "invitations",
+      sessions: "connexions ouvertes",
+      push_subscriptions: "téléphones inscrits aux alertes",
+      tablet_devices: "tablettes",
+      audit_log: "journal",
+      audit_chain_checks: "contrôles du journal",
+      sensitive_views: "consultations de données sensibles",
+      file_downloads: "téléchargements",
+      dashboard_layouts: "disposition des accueils",
+      onboarding_steps: "étapes de mise en place",
+      ai_conversations: "conversations avec IA.LTAIR",
+      ai_messages: "messages avec IA.LTAIR",
+      feedback_items: "demandes envoyées à ALTAIR",
+      feedback_comments: "réponses aux demandes",
+      feedback_pulses: "avis donnés sur ALTAIR",
+      feedback_testers: "testeurs",
+      envois_uniques: "formulaires déjà envoyés",
+      change_marks: "témoins de modification",
     },
   },
 ];
@@ -276,25 +467,23 @@ interface Fk {
 const q = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
 
 async function loadGraph(dbx: Conn) {
-  const fks = (
-    await dbx.execute(sql`
+  const [links, columns] = await allFor(dbx, [
+    () =>
+      dbx.execute(sql`
     SELECT cc.relname AS child, a.attname AS col, pc.relname AS parent, pa.attname AS pcol, c.confdeltype::text AS action, NOT a.attnotnull AS nullable
     FROM pg_constraint c
     JOIN pg_class cc ON cc.oid = c.conrelid JOIN pg_class pc ON pc.oid = c.confrelid
     JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
     JOIN pg_attribute pa ON pa.attrelid = c.confrelid AND pa.attnum = c.confkey[1]
     WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace AND array_length(c.conkey, 1) = 1
-    ORDER BY 1, 2`)
-  ).rows as unknown as Fk[];
-  const withEst = new Set(
-    (
-      (
-        await dbx.execute(
-          sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'establishment_id'`,
-        )
-      ).rows as { table_name: string }[]
-    ).map((r) => r.table_name),
-  );
+    ORDER BY 1, 2`),
+    () =>
+      dbx.execute(
+        sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'establishment_id'`,
+      ),
+  ]);
+  const fks = links.rows as unknown as Fk[];
+  const withEst = new Set((columns.rows as { table_name: string }[]).map((r) => r.table_name));
   return { fks, withEst };
 }
 
@@ -305,6 +494,10 @@ export interface PurgeRoot {
   organizationId: string;
 }
 
+/** Blocage que la personne peut lever elle-même : annuler les transferts (lien vers Stocks › Transferts à l'écran). */
+const TRANSFER_BLOCKER = "transferts de stock avec un autre établissement";
+export const isTransferBlocker = (b: string) => b.startsWith(TRANSFER_BLOCKER);
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tableau SQL d'UUID validés (`ARRAY[...]::uuid[]`, éventuellement vide : société sans établissement). */
 const uuidArray = (ids: string[]) => {
@@ -312,6 +505,23 @@ const uuidArray = (ids: string[]) => {
     throw new EstablishmentDeletionError("Identifiant invalide : rien n'a été effacé.");
   return `ARRAY[${ids.map((id) => `'${id}'`).join(", ")}]::uuid[]`;
 };
+
+const outsideBlocker = (table: string, n: number) =>
+  `${TABLE_GROUP.get(table)?.label ?? table} d'un autre établissement (${n})`;
+
+/** Compte plusieurs lots de lignes, 25 par requête, trois requêtes à la fois (une seule dans une transaction). */
+async function countTogether(dbx: Conn, parts: { table: string; where: string }[]): Promise<number[]> {
+  const packs = Array.from({ length: Math.ceil(parts.length / 25) }, (_, i) => parts.slice(i * 25, (i + 1) * 25));
+  const counted = await mapLimit(dbx, packs, 3, async (pack) => {
+    const selects = pack.map(
+      ({ table, where }, k) => `SELECT ${k} AS i, count(*)::int AS n FROM ${q(table)} WHERE ${where}`,
+    );
+    const r = await dbx.execute<{ i: number; n: number }>(sql.raw(selects.join(" UNION ALL ")));
+    const n = new Map(r.rows.map((row) => [row.i, row.n]));
+    return pack.map((_, k) => n.get(k) ?? 0);
+  });
+  return counted.flat();
+}
 
 /**
  * Parcourt les données qui dépendent de la racine (établissement ou société), des plus profondes aux plus proches.
@@ -324,6 +534,7 @@ async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" |
   const counts = new Map<string, number>();
   const seen = new Map<string, string[]>(); // mode « count » : une ligne atteinte par deux chemins n'est comptée qu'une fois
   const blockers: string[] = [];
+  const outside: { table: string; where: string }[] = []; // mode « count » : lignes d'autres établissements, comptées ensemble
   const arr = uuidArray(scope);
   const inScope = `= ANY (${arr})`;
   const rootWhere = `id = ANY (${uuidArray([root.id])}) AND organization_id = ANY (${uuidArray([root.organizationId])})`;
@@ -352,12 +563,14 @@ async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" |
       if (fk.col !== "establishment_id" && withEst.has(fk.child)) {
         childWhere = `${refs} AND establishment_id ${inScope}`;
         const others = `${refs} AND establishment_id <> ALL (${arr})`;
-        const n = await count(fk.child, others);
-        if (n > 0) {
-          if (fk.nullable && mode === "delete")
+        // Aperçu : un lien facultatif ne bloque rien, inutile de le compter ; les autres sont comptés à la fin, par paquets.
+        if (mode === "count") {
+          if (!fk.nullable) outside.push({ table: fk.child, where: others });
+        } else {
+          const n = await count(fk.child, others);
+          if (n > 0 && fk.nullable)
             await dbx.execute(sql.raw(`UPDATE ${q(fk.child)} SET ${q(fk.col)} = NULL WHERE ${others}`));
-          else if (!fk.nullable)
-            blockers.push(`${TABLE_GROUP.get(fk.child)?.label ?? fk.child} d'un autre établissement (${n})`);
+          else if (n > 0) blockers.push(outsideBlocker(fk.child, n));
         }
       }
       await visit(fk.child, childWhere, [...path, fk.child]);
@@ -369,18 +582,45 @@ async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" |
     }
   }
   // Transferts de stock (FIN-STOCK-008) : si l'autre établissement reste en place, son stock en dépend → bloquant.
-  // Un transfert entre deux établissements effacés ensemble (même société) est simplement effacé.
-  const transfers = await count(
-    "stock_transfers",
-    `(from_establishment_id ${inScope}) <> (to_establishment_id ${inScope})`,
-  );
+  // Un transfert entre deux établissements effacés ensemble (même société) est simplement effacé. Un transfert annulé ne
+  // compte dans aucun stock : il part aussi (audit 360° C07-004, avant : suppression impossible pour toujours).
+  const transfers = await count("stock_transfers", `${crossTransfers(arr)} AND cancelled_at IS NULL`);
   if (transfers > 0) {
-    blockers.push(`transferts de stock avec un autre établissement (${transfers})`);
+    blockers.push(`${TRANSFER_BLOCKER} (${transfers})`);
     if (mode === "delete") return { counts, blockers };
   }
   await visit(root.table, rootWhere, [root.table]);
-  for (const [table, wheres] of seen) counts.set(table, await count(table, wheres.map((w) => `(${w})`).join(" OR ")));
+  // Audit vitesse du 23/12/2026 : les tables sont comptées par paquets dans une même requête (avant : une requête par table).
+  const tables = [...seen].map(([table, wheres]) => ({ table, where: wheres.map((w) => `(${w})`).join(" OR ") }));
+  const n = await countTogether(dbx, [...tables, ...outside]);
+  tables.forEach((t, i) => counts.set(t.table, n[i]!));
+  outside.forEach((t, i) => {
+    const others = n[tables.length + i]!;
+    if (others > 0) blockers.push(outsideBlocker(t.table, others));
+  });
   return { counts, blockers };
+}
+
+/** Transferts de stock entre un établissement du périmètre et un autre qui reste. */
+const crossTransfers = (arr: string) =>
+  `(from_establishment_id = ANY (${arr})) <> (to_establishment_id = ANY (${arr}))`;
+
+/**
+ * Efface les transferts ANNULÉS avec un établissement qui reste (leur création et leur annulation sont au journal). La garde
+ * « transfert figé » demande les deux établissements : elle est ouverte pour ces seules lignes, puis refermée.
+ */
+async function purgeCancelledTransfers(tx: Tx, scope: string[]): Promise<number> {
+  const where = `${crossTransfers(uuidArray(scope))} AND cancelled_at IS NOT NULL`;
+  const rows = (
+    await tx.execute(
+      sql.raw(`SELECT id, from_establishment_id AS a, to_establishment_id AS b FROM stock_transfers WHERE ${where}`),
+    )
+  ).rows as { id: string; a: string; b: string }[];
+  if (!rows.length) return 0;
+  const ids = [...new Set(rows.flatMap((r) => [r.a, r.b]))];
+  await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${ids.join(",")}, true)`);
+  await tx.execute(sql.raw(`DELETE FROM stock_transfers WHERE id = ANY (${uuidArray(rows.map((r) => r.id))})`));
+  return rows.length;
 }
 
 /** Ce qui serait effacé pour ce périmètre (aucune modification). */
@@ -395,10 +635,52 @@ export async function previewScope(dbx: Conn, root: PurgeRoot, scope: string[], 
  */
 export async function purgeScope(tx: Tx, root: PurgeRoot, scope: string[]) {
   uuidArray(scope);
+  const cancelled = await purgeCancelledTransfers(tx, scope);
   await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${scope.join(",")}, true)`);
+  // Prénoms des salariés sur les comptes de ces tablettes : ils restaient après l'effacement du restaurant (C14-130).
+  const devices = await tx
+    .select({ id: schema.tabletDevices.id })
+    .from(schema.tabletDevices)
+    .where(inArray(schema.tabletDevices.establishmentId, scope));
+  await forgetTabletPeople(tx, root.organizationId, { deviceIds: devices.map((d) => d.id) });
   const { counts, blockers } = await walk(tx, root, scope, "delete");
+  if (cancelled) counts.set("stock_transfers", (counts.get("stock_transfers") ?? 0) + cancelled);
   await tx.execute(sql`SELECT set_config('altair.purge_establishment', '', true)`);
   return { counts, blockers };
+}
+
+/**
+ * Gérants de groupe (Admin ALTAIR) dont le dernier établissement ici vient d'être effacé : leur accès est retiré (C14-050).
+ * Il restait ouvert sur le compte, sans établissement, et le propriétaire ne pouvait pas le retirer lui-même (`viaGroup`).
+ * À appeler dans la transaction de la suppression, après `purgeScope`.
+ */
+export async function closeEmptyGroupAccess(tx: Tx, ctx: AccessContext) {
+  const M = schema.memberships,
+    ME = schema.membershipEstablishments,
+    S = schema.sessions;
+  const gone = await tx
+    .delete(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        eq(M.viaGroup, true),
+        eq(M.allEstablishments, false),
+        notExists(tx.select({ id: ME.membershipId }).from(ME).where(eq(ME.membershipId, M.id))),
+      ),
+    )
+    .returning({ id: M.id, userId: M.userId });
+  for (const m of gone) {
+    await tx.delete(S).where(and(eq(S.userId, m.userId), eq(S.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      // Geste du restaurant, pas de l'administration ALTAIR : son propre journal, pas « platform. ».
+      action: "member.remove",
+      entityType: "membership",
+      entityId: m.id,
+      before: { userId: m.userId },
+    });
+  }
 }
 
 export function summarize(counts: Map<string, number>, internal: Set<string> = INTERNAL) {
@@ -465,13 +747,14 @@ export async function deleteEstablishment(
 ) {
   return dbx.transaction(async (tx) => {
     const { e } = await guard(ctx, input.establishmentId, tx);
-    if (input.confirmName.trim() !== e.name.trim())
+    if (!memeNom(input.confirmName, e.name))
       throw new EstablishmentDeletionError(
         `Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`,
       );
+    await assertNoSubscription(tx, ctx.organizationId, (m) => new EstablishmentDeletionError(m), e.id);
     await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
-    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
+    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR NO KEY UPDATE`);
     // HX-22 : registres HACCP figés en PDF (lecture seule) avant l'effacement ; impossible = rien n'est effacé.
     const haccpArchives = await archiveHaccpBeforePurge(tx as unknown as DB, ctx, [e.id]);
     const { counts, blockers } = await purgeScope(
@@ -488,6 +771,7 @@ export async function deleteEstablishment(
       .from(schema.establishments)
       .where(and(eq(schema.establishments.id, e.id), eq(schema.establishments.organizationId, ctx.organizationId)));
     if (still) throw new EstablishmentDeletionError("Suppression incomplète : rien n'a été effacé.");
+    await closeEmptyGroupAccess(tx, ctx);
     const s = summarize(counts);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -502,6 +786,12 @@ export async function deleteEstablishment(
         haccpArchives,
         counts: Object.fromEntries([...counts].filter(([, n]) => n > 0)),
       },
+    });
+    await noticeOwners(tx, ctx.organizationId, {
+      kind: "restaurant_supprime",
+      title: `Restaurant supprimé : ${e.name}`,
+      body: "Toutes ses données ont été effacées. Si ce n'était pas voulu, changez votre mot de passe et prévenez l'équipe ALTAIR.",
+      href: "/administration",
     });
     return { name: e.name, haccpArchives, ...s };
   });

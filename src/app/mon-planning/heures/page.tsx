@@ -6,9 +6,10 @@ import { asBankDays, hourBankYearEndAlert } from "@/lib/services/team/hour-bank"
 import { addDays, fmtHours, shortDate } from "@/lib/team/planning";
 import { LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, EmptyState } from "@/components/ui/primitives";
+import { Alert } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { signedHours } from "./format";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Mes heures" };
 const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
@@ -30,53 +31,59 @@ export default async function MyHoursPage({
   const today = todayParis();
   const month = sp.mois && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
   const c = await myCounters(s.ctx, { month, today });
-  if (!c?.month)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
+  if (!c?.month) return <NotLinked title="Mes heures" />;
   const m = c.month,
     bank = c.bank,
     leave = c.leave;
   const current = month === today.slice(0, 7);
+  /** Mois terminé : plus rien ne « s'affichera », le message ne promet plus un planning (tour 41). */
+  const past = month < today.slice(0, 7);
   return (
     <>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mes heures</h1>
-      <div className="mb-4 flex items-center gap-2">
-        <Link
-          href={`/mon-planning/heures?mois=${shiftMonth(month, -1)}`}
-          className={navBtn}
-          aria-label="Mois précédent"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </Link>
-        <div className="min-w-0 flex-1 text-center">
-          <p className="text-sm font-semibold capitalize text-fg">{m.label}</p>
-          {current ? (
-            <p className="text-xs text-muted">En direct</p>
-          ) : (
-            <Link href="/mon-planning/heures" className="text-xs font-medium text-accent">
-              Revenir à ce mois
-            </Link>
-          )}
+      <div className="@container mb-4">
+        <div className="flex items-center gap-2 @max-[15rem]:flex-wrap @max-[15rem]:justify-between">
+          <Link
+            href={`/mon-planning/heures?mois=${shiftMonth(month, -1)}`}
+            className={navBtn}
+            aria-label="Mois précédent"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Link>
+          <div className="min-w-0 flex-1 text-center @max-[15rem]:-order-1 @max-[15rem]:basis-full">
+            <p className="text-sm font-semibold capitalize text-fg">{m.label}</p>
+            {current ? (
+              <p className="text-xs text-muted">En direct</p>
+            ) : (
+              <Link
+                href="/mon-planning/heures"
+                className="-my-3 inline-flex min-h-11 items-center px-3 text-xs font-medium text-accent"
+              >
+                Voir le mois en cours
+              </Link>
+            )}
+          </div>
+          <Link href={`/mon-planning/heures?mois=${shiftMonth(month, 1)}`} className={navBtn} aria-label="Mois suivant">
+            <ChevronRight className="h-4 w-4" />
+          </Link>
         </div>
-        <Link href={`/mon-planning/heures?mois=${shiftMonth(month, 1)}`} className={navBtn} aria-label="Mois suivant">
-          <ChevronRight className="h-4 w-4" />
-        </Link>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <section className={card} data-my-month>
           {/* Audit RH R-15 : rien de publié ce mois → on montre ce qui est prévu au contrat plutôt qu'un « 0 h » qui inquiète. */}
           {m.total === 0 && m.unpublished > 0 && m.contractMonth !== null ? (
             <div data-my-month-pending>
-              <p className="text-xs font-medium text-muted">Prévu au contrat ce mois-ci</p>
+              <p className="text-xs font-medium text-muted">
+                {current ? "Prévu au contrat ce mois-ci" : "Prévu au contrat pour ce mois"}
+              </p>
               <p className="num mt-1 text-h1 font-bold leading-none tracking-[-0.03em] text-fg">
                 {fmtHours(m.contractMonth)}
               </p>
               <p className="mt-1 text-xs text-muted">
-                Vos heures s&apos;affichent ici dès que votre responsable publie le planning de la semaine.
+                {past
+                  ? "Aucune heure prévue, pointée ni validée ce mois-là."
+                  : "Vos heures s'affichent ici dès que votre responsable publie le planning de la semaine."}
               </p>
             </div>
           ) : (
@@ -88,40 +95,45 @@ export default async function MyHoursPage({
           <dl className="mt-3 divide-y divide-border text-sm">
             <div className="flex justify-between py-1.5">
               <dt>Validées</dt>
-              <dd className="num font-semibold">{fmtHours(m.validated)}</dd>
+              <dd className="num whitespace-nowrap font-semibold">{fmtHours(m.validated)}</dd>
             </div>
             <div className="flex justify-between py-1.5">
               <dt>Prévues</dt>
-              <dd className="num font-semibold">{fmtHours(m.planned)}</dd>
+              <dd className="num whitespace-nowrap font-semibold">{fmtHours(m.planned)}</dd>
             </div>
             {m.clocked > 0 && (
               <div className="flex justify-between py-1.5" data-my-clocked>
                 <dt>Pointées, à valider</dt>
-                <dd className="num font-semibold">{fmtHours(m.clocked)}</dd>
+                <dd className="num whitespace-nowrap font-semibold">{fmtHours(m.clocked)}</dd>
               </div>
             )}
             <div className="flex justify-between py-1.5">
               <dt>Jours travaillés</dt>
-              <dd className="num font-semibold">{m.workedDays}</dd>
+              <dd className="num whitespace-nowrap font-semibold">{m.workedDays}</dd>
             </div>
             {m.contractMonth !== null && (
               <div className="flex justify-between py-1.5">
                 <dt>Contrat ({String(Number(m.weeklyHours)).replace(".", ",")} h/sem.)</dt>
-                <dd className="num font-semibold">{fmtHours(m.contractMonth)}</dd>
+                <dd className="num whitespace-nowrap font-semibold">{fmtHours(m.contractMonth)}</dd>
               </div>
             )}
             {m.absences.map((a) => (
               <div key={a.kind} className="flex justify-between py-1.5">
                 <dt>{a.label}</dt>
-                <dd className="num font-semibold">{String(a.days).replace(".", ",")} j</dd>
+                <dd className="num whitespace-nowrap font-semibold">{String(a.days).replace(".", ",")} j</dd>
               </div>
             ))}
           </dl>
+          {m.contractPartial && (
+            <p className="mt-2 text-xs text-muted" data-contrat-partiel>
+              Heures du contrat comptées pour vos jours sous contrat seulement.
+            </p>
+          )}
           {m.unpublished > 0 && (
             <p className="mt-2 text-xs text-muted">
               {m.unpublished === 1
-                ? "1 semaine pas encore publiée : seules les heures déjà pointées ou validées y sont comptées."
-                : `${m.unpublished} semaines pas encore publiées : seules les heures déjà pointées ou validées y sont comptées.`}
+                ? `1 semaine ${past ? "non" : "pas encore"} publiée : seules les heures déjà pointées ou validées y sont comptées.`
+                : `${m.unpublished} semaines ${past ? "non" : "pas encore"} publiées : seules les heures déjà pointées ou validées y sont comptées.`}
             </p>
           )}
           <h2 className="mb-1 mt-4 text-sm font-bold text-fg">Semaine par semaine</h2>
@@ -130,7 +142,7 @@ export default async function MyHoursPage({
               <li key={w.monday}>
                 <Link
                   href={`/mon-planning?date=${w.monday}`}
-                  className="flex items-center justify-between gap-2 py-2 hover:text-accent"
+                  className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 py-2 hover:text-accent"
                 >
                   <span>
                     {w.label}{" "}
@@ -149,18 +161,22 @@ export default async function MyHoursPage({
                       {!w.published && <span className="ml-2 text-xs font-normal text-muted">pointées</span>}
                     </span>
                   ) : (
-                    <span className="text-xs text-muted">Pas encore publiée</span>
+                    <span className="text-xs text-muted">
+                      {addDays(w.monday, 6) < today ? "Non publiée" : "Pas encore publiée"}
+                    </span>
                   )}
                 </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted">Semaine entière, comparée au contrat.</p>
+          {m.weeks.some((w) => w.contract !== null) && (
+            <p className="mt-2 text-xs text-muted">Semaine entière, comparée au contrat, congés et arrêts déduits.</p>
+          )}
         </section>
 
         <div className="space-y-4">
           {bank && (
-            <section className={card} data-my-bank>
+            <section className={cn(card, "@container")} data-my-bank>
               <p className="text-xs font-medium text-muted">Bande d&apos;heures au {shortDate(bank.until)}</p>
               <p
                 className={cn(
@@ -188,13 +204,14 @@ export default async function MyHoursPage({
                   <Alert tone="warning" title="À ramener à 0 avant le 1er janvier" />
                 </div>
               )}
+              {/* Très grand texte sur petit téléphone : « Fait » et « Contrat » s'effacent, « Semaine par semaine » les donne déjà. */}
               {bank.weeks.length > 0 && (
                 <table className="mt-3 w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-muted">
                       <th className="py-1 font-medium">Semaine</th>
-                      <th className="py-1 text-right font-medium">Fait</th>
-                      <th className="py-1 text-right font-medium">Contrat</th>
+                      <th className="py-1 text-right font-medium @max-[15rem]:hidden">Fait</th>
+                      <th className="py-1 text-right font-medium @max-[15rem]:hidden">Contrat</th>
                       <th className="py-1 text-right font-medium">Écart</th>
                       <th className="py-1 text-right font-medium">Solde</th>
                     </tr>
@@ -203,8 +220,8 @@ export default async function MyHoursPage({
                     {bank.weeks.map((w) => (
                       <tr key={w.monday}>
                         <td className="py-1.5">{w.label}</td>
-                        <td className="num py-1.5 text-right">{fmtHours(w.done)}</td>
-                        <td className="num py-1.5 text-right text-muted">{fmtHours(w.base)}</td>
+                        <td className="num py-1.5 text-right @max-[15rem]:hidden">{fmtHours(w.done)}</td>
+                        <td className="num py-1.5 text-right text-muted @max-[15rem]:hidden">{fmtHours(w.base)}</td>
                         <td className={cn("num py-1.5 text-right", diffTone(w.diff))}>{signedHours(w.diff)}</td>
                         <td className="num py-1.5 text-right font-semibold">{signedHours(w.balance)}</td>
                       </tr>
@@ -216,7 +233,7 @@ export default async function MyHoursPage({
             </section>
           )}
 
-          {leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
+          {leave && (leave.cp.eligible || leave.rc.shown) && (
             <section className={card} data-my-leave-counters>
               {leave.cp.eligible && (
                 <>
@@ -232,20 +249,20 @@ export default async function MyHoursPage({
                   <dl className="mt-3 divide-y divide-border text-sm">
                     <div className="flex justify-between py-1.5">
                       <dt>Solde N-1</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.balancePrev)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balancePrev)}</dd>
                     </div>
                     <div className="flex justify-between py-1.5">
                       <dt>Solde N (en cours)</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
                     </div>
                     <div className="flex justify-between py-1.5">
                       <dt>Après les congés déjà posés</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.projected)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.projected)}</dd>
                     </div>
                   </dl>
                 </>
               )}
-              {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
+              {leave.rc.shown && (
                 <p className="mt-2 flex justify-between text-sm">
                   <span>Repos compensateur</span>
                   <strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>
@@ -254,11 +271,14 @@ export default async function MyHoursPage({
                 </p>
               )}
               <p className="mt-2 text-xs text-muted">
-                En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}.{" "}
-                <Link href="/mon-planning/absences" className="font-medium text-accent">
-                  Demander une absence
-                </Link>
+                En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}.
               </p>
+              <Link
+                href="/mon-planning/absences"
+                className="-mb-2 inline-flex min-h-11 items-center text-sm font-medium text-accent"
+              >
+                Demander une absence
+              </Link>
             </section>
           )}
           <p className="text-center text-xs text-muted">Indicatif : le bulletin de paie fait foi.</p>

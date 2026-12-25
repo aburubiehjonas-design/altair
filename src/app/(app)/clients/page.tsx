@@ -4,12 +4,7 @@ import { FilterChips } from "@/components/ui/filter-chips";
 import { AlertTriangle, Download, Star } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import {
-  CUSTOMER_FILTERS,
-  customerTags,
-  listCustomers,
-  type CustomerFilter,
-} from "@/lib/services/reservations/customers";
+import { CUSTOMER_FILTERS, customerTags, customerView, listCustomers } from "@/lib/services/reservations/customers";
 import { formatPhone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -29,18 +24,17 @@ export default async function CustomersPage({
 }) {
   const s = await requirePage("customers.view");
   const sp = await searchParams;
-  // Caractère nul retiré : PostgreSQL le refuse dans un texte (erreur 500 sinon, tour 8 Marketing).
-  const q = typeof sp.q === "string" ? sp.q.replace(/\0/g, "").trim().slice(0, 60) : "";
-  const filter = (CUSTOMER_FILTERS.find((f) => f.code === sp.f)?.code ?? "tous") as CustomerFilter;
-  const page = Math.max(1, Number(sp.p) || 1);
+  const { q, filter, tag } = customerView((k) => sp[k]);
   const canManage = hasPermission(s.ctx, "customers.manage");
-  const tag = typeof sp.tag === "string" ? sp.tag.replace(/\0/g, "").trim().slice(0, 30) : "";
   const [list, tags] = await Promise.all([
-    listCustomers(s.ctx, { q, filter, tag, page, today: todayParis() }),
+    listCustomers(s.ctx, { q, filter, tag, page: Number(sp.p) || 1, today: todayParis() }),
     customerTags(s.ctx),
   ]);
+  // Adresse gardée ou recherche resserrée : la liste donne la page réellement lue, jamais « page 9 sur 3 » (C04-108).
+  const { page } = list;
   const link = (o: Record<string, string>) =>
     `/clients?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(tag ? { tag } : {}), ...o })}`;
+  const narrowed = !!q || !!tag || filter !== "tous";
   const pill = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   return (
@@ -50,15 +44,15 @@ export default async function CustomersPage({
         title="Fiches clients"
         meta={`${pluriel(nombre(list.total), "client")}${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
         actions={
-          canManage ? (
+          canManage && list.total > 0 ? (
             <div className="flex flex-wrap gap-2">
               <a
-                href="/clients/export"
+                href={narrowed ? link({}).replace("/clients?", "/clients/export?") : "/clients/export"}
                 className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10"
                 download
               >
                 <Download className="h-4 w-4" aria-hidden />
-                Exporter (Excel)
+                {narrowed ? `Exporter ${pluriel(nombre(list.total), "fiche")} (Excel)` : "Exporter (Excel)"}
               </a>
             </div>
           ) : undefined
@@ -175,7 +169,7 @@ export default async function CustomersPage({
           {page > 1 && (
             <Link
               href={link({ p: String(page - 1) })}
-              className="rounded-btn border border-border px-3 py-2 font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex min-h-11 items-center rounded-btn border border-border px-3 font-semibold bg-surface lg:min-h-9 shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Précédente
             </Link>
@@ -186,7 +180,7 @@ export default async function CustomersPage({
           {page < list.pages && (
             <Link
               href={link({ p: String(page + 1) })}
-              className="rounded-btn border border-border px-3 py-2 font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex min-h-11 items-center rounded-btn border border-border px-3 font-semibold bg-surface lg:min-h-9 shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Suivante
             </Link>

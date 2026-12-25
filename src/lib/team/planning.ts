@@ -8,7 +8,9 @@
 import type { RuleCode } from "@/lib/help/rules";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { memoize } from "@/lib/cache/memo";
 import { paidMonthlyHours } from "./salary";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -64,17 +66,20 @@ export const fmtHours = (min: number) => {
 };
 
 const dayMs = 86_400_000;
+// Gardées en mémoire (audit vitesse du 23/12/2026) : une page Équipe les demandait des dizaines de milliers de fois.
+const msOfDay = memoize((iso: string) => Date.parse(`${iso}T00:00:00Z`));
+const dayOfMs = memoize((t: number) => new Date(t).toISOString().slice(0, 10));
 export const addDays = (iso: string, n: number) => {
-  const t = Date.parse(`${iso}T00:00:00Z`) + n * dayMs;
+  const t = msOfDay(iso) + n * dayMs;
   // Date abîmée (lien modifié, envoi fabriqué) : refus lisible au lieu de « Invalid time value » (v0.883).
-  if (!Number.isFinite(t)) throw new DomainError("Date invalide.");
-  return new Date(t).toISOString().slice(0, 10);
+  if (!Number.isFinite(t)) throw new DomainError("Date incomplète : choisissez le jour, le mois et l'année.");
+  return dayOfMs(t);
 };
 /** Lundi de la semaine de `iso`. */
-export const mondayOf = (iso: string) => {
+export const mondayOf = memoize((iso: string): string => {
   const dow = new Date(`${iso}T00:00:00Z`).getUTCDay();
   return addDays(iso, -((dow + 6) % 7));
-};
+});
 export const weekDates = (monday: string) => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 export const DAY_LABELS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] as const;
 export const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -143,6 +148,68 @@ export const ABSENCE_KINDS = [
   { code: "greve", label: "Grève", short: "Grève" },
 ] as const;
 /**
+ * Absences d'une journée entière pendant lesquelles le salarié ne travaille pas : un service resté au planning ce jour-là
+ * n'est plus attendu. N'y figurent pas le repos hebdomadaire et l'indisponibilité (préremplis, le responsable peut planifier
+ * quand même), ni la formation, l'examen, la visite médicale et le temps partiel thérapeutique (compatibles avec un service).
+ */
+export const ABSENT_ALL_DAY_KINDS: ReadonlySet<string> = new Set(
+  ABSENCE_KINDS.map((k) => k.code).filter(
+    (c) =>
+      ![
+        "repos_hebdo",
+        "indisponibilite",
+        "formation",
+        "examen",
+        "visite_medicale",
+        "temps_partiel_therapeutique",
+      ].includes(c),
+  ),
+);
+/** Une demande acceptée remplace un repos hebdomadaire ou une indisponibilité, jamais une autre absence déjà posée (C02-074). */
+export const blocksLeave = (existing: string, requested: string): boolean =>
+  ![requested, "repos_hebdo", "indisponibilite"].includes(existing);
+/** L'absence couvre tout le service : même règle que `expectedShift` (services/team/expected-shifts.ts). */
+export const absenceCoversShift = (part: string, s: { startTime: string; endTime: string }): boolean =>
+  part === "journee" ||
+  (part === "matin"
+    ? s.startTime < "14:00" && s.endTime <= "16:00" && s.endTime > s.startTime
+    : part === "apres_midi" && s.startTime >= "14:00");
+export const overlapsPart = (a: string, b: string): boolean => a === b || a === "journee" || b === "journee";
+/** Parties de la journée encore libres pour une absence `part`, une fois retirées celles déjà prises. */
+export function freeParts<P extends "journee" | "matin" | "apres_midi">(
+  part: P,
+  taken: readonly string[],
+): ("journee" | "matin" | "apres_midi")[] {
+  if (!taken.length) return [part];
+  const halves = part === "journee" ? (["matin", "apres_midi"] as const) : [part];
+  return halves.filter((h) => !taken.some((x) => overlapsPart(x, h)));
+}
+
+/** « Arrêt maladie du 12/01 au 14/01, Jour férié chômé le 25/12 » : jours qui se suivent et même motif regroupés. */
+export function postedAbsencesText(rows: readonly { date: string; kind: string; part: string }[]): string {
+  const d = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  return absenceSpans(rows)
+    .map(
+      (g) =>
+        `${absenceLabel(g.kind)} ${g.from === g.to ? `le ${d(g.from)}` : `du ${d(g.from)} au ${d(g.to)}`}${g.part === "matin" ? " (matin)" : g.part === "apres_midi" ? " (après-midi)" : ""}`,
+    )
+    .join(", ");
+}
+
+/** Absences posées jour par jour, regroupées quand les jours se suivent avec le même motif, de la plus ancienne à la dernière. */
+export function absenceSpans(
+  rows: readonly { date: string; kind: string; part: string }[],
+): { kind: string; part: string; from: string; to: string }[] {
+  const groups: { kind: string; part: string; from: string; to: string }[] = [];
+  for (const r of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
+    const g = groups.at(-1);
+    if (g && g.kind === r.kind && g.part === r.part && addDays(g.to, 1) === r.date) g.to = r.date;
+    else groups.push({ kind: r.kind, part: r.part, from: r.date, to: r.date });
+  }
+  return groups;
+}
+
+/**
  * Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et
  * l'absence injustifiée ; ni la récupération bande d'heures, v0.241). Payées ou non (sans solde, grève, mise à pied en font
  * partie) : la liste dit seulement que ces heures ne sont pas dues (audit RH RHP-22, v0.597, ancien nom PAID_ABSENCE_KINDS).
@@ -176,6 +243,8 @@ export const CONTRACT_EXEMPT_ABSENCE_KINDS = new Set([
   "proche_aidant",
   "mise_a_pied",
   "greve",
+  // Motif masqué (`absence-privacy.ts`) : jamais enregistré, compté comme une absence ordinaire.
+  "absent",
 ]);
 /** Absences les plus utilisées, en haut de la liste de choix. */
 export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", "repos_hebdo"] as const;
@@ -183,8 +252,9 @@ export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", 
 export function shiftMeals(shifts: { meals: number; noShow?: boolean | null }[]) {
   return shifts.reduce((n, s) => n + (s.noShow ? 0 : s.meals), 0);
 }
-export const absenceLabel = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k;
-/** « absent » : absence d'un collègue vue par un salarié, sans le motif. */
+export const absenceLabel = (k: string) =>
+  k === "absent" ? "Absent" : (ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k);
+/** « absent » : absence vue sans le motif (collègue, ou membre qui ne gère pas les dossiers, `absence-privacy.ts`). */
 export const absenceShort = (k: string) =>
   k === "absent" ? "Absent" : (ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k);
 export const ABSENCE_PARTS = [
@@ -224,6 +294,12 @@ export interface PlannedAbsence {
   part: string;
 }
 /** `rule` : la bulle « ? » qui explique la règle en une phrase avec sa source (src/lib/help/rules.ts, AUTONOMIE-005). */
+/** Un service est-il publié ? La semaine peut l'être pour une partie des équipes seulement (`null` : toutes). */
+export const publishedForTeam = (
+  week: { publishedAt: Date | null; publishedTeams: string[] | null } | null | undefined,
+  team: string,
+): boolean => !!week?.publishedAt && (!week.publishedTeams || week.publishedTeams.includes(team));
+
 /**
  * Délai de prévenance (audit RH RHP-10, v0.597) : un horaire de salarié à temps partiel changé après la publication,
  * moins de 7 jours avant le jour concerné (3 jours avec accord, art. L3123-24 et L3123-31, à valider par le cabinet).
@@ -245,7 +321,7 @@ export interface ComplianceAlert {
 }
 
 /**
- * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) pour le repos de 11 h.
+ * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) et le lundi suivant pour le repos de 11 h.
  */
 export function checkEmployeeWeek(
   employeeId: string,
@@ -256,11 +332,18 @@ export function checkEmployeeWeek(
   opts: WeekCheckOptions = {},
 ): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
-  const minorAge = opts.birthDate ? ageOn(opts.birthDate, monday) : null;
-  const minor = minorAge !== null && minorAge < 18 ? (minorAge < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
+  // L'âge se lit le jour du service : à partir de son anniversaire, les règles changent en pleine semaine (C02-149).
+  const minorOn = (day: string): MinorRules | null => {
+    const age = opts.birthDate ? ageOn(opts.birthDate, day) : null;
+    return age !== null && age < 18 ? (age < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
+  };
   const days = weekDates(monday);
-  const own = shifts
-    .filter((s) => s.employeeId === employeeId)
+  /** Durée et repos de la semaine entière : l'âge du lundi, le plus protecteur. */
+  const minor = minorOn(monday);
+  const nextMonday = addDays(monday, 7);
+  const mine = shifts.filter((s) => s.employeeId === employeeId);
+  const own = mine
+    .filter((s) => !opts.idle?.has(s.id))
     .map((s) => {
       const sp = span(s);
       const base = (Date.parse(`${s.date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 60_000;
@@ -277,22 +360,25 @@ export function checkEmployeeWeek(
       message: `${fmtHours(total)} planifiées : 48 h maximum par semaine`,
       rule: "semaine_max",
     });
-  const max = minor ? minor.dailyMax : dailyMaxMinutes(team);
   for (const d of days) {
+    const young = minorOn(d);
+    const max = young ? young.dailyMax : dailyMaxMinutes(team);
     const m = inWeek.filter((x) => x.s.date === d).reduce((n, x) => n + workedMinutes(x.s), 0);
     if (m > max)
       out.push({
         employeeId,
         date: d,
         level: "danger",
-        message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour${minor ? ` pour un mineur (${minor.ref})` : ""}`,
-        ...(minor ? {} : { rule: "jour_max" as const }),
+        message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour${young ? ` pour un mineur (${young.ref})` : ""}`,
+        ...(young ? {} : { rule: "jour_max" as const }),
       });
   }
   for (let i = 1; i < own.length; i++) {
     const prev = own[i - 1]!,
       cur = own[i]!;
-    if (!days.includes(cur.s.date)) continue;
+    // Lundi suivant : seul le repos après le dernier shift de cette semaine se vérifie ici (C02-026).
+    const after = cur.s.date === nextMonday && days.includes(prev.s.date);
+    if (!days.includes(cur.s.date) && !after) continue;
     if (cur.start < prev.end) {
       out.push({
         employeeId,
@@ -303,14 +389,15 @@ export function checkEmployeeWeek(
       continue;
     }
     // Repos quotidien : entre deux journées de travail (pas entre les deux services d'une coupure).
-    const rest = minor ? minor.dailyRest : HCR_DAILY_REST_MIN;
+    const young = minorOn(cur.s.date);
+    const rest = young ? young.dailyRest : HCR_DAILY_REST_MIN;
     if (cur.s.date !== prev.s.date && cur.start - prev.end < rest)
       out.push({
         employeeId,
         date: cur.s.date,
         level: "danger",
-        message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${minor ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
-        ...(minor ? {} : { rule: "repos_quotidien" as const }),
+        message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${young ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
+        ...(young ? {} : { rule: "repos_quotidien" as const }),
       });
   }
   // Audit ChatGPT JUR-04 (v0.565) : repos hebdomadaire CONTINU de 35 h (24 h + 11 h de repos quotidien, C. trav.
@@ -444,7 +531,7 @@ export function checkEmployeeWeek(
   }
   // Audit RH v0.631 : absence d'une demi-journée et shift le même jour, à vérifier (pas de chevauchement connu des heures).
   for (const a of absences.filter((x) => x.employeeId === employeeId && x.part !== "journee" && days.includes(x.date)))
-    if (inWeek.some((x) => x.s.date === a.date))
+    if (mine.some((x) => x.date === a.date))
       out.push({
         employeeId,
         date: a.date,
@@ -454,7 +541,7 @@ export function checkEmployeeWeek(
   for (const a of absences.filter(
     (x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date),
   )) {
-    if (inWeek.some((x) => x.s.date === a.date))
+    if (mine.some((x) => x.date === a.date))
       out.push({
         employeeId,
         date: a.date,
@@ -469,6 +556,7 @@ export function checkEmployeeWeek(
       total,
       days,
       minor,
+      minorOn,
       opts.previousWeeksMinutes ?? null,
     ),
   );
@@ -482,6 +570,11 @@ export function checkEmployeeWeek(
  * en moyenne sur 12 semaines ; art. 12 : nuit de 22 h à 7 h, travailleur de nuit, 44 h en moyenne sur 12 semaines). */
 
 export interface WeekCheckOptions {
+  /**
+   * Services laissés au planning d'un salarié absent (C02-057) : signalés « malgré l'absence », mais ce ne sont pas des
+   * heures de travail. Ils n'entrent ni dans les durées maximales, ni dans les repos.
+   */
+  idle?: ReadonlySet<string>;
   /** Date de naissance du salarié (fiche) : contrôles des moins de 18 ans. */
   birthDate?: string | null;
   /** Minutes planifiées des 11 semaines précédentes (moyenne sur 12 semaines) ; null = non chargé. */
@@ -569,6 +662,7 @@ function legalChecks(
   total: number,
   days: string[],
   minor: MinorRules | null,
+  minorOn: (day: string) => MinorRules | null,
   previous: number[] | null,
 ): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
@@ -577,23 +671,24 @@ function legalChecks(
   for (const s of week) {
     const { start, end } = span(s);
     const length = end - start;
-    if (minor) {
+    const young = minorOn(s.date);
+    if (young) {
       if (length > MINOR_PAUSE_AFTER_MIN && s.breakMinutes < MINOR_PAUSE_MIN)
         add(
           s.date,
           "danger",
           `Shift de ${fmtHours(length)} le ${shortDate(s.date)} : pause de 30 min dès 4h30 pour un mineur (C. trav. L3162-3)`,
         );
-      const night = minutesInWindow(s, minor.nightStart, minor.nightEnd);
+      const night = minutesInWindow(s, young.nightStart, young.nightEnd);
       if (night > 0) {
         // Hôtellerie-restauration : 22 h – 23 h 30 possible pour les 16-17 ans sur dérogation de l'inspection du travail (R3163-2).
-        const hcrOk = minor === MINOR_16_17 && minutesInWindow(s, 23 * 60 + 30, 6 * 60) === 0;
+        const hcrOk = young === MINOR_16_17 && minutesInWindow(s, 23 * 60 + 30, 6 * 60) === 0;
         add(
           s.date,
           hcrOk ? "warning" : "danger",
           hcrOk
             ? `Mineur après 22 h le ${shortDate(s.date)} : jusqu'à 23h30 seulement avec dérogation de l'inspection du travail (C. trav. R3163-2)`
-            : `Mineur la nuit le ${shortDate(s.date)} : interdit de ${fmtHours(minor.nightStart)} à ${fmtHours(minor.nightEnd)} (C. trav. L3163-2)`,
+            : `Mineur la nuit le ${shortDate(s.date)} : interdit de ${fmtHours(young.nightStart)} à ${fmtHours(young.nightEnd)} (C. trav. L3163-2)`,
         );
       }
     } else if (length >= PAUSE_AFTER_MIN && s.breakMinutes < PAUSE_MIN) {
@@ -807,7 +902,7 @@ export function staffByHour(
         continue;
       }
       slot.count++;
-      slot.teams[s.team] = (slot.teams[s.team] ?? 0) + 1;
+      slot.teams[s.team] = (valeurDe(slot.teams, s.team) ?? 0) + 1;
     }
     out.push(slot);
   }
@@ -852,10 +947,11 @@ export function replacementCandidates(
  * « 09:30 14:30 », « 11 à 15 ». Renvoie HH:MM ou null si illisible. 24h = minuit (00:00). Début = fin refusé.
  */
 export function parseTypedHours(raw: string): { startTime: string; endTime: string } | null {
-  const m = raw
-    .trim()
-    .toLowerCase()
-    .match(/^(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*(?:-|–|—|à|a|\/|\s)\s*(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*h?$/);
+  const saisie = raw.trim().toLowerCase();
+  if (saisie.length > 30) return null; // aucun horaire n'est plus long (C13-030)
+  const m = saisie.match(
+    /^(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*(?:-|–|—|à|a|\/|\s)\s*(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*h?$/,
+  );
   if (!m) return null;
   const one = (h: string, mm: string | undefined) => {
     const hh = Number(h),
@@ -867,4 +963,46 @@ export function parseTypedHours(raw: string): { startTime: string; endTime: stri
     endTime = one(m[3]!, m[4]);
   if (!startTime || !endTime || startTime === endTime) return null;
   return { startTime, endTime };
+}
+
+/** Ce que la fenêtre d'un shift affichait : joint à l'enregistrement, pour ne pas effacer le geste d'un collègue (C12-061). */
+export type ShiftVu = Partial<{
+  employeeId: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes: number;
+  tag: string | null;
+  note: string | null;
+  color: string | null;
+  meals: number;
+}>;
+const CHAMPS_VUS = [
+  "employeeId",
+  "date",
+  "startTime",
+  "endTime",
+  "breakMinutes",
+  "tag",
+  "note",
+  "color",
+  "meals",
+] as const;
+export const shiftVu = (s: ShiftVu): string =>
+  JSON.stringify(Object.fromEntries(CHAMPS_VUS.filter((k) => s[k] !== undefined).map((k) => [k, s[k] || ""])));
+/** Même empreinte pour une ligne d'émargement, qui n'affiche que les horaires prévus. */
+export const plannedVu = (p: { start: string; end: string; breakMinutes: number }): string =>
+  shiftVu({ startTime: p.start, endTime: p.end, breakMinutes: p.breakMinutes });
+/** Le shift enregistré est-il encore celui que la personne avait sous les yeux ? Illisible ou absent : pas de contrôle. */
+export function shiftEncoreVu(vu: string | null | undefined, actuel: Required<ShiftVu>): boolean {
+  if (!vu) return true;
+  let lu: unknown;
+  try {
+    lu = JSON.parse(vu);
+  } catch {
+    return true;
+  }
+  if (!lu || typeof lu !== "object") return true;
+  const champs = lu as Record<string, unknown>;
+  return CHAMPS_VUS.every((k) => champs[k] === undefined || champs[k] === (actuel[k] || ""));
 }

@@ -8,14 +8,17 @@
  */
 import { sansAccent } from "@/lib/format/sans-accent";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { JOB_SHEET_KIND, JOB_SHEET_LABEL } from "@/lib/administratif/job-sheets";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { fileSensitivity, managerCanReadFile, signatureFileCategory } from "@/lib/team/file-rules";
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
-import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
+import { DrawnSignatureError, parseDrawnSignature, pngIntact } from "@/lib/documents/drawn-signature";
 import {
   signatureCodeMail,
   signatureDoneMail,
@@ -23,16 +26,26 @@ import {
   signatureReminderMail,
   signatureRequestMail,
 } from "@/lib/mail/messages";
+import { assertNotAssistance, inAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
-import { activeMailConfig, teamMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
+import {
+  activeMailConfig,
+  personalMailConfig,
+  teamMailConfig,
+  enqueueMail,
+  mailLimitReached,
+  mailQuotaLeft,
+  type MailConfig,
+} from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
-import { DomainError } from "@/lib/errors";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
+import { DomainError, estRefus } from "@/lib/errors";
 
 export class SignatureError extends DomainError {}
 
@@ -46,6 +59,9 @@ export const SIGNABLE_KINDS: readonly HrDocKind[] = [
   "solde_tout_compte",
   "releve_heures",
 ];
+/** Après la sortie, seuls ces papiers se signent encore : le reçu pour solde de tout compte et le dernier relevé d'heures (C02-174). */
+export const signableFor = (kind: string, exited: boolean): boolean =>
+  SIGNABLE_KINDS.includes(kind as HrDocKind) && (!exited || kind === "solde_tout_compte" || kind === "releve_heures");
 export const SIGNATURE_STATUS_LABEL: Record<string, string> = {
   en_attente: "En attente de signature",
   signe: "Signé",
@@ -80,11 +96,23 @@ const norm = (s: string) =>
     .replace(/[^\p{L}]+/gu, " ")
     .trim();
 
+const MAIL_LIMIT = "Limite d'envoi d'e-mails atteinte : réessayez plus tard, ou reliez votre propre boîte.";
 async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig> {
   const cfg = await teamMailConfig(organizationId, dbx);
-  if (!cfg) throw new SignatureError("Activez d'abord l'envoi d'e-mails (Équipe › E-mails et signature).");
-  return cfg;
+  if (cfg) return cfg;
+  // Boîte ALTAIR de secours pleine pour l'heure ou le jour : rien à activer, il suffit d'attendre.
+  if (await mailLimitReached(organizationId, dbx)) throw new SignatureError(MAIL_LIMIT);
+  throw new SignatureError("Activez d'abord l'envoi d'e-mails (Réglages › Connexions).");
 }
+
+/** Pourquoi l'e-mail n'a pas été mis en file. */
+const refusal = async (organizationId: string, cfg: MailConfig, dbx: Parameters<typeof mailQuotaLeft>[2]) =>
+  (await mailQuotaLeft(organizationId, cfg, dbx))
+    ? "L'e-mail du salarié est mal écrit : corrigez-le sur sa fiche."
+    : MAIL_LIMIT;
+
+/** E-mail de la fiche aujourd'hui, ou null s'il a été retiré. */
+const currentEmail = (email: string | null | undefined) => email?.trim().toLowerCase() || null;
 
 async function employeeOf(r: Row, dbx: DB) {
   const [e] = await dbx.select().from(schema.employees).where(eq(schema.employees.id, r.employeeId));
@@ -214,12 +242,14 @@ export async function sendForSignature(
       expiresAt,
       sender: cfg.senderName,
     });
-    await enqueueMail(
+    const queued = await enqueueMail(
       tx,
       ctx.organizationId,
       { kind: "signature_demande", to: email, ...m, signatureRequestId: r!.id },
       cfg,
     );
+    // Sans e-mail en file, tout s'annule : la demande n'est pas dite envoyée et le lien d'avant reste valable.
+    if (!queued) throw new SignatureError(await refusal(ctx.organizationId, cfg, tx));
     // Audit RH R-19 (v0.438) : le salarié qui a Mon planning est aussi prévenu sur son téléphone (l'e-mail est déjà parti).
     const [emp] = await tx
       .select({ userId: schema.employees.userId })
@@ -281,7 +311,7 @@ export async function listSignatures(ctx: AccessContext, employeeId: string, dbx
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!e) return [];
   await requireEstablishment(ctx, e.est, dbx);
-  return dbx
+  const rows = await dbx
     .select(listColumns)
     .from(schema.signatureRequests)
     .where(
@@ -292,6 +322,16 @@ export async function listSignatures(ctx: AccessContext, employeeId: string, dbx
     )
     .orderBy(desc(schema.signatureRequests.createdAt))
     .limit(30);
+  // Un avertissement ou une fin de période d'essai ne s'annonce pas à un compte qui n'a pas le droit de l'ouvrir (C02-125).
+  const shown = rows.filter((r) => signatureFileCategory(r.kind) !== "autre" || managerCanReadFile(ctx, "autre"));
+  // Adresse du signataire, connexion, appareil et motif de refus : à qui tient les dossiers, comme le registre des plannings (C13-122).
+  const proof = seesCivilStatus(ctx);
+  return shown.map((r) => ({
+    ...r,
+    signerEmail: proof ? r.signerEmail : null,
+    refusalNote: proof ? r.refusalNote : null,
+    events: r.events.map(({ at, event }) => ({ at, event })),
+  }));
 }
 
 export async function cancelSignature(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -317,6 +357,68 @@ export async function cancelSignature(ctx: AccessContext, id: string, dbx: DB = 
   });
 }
 
+/** Fiche de poste retirée : personne ne doit plus la signer ni être relancé pour elle. Droits vérifiés par l'appelant. */
+export async function cancelSheetSignatures(ctx: AccessContext, jobSheetId: string, tx: DB): Promise<number> {
+  const R = schema.signatureRequests;
+  const rows = await tx
+    .update(R)
+    .set({ status: "annule", codeHash: null, events: appendEvent(event("annulation")) })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.jobSheetId, jobSheetId), eq(R.status, "en_attente")))
+    .returning({ id: R.id, employeeId: R.employeeId });
+  for (const r of rows)
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "signature.cancel",
+      entityType: "employee",
+      entityId: r.employeeId,
+      after: { id: r.id },
+    });
+  // La cloche n'annonce plus un document que le salarié ne trouverait pas.
+  const users = rows.length
+    ? await tx
+        .select({ userId: schema.employees.userId })
+        .from(schema.employees)
+        .where(
+          and(
+            eq(schema.employees.organizationId, ctx.organizationId),
+            inArray(
+              schema.employees.id,
+              rows.map((r) => r.employeeId),
+            ),
+          ),
+        )
+    : [];
+  await settleNotifications(tx, ctx.organizationId, {
+    kinds: ["document_a_signer"],
+    title: `Document à signer : ${JOB_SHEET_LABEL}`,
+    userIds: users.flatMap((u) => u.userId ?? []),
+  });
+  return rows.length;
+}
+
+/** Rappel dans la cloche et sur le téléphone du salarié, à la place de la demande précédente. */
+async function remindInApp(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  r: Pick<Row, "organizationId" | "kind" | "title">,
+  userId: string | null,
+) {
+  if (!userId) return;
+  // Même titre que la demande : sinon l'ancienne notification d'une fiche de poste reste à côté du rappel.
+  const label = r.kind === JOB_SHEET_KIND ? JOB_SHEET_LABEL : (HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title);
+  const title = `Document à signer : ${label}`;
+  const href = "/mon-planning/documents";
+  await settleNotifications(tx, r.organizationId, { kinds: ["document_a_signer"], title, href, userIds: [userId] });
+  await dispatchNotification(tx, r.organizationId, [userId], {
+    category: "documents_rh",
+    kind: "document_a_signer",
+    title,
+    body: "Rappel : il attend toujours votre signature dans Mon planning › Documents.",
+    href,
+    email: false,
+  });
+}
+
 /** Nouveau lien (l'ancien ne fonctionne plus), valable 14 jours. */
 export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
@@ -324,6 +426,9 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
   if (r.status !== "en_attente") throw new SignatureError("Cette demande n'est plus en attente.");
   const cfg = await requireMail(ctx.organizationId, dbx);
   const { e, organization } = await employeeOf(r, dbx);
+  // Adresse corrigée sur la fiche depuis l'envoi : le contrat ne repart jamais à l'ancienne (C02-063).
+  const to = currentEmail(e.email);
+  if (!to) throw new SignatureError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + LINK_DAYS * 86_400_000);
   await dbx.transaction(async (tx) => {
@@ -332,6 +437,7 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
       .set({
         tokenHash: hashToken(token),
         expiresAt,
+        signerEmail: to,
         codeHash: null,
         codesSent: 0,
         codeAttempts: 0,
@@ -355,19 +461,23 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
       expiresAt,
       sender: cfg.senderName,
     });
-    await enqueueMail(
-      tx,
-      ctx.organizationId,
-      { kind: "signature_demande", to: r.signerEmail, ...m, signatureRequestId: r.id },
-      cfg,
-    );
+    if (
+      !(await enqueueMail(
+        tx,
+        ctx.organizationId,
+        { kind: "signature_demande", to, ...m, signatureRequestId: r.id },
+        cfg,
+      ))
+    )
+      throw new SignatureError(await refusal(ctx.organizationId, cfg, tx));
+    await remindInApp(tx, r, e.userId);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "signature.resend",
       entityType: "employee",
       entityId: r.employeeId,
-      after: { id: r.id },
+      after: { id: r.id, ...(to !== r.signerEmail ? { emailChanged: true } : {}) },
     });
   });
 }
@@ -424,60 +534,80 @@ export async function runSignatureReminders(
         eq(schema.organizations.isDemo, false),
       ),
     );
+  const suite = chacun("relances de signature");
   let sent = 0;
   for (const r of pending) {
-    const due = nextReminderAt(r);
-    if (!due || due > now) continue;
-    if (r.lastReminderAt && now.getTime() - r.lastReminderAt.getTime() < 2 * 86_400_000) continue;
-    const cfg = await teamMailConfig(r.organizationId, dbx);
-    if (!cfg) continue;
-    const [e] = await dbx
-      .select({ firstName: schema.employees.firstName })
-      .from(schema.employees)
-      .where(eq(schema.employees.id, r.employeeId));
-    const [o] = await dbx
-      .select({ name: schema.organizations.name })
-      .from(schema.organizations)
-      .where(eq(schema.organizations.id, r.organizationId));
-    const token = randomBytes(32).toString("base64url");
-    await dbx.transaction(async (tx) => {
-      // Garde sur le statut et le compteur : une signature, une annulation ou une autre passe entre-temps l'emporte.
-      const [done] = await tx
-        .update(sr)
-        .set({
-          tokenHash: hashToken(token),
-          remindersSent: r.remindersSent + 1,
-          lastReminderAt: now,
-          events: appendEvent(event("relance")),
-        })
-        .where(and(eq(sr.id, r.id), eq(sr.status, "en_attente"), eq(sr.remindersSent, r.remindersSent)))
-        .returning({ id: sr.id });
-      if (!done) return;
-      const m = signatureReminderMail({
-        firstName: e?.firstName ?? "",
-        title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
-        organization: o?.name ?? "",
-        link: `${cfg.appUrl}/signer#jeton=${token}`,
-        expiresAt: r.expiresAt,
-        sender: cfg.senderName,
-      });
-      await enqueueMail(
-        tx,
-        r.organizationId,
-        { kind: "signature_relance", to: r.signerEmail, ...m, signatureRequestId: r.id },
-        cfg,
-      );
-      await writeAudit(tx, {
-        organizationId: r.organizationId,
-        userId: null,
-        action: "signature.remind",
-        entityType: "employee",
-        entityId: r.employeeId,
-        after: { id: r.id, reminder: r.remindersSent + 1 },
-      });
-      sent++;
-    });
+    await suite.essayer(
+      `document ${r.id}`,
+      async () => {
+        const due = nextReminderAt(r);
+        if (!due || due > now) return;
+        if (r.lastReminderAt && now.getTime() - r.lastReminderAt.getTime() < 2 * 86_400_000) return;
+        const cfg = await teamMailConfig(r.organizationId, dbx);
+        if (!cfg) return;
+        const [e] = await dbx
+          .select({
+            firstName: schema.employees.firstName,
+            email: schema.employees.email,
+            userId: schema.employees.userId,
+          })
+          .from(schema.employees)
+          .where(eq(schema.employees.id, r.employeeId));
+        const to = currentEmail(e?.email);
+        // Rien ne partirait : le lien déjà reçu reste valable et la relance n'est pas comptée (C02-102).
+        if (!to || !z.string().email().safeParse(to).success || !(await mailQuotaLeft(r.organizationId, cfg, dbx)))
+          return;
+        const [o] = await dbx
+          .select({ name: schema.organizations.name })
+          .from(schema.organizations)
+          .where(eq(schema.organizations.id, r.organizationId));
+        const token = randomBytes(32).toString("base64url");
+        await dbx.transaction(async (tx) => {
+          // Garde sur le statut et le compteur : une signature, une annulation ou une autre passe entre-temps l'emporte.
+          const [done] = await tx
+            .update(sr)
+            .set({
+              tokenHash: hashToken(token),
+              // Un code déjà parti à l'ancienne adresse ne sert plus.
+              ...(to !== r.signerEmail ? { signerEmail: to, codeHash: null } : {}),
+              remindersSent: r.remindersSent + 1,
+              lastReminderAt: now,
+              events: appendEvent(event("relance")),
+            })
+            .where(and(eq(sr.id, r.id), eq(sr.status, "en_attente"), eq(sr.remindersSent, r.remindersSent)))
+            .returning({ id: sr.id });
+          if (!done) return;
+          const m = signatureReminderMail({
+            firstName: e?.firstName ?? "",
+            title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
+            organization: o?.name ?? "",
+            link: `${cfg.appUrl}/signer#jeton=${token}`,
+            expiresAt: r.expiresAt,
+            sender: cfg.senderName,
+          });
+          await enqueueMail(
+            tx,
+            r.organizationId,
+            { kind: "signature_relance", to, ...m, signatureRequestId: r.id },
+            cfg,
+          );
+          // La demande prévenait aussi le téléphone, la relance non : un salarié qui ne lit pas ses e-mails n'était pas relancé.
+          await remindInApp(tx, r, e?.userId ?? null);
+          await writeAudit(tx, {
+            organizationId: r.organizationId,
+            userId: null,
+            action: "signature.remind",
+            entityType: "employee",
+            entityId: r.employeeId,
+            after: { id: r.id, reminder: r.remindersSent + 1 },
+          });
+          sent++;
+        });
+      },
+      r.organizationId,
+    );
   }
+  suite.conclure();
   return { sent };
 }
 
@@ -498,15 +628,18 @@ export async function signaturePdfForManager(
   assertPermission(ctx, "team.view");
   const r = await loadForManager(ctx, id, dbx);
   // Audit RH v0.611.5 : un contrat, un avenant ou un solde de tout compte (restreint) ne s'ouvre qu'avec team.sensitive.
-  if (!managerCanReadFile(ctx, signatureFileCategory(r.kind))) throw new PermissionDeniedError("team.sensitive");
+  // C02-125 : un avertissement ou une fin de période d'essai (« autre »), avec le droit de gérer l'équipe.
+  const category = signatureFileCategory(r.kind);
+  if (!managerCanReadFile(ctx, category))
+    throw new PermissionDeniedError(category === "autre" ? "team.manage" : "team.sensitive");
   const signed = r.status === "signe" && r.signedPdf;
   const bytes = openFileData(signed ? r.signedPdf! : r.documentPdf);
   const fileName = signed ? r.fileName.replace(/\.pdf$/, "-signe.pdf") : r.fileName;
-  const sensitivity = fileSensitivity(signatureFileCategory(r.kind));
+  const sensitivity = fileSensitivity(category);
   if (sensitivity !== "normal") {
     await dbx.insert(schema.fileDownloads).values({
       organizationId: ctx.organizationId,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "signature_request",
       entityId: r.id,
       fileName,
@@ -529,11 +662,17 @@ export async function mySignatures(ctx: AccessContext, dbx: DB = defaultDb) {
     .from(schema.signatureRequests)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.signatureRequests.employeeId))
     .where(
-      and(eq(schema.signatureRequests.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)),
+      and(
+        eq(schema.signatureRequests.organizationId, ctx.organizationId),
+        eq(schema.employees.userId, ctx.userId),
+        // Avant le plafond : des demandes annulées ne cachent pas un document à signer.
+        inArray(schema.signatureRequests.status, ["en_attente", "signe"]),
+      ),
     )
-    .orderBy(desc(schema.signatureRequests.createdAt))
+    // Ce qui reste à signer d'abord (« en_attente » avant « signe »).
+    .orderBy(asc(schema.signatureRequests.status), desc(schema.signatureRequests.createdAt))
     .limit(30);
-  return rows.filter((r) => r.status === "en_attente" || r.status === "signe");
+  return rows;
 }
 
 async function resolve(loc: Locator, dbx: DB): Promise<Row> {
@@ -543,7 +682,16 @@ async function resolve(loc: Locator, dbx: DB): Promise<Row> {
     [r] = await dbx
       .select()
       .from(schema.signatureRequests)
-      .where(eq(schema.signatureRequests.tokenHash, hashToken(loc.token)))
+      .where(
+        and(
+          eq(schema.signatureRequests.tokenHash, hashToken(loc.token)),
+          // Société fermée : plus rien à signer. Un document déjà signé reste lisible par la personne qui l'a signé.
+          or(
+            eq(schema.signatureRequests.status, "signe"),
+            organisationOuverte(schema.signatureRequests.organizationId),
+          ),
+        ),
+      )
       .limit(1);
     if (!r) throw new SignatureError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   } else {
@@ -574,6 +722,8 @@ function assertOpen(r: Row) {
 
 async function addEvent(r: Row, name: string, meta: Meta, dbx: DB, once = false) {
   if (once && r.events.some((e) => e.event === name)) return;
+  // Preuve de signature : ouvert ou lu par ALTAIR pendant une assistance n'est pas ouvert ou lu par le salarié (C13-134).
+  if (inAssistance()) return;
   await dbx
     .update(schema.signatureRequests)
     .set({ events: appendEvent(event(name, meta)) })
@@ -584,7 +734,8 @@ export async function signatureView(loc: Locator, meta: Meta, dbx: DB = defaultD
   let r: Row;
   try {
     r = await resolve(loc, dbx);
-  } catch {
+  } catch (e) {
+    if (!estRefus(e)) throw e;
     return null;
   }
   if (r.status === "en_attente" && r.expiresAt > new Date()) await addEvent(r, "ouverture", meta, dbx, true);
@@ -598,14 +749,26 @@ export async function signatureView(loc: Locator, meta: Meta, dbx: DB = defaultD
     email: maskEmail(r.signerEmail),
     status: r.expiresAt < new Date() && r.status === "en_attente" ? "expire" : r.status,
     signedAt: r.signedAt,
+    copyClosed: linkClosed(loc, r),
     expiresAt: r.expiresAt,
     codeSent: !!r.codeHash && !!r.codeExpiresAt && r.codeExpiresAt > new Date(),
   };
 }
 
+/**
+ * L'exemplaire signé (salaire, adresse) s'ouvre par le lien reçu pendant 14 jours après la signature, puis seulement avec
+ * son compte (C13-024) : il a été envoyé en pièce jointe, et un vieil e-mail transféré ne donne plus le contrat.
+ */
+const linkClosed = (loc: Locator, r: Row, now = Date.now()) =>
+  "token" in loc && r.status === "signe" && now - (r.signedAt?.getTime() ?? 0) > LINK_DAYS * 86_400_000;
+
 /** Document à lire (ou exemplaire signé). */
 export async function signatureDocument(loc: Locator, meta: Meta, dbx: DB = defaultDb) {
   const r = await resolve(loc, dbx);
+  if (linkClosed(loc, r))
+    throw new SignatureError(
+      "Ce lien a expiré. Votre exemplaire signé vous a été envoyé par e-mail ; il est aussi dans Mon espace.",
+    );
   if (r.status === "signe" && r.signedPdf)
     return { bytes: new Uint8Array(openFileData(r.signedPdf)), fileName: r.fileName.replace(/\.pdf$/, "-signe.pdf") };
   assertOpen(r);
@@ -615,13 +778,14 @@ export async function signatureDocument(loc: Locator, meta: Meta, dbx: DB = defa
 
 /** Envoie un code à 6 chiffres à l'adresse du signataire (15 minutes, 5 codes au plus, un par minute). */
 export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SignatureError(m));
   const r = await resolve(loc, dbx);
   assertOpen(r);
   if (r.codesSent >= MAX_CODES)
     throw new SignatureError("Trop de codes demandés : demandez un nouveau lien à votre responsable.");
   if (r.codeSentAt && Date.now() - r.codeSentAt.getTime() < 60_000)
     throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
-  const cfg = await teamMailConfig(r.organizationId, dbx);
+  const cfg = await personalMailConfig(r.organizationId, dbx);
   if (!cfg) throw new SignatureError("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await dbx.transaction(async (tx) => {
@@ -646,7 +810,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
       .returning({ id: schema.signatureRequests.id });
     if (!done)
       throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
-    await enqueueMail(
+    const queued = await enqueueMail(
       tx,
       r.organizationId,
       {
@@ -657,6 +821,11 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
       },
       cfg,
     );
+    // Sans e-mail en file, le code n'est pas dit envoyé et ne compte pas parmi les cinq (C02-102).
+    if (!queued)
+      throw new SignatureError(
+        "Le code n'a pas pu partir. Réessayez plus tard, ou demandez à votre responsable de vérifier votre e-mail.",
+      );
   });
   return { organizationId: r.organizationId, email: maskEmail(r.signerEmail) };
 }
@@ -672,6 +841,30 @@ export const signInputSchema = z.object({
   drawing: z.string().max(140_000, "Signature tracée trop lourde : effacez et recommencez.").optional().nullable(),
 });
 
+/**
+ * Réponse du salarié, dite dans l'application aux responsables de son restaurant : l'e-mail ne part que si le restaurant a
+ * relié sa propre boîte, sinon personne n'apprenait un refus (C02-062). Le motif du refus reste sur la fiche.
+ */
+async function tellManagers(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  r: Row,
+  employee: { firstName: string; lastName: string },
+  answer: "signe" | "refuse",
+  signerUserId: string | null,
+) {
+  const name = `${employee.firstName} ${employee.lastName}`.trim();
+  const managers = await membersWith(tx, r.organizationId, "team.manage", r.establishmentId, signerUserId);
+  if (!managers.length) return;
+  await dispatchNotification(tx, r.organizationId, managers, {
+    category: "documents_rh",
+    kind: answer === "signe" ? "document_signe" : "document_refuse",
+    title: answer === "signe" ? `Document signé par ${name}` : `Signature refusée par ${name}`,
+    body: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
+    href: `/equipe/${r.employeeId}?onglet=documents`,
+    email: false,
+  });
+}
+
 /** Vérifie le code, scelle le PDF, le range sur la fiche et envoie l'exemplaire signé aux deux parties. */
 export async function signDocument(
   loc: Locator,
@@ -679,6 +872,7 @@ export async function signDocument(
   meta: Meta,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SignatureError(m));
   const v = signInputSchema.parse(input);
   let drawing: Uint8Array | null;
   try {
@@ -741,7 +935,8 @@ async function finalizeSignature(
   proof: "code" | "compte",
 ) {
   const signedAt = new Date();
-  const events = [...r.events, event("signature", meta)];
+  const signature = event("signature", meta);
+  const events = [...r.events, signature];
   const sealed = await sealSignedPdf(new Uint8Array(openFileData(r.documentPdf)), {
     requestId: r.id,
     title: r.title,
@@ -753,10 +948,13 @@ async function finalizeSignature(
     ip: meta.ip,
     userAgent: meta.userAgent,
     events,
+    proof,
     drawing,
   });
   const signedSha = sha256(sealed);
   const cfg = await teamMailConfig(r.organizationId, dbx);
+  // Dit au salarié seulement si l'e-mail est vraiment parti : sans boîte reliée, son exemplaire est dans Mon espace.
+  let emailed = false;
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(schema.signatureRequests)
@@ -767,12 +965,18 @@ async function finalizeSignature(
         signedPdf: sealFileData(sealed),
         signedSha256: signedSha,
         codeHash: null,
-        events,
+        // Ajouté à la liste du moment : une lecture notée pendant le scellement du PDF n'est pas effacée (C12-056).
+        events: appendEvent(signature),
         drawnSignature: drawing ? Buffer.from(drawing) : null,
       })
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente")))
       .returning({ id: schema.signatureRequests.id });
-    if (!done) throw new SignatureError("Ce document est déjà signé.");
+    if (!done) {
+      // Annulée par l'employeur pendant la signature : ne jamais laisser croire au salarié que son document est signé.
+      const [reste] = await tx.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, r.id));
+      if (reste) assertOpen(reste);
+      throw new SignatureError("Cette demande de signature a été annulée ou refusée.");
+    }
     const [f] = await tx
       .insert(schema.employeeFiles)
       .values({
@@ -798,7 +1002,7 @@ async function finalizeSignature(
         employee: `${e.firstName} ${e.lastName}`,
         sender: cfg.senderName,
       };
-      await enqueueMail(
+      emailed = !!(await enqueueMail(
         tx,
         r.organizationId,
         {
@@ -808,7 +1012,7 @@ async function finalizeSignature(
           signatureRequestId: r.id,
         },
         cfg,
-      );
+      ));
       // Copie pour l'employeur : seulement vers sa propre boîte (jamais vers la boîte ALTAIR en secours).
       if (!cfg.via)
         await enqueueMail(
@@ -823,6 +1027,7 @@ async function finalizeSignature(
           cfg,
         );
     }
+    await tellManagers(tx, r, e, "signe", e.userId);
     await writeAudit(tx, {
       organizationId: r.organizationId,
       userId: "ctx" in loc ? loc.ctx.userId : e.userId,
@@ -841,7 +1046,7 @@ async function finalizeSignature(
       },
     });
   });
-  return { organizationId: r.organizationId };
+  return { organizationId: r.organizationId, emailed };
 }
 
 /**
@@ -850,6 +1055,7 @@ async function finalizeSignature(
  * e-mail reste exigé pour un document ouvert depuis le lien reçu par e-mail.
  */
 export async function signWithMySignature(ctx: AccessContext, id: string, meta: Meta, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SignatureError(m));
   const loc: Locator = { ctx, id };
   const r = await resolve(loc, dbx);
   assertOpen(r);
@@ -864,11 +1070,16 @@ export async function signWithMySignature(ctx: AccessContext, id: string, meta: 
       ),
     );
   if (!mine) throw new SignatureError("Tracez d'abord votre signature (Mon planning › Ma signature).");
+  if (!pngIntact(new Uint8Array(mine.png)))
+    throw new SignatureError(
+      "Votre signature enregistrée est abîmée : tracez-la à nouveau (Mon planning › Ma signature).",
+    );
   const { e } = await employeeOf(r, dbx);
   return finalizeSignature(r, loc, e, `${e.firstName} ${e.lastName}`, new Uint8Array(mine.png), meta, dbx, "compte");
 }
 
 export async function refuseSignature(loc: Locator, note: string | null, meta: Meta, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SignatureError(m));
   const r = await resolve(loc, dbx);
   assertOpen(r);
   const { e } = await employeeOf(r, dbx);
@@ -898,6 +1109,7 @@ export async function refuseSignature(loc: Locator, note: string | null, meta: M
         },
         cfg,
       );
+    await tellManagers(tx, r, e, "refuse", e.userId);
     await writeAudit(tx, {
       organizationId: r.organizationId,
       userId: "ctx" in loc ? loc.ctx.userId : e.userId,

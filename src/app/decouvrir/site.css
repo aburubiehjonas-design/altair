@@ -10,11 +10,20 @@
 .st-wrap { max-width: var(--st-max); margin-inline: auto; padding-inline: 20px; }
 @media (min-width: 640px) { .st-wrap { padding-inline: 32px; } }
 
+/* Les chiffres de largeur fixe (« tnum », posés sur tout le corps de page) élargissent aussi le trait d'union d'Inter :
+   « Faites-vous voir » s'affichait « Faites - vous voir ». Sur le site, ils sont réservés aux colonnes de chiffres (.num). */
+.site { font-feature-settings: "cv11" 1, "ss01" 1; }
+
 /* Titres géants */
 /* v0.349 : bornée par la largeur ET la hauteur de l'écran (un PC en 1280 × 620 à 150 % voyait le titre occuper tout l'écran). */
 .st-display { font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; font-size: clamp(2.3rem, min(6.2vw, 10.5vh), 5.25rem); }
 .st-h2 { font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; font-size: clamp(2rem, 5.2vw, 4rem); }
 .st-h3 { font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; font-size: clamp(1.35rem, 2.4vw, 1.9rem); }
+/* Très petits écrans (iPhone SE, téléphone pliant fermé) : un mot long comme « Refroidissement » se coupait en deux (tour 16). */
+@media (max-width: 345px) { .st-display { font-size: 2rem; } .st-h2 { font-size: 1.75rem; } }
+@media (max-width: 300px) { .st-display { font-size: 1.65rem; } .st-h2 { font-size: 1.55rem; } .st-tableau :is(th, td) { padding-inline: 0.5rem; font-size: 0.8125rem; } }
+/* Écran très bas (téléphone couché, zoom à 400 %) : l'en-tête fixe prenait jusqu'au quart de la hauteur, il défile avec la page. */
+@media (max-height: 340px) { .site .st-head { position: absolute; } }
 .st-lead { font-size: clamp(1.02rem, 1.5vw, 1.25rem); line-height: 1.6; color: var(--text-muted); }
 .st-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-text); }
 .st-eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--aube); }
@@ -44,6 +53,7 @@
 
 /* Boutons */
 .st-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding-inline: 24px; border-radius: 999px; font-family: var(--font-display); font-weight: 600; font-size: 15.5px; letter-spacing: -0.01em; white-space: nowrap; transition: transform 220ms var(--st-ease), box-shadow 220ms ease, background-color 160ms ease, border-color 160ms ease; }
+@media (max-width: 359px) { .st-btn { max-width: 100%; height: auto; min-height: 50px; padding: 8px 18px; white-space: normal; text-align: center; } }
 .st-btn:active { transform: scale(0.98); }
 .st-btn-sm { height: 40px; padding-inline: 18px; font-size: 14px; }
 .st-btn-red { background: linear-gradient(180deg, #d93a3e, #b9262a); color: #fff; box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 10px 30px -10px rgb(222 58 58 / 0.75); }
@@ -82,9 +92,10 @@
 .st-tablet { border-radius: 22px; padding: 9px; background: #0d1830; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14) inset, 0 40px 80px -30px rgb(6 20 46 / 0.7); }
 .st-tablet > div { border-radius: 14px; overflow: hidden; }
 .st-phone { border-radius: 34px; padding: 8px; background: #0d1830; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16) inset, 0 40px 80px -30px rgb(6 20 46 / 0.75); position: relative; }
-.st-phone > div { border-radius: 27px; overflow: hidden; aspect-ratio: 390 / 800; }
+/* Une bande en haut, comme sur un vrai téléphone : l'encoche ne cache plus le nom du module. */
+.st-phone > div { border-radius: 27px; overflow: clip; aspect-ratio: 390 / 800; padding-top: 10%; background: #f1f4f8; }
 .st-phone > div img { height: 100%; object-fit: cover; object-position: top; }
-.st-phone::before { content: ""; position: absolute; top: 15px; left: 50%; width: 26%; height: 14px; border-radius: 99px; background: #0d1830; transform: translateX(-50%); z-index: 1; }
+.st-phone::before { content: ""; position: absolute; top: calc(8px + 2.2%); left: 50%; width: 28%; aspect-ratio: 4.6; border-radius: 99px; background: #0d1830; transform: translateX(-50%); z-index: 1; }
 
 /* Scène d'accueil : profondeur pilotée par le défilement (--sp : 0 → 1) */
 .st-stage { perspective: 1800px; }
@@ -169,4 +180,176 @@ a.st-store:hover { transform: translateY(-2px); }
   .st-stars, .st-grad, .st-marquee { animation: none !important; }
   .st-glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(255 255 255 / 0.12); }
   .st-stage-inner { transition: none; }
+}
+
+/* Pages voisines (solutions, conseils) : la dernière ligne se centre au lieu de laisser une case vide (tour 6). */
+.st-voisin {
+  width: 100%;
+}
+@media (width >= 40rem) {
+  .st-voisin {
+    width: calc(50% - 0.375rem);
+  }
+}
+@media (width >= 64rem) {
+  .st-voisin {
+    width: calc((100% - 1.5rem) / 3);
+  }
+}
+
+/* Tableaux des conseils au téléphone : la colonne des libellés garde la place. */
+@media (width < 40rem) {
+  .st-tableau :is(th, td):last-child {
+    width: 36%;
+  }
+}
+
+/* Page d'un module au téléphone (tour 21) : elle faisait jusqu'à 16 écrans. Les fonctions tiennent dans une seule carte,
+   les écrans de l'application se glissent du doigt, le suivant dépasse pour le montrer. */
+@media (width < 40rem) {
+  .st-serre {
+    padding-block: 4rem;
+  }
+  .st-bloc {
+    gap: 0;
+    margin-top: 2rem;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 1.5rem;
+    background: var(--color-surface);
+  }
+  .st-bloc > li {
+    padding: 1rem 1.25rem;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .st-bloc > li:not(:first-child) {
+    border-top: 1px solid var(--color-border);
+  }
+  .st-bloc > li > :is(h2, h3, p) {
+    margin-top: 0;
+  }
+  .st-fonctions > li,
+  .st-icones > li {
+    display: grid;
+    grid-template-columns: 1.75rem 1fr;
+  }
+  .st-icones > li {
+    grid-template-columns: 3.75rem 1fr;
+  }
+  .st-icones > li > span {
+    grid-row: 1 / span 2;
+  }
+  .st-fonctions > li > :is(h3, p),
+  .st-icones > li > :is(h2, h3, p) {
+    grid-column: 2;
+  }
+  /* Sécurité : icône à côté du titre, texte sur toute la largeur (colonne de 150 px avant, page d'un quart plus longue). */
+  .st-plein > li {
+    grid-template-columns: 2.5rem 1fr;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .st-plein > li > span {
+    grid-row: 1;
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .st-plein > li > div {
+    display: contents;
+  }
+  .st-plein > li p {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+  .st-bloc > li > h3 {
+    margin-bottom: 0.375rem;
+  }
+  /* Écosystème : le haut de l'écran suffit à montrer le module, sa page le montre en entier. */
+  .st-coupe {
+    max-height: 19rem;
+    overflow: hidden;
+    mask-image: linear-gradient(#000 72%, transparent);
+  }
+  .st-fonctions > li > span {
+    line-height: 1.75rem;
+  }
+  .st-ecrans {
+    display: flex;
+    gap: 1rem;
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1.25rem;
+    scrollbar-width: none;
+  }
+  .st-ecrans > * {
+    flex: 0 0 82%;
+    align-content: space-between;
+    gap: 1.5rem;
+    margin: 0;
+    padding-bottom: 2.5rem;
+    scroll-snap-align: start;
+  }
+}
+
+/* Métiers : la liste complète répète le choix par métier, elle ne sert que sans script. */
+@media screen and (scripting: enabled) {
+  .st-metiers-liste {
+    display: none;
+  }
+}
+
+/* Contrastes forcés (Windows) : les fonds disparaissent, un trait garde la forme des boutons et l'onglet choisi. */
+@media (forced-colors: active) {
+  .st-btn { border: 1px solid; }
+  [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
+  .site [role="tab"][aria-selected="true"] { outline: 2px solid; }
+}
+
+/* Icône puis texte : le texte passe sous l'icône quand la personne agrandit les caractères, au lieu d'être coupé. */
+.st-ligne { flex-wrap: wrap; }
+.st-ligne > :last-child { flex: 1 1 9rem; min-width: 0; overflow-wrap: break-word; }
+
+/* Impression (une fiche « Conseils » s'affiche en cuisine) : texte noir sur blanc, sans menu, bouton ni pied de page. */
+@media print {
+  .st-head, .site footer, .st-ecran, .st-btn, .st-aurora, .st-stars, .st-gridlines { display: none !important; }
+  .site .st-night { background: none !important; }
+  .site .st-night, .site .st-night *, .site .text-white, .site .text-white * { color: #000 !important; }
+  .site::before { content: "ALTAIR · altair.paris"; font-size: 9pt; }
+  .site section { padding-block: 14px !important; }
+  .site [data-reveal] { opacity: 1 !important; transform: none !important; }
+  .site .st-display { font-size: 26pt !important; line-height: 1.1; }
+  .site .st-h2 { font-size: 18pt; }
+  .site :is(h1, h2, h3) { break-after: avoid; }
+  .site :is(li, tr, figure, .st-card) { break-inside: avoid; }
+  .site .st-card { box-shadow: none; }
+  .site details::details-content { content-visibility: visible; block-size: auto; }
+}
+
+/* Démonstration : la semaine entière tient sur un téléphone, et une barre de suite mène au geste suivant. */
+.st-demo { scroll-margin-top: 5.5rem; }
+.st-demo [tabindex="-1"]:focus { outline: none; }
+.st-demo-suite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: .25rem 1rem; }
+.st-demo-suite > button { min-height: 2.75rem; }
+.st-demo-suite > :last-child { margin-left: auto; }
+.st-shift { display: block; width: 100%; min-height: 60px; padding: .375rem .4rem; text-align: left; line-height: 1.3; }
+.st-semaine { table-layout: fixed; }
+.st-semaine th, .st-semaine td { padding: .25rem .2rem; text-align: center; }
+.st-semaine thead th { padding-block: .6rem; }
+.st-semaine tr > :first-child { width: 2.6rem; }
+.st-semaine .st-shift { min-height: 46px; padding-inline: .1rem; text-align: center; }
+@media (max-width: 359px) {
+  .st-demo [role="tab"] { font-size: .66rem; padding-inline: 0; }
+}
+
+/* Écosystème : un appui mène au module, sans parcourir toute la page. */
+.st-saut { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: 0 1rem; border-radius: 99px; font-size: .875rem; font-weight: 600; color: #fff; }
+.st-saut:hover { background: rgb(255 255 255 / 0.18); }
+.site [id^="m-"] { scroll-margin-top: 9rem; }
+/* Cinq applications sur deux colonnes : la dernière prend toute la ligne au lieu de rester seule à gauche. */
+@media (max-width: 39.99rem) {
+  .st-applis > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }

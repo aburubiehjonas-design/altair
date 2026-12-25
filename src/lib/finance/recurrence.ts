@@ -1,3 +1,4 @@
+import { memoize } from "@/lib/cache/memo";
 import { FinancialInputError } from "./decimal";
 import { Money } from "./money";
 import { daysInPeriod } from "./period";
@@ -35,6 +36,12 @@ function parts(iso: string): [number, number, number] {
   return [y, m, d];
 }
 const iso = (t: Date) => t.toISOString().slice(0, 10);
+/** Millisecondes UTC d'une date vérifiée, et date d'un nombre de jours : gardées en mémoire (audit vitesse du 23/12/2026). */
+const dayMsOf = memoize((date: string) => {
+  const [y, m, d] = parts(date);
+  return Date.UTC(y, m - 1, d);
+});
+const isoOfMs = memoize((ms: number) => iso(new Date(ms)));
 
 /** Ajoute n mois en ramenant au dernier jour du mois si besoin (31/01 + 1 mois = 28/02 ou 29/02). */
 export function addMonthsClamped(date: string, n: number): string {
@@ -47,8 +54,7 @@ export function addMonthsClamped(date: string, n: number): string {
 }
 
 export function addDays(date: string, n: number): string {
-  const [y, m, d] = parts(date);
-  return iso(new Date(Date.UTC(y, m - 1, d + n)));
+  return isoOfMs(dayMsOf(date) + n * 86_400_000);
 }
 
 function stepMonths(r: Recurrence): number {

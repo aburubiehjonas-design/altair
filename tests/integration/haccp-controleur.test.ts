@@ -3,13 +3,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  createCleaningPreset,
-  cleaningPlan,
-  listCleaningRecords,
-  readCleaningPhoto,
-  recordCleaning,
-} from "@/lib/services/haccp/haccp-routines";
+import { createCleaningPreset, cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listCleaningRecords, readCleaningPhoto, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { createReceptionControl } from "@/lib/services/haccp/haccp";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import {
@@ -25,10 +20,12 @@ import {
   revokeHaccpShare,
   shareScopeOf,
 } from "@/lib/services/haccp/haccp-inspector-share";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { testPng } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+/** Journée HACCP (jusqu'à 4 h) : ces tests passent aussi la nuit. */
+const T = serviceDay(new Date());
 const minus = (n: number) => new Date(Date.parse(`${T}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

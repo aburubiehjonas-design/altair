@@ -13,9 +13,6 @@ export default async function VerificationPage() {
   return (
     <AuthShell title="Vérification">
       <MfaForm />
-      <p className="mt-6 text-center text-xs text-muted">
-        Téléphone perdu ? Utilisez un code de secours (ABCDE-FGHJK), valable une fois.
-      </p>
     </AuthShell>
   );
 }

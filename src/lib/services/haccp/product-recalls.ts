@@ -6,11 +6,14 @@
  *
  * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
  */
-import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { appelExterne } from "@/lib/http/appel-externe";
+import { chacun } from "@/lib/ops/chacun";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  recalledLotsSince,
   RAPPELCONSO_API,
   STRENGTH_LABEL,
   strengthOfTitle,
@@ -22,7 +25,8 @@ import {
   type RecallProduct,
 } from "@/lib/haccp/recalls";
 import { HaccpError } from "@/lib/haccp/errors";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { lotPattern } from "@/lib/haccp/lot-number";
+import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -35,6 +39,8 @@ const UA = { "User-Agent": "ALTAIR-restaurant-os (veille RappelConso)", Accept: 
 export const MATCH_WINDOW_DAYS = 90;
 /** Produits pris en compte : reçus, photographiés ou en stock depuis 120 jours. */
 const PRODUCT_WINDOW_DAYS = 120;
+/** Une recherche sur la page des rappels porte sur les fiches publiées depuis un an. */
+const SEARCH_DAYS = 365;
 const MIN_INTERVAL_MS = 20 * 3600_000;
 
 async function markSource(dbx: DB, ok: boolean, rows: number | null, error: string | null, now: Date) {
@@ -85,11 +91,24 @@ export async function establishmentProducts(
   const sinceDay = since.toISOString().slice(0, 10);
   const I = schema.purchaseItems,
     T = schema.traceLabels,
-    L = schema.stockExpiryLots;
+    L = schema.stockExpiryLots,
+    K = schema.kitchenLabels;
   const labels = await dbx
-    .select({ id: T.id, name: T.productLabel, brand: T.brand, lot: T.lotNumber, when: T.takenAt, barcode: I.barcode })
+    .select({
+      id: T.id,
+      name: T.productLabel,
+      brand: T.brand,
+      // Étiquette de cuisine : c'est le lot du fournisseur qui peut être rappelé, pas le numéro attribué ici (C01-214).
+      lot: sql<string | null>`CASE WHEN ${K.id} IS NULL THEN ${T.lotNumber} ELSE ${K.supplierLot} END`,
+      when: T.takenAt,
+      barcode: I.barcode,
+    })
     .from(T)
     .leftJoin(I, eq(I.id, T.itemId))
+    .leftJoin(
+      K,
+      and(eq(K.traceLabelId, T.id), eq(K.organizationId, organizationId), eq(K.establishmentId, establishmentId)),
+    )
     .where(
       and(
         eq(T.organizationId, organizationId),
@@ -99,7 +118,14 @@ export async function establishmentProducts(
       ),
     );
   const lots = await dbx
-    .select({ id: L.id, name: I.name, lot: L.lotNumber, when: L.receivedOn, barcode: I.barcode })
+    .select({
+      id: L.id,
+      name: I.name,
+      lot: L.lotNumber,
+      when: L.receivedOn,
+      createdAt: L.createdAt,
+      barcode: I.barcode,
+    })
     .from(L)
     .innerJoin(I, eq(I.id, L.itemId))
     .where(
@@ -107,6 +133,24 @@ export async function establishmentProducts(
         eq(L.organizationId, organizationId),
         eq(L.establishmentId, establishmentId),
         or(isNull(L.closedAt), gte(L.receivedOn, sinceDay)),
+      ),
+    );
+  // C01-026 : produits notés au contrôle de réception (nom, lot), même sans photo d'étiquette ni lot en stock.
+  const RL = schema.receptionControlLines,
+    R = schema.receptionControls;
+  const received = await dbx
+    .select({ id: RL.id, name: RL.label, lot: RL.lotNumber, when: R.receivedAt, barcode: I.barcode })
+    .from(RL)
+    .innerJoin(R, eq(R.id, RL.controlId))
+    .leftJoin(I, eq(I.id, RL.itemId))
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        isNull(R.cancelledAt),
+        gte(R.receivedAt, since),
+        isNull(RL.stockLotId),
+        or(isNotNull(RL.lotNumber), isNotNull(I.barcode)),
       ),
     );
   const items = await dbx
@@ -121,7 +165,8 @@ export async function establishmentProducts(
       brand: l.brand,
       lot: l.lot,
       barcode: l.barcode,
-      when: new Date(l.when).toISOString().slice(0, 10),
+      when: parisDay(new Date(l.when)),
+      at: new Date(l.when),
     })),
     ...lots.map((l) => ({
       kind: "lot_stock" as const,
@@ -130,6 +175,16 @@ export async function establishmentProducts(
       lot: l.lot,
       barcode: l.barcode,
       when: l.when,
+      at: l.createdAt,
+    })),
+    ...received.map((l) => ({
+      kind: "reception" as const,
+      id: l.id,
+      name: l.name,
+      lot: l.lot,
+      barcode: l.barcode,
+      when: parisDay(new Date(l.when)),
+      at: new Date(l.when),
     })),
     ...items.map((i) => ({ kind: "produit" as const, id: i.id, name: i.name, barcode: i.barcode })),
   ];
@@ -151,9 +206,14 @@ function detailOf(r: typeof RC.$inferSelect, m: RecallMatch) {
 
 /**
  * Croise les rappels récents avec chaque établissement (toutes organisations, planificateur) : ouvre une action corrective
- * par rappel et par établissement concerné, et prévient les responsables HACCP. Idempotent (clé de déduplication).
+ * par rappel et par établissement concerné, et prévient les responsables HACCP. Idempotent (clé de déduplication). Une fois
+ * l'écart clos, seul un lot rappelé arrivé ensuite en ouvre un nouveau (C01-167).
  */
-export async function matchRecallsForAll(now = new Date(), dbx: DB = defaultDb, only?: { organizationId: string }) {
+export async function matchRecallsForAll(
+  now = new Date(),
+  dbx: DB = defaultDb,
+  only?: { organizationId: string; establishmentId?: string },
+) {
   const recent = await dbx
     .select()
     .from(RC)
@@ -166,21 +226,34 @@ export async function matchRecallsForAll(now = new Date(), dbx: DB = defaultDb, 
     })
     .from(schema.establishments)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
-    .where(only ? eq(schema.establishments.organizationId, only.organizationId) : sql`true`);
+    .where(
+      only
+        ? and(
+            eq(schema.establishments.organizationId, only.organizationId),
+            only.establishmentId ? eq(schema.establishments.id, only.establishmentId) : undefined,
+          )
+        : sql`true`,
+    );
   let opened = 0;
   if (!recent.length) return { opened, checked: 0 };
-  for (const e of ests) {
+  const croiser = async (e: (typeof ests)[number]) => {
     const products = await establishmentProducts(dbx, e.org, e.id, now);
-    if (!products.length) continue;
+    if (!products.length) return;
     for (const r of recent) {
       const m = matchRecall(r, products);
       if (!m) continue;
-      const dedupKey = `rappel:${r.id}:${e.id}`;
-      const [already] = await dbx
-        .select({ id: CA.id })
+      const base = `rappel:${r.id}:${e.id}`;
+      const known = await dbx
+        .select({ closedAt: CA.closedAt })
         .from(CA)
-        .where(and(eq(CA.organizationId, e.org), eq(CA.dedupKey, dedupKey)));
-      if (already) continue;
+        .where(
+          and(eq(CA.organizationId, e.org), or(eq(CA.dedupKey, base), sql`starts_with(${CA.dedupKey}, ${`${base}#`})`)),
+        );
+      if (known.some((k) => !k.closedAt)) continue;
+      const lastClosed = known.length ? new Date(Math.max(...known.map((k) => k.closedAt!.getTime()))) : null;
+      const back = lastClosed ? recalledLotsSince(r, products, lastClosed) : [];
+      if (lastClosed && !back.length) continue;
+      const dedupKey = known.length ? `${base}#${known.length + 1}` : base;
       await dbx.transaction(async (tx) => {
         await openCorrectiveActionTx(tx, {
           organizationId: e.org,
@@ -189,7 +262,14 @@ export async function matchRecallsForAll(now = new Date(), dbx: DB = defaultDb, 
           sourceId: r.id,
           dedupKey,
           title: `Rappel produit (${STRENGTH_LABEL[m.strength].toLowerCase()}) : ${r.label}${r.brand ? ` · ${r.brand}` : ""}`,
-          detail: detailOf(r, m),
+          detail: [
+            back.length
+              ? `Un lot rappelé est entré ou a été ouvert après la clôture du premier écart : ${[...new Set(back.map((p) => `${p.name}, lot ${p.lot}`))].slice(0, 5).join(" ; ")}.`
+              : null,
+            detailOf(r, m),
+          ]
+            .filter(Boolean)
+            .join(" "),
           detectedAt: now,
         });
         const who = await membersWith(tx, e.org, "haccp.manage", e.id);
@@ -203,11 +283,20 @@ export async function matchRecallsForAll(now = new Date(), dbx: DB = defaultDb, 
       });
       opened++;
     }
+  };
+  if (only) {
+    // Demande d'une personne : son erreur lui est rendue.
+    for (const e of ests) await croiser(e);
+  } else {
+    // Un restaurant en échec ne prive pas les suivants d'un rappel de produit (C12-038).
+    const suite = chacun("rappels de produits");
+    for (const e of ests) await suite.essayer(`établissement ${e.id}`, () => croiser(e));
+    suite.conclure();
   }
   return { opened, checked: recent.length };
 }
 
-/** Passe du planificateur : lecture au plus une fois toutes les 20 h (après 6 h), puis croisement. Ne lève jamais. */
+/** Passe du planificateur : lecture au plus une fois toutes les 20 h (après 6 h), puis croisement. RappelConso injoignable : noté, le croisement a lieu. */
 export async function runRecallWatch(
   now = new Date(),
   opts: { fetchImpl?: Fetch; hour?: number; force?: boolean } = {},
@@ -229,7 +318,7 @@ export async function runRecallWatch(
       ? new Date(state.lastSuccessAt.getTime() - 3 * 86_400_000)
       : new Date(now.getTime() - MATCH_WINDOW_DAYS * 86_400_000);
     try {
-      fetched = await syncRecalls(opts.fetchImpl ?? fetch, dbx, now, from.toISOString().slice(0, 10));
+      fetched = await syncRecalls(opts.fetchImpl ?? appelExterne, dbx, now, from.toISOString().slice(0, 10));
       await markSource(dbx, true, fetched, null, now);
     } catch (e) {
       await markSource(dbx, false, null, String((e as Error).message ?? e).slice(0, 300), now);
@@ -237,12 +326,8 @@ export async function runRecallWatch(
     }
   }
   // Le croisement tourne à chaque passe : une étiquette photographiée aujourd'hui est comparée aux rappels déjà connus.
-  let opened = 0;
-  try {
-    opened = (await matchRecallsForAll(now, dbx)).opened;
-  } catch (e) {
-    console.error("[rappelconso] croisement", e);
-  }
+  // Un échec remonte au planificateur, donc à la supervision (C12-038) : il restait dans le journal du serveur.
+  const { opened } = await matchRecallsForAll(now, dbx);
   return { fetched, opened };
 }
 
@@ -253,6 +338,10 @@ export type RecallRow = typeof RC.$inferSelect & {
     actionTaken: string | null;
     title: string;
     detail: string | null;
+    /** Réponse d'un employé qui attend l'accord du responsable, ou motif du refus précédent. */
+    proposedAt: Date | null;
+    proposedAction: string | null;
+    refusalNote: string | null;
   } | null;
 };
 
@@ -275,8 +364,9 @@ export async function recallOverview(
         eq(CA.source, "rappel_produit"),
       ),
     )
-    .orderBy(desc(CA.detectedAt))
-    .limit(200);
+    // Les rappels à traiter d'abord : au-delà de 200, un rappel ancien jamais traité disparaissait de la page (C01-070).
+    .orderBy(sql`${CA.closedAt} IS NOT NULL`, desc(CA.detectedAt))
+    .limit(2000);
   const ids = [...new Set(actions.map((a) => a.sourceId).filter((x): x is string => !!x))];
   const concerned = ids.length ? await dbx.select().from(RC).where(inArray(RC.id, ids)) : [];
   const byId = new Map(concerned.map((r) => [r.id, r]));
@@ -284,20 +374,33 @@ export async function recallOverview(
     .filter((a) => a.sourceId && byId.has(a.sourceId))
     .map((a) => ({
       ...byId.get(a.sourceId!)!,
-      action: { id: a.id, closedAt: a.closedAt, actionTaken: a.actionTaken, title: a.title, detail: a.detail },
+      action: {
+        id: a.id,
+        closedAt: a.closedAt,
+        actionTaken: a.actionTaken,
+        title: a.title,
+        detail: a.detail,
+        proposedAt: a.proposedAt,
+        proposedAction: a.proposedAction,
+        refusalNote: a.refusalNote,
+      },
     }));
-  const days = Math.min(Math.max(opts.days ?? 30, 1), 365);
   const s = (opts.search ?? "").trim().slice(0, 80);
+  // C01-228 : une recherche porte sur un an. Limitée à 30 jours, elle répondait « aucun rappel » pour un rappel encore croisé.
+  const days = Math.min(Math.max(opts.days ?? (s ? SEARCH_DAYS : 30), 1), SEARCH_DAYS);
   const where = [gte(RC.publishedAt, new Date(Date.now() - days * 86_400_000))];
   if (s) {
     const like = `%${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     const digits = s.replace(/\D/g, "");
+    const lot = lotPattern(s);
     where.push(
       or(
         contient(RC.label, like),
         contient(RC.brand, like),
         contient(RC.references, like),
         contient(RC.subcategory, like),
+        // C01-229 : le n° de lot lu sur l'emballage.
+        ...(lot ? [sql`EXISTS (SELECT 1 FROM unnest(${RC.lots}) AS l(v) WHERE l.v ~ ${lot})`] : []),
         ...(digits.length >= 8 ? [sql`${digits.padStart(14, "0")} = ANY(${RC.gtins})`] : []),
       )!,
     );
@@ -307,7 +410,7 @@ export async function recallOverview(
     .from(RC)
     .where(and(...where))
     .orderBy(desc(RC.publishedAt))
-    .limit(500);
+    .limit(2000);
   const [state] = await dbx.select().from(schema.contextSources).where(eq(schema.contextSources.source, SOURCE));
   const [cnt] = await dbx
     .select({ n: sql<number>`count(*)::int` })
@@ -337,7 +440,7 @@ export async function checkRecallsNow(
     throw new HaccpError(
       "Aucun rappel lu pour l'instant : la veille RappelConso lit les fiches chaque matin (Donnée manquante).",
     );
-  return matchRecallsForAll(now, dbx, { organizationId: ctx.organizationId });
+  return matchRecallsForAll(now, dbx, { organizationId: ctx.organizationId, establishmentId });
 }
 
 export { strengthOfTitle };
@@ -373,8 +476,9 @@ export async function openRecallAlerts(
         isNull(CA.closedAt),
       ),
     )
+    // Tous les rappels ouverts (C01-073) : au-delà de 20, un rappel certain mais ancien passait derrière des « à vérifier ».
     .orderBy(desc(CA.detectedAt))
-    .limit(20);
+    .limit(2000);
   const rank = { certain: 0, probable: 1, a_verifier: 2 } as const;
   return rows
     .map((r) => ({

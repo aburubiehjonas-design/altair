@@ -3,8 +3,11 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
+import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
-import { accountingView } from "@/lib/services/finance/accounting-balance";
+import { accountingView, companyLoans } from "@/lib/services/finance/accounting-balance";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { Money } from "@/lib/finance";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -106,7 +109,91 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     const ca = v.compare.find((c) => c.key === "revenue")!;
     expect([ca.accountant, ca.altair, ca.diff]).toEqual(["10000.00", "9500.00", "-500.00"]); // sans les 5 000 € de l'établissement non relié
     expect([v.compareEstablishments, v.notLinked]).toEqual([2, 1]);
+    // C19-067 : e3 est dans la même société : ses ventes sont dans les comptes du comptable, l'écart est expliqué.
+    expect(v.sharedBooks).toBe(1);
+    // Un seul des deux restaurants reliés à la même société choisi : l'autre est signalé aussi.
+    expect((await accountingView(A.ctx, [e1], NOV, { fetcher: fake })).sharedBooks).toBe(2);
     expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull(); // aucune estimation : Donnée manquante, jamais 0
+  });
+
+  it("ventes pas toutes reçues dans ALTAIR : dites à côté de l'écart, restaurants comparés seulement (C19-143)", async () => {
+    const v = await accountingView(A.ctx, [e1, e2, e3], NOV, { fetcher: fake, today: "2026-12-01" });
+    expect(v.sales.late.map((l) => [l.id, l.until, l.missing >= 2])).toEqual([[e1, "2026-11-10", true]]);
+    // Période finie le jour de la dernière vente : rien ne manque.
+    const ok = { from: "2026-11-10", to: "2026-11-10" };
+    expect((await accountingView(A.ctx, [e1], ok, { fetcher: fake, today: "2026-12-01" })).sales.late).toEqual([]);
+  });
+
+  it("les salaires du comptable ne se comparent jamais à eux-mêmes (C19-079)", async () => {
+    const IC = schema.integrationConnections;
+    const [c1] = await db.select().from(IC).where(eq(IC.establishmentId, e1));
+    const paid = { wages: "3000.00", social: "1000.00", total: "4000.00" };
+    await db
+      .update(IC)
+      .set({ publicConfig: { ...(c1!.publicConfig as object), booksPayroll: { "2026-11": paid } } })
+      .where(eq(IC.id, c1!.id));
+    const own = await getOperatingResult(A.ctx, [e1], NOV);
+    expect(Money.of(own.payrollChargesHt.value!).toFixed()).toBe("4000.00");
+    const v = await accountingView(A.ctx, [e1], NOV, { fetcher: fake });
+    expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull();
+    await db.update(IC).set({ publicConfig: c1!.publicConfig }).where(eq(IC.id, c1!.id));
+  });
+
+  it("une société illisible sort des deux côtés de la comparaison (C19-004)", async () => {
+    // e3 reçoit un jeton refusé par Pennylane (401) : ses 5 000 € de ventes ne doivent pas créer un faux écart.
+    const [c1] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.establishmentId, e1));
+    const { id: _ignored, ...copy } = c1!;
+    void _ignored;
+    const [bad] = await db
+      .insert(schema.integrationConnections)
+      .values({
+        ...copy,
+        establishmentId: e3,
+        secretEnc: seal("pl_refuse_0123456789abcdef"),
+        publicConfig: { companyId: 8, companyName: "Autre SAS" },
+      })
+      .returning({ id: schema.integrationConnections.id });
+    const v = await accountingView(A.ctx, [e1, e2, e3], NOV, { fetcher: fake });
+    await db.delete(schema.integrationConnections).where(eq(schema.integrationConnections.id, bad!.id));
+    expect(v.sharedBooks).toBe(0); // e3 a sa propre société Pennylane : ses comptes ne sont pas dans cette balance
+    expect(v.companies.map((c) => !!c.error)).toEqual([false, true]);
+    expect([v.compareEstablishments, v.notLinked]).toEqual([2, 1]);
+    const ca = v.compare.find((c) => c.key === "revenue")!;
+    expect([ca.altair, ca.diff]).toEqual(["9500.00", "-500.00"]);
+  });
+
+  it("emprunts : balance lue depuis le début de l'exercice, une fois par société (C19-012)", async () => {
+    const asked: string[] = [];
+    const books: Fetcher = async (url, init) => {
+      const u = new URL(url);
+      if (init.headers.Authorization !== `Bearer ${TOKEN}`) return res(401, {});
+      asked.push(`${u.searchParams.get("period_start")}|${u.searchParams.get("period_end")}`);
+      return res(200, {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { number: "101000", label: "Capital", debits: "0", credits: "10000.00" },
+          { number: "164100", label: "Prêt travaux", debits: "7500.60", credits: "80000.00" },
+          { number: "661100", label: "Intérêts", debits: "800.00", credits: "0" },
+        ],
+      });
+    };
+    const loans = await companyLoans(A.ctx, [e1, e2, e3], "2026-11-30", { fetcher: books });
+    expect(asked).toEqual(["2026-01-01|2026-11-30"]);
+    expect(loans).toHaveLength(1);
+    expect(loans[0]).toMatchObject({
+      name: "Groupe SAS",
+      assumedCalendarYear: true,
+      error: null,
+      summary: { repaid: "7500.60", remaining: "72499.40", interest: "800.00" },
+    });
+    // Pennylane refuse : l'erreur est dite, aucun chiffre inventé.
+    const refused = await companyLoans(A.ctx, [e1], "2026-11-30", { fetcher: async () => res(403, {}) });
+    expect([refused[0]!.summary, !!refused[0]!.error]).toEqual([null, true]);
+    await expect(companyLoans(B.ctx, [e1], "2026-11-30", { fetcher: books })).rejects.toThrow();
   });
 
   it("sans Pennylane : rien d'inventé ; droits et isolation", async () => {

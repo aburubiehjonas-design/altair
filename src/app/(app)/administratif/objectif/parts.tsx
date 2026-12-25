@@ -97,7 +97,10 @@ export function KpiTile({ label, value, sub, note, good }: Kpi) {
     <Card data-kpi={label}>
       <p className="text-sm text-muted">{label}</p>
       <p
-        className={cn("num mt-1 break-words font-bold tracking-[-0.02em]", missing ? "text-lg text-muted" : "text-2xl")}
+        className={cn(
+          "num mt-1 break-words font-bold tracking-[-0.02em]",
+          missing ? "text-lg text-muted" : "text-2xl max-[359px]:text-lg",
+        )}
       >
         {value}
       </p>
@@ -129,56 +132,68 @@ export function GapChart({ rows, label }: { rows: { label: string; gap: string |
     low = Math.min(0, ...v),
     span = top - low || 1;
   const upPart = (top / span) * 100;
+  const twoLines = rows.some((r) => r.label.length > 7);
   return (
-    <ol className="flex h-64 gap-1 sm:gap-2" aria-label={label} data-gap-chart>
-      {rows.map((r, i) => {
-        const up = v[i]! >= 0;
-        const size = (Math.abs(v[i]!) / span) * 100;
-        const text = r.gap === null ? "–" : signed(r.gap);
-        return (
-          <li
-            key={r.label}
-            className="flex min-w-0 flex-1 flex-col"
-            title={`${r.label} : ${r.gap === null ? "donnée manquante" : text}`}
-          >
-            <div className="flex min-h-0 flex-1 flex-col py-6" aria-hidden={r.gap === null}>
-              <div className="flex flex-col items-center justify-end" style={{ height: `${upPart}%` }}>
-                {up && (
-                  <>
-                    <span className="num -mt-6 whitespace-nowrap pb-1 text-xs font-semibold tracking-tight">
-                      {text}
-                    </span>
-                    {r.gap !== null && (
+    <>
+      <ol className="flex h-64 gap-1 sm:gap-2" aria-label={label} data-gap-chart>
+        {rows.map((r, i) => {
+          const up = v[i]! >= 0;
+          const size = (Math.abs(v[i]!) / span) * 100;
+          const text = r.gap === null ? "–" : signed(r.gap);
+          // Téléphone : sept montants côte à côte se chevauchaient ; l'unité est écrite une fois sous le graphique.
+          const montant = (
+            <>
+              {text.replace(/\s*€$/, "")}
+              {text.endsWith("€") && <span className="max-sm:hidden"> €</span>}
+            </>
+          );
+          return (
+            <li
+              key={r.label}
+              className="flex min-w-0 flex-1 flex-col"
+              title={`${r.label} : ${r.gap === null ? "donnée manquante" : text}`}
+            >
+              <div className="flex min-h-0 flex-1 flex-col py-6" aria-hidden={r.gap === null}>
+                <div className="flex flex-col items-center justify-end" style={{ height: `${upPart}%` }}>
+                  {up && (
+                    <>
+                      <span className="num -mt-6 whitespace-nowrap pb-1 text-xs font-semibold tracking-tight max-sm:tracking-tighter">
+                        {montant}
+                      </span>
+                      {r.gap !== null && (
+                        <span
+                          className="w-full max-w-12 shrink-0 rounded-t bg-success"
+                          style={{ height: `${upPart ? (size / upPart) * 100 : 0}%`, minHeight: 2 }}
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+                <div
+                  className="flex flex-col items-center border-t border-border-strong"
+                  style={{ height: `${100 - upPart}%` }}
+                >
+                  {!up && (
+                    <>
                       <span
-                        className="w-full max-w-12 shrink-0 rounded-t bg-success"
-                        style={{ height: `${upPart ? (size / upPart) * 100 : 0}%`, minHeight: 2 }}
+                        className="w-full max-w-12 shrink-0 rounded-b bg-danger"
+                        style={{ height: `${upPart < 100 ? (size / (100 - upPart)) * 100 : 0}%`, minHeight: 2 }}
                       />
-                    )}
-                  </>
-                )}
+                      <span className="num -mb-6 whitespace-nowrap pt-1 text-xs font-semibold tracking-tight max-sm:tracking-tighter">
+                        {montant}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
-              <div
-                className="flex flex-col items-center border-t border-border-strong"
-                style={{ height: `${100 - upPart}%` }}
-              >
-                {!up && (
-                  <>
-                    <span
-                      className="w-full max-w-12 shrink-0 rounded-b bg-danger"
-                      style={{ height: `${upPart < 100 ? (size / (100 - upPart)) * 100 : 0}%`, minHeight: 2 }}
-                    />
-                    <span className="num -mb-6 whitespace-nowrap pt-1 text-xs font-semibold tracking-tight">
-                      {text}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-            <span className="pt-1 text-center text-xs text-muted">{r.label}</span>
-          </li>
-        );
-      })}
-    </ol>
+              {/* Deux lignes réservées au téléphone : « 16 au 22 » passe à la ligne et remontait la ligne du zéro de sa barre. */}
+              <span className={cn("pt-1 text-center text-xs text-muted", twoLines && "h-9 sm:h-auto")}>{r.label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-2 text-xs text-muted sm:hidden">Montants en euros.</p>
+    </>
   );
 }
 
@@ -191,7 +206,7 @@ export function BarList({ rows }: { rows: { label: string; value: string | null;
         <li
           key={r.label}
           title={`${r.label} : ${r.text}`}
-          className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3"
+          className="grid grid-cols-[minmax(0,6.5rem)_minmax(1.5rem,1fr)_auto] items-center gap-3"
         >
           <span className="min-w-0 break-words text-sm leading-tight">{r.label}</span>
           <span className="block h-5">

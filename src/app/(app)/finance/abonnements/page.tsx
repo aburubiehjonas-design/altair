@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -36,7 +37,7 @@ export default async function SubscriptionsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Abonnements"
-        description="Logiciels, téléphone, location de matériel… : tout ce que vous payez à intervalle régulier, repéré automatiquement dans les factures d'achat (Pennylane compris) et les charges des 26 derniers mois. Rien à saisir. Le loyer, les assurances, les salaires et les impôts sont listés à part, hors du total. Coûts estimés, la comptabilité officielle reste Pennylane."
+        description="Ce que vous payez régulièrement : logiciels, téléphone, location de matériel. ALTAIR le trouve seul dans vos factures et vos charges des 26 derniers mois. Loyer, assurances, salaires et impôts sont listés à part, hors du total. Ces coûts sont estimés : la comptabilité officielle reste Pennylane."
         actions={
           scope.establishments.length > 1 ? (
             <form method="get" action="/finance/abonnements" className="flex items-end gap-2">
@@ -78,31 +79,33 @@ export default async function SubscriptionsPage({
           />
         </div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-3" data-subscription-totals>
-        <Card>
-          <p className="text-xs text-muted">Coût mensuel estimé (HT)</p>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {totals.count ? eur(totals.monthlyHt) : "Donnée manquante"}
-          </p>
-          <p className="text-xs text-muted">{pluriel(totals.count, "abonnement actif")}</p>
-        </Card>
-        <Card>
-          <p className="text-xs text-muted">Coût annuel estimé (HT)</p>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {totals.count ? eur(totals.yearlyHt) : "Donnée manquante"}
-          </p>
-          <p className="text-xs text-muted">Coût mensuel × 12</p>
-        </Card>
-        <Card>
-          <p className="text-xs text-muted">À regarder</p>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {totals.toCheck + totals.increases}
-          </p>
-          <p className="text-xs text-muted">
-            {totals.toCheck} sans paiement récent · {pluriel(totals.increases, "hausse")} de prix
-          </p>
-        </Card>
-      </div>
+      {list.length > 0 && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-3" data-subscription-totals>
+          <Card>
+            <p className="text-xs text-muted">Coût mensuel estimé (HT)</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
+              {totals.count ? eur(totals.monthlyHt) : "Donnée manquante"}
+            </p>
+            <p className="text-xs text-muted">{pluriel(totals.count, "abonnement actif")}</p>
+          </Card>
+          <Card>
+            <p className="text-xs text-muted">Coût annuel estimé (HT)</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
+              {totals.count ? eur(totals.yearlyHt) : "Donnée manquante"}
+            </p>
+            <p className="text-xs text-muted">Dernier montant × échéances par an</p>
+          </Card>
+          <Card>
+            <p className="text-xs text-muted">À regarder</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
+              {totals.toCheck + totals.increases}
+            </p>
+            <p className="text-xs text-muted">
+              {totals.toCheck} sans paiement récent · {pluriel(totals.increases, "hausse")} de prix
+            </p>
+          </Card>
+        </div>
+      )}
       {list.length === 0 ? (
         <EmptyState title="Aucun abonnement repéré">
           Il faut au moins 3 paiements réguliers d&apos;un même fournisseur (2 pour un abonnement annuel), d&apos;un
@@ -121,9 +124,9 @@ export default async function SubscriptionsPage({
             Loyer, assurances et autres charges fixes
           </h2>
           <p className="mb-3 text-sm text-muted">
-            Payés eux aussi chaque mois ou chaque année, mais ce ne sont pas des abonnements : ils ne sont pas dans le
-            total du haut. {fixedTotals.count ? `Ensemble : ${eur(fixedTotals.monthlyHt)} HT par mois.` : ""} Leur
-            détail est dans{" "}
+            Payés eux aussi chaque mois ou chaque année, mais ce ne sont pas des abonnements
+            {list.length ? " : ils ne sont pas dans le total du haut." : "."}{" "}
+            {fixedTotals.count ? `Ensemble : ${eur(fixedTotals.monthlyHt)} HT par mois.` : ""} Leur détail est dans{" "}
             <Link href="/finance/charges-fixes" className="text-accent hover:underline">
               Charges fixes
             </Link>
@@ -145,8 +148,8 @@ type Row = Awaited<ReturnType<typeof subscriptionsOverview>>["list"][number];
 
 function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[]; today: string; first?: string }) {
   return (
-    <Card className="min-w-0 overflow-x-auto p-0">
-      <table className={tableClass}>
+    <Card className="min-w-0 overflow-x-auto">
+      <PhoneTable className={tableClass}>
         <thead>
           <tr>
             <th>{first}</th>
@@ -177,7 +180,8 @@ function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[];
               <td className="num text-right font-medium">{eur(x.monthlyHt)}</td>
               <td className="num text-right">{eur(x.yearlyHt)}</td>
               <td>
-                {fr(x.nextDate)}
+                {x.nextDate ? fr(x.nextDate) : "Aucune"}
+                {x.endsOn && <span className="block text-xs text-muted">se termine le {fr(x.endsOn)}</span>}
                 {subscriptionDueSoon(x, today) && (
                   <span className="block text-xs text-accent">dans moins de 7 jours</span>
                 )}
@@ -200,7 +204,7 @@ function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[];
             </tr>
           ))}
         </tbody>
-      </table>
+      </PhoneTable>
     </Card>
   );
 }

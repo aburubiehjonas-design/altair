@@ -4,16 +4,11 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { getInventory, validateInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
-import { createProduct, stockLevels } from "@/lib/services/purchasing/products";
-import {
-  backorderLinks,
-  createOrder,
-  getOrder,
-  orderCatalog,
-  receiveOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
+import { backorderLinks, receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder, orderCatalog } from "@/lib/services/purchasing/orders-lecture";
 import {
   getOrderTemplate,
   listOrderTemplates,
@@ -97,6 +92,10 @@ describe("Réception partielle : reliquat", () => {
     const number = await sendOrder(A.ctx, po);
     const o = (await getOrder(A.ctx, po))!;
     const [l1, l2] = o.lines;
+    await db
+      .update(schema.purchaseOrders)
+      .set({ costCenter: "bar", sentCustomerRef: "CL-77" })
+      .where(eq(schema.purchaseOrders.id, po));
     await receiveOrder(A.ctx, po, {
       receivedDate: TODAY,
       backorder: true,
@@ -109,6 +108,8 @@ describe("Réception partielle : reliquat", () => {
     expect(links.children).toHaveLength(1);
     const bo = (await getOrder(A.ctx, links.children[0]!.id))!;
     expect(bo.order.status).toBe("sent");
+    // C03-006 : le reliquat reste dans le budget du poste et garde le numéro client.
+    expect([bo.order.costCenter, bo.order.sentCustomerRef]).toEqual(["bar", "CL-77"]);
     expect(bo.order.number).not.toBe(number);
     expect(bo.order.comment).toContain(number);
     expect(bo.lines.map((l) => [l.line.itemId, l.line.quantity, l.line.packs, l.line.unitPriceHt])).toEqual([

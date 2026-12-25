@@ -3,6 +3,8 @@ import type { ExtractTablesWithRelations } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import { Pool, type PoolClient } from "pg";
 import * as schema from "./schema";
+import { differerJournal } from "./journal-differe";
+import { poserGardeFichiers } from "./garde-fichiers";
 import { currentTenant, rlsEnabled, syncConnection } from "./tenant";
 
 type Db = NodePgDatabase<typeof schema> & { $client: Pool };
@@ -13,6 +15,27 @@ type ConnectCallback = (
   client: PoolClient | undefined,
   done: (release?: unknown) => void,
 ) => void;
+
+/**
+ * Rend la connexion quand l'ouverture d'une transaction échoue (CA12-01). Drizzle lance « begin » avant son `try … finally` :
+ * une connexion coupée à cet instant n'était jamais rendue, et après une dizaine de coupures de la base plus rien ne
+ * répondait jusqu'au redémarrage. Seule la première requête de l'emprunt est surveillée.
+ */
+export function rendreSiOuvertureEchoue(client: PoolClient): PoolClient {
+  client.query = ((...args: unknown[]) => {
+    // Retiré dès la première requête : la suivante retrouve la méthode d'origine du pilote.
+    delete (client as Partial<PoolClient>).query;
+    const resultat: unknown = Reflect.apply(client.query, client, args);
+    const premier = args[0] as string | { text?: string };
+    const texte = typeof premier === "string" ? premier : premier?.text;
+    if (!/^\s*begin\b/i.test(texte ?? "") || !(resultat instanceof Promise)) return resultat;
+    return resultat.catch((e: Error) => {
+      client.release(e);
+      throw e;
+    });
+  }) as typeof client.query;
+  return client;
+}
 
 /**
  * Pool qui applique l'isolation des restaurants (tenant.ts) à chaque connexion prise : rôle altair_tenant et
@@ -44,7 +67,7 @@ class TenantPool extends Pool {
         client.release(e as Error);
         throw e;
       }
-      return client;
+      return rendreSiOuvertureEchoue(client);
     });
   }
 }
@@ -69,14 +92,23 @@ export function poolLimits(env: Record<string, string | undefined> = process.env
 /** Connexion créée à la première utilisation (et non à l'import) : le build n'exige pas de base. */
 function getPool(): Pool {
   if (!globalForDb.altairPool) {
+    poserGardeFichiers();
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL manquant : copier .env.example vers .env.local");
     globalForDb.altairPool = new TenantPool({ connectionString: url, ...poolLimits() });
+    // Connexion coupée par la base (redémarrage, délai) : sans écouteur, Node arrête le processus. Le pool en ouvre une
+    // autre à la demande suivante ; celle qui était prise fait échouer sa requête, pas le serveur (C12-082).
+    const coupee = (e: Error) => console.warn(`[base] connexion coupée : ${e.message}`);
+    globalForDb.altairPool.on("error", coupee);
+    globalForDb.altairPool.on("connect", (client) => client.on("error", coupee));
   }
   return globalForDb.altairPool;
 }
 function getDb(): Db {
-  globalForDb.altairDb ??= drizzle(getPool(), { schema });
+  if (!globalForDb.altairDb) {
+    globalForDb.altairDb = drizzle(getPool(), { schema });
+    differerJournal(globalForDb.altairDb);
+  }
   return globalForDb.altairDb;
 }
 

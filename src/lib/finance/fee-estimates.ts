@@ -10,7 +10,10 @@ import type { Period } from "./data-status";
  * Ventes concernées : toutes (redevance), ou celles du canal et/ou dont le moyen de paiement contient le texte réglé
  * (ex. « uber »). Base TTC (habituelle des plateformes) ou HT (habituelle des franchises).
  * Une charge réelle du même poste sur la même période et le même établissement (facture d'achat, Pennylane, saisie)
- * remplace l'estimation de ces jours : jamais de double comptage.
+ * remplace l'estimation de ces jours : jamais de double comptage. Une facture qui nomme une de vos plateformes (« Uber ») ne
+ * remplace que celle-là : la commission de Deliveroo disparaissait avec (C19-103). Une charge sans nom connu remplace tout.
+ * Une vente ne paie qu'une commission de plateforme, celle de la règle la plus précise (C19-139) : « Uber » (moyen de paiement)
+ * passe avant « Livraison » (canal), sinon une livraison Uber payait 30 % deux fois. La redevance de franchise s'y ajoute.
  */
 export interface FeeRule {
   id: string;
@@ -38,6 +41,8 @@ export interface RealCharge {
   category: ExpenseCategory;
   periodStart: string;
   periodEnd: string;
+  /** Fournisseur et libellé : dit de quelle plateforme vient la facture. */
+  text?: string;
 }
 
 export const FEE_CATEGORY: Record<FeeRule["kind"], ExpenseCategory> = {
@@ -56,6 +61,65 @@ export function saleMatchesRule(
   if (rule.matchPayment && !(sale.paymentMethod && norm(sale.paymentMethod).includes(norm(rule.matchPayment.trim()))))
     return false;
   return true;
+}
+
+/** Précision du ciblage d'une règle : le moyen de paiement passe avant le canal, les deux ensemble avant tout. */
+const precision = (r: Pick<FeeRule, "matchChannel" | "matchPayment">) =>
+  (r.matchPayment ? 2 : 0) + (r.matchChannel ? 1 : 0);
+
+/**
+ * Règles dont la vente entre dans l'assiette : redevances toutes, commissions de plateforme les plus précises du jour.
+ * `matches` : la vente correspond à la règle, hors dates (même réponse pour toutes les ventes du même canal et moyen).
+ */
+function rulesOfSale(matches: readonly FeeRule[], sale: FeeSale): FeeRule[] {
+  const hit = matches.filter((r) => sale.businessDate >= r.validFrom && (!r.validTo || sale.businessDate <= r.validTo));
+  const best = Math.max(0, ...hit.filter((r) => r.kind === "plateforme").map(precision));
+  return hit.filter((r) => r.kind !== "plateforme" || precision(r) === best);
+}
+
+const PLATFORMS: readonly [string, RegExp][] = [
+  ["uber", /\buber/],
+  ["deliveroo", /\bdeliveroo/],
+  ["just eat", /\bjust[\s-]?eat/],
+  ["thefork", /\bthe[\s-]?fork|\bla[\s-]?fourchette/],
+];
+/** Plateformes connues citées dans un texte. */
+const platformsIn = (text: string) => PLATFORMS.filter(([, re]) => re.test(text)).map(([name]) => name);
+
+interface NamedRule {
+  id: string;
+  establishmentId: string;
+  category: ExpenseCategory;
+  names: string[];
+  platforms: string[];
+}
+const named = (r: FeeRule): NamedRule => {
+  const names = [r.label, r.matchPayment ?? ""].map((x) => norm(x).trim());
+  const { id, establishmentId, kind } = r;
+  return { id, establishmentId, category: FEE_CATEGORY[kind], names, platforms: platformsIn(names.join(" ")) };
+};
+
+/**
+ * Règles remplacées par une charge réelle, parmi celles du même établissement et du même poste ; null : toutes.
+ * 1. La charge cite la plateforme d'une règle (« UBER BV » et la règle « Commission Uber Eats »), son nom ou son moyen de
+ *    paiement : ces règles seulement.
+ * 2. Elle cite une plateforme sans règle à ce nom : les règles qui ne nomment aucune plateforme (« Livraison »), qui peuvent la
+ *    compter déjà.
+ * 3. Rien de reconnu : toutes, pour ne jamais compter deux fois.
+ */
+function replacedRules(rules: readonly NamedRule[], charge: RealCharge): Set<string> | null {
+  const text = norm(charge.text ?? "");
+  const cited = platformsIn(text);
+  const own = rules.filter(
+    (r) => r.category === charge.category && (!charge.establishmentId || charge.establishmentId === r.establishmentId),
+  );
+  const matched = own.filter((r) =>
+    r.platforms.length
+      ? r.platforms.some((x) => cited.includes(x))
+      : r.names.some((n) => n.length >= 4 && text.includes(n)),
+  );
+  if (matched.length) return new Set(matched.map((r) => r.id));
+  return cited.length ? new Set(own.filter((r) => !r.platforms.length).map((r) => r.id)) : null;
 }
 
 const daysInMonth = (iso: string) =>
@@ -84,25 +148,43 @@ export function estimateFees(input: {
   const expenses: ExpenseInput[] = [];
   const detail: FeeEstimateResult["detail"] = [];
   const days = eachDay(input.period);
-  for (const rule of input.rules) {
-    const cat = FEE_CATEGORY[rule.kind];
-    const rate = new D(rule.ratePct).div(100);
-    const covered = (d: string) =>
-      input.real.some(
-        (r) =>
-          r.category === cat &&
-          (!r.establishmentId || r.establishmentId === rule.establishmentId) &&
-          r.periodStart <= d &&
-          r.periodEnd >= d,
+  // PERF (audit 360°, chantier 10, tour 26) : seules les charges d'un poste estimé ici peuvent remplacer une règle. Les noms
+  // étaient relus pour chaque charge de l'année, achats et salaires compris, et pour chaque vente.
+  const categories = new Set(input.rules.map((r) => FEE_CATEGORY[r.kind]));
+  const real = input.real.filter((r) => categories.has(r.category));
+  const names = input.rules.map(named);
+  const replacedBy = new Map(real.map((r) => [r, replacedRules(names, r)] as const));
+  const salesOf = new Map<string, Map<string, Money>>(input.rules.map((r) => [r.id, new Map()]));
+  const matching = new Map<string, FeeRule[]>();
+  const matchesOf = (s: FeeSale) => {
+    const key = JSON.stringify([s.establishmentId, s.channel, s.paymentMethod]);
+    let m = matching.get(key);
+    if (!m)
+      matching.set(
+        key,
+        (m = input.rules.filter((r) => r.establishmentId === s.establishmentId && saleMatchesRule(r, s))),
       );
-    const byDay = new Map<string, Money>();
-    for (const s of input.sales) {
-      if (s.establishmentId !== rule.establishmentId || !saleMatchesRule(rule, s)) continue;
+    return m;
+  };
+  for (const s of input.sales)
+    for (const rule of rulesOfSale(matchesOf(s), s)) {
+      const byDay = salesOf.get(rule.id)!;
       byDay.set(
         s.businessDate,
         (byDay.get(s.businessDate) ?? Money.zero()).add(Money.of(rule.basis === "ttc" ? s.amountTtc : s.amountHt)),
       );
     }
+  for (const rule of input.rules) {
+    const cat = FEE_CATEGORY[rule.kind];
+    const rate = new D(rule.ratePct).div(100);
+    const replacing = real.filter(
+      (r) =>
+        r.category === cat &&
+        (!r.establishmentId || r.establishmentId === rule.establishmentId) &&
+        (replacedBy.get(r)?.has(rule.id) ?? true),
+    );
+    const covered = (d: string) => replacing.some((r) => r.periodStart <= d && r.periodEnd >= d);
+    const byDay = salesOf.get(rule.id)!;
     let base = Money.zero(),
       total = Money.zero(),
       replaced = 0,

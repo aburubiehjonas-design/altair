@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addContract, createEmployee } from "@/lib/services/team/team";
-import { createShift, setAbsence, validateShift } from "@/lib/services/team/planning";
-import { addManualEvent } from "@/lib/services/team/clock";
+import { addContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
+import { monthCloseView } from "@/lib/services/finance/month-close";
+import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -151,6 +155,41 @@ describe("préparation de la paie", () => {
     });
     const p = await payrollMonth(A.ctx, est, "2026-11");
     expect(p.rows.find((r) => r.employee.id === max)!.incompleteDays).toContain("2026-11-05");
+  });
+});
+
+describe("congés payés dans le seuil des heures supplémentaires (audit 360°, C02-001)", () => {
+  it("3 jours de 9 h et 2 jours de congé, contrat 35 h : 41 h au seuil, 4 h à +10 % et 2 h à +20 %", async () => {
+    const ida = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Ida",
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveuse",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    // Semaine du 30 novembre, rattachée à novembre : le congé des 3 et 4 décembre est hors du mois civil mais compte.
+    for (const date of ["2026-11-30", "2026-12-01", "2026-12-02"]) {
+      const s = await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: ida,
+        date,
+        startTime: "10:00",
+        endTime: "19:00",
+      });
+      await validateShift(A.ctx, s.id, {});
+    }
+    await setAbsence(A.ctx, { employeeId: ida, date: "2026-12-03", until: "2026-12-04", kind: "conge_paye" });
+    const r = (await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === ida)!;
+    expect(r).toMatchObject({ workedMin: 27 * 60, leaveThresholdMin: 14 * 60 });
+    expect(r.split).toMatchObject({ ot10: 4 * 60, ot20: 2 * 60, ot50: 0 });
   });
 });
 
@@ -315,5 +354,42 @@ describe("préparation de la paie : changements en cours de mois", () => {
     const a = (await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === max)!;
     expect(a).toMatchObject({ workedMin: 20 * 60, elsewhereMin: 0, elsewherePendingMin: 30 * 60 });
     expect(a.split).toMatchObject({ ot10: 0, ot20: 0, ot50: 0 });
+  });
+
+  it("avenant en milieu de semaine : le seuil suit le contrat de chaque jour, partout pareil, et c'est signalé (C02-182)", async () => {
+    const start = { kind: "cdi", startDate: "2026-01-05", position: "Serveur", hourlyRateGross: "13" } as const;
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Avenant",
+      birthName: "Essai",
+      contract: { ...start, weeklyHours: "39" },
+    });
+    const [first] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
+    // De 39 h à 24 h le jeudi 17 septembre 2026 ; 35 h faites cette semaine-là, 28 h la suivante.
+    await addContract(A.ctx, id, {
+      ...start,
+      startDate: "2026-09-17",
+      weeklyHours: "24",
+      amendsId: first!.id,
+      retroReason: "Passage à temps partiel",
+    });
+    const work = async (date: string) =>
+      validateShift(
+        A.ctx,
+        (await createShift(A.ctx, { establishmentId: est, employeeId: id, date, startTime: "10:00", endTime: "17:00" }))
+          .id,
+        {},
+      );
+    for (const d of ["14", "15", "16", "17", "18", "21", "22", "23", "24"]) await work(`2026-09-${d}`);
+    const seuil = Math.round(((39 * 3 + 24 * 4) * 60) / 7); // 30 h 26
+    const row = (await payrollMonth(A.ctx, est, "2026-09")).rows.find((r) => r.employee.id === id)!;
+    expect(row.split.complementary).toBe(35 * 60 - seuil + 4 * 60);
+    expect(row.mixedWeeks).toEqual(["2026-09-14"]);
+    const { days } = await payrollCostInputs(A.ctx, [est], { from: "2026-09-14", to: "2026-09-27" });
+    const seuils = days.filter((d) => d.employeeId === id).map((d) => d.contractWeeklyMinutes);
+    expect(seuils).toEqual([...Array(5).fill(seuil), ...Array(4).fill(24 * 60)]);
+    const check = (await monthCloseView(A.ctx, est, "2026-09")).checks.find((c) => c.key === "avenant-semaine");
+    expect(check?.detail).toContain("Avenant Essai (semaine du 14/09)");
   });
 });

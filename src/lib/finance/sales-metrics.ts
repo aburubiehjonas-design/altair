@@ -1,3 +1,4 @@
+import { memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { ExactSum } from "./exact-sum";
@@ -98,7 +99,7 @@ export const NOT_PROVIDED = "Non renseigné";
 export const UNCLASSIFIED = "Non classé";
 
 const v2Reason = (col: string) =>
-  `Absent des ventes importées sur la période : importez au format ALTAIR v2 avec la colonne ${col} (Ventes › Formats acceptés).`;
+  `Votre fichier de caisse ne donne pas cette information : il faut la colonne ${col} (Ventes › Formats acceptés).`;
 export const SALES_UNAVAILABLE: readonly { key: string; label: string; reason: string }[] = [
   { key: "hour", label: "Ventes par heure", reason: v2Reason("« heure »") },
   {
@@ -132,14 +133,14 @@ const CHANNEL_LABEL: Record<string, string> = {
 };
 
 /** Clé normalisée d'un libellé (familles, catégories) : sans accents, minuscules, espaces repliés. */
-export function normalizeLabelKey(s: string): string {
-  return s
+export const normalizeLabelKey = memoize((s: string): string =>
+  s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[\s_-]+/g, " ")
-    .trim();
-}
+    .trim(),
+);
 
 const pctLabel = (rate: D) => `${rate.times(100).toDecimalPlaces(2).toString().replace(".", ",")} %`;
 /** Fiabilité d'un taux de couverture (0 à 1) : 100 % élevée, 80 % ou plus moyenne, en dessous faible. Partagée avec FIN-STOCK-004. */
@@ -674,7 +675,15 @@ export function computeSalesMetrics(input: {
       const reason = none ? noSales : [SALES_UNAVAILABLE[idx]!.reason];
       return {
         lines: 0,
-        ttc: fig(`${key}_ttc`, `${label} TTC`, null, "EUR", "none", `Σ ${col} des lignes`, reason),
+        ttc: fig(
+          `${key}_ttc`,
+          `${label} TTC`,
+          null,
+          "EUR",
+          "none",
+          `Somme de la colonne « ${col} » des lignes`,
+          reason,
+        ),
         ht: fig(
           `${key}_ht`,
           `${label} HT`,
@@ -687,21 +696,44 @@ export function computeSalesMetrics(input: {
         sum: null as Money | null,
       };
     }
-    const sumTtc = Money.sum(withV.map((x) => Money.of(pick(x)!)));
-    const sumHt = Money.sum(withV.map((x) => fromTTC(Money.of(pick(x)!), toDecimal(x.vatRate, "taux de TVA")).ht));
+    // Même montant au même taux : même HT. La plupart des lignes valent 0 ou un prix de carte (C12-115).
+    const htOf = new Map<string, string>();
+    const ttcAcc = new ExactSum(),
+      htAcc = new ExactSum();
+    for (const x of withV) {
+      const amount = pick(x)!,
+        k = `${amount}|${x.vatRate}`;
+      let lineHt = htOf.get(k);
+      if (lineHt === undefined) {
+        lineHt = fromTTC(Money.of(amount), toDecimal(x.vatRate, "taux de TVA")).ht.toFixed();
+        htOf.set(k, lineHt);
+      }
+      ttcAcc.add(amount);
+      htAcc.add(lineHt);
+    }
+    const sumTtc = ttcAcc.toMoney(),
+      sumHt = htAcc.toMoney();
     const partial = withV.length < s.length;
     const rel: Reliability = partial ? "low" : "high";
     const w = [
       `Information de gestion déclarée par la caisse : ${label.toLowerCase()} : montant déjà déduit de l'encaissement, jamais retiré une seconde fois du chiffre d'affaires.`,
       ...(partial
         ? [
-            `${pluriel(s.length - withV.length, "ligne")} (format v1 ou colonne absente) sans ${col} : total sous-estimé.`,
+            `${pluriel(s.length - withV.length, "ligne")} sans la colonne « ${col} » dans le fichier importé : total sous-estimé.`,
           ]
         : []),
     ];
     return {
       lines: withV.length,
-      ttc: fig(`${key}_ttc`, `${label} TTC`, sumTtc.toFixed(), "EUR", rel, `Σ ${col} des lignes qui le renseignent`, w),
+      ttc: fig(
+        `${key}_ttc`,
+        `${label} TTC`,
+        sumTtc.toFixed(),
+        "EUR",
+        rel,
+        `Somme de la colonne « ${col} » des lignes qui la renseignent`,
+        w,
+      ),
       ht: fig(
         `${key}_ht`,
         `${label} HT`,

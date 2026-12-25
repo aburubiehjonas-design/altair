@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_CAPTION,
   captionProblems,
   cleanStats,
   closureEventContent,
@@ -59,6 +60,12 @@ describe("légendes", () => {
     expect(withHashtags("Bonjour #cafe", ["#cafe", "#paris"])).toBe("Bonjour #cafe\n\n#paris");
     const full = Array.from({ length: 30 }, (_, i) => `#t${i}`).join(" ");
     expect(withHashtags(full, ["#paris"])).toBe(full);
+    // Tour 19 de l'appli MARKETING : autant de hashtags qu'il en tient, et jamais une légende coupée en silence.
+    const presque = "a".repeat(MAX_CAPTION - 10);
+    expect(withHashtags(presque, ["#paris", "#restaurant"])).toBe(`${presque}\n\n#paris`);
+    const long = "a".repeat(MAX_CAPTION + 5);
+    expect(withHashtags(long, ["#paris"])).toBe(long);
+    expect(captionProblems(long, ["instagram"]).join(" ")).toMatch(/trop longue/);
     expect(countHashtags("#été #café_noir x#y")).toBe(3);
   });
   it("problèmes bloquants : vide, trop longue, trop de hashtags pour Instagram seulement", () => {
@@ -121,6 +128,24 @@ describe("statistiques", () => {
       value: null,
       status: "missing",
     });
+  });
+  it("un chiffre que Facebook ne donne jamais ne rend pas le total « partiel » (C04-196)", () => {
+    const rows = [
+      {
+        id: "a",
+        networks: ["instagram", "facebook"],
+        publishedAt: at,
+        statsAt: at,
+        stats: { instagram: { views: "40", reach: "30", saved: "3" }, facebook: { reach: "9" } },
+      },
+    ];
+    const f = statFigures(rows, { from: "2026-12-01", to: "2026-12-31" }, "all", at);
+    for (const [key, value] of [
+      ["social.views", "40"],
+      ["social.saved", "3"],
+      ["social.reach", "39"],
+    ])
+      expect(f.find((x) => x.key === key)).toMatchObject({ value, reliability: "high", warnings: [] });
   });
   it("seuls les entiers positifs de Meta sont gardés", () => {
     expect(cleanStats({ views: 30, reach: 12, likes: "4", comments: 1.5, shares: -1, saved: "abc", other: 3 })).toEqual(
@@ -215,6 +240,30 @@ describe("client Meta (requêtes simulées)", () => {
         throw Object.assign(new Error("fetch failed"), { cause: { code: "ECONNREFUSED" } });
       }),
     ).rejects.toMatchObject({ retryable: true });
+    // Refus d'Instagram dits en français (appli MARKETING, tour 20) ; nouvel essai seulement quand il peut réussir.
+    const refus = async (code: number, error_subcode?: number) =>
+      (await send(reply(() => [400, { error: { message: "English text", code, error_subcode } }])).catch(
+        (e: unknown) => e,
+      )) as MetaError;
+    for (const [code, retry] of [
+      [36000, false],
+      [36003, false],
+      [352, false],
+      [25, false],
+      [9004, true],
+      [9007, true],
+    ] as const) {
+      const e = await refus(code);
+      expect(e.message, String(code)).not.toMatch(/English/);
+      expect(e.retryable, String(code)).toBe(retry);
+    }
+    expect(await refus(4)).toMatchObject({ retryable: true });
+    expect(await refus(4, 2207051)).toMatchObject({ retryable: false, message: expect.stringMatching(/spam/) });
+    // Panne pendant la mise en ligne : peut-être parue, jamais relancée toute seule.
+    expect(await refus(-1)).toMatchObject({
+      retryable: false,
+      message: expect.stringMatching(/peut-être déjà en ligne/),
+    });
     // Aucune réponse claire à l'envoi qui met en ligne (v0.866) : jamais relancé tout seul, la publication est peut-être parue.
     await expect(send(reply(() => [503, {}]))).rejects.toMatchObject({ retryable: false });
     await expect(
@@ -252,6 +301,20 @@ describe("client Meta (requêtes simulées)", () => {
       ]),
     );
     expect(ig).toEqual({ reach: "50", likes: "7" });
+    // Story : Instagram refuse toute la demande si elle contient les j'aime, commentaires ou enregistrements (C04-197).
+    calls.length = 0;
+    const story = await instagramStats(
+      conn,
+      "445",
+      reply((x) =>
+        /likes|comments|saved/.test(x.searchParams.get("metric") ?? "")
+          ? [400, { error: { code: 100, message: "metric not supported" } }]
+          : [200, { data: [{ name: "views", values: [{ value: 61 }] }] }],
+      ),
+      "story",
+    );
+    expect(story).toEqual({ views: "61" });
+    expect(new URL(calls[0]!.url).searchParams.get("metric")).toBe("views,reach,shares");
     const fb = await facebookStats(
       conn,
       "111_555",

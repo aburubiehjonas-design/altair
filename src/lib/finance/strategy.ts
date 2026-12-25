@@ -3,7 +3,8 @@
  * un deuxième restaurant ? », « Comment améliorer mon bénéfice de 5 000 € par mois ? »), règles FIN-STRATEGY-001 à 003.
  *
  * Base commune : moyenne mensuelle du résultat opérationnel estimé des 3 derniers mois complets (CA HT, charges par
- * catégorie). Variables : achats alimentaires et boissons, commissions bancaires (comme FIN-FORECAST-002) ; tout le reste
+ * catégorie), ou des seuls mois écoulés depuis la première vente. Variables : achats alimentaires et boissons, commissions
+ * bancaires et des plateformes, redevances de franchise (comme FIN-FORECAST-002) ; tout le reste
  * est fixe. Tout en décimal ; une base sans CA donne « Donnée manquante » partout. Jamais un résultat comptable.
  *
  * - FIN-STRATEGY-001 (embauche) : coût mensuel chargé = brut mensuel × (1 + taux de charges patronales). Résultat après
@@ -18,15 +19,25 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D, toDecimal } from "./decimal";
+import { VARIABLE_CATEGORIES } from "./forecast";
 import { Money } from "./money";
+import type { LateSales, SalesHole } from "@/lib/home/late-sales";
 import type { Figure, Period, Reliability, DataStatus } from "./data-status";
 
 export const STRATEGY_DISCLAIMER =
-  "Simulation de gestion calculée par ALTAIR à partir de vos 3 derniers mois : ce n'est ni une prévision certaine ni un résultat comptable. Faites valider toute décision par votre expert-comptable.";
+  "Simulation de gestion calculée par ALTAIR à partir de vos derniers mois complets : ce n'est ni une prévision certaine ni un résultat comptable. Faites valider toute décision par votre expert-comptable.";
 
 export interface StrategyBase {
   period: Period;
   months: number;
+  /** Première vente connue quand elle a raccourci la base à moins de 3 mois, null sinon. */
+  salesStart?: string | null;
+  /** Mois (AAAA-MM) laissés hors de la moyenne, faute de chiffre d'affaires connu (C19-090). */
+  missingMonths?: string[];
+  /** Ce qui manque aux charges de la base : le résultat calculé est trop beau (C19-121). */
+  gaps?: BaseGaps;
+  /** Ventes pas toutes reçues sur la base : le chiffre d'affaires est trop bas, le résultat aussi (C19-145). */
+  sales?: { late: LateSales[]; holes: SalesHole[] };
   revenueHt: string | null;
   covers: number | null;
   revenueStatus: DataStatus;
@@ -38,8 +49,35 @@ export interface StrategyBase {
   now?: string;
 }
 
-const VAR = ["food", "beverage", "bank_fees"];
+/** Même classement que le seuil de rentabilité (FIN-015) : commissions des plateformes et redevances comprises. */
+const VAR: readonly string[] = VARIABLE_CATEGORIES;
 const r2 = (x: D) => Money.of(x).round().toFixed();
+
+export interface BaseGaps {
+  /** Aucune masse salariale, aucun loyer ou aucun achat de marchandises sur toute la base. */
+  payroll: boolean;
+  rent: boolean;
+  goods: boolean;
+  /** Mois (AAAA-MM) dont les achats sont bien plus bas que d'habitude (factures sans doute pas arrivées). */
+  shortMonths: string[];
+}
+
+/** Phrase courte des charges manquantes, null si la base est complète. */
+export function baseGapsText(g: BaseGaps | undefined, monthName: (m: string) => string): string | null {
+  if (!g) return null;
+  const none = [
+    g.goods ? "aucun achat de marchandises" : null,
+    g.payroll ? "aucun salaire" : null,
+    g.rent ? "aucun loyer (si vous en payez un)" : null,
+  ].filter(Boolean);
+  const parts = [
+    none.length ? `${none.join(", ")} sur la période` : null,
+    g.shortMonths.length
+      ? `factures d'achat sans doute incomplètes en ${g.shortMonths.map(monthName).join(", ")}`
+      : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" ; ") : null;
+}
 
 /** Moyennes mensuelles de la base (null si pas de CA). */
 export function monthlyBase(b: StrategyBase) {
@@ -99,7 +137,9 @@ function makeFig(
     status: v === null ? "missing" : "forecast",
     reliability: v === null ? "none" : reliability,
     formula,
-    sources: [`Résultat opérationnel estimé, moyenne de ${b.months} mois (${b.period.from} → ${b.period.to})`],
+    sources: [
+      `Résultat opérationnel estimé, moyenne de ${b.months} mois (du ${b.period.from.split("-").reverse().join("/")} au ${b.period.to.split("-").reverse().join("/")})`,
+    ],
     period: b.period,
     lastSyncAt: b.lastSyncAt,
     computedAt: b.now ?? new Date().toISOString(),
@@ -168,7 +208,11 @@ export function simulateHire(b: StrategyBase, input: HireInput) {
         ? after.gte(base!.result)
           ? "Oui : avec le CA supplémentaire attendu, l'embauche se paie seule."
           : "Oui, le résultat reste positif, mais il baisse : vérifiez que l'embauche apporte du chiffre d'affaires."
-        : `Pas sans activité en plus : il faudrait environ ${formatPlain(needed)} € HT de CA en plus par mois pour garder le même résultat.`;
+        : after.gte(base!.result)
+          ? "L'embauche se paie avec le CA supplémentaire attendu, mais le résultat mensuel reste négatif."
+          : needed === null
+            ? "Non : aujourd'hui, les coûts variables dépassent le chiffre d'affaires, aucune vente en plus ne paierait l'embauche."
+            : `Pas sans activité en plus : il faudrait environ ${formatPlain(needed)} € HT de CA en plus par mois pour garder le même résultat.`;
   return {
     base: base
       ? {
@@ -399,6 +443,27 @@ export function simulateSecondSite(b: StrategyBase, input: SecondSiteInput) {
   };
 }
 
+/**
+ * Résultats qui attendent une saisie : la page dit quoi remplir au lieu d'aligner des « Donnée manquante » (C19-226).
+ * `null` dès que la saisie est là : un vrai manque (taux de charges, ventes) reste alors affiché et expliqué.
+ */
+export const awaitingInput = {
+  hire(i: HireInput) {
+    if (i.grossMonthly?.trim() || (i.hourlyGross?.trim() && i.weeklyHours?.trim())) return null;
+    return {
+      keys: ["hire_cost", "hire_result_after", "hire_revenue_needed", "hire_covers_needed", "hire_payroll_pct_after"],
+      ask: "Indiquez un salaire brut mensuel, ou un taux horaire et des heures par semaine, puis «\u00a0Calculer\u00a0» : le coût de l'embauche et le résultat après embauche s'affichent.",
+    };
+  },
+  site(i: SecondSiteInput) {
+    if (i.investmentHt?.trim()) return null;
+    return {
+      keys: ["site2_payment", "site2_after_loan", "site2_payback"],
+      ask: "Indiquez le coût du projet, puis «\u00a0Calculer\u00a0» : la mensualité, ce qu'il reste après l'emprunt et la durée de retour s'affichent.",
+    };
+  },
+};
+
 /* ───────── FIN-STRATEGY-003 : gagner X € de plus par mois ───────── */
 
 export function simulateProfitGoal(b: StrategyBase, targetHt: string | null) {
@@ -408,7 +473,7 @@ export function simulateProfitGoal(b: StrategyBase, targetHt: string | null) {
     ? []
     : ["Pas de chiffre d'affaires sur les 3 derniers mois : importez vos ventes pour simuler."];
   const bankRate = base ? base.variable.minus(base.cogs).div(base.revenue) : null;
-  // Prix : la hausse ne change pas le coût matière mais augmente les commissions bancaires.
+  // Prix : la hausse ne change pas le coût matière mais augmente les commissions et redevances.
   const pricePct =
     base && bankRate && new D(1).minus(bankRate).gt(0)
       ? target.div(base.revenue.times(new D(1).minus(bankRate))).times(100)
@@ -429,7 +494,7 @@ export function simulateProfitGoal(b: StrategyBase, targetHt: string | null) {
         "Hausse des prix de vente",
         pricePct,
         "percent",
-        "Bénéfice visé ÷ (CA HT × (1 − taux de commissions bancaires))",
+        "Bénéfice visé ÷ (CA HT × (1 − taux de commissions et redevances))",
         [...warnings, ...tooMuch(pricePct, "15")],
       ),
       makeFig(

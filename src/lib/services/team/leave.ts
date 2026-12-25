@@ -3,9 +3,11 @@
  * heures validées ou pointées). Les reprises de solde sont un secours, motivées et journalisées.
  * Direction : team.view (lecture), team.manage (réglages, reprises). Salarié : self.view, sa propre fiche seulement.
  */
+import { seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { trouve } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
+import { LectureParPortee } from "@/lib/cache/empreinte";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
@@ -14,6 +16,8 @@ import {
   ADJUSTMENT_COUNTERS,
   computeCp,
   computeRc,
+  fmtDays,
+  payslipBalanceGap,
   periodStartOf,
   sickReturnOf,
   type SickReturn,
@@ -23,9 +27,14 @@ import {
   type RcWeek,
 } from "@/lib/team/leave";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { garder } from "@/lib/web/saisie-fusion";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
+import { restRules } from "@/lib/services/team/rest-settings";
 import { myEmployee } from "@/lib/services/team/employee-space";
+import { departmentOf } from "@/lib/forecast/calendar";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -84,6 +93,81 @@ async function settingsFor(ctx: AccessContext, establishmentIds: string[], dbx: 
   return map;
 }
 
+/** Lignes par salarié, puis par jour. */
+function groupByDay<T extends { employeeId: string | null }>(rows: readonly T[], dayOf: (r: T) => string) {
+  const out = new Map<string, Map<string, T[]>>();
+  for (const r of rows) {
+    if (!r.employeeId) continue;
+    const days = out.get(r.employeeId) ?? new Map<string, T[]>();
+    days.set(dayOf(r), [...(days.get(dayOf(r)) ?? []), r]);
+    out.set(r.employeeId, days);
+  }
+  return out;
+}
+
+/** Jours travaillés gardés par salarié : quatre mille salariés par processus. */
+const KEPT_WORKED = new LectureParPortee<readonly (readonly [day: string, minutes: number])[]>(
+  ["shifts", "clock_events"],
+  4000,
+);
+
+/**
+ * Minutes travaillées de chaque jour depuis l'embauche, par salarié. Tout l'historique est nécessaire (C02-040) : il n'est
+ * relu que pour un salarié dont un service ou un pointage a changé (audit vitesse 360°, C10-053).
+ */
+function workedDays(org: string, ids: string[], today: string, dbx: DB) {
+  return KEPT_WORKED.lire(dbx, org, today, ids, async (some) => {
+    const s = schema.shifts,
+      e = schema.clockEvents;
+    const [shifts, events] = await Promise.all([
+      dbx
+        .select({
+          employeeId: s.employeeId,
+          establishmentId: s.establishmentId,
+          date: s.date,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          breakMinutes: s.breakMinutes,
+          actualStart: s.actualStart,
+          actualEnd: s.actualEnd,
+          actualBreakMinutes: s.actualBreakMinutes,
+          noShow: s.noShow,
+          validatedAt: s.validatedAt,
+        })
+        .from(s)
+        .where(and(eq(s.organizationId, org), inArray(s.employeeId, some), lte(s.date, today))),
+      dbx
+        .select({
+          employeeId: e.employeeId,
+          establishmentId: e.establishmentId,
+          day: e.day,
+          kind: e.kind,
+          at: e.at,
+          status: e.status,
+        })
+        .from(e)
+        .where(and(eq(e.organizationId, org), inArray(e.employeeId, some), lte(e.day, today)))
+        .orderBy(asc(e.at)),
+    ]);
+    const shiftsOf = groupByDay(shifts, (x) => x.date),
+      eventsOf = groupByDay(events, (x) => x.day);
+    return new Map(
+      some.map((id) => {
+        const mine = shiftsOf.get(id) ?? new Map<string, typeof shifts>(),
+          ev = eventsOf.get(id) ?? new Map<string, typeof events>();
+        const days = [...new Set([...mine.keys(), ...ev.keys()])].sort().flatMap((day) => {
+          const minutes = dayMinutesAcross(mine.get(day) ?? [], ev.get(day) ?? [], {
+            plannedFallback: "published",
+            published: false,
+          });
+          return minutes > 0 ? [[day, minutes] as const] : [];
+        });
+        return [id, days] as const;
+      }),
+    );
+  });
+}
+
 /** Calcule les compteurs d'une liste de salariés (déjà autorisés). */
 async function computeFor(
   ctx: AccessContext,
@@ -95,16 +179,27 @@ async function computeFor(
   const ids = people.map((p) => p.id);
   const estIds = [...new Set(people.map((p) => p.establishmentId))];
   const org = ctx.organizationId;
-  const [contracts, absences, adjustments, ests, settings] = await Promise.all([
+  const [contracts, absences, adjustments, ests, settings, rules, transfers] = await Promise.all([
     dbx
       .select()
       .from(schema.employeeContracts)
       .where(and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, ids)))
       .orderBy(asc(schema.employeeContracts.startDate)),
     dbx
-      .select()
+      .select({
+        employeeId: schema.planningAbsences.employeeId,
+        date: schema.planningAbsences.date,
+        kind: schema.planningAbsences.kind,
+        part: schema.planningAbsences.part,
+      })
       .from(schema.planningAbsences)
-      .where(and(eq(schema.planningAbsences.organizationId, org), inArray(schema.planningAbsences.employeeId, ids))),
+      .where(
+        and(
+          eq(schema.planningAbsences.organizationId, org),
+          inArray(schema.planningAbsences.employeeId, ids),
+          absenceWhileEmployed(),
+        ),
+      ),
     dbx
       .select()
       .from(schema.leaveAdjustments)
@@ -114,38 +209,22 @@ async function computeFor(
       .from(schema.establishments)
       .where(and(eq(schema.establishments.organizationId, org), inArray(schema.establishments.id, estIds))),
     settingsFor(ctx, estIds, dbx),
+    restRules(org, dbx, today),
+    employeeTransfers(org, dbx),
   ]);
-  // Heures réelles (shift validé, sinon pointage « ok ») depuis le début de la période N-1, seulement si un établissement
-  // convertit les heures supplémentaires en repos. Le planning seul ne crédite jamais de repos.
-  const rcIds = people.filter((p) => settings.get(p.establishmentId)?.overtimeAsRest).map((p) => p.id);
-  const rcFrom = mondayOf(addDays(periodStartOf(today), -365));
-  const [shifts, events] = rcIds.length
-    ? await Promise.all([
-        dbx
-          .select()
-          .from(schema.shifts)
-          .where(
-            and(
-              eq(schema.shifts.organizationId, org),
-              inArray(schema.shifts.employeeId, rcIds),
-              gte(schema.shifts.date, rcFrom),
-              lte(schema.shifts.date, today),
-            ),
-          ),
-        dbx
-          .select()
-          .from(schema.clockEvents)
-          .where(
-            and(
-              eq(schema.clockEvents.organizationId, org),
-              inArray(schema.clockEvents.employeeId, rcIds),
-              gte(schema.clockEvents.day, rcFrom),
-              lte(schema.clockEvents.day, today),
-            ),
-          )
-          .orderBy(asc(schema.clockEvents.at)),
-      ])
-    : [[], []];
+  // Heures réelles (shift validé, sinon pointage « ok ») depuis l'embauche, seulement si un établissement convertit les
+  // heures supplémentaires en repos : les jours de repos pris étant tous comptés, toutes les heures qui les ont créés le
+  // sont aussi (C02-040 : lues sur deux périodes, elles s'effaçaient chaque 1er juin et le solde devenait négatif).
+  // Le planning seul ne crédite jamais de repos.
+  // Chaque semaine suit le réglage du restaurant où le salarié était, ce mois-là (C02-098).
+  const mayCredit = (p: (typeof people)[number]) =>
+    [p.establishmentId, ...transfers.filter((t) => t.employeeId === p.id).map((t) => t.from)].some(rules.everRest);
+  const worked = await workedDays(
+    org,
+    people.filter(mayCredit).map((p) => p.id),
+    today,
+    dbx,
+  );
 
   return people.map((p) => {
     const st = settings.get(p.establishmentId) ?? DEFAULT_LEAVE_SETTINGS;
@@ -159,21 +238,16 @@ async function computeFor(
       .filter((a) => a.employeeId === p.id)
       .map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason }));
     const weeks: RcWeek[] = [];
-    if (st.overtimeAsRest) {
-      const mine = shifts.filter((s) => s.employeeId === p.id),
-        ev = events.filter((e) => e.employeeId === p.id);
-      for (let monday = rcFrom; monday <= today; monday = addDays(monday, 7)) {
-        let worked = 0;
-        for (let i = 0; i < 7; i++) {
-          const day = addDays(monday, i);
-          worked += dayMinutesAcross(
-            mine.filter((s) => s.date === day),
-            ev.filter((e) => e.day === day),
-            { plannedFallback: "published", published: false },
-          );
-        }
-        if (worked > 0) weeks.push({ monday, workedMin: worked });
+    if (mayCredit(p)) {
+      const byWeek = new Map<string, RcWeek & { workedDates: string[] }>();
+      for (const [day, minutes] of worked.get(p.id) ?? []) {
+        const monday = mondayOf(day);
+        const week = byWeek.get(monday) ?? { monday, workedMin: 0, workedDates: [] };
+        week.workedMin += minutes;
+        week.workedDates.push(day);
+        byWeek.set(monday, week);
       }
+      weeks.push(...[...byWeek.values()].filter((w) => rules.creditsRest(homeOn(transfers, p, w.monday), w.monday)));
     }
     const current = !p.archivedAt && own.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today));
     const last = own.filter((c) => c.startDate <= today).at(-1) ?? own.at(-1) ?? null;
@@ -234,6 +308,10 @@ export async function leaveCounters(
 }
 
 /** Détail d'un salarié : périodes, mois crédités, CP posés, reprises, semaines créditées en repos. */
+/** Retour d'arrêt maladie : même règle que le motif d'absence (C13-010). */
+const hideSick = (ctx: AccessContext, row: LeaveRow): LeaveRow =>
+  seesAbsenceReason(ctx) ? row : { ...row, sickReturn: null };
+
 export async function leaveDetail(
   ctx: AccessContext,
   employeeId: string,
@@ -274,7 +352,7 @@ export async function leaveDetail(
       )
       .orderBy(asc(schema.leaveAdjustments.effectiveDate)),
   ]);
-  return { row: row!, today, leaves, adjustments };
+  return { row: hideSick(ctx, row!), today, leaves: withVisibleKinds(ctx, leaves), adjustments };
 }
 
 /** Solde du salarié connecté (espace salarié) : sa fiche seulement. Null si le compte n'est relié à aucune fiche. */
@@ -282,8 +360,28 @@ export async function myLeaveBalance(ctx: AccessContext, opts: { today?: string 
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
   if (!me) return null;
-  const [row] = await computeFor(ctx, [me], opts.today ?? todayParis(), dbx);
-  return row ? { cp: row.cp, rc: row.rc, settings: row.settings, sickReturn: row.sickReturn } : null;
+  const [[row], [est]] = await Promise.all([
+    computeFor(ctx, [me], opts.today ?? todayParis(), dbx),
+    dbx
+      .select({ postalCode: schema.establishments.postalCode })
+      .from(schema.establishments)
+      .where(
+        and(
+          eq(schema.establishments.organizationId, ctx.organizationId),
+          eq(schema.establishments.id, me.establishmentId),
+        ),
+      ),
+  ]);
+  return row
+    ? {
+        cp: row.cp,
+        rc: row.rc,
+        settings: row.settings,
+        sickReturn: row.sickReturn,
+        // Fériés d'Alsace-Moselle, pour le décompte montré avant une demande de congés.
+        department: departmentOf(est?.postalCode ?? null),
+      }
+    : null;
 }
 
 /** Soldes de plusieurs salariés (ex. pour afficher le solde à côté des demandes d'absence). */
@@ -323,15 +421,19 @@ export async function saveLeaveSettings(
   ctx: AccessContext,
   input: z.input<typeof leaveSettingsSchema>,
   dbx: DB = defaultDb,
+  /** `untouched` : champs non touchés à l'écran, ils gardent la valeur enregistrée entre-temps (C07-057). */
+  opts: { today?: string; untouched?: ReadonlySet<string> } = {},
 ) {
   assertPermission(ctx, "team.manage");
-  const v = leaveSettingsSchema.parse(input);
-  await requireEstablishment(ctx, v.establishmentId, dbx);
+  const saisie = leaveSettingsSchema.parse(input);
+  await requireEstablishment(ctx, saisie.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     const [before] = await tx
       .select()
       .from(schema.leaveSettings)
-      .where(eq(schema.leaveSettings.establishmentId, v.establishmentId));
+      .where(eq(schema.leaveSettings.establishmentId, saisie.establishmentId))
+      .for("update");
+    const v = garder(saisie, before, opts.untouched ?? new Set<string>());
     await tx
       .insert(schema.leaveSettings)
       .values({
@@ -353,7 +455,8 @@ export async function saveLeaveSettings(
       entityType: "establishment",
       entityId: v.establishmentId,
       before: before ? { cpUnit: before.cpUnit, overtimeAsRest: before.overtimeAsRest } : null,
-      after: { cpUnit: v.cpUnit, overtimeAsRest: v.overtimeAsRest },
+      // Mois à partir duquel le réglage du repos vaut (relu par `restRules`).
+      after: { cpUnit: v.cpUnit, overtimeAsRest: v.overtimeAsRest, month: (opts.today ?? todayParis()).slice(0, 7) },
     });
   });
 }
@@ -363,8 +466,8 @@ export const leaveAdjustmentSchema = z.object({
   counter: z.enum(ADJUSTMENT_COUNTERS.map((c) => c.code) as [string, ...string[]], { message: "Compteur invalide" }),
   effectiveDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-    .refine(isCalendarDay, "Date invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
   amount: z
     .string()
     .trim()
@@ -397,7 +500,8 @@ export async function addLeaveAdjustment(
       reason: v.reason,
       createdBy: ctx.userId,
     };
-    if (await dejaSaisi(tx, schema.leaveAdjustments, `compteur:${e.id}`, saisie)) return;
+    const suite = { employeeId: e.id, counter: v.counter };
+    if (await dejaSaisi(tx, schema.leaveAdjustments, `compteur:${e.id}`, saisie, suite)) return;
     const [row] = await tx.insert(schema.leaveAdjustments).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -407,6 +511,116 @@ export async function addLeaveAdjustment(
       entityId: e.id,
       after: row,
     });
+  });
+}
+
+const soldeBulletin = (what: string, negative: boolean) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => v.replace(",", "."))
+    .refine(
+      (v) => (negative ? /^-?\d{1,3}(\.\d{1,2})?$/ : /^\d{1,3}(\.\d{1,2})?$/).test(v),
+      `${what} : nombre de jours attendu (ex. 12,5 ou 0)`,
+    );
+export const payslipBalanceSchema = z.object({
+  employeeId: z.string().uuid("Salarié invalide"),
+  month: z.string().regex(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/, "Choisissez le mois du bulletin"),
+  balancePrev: soldeBulletin("Solde N-1", false),
+  balanceCur: soldeBulletin("Solde N", true),
+});
+
+/**
+ * Reprend les deux soldes de congés écrits sur un bulletin de paie (C02-041) : ALTAIR calcule lui-même l'écart avec ses
+ * compteurs à la fin du mois du bulletin et l'enregistre comme reprise. Refaire le même geste n'ajoute rien.
+ */
+export async function adoptPayslipBalance(
+  ctx: AccessContext,
+  input: z.input<typeof payslipBalanceSchema>,
+  opts: { today?: string } = {},
+  dbx: DB = defaultDb,
+): Promise<{ changed: boolean }> {
+  assertPermission(ctx, "team.manage");
+  const v = payslipBalanceSchema.parse(input);
+  const today = opts.today ?? todayParis();
+  if (v.month >= today.slice(0, 7))
+    throw new LeaveError("Choisissez un mois terminé : le bulletin du mois en cours n'est pas encore établi.");
+  const [e] = await dbx
+    .select()
+    .from(schema.employees)
+    .where(and(eq(schema.employees.id, v.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  if (!e) throw new LeaveError("Salarié introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `compteur:${e.id}`);
+    const own = { org: ctx.organizationId, id: e.id };
+    const contracts = await tx
+      .select()
+      .from(schema.employeeContracts)
+      .where(
+        and(eq(schema.employeeContracts.organizationId, own.org), eq(schema.employeeContracts.employeeId, own.id)),
+      );
+    const absences = await tx
+      .select()
+      .from(schema.planningAbsences)
+      .where(
+        and(
+          eq(schema.planningAbsences.organizationId, own.org),
+          eq(schema.planningAbsences.employeeId, own.id),
+          absenceWhileEmployed(),
+        ),
+      );
+    const adjustments = await tx
+      .select()
+      .from(schema.leaveAdjustments)
+      .where(and(eq(schema.leaveAdjustments.organizationId, own.org), eq(schema.leaveAdjustments.employeeId, own.id)));
+    const [st] = await tx
+      .select({ u: schema.leaveSettings.cpUnit })
+      .from(schema.leaveSettings)
+      .where(
+        and(
+          eq(schema.leaveSettings.organizationId, own.org),
+          eq(schema.leaveSettings.establishmentId, e.establishmentId),
+        ),
+      );
+    const gap = payslipBalanceGap({
+      contracts,
+      absences,
+      adjustments: adjustments.map((a) => ({ date: a.effectiveDate, counter: a.counter, amount: a.amount })),
+      unit: (st?.u as LeaveUnit | undefined) ?? DEFAULT_LEAVE_SETTINGS.cpUnit,
+      today,
+      month: v.month,
+      balancePrev: v.balancePrev,
+      balanceCur: v.balanceCur,
+    });
+    if (!gap) throw new LeaveError("Aucun contrat ouvrant droit aux congés ne couvre ce mois.");
+    const label = `Solde du bulletin de ${v.month.slice(5)}/${v.month.slice(0, 4)}`;
+    const lines = [
+      { counter: "cp_n1", amount: gap.prev, reason: `${label} : ${fmtDays(v.balancePrev)} en N-1` },
+      { counter: "cp_n", amount: gap.cur, reason: `${label} : ${fmtDays(v.balanceCur)} en N` },
+    ].filter((l) => l.amount !== "0.00" && l.amount !== "-0.00");
+    if (!lines.length) return { changed: false };
+    const rows = await tx
+      .insert(schema.leaveAdjustments)
+      .values(
+        lines.map((l) => ({
+          organizationId: own.org,
+          employeeId: own.id,
+          effectiveDate: gap.date,
+          createdBy: ctx.userId,
+          ...l,
+        })),
+      )
+      .returning();
+    await writeAudit(tx, {
+      organizationId: own.org,
+      userId: ctx.userId,
+      action: "leave.adjustment.create",
+      entityType: "employee",
+      entityId: own.id,
+      after: { bulletin: v.month, balancePrev: v.balancePrev, balanceCur: v.balanceCur, rows },
+    });
+    return { changed: true };
   });
 }
 

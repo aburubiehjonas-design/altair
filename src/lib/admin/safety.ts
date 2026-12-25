@@ -1,0 +1,75 @@
+/** Registre de sécurité (audit 360°, chantier 06) : règles pures, sans base de données. */
+import { addMonthsClamped } from "@/lib/finance/recurrence";
+import { TOPICS, topicKey } from "./registers";
+
+export const DEVICE_KINDS = [
+  { code: "extincteur", label: "Extincteur", topic: "extincteurs" },
+  { code: "couverture", label: "Couverture anti-feu", topic: null },
+  { code: "alarme", label: "Alarme incendie", topic: "alarme" },
+  { code: "eclairage", label: "Éclairage de sécurité", topic: "eclairage_securite" },
+  { code: "desenfumage", label: "Désenfumage", topic: "alarme" },
+  { code: "coupure", label: "Coupure gaz ou électricité", topic: null },
+  { code: "secours", label: "Trousse de secours", topic: "trousse_secours" },
+  { code: "defibrillateur", label: "Défibrillateur", topic: "defibrillateur" },
+  { code: "autre", label: "Autre moyen de secours", topic: null },
+] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number]["code"];
+export const deviceLabel = (c: string) => DEVICE_KINDS.find((k) => k.code === c)?.label ?? c;
+
+/** Contrôles du registre de sécurité : la dératisation et les analyses sont tenues dans HACCP. */
+const HACCP_TOPICS = ["deratisation", "analyses"];
+export const SAFETY_TOPICS = TOPICS.controle.filter((t) => !HACCP_TOPICS.includes(t.code));
+export const isSafetyTopic = (code: string) => SAFETY_TOPICS.some((t) => t.code === code);
+/** Contrôles qu'une intervention d'entretien peut noter au registre en même temps (C06-057). */
+export const REGISTER_CHOICES = SAFETY_TOPICS.filter((t) => t.code !== "autre" && t.code !== "commission_securite").map(
+  ({ code, label }) => ({ code, label }),
+);
+
+export const RESULTS = [
+  { code: "conforme", label: "Conforme" },
+  { code: "reserves", label: "Avec réserves" },
+  { code: "non_conforme", label: "Non conforme" },
+] as const;
+/** Un contrôle non conforme, ou avec des réserves, reste à reprendre jusqu'à la prochaine ligne « Conforme » du même type. */
+export const toRework = (result: string | null | undefined): result is "reserves" | "non_conforme" =>
+  result === "reserves" || result === "non_conforme";
+/**
+ * Défauts encore ouverts, par contrôle : le dernier résultat noté compte. Un rapport déposé ne porte pas de résultat, il
+ * ne lève donc pas une non-conformité notée avant lui ou le même jour. Lignes non annulées, la plus récente d'abord.
+ */
+export function openReworks<T extends { topic: string; title?: string; result: string | null }>(entries: readonly T[]) {
+  const seen = new Map<string, T>();
+  for (const e of entries) if (e.result && !seen.has(topicKey(e))) seen.set(topicKey(e), e);
+  return new Map([...seen].flatMap(([k, e]) => (toRework(e.result) ? [[k, { ...e, result: e.result }] as const] : [])));
+}
+/** Contrôles attendus parce qu'un moyen de secours les demande (éclairage de sécurité, alarme, extincteurs, trousse, défibrillateur). */
+export const topicsOfDevices = (kinds: readonly string[]) => [
+  ...new Set(DEVICE_KINDS.flatMap((k) => (k.topic && kinds.includes(k.code) ? [k.topic as string] : []))),
+];
+export const resultLabel = (c: string | null) => RESULTS.find((r) => r.code === c)?.label ?? null;
+
+/**
+ * Accidents bénins : conditions et contenu relus le 23/12/2026 dans le dossier « Registre des accidents du travail bénins »
+ * de l'INRS. Le registre ne remplace jamais la déclaration quand il y a un arrêt ou des soins remboursables.
+ */
+export const ACCIDENT_NOTE =
+  "Notez l'accident dans les 48 heures. Seulement pour un accident sans arrêt de travail ni soins remboursés. Sinon, déclarez-le sous 48 heures sur net-entreprises.fr. Chaque année du registre se garde 5 ans après sa fin. Ce modèle est à faire valider par un professionnel.";
+
+/**
+ * Formations à la sécurité suivies au registre. Seul le certificat de secouriste a une durée proposée : deux ans, relu le
+ * 25/12/2026 sur inrs.fr (sauveteurs secouristes du travail). Pour les autres, le restaurant choisit sa date.
+ */
+export const SAFETY_TRAININGS = [
+  { code: "sst", label: "Sauveteur secouriste du travail (SST)", months: 24 },
+  { code: "incendie", label: "Sécurité incendie et évacuation", months: null },
+  { code: "electrique", label: "Habilitation électrique", months: null },
+  { code: "securite", label: "Autre formation à la sécurité", months: null },
+] as const;
+export type SafetyTraining = (typeof SAFETY_TRAININGS)[number]["code"];
+export const safetyTrainingLabel = (code: string, title?: string) =>
+  code === "securite" && title ? title : (SAFETY_TRAININGS.find((t) => t.code === code)?.label ?? title ?? code);
+/** Date de renouvellement proposée, ou null quand aucune durée n'est connue. */
+export function trainingRenewal(code: SafetyTraining, doneOn: string): string | null {
+  const months = SAFETY_TRAININGS.find((t) => t.code === code)?.months;
+  return months ? addMonthsClamped(doneOn, months) : null;
+}

@@ -46,6 +46,52 @@ describe("CA du comptable par mois entier (FI-06)", () => {
   });
 });
 
+describe("CA du comptable et caisse, mois par mois (C19-080, C19-081)", () => {
+  const Y = { from: "2026-01-01", to: "2026-12-31" };
+  const month = (m: string, amountHt: string, sharedWith?: string[]) => ({
+    establishmentId: "e1",
+    month: m,
+    amountHt,
+    sharedWith,
+  });
+  const till = (establishmentId: string, businessDate: string, amountHt: string) => ({
+    establishmentId,
+    businessDate,
+    amountHt,
+  });
+  it("caisse branchée en cours d'année : les mois d'avant gardent le CA du comptable, sans doublon", () => {
+    const books = [month("2026-05", "20000.00"), month("2026-06", "21000.00")];
+    const r = booksSales(books, E, Y, "2026-12-18", [till("e1", "2026-06-12", "900.00")]);
+    expect(r.sales.map((x) => [x.id, x.amountHt])).toEqual([["compta:e1:2026-05", "20000.00"]]);
+  });
+  it("une vente de caisse hors de la période ne masque pas le mois du comptable", () => {
+    const r = booksSales(B, E, { from: "2026-11-01", to: "2026-11-30" }, "2026-12-18", [till("e1", "2026-12-02", "5")]);
+    expect(r.sales).toHaveLength(1);
+  });
+  it("société à deux restaurants, un seul affiché : rien n'est attribué, le mois est signalé", () => {
+    const r = booksSales([month("2026-11", "30000.00", ["e2"])], E, Y, "2026-12-18");
+    expect(r.sales).toEqual([]);
+    expect(r.sharedMonths).toEqual(["2026-11"]);
+  });
+  it("les deux affichés : le comptable complète la caisse, le total est celui de la société", () => {
+    const both = new Set(["e1", "e2"]);
+    const books = [month("2026-11", "30000.00", ["e2"])];
+    const one = booksSales(books, both, Y, "2026-12-18", [
+      till("e2", "2026-11-05", "1000.10"),
+      till("e2", "2026-11-06", "0.20"),
+    ]);
+    expect(one.sales.map((x) => x.amountHt)).toEqual(["28999.70"]);
+    expect(one.sharedMonths).toEqual([]);
+    const all = booksSales(books, both, Y, "2026-12-18", [
+      till("e1", "2026-11-05", "10"),
+      till("e2", "2026-11-05", "10"),
+    ]);
+    expect(all.sales).toEqual([]);
+    // Le comptable n'a pas fini : la caisse dépasse déjà sa saisie, jamais un montant négatif.
+    expect(booksSales(books, both, Y, "2026-12-18", [till("e2", "2026-11-05", "31000")]).sales).toEqual([]);
+  });
+});
+
 describe("relecture du CA du comptable (FI-17)", () => {
   it("36 mois la première fois", () => expect(booksMonthsToRead(false, null, "2026-12-18")).toBe(BOOKS_FIRST_MONTHS));
   it("15 mois si la relecture large a une semaine ou jamais faite", () => {

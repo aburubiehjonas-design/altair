@@ -1,0 +1,205 @@
+/**
+ * Lecture gardée en mémoire tant que ses lignes n'ont pas changé (audit vitesse 360°, chantier 10, lot 6). Bénéfice, Mon
+ * argent et le Pré-bilan relisaient à chaque ouverture une année de shifts, de pointages et d'achats. L'empreinte (nombre de
+ * lignes et somme des `xmin`, le numéro de transaction que PostgreSQL change à chaque ajout ou modification) est relue à
+ * CHAQUE demande : une ligne ajoutée, modifiée ou supprimée la change, et la lecture est refaite, donc aucun chiffre ancien.
+ * Une lecture gardée depuis un jour est refaite de toute façon. L'empreinte doit couvrir TOUTES les tables lues par `load`, et `key` tout ce qui filtre.
+ *
+ * Jamais dans une transaction : deux modifications y portent le même numéro. Le résultat est partagé entre les pages : il
+ * est figé (`Object.freeze` sur les tableaux et leurs lignes), un appelant ne peut pas le modifier.
+ */
+import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
+import { db, schema, type DB } from "@/lib/db/pool";
+import { anyUuid } from "@/lib/db/uuid-list";
+
+/** Âge maximal d'une lecture gardée ; les témoins de modification vivent deux fois plus longtemps. */
+const MAX_AGE_MS = 86_400_000;
+
+export class LectureGardee<V extends object> {
+  private readonly map = new Map<string, { print: string; value: V; weight: number; at: number }>();
+  private total = 0;
+  /** `poids` : nombre de lignes d'un résultat ; au-delà de `max` lignes gardées, les plus anciennement servies sortent. */
+  constructor(
+    private readonly poids: (v: V) => number,
+    private readonly max: number,
+  ) {}
+
+  async lire(key: string, empreinte: () => Promise<string>, load: () => Promise<V>): Promise<V> {
+    // Lue AVANT les données : un changement entre les deux sera vu à la demande suivante.
+    const at = Date.now();
+    const print = await empreinte();
+    const hit = this.map.get(key);
+    if (hit?.print === print && Date.now() - hit.at < MAX_AGE_MS) {
+      this.map.delete(key);
+      this.map.set(key, hit);
+      return hit.value;
+    }
+    const value = figer(await load());
+    this.retirer(key);
+    const weight = this.poids(value) + 1;
+    this.map.set(key, { print, value, weight, at });
+    this.total += weight;
+    for (const k of this.map.keys()) {
+      if (this.total <= this.max) break;
+      this.retirer(k);
+    }
+    return value;
+  }
+
+  get size(): number {
+    return this.map.size;
+  }
+
+  private retirer(key: string) {
+    this.total -= this.map.get(key)?.weight ?? 0;
+    this.map.delete(key);
+  }
+}
+
+/** Fige le résultat, ses tableaux et leurs lignes (trois niveaux : assez pour des lignes à plat). */
+function figer<V>(v: V, depth = 0): V {
+  if (!v || typeof v !== "object" || depth > 2) return v;
+  for (const x of Object.values(v)) figer(x, depth + 1);
+  return Object.freeze(v);
+}
+
+/**
+ * Grosses tables suivies par des témoins de modification (`change_marks`, migration 0321) : la base note chaque écriture, il
+ * n'y a plus d'historique à relire pour savoir s'il a changé. Portée du témoin : le salarié ou l'établissement touché, ou
+ * toute l'organisation (`null`). Une table ajoutée ici doit avoir ses trois déclencheurs (un test le vérifie).
+ */
+export const TABLES_SUIVIES = {
+  shifts: "salarié",
+  clock_events: "salarié",
+  planning_absences: "salarié",
+  sales_entries: "établissement",
+  purchase_orders: "établissement",
+  purchase_order_lines: null,
+  purchase_invoices: null,
+  purchase_invoice_lines: null,
+  suppliers: null,
+} as const;
+export type TableSuivie = keyof typeof TABLES_SUIVIES;
+
+type Source =
+  | { table: PgTable; where: SQL | undefined }
+  /**
+   * `scopes` : salariés ou établissements lus ; absent = toute l'organisation. `jours` : premier et dernier jour lus, une
+   * écriture sans jour compte toujours. `recues` : commandes reçues seulement (les autres n'ont pas de jour).
+   */
+  | {
+      suivie: TableSuivie;
+      org: string;
+      scopes?: readonly string[];
+      jours?: { from: string; to: string };
+      recues?: boolean;
+    };
+
+/**
+ * Empreinte d'une table suivie : nombre et somme des numéros de ses témoins. Un témoin effacé a plus de deux jours et une
+ * lecture est gardée un jour au plus : un nouveau témoin porte toujours un numéro plus grand que ceux qui ont pu partir.
+ */
+const temoins = ({ suivie, org, scopes, jours, recues }: Extract<Source, { suivie: TableSuivie }>) => {
+  const m = schema.changeMarks;
+  return sql`(select count(*) || ':' || coalesce(sum(${m.id}), 0) from ${m} where ${and(
+    eq(m.organizationId, org),
+    eq(m.source, suivie),
+    scopes ? anyUuid(m.scope, [...scopes]) : undefined,
+    jours ? or(isNull(m.dayFrom), and(lte(m.dayFrom, jours.to), gte(m.dayTo, jours.from))) : undefined,
+    recues ? isNotNull(m.dayFrom) : undefined,
+  )})`;
+};
+
+/** Empreinte de plusieurs lectures en une seule requête. */
+export async function empreinteDe(dbx: DB, sources: readonly Source[]) {
+  const parts = sources.map((x) =>
+    "suivie" in x
+      ? temoins(x)
+      : sql`(select count(*) || ':' || coalesce(sum(${x.table}.xmin::text::bigint), 0) from ${x.table} where ${and(x.where)})`,
+  );
+  const r = await dbx.execute<{ print: string }>(sql`select ${sql.join(parts, sql` || '|' || `)} as print`);
+  return r.rows[0]!.print;
+}
+
+/** Témoins d'une ou plusieurs tables, par salarié ou établissement : `portée → empreinte` (une portée sans témoin est absente). */
+export async function empreintesPar(dbx: DB, org: string, tables: readonly TableSuivie[], scopes: readonly string[]) {
+  const m = schema.changeMarks;
+  const rows = await dbx
+    .select({ scope: m.scope, print: sql<string>`count(*) || ':' || sum(${m.id})` })
+    .from(m)
+    .where(and(eq(m.organizationId, org), inArray(m.source, [...tables]), anyUuid(m.scope, [...scopes])))
+    .groupBy(m.scope);
+  return new Map(rows.map((r) => [r.scope!, r.print]));
+}
+
+/** Fiche et contrats de chaque salarié : un départ écarte ses services restés au planning (`expectedShift`, C02-179). */
+async function fichesPar(dbx: DB, org: string, ids: readonly string[]) {
+  const e = schema.employees,
+    k = schema.employeeContracts;
+  const rows = await dbx
+    .select({
+      id: e.id,
+      print: sql<string>`${e}.xmin::text || ':' || (select count(*) || ':' || coalesce(sum(k.xmin::text::bigint), 0)
+        from ${k} k where k.employee_id = ${e}.id)`,
+    })
+    .from(e)
+    .where(and(eq(e.organizationId, org), anyUuid(e.id, [...ids])));
+  return new Map(rows.map((r) => [r.id, r.print]));
+}
+
+/**
+ * Un résultat par salarié (ou par établissement), gardé tant qu'aucun témoin de ses tables n'a bougé : seuls ceux dont une
+ * ligne a changé sont relus. `load` doit rendre une valeur pour CHAQUE identifiant demandé.
+ */
+export class LectureParPortee<V> {
+  private readonly map = new Map<string, { print: string; value: V; at: number }>();
+  constructor(
+    private readonly tables: readonly TableSuivie[],
+    private readonly max: number,
+    /** Vrai quand la lecture écarte les services d'un salarié parti (`expectedShift`) : sa fiche et ses contrats comptent. */
+    private readonly fiches = false,
+  ) {}
+
+  async lire(
+    dbx: DB,
+    org: string,
+    /** Tout ce qui filtre la lecture, hors organisation et identifiant (dates…). */
+    filtre: string,
+    ids: readonly string[],
+    load: (ids: string[]) => Promise<ReadonlyMap<string, V>>,
+  ): Promise<Map<string, V>> {
+    // Dans une transaction, un changement annulé ensuite resterait en mémoire : calcul direct.
+    if (dbx !== db || !ids.length) return new Map(await load([...ids]));
+    // Lue AVANT les données : un changement entre les deux sera vu à la demande suivante.
+    const at = Date.now();
+    const [marks, people] = await Promise.all([
+      empreintesPar(dbx, org, this.tables, ids),
+      this.fiches ? fichesPar(dbx, org, ids) : undefined,
+    ]);
+    const prints = new Map(ids.map((id) => [id, `${marks.get(id) ?? "-"}|${people?.get(id) ?? "-"}`]));
+    const out = new Map<string, V>(),
+      stale: string[] = [];
+    for (const id of ids) {
+      const hit = this.map.get(`${org}|${filtre}|${id}`);
+      if (hit && hit.print === prints.get(id) && at - hit.at < MAX_AGE_MS) out.set(id, hit.value);
+      else stale.push(id);
+    }
+    if (!stale.length) return out;
+    const fresh = await load(stale);
+    if (this.map.size + stale.length > this.max) this.map.clear();
+    for (const id of stale) {
+      const value = figer(fresh.get(id)!);
+      this.map.set(`${org}|${filtre}|${id}`, { print: prints.get(id)!, value, at });
+      out.set(id, value);
+    }
+    return out;
+  }
+}
+
+/** Efface les témoins de plus de deux jours : aucune lecture gardée n'est aussi vieille ({@link MAX_AGE_MS}). */
+export async function purgeOldMarks(now: Date = new Date(), dbx: DB = db): Promise<number> {
+  const m = schema.changeMarks;
+  const r = await dbx.delete(m).where(lt(m.createdAt, new Date(now.getTime() - 2 * MAX_AGE_MS)));
+  return r.rowCount ?? 0;
+}

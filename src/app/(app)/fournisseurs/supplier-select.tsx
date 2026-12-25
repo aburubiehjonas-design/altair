@@ -117,7 +117,7 @@ export function SupplierSelectList({
   return (
     <>
       {canManage && items.length > 0 && (
-        <div className="mb-3 flex min-h-8 items-center justify-end gap-3 text-sm">
+        <div className="flex min-h-8 items-center sm:mb-3 justify-end gap-3 text-sm">
           {done && (
             <p role="status" className="mr-auto text-success">
               {done}
@@ -196,7 +196,7 @@ export function SupplierSelectList({
                           data-supplier-check={x.name}
                           className={cn(
                             "absolute inset-0 rounded-xl border-2 text-left touch-manipulation",
-                            on ? "border-accent bg-accent/5" : "border-transparent hover:bg-fg/[0.02]",
+                            on ? "border-accent bg-accent/5" : "border-transparent hover:bg-fg/2",
                           )}
                         >
                           <span

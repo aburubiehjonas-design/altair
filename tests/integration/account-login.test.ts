@@ -29,7 +29,7 @@ describe("Identifiant de connexion", () => {
       changeLogin(A.userId, { current: "faux", email: "nouveau@test.local", username: "" }, meta),
     ).rejects.toThrow(/actuel incorrect/);
     await expect(changeLogin(A.userId, { current: PW, email: "pas-un-email", username: "" }, meta)).rejects.toThrow(
-      /e-mail invalide/i,
+      /e-mail incomplète ou mal écrite/i,
     );
     await expect(
       changeLogin(A.userId, { current: PW, email: other.toUpperCase(), username: "" }, meta),
@@ -46,7 +46,7 @@ describe("Identifiant de connexion", () => {
     ).rejects.toThrow(/déjà pris/);
 
     const r = await changeLogin(A.userId, { current: PW, email: " Nouveau@Test.local ", username: "Jonas" }, meta);
-    expect(r).toEqual({ emailChanged: true, usernameChanged: true });
+    expect(r).toMatchObject({ emailChanged: true, usernameChanged: true });
     const st = await getSecurityStatus(A.userId);
     expect(st.email).toBe("nouveau@test.local");
     expect(st.username).toBe("jonas");
@@ -76,4 +76,19 @@ describe("Supprimer un membre", () => {
     expect(me.editable).toBe(false);
     await expect(removeMember(A.ctx, me.id)).rejects.toThrow(/propre accès/);
   });
+});
+
+it("C07-080 : e-mail changé ailleurs, un ancien onglet qui ne change que le nom ne le remet pas", async () => {
+  const C = await makeTenant("Deux onglets");
+  const ancien = await emailOf(C.userId);
+  await changeLogin(C.userId, { current: PW, email: "neuf@test.local", username: "" }, meta);
+  const r = await changeLogin(
+    C.userId,
+    { current: PW, email: ancien, username: "deux.onglets" },
+    meta,
+    undefined,
+    new Set(["email"]),
+  );
+  expect(r).toMatchObject({ emailChanged: false, usernameChanged: true });
+  expect(await getSecurityStatus(C.userId)).toMatchObject({ email: "neuf@test.local", username: "deux.onglets" });
 });

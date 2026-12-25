@@ -1,7 +1,11 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { formatEUR, formatQuantity, valuationLabel, type Money } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
+import { formatEUR, valuationLabel, type Money } from "@/lib/finance";
 import { foodCostReport } from "@/lib/services/purchasing/food-cost";
 import { validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { StockError } from "@/lib/services/purchasing/stock";
@@ -129,8 +133,8 @@ export default async function FoodCostPage({
       {header}
       {form}
       <p className="mb-4 text-sm text-muted" data-foodcost-period>
-        Du {day(r.gap.opening.countDate)} au {day(r.gap.closing.countDate)} · {r.gap.periodDays} jours · valorisation :{" "}
-        {valuationLabel(r.gap.method)}
+        Du {day(r.gap.opening.countDate)} au {day(r.gap.closing.countDate)} · {pluriel(r.gap.periodDays, "jour")} ·
+        valorisation : {valuationLabel(r.gap.method)}
       </p>
       {!r.canSeeSales && (
         <div className="mb-4">
@@ -156,7 +160,7 @@ export default async function FoodCostPage({
       <Card className="mb-6">
         <CardTitle>Du stock à la consommation</CardTitle>
         <div className="overflow-x-auto">
-          <table className={tableClass} data-foodcost-groups>
+          <table className={`${tableClass} ${PHONE_CARDS}`} data-foodcost-groups>
             <thead>
               <tr>
                 <th>Groupe</th>
@@ -182,24 +186,47 @@ export default async function FoodCostPage({
                       <span className="block text-xs font-normal">hors ratio matière</span>
                     )}
                   </td>
-                  <td className="num text-right">{g.opening.n ? eur(g.opening.value) : "—"}</td>
-                  <td className="num text-right">{g.purchased.n ? eur(g.purchased.value) : "—"}</td>
-                  <td className="num text-right">{g.closing.n ? eur(g.closing.value) : "—"}</td>
-                  <td className="num text-right font-semibold">{g.actual.n ? eur(g.actual.value) : "—"}</td>
-                  <td className="num text-right">{g.lost.n ? eur(g.lost.value) : "—"}</td>
-                  <td className="num text-right">
-                    {g.theoretical.n ? (
-                      eur(g.theoretical.value)
-                    ) : (
-                      <span className="text-xs text-muted">aucune fiche</span>
-                    )}
+                  <td data-label="Stock début" className="num text-right">
+                    {g.opening.n ? eur(g.opening.value) : "—"}
                   </td>
-                  <td className="num text-right">{g.unexplained.n ? eur(g.unexplained.value) : "—"}</td>
+                  <td data-label="+ Entrées" className="num text-right">
+                    {g.purchased.n ? eur(g.purchased.value) : "—"}
+                  </td>
+                  <td data-label="− Stock fin" className="num text-right">
+                    {g.closing.n ? eur(g.closing.value) : "—"}
+                  </td>
+                  <td data-label="= Réel" className="num text-right font-semibold">
+                    {g.actual.n ? eur(g.actual.value) : "—"}
+                  </td>
+                  <td data-label="dont pertes" className="num text-right">
+                    {g.lost.n ? eur(g.lost.value) : "—"}
+                  </td>
+                  <td data-label="Théorique" className="num text-right">
+                    <div className="min-w-0 max-md:text-right">
+                      {g.theoretical.n ? (
+                        eur(g.theoretical.value)
+                      ) : (
+                        <span className="text-xs text-muted">aucune fiche</span>
+                      )}
+                    </div>
+                  </td>
+                  <td data-label="Écart inexpliqué" className="num text-right">
+                    {g.unexplained.n ? eur(g.unexplained.value) : "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <MotsDuTableau
+          mots={{
+            "= Réel": "Ce que vous avez vraiment consommé, en euros : stock du début + entrées − stock de la fin.",
+            "dont pertes": "La part de cette consommation déclarée jetée, cassée ou perdue.",
+            Théorique: "Ce que vos ventes auraient dû consommer, d'après vos fiches techniques.",
+            "Écart inexpliqué":
+              "Ce qui a été consommé sans vente ni perte déclarée. C'est l'argent à chercher en premier.",
+          }}
+        />
         <p className="mt-3 text-xs text-muted">
           Réel = début + entrées − fin, au coût de l&apos;inventaire de fin. Estimation de gestion, Pennylane reste la
           comptabilité officielle.
@@ -273,14 +300,14 @@ export default async function FoodCostPage({
                   <span className="min-w-0 flex-1">
                     <span className="font-medium">{g.item.name}</span>
                     <span className="block text-xs text-muted">
-                      Réel {formatQuantity(g.actual)} {g.item.unit} · théorique{" "}
-                      {g.theoretical === null ? "inconnu" : `${formatQuantity(g.theoretical)} ${g.item.unit}`} · pertes{" "}
-                      {formatQuantity(g.lost)} {g.item.unit}
+                      Réel {unitCount(g.actual, g.item.unit)} · théorique{" "}
+                      {g.theoretical === null ? "inconnu" : unitCount(g.theoretical, g.item.unit)} · pertes{" "}
+                      {unitCount(g.lost, g.item.unit)}
                     </span>
                   </span>
                   <span className={`num font-semibold ${over ? "text-danger" : "text-info"}`}>
                     {over ? "+" : "−"}
-                    {formatQuantity(g.unexplained!.abs())} {g.item.unit} ·{" "}
+                    {unitCount(g.unexplained!.abs(), g.item.unit)} ·{" "}
                     {g.values.unexplained ? formatEUR(g.values.unexplained) : "Donnée manquante"}
                   </span>
                 </li>

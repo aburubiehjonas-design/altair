@@ -4,25 +4,92 @@
  * la même personne reconnectée dans la même société. Rien n'est jamais envoyé automatiquement ; ni mot de passe, ni code,
  * ni fichier n'est gardé.
  */
-export const CLE_SAISIE = "altair:saisie-gardee";
+import { CLE_SAISIE, OUVERTE_LE, oublierSaisie } from "@/lib/web/cle-saisie";
+import { CHAMPS_LUS } from "@/lib/web/saisie-fusion";
+
 /** Au-delà, la saisie est oubliée. */
 export const DUREE_SAISIE_MS = 30 * 60_000;
 /** Un envoi suivi de la page de connexion dans ce délai : c'est lui qui a été refusé. */
 export const DELAI_REFUS_MS = 60_000;
 
-export type Champ = { name: string; type: string; value: string; checked?: boolean };
-export type Saisie = { path: string; owner: string; at: number; ids: string; bouton: string; champs: Champ[] };
+/** Envoi coupé par le réseau : l'écran d'erreur s'efface et demande à `KeepInput` de remettre la saisie. */
+export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs">;
+/** Écrans où l'on rédige au téléphone : l'appareil photo ou une autre appli peut faire fermer la page par le système. */
+const GARDE_SI_CACHEE = /^\/(haccp|achats|fournisseurs|stocks|menus|instagram|facebook|reputation|mon-planning)(\/|$)/;
+/** Écrans où un texte commencé attend aussi un retour en arrière (onglet du bas touché par erreur). */
+const GARDE_SI_QUITTEE = /^\/(instagram|facebook|reputation)(\/|$)/;
+export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path);
+export const gardeSiQuittee = (path: string) => GARDE_SI_QUITTEE.test(path);
+
+/** Ce qui, dans l'adresse, change le formulaire affiché (jamais « ok=1 » ni une recherche). */
+export function rechercheUtile(path: string, search: string): string {
+  if (!gardeSiQuittee(path)) return "";
+  const lu = new URLSearchParams(search);
+  const garde = new URLSearchParams();
+  for (const k of ["type", "e"]) {
+    const v = lu.get(k);
+    if (v && /^[\w-]{1,40}$/.test(v)) garde.set(k, v);
+  }
+  const q = garde.toString();
+  return q && `?${q}`;
+}
+
+/** La page va se recharger : `KeepInput` garde d'abord la saisie commencée, et la remet ensuite. */
+export const SAISIE_A_GARDER = "altair:saisie-a-garder";
+
+export function rechargerEnGardant(): void {
+  window.dispatchEvent(new Event(SAISIE_A_GARDER));
+  window.location.reload();
+}
+
+export type Champ = { name: string; type: string; value: string; checked?: boolean; perime?: boolean };
+export type Saisie = {
+  path: string;
+  owner: string;
+  at: number;
+  ids: string;
+  bouton: string;
+  champs: Champ[];
+  appuis?: string[];
+  /** Format et établissement ouverts (`?type=carrousel`) : la connexion ne ramène que sur la page. */
+  recherche?: string;
+  /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
+  tapeLe?: number;
+  /** Ce qui était enregistré quand la personne a commencé : empreinte (`version-vue.ts`) ou champs lus (`saisie-fusion.ts`). */
+  debut?: Record<string, string>;
+  /** Première ouverture du formulaire (`<OpenedSince />`). */
+  ouverteLe?: number;
+};
+
+type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe">;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
+
+/** Un champ suivi par React n'a pas toujours de nom : son étiquette ou son texte d'aide le désigne aussi bien. */
+const nomDe = (e: Element) =>
+  e.name ||
+  e.getAttribute("aria-label") ||
+  e.getAttribute("placeholder") ||
+  (e.hasAttribute("data-temp-input") ? "température" : "");
+
+/** Choix faits par boutons (« Cuisson », « Friteuse 2 ») : aucun champ ne les porte. Le signe ± est dans la température. */
+const boutonsChoix = (form: HTMLFormElement) =>
+  Array.from(form.querySelectorAll<HTMLButtonElement>('button[type="button"][aria-pressed]:not([data-temp-sign])'));
+/** `data-choix` : bouton sans texte à lui (une photo parmi d'autres « Jamais publiée »). `data-rang` : ordre des touchers. */
+const texteDe = (b: HTMLButtonElement) => b.dataset.choix ?? b.textContent?.trim() ?? "";
+const appuisDe = (form: HTMLFormElement) =>
+  boutonsChoix(form)
+    .filter((b) => b.getAttribute("aria-pressed") === "true" && texteDe(b))
+    .sort((a, b) => Number(a.dataset.rang ?? 0) - Number(b.dataset.rang ?? 0))
+    .map(texteDe);
 
 function champsDe(form: HTMLFormElement): Element[] {
   return Array.from(form.elements).filter(
     (e): e is Element =>
       (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement) &&
-      !!e.name &&
+      !!nomDe(e) &&
       !IGNORES.has(e.type) &&
       !e.matches(SECRET),
   );
@@ -40,12 +107,59 @@ function idsDe(form: HTMLFormElement): string {
 const boutonDe = (form: HTMLFormElement) =>
   form.querySelector('button[type="submit"], button:not([type])')?.textContent?.trim() ?? "";
 
+/** Empreinte jointe au formulaire (24 signes) ; les autres champs « vue » du logiciel sont des noms d'écran. */
+const estEmpreinte = (v: string) => /^[0-9a-f]{24}$/.test(v);
+
+/** Champs cachés qui disent au serveur ce que la personne avait sous les yeux en commençant. */
+function debutDe(form: HTMLFormElement): Record<string, string> {
+  const garde = form.dataset?.debut;
+  if (garde) return JSON.parse(garde) as Record<string, string>;
+  const debut: Record<string, string> = {};
+  for (const e of form.querySelectorAll<HTMLInputElement>('input[type="hidden"]'))
+    if (e.name === CHAMPS_LUS || (e.name === "vue" && estEmpreinte(e.value))) debut[e.name] = e.value;
+  return debut;
+}
+
+/**
+ * Texte retrouvé après un détour : un collègue a pu réécrire la fiche entre-temps. L'envoi joint ce qui était affiché au
+ * début, pas ce que montre la page rouverte : le serveur refuse, ou garde les champs du collègue, au lieu de les remplacer
+ * sans qu'ils soient lus (tour 54 de l'appli Marketing). Fait au moment de l'envoi, car React réécrit les champs cachés à
+ * chaque mise à jour. Fini dès que le formulaire est remis à zéro.
+ */
+function garderDebut(form: HTMLFormElement, { ids, debut, ouverteLe }: Formulaire): void {
+  if (ouverteLe && idsDe(form) === ids) form.dispatchEvent(new CustomEvent(OUVERTE_LE, { detail: ouverteLe }));
+  if (!debut || form.dataset.debut || idsDe(form) !== ids) return;
+  form.dataset.debut = JSON.stringify(debut);
+  const joindre = (e: FormDataEvent) => {
+    for (const [nom, v] of Object.entries(debut)) if (e.formData.has(nom)) e.formData.set(nom, v);
+  };
+  form.addEventListener("formdata", joindre);
+  form.addEventListener(
+    "reset",
+    () => {
+      form.removeEventListener("formdata", joindre);
+      delete form.dataset.debut;
+    },
+    { once: true },
+  );
+}
+
+/** Heure d'ouverture tenue par `<OpenedSince />`. */
+function ouverture(form: HTMLFormElement): { ouverteLe?: number } {
+  const at = Number(form.querySelector<HTMLInputElement>('input[name="ouvertDepuis"]')?.dataset?.ouvertLe);
+  return at > 0 ? { ouverteLe: at } : {};
+}
+
 export function lireFormulaire(form: HTMLFormElement): Formulaire {
+  const debut = debutDe(form);
   return {
+    ...(Object.keys(debut).length ? { debut } : {}),
+    ...ouverture(form),
     ids: idsDe(form),
     bouton: boutonDe(form),
+    appuis: appuisDe(form),
     champs: champsDe(form).map((e) => ({
-      name: e.name,
+      name: nomDe(e),
       type: e.type,
       value: e instanceof HTMLSelectElement && e.multiple ? "" : e.value,
       ...(e.type === "checkbox" || e.type === "radio" ? { checked: (e as HTMLInputElement).checked } : {}),
@@ -54,6 +168,7 @@ export function lireFormulaire(form: HTMLFormElement): Formulaire {
 }
 
 type Cle = Pick<Champ, "name" | "type">;
+const cleDe = (e: Element): Cle => ({ name: nomDe(e), type: e.type });
 /** Clé de chaque champ : son nom, son type et son rang parmi les champs du même nom. */
 export function cles(champs: Cle[]): string[] {
   const vus = new Map<string, number>();
@@ -72,22 +187,59 @@ export function ressemblance(a: Cle[], b: Cle[]): number {
   return communs / Math.max(a.length, b.length, 1);
 }
 
+/** Restaurant choisi dans une liste : s'il n'y est plus proposé, ce texte n'est pas pour ce formulaire. */
+const autreRestaurant = (form: HTMLFormElement, champs: Champ[]) => {
+  const voulu = champs.find((c) => c.name === "establishmentId")?.value;
+  const liste = champsDe(form).find((e) => e.name === "establishmentId");
+  return !!voulu && liste instanceof HTMLSelectElement && !Array.from(liste.options).some((o) => o.value === voulu);
+};
+
 /** Le formulaire de la saisie, seulement s'il est le seul possible sur la page : au moindre doute, rien n'est rempli. */
 export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormElement | null {
-  const trouves = Array.from(doc.forms).filter(
-    (f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton && ressemblance(champsDe(f), saisie.champs) >= 0.6,
+  const proches = Array.from(doc.forms).filter(
+    (f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6 && !autreRestaurant(f, saisie.champs),
   );
-  return trouves.length === 1 ? trouves[0]! : null;
+  const trouves = proches.filter((f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton);
+  if (trouves.length) return trouves.length === 1 ? trouves[0]! : null;
+  // Un choix par bouton change la fiche visée ou le texte du bouton d'envoi : `remettreSaisie` refait d'abord ce choix.
+  const appuis = saisie.appuis ?? [];
+  if (!appuis.length) return null;
+  const parChoix = proches.filter((f) => {
+    const textes = boutonsChoix(f).map(texteDe);
+    return appuis.every((a) => textes.includes(a));
+  });
+  return parChoix.length === 1 ? parChoix[0]! : null;
+}
+
+/**
+ * Refait les choix par bouton, puis remet les champs, seulement si le formulaire vise bien la même fiche. Un second passage
+ * remplit les champs apparus après un choix. Rend de quoi l'annuler.
+ */
+export function remettreSaisie(form: HTMLFormElement, saisie: Formulaire): () => void {
+  const deja = new Set(appuisDe(form));
+  const aRefaire = (saisie.appuis ?? []).filter((a) => !deja.has(a));
+  for (const a of aRefaire) {
+    boutonsChoix(form)
+      .find((b) => texteDe(b) === a)
+      ?.click();
+  }
+  const passer = () => {
+    garderDebut(form, saisie);
+    if (form.isConnected && idsDe(form) === saisie.ids) remplir(form, saisie.champs);
+  };
+  if (!aRefaire.length) passer();
+  const minuteries = [...(aRefaire.length ? [100] : []), 300].map((ms) => setTimeout(passer, ms));
+  return () => minuteries.forEach(clearTimeout);
 }
 
 /** Remet les valeurs comme si la personne les tapait (les champs suivis par React reçoivent aussi l'événement). */
 export function remplir(form: HTMLFormElement, champs: Champ[]): void {
   const voulus = new Map(cles(champs).map((k, i) => [k, champs[i]!]));
   const presents = champsDe(form);
-  const k = cles(presents);
+  const k = cles(presents.map(cleDe));
   presents.forEach((e, i) => {
     const c = voulus.get(k[i]!);
-    if (!c) return;
+    if (!c || c.perime) return;
     if (c.checked !== undefined) {
       // Bouton radio : seul celui qui était choisi est touché.
       if (e.type === "radio" && e.value !== c.value) return;
@@ -104,6 +256,13 @@ export function remplir(form: HTMLFormElement, champs: Champ[]): void {
   });
 }
 
+const jourParis = (ms: number) => new Date(ms).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+/** Saisie commencée un autre jour : ses dates étaient celles de la veille, la page rechargée propose les bonnes. */
+export function sansDatesDeLaVeille(s: Saisie, now: number): Saisie {
+  if (jourParis(s.tapeLe ?? s.at) === jourParis(now)) return s;
+  return { ...s, champs: s.champs.map((c) => (/^date/.test(c.type) ? { ...c, perime: true } : c)) };
+}
+
 /** Saisie encore valable ? (forme lisible, moins de 30 minutes) */
 export function lireSaisie(brut: string | null, now: number): Saisie | null {
   if (!brut) return null;
@@ -114,4 +273,31 @@ export function lireSaisie(brut: string | null, now: number): Saisie | null {
   } catch {
     return null;
   }
+}
+
+/** Saisie gardée dans cet onglet, si elle est encore valable. */
+export function saisieEnAttente(): Saisie | null {
+  try {
+    const s = lireSaisie(sessionStorage.getItem(CLE_SAISIE), Date.now());
+    if (!s) oublierSaisie(); // trop ancienne ou illisible : elle ne reste pas dans l'onglet
+    return s;
+  } catch {
+    return null; // stockage refusé par le navigateur
+  }
+}
+
+/**
+ * Page où ramène la connexion (« suite= »). Une page ouverte avec ses paramètres (« ?e= ») y est encodée derrière
+ * `/notifications/ouvrir/` (`companyReturnPath`) : sans la relire, la saisie d'une session expirée n'était plus gardée.
+ */
+export function pageDeRetour(suite: string | null): string | null {
+  const code = /^\/notifications\/ouvrir\/[^/]+\/[^/]+\/([A-Za-z0-9_-]+)$/.exec(suite ?? "")?.[1];
+  let page = suite;
+  if (code)
+    try {
+      page = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
+    } catch {
+      return null;
+    }
+  return page?.split(/[?#]/)[0] ?? null;
 }

@@ -1,0 +1,384 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { withTenant } from "@/lib/db/tenant";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
+import { ACCOUNT_GLOBAL_MAX_FAILURES, MAX_FAILED_LOGINS, login } from "@/lib/services/core/auth";
+import { writeAudit } from "@/lib/services/core/audit";
+import {
+  createEstablishmentGroup,
+  deleteEstablishmentGroup,
+  renameEstablishmentGroup,
+  setGroupEstablishments,
+} from "@/lib/services/account/establishment-groups";
+import { adminJournal, listPlatformAdministrators } from "@/lib/services/platform/admin-journal";
+import { dataRoom, dataRoomCsv } from "@/lib/services/platform/data-room";
+import { dbActivity } from "@/lib/services/platform/db-explorer";
+import {
+  clientUsage,
+  searchAccounts,
+  sendAccountResetLink,
+  setClientModules,
+  unlockAccount,
+} from "@/lib/services/platform/platform-accounts";
+import { PlatformAccessError, PlatformActionError, listPlatformOrganizations } from "@/lib/services/platform/platform";
+import { systemChecks } from "@/lib/services/platform/supervision";
+import { expireStaleMails } from "@/lib/services/core/mail";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Audit 360° chantier 14 (v0.901). Comptes fictifs, aucun e-mail réel.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let R: Awaited<ReturnType<typeof makeTenant>>;
+let C: Awaited<ReturnType<typeof makeTenant>>;
+const META = { ip: "203.0.113.50", userAgent: "vitest" };
+const emailOf = async (id: string) =>
+  (await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, id)))[0]!.e;
+const audits = (action: string) =>
+  db
+    .select({ org: schema.auditLog.organizationId, before: schema.auditLog.before, after: schema.auditLog.after })
+    .from(schema.auditLog)
+    .where(eq(schema.auditLog.action, action));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("TEST");
+  await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, A.org.id));
+  await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
+  R = await makeTenant("Crêperie Émile");
+  C = await makeTenant("Café");
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("accès réservé", () => {
+  it("chaque service refuse un compte de restaurant", async () => {
+    for (const call of [
+      () => searchAccounts(R.userId, {}),
+      () => unlockAccount(R.userId, C.userId),
+      () => sendAccountResetLink(R.userId, C.userId),
+      () => setClientModules(R.userId, C.org.id, ["haccp"]),
+      () => clientUsage(R.userId, C.org.id),
+      () => adminJournal(R.userId),
+      () => listPlatformAdministrators(R.userId),
+    ])
+      await expect(call()).rejects.toBeInstanceOf(PlatformAccessError);
+  });
+});
+
+describe("comptes de tous les restaurants", () => {
+  it("retrouve une personne par son restaurant (accents ignorés) ou son e-mail, même depuis une organisation liée", async () => {
+    const byName = await withTenant(A.org.id, () => searchAccounts(A.userId, { q: "creperie emile" }));
+    expect(byName.items.map((x) => x.id)).toEqual([R.userId]);
+    expect(byName.items[0]).toMatchObject({ lock: null, disabled: false, platformAdmin: false });
+    expect(byName.items[0]!.restaurants).toEqual([
+      { id: R.org.id, name: "Crêperie Émile", role: "owner", suspended: false },
+    ]);
+    expect((await searchAccounts(A.userId, { q: await emailOf(C.userId) })).items.map((x) => x.id)).toEqual([C.userId]);
+    expect((await searchAccounts(A.userId, { q: "100%_introuvable" })).total).toBe(0);
+    // Trouvé par son nom d'utilisateur : l'écran le montre, sinon rien n'explique le résultat (C14-083).
+    await db.update(schema.users).set({ username: "camille.essai" }).where(eq(schema.users.id, C.userId));
+    const byLogin = await searchAccounts(A.userId, { q: "camille.essai" });
+    expect(byLogin.items.map((x) => [x.id, x.username])).toEqual([[C.userId, "camille.essai"]]);
+    expect((await searchAccounts(A.userId, { page: 99 })).page).toBe(1);
+    expect((await searchAccounts(A.userId, { filter: "desactives" })).total).toBe(0);
+  });
+
+  it("montre une connexion bloquée, la débloque, l'écrit au journal du restaurant", async () => {
+    const email = await emailOf(R.userId);
+    for (let i = 0; i < MAX_FAILED_LOGINS; i++) await login(email, "mauvais", { ip: `198.51.100.7`, userAgent: null });
+    const locked = await searchAccounts(A.userId, { filter: "bloques" });
+    expect(locked.items.map((x) => [x.id, x.lock])).toEqual([[R.userId, "verrou"]]);
+    expect(await unlockAccount(A.userId, R.userId, META)).toEqual({ wasLocked: true });
+    expect((await searchAccounts(A.userId, { filter: "bloques" })).total).toBe(0);
+    expect(await unlockAccount(A.userId, R.userId, META)).toEqual({ wasLocked: false });
+    expect(await audits("platform.account_unlock")).toEqual([
+      { org: R.org.id, before: { blocage: "verrou" }, after: { blocage: null } },
+    ]);
+  });
+
+  it("compte visé depuis plusieurs adresses IP : signalé comme protégé", async () => {
+    const email = await emailOf(C.userId);
+    for (let i = 0; i < ACCOUNT_GLOBAL_MAX_FAILURES; i++)
+      await login(email, "mauvais", { ip: `198.51.100.${100 + i}`, userAgent: null });
+    expect((await searchAccounts(A.userId, { q: email })).items[0]!.lock).toBe("protection");
+    // Connexion réussie sur un appareil connu : compteur du compte à zéro, autres appareils toujours bloqués (C14-104).
+    await db.update(schema.users).set({ failedLoginCount: 0 }).where(eq(schema.users.id, C.userId));
+    expect((await searchAccounts(A.userId, { filter: "bloques" })).items.map((x) => x.id)).toEqual([C.userId]);
+    await unlockAccount(A.userId, C.userId, META);
+    expect((await searchAccounts(A.userId, { q: email })).items[0]!.lock).toBeNull();
+  });
+
+  it("lien de mot de passe : jamais pour un administrateur ALTAIR ni un compte désactivé, dit quand rien n'est parti", async () => {
+    await expect(sendAccountResetLink(A.userId, A.userId, META)).rejects.toThrow(/administrateur ALTAIR/);
+    await expect(sendAccountResetLink(A.userId, "pas-un-id", META)).rejects.toBeInstanceOf(PlatformActionError);
+    await expect(unlockAccount(A.userId, crypto.randomUUID(), META)).rejects.toBeInstanceOf(PlatformActionError);
+    // Aucune boîte d'envoi dans ce test : rien ne part, et l'écran le dit.
+    expect(await sendAccountResetLink(A.userId, R.userId, META)).toEqual({ sent: false });
+    expect(await audits("platform.account_reset_link")).toEqual([
+      { org: R.org.id, before: null, after: { emailed: false } },
+    ]);
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, C.userId));
+    await expect(unlockAccount(A.userId, C.userId, META)).rejects.toThrow(/désactivé/);
+    expect((await searchAccounts(A.userId, { filter: "desactives" })).items.map((x) => x.id)).toEqual([C.userId]);
+    await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, C.userId));
+  });
+});
+
+describe("modules et usage d'un client", () => {
+  it("change les modules, au moins un, sans ligne de journal quand rien ne change", async () => {
+    await expect(setClientModules(A.userId, R.org.id, [])).rejects.toThrow(/au moins un module/);
+    await expect(setClientModules(A.userId, R.org.id, ["haccp", "paie"])).rejects.toBeInstanceOf(PlatformActionError);
+    expect(await setClientModules(A.userId, R.org.id, ["rh", "haccp"], META)).toEqual({
+      packs: ["haccp", "rh"],
+      changed: true,
+    });
+    expect((await setClientModules(A.userId, R.org.id, ["haccp", "rh"], META)).changed).toBe(false);
+    // Le restaurant a ajouté Achats pendant que la page était ouverte : gardé (C14-088).
+    const set = (modulePacks: string[]) =>
+      db.update(schema.organizations).set({ modulePacks }).where(eq(schema.organizations.id, R.org.id));
+    await set(["haccp", "rh", "achats"]);
+    const seen = ["haccp", "rh"];
+    expect((await setClientModules(A.userId, R.org.id, ["haccp", "rh"], { ...META, seen })).changed).toBe(false);
+    // Il a retiré HACCP, l'administration retire RH : il ne resterait rien, refusé.
+    await set(["rh"]);
+    await expect(setClientModules(A.userId, R.org.id, ["haccp"], { ...META, seen })).rejects.toThrow(/entre-temps/);
+    await set(["haccp", "rh"]);
+    const log = await audits("platform.module_packs");
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatchObject({ org: R.org.id, after: { packs: ["haccp", "rh"] } });
+  });
+
+  it("usage sur 30 jours : actions du restaurant seulement, ni connexions ni administration", async () => {
+    const act = (action: string, source = "web") =>
+      writeAudit(db, { organizationId: R.org.id, userId: R.userId, action, entityType: "x", source });
+    await act("temperature.record");
+    await act("temperature.record");
+    await act("planning.publish");
+    await act("auth.login");
+    await act("stock.recompute", "systeme");
+    // Réponse d'ALTAIR à une demande : écrite chez le client, ce n'est pas son activité (C14-044).
+    await writeAudit(db, {
+      organizationId: C.org.id,
+      userId: A.userId,
+      action: "feedback.answer",
+      entityType: "feedback",
+      source: "web",
+    });
+    const u = await clientUsage(A.userId, R.org.id);
+    expect(u).toMatchObject({ people30: 1, actions30: 3, requests: { total: 0, waiting: 0 } });
+    expect(u.modules).toEqual([
+      { module: "HACCP", actions: 2 },
+      { module: "RH & Planning", actions: 1 },
+    ]);
+    expect(u.lastActionAt).toBeInstanceOf(Date);
+    const idle = await clientUsage(A.userId, C.org.id);
+    expect(idle).toMatchObject({ lastActionAt: null, people30: 0, actions30: 0, modules: [] });
+  });
+});
+
+describe("journal de l'administration", () => {
+  it("tous les clients, du plus récent au plus ancien, les consultations à part", async () => {
+    await writeAudit(db, {
+      organizationId: null,
+      userId: A.userId,
+      action: "platform.db_view",
+      entityType: "platform",
+    });
+    const all = await adminJournal(A.userId);
+    expect(all.lines.every((l) => l.label !== "Base de données consultée")).toBe(true);
+    expect(all.lines[0]!.label).toBe("Réponse d'ALTAIR à une demande");
+    expect(all.lines[1]).toMatchObject({
+      label: "Modules changés par ALTAIR",
+      client: { id: R.org.id, name: "Crêperie Émile", deleted: false },
+    });
+    expect(all.lines[1]!.detail).toContain("→ HACCP, RH & Planning");
+    expect((await adminJournal(A.userId, { kind: "consultations" })).total).toBe(1);
+    expect((await adminJournal(A.userId, { kind: "comptes" })).total).toBe(3);
+    expect((await adminJournal(A.userId, { kind: "clients", q: "emile" })).total).toBe(1);
+    expect((await adminJournal(A.userId, { q: "cafe" })).lines.map((l) => l.label)).toEqual([
+      "Réponse d'ALTAIR à une demande",
+      "Connexion débloquée par ALTAIR",
+    ]);
+  });
+
+  it("une ligne de groupe donne le nom du groupe", async () => {
+    const g = await createEstablishmentGroup(A.userId, "Groupe fictif");
+    await deleteEstablishmentGroup(A.userId, (await createEstablishmentGroup(A.userId, "Ancien")).id);
+    await setGroupEstablishments(A.userId, g.id, []);
+    const j = await adminJournal(A.userId, { kind: "groupes" });
+    expect(j.lines.map((l) => l.detail)).toEqual(expect.arrayContaining(["Groupe fictif", "Ancien"]));
+    expect(j.lines.every((l) => l.client === null)).toBe(true);
+  });
+
+  it("recherche par nom de groupe, même renommé ou supprimé, et le détail garde le nom (C14-070)", async () => {
+    const g = await createEstablishmentGroup(A.userId, "Les Halles");
+    await renameEstablishmentGroup(A.userId, g.id, "Marché Neuf");
+    await writeAudit(db, {
+      organizationId: null,
+      userId: A.userId,
+      action: "platform.group_manager_add",
+      entityType: "establishment_group",
+      entityId: g.id,
+      after: { emailed: true },
+    });
+    const old = await createEstablishmentGroup(A.userId, "Vieux Port");
+    await deleteEstablishmentGroup(A.userId, old.id);
+    const details = async (q: string) =>
+      (await adminJournal(A.userId, { kind: "groupes", q })).lines.map((l) => l.detail);
+    expect(await details("marche")).toEqual([
+      "Groupe Marché Neuf · E-mail envoyé",
+      "Les Halles → Marché Neuf",
+      "Les Halles",
+    ]);
+    expect(await details("vieux port")).toEqual(["Vieux Port", "Vieux Port"]);
+    expect(await details("groupe inexistant")).toEqual([]);
+  });
+
+  it("réponse à une demande et adresse des mercuriales d'un groupe y figurent, pas celle d'un restaurant (C14-045)", async () => {
+    const g = await createEstablishmentGroup(A.userId, "Groupe mercuriale");
+    const adresse = (entityType: string, entityId: string, organizationId: string | null) =>
+      writeAudit(db, { organizationId, userId: A.userId, action: "price_list_inbox.create", entityType, entityId });
+    await adresse("establishment_group", g.id, null);
+    await adresse("establishment", R.org.id, R.org.id);
+    const j = await adminJournal(A.userId, { kind: "groupes", q: "" });
+    expect(j.lines.filter((l) => l.label.startsWith("Adresse des mercuriales")).map((l) => l.detail)).toEqual([
+      "Groupe mercuriale",
+    ]);
+    const clients = await adminJournal(A.userId, { kind: "clients" });
+    expect(clients.lines.find((l) => l.label === "Réponse d'ALTAIR à une demande")?.client?.id).toBe(C.org.id);
+    expect((await adminJournal(A.userId)).lines.map((l) => l.label)).toContain("Réponse d'ALTAIR à une demande");
+  });
+
+  it("liste les administrateurs ALTAIR", async () => {
+    expect(await listPlatformAdministrators(A.userId)).toEqual([
+      expect.objectContaining({ id: A.userId, active: true, codeActive: false }),
+    ]);
+  });
+
+  it("« Qui a fait quoi » : pages sans doublon ni trou", async () => {
+    const p1 = await dbActivity(A.userId, { limit: 3 });
+    const p2 = await dbActivity(A.userId, { limit: 3, page: 2 });
+    expect(p1.events).toHaveLength(3);
+    expect(p1.more).toBe(true);
+    expect(p2.events.filter((e) => p1.events.some((x) => x.id === e.id))).toEqual([]);
+    expect((await dbActivity(A.userId, { limit: 3, page: 9999 })).events).toEqual([]);
+  });
+});
+
+describe("chiffres et supervision", () => {
+  it("une action d'avant la note d'origine compte si une personne l'a faite, pas un automatisme", async () => {
+    const N = await makeTenant("Ancien client");
+    const avant = (await dataRoom(A.userId)).active.orgs30;
+    await db.insert(schema.auditLog).values({ organizationId: N.org.id, action: "stock.recompute", entityType: "x" });
+    expect((await dataRoom(A.userId)).active.orgs30).toBe(avant);
+    await db
+      .insert(schema.auditLog)
+      .values({ organizationId: N.org.id, userId: N.userId, action: "shift.create", entityType: "x" });
+    expect((await dataRoom(A.userId)).active.orgs30).toBe(avant + 1);
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, N.org.id));
+  });
+
+  it("une inscription effacée n'est plus un client, mais reste dans le parcours", async () => {
+    const P = await makeTenant(PURGED_SIGNUP_NAME);
+    await db
+      .update(schema.organizations)
+      .set({ createdVia: "inscription" })
+      .where(eq(schema.organizations.id, P.org.id));
+    await db
+      .update(schema.organizations)
+      .set({ createdVia: "inscription" })
+      .where(eq(schema.organizations.id, R.org.id));
+    expect((await listPlatformOrganizations(A.userId)).map((o) => o.id)).not.toContain(P.org.id);
+    const d = await dataRoom(A.userId);
+    expect(d.accounts.open).toBe(2);
+    expect(d.cohorts.at(-1)!.size).toBe(2);
+    expect(d.funnel.map((f) => [f.key, f.n])).toEqual([
+      ["inscrits", 2],
+      ["confirmes", 1],
+      ["modules", 1],
+      ["premiere", 1],
+      ["actifs", 1],
+    ]);
+    expect(d.churn).toHaveLength(12);
+    const csv = dataRoomCsv(d);
+    expect(csv).toContain("Inscriptions en ligne;2");
+    expect(csv).toContain("Taux de départ (%)");
+  });
+
+  it("e-mails en échec et connecteurs en panne : signalés, avec le nom du restaurant, comptés une fois", async () => {
+    await db.insert(schema.emailOutbox).values({
+      organizationId: R.org.id,
+      kind: "test",
+      toEmail: "x@example.com",
+      subject: "Test",
+      text: "Test",
+      status: "echec",
+    });
+    await db
+      .insert(schema.integrationConnections)
+      .values({ organizationId: C.org.id, provider: "pennylane", status: "error", consecutiveFailures: 1 });
+    const c = await systemChecks(A.userId);
+    const mails = c.find((x) => x.code === "emails")!;
+    expect(mails).toMatchObject({ status: "attention" });
+    expect(mails.items).toEqual([expect.objectContaining({ label: "Crêperie Émile", organizationId: R.org.id })]);
+    const conn = c.find((x) => x.code === "connecteurs")!;
+    expect(conn.detail).toBe("1 en reprise espacée, 0 en essai quotidien, 0 en erreur.");
+    expect(conn.items).toEqual([expect.objectContaining({ label: "Café", organizationId: C.org.id })]);
+    expect(conn.items![0]!.detail).toContain("Pennylane");
+    expect(c.map((x) => x.code)).toEqual(expect.arrayContaining(["disque", "memoire", "charge"]));
+  });
+
+  it("client suspendu, connecteur débranché, e-mail abandonné : ni fausse alerte, ni oubli (C14-046)", async () => {
+    const O = schema.emailOutbox;
+    const IC = schema.integrationConnections;
+    const T = await makeTenant("Traiteur fictif");
+    const old = new Date(Date.now() - 2 * 3_600_000);
+    const mail = { organizationId: T.org.id, kind: "test", toEmail: "x@example.com", subject: "Test", text: "Test" };
+    await db.delete(O);
+    await db.delete(IC);
+    await db.insert(O).values([{ ...mail, createdAt: old }]);
+    await db.insert(IC).values({ organizationId: T.org.id, provider: "pennylane", status: "error" });
+    const read = async () => {
+      const c = await systemChecks(A.userId);
+      return ["emails", "connecteurs"].map((code) => c.find((x) => x.code === code)!.status);
+    };
+    expect(await read()).toEqual(["attention", "attention"]);
+    // Suspendu : ses e-mails attendent exprès, et personne ne peut rebrancher son connecteur.
+    await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, T.org.id));
+    expect(await read()).toEqual(["ok", "ok"]);
+    await db.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, T.org.id));
+    // Débranché exprès après des échecs : plus une panne.
+    await db.update(IC).set({ status: "disabled", consecutiveFailures: 3 });
+    expect((await read())[1]).toBe("ok");
+    // Resté 7 jours en file puis abandonné par le planificateur : signalé, au lieu de disparaître.
+    await db.update(O).set({ createdAt: new Date(Date.now() - 7 * 86_400_000 - 60_000) });
+    expect(await expireStaleMails()).toBe(1);
+    const mails = (await systemChecks(A.userId)).find((x) => x.code === "emails")!;
+    expect(mails.status).toBe("attention");
+    expect(mails.items).toEqual([expect.objectContaining({ label: "Traiteur fictif" })]);
+    await db.update(O).set({ createdAt: new Date(Date.now() - 9 * 86_400_000) });
+    expect((await read())[0]).toBe("ok");
+  });
+});
+
+describe("client supprimé", () => {
+  it("dépannage écrit au journal du restaurant ouvert, jamais à celui d'un client supprimé (C14-055)", async () => {
+    const B = await makeTenant("Brasserie");
+    const old = await makeTenant("Ferme");
+    await db.update(schema.organizations).set({ deletedAt: new Date() }).where(eq(schema.organizations.id, old.org.id));
+    // Rattachement le plus ancien : celui du client supprimé.
+    await db.insert(schema.memberships).values({
+      organizationId: old.org.id,
+      userId: B.userId,
+      role: "staff",
+      createdAt: new Date("2020-01-01"),
+    });
+    const email = await emailOf(B.userId);
+    for (let i = 0; i < MAX_FAILED_LOGINS; i++) await login(email, "mauvais", { ip: "198.51.100.8", userAgent: null });
+    expect(await unlockAccount(A.userId, B.userId, META)).toEqual({ wasLocked: true });
+    expect((await audits("platform.account_unlock")).at(-1)).toMatchObject({ org: B.org.id });
+    // Personne qui n'a plus aucun restaurant ouvert : introuvable, comme dans la recherche.
+    await expect(unlockAccount(A.userId, old.userId, META)).rejects.toThrow(/introuvable/);
+  });
+});

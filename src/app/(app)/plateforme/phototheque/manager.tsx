@@ -1,8 +1,8 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { FolderInput, FolderPlus, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { FolderInput, FolderPlus, ImagePlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import {
@@ -15,6 +15,7 @@ import {
   updateLibraryPhotoAction,
   type LibraryManageState,
 } from "./actions";
+import { photoMatchesSearch } from "@/lib/services/purchasing/product-photo-lot-rules";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 
 export type ManagedPhoto = { id: string; name: string; folder: string; aliases: string[] };
@@ -78,6 +79,11 @@ function FolderOptions({ folders, except }: { folders: ManagedFolder[]; except?:
   );
 }
 
+/** Photos montrées par catégorie avant « Voir les autres » : une rangée sur ordinateur, trois au téléphone. */
+const FIRST = 8;
+/** Pendant une recherche : assez pour trouver, sans redessiner des centaines d'images à chaque lettre. */
+const FIRST_FOUND = 24;
+
 type Open =
   | { kind: "photo"; photo: ManagedPhoto }
   | { kind: "add"; name?: string; folder?: string }
@@ -101,14 +107,34 @@ export function LibraryManager({
   missing: { total: number; covered: number; top: MissingRow[] };
 }) {
   const router = useRouter();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [checked, setSelected] = useState<Set<string>>(new Set());
+  // Une photo supprimée depuis sa fiche ne reste pas comptée parmi les cochées.
+  const selected = new Set(photos.filter((p) => checked.has(p.id)).map((p) => p.id));
+  const [search, setSearch] = useState("");
+  // La lettre tapée s'affiche tout de suite, les photos suivent.
+  const query = useDeferredValue(search);
+  const searching = query.trim() !== "";
+  const shown = searching ? photos.filter((p) => photoMatchesSearch(p, query)) : photos;
+  const first = searching ? FIRST_FOUND : FIRST;
   const [open, setOpen] = useState<Open>(null);
+  // Catégories dépliées. Avec des centaines de photos, tout montrer d'un coup faisait près de vingt écrans au téléphone.
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const unfold = (folder: string, on: boolean) =>
+    setUnfolded((s) => {
+      const n = new Set(s);
+      if (on) n.add(folder);
+      else n.delete(folder);
+      return n;
+    });
   const [msg, setMsg] = useState<LibraryManageState | null>(null);
   const [pending, start] = useTransition();
   const allFolders = folders.some((f) => f.folder === "")
     ? folders
     : [...folders, { folder: "", label: "Sans catégorie", count: 0 }];
-  const [moveTo, setMoveTo] = useState(allFolders[0]?.folder ?? "");
+  const [chosen, setMoveTo] = useState<string | null>(null);
+  // Catégorie choisie puis supprimée : la liste revient à la première, l'envoi aussi (jamais une catégorie qui n'existe plus).
+  const moveTo = allFolders.some((f) => f.folder === chosen) ? chosen! : (allFolders[0]?.folder ?? "");
+  const hidden = searching ? selected.size - shown.filter((p) => selected.has(p.id)).length : 0;
 
   const run = (action: (f: FormData) => Promise<LibraryManageState>, fd: FormData, after?: () => void) => {
     start(async () => {
@@ -117,8 +143,9 @@ export function LibraryManager({
       if (r.ok) {
         setOpen(null);
         after?.();
-        router.refresh();
       }
+      // Après un refus aussi : ce qui a changé ailleurs (catégorie supprimée) apparaît tout de suite.
+      router.refresh();
     });
   };
   const toggle = (ids: string[], on: boolean) =>
@@ -180,19 +207,42 @@ export function LibraryManager({
         >
           <FolderPlus className="h-4 w-4" aria-hidden /> Catégorie
         </button>
+        {photos.length > 0 && (
+          <label className="flex min-h-10 min-w-0 basis-full items-center gap-2 rounded-btn border border-border bg-surface px-3 focus-within:border-accent sm:max-w-sm sm:flex-1 sm:basis-auto">
+            <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <span className="sr-only">Rechercher une photo</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              maxLength={100}
+              placeholder="Rechercher une photo"
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+              data-library-recherche
+            />
+          </label>
+        )}
       </div>
       <div aria-live="polite" className="mb-4 empty:hidden">
         {msg && !open && <Alert tone={msg.ok ? "success" : "danger"} title={msg.message} />}
+        {searching && (
+          <p className="text-sm text-muted">
+            {shown.length ? `${shown.length} photo${shown.length > 1 ? "s" : ""}` : "Aucune photo à ce nom."}
+          </p>
+        )}
       </div>
 
       {!photos.length && !folders.length ? (
         <EmptyState title="Photothèque vide">Ajoutez un ZIP de photos ou un premier produit.</EmptyState>
       ) : (
         allFolders
-          .filter((f) => f.folder !== "" || photos.some((p) => p.folder === ""))
+          .filter((f) => (f.folder !== "" && !searching) || shown.some((p) => p.folder === f.folder))
           .map((f) => {
-            const list = photos.filter((p) => p.folder === f.folder);
+            const list = shown.filter((p) => p.folder === f.folder);
             const allOn = list.length > 0 && list.every((p) => selected.has(p.id));
+            const full = unfolded.has(f.folder) || list.length <= first;
+            // Une photo cochée reste toujours visible, même catégorie repliée.
+            const visible = full ? list : list.filter((p, i) => i < first || selected.has(p.id));
             return (
               <Card key={f.folder} className="mb-4" data-library-folder={f.folder}>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -200,12 +250,14 @@ export function LibraryManager({
                     <input
                       type="checkbox"
                       checked={allOn}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        // On voit tout ce qu'on coche.
+                        if (e.target.checked) unfold(f.folder, true);
                         toggle(
                           list.map((p) => p.id),
                           e.target.checked,
-                        )
-                      }
+                        );
+                      }}
                       aria-label={`Tout cocher : ${f.label}`}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
@@ -248,7 +300,7 @@ export function LibraryManager({
                   </p>
                 ) : (
                   <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
-                    {list.map((p) => (
+                    {visible.map((p) => (
                       <li key={p.id} className="relative" data-library-photo={p.name}>
                         <button
                           type="button"
@@ -289,12 +341,28 @@ export function LibraryManager({
                     ))}
                   </ul>
                 )}
+                {list.length > first && (visible.length < list.length || full) && (
+                  <button
+                    type="button"
+                    aria-expanded={full}
+                    onClick={() => unfold(f.folder, !full)}
+                    className="mt-2 flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
+                    data-library-more={f.folder}
+                  >
+                    {full
+                      ? "Réduire"
+                      : list.length - visible.length === 1
+                        ? "Voir la dernière"
+                        : `Voir les ${list.length - visible.length} autres`}
+                    <span className="sr-only"> : {f.label}</span>
+                  </button>
+                )}
               </Card>
             );
           })
       )}
 
-      {missing.top.length > 0 && (
+      {!searching && missing.top.length > 0 && (
         <Card className="mb-4" data-library-missing>
           <CardTitle
             hint={`${missing.covered} produit${missing.covered > 1 ? "s" : ""} sur ${missing.total} ont déjà une photo dans les comptes. Les plus fréquents sans photo :`}
@@ -326,11 +394,12 @@ export function LibraryManager({
 
       {selected.size > 0 && (
         <div
-          className="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 shadow-float"
+          className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-20 lg:bottom-4 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 shadow-float"
           data-library-bar
         >
           <span className="text-sm font-semibold">
             {selected.size} cochée{selected.size > 1 ? "s" : ""}
+            {hidden > 0 && <span className="font-normal text-muted"> dont {hidden} hors recherche</span>}
           </span>
           <Select
             value={moveTo}

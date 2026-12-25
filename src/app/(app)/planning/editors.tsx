@@ -1,6 +1,8 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
+import { ChampsLus, ValeurLue } from "@/components/ui/champs-lus";
 import { UtensilsCrossed } from "lucide-react";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   addFromTemplateAction,
   bulkDeleteAction,
@@ -21,11 +23,13 @@ import {
   type ActionState,
 } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
-import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS, templateHours } from "@/lib/team/planning";
+import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS, shiftVu, templateHours } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { cn } from "@/components/ui/cn";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
+import { HolidayHint, type LeaveRule } from "./holiday-hint";
+import { useAnnulable } from "./grid";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -35,13 +39,24 @@ const Msg = ({ s }: { s: ActionState }) => (
   </div>
 );
 
-type Ctx = { establishmentId: string; vue: string };
+type Ctx = { establishmentId: string; vue: string; leaveRule?: LeaveRule };
 const Hidden = ({ c }: { c: Ctx }) => (
   <>
     <input type="hidden" name="establishmentId" value={c.establishmentId} />
     <input type="hidden" name="vue" value={c.vue} />
   </>
 );
+
+/** Le shift tel qu'il était à l'ouverture, comme la saisie ; puis tel que le serveur vient de l'annoncer. */
+function useVu(s: ActionState, first: () => string): string {
+  const [vu, setVu] = useState(first);
+  const [reponse, setReponse] = useState(s);
+  if (reponse !== s) {
+    setReponse(s);
+    if (s.vu) setVu(s.vu);
+  }
+  return vu;
+}
 
 export function ShiftEditor({
   c,
@@ -69,9 +84,14 @@ export function ShiftEditor({
   defaults?: { employeeId?: string; team?: string; date: string };
   templates?: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveShiftAction), init);
+  const annulable = useAnnulable();
+  const [s, a, p] = useActionState(
+    sansCoupure(annulable(saveShiftAction, shift ? "Shift modifié" : "Shift ajouté")),
+    init,
+  );
   const aSubmit = useKeptSubmit(s, a);
-  const [ds, da, dp] = useActionState(sansCoupure(deleteShiftAction), init);
+  const vu = useVu(s, () => (shift ? shiftVu({ ...shift, meals: undefined }) : ""));
+  const [ds, da, dp] = useActionState(sansCoupure(annulable(deleteShiftAction, "Shift supprimé")), init);
   const daSubmit = useKeptSubmit(ds, da);
   const fe = s.fieldErrors;
   const v = shift ?? {
@@ -93,6 +113,7 @@ export function ShiftEditor({
       <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} />
         {shift && <input type="hidden" name="id" value={shift.id} />}
+        {vu && <input type="hidden" name="vu" value={vu} />}
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
             <Label htmlFor="sh-emp">Salarié</Label>
@@ -200,6 +221,7 @@ export function AbsenceEditor({
   const aSubmit = useKeptSubmit(s, a);
   const [rs, ra, rp] = useActionState(sansCoupure(removeAbsenceAction), init);
   const raSubmit = useKeptSubmit(rs, ra);
+  const [v, setV] = useState({ kind: "repos_hebdo", part: "journee", date, until: "" });
   return (
     <div className="space-y-3">
       {existing.length > 0 && (
@@ -220,7 +242,20 @@ export function AbsenceEditor({
           <Msg s={rs} />
         </ul>
       )}
-      <form action={a} onSubmit={aSubmit} className="space-y-3">
+      <form
+        action={a}
+        onSubmit={aSubmit}
+        onChange={(e) => {
+          const f = new FormData(e.currentTarget);
+          setV({
+            kind: String(f.get("kind")),
+            part: String(f.get("part")),
+            date: String(f.get("date")),
+            until: String(f.get("until")),
+          });
+        }}
+        className="space-y-3"
+      >
         <Hidden c={c} />
         <input type="hidden" name="employeeId" value={employee.id} />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -261,6 +296,7 @@ export function AbsenceEditor({
             <Input id="ab-note" name="note" />
           </div>
         </div>
+        <HolidayHint kind={v.kind} part={v.part} from={v.date} until={v.until || v.date} rule={c.leaveRule ?? null} />
         <Button type="submit" size="sm" variant="secondary" disabled={p}>
           Poser pour {employee.name}
         </Button>
@@ -387,6 +423,8 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
     <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
       <Hidden c={c} />
       <input type="hidden" name="date" value={date} />
+      {/* Relue après un refus : le deuxième envoi passe. */}
+      <ValeurLue key={s.status === "error" ? s.message : ""} name="noteLue" valeur={text} reponse={s} />
       <input
         name="text"
         defaultValue={text}
@@ -419,6 +457,7 @@ export function ValidationForm({
   c: Ctx;
   shift: {
     id: string;
+    employeeId: string | null;
     date: string;
     startTime: string;
     endTime: string;
@@ -433,6 +472,10 @@ export function ValidationForm({
 }) {
   const [s, a, p] = useActionState(sansCoupure(validateShiftAction), init);
   const aSubmit = useKeptSubmit(s, a);
+  const vu = useVu(s, () => {
+    const { employeeId, date, startTime, endTime, breakMinutes } = shift;
+    return shiftVu({ employeeId, date, startTime, endTime, breakMinutes });
+  });
   const [us, ua, up] = useActionState(sansCoupure(unvalidateShiftAction), init);
   const uaSubmit = useKeptSubmit(us, ua);
   return (
@@ -444,6 +487,7 @@ export function ValidationForm({
         <Hidden c={c} />
         <input type="hidden" name="id" value={shift.id} />
         <input type="hidden" name="date" value={shift.date} />
+        <input type="hidden" name="vu" value={vu} />
         <div className="grid gap-3 sm:grid-cols-4">
           <div>
             <Label htmlFor="va-start">Arrivée</Label>
@@ -515,8 +559,14 @@ export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; 
       <Hidden c={c} />
       <input type="hidden" name="date" value={date} />
       <div className="flex items-center gap-1">
-        <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-xs">
-          <option value="0">0 repas</option>
+        <Select
+          name="meals"
+          aria-label="Repas des shifts sans repas prévu"
+          title="Les repas déjà prévus sur un shift sont gardés. Ce choix complète les shifts sans repas prévu."
+          defaultValue="1"
+          className="h-7 w-auto px-1 text-xs"
+        >
+          <option value="0">Repas prévus</option>
           <option value="1">1 repas</option>
           <option value="2">2 repas</option>
         </Select>
@@ -548,6 +598,7 @@ export function BudgetForm({
     <form action={a} onSubmit={aSubmit} className="space-y-2">
       <Hidden c={c} />
       <input type="hidden" name="week" value={week} />
+      <ChampsLus reponse={s} valeurs={{ salesForecastHt, hoursBudget }} />
       <div className="flex flex-wrap items-end gap-2">
         <div>
           <Label htmlFor="bu-sales">CA HT prévu (€)</Label>
@@ -575,7 +626,7 @@ export function BudgetForm({
 /** Palette : « couleur de l'équipe » par défaut, ou une couleur choisie. */
 export function ColorPicker({ name, value }: { name: string; value: string | null }) {
   return (
-    <fieldset className="sm:col-span-3">
+    <fieldset className="col-span-full">
       <legend className="mb-1.5 text-meta font-medium text-fg">Couleur</legend>
       <div className="flex flex-wrap gap-2 text-meta font-medium text-fg">
         <label className="flex h-10 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0">
@@ -604,7 +655,8 @@ function TemplateQuickAdd({
   templates: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
   defaults: { employeeId?: string; team?: string; date: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(addFromTemplateAction), init);
+  const annulable = useAnnulable();
+  const [s, a, p] = useActionState(sansCoupure(annulable(addFromTemplateAction, "Shift ajouté")), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form
@@ -734,7 +786,8 @@ export function TemplateForm({
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <Hidden c={c} />
       {template && <input type="hidden" name="id" value={template.id} />}
-      <div className="grid gap-3 sm:grid-cols-3">
+      {template && <OpenedSince />}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div>
           <Label htmlFor={`${pre}-name`} required>
             Nom
@@ -787,7 +840,7 @@ export function TemplateForm({
       </div>
       {/* v0.273 : coupure, second service du même jour (laisser vide sans coupure). */}
       <fieldset
-        className="grid gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3"
+        className="grid grid-cols-2 gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3"
         data-template-coupure
       >
         <legend className="px-1 text-xs font-semibold text-muted">Coupure (facultatif)</legend>
@@ -799,7 +852,9 @@ export function TemplateForm({
           <Label htmlFor={`${pre}-rend`}>Fin</Label>
           <Input id={`${pre}-rend`} name="resumeEnd" type="time" defaultValue={template?.resumeEnd ?? ""} />
         </div>
-        <p className="self-end text-xs text-muted sm:pb-2">Posé sur le planning en deux shifts le même jour.</p>
+        <p className="col-span-2 self-end text-xs text-muted sm:col-span-1 sm:pb-2">
+          Posé sur le planning en deux shifts le même jour.
+        </p>
       </fieldset>
       {/* v0.318 : repas pris sur place compris (avantage en nature), reporté sur chaque shift posé avec ce modèle. */}
       <label className="flex cursor-pointer items-center gap-2 text-sm" data-template-meal>
@@ -841,7 +896,7 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
         aria-pressed={on}
         title={on ? "Retirer des favoris" : "Mettre en favori"}
         className={cn(
-          "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-meta font-medium disabled:opacity-50",
+          "flex w-full items-center gap-1.5 rounded-lg border px-2 py-2 text-left text-meta font-medium disabled:opacity-50",
           on ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-fg hover:bg-surface-2",
         )}
       >
@@ -855,11 +910,20 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
   );
 }
 
-export function DeleteTemplateButton({ c, id }: { c: Ctx; id: string }) {
+export function DeleteTemplateButton({ c, id, name }: { c: Ctx; id: string; name: string }) {
   const [s, a, p] = useActionState(sansCoupure(deleteTemplateAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} onSubmit={aSubmit}>
+    <form
+      action={a}
+      onSubmit={(e) =>
+        confirmSubmit(
+          e,
+          `Supprimer le shift prédéfini « ${name} » ? Les shifts déjà posés au planning restent. Pour le remettre, il faudra le saisir à nouveau.`,
+          aSubmit,
+        )
+      }
+    >
       <Hidden c={c} />
       <input type="hidden" name="id" value={id} />
       <Button type="submit" size="sm" variant="ghost" disabled={p}>

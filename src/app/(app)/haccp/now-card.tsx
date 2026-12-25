@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
+import { pluriel } from "@/lib/format/pluriel";
 import { calmBanner, dueLabel, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
 import type { HaccpNow } from "@/lib/services/haccp/haccp-now";
 import { markOpenTodayAction } from "./actions";
@@ -38,7 +39,7 @@ const ACTION: Record<NowKind, string> = {
 };
 const TONE: Record<NowState, { card: string; chip: string; text: string; label: string }> = {
   en_retard: {
-    card: "border-danger/45 bg-danger/[0.06]",
+    card: "border-danger/45 bg-danger/6",
     chip: "bg-danger text-white",
     text: "text-danger",
     label: "En retard",
@@ -95,7 +96,7 @@ export function NowCard({
         <div
           className={cn(
             "flex flex-col items-center gap-2 rounded-3xl px-6 py-8 text-center shadow-xs sm:py-10",
-            done ? "border-2 border-green-700 bg-green-700/[0.07]" : "border border-border bg-surface",
+            done ? "border-2 border-green-700 bg-green-700/7" : "border border-border bg-surface",
           )}
           data-all-done={done ? "" : undefined}
           data-calm={done ? undefined : ""}
@@ -123,7 +124,11 @@ export function NowCard({
                 <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} canRecord={canRecord} />
               ))}
             </ul>
-            {rest.length > 3 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 3} plus tard</p>}
+            {rest.length > 3 && (
+              <p className="px-4 pb-3 pt-1 text-xs text-muted">
+                + {pluriel(rest.length - 3, "autre tâche", "autres tâches")}
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -205,7 +210,11 @@ export function NowCard({
               <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} canRecord={canRecord} />
             ))}
           </ul>
-          {rest.length > 4 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 4} plus tard</p>}
+          {rest.length > 4 && (
+            <p className="px-4 pb-3 pt-1 text-xs text-muted">
+              + {pluriel(rest.length - 4, "autre tâche", "autres tâches")}
+            </p>
+          )}
         </div>
       )}
     </section>
@@ -219,7 +228,7 @@ function NextRow({ t, nowHHMM, canRecord }: { t: NowTask; nowHHMM: string; canRe
     <>
       <Icon className={cn("h-5 w-5 shrink-0", t.state === "en_retard" ? "text-danger" : "text-accent")} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{t.title}</span>
+        <span className="line-clamp-2 wrap-anywhere text-sm font-semibold">{t.title}</span>
         {t.detail && <span className="block truncate text-xs text-muted">{t.detail}</span>}
       </span>
       <span className={cn("shrink-0 text-xs font-semibold", tone.text)}>{dueLabel(t, nowHHMM)}</span>
@@ -249,7 +258,7 @@ function Why({ task }: { task: NowTask }) {
       <details className="rounded-xl border border-border bg-surface px-3 py-2 text-sm">
         <summary className="flex min-h-10 cursor-pointer items-center gap-2 font-semibold">
           <HelpCircle className="h-4 w-4 text-accent" aria-hidden />
-          Pourquoi ?
+          Pourquoi&nbsp;?
         </summary>
         <p className="pb-2 text-muted">{task.why.why}</p>
       </details>

@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createExpense, deleteExpense, setDoubleCountDecision } from "@/lib/services/finance/expenses";
-import { addManualEvent, approveEvent, cancelEvent, ClockError } from "@/lib/services/team/clock";
+import { addManualEvent, approveEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
+import { ClockError } from "@/lib/services/team/clock-commun";
 import { createInventory, StockError } from "@/lib/services/purchasing/stock";
 import {
   PennylaneMatchError,
@@ -11,8 +12,12 @@ import {
   undoPennylaneMatch,
 } from "@/lib/services/finance/pennylane-matches";
 import { cancelInvoice, createInvoice, createSupplier, PurchaseError } from "@/lib/services/purchasing/purchases";
-import { createEmployee, addContract, TeamError } from "@/lib/services/team/team";
-import { createShift, PlanningError, setAbsence, setWeekPublished, validateShift } from "@/lib/services/team/planning";
+import { createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
+import { TeamError } from "@/lib/services/team/team-commun";
+import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
+import { PlanningError } from "@/lib/services/team/planning-commun";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { addDays } from "@/lib/finance";
 import {
   PeriodCloseError,
@@ -22,6 +27,9 @@ import {
   reopenPeriod,
 } from "@/lib/services/finance/period-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { yearPurchasesGap } from "@/lib/services/finance/purchases-short";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { importSalesFile } from "@/lib/services/finance/sales";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // FIN-004 : clôture mensuelle, instantané, écritures refusées dans un mois clos, réouverture motivée, écart chiffré.
@@ -220,6 +228,82 @@ describe("Clôture mensuelle des périodes (FIN-004)", () => {
     expect(sep.drift.costOfGoods).toBe("-1000.00");
     expect(o.open.some((m) => m.month === "2026-09")).toBe(false);
     expect(o.open.some((m) => m.month === "2026-11")).toBe(true);
+    // Un an plus tard, le mois reste fermé : il doit rester visible pour être rouvert (C19-102).
+    const later = await periodCloseOverview(A.ctx, [est], "2027-12-02");
+    expect(later.closed.some((c) => c.month === "2026-09")).toBe(false);
+    expect(later.older).toContainEqual({ establishmentId: est, month: "2026-09" });
+  });
+});
+
+describe("Ventes pas toutes reçues avant la clôture (C19-137)", () => {
+  it("le mois dont la fin manque est signalé, pas les mois complets ni sans caisse", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Fin manquante SAS" });
+    const id = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fin manquante" })).id;
+    const days: string[] = [];
+    for (let d = "2026-08-01"; d <= "2026-11-20"; d = addDays(d, 1))
+      if (d < "2026-08-10" || d > "2026-08-14") days.push(d);
+    await importSalesFile(A.ctx, {
+      establishmentId: id,
+      fileName: "ventes.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        ...days.map((d, i) => `${d};R${i};Cuisine;110,00;10;5`),
+      ].join("\n"),
+      today: TODAY,
+    });
+    const o = await periodCloseOverview(A.ctx, [id], TODAY);
+    const gap = (m: string) => o.open.find((x) => x.month === m)!.salesGap;
+    expect(gap("2026-11")).toContain("Dernière vente reçue le 20/11/2026, 10 jours");
+    expect(gap("2026-10")).toBeNull();
+    expect(gap("2026-08")).toBe("Aucune vente du 10/08/2026 au 14/08/2026, 5 jours d'ouverture.");
+    expect(gap("2026-07")).toBeNull();
+  });
+});
+
+describe("Factures d'achat pas toutes arrivées avant la clôture (C19-233)", () => {
+  it("le mois sans ses achats est signalé, pas les mois habituels ; même alerte que Mon argent sur Résultat", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Achats en retard SAS" });
+    const id = (await createEstablishment(A.ctx, { companyId: co.id, name: "Achats en retard" })).id;
+    const none = (await createEstablishment(A.ctx, { companyId: co.id, name: "Sans achats" })).id;
+    const months = ["2025-11", "2026-08", "2026-09", "2026-10", "2026-11"];
+    for (const e of [id, none])
+      await importSalesFile(A.ctx, {
+        establishmentId: e,
+        fileName: "ventes.csv",
+        content: [
+          "date;reference;categorie;montant_ttc;taux_tva;couverts",
+          ...months.map((m) => `${m}-10;T${m};Cuisine;1100,00;10;5`),
+        ].join("\n"),
+        today: TODAY,
+      });
+    // 300 € d'achats pour 1 000 € de ventes, sauf novembre 2026 : 20 €. Octobre n'en a aucun.
+    for (const [m, amountHt] of [
+      ["2025-11", "300"],
+      ["2026-08", "300"],
+      ["2026-09", "300"],
+      ["2026-11", "20"],
+    ] as const)
+      await createExpense(A.ctx, {
+        establishmentId: id,
+        category: "food",
+        label: "Marchandises",
+        periodStart: `${m}-10`,
+        periodEnd: `${m}-10`,
+        amountHt,
+        vatRate: "5.5",
+        dataStatus: "real_unvalidated",
+      });
+    const o = await periodCloseOverview(A.ctx, [id, none], TODAY);
+    const short = o.open.filter((x) => x.purchasesShort);
+    expect(short).toEqual([
+      expect.objectContaining({ establishmentId: id, month: "2026-11" }),
+      expect.objectContaining({ establishmentId: id, month: "2026-10" }),
+    ]);
+    const nov = { from: "2026-11-01", to: "2026-11-30" };
+    const gap = await yearPurchasesGap(A.ctx, [id], nov, await getOperatingResult(A.ctx, [id], nov));
+    expect(gap).toEqual({ currentPct: "2.0", usualPct: "30.0", missingHt: "280.00" });
+    const sep = { from: "2026-09-01", to: "2026-09-30" };
+    expect(await yearPurchasesGap(A.ctx, [id], sep, await getOperatingResult(A.ctx, [id], sep))).toBeNull();
   });
 });
 
@@ -395,7 +479,7 @@ describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégrati
       validatedAt: new Date(),
     });
     await closePeriod(A.ctx, { establishmentId: est3, month: "2026-11", today: TODAY });
-    await createInventory(A.ctx, { establishmentId: est3, countDate: "2026-12-31" });
+    await createInventory(A.ctx, { establishmentId: est3, countDate: "2026-12-20" });
     await db.insert(schema.inventories).values({
       organizationId: A.org.id,
       establishmentId: est3,

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile, listSalePayments, listSales, revertImport } from "@/lib/services/finance/sales";
@@ -323,6 +323,36 @@ describe("Réglages des ventes (familles, horaires)", () => {
     });
     await archiveFamily(A.ctx, vins);
   });
+
+  it("C07-074 : renommer une famille archivée entre-temps ne la remet pas en service", async () => {
+    const cave = await saveFamily(A.ctx, { name: "Cave" });
+    await archiveFamily(A.ctx, cave);
+    await expect(saveFamily(A.ctx, { id: cave, name: "Cave à vins" })).rejects.toThrow(/vient d'être archivée/);
+    const all = (await listFamilies(A.ctx, { includeArchived: true })).families;
+    expect(all.find((f) => f.id === cave)).toMatchObject({ name: "Cave", archivedAt: expect.any(Date) });
+  });
+
+  it("C07-075 : une famille ajoutée se range à la fin, une famille remise en service ou renommée garde sa place", async () => {
+    const place = async (id: string) =>
+      (await listFamilies(A.ctx, { includeArchived: true })).families.find((f) => f.id === id)!.sortOrder;
+    const a = await saveFamily(A.ctx, { name: "Épicerie" });
+    const b = await saveFamily(A.ctx, { name: "Glaces" });
+    expect((await listFamilies(A.ctx)).families.at(-1)!.id).toBe(b);
+    const avant = await place(a);
+    await saveFamily(A.ctx, { id: a, name: "Épicerie fine" });
+    await archiveFamily(A.ctx, a);
+    expect(await saveFamily(A.ctx, { name: "Épicerie fine" })).toBe(a);
+    expect(await place(a)).toBe(avant);
+    for (const id of [a, b]) await archiveFamily(A.ctx, id);
+  });
+
+  it("C07-075 : la même famille ajoutée deux fois au même instant, le refus est clair", async () => {
+    const r = await Promise.allSettled([1, 2, 3, 4].map(() => saveFamily(A.ctx, { name: "Traiteur" })));
+    for (const x of r) if (x.status === "rejected") expect(x.reason).toBeInstanceOf(SalesSettingsError);
+    const mine = (await listFamilies(A.ctx)).families.filter((f) => f.name === "Traiteur");
+    expect(mine).toHaveLength(1);
+    await archiveFamily(A.ctx, mine[0]!.id);
+  });
 });
 
 describe("getSalesMetrics de bout en bout (v2)", () => {
@@ -424,4 +454,19 @@ describe("Calculs en base (TEC-001) : mêmes chiffres que le calcul ligne à lig
     // Mémoire bornée : les totaux agrégés en base ne chargent pas les lignes.
     expect(process.memoryUsage().rss - t0).toBeLessThan(200 * 1024 * 1024);
   }, 60_000);
+});
+
+describe("Horaires ajoutés au même instant", () => {
+  it("C07-047 : six services qui se chevauchent, un seul passe", async () => {
+    // Connexions déjà ouvertes : sinon la première écriture finit avant que les autres commencent.
+    await Promise.all(Array.from({ length: 6 }, () => db.execute(sql`SELECT pg_sleep(0.05)`)));
+    const tous = await Promise.allSettled(
+      ["Matin", "Aube", "Réveil", "Marché", "Croissants", "Café"].map((name) =>
+        saveServicePeriod(A.ctx, est, { name, start: "07:00", end: "10:00" }),
+      ),
+    );
+    const ok = tous.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    expect(ok).toHaveLength(1);
+    await deleteServicePeriod(A.ctx, est, ok[0]!);
+  });
 });

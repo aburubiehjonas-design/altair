@@ -1,20 +1,31 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getSettings } from "@/lib/services/marketing/reputation";
 import { getReviewCard } from "@/lib/services/marketing/review-card";
+import { reviewQrChoice } from "@/lib/services/marketing/review-platforms";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { nombre } from "@/lib/format/nombre";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { loadScope } from "../../scope-data";
 import { settingsAction } from "../actions";
-import { cardLogoAction } from "./actions";
+import { cardLogoAction, qrModeAction } from "./actions";
 import { CardEditor } from "./card-editor";
 
 export const metadata: Metadata = { title: "Lien et QR code d'avis" };
+
+/** « Google (1 204 avis) », « Tripadvisor (310 avis relevés le 03/11/2026) » : d'où vient le choix du QR code. */
+const platformCount = (p: { label: string; count: number | null; recordedOn: string | null }) =>
+  p.count === null
+    ? `${p.label} (nombre d'avis inconnu)`
+    : `${p.label} (${nombre(p.count)} avis${p.recordedOn ? `, relevé du ${p.recordedOn.split("-").reverse().join("/")}` : ""})`;
 
 export default async function ReviewLinkPage({
   searchParams,
@@ -28,25 +39,34 @@ export default async function ReviewLinkPage({
   const cfg = await getSettings(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "reviews.manage");
   const rc = await getReviewCard(s.ctx, est.id, undefined, publicOrigin(await headers()));
-  const logoUrl = rc.logo ? `/reputation/lien/logo?establishmentId=${est.id}&v=${rc.logo}` : null;
+  const logoUrl = rc.logo ? `/reputation/lien/logo?establishmentId=${est.id}&v=${rc.logoVersion}` : null;
   // QR « équilibré » (v0.396) : le même lien que la carte d'avis imprimée.
   const qrUrl = rc.reviewUrl;
   const balanced = !!qrUrl && qrUrl !== cfg.reviewUrl && qrUrl.includes("/avis/");
+  const choice = await reviewQrChoice(s.ctx, est.id);
   const qr = qrUrl ? await QRCode.toString(qrUrl, { type: "svg", margin: 1 }) : null;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Lien et QR code d'avis"
         description="Le lien « laisser un avis » de votre fiche Google, repris automatiquement : ALTAIR en fait un QR code à imprimer pour la salle, l'addition ou le comptoir."
       />
+      <ChoixRestaurant page="/reputation/lien" establishments={scope.establishments} selected={est.id} />
       <div className="grid gap-6 lg:grid-cols-2">
         {manage && (
           <Card>
             <CardTitle>Réglages</CardTitle>
             <ActionForm
               action={settingsAction}
-              hidden={{ establishmentId: est.id }}
+              hidden={{
+                establishmentId: est.id,
+                [CHAMPS_LUS]: champsLus({
+                  reviewUrl: cfg.googleReviewUrl ? cfg.manualReviewUrl : cfg.reviewUrl,
+                  signature: cfg.signature,
+                }),
+              }}
               submit="Enregistrer"
               buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
             >
@@ -81,7 +101,7 @@ export default async function ReviewLinkPage({
                   id="rs-sig"
                   name="signature"
                   defaultValue={cfg.signature ?? ""}
-                  placeholder={`L'équipe de ${est.name}`}
+                  placeholder={`L'équipe ${deLieu(est.name)}`}
                 />
               </div>
             </ActionForm>
@@ -92,7 +112,7 @@ export default async function ReviewLinkPage({
           {qr ? (
             <div className="space-y-3">
               <div
-                className="mx-auto w-56 rounded-xl bg-white p-3"
+                className="mx-auto w-56 max-w-full rounded-xl bg-white p-3"
                 aria-label="QR code vers la page d'avis"
                 role="img"
                 dangerouslySetInnerHTML={{ __html: qr }}
@@ -100,11 +120,21 @@ export default async function ReviewLinkPage({
               <p className="break-all text-center text-xs text-muted">{qrUrl}</p>
               {balanced && (
                 <p className="text-center text-xs text-muted" data-qr-balanced>
-                  Envoie vers la plateforme qui a le moins d&apos;avis.{" "}
-                  <Link href={`/reputation/partout?e=${est.id}`} className="text-accent underline">
-                    Mes notes partout
-                  </Link>
+                  Envoie vers la plateforme qui a le moins d&apos;avis
+                  {choice ? ` : ${choice.platforms.map(platformCount).join(", ")}` : ""}.
                 </p>
+              )}
+              {manage && choice && (
+                <div className="flex justify-center" data-qr-mode>
+                  <ActionForm
+                    action={qrModeAction}
+                    hidden={{ establishmentId: est.id, mode: balanced ? "google" : "equilibre" }}
+                    submit={balanced ? "Toujours envoyer vers Google" : "Envoyer là où il manque des avis"}
+                    buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2 lg:h-10"
+                  >
+                    {null}
+                  </ActionForm>
+                </div>
               )}
               <p className="text-center text-sm">Votre avis compte ! Scannez pour nous laisser un mot.</p>
             </div>
@@ -131,7 +161,7 @@ export default async function ReviewLinkPage({
                 hidden={{ establishmentId: est.id }}
                 submit={rc.logo === "carte" ? "Remplacer le logo" : "Ajouter le logo"}
                 className="flex flex-wrap items-center gap-2"
-                buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2"
+                buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-10"
               >
                 <label htmlFor="card-logo" className="sr-only">
                   Logo (PNG, JPEG ou WebP, 2 Mo au plus)
@@ -141,7 +171,7 @@ export default async function ReviewLinkPage({
                   name="logo"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  className="max-w-[240px]"
+                  className="max-w-72 py-1 text-sm file:mr-2 file:h-8 file:cursor-pointer file:rounded-btn file:border file:border-solid file:border-border file:bg-surface-2 file:px-2.5 file:text-xs file:font-semibold file:text-fg"
                 />
               </ActionForm>
               {rc.logo === "carte" && (
@@ -166,6 +196,6 @@ export default async function ReviewLinkPage({
           canManage={manage}
         />
       </section>
-    </>
+    </Fragment>
   );
 }

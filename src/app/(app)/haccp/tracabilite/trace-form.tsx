@@ -1,13 +1,16 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { completeTraceAction, readTraceLabelAction, recordTraceAction, traceItemByBarcodeAction } from "../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { PhotoPicker, usePhotoPicker } from "./photo-picker";
-import { estCoupureReseau, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+import { photoFile } from "@/lib/web/shrink-photo";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { estCoupureReseau, MESSAGE_COUPURE, sansCoupure, selonPanne } from "@/lib/web/coupure-reseau";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 const idle: FormState = { status: "idle", message: null };
 export function TraceForm({
@@ -26,7 +29,11 @@ export function TraceForm({
   /** Compléter une étiquette prise en rafale : la photo d'origine est reprise. */
   complete?: { id: string; usage: string; photoIds: string[] };
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(complete ? completeTraceAction : recordTraceAction), idle);
+  // Tour 8 : Wi-Fi sans Internet, le bouton restait bloqué plusieurs minutes ; et un refus vidait tous les champs.
+  const [s, dispatch, pending] = useEnvoiGarde(
+    sansCoupure(complete ? completeTraceAction : recordTraceAction, { uneFois: true, attente: haccpWait }),
+    idle,
+  );
   const [usage, setUsage] = useState(complete?.usage ?? "reception");
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -40,13 +47,25 @@ export function TraceForm({
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const onScan = async (code: string) => {
     const r = await traceItemByBarcodeAction(code).catch((e: unknown) => {
-      if (estCoupureReseau(e)) return { name: null, message: MESSAGE_COUPURE };
+      if (estCoupureReseau(e)) return { name: null, message: selonPanne(e, MESSAGE_COUPURE) };
       throw e;
     });
     if (r.name && productRef.current) productRef.current.value = r.name;
     setScanMsg(r.message);
   };
   const [read, setRead] = useState<"idle" | "busy" | "found" | "none">("idle");
+  // C01-190 : la date imprimée ne vaut plus une fois le produit ouvert ou décongelé. Elle ne remplit donc le champ qu'à la
+  // réception ; ailleurs elle est rappelée, et l'équipe tape la date après ouverture.
+  const [printedDlc, setPrintedDlc] = useState<string | null>(null);
+  const usageRef = useRef(usage);
+  const chooseUsage = (code: string) => {
+    setUsage(code);
+    usageRef.current = code;
+    const field = dlcRef.current;
+    if (!field || !printedDlc) return;
+    if (code !== "reception" && field.value === printedDlc) field.value = "";
+    else if (code === "reception" && !field.value) field.value = printedDlc;
+  };
   const readLabel = async (fd: FormData) => {
     setRead("busy");
     try {
@@ -56,7 +75,8 @@ export function TraceForm({
         lotRef.current.value = r.lot;
         n++;
       }
-      if (r.dlc && dlcRef.current && !dlcRef.current.value) {
+      setPrintedDlc(r.dlc ?? null);
+      if (r.dlc && usageRef.current === "reception" && dlcRef.current && !dlcRef.current.value) {
         dlcRef.current.value = r.dlc;
         n++;
       }
@@ -74,20 +94,23 @@ export function TraceForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule lecture au montage, pour les photos déjà enregistrées
   }, []);
   useEffect(() => {
-    if (complete || !shots.photos.length) return;
+    // Une seule lecture quand toutes les photos choisies sont prêtes, pas une par photo.
+    if (complete || busy || !shots.photos.length) return;
     const fd = new FormData();
     for (const [i, b] of shots.photos.slice(0, 3).entries()) fd.append("photo", b.blob, `etiquette-${i + 1}.jpg`);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture de l'étiquette par le serveur dès qu'une photo arrive
     void readLabel(fd);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relancer seulement quand une photo est ajoutée, pas à chaque rendu de shots
-  }, [shots.photos.length]);
+  }, [shots.photos.length, busy]);
   if (useChanged(s) && s.status === "success") {
     setPicked([]);
     setUsage("reception");
     setRead("idle");
+    setPrintedDlc(null);
   }
   useEffect(() => {
     if (s.status !== "success") return;
+    usageRef.current = "reception";
     ref.current?.reset();
     shots.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- vider le formulaire une fois par envoi réussi ; shots est recréé à chaque rendu
@@ -99,12 +122,14 @@ export function TraceForm({
   };
   const submit = (fd: FormData) => {
     fd.delete("photoInput");
-    for (const [i, b] of shots.photos.entries()) fd.append("photo", b.blob, `etiquette-${i + 1}.jpg`);
+    for (const [i, b] of shots.photos.entries())
+      fd.append("photo", photoFile(b.blob, `etiquette-${i + 1}.jpg`, b.takenAt));
     dispatch(fd);
   };
+  const onSubmit = useKeptSubmit(s, submit);
   const big = "h-12 text-base";
   return (
-    <form ref={ref} action={submit} className="space-y-4">
+    <form ref={ref} action={submit} onSubmit={onSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="usage" value={usage} />
       {complete && <input type="hidden" name="completeId" value={complete.id} />}
@@ -129,13 +154,13 @@ export function TraceForm({
       )}
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Moment</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {usages.map((u) => (
             <button
               key={u.code}
               type="button"
               aria-pressed={usage === u.code}
-              onClick={() => setUsage(u.code)}
+              onClick={() => chooseUsage(u.code)}
               className={`min-h-12 rounded-btn border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
             >
               {u.label}
@@ -192,6 +217,12 @@ export function TraceForm({
             : read === "found"
               ? "Lu sur la photo : vérifiez le lot et la date."
               : "Lot ou date illisible sur la photo : complétez si besoin."}
+        </p>
+      )}
+      {usage !== "reception" && printedDlc && (
+        <p className="text-sm font-medium text-fg" data-dlc-imprimee>
+          Date imprimée sur l&apos;emballage&nbsp;: {printedDlc.split("-").reverse().join("/")}. Une fois le produit
+          ouvert ou décongelé, tapez la date plus courte à respecter.
         </p>
       )}
       {usage !== "reception" && (

@@ -1,0 +1,247 @@
+/**
+ * Accueil « À faire », suite (audit 360°, chantier 08, tour 23) : ce que la cloche ou la page d'un module annonçait déjà et
+ * que l'accueil taisait. Thermomètres à vérifier, publications en échec ou à valider, groupes à valider, réponses publiées
+ * à corriger. Règles pures, une ligne par sorte et par restaurant.
+ */
+import { plural, tallyTitle, type TodoTask } from "@/lib/home/todo";
+import { addDays } from "@/lib/team/planning";
+
+type Place = { id: string; name: string | null };
+type Words = { one: string; many: string; end: string };
+
+const line = (
+  key: string,
+  n: number,
+  words: Words,
+  place: Place,
+  rest: Pick<TodoTask, "module" | "level" | "href" | "action" | "minutes"> & { detail: string },
+): TodoTask => {
+  const tally = { key, n, ...words };
+  return {
+    ...rest,
+    key: `${key}-${place.id}`,
+    title: tallyTitle(tally),
+    tally,
+    detail: [rest.detail, place.name].filter(Boolean).join(" · "),
+    date: null,
+    amount: null,
+    ...(place.name ? { place: place.name } : {}),
+  };
+};
+const names = (list: readonly string[]) => list.slice(0, 3).join(", ") + (list.length > 3 ? "…" : "");
+
+/**
+ * Thermomètres à vérifier (un mois passé, ou jamais) et thermomètres qui mesurent faux. Un thermomètre ajouté depuis moins
+ * d'un jour n'est pas encore rappelé, comme pour la notification.
+ */
+export function fromThermometers(
+  rows: readonly { name: string; status: string; createdAt: Date }[],
+  now: Date,
+  place: Place,
+): TodoTask[] {
+  const known = rows.filter((r) => r.createdAt.getTime() < now.getTime() - 86_400_000);
+  const wrong = known.filter((r) => r.status === "non_fiable"),
+    due = known.filter((r) => r.status === "a_verifier");
+  const base = { module: "haccp" as const, href: `/haccp/thermometres?e=${place.id}`, action: "Vérifier" };
+  return [
+    ...(wrong.length
+      ? [
+          line(
+            "haccp-thermometre-faux",
+            wrong.length,
+            { one: "Thermomètre", many: "Thermomètres", end: " à recaler ou à remplacer" },
+            place,
+            {
+              ...base,
+              level: "urgent",
+              minutes: 5 * wrong.length,
+              detail: `${names(wrong.map((r) => r.name))} · les relevés faits avec ne sont pas fiables`,
+            },
+          ),
+        ]
+      : []),
+    ...(due.length
+      ? [
+          line(
+            "haccp-thermometre",
+            due.length,
+            { one: "Thermomètre", many: "Thermomètres", end: " à vérifier" },
+            place,
+            {
+              ...base,
+              level: "semaine",
+              minutes: 5 * due.length,
+              detail: `${names(due.map((r) => r.name))} · eau glacée, 3 minutes`,
+            },
+          ),
+        ]
+      : []),
+  ];
+}
+
+/** Marketing : ce qui attend une personne dans un restaurant. */
+export function fromMarketingWaiting(
+  w: {
+    /** Publications en échec, avec la page où les corriger. */
+    failed: { count: number; href: string } | null;
+    /** Publications qui attendent un accord, la plus proche d'abord : le lien l'ouvre. */
+    toApprove: readonly { id: string }[];
+    groups: number;
+    broken: number;
+    /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
+    xhs: number;
+  },
+  place: Place,
+): TodoTask[] {
+  const out: TodoTask[] = [];
+  const own = { module: "marketing" as const };
+  if (w.groups)
+    out.push(
+      line("marketing-groupes", w.groups, { one: "Groupe", many: "Groupes", end: " à valider sous 48 h" }, place, {
+        ...own,
+        level: "urgent",
+        minutes: 5 * w.groups,
+        detail: "à confirmer sur le site du Club",
+        href: `/groupes?e=${place.id}`,
+        action: "Voir",
+      }),
+    );
+  if (w.broken)
+    out.push(
+      line(
+        "marketing-reponses",
+        w.broken,
+        { one: "Réponse publiée", many: "Réponses publiées", end: " à corriger" },
+        place,
+        {
+          ...own,
+          level: "semaine",
+          minutes: 2 * w.broken,
+          detail: "un prénom n'a pas été rempli, les clients le voient",
+          href: `/reputation/reponses?e=${place.id}`,
+          action: "Corriger",
+        },
+      ),
+    );
+  if (w.failed)
+    out.push(
+      line("marketing-echecs", w.failed.count, { one: "Publication", many: "Publications", end: " en échec" }, place, {
+        ...own,
+        level: "semaine",
+        minutes: 5 * w.failed.count,
+        detail: "à corriger ou à relancer",
+        href: w.failed.href,
+        action: "Corriger",
+      }),
+    );
+  if (w.toApprove.length)
+    out.push(
+      line(
+        "marketing-a-valider",
+        w.toApprove.length,
+        { one: "Publication", many: "Publications", end: " à valider" },
+        place,
+        {
+          ...own,
+          level: "semaine",
+          minutes: 2 * w.toApprove.length,
+          detail: "rien ne part sans votre accord",
+          href: `/reseaux-sociaux/${w.toApprove[0]!.id}`,
+          action: "Valider",
+        },
+      ),
+    );
+  if (w.xhs)
+    out.push(
+      line(
+        "marketing-xiaohongshu",
+        w.xhs,
+        { one: "Publication Xiaohongshu", many: "Publications Xiaohongshu", end: " à valider" },
+        place,
+        {
+          ...own,
+          level: "semaine",
+          minutes: 2 * w.xhs,
+          detail: "préparée par ALTAIR, à relire",
+          href: `/xiaohongshu?e=${place.id}`,
+          action: "Valider",
+        },
+      ),
+    );
+  return out;
+}
+
+/**
+ * Brouillons des commandes récurrentes, préparés seuls : rien n'est commandé tant que personne ne les valide. Urgent quand la
+ * livraison est attendue le lendemain au plus tard.
+ */
+export function fromRecurringDrafts(
+  rows: readonly { id: string; supplier: string; expectedDate: string; place: string | null }[],
+  today: string,
+): TodoTask[] {
+  const tomorrow = addDays(today, 1);
+  return rows.map((r) => {
+    const soon = r.expectedDate <= tomorrow;
+    return {
+      key: `achats-recurrente-${r.id}`,
+      module: "achats",
+      level: soon ? "urgent" : "semaine",
+      title: `Commande récurrente à envoyer : ${r.supplier}`,
+      detail: [
+        `préparée, pas encore commandée · livraison ${r.expectedDate === today ? "aujourd'hui" : r.expectedDate === tomorrow ? "demain" : `le ${r.expectedDate.split("-").reverse().join("/")}`}`,
+        r.place,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      date: r.expectedDate,
+      amount: null,
+      minutes: 5,
+      href: `/achats/commandes/${r.id}`,
+      action: "Relire",
+      ...(r.place ? { place: r.place } : {}),
+    };
+  });
+}
+
+/** Mercuriales reçues par e-mail dont des prix attendent une décision (même liste que la page Mercuriales reçues). */
+export function fromPriceLists(
+  rows: readonly { id: string; supplierName: string | null; pending: readonly unknown[]; reviewedAt: Date | null }[],
+): TodoTask[] {
+  const open = rows.filter((r) => r.pending.length > 0 && !r.reviewedAt);
+  if (!open.length) return [];
+  const prices = open.reduce((n, r) => n + r.pending.length, 0);
+  const who = [...new Set(open.map((r) => r.supplierName ?? "fournisseur inconnu"))];
+  return [
+    {
+      key: "achats-mercuriales",
+      module: "achats",
+      level: "semaine",
+      title: open.length > 1 ? `${open.length} mercuriales reçues à vérifier` : "Mercuriale reçue à vérifier",
+      detail: `${names(who)} · ${plural(prices, "ligne")} en attente`,
+      date: null,
+      amount: null,
+      minutes: Math.min(2 + prices, 30),
+      href: `/achats/mercuriales/recues#r-${open[0]!.id}`,
+      action: "Vérifier",
+    },
+  ];
+}
+
+/** Documents que la personne connectée doit signer elle-même (contrat, avenant, planning). */
+export function fromMySignatures(rows: readonly { title: string }[]): TodoTask[] {
+  if (!rows.length) return [];
+  return [
+    {
+      key: "rh-a-signer",
+      module: "rh",
+      level: "semaine",
+      title: rows.length > 1 ? `${rows.length} documents à signer pour vous` : "Document à signer pour vous",
+      detail: names(rows.map((r) => r.title)),
+      date: null,
+      amount: null,
+      minutes: 3 * rows.length,
+      href: "/mon-planning/documents",
+      action: "Signer",
+    },
+  ];
+}

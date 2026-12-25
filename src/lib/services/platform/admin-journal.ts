@@ -1,0 +1,215 @@
+/**
+ * Admin ALTAIR › Technique › Journal (audit 360° chantier 14, v0.901) : chaque geste fait depuis l'administration, sur
+ * tous les clients, du plus récent au plus ancien ; et la liste des administrateurs ALTAIR. Lecture seule : le journal
+ * d'audit est en ajout seul et chaîné. Super-administrateur seulement, lu hors cloisonnement (withoutTenant).
+ */
+import { uneLigne } from "@/lib/platform/texte";
+import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { contient } from "@/lib/db/contient";
+import { withoutTenant } from "@/lib/db/tenant";
+import { describeAction } from "@/lib/compliance/journal-labels";
+import {
+  ADMIN_JOURNAL_OTHERS,
+  ADMIN_JOURNAL_PREFIXES,
+  adminJournalDetail,
+  type AdminJournalKind,
+} from "@/lib/platform/admin-journal";
+import { assertPlatformAdmin } from "@/lib/services/platform/platform";
+
+export const ADMIN_JOURNAL_PER_PAGE = 30;
+
+export type AdminJournalLine = {
+  id: string;
+  at: Date;
+  label: string;
+  admin: string;
+  client: { id: string; name: string; deleted: boolean } | null;
+  detail: string | null;
+};
+
+const isOneOf = (action: string, prefixes: readonly string[]) =>
+  prefixes.some((p) => action.startsWith(`platform.${p}`));
+
+/**
+ * Les noms de gestes présents au journal, lus en sautant d'un nom au suivant dans l'index (quelques millisecondes). Chercher
+ * « commence par platform. » relisait tout le journal, deux fois par page (C12-043).
+ */
+async function actionNames(dbx: DB): Promise<string[]> {
+  const r = await dbx.execute<{ action: string }>(sql`
+    WITH RECURSIVE names AS (
+      (SELECT action FROM audit_log ORDER BY action LIMIT 1)
+      UNION ALL
+      SELECT (SELECT l.action FROM audit_log l WHERE l.action > names.action ORDER BY l.action LIMIT 1)
+      FROM names WHERE names.action IS NOT NULL
+    ) SELECT action FROM names WHERE action IS NOT NULL`);
+  return r.rows.map((x) => x.action);
+}
+
+/** Mêmes gestes faits par un restaurant dans son propre compte : l'adresse d'un établissement n'est pas un geste d'ALTAIR. */
+const others = (actions: readonly string[]) =>
+  and(
+    inArray(schema.auditLog.action, [...actions]),
+    sql`(starts_with(${schema.auditLog.action}, 'feedback.') OR ${schema.auditLog.entityType} = 'establishment_group')`,
+  )!;
+
+export async function adminJournal(
+  adminUserId: string,
+  input: { kind?: AdminJournalKind; q?: string; page?: number } = {},
+  dbx: DB = defaultDb,
+): Promise<{ lines: AdminJournalLine[]; total: number; page: number; pages: number }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(async () => {
+    const l = schema.auditLog,
+      o = schema.organizations,
+      u = schema.users;
+    const conds: SQL[] = [];
+    const kind = input.kind ?? "actions";
+    // Ouvrir une page de la base de données s'écrit aussi au journal : rangé à part, pour ne pas noyer les vrais gestes.
+    const autres = kind === "actions" ? Object.values(ADMIN_JOURNAL_OTHERS).flat() : ADMIN_JOURNAL_OTHERS[kind];
+    const famille = inArray(
+      l.action,
+      (await actionNames(dbx)).filter((a) =>
+        kind === "actions"
+          ? a.startsWith("platform.") && !isOneOf(a, ADMIN_JOURNAL_PREFIXES.consultations)
+          : isOneOf(a, ADMIN_JOURNAL_PREFIXES[kind]),
+      ),
+    );
+    conds.push(autres ? or(famille, others(autres))! : famille);
+    const q = uneLigne(input.q ?? "").slice(0, 100);
+    if (q) {
+      const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+      // Groupe : cherché sous son nom actuel, et sous le nom écrit au journal (groupe renommé ou supprimé depuis, C14-070).
+      const group = sql`(${l.entityType} = 'establishment_group' AND (${contient(sql`coalesce(${l.after}->>'name', '')`, like)} OR ${contient(sql`coalesce(${l.before}->>'name', '')`, like)} OR EXISTS (SELECT 1 FROM ${schema.establishmentGroups} g WHERE g.id::text = ${l.entityId} AND ${contient(sql`g.name`, like)})))`;
+      conds.push(
+        sql`(${contient(sql`coalesce(${o.name}, '')`, like)} OR ${contient(sql`coalesce(${u.displayName}, '')`, like)} OR ${group})`,
+      );
+    }
+    const where = and(...conds);
+    const [c] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(l)
+      .leftJoin(o, eq(o.id, l.organizationId))
+      .leftJoin(u, eq(u.id, l.userId))
+      .where(where);
+    const total = c?.n ?? 0;
+    const pages = Math.max(1, Math.ceil(total / ADMIN_JOURNAL_PER_PAGE));
+    const page = Math.min(pages, Math.max(1, Math.trunc(input.page ?? 1) || 1));
+    const rows = await dbx
+      .select({
+        id: l.id,
+        at: l.createdAt,
+        action: l.action,
+        entityId: l.entityId,
+        reason: l.reason,
+        before: l.before,
+        after: l.after,
+        admin: u.displayName,
+        orgId: o.id,
+        orgName: o.name,
+        orgDeletedAt: o.deletedAt,
+      })
+      .from(l)
+      .leftJoin(o, eq(o.id, l.organizationId))
+      .leftJoin(u, eq(u.id, l.userId))
+      .where(where)
+      .orderBy(desc(l.createdAt), desc(l.id))
+      .limit(ADMIN_JOURNAL_PER_PAGE)
+      .offset((page - 1) * ADMIN_JOURNAL_PER_PAGE);
+    // Le journal d'un groupe ne garde que son identifiant : son nom est relu, pour que la ligne se comprenne seule.
+    const g = schema.establishmentGroups;
+    const groupIds = rows
+      .filter(
+        (r) =>
+          (r.action.startsWith("platform.group_") || r.action.startsWith("price_list_inbox.")) &&
+          z.string().uuid().safeParse(r.entityId).success,
+      )
+      .map((r) => r.entityId!);
+    const groups = groupIds.length
+      ? await dbx.select({ id: g.id, name: g.name }).from(g).where(inArray(g.id, groupIds))
+      : [];
+    // Boîte d'envoi : le journal garde l'identifiant de la société, son nom est relu (C14-101).
+    const boxOf = (v: unknown) => {
+      const id = (v as { mailOrganizationId?: unknown } | null)?.mailOrganizationId;
+      return typeof id === "string" && z.string().uuid().safeParse(id).success ? id : null;
+    };
+    const mailRows = rows.filter((r) => r.action === "platform.mail_organization");
+    const boxIds = mailRows.flatMap((r) => [boxOf(r.before), boxOf(r.after)]).filter((x): x is string => !!x);
+    const boxes = boxIds.length
+      ? await dbx.select({ id: o.id, name: o.name }).from(o).where(inArray(o.id, boxIds))
+      : [];
+    const boxName = (v: unknown) => {
+      const id = boxOf(v);
+      return id ? (boxes.find((x) => x.id === id)?.name ?? "Société supprimée") : "Aucune";
+    };
+    const groupName = (r: { action: string; entityId: string | null }) => {
+      const name = groups.find((x) => x.id === r.entityId)?.name;
+      if (!name) return null;
+      return /^groupe\b/i.test(name) ? name : `Groupe ${name}`;
+    };
+    // « E-mail envoyé » ou un motif ne disent pas de quel groupe il s'agit : son nom passe devant.
+    const detailOf = (r: (typeof rows)[number]) => {
+      if (r.action === "platform.mail_organization") return `${boxName(r.before)} → ${boxName(r.after)}`;
+      const detail = adminJournalDetail(r),
+        group = groupName(r);
+      if (!detail || !group) return detail ?? group;
+      const named = ["platform.group_create", "platform.group_rename", "platform.group_delete"].includes(r.action);
+      return named ? detail : `${group} · ${detail}`;
+    };
+    return {
+      lines: rows.map((r) => ({
+        id: String(r.id),
+        at: r.at,
+        label: describeAction(r.action).label,
+        admin: r.admin ?? "Automatique",
+        client: r.orgId ? { id: r.orgId, name: r.orgName ?? "Client", deleted: !!r.orgDeletedAt } : null,
+        detail: detailOf(r),
+      })),
+      total,
+      page,
+      pages,
+    };
+  });
+}
+
+export type PlatformAdministrator = {
+  id: string;
+  displayName: string;
+  email: string;
+  active: boolean;
+  /** Code à 6 chiffres activé (obligatoire pour ouvrir l'administration). */
+  codeActive: boolean;
+  lastLoginAt: Date | null;
+};
+
+/** Qui a le droit d'ouvrir cette administration. Le droit ne se donne pas depuis l'écran, seulement sur le serveur. */
+export async function listPlatformAdministrators(
+  adminUserId: string,
+  dbx: DB = defaultDb,
+): Promise<PlatformAdministrator[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const u = schema.users;
+  const rows = await withoutTenant(() =>
+    dbx
+      .select({
+        id: u.id,
+        displayName: u.displayName,
+        email: u.email,
+        disabledAt: u.disabledAt,
+        totpEnabledAt: u.totpEnabledAt,
+        lastLoginAt: u.lastLoginAt,
+      })
+      .from(u)
+      .where(eq(u.platformAdmin, true))
+      .orderBy(asc(u.createdAt)),
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    displayName: r.displayName,
+    email: r.email,
+    active: !r.disabledAt,
+    codeActive: !!r.totpEnabledAt,
+    lastLoginAt: r.lastLoginAt,
+  }));
+}

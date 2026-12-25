@@ -1,5 +1,9 @@
+import { AskForm } from "@/components/ui/ask-form";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
+import { PHONE_ROWS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
-import { Img } from "@/components/ui/img";
+import { PhotoViewer } from "@/components/ui/photo-viewer";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,6 +14,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   CREDIT_STATUS_LABELS,
+  claimsNotBilled,
   creditReasonLabel,
   creditRequestEmailText,
   getCreditRequest,
@@ -17,7 +22,7 @@ import {
   MAX_CREDIT_PHOTOS,
   type CreditStatus,
 } from "@/lib/services/finance/credit-requests";
-import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import {
   CancelReceiptForm,
@@ -28,6 +33,9 @@ import {
 } from "../credit-forms";
 import { emailCreditAction, markCreditSentAction, removeCreditPhotoAction } from "../actions";
 import { creditTone } from "../ui";
+import { AlreadyCounted } from "@/components/purchasing/already-counted";
+import { AnswerOnTop } from "@/components/ui/answer-on-top";
+import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import { todayParis } from "@/lib/web/scope";
 
 export const metadata: Metadata = { title: "Demande d'avoir" };
@@ -38,12 +46,12 @@ export default async function CreditRequestPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string }>;
+  searchParams: Promise<{ ok?: string; haccp?: string; compte?: string }>;
 }) {
   const s = await requirePage("purchases.view");
   const central = isCentralPurchasing(s.user);
   const { id } = await params;
-  const { ok } = await searchParams;
+  const { ok, haccp, compte } = await searchParams;
   const loaded = await unlessOtherEstablishment(getCreditRequest(s.ctx, id));
   // Demande d'un autre établissement : page expliquée, plus d'erreur technique (ACH100-07).
   if (loaded === OTHER)
@@ -57,6 +65,7 @@ export default async function CreditRequestPage({
   // Avoir partiel reçu (audit Achats du 20/12/2026, AV-01) : la demande reste ouverte tant que le reste n'est pas récupéré.
   const open = status === "open" || status === "sent" || status === "partial";
   const doubles = receipts.filter((x) => x.alsoOn.length);
+  const notBilled = canManage ? await claimsNotBilled(s.ctx, data) : null;
   const photos = await listCreditPhotos(s.ctx, id);
   const mail = creditRequestEmailText(data, s.org.name);
   const priceGaps = lines.some(({ line: l }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt);
@@ -81,12 +90,28 @@ export default async function CreditRequestPage({
                 <Mail className="h-4 w-4" /> E-mail au fournisseur
               </a>
             )}
-            <Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg">
+            <Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Demandes d&apos;avoir
             </Link>
           </div>
         }
       />
+      {haccp === "erreur" && <HaccpReceptionAlert />}
+      <AnswerOnTop answer={ok} />
+      {notBilled && (
+        <div className="mb-4" data-credit-not-billed>
+          <Alert
+            tone="warning"
+            title={`La facture ne compte pas ${formatEUR(notBilled.amountHt)} HT de cette demande.`}
+          >
+            {notBilled.labels.join(", ")} : rien n&apos;a été payé en trop.{" "}
+            {notBilled.all
+              ? "Vérifiez la facture, puis annulez la demande."
+              : `Attendez un avoir de ${formatEUR(remainingHt.sub(notBilled.amountHt))} HT seulement.`}
+          </Alert>
+        </div>
+      )}
+      {ok === "auto" && <AlreadyCounted on={compte} />}
       {ok === "auto" && (
         <div className="mb-4">
           <Alert
@@ -153,9 +178,7 @@ export default async function CreditRequestPage({
           <div className="overflow-x-auto">
             {/* Téléphone : une fiche par produit, chaque valeur avec son intitulé (le prix et le montant sortaient de
                 l'écran, audit Achats du 23/12, tour 7). */}
-            <table
-              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
-            >
+            <table className={`${tableClass} ${PHONE_ROWS}`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -180,7 +203,7 @@ export default async function CreditRequestPage({
                     </td>
                     <td data-label="Motif">{creditReasonLabel(l.reason)}</td>
                     <td className="num text-right" data-label="Quantité">
-                      {formatQuantity(l.quantity)} {l.unit}
+                      {unitCount(l.quantity, l.unit)}
                     </td>
                     {priceGaps && (
                       <>
@@ -203,6 +226,15 @@ export default async function CreditRequestPage({
               </tbody>
             </table>
           </div>
+          {priceGaps && (
+            <MotsDuTableau
+              mots={{
+                "Prix mercuriale": "Le prix prévu par la liste de prix du fournisseur.",
+                "Prix du BL": "Le prix écrit sur le bon de livraison.",
+                "Différence HT": "Ce que le fournisseur vous a compté en trop par unité.",
+              }}
+            />
+          )}
           <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
             <dt className="font-semibold">Total demandé HT</dt>
             <dd className="num text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>
@@ -275,7 +307,7 @@ export default async function CreditRequestPage({
             <p className="text-muted">
               Créée le {day(r.requestDate)}
               {r.sentAt ? ` · envoyée le ${day(todayParis(r.sentAt))}` : ""}
-              {!supplier.email && open ? " · aucun e-mail sur la fiche fournisseur" : ""}.
+              {!sendable && open ? " · aucun e-mail sur la fiche fournisseur" : ""}.
             </p>
             {receipts.length > 0 && (
               <ul className="space-y-1.5" data-credit-receipts>
@@ -400,21 +432,21 @@ export default async function CreditRequestPage({
             <ul className="mb-3 grid grid-cols-2 gap-2" data-credit-photos>
               {photos.map((p, i) => (
                 <li key={p.id} className="space-y-1">
-                  <a href={`/achats/avoirs/photo/${p.id}`} target="_blank" rel="noreferrer">
-                    <Img
-                      src={`/achats/avoirs/photo/${p.id}`}
-                      alt={`Photo ${i + 1} de la demande ${r.number}`}
-                      className="aspect-square w-full rounded-xl border border-border object-cover"
-                    />
-                  </a>
+                  <PhotoViewer
+                    docs={[{ src: `/achats/avoirs/photo/${p.id}`, label: `Photo ${i + 1} de la demande ${r.number}` }]}
+                    thumbClass="aspect-square w-full"
+                  />
                   {open && canManage && (
-                    <form action={removeCreditPhotoAction}>
-                      <FormPending />
+                    <AskForm
+                      action={removeCreditPhotoAction}
+                      confirmLabel="Retirer"
+                      message="Retirer cette photo ? Elle est effacée de la demande et ne pourra pas être retrouvée."
+                    >
                       <input type="hidden" name="photoId" value={p.id} />
                       <button type="submit" className="text-xs text-muted hover:text-danger">
                         Retirer
                       </button>
-                    </form>
+                    </AskForm>
                   )}
                 </li>
               ))}

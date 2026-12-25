@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { SubNav } from "@/components/shell/sub-nav";
 import { RegisterSubPages } from "@/components/shell/sub-pages";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export type RhTab =
   | "surveiller"
@@ -96,7 +97,8 @@ export async function RhShell({
       (!t.payroll || rhPayrollVisible(ctx)) &&
       (!t.manage || manage) &&
       (!t.clock || canReadPayroll(ctx)) &&
-      (!t.compliance || hasPermission(ctx, "compliance.view")) &&
+      // Le DUERP s'ouvre aussi sans accès à l'équipe (lecture seule) : les autres onglets menaient à « Accès refusé ».
+      (t.compliance ? hasPermission(ctx, "compliance.view") : hasPermission(ctx, "team.view")) &&
       (!t.noAdmin || !hasPermission(ctx, "compliance.view")),
   );
   const groups = GROUPS.map((g) => ({
@@ -125,9 +127,10 @@ export async function RhShell({
           ests.length > 1 ? (
             <div className="flex flex-wrap gap-1.5">
               {ests.map((x) => (
-                <Link
+                <RestaurantLink
                   key={x.id}
                   href={`${TABS.find((t) => t.key === active)?.href ?? "/rh"}?e=${x.id}`}
+                  aria-current={x.id === est.id ? "true" : undefined}
                   className={cn(
                     "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",
                     x.id === est.id
@@ -136,7 +139,7 @@ export async function RhShell({
                   )}
                 >
                   {x.name}
-                </Link>
+                </RestaurantLink>
               ))}
             </div>
           ) : undefined

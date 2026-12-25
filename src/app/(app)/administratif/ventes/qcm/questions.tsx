@@ -1,8 +1,9 @@
 "use client";
-import { useId, useState } from "react";
+import { startTransition, useId, useState } from "react";
 import { CircleCheck, Pencil, Plus } from "lucide-react";
 import type { QuizQuestion } from "@/lib/administratif/sales-steps";
 import { ActionForm } from "@/components/ui/action-form";
+import { useLoadedAt } from "@/components/ui/opened-since";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { linkButton } from "../../link-button";
 import { redrawAction, removeQuestionAction, saveQuestionAction } from "../actions";
@@ -25,7 +26,10 @@ export function Questions({
   manage: boolean;
 }) {
   const uid = useId();
-  const [draft, setDraft] = useState<QuizQuestion | null>(null);
+  const loadedAt = useLoadedAt(questions);
+  const [draft, show] = useState<QuizQuestion | null>(null);
+  // La liste entière est redessinée avec la fenêtre : le toucher répond d'abord, la fenêtre suit (C05-095).
+  const setDraft = (d: QuizQuestion | null) => startTransition(() => show(d));
   const [all, setAll] = useState(false);
   const written = !!draft?.key.startsWith("q:");
   const shown = all ? questions : questions.slice(0, FIRST);
@@ -106,6 +110,7 @@ export function Questions({
               ? { action: removeQuestionAction, label: "Retirer cette question", confirm: "Retirer cette question ?" }
               : undefined
           }
+          loadedAt={draft.key ? loadedAt : undefined}
           onClose={() => setDraft(null)}
         >
           <div>

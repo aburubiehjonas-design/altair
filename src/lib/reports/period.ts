@@ -25,6 +25,8 @@ export function previousPeriod(p: Period): Period {
   const m = monthOf(p.from);
   if (m.from === p.from && m.to === p.to) return monthOf(addDaysIso(p.from, -1));
   const days = Math.round((d(p.to).getTime() - d(p.from).getTime()) / 86_400_000) + 1;
+  // De 2 à 6 jours : un week-end face à un week-end, jamais face à un jeudi et un vendredi (C19-175).
+  if (days > 1 && days < 7) return { from: addDaysIso(p.from, -7), to: addDaysIso(p.to, -7) };
   return { from: addDaysIso(p.from, -days), to: addDaysIso(p.from, -1) };
 }
 
@@ -99,7 +101,9 @@ export const csvCell = (v: string | number | null | undefined) => {
   const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s) ? `'${s}` : s;
   return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
-export const csvDoc = (head: string[], rows: (string | number | null)[][]) =>
-  "﻿" + [head.map(csvCell).join(";"), ...rows.map((r) => r.map(csvCell).join(";"))].join("\r\n");
+export const csvLine = (r: readonly (string | number | null | undefined)[]) => r.map(csvCell).join(";");
+/** Lignes déjà préparées, en-tête compris (la marque du début fait lire les accents à Excel). */
+export const csvJoin = (lines: readonly string[]) => "\uFEFF" + lines.join("\r\n");
+export const csvDoc = (head: string[], rows: (string | number | null)[][]) => csvJoin([head, ...rows].map(csvLine));
 /** Montant décimal « 1234.5000 » → « 1234,50 » (format Excel français). */
 export const csvAmount = (v: string | null) => (v === null ? "" : Money.of(v).toFixed().replace(".", ","));

@@ -45,7 +45,8 @@ export default async function HaccpImportPage({
             <CardTitle hint={est.name}>Vos fichiers</CardTitle>
             <p className="mb-4 text-sm text-muted">
               Dans votre ancien logiciel, exportez chaque registre en Excel, en CSV ou, à défaut, en PDF. Choisissez
-              ensuite tous les fichiers d&apos;un coup : ALTAIR vous montre ce qu&apos;il a lu avant d&apos;enregistrer.
+              ensuite tous les fichiers d&apos;un coup&nbsp;: ALTAIR vous montre ce qu&apos;il a lu avant
+              d&apos;enregistrer.
             </p>
             <HaccpImportForm
               key={est.id}
@@ -57,8 +58,8 @@ export default async function HaccpImportPage({
               )}
             />
             <p className="mt-4 text-xs leading-relaxed text-muted">
-              Les enregistrements importés portent la mention « Importé » partout, y compris dans le dossier remis au
-              contrôleur. Ils ne comptent pas dans vos taux.
+              Les enregistrements importés portent la mention «&nbsp;Importé&nbsp;» partout, y compris dans le dossier
+              remis au contrôleur. Ils ne comptent pas dans vos taux.
             </p>
           </Card>
           <Card className="xl:self-start">
@@ -88,12 +89,14 @@ export default async function HaccpImportPage({
                       <span className="block text-xs text-muted">
                         {fmtDateTime(x.createdAt)} par {x.by}
                       </span>
-                      {x.cancelReason && <span className="block text-xs text-danger">Motif : {x.cancelReason}</span>}
+                      {x.cancelReason && (
+                        <span className="block text-xs text-danger">Motif&nbsp;: {x.cancelReason}</span>
+                      )}
                     </span>
                     {x.cancelledAt ? (
                       <Badge tone="neutral">Annulé</Badge>
                     ) : (
-                      <CancelForm id={x.id} action={cancelImportAction} />
+                      <CancelForm id={x.id} action={cancelImportAction} quoi={x.fileName} />
                     )}
                   </li>
                 ))}

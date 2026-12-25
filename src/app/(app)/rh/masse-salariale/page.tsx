@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
@@ -7,10 +8,12 @@ import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { getRhPayroll } from "@/lib/services/team/rh-payroll";
 import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
-import { listEmployees } from "@/lib/services/team/team";
+import { salesArrivals } from "@/lib/services/finance/forecast";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { Alert, Card, CardTitle, EmptyState, Input, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { PayrollTrackingView, eur } from "@/components/finance/payroll-tracking-view";
+import { LateSalesAlert } from "@/components/finance/late-sales";
 import { PayrollSettings } from "@/components/finance/payroll-settings";
 import { cn } from "@/components/ui/cn";
 import { fmtPayrollHours, type YearCompareRow } from "@/lib/finance";
@@ -102,6 +105,11 @@ export default async function RhPayrollPage({
     canBonus ? listEmployees(s.ctx, [est.id]) : Promise.resolve([]),
   ]);
   const data = typeof r === "string" ? null : r;
+  // C19-197 : des ventes pas encore reçues font passer le chiffre d'affaires pour une baisse sur un an (déjà dit en Finance).
+  const arrivals =
+    data?.current.canSales && data.compared && hasPermission(s.ctx, "finance.view")
+      ? await salesArrivals(s.ctx, [est.id], data.compared, today)
+      : null;
   const hasCoef = versions.some((v) => v.effectiveFrom <= today && v.employerChargePct !== null);
   const base = `/rh/masse-salariale?e=${est.id}`;
 
@@ -113,6 +121,7 @@ export default async function RhPayrollPage({
             <Link
               key={x.key}
               href={`${base}&p=${x.key}`}
+              aria-current={x.from === period.from && x.to === period.to ? "true" : undefined}
               className={cn(
                 "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",
                 x.from === period.from && x.to === period.to
@@ -137,6 +146,7 @@ export default async function RhPayrollPage({
             </label>
             <Input id="rms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-meta" />
           </div>
+          <h2 className="sr-only">Chiffres de la période</h2>
           <div>
             <label htmlFor="rms-au" className="mb-1 block text-xs text-muted">
               Au
@@ -157,6 +167,15 @@ export default async function RhPayrollPage({
       {typeof r === "string" && <Alert tone="warning" title={r} />}
       {data && (
         <>
+          {arrivals && (
+            <LateSalesAlert
+              {...arrivals}
+              fromBooks={false}
+              names={new Map([[est.id, est.name]])}
+              effect="la comparaison des ventes avec l'an dernier est faussée"
+              holesEffect="la comparaison des ventes avec l'an dernier est faussée"
+            />
+          )}
           <section
             aria-label="L'essentiel"
             className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -165,11 +184,16 @@ export default async function RhPayrollPage({
             <FigureCard
               compact
               figure={data.current.actualLoaded}
-              previous={data.previous.actualLoaded}
+              previous={data.running ? undefined : data.previous.actualLoaded}
               lowerIsBetter
               emphasis
             />
-            <FigureCard compact figure={data.current.ratioActual} previous={data.previous.ratioActual} lowerIsBetter />
+            <FigureCard
+              compact
+              figure={data.current.ratioActual}
+              previous={data.running ? undefined : data.previous.ratioActual}
+              lowerIsBetter
+            />
             {data.bookedN && data.bookedN1 ? (
               <FigureCard compact figure={data.bookedN} previous={data.bookedN1} lowerIsBetter />
             ) : (
@@ -179,32 +203,58 @@ export default async function RhPayrollPage({
           </section>
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <Card className="overflow-x-auto" data-section="rh-payroll-n1">
-              <CardTitle hint={`${frDate(data.previousPeriod.from)} → ${frDate(data.previousPeriod.to)}`}>
+            <Card
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label="Comparé à l'an dernier (défilement horizontal)"
+              data-section="rh-payroll-n1"
+            >
+              <CardTitle
+                hint={
+                  data.comparedPrevious
+                    ? `${frDate(data.comparedPrevious.from)} → ${frDate(data.comparedPrevious.to)}`
+                    : undefined
+                }
+              >
                 Comparé à l&apos;an dernier
               </CardTitle>
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Indicateur</th>
-                    <th className="text-right">Cette année</th>
-                    <th className="text-right">L&apos;an dernier</th>
-                    <th className="text-right">Évolution</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.comparison
-                    .filter((x) => x.key !== "booked" || data.canBooked)
-                    .map((x) => (
-                      <tr key={x.key} data-compare={x.key}>
-                        <td>{x.label}</td>
-                        <td className="num text-right">{cell(x.unit, x.current)}</td>
-                        <td className="num text-right">{cell(x.unit, x.previous)}</td>
-                        <td className="num text-right">{deltaCell(x)}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+              {data.compared ? (
+                <PhoneTable className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Indicateur</th>
+                      <th className="text-right">Cette année</th>
+                      <th className="text-right">L&apos;an dernier</th>
+                      <th className="text-right">Évolution</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.comparison
+                      .filter((x) => x.key !== "booked" || data.canBooked)
+                      .map((x) => (
+                        <tr key={x.key} data-compare={x.key}>
+                          <td>{x.label}</td>
+                          <td className="num text-right">{cell(x.unit, x.current)}</td>
+                          <td className="num text-right">{cell(x.unit, x.previous)}</td>
+                          <td className="num text-right">{deltaCell(x)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </PhoneTable>
+              ) : (
+                <p className="text-sm text-muted">
+                  La période commence aujourd&apos;hui : la comparaison démarre demain, avec une première journée
+                  terminée.
+                </p>
+              )}
+              {data.running && data.compared && (
+                <p className="mt-2 text-xs text-muted">
+                  Période en cours : journées terminées, jusqu&apos;au {frDate(data.compared.to)}, face aux mêmes jours
+                  de semaine de l&apos;an dernier
+                  {data.canBooked ? ". Paie déclarée : période entière" : ""}.
+                </p>
+              )}
               {!data.canBooked && (
                 <p className="mt-2 text-xs text-muted">Paie déclarée : non visible avec votre rôle.</p>
               )}

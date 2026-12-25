@@ -170,12 +170,33 @@ export function measureRise(input: {
   const insideRef = !input.reference && !!input.firstInWindow;
   const reference = input.reference ?? input.firstInWindow ?? null;
   const current = input.current;
-  const pct = reference && current ? priceChangePct(reference.price, current.price) : null;
+  // Deux prix différents du même jour et de sources différentes, sans rien avant (produit créé puis livré dans la journée) :
+  // l'ordre est inconnu, une livraison plus chère s'affichait comme une baisse (C03-037).
+  const sameDay =
+    insideRef &&
+    !!reference &&
+    !!current &&
+    reference.date === current.date &&
+    reference.source !== current.source &&
+    !toDecimal(reference.price).eq(toDecimal(current.price));
+  // Un seul prix connu, comparé à lui-même : « 0 % » annonçait une stabilité que rien ne prouve (C03-235).
+  const single =
+    insideRef &&
+    !!reference &&
+    !!current &&
+    reference.date === current.date &&
+    reference.source === current.source &&
+    toDecimal(reference.price).eq(toDecimal(current.price));
+  const pct = reference && current && !sameDay && !single ? priceChangePct(reference.price, current.price) : null;
   const currentInWindow = !!current && current.date >= input.windowStart;
   const method =
     !reference || !current
       ? "Hausse : Donnée manquante (aucun prix de référence ou aucun prix courant)."
-      : `P0 = ${insideRef ? "premier prix connu dans la fenêtre" : `dernier prix connu au ${fr(input.windowStart)}`} (${fr(reference.date)}, ${reference.source}) ; P1 = dernier prix connu (${fr(current.date)}, ${current.source}) ; hausse = (P1 − P0) ÷ P0 × 100.`;
+      : single
+        ? `Hausse : Donnée manquante (un seul prix connu, le ${fr(current.date)}).`
+        : sameDay
+          ? `Hausse : Donnée manquante (deux prix du même jour, ${fr(current.date)} : ${reference.source} et ${current.source}).`
+          : `Prix de référence = ${insideRef ? "premier prix connu dans la fenêtre" : `dernier prix connu au ${fr(input.windowStart)}`} (${fr(reference.date)}, ${reference.source}) ; dernier prix (${fr(current.date)}, ${current.source}) ; hausse = (dernier prix − prix de référence) ÷ prix de référence × 100.`;
   return { reference, current, pct, currentInWindow, referenceInsideWindow: insideRef, method };
 }
 
@@ -223,7 +244,7 @@ export function annualRiseImpact(input: {
     value: null,
     status: "missing",
     reliability: "none",
-    formula: "(P1 − P0) × quantité nette achetée sur 12 mois",
+    formula: "(dernier prix − prix de référence) × quantité nette achetée sur 12 mois",
     warnings: [why, ANNUAL_IMPACT_DISCLAIMER],
   });
   if (input.reference === null || input.current === null)
@@ -240,7 +261,7 @@ export function annualRiseImpact(input: {
     value: value.toFixed(),
     status: "estimated",
     reliability: long ? "high" : "medium",
-    formula: `(P1 − P0) × Q12 = (${p1.toString().replace(".", ",")} − ${p0.toString().replace(".", ",")}) € HT × ${qty} ${input.unit} achetés du ${fr(period.from)} au ${fr(period.to)}`,
+    formula: `(dernier prix − prix de référence) × quantité achetée = (${p1.toString().replace(".", ",")} − ${p0.toString().replace(".", ",")}) € HT × ${qty} ${input.unit} achetés du ${fr(period.from)} au ${fr(period.to)}`,
     warnings: [...(long ? [] : [SHORT_HISTORY]), "À volume constant.", ANNUAL_IMPACT_DISCLAIMER],
   };
 }

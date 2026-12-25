@@ -1,0 +1,305 @@
+/**
+ * Outils communs aux réponses d'IA.LTAIR (v0.907). Chaque sujet appelle le service qui fait déjà foi pour sa page : même
+ * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
+ */
+import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
+import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
+import type { AccessContext } from "@/lib/auth/permissions";
+import { D, Money, formatEUR, toDecimal, type Figure, type Period } from "@/lib/finance";
+import {
+  comparaisons,
+  lirePeriode,
+  nbJours,
+  periodeParDefaut,
+  periodeTexte,
+  type PeriodeLue,
+} from "@/lib/ialtair/periode";
+import { addDaysIso, monthOf } from "@/lib/reports/period";
+import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
+import { avertissements, certitudeDe, sourcesDe, type Bloc, type Chiffre, type Lien } from "@/lib/ialtair/reponse";
+import { salesSide } from "@/lib/finance/my-money";
+import type { PackCode } from "@/lib/modules/packs";
+
+/** Établissements lus un par un (HACCP, planning, stock) : au-delà, la réponse dit lesquels ont été lus. */
+export const SITES_MAX = 6;
+/** Lignes d'un tableau de réponse. */
+export const LIGNES_MAX = 8;
+
+export interface Demande {
+  ctx: AccessContext;
+  sites: { id: string; name: string }[];
+  ids: string[];
+  /** Nombre d'établissements accessibles : la portée n'est écrite que s'il y en a plusieurs. */
+  total: number;
+  today: string;
+  now: Date;
+  /** Question normalisée et corrigée. */
+  texte: string;
+  /** Question normalisée, sans correction d'orthographe : pour les noms propres. */
+  ecrit: string;
+  /** Période écrite dans la question (ou reprise de la question d'avant) ; null = période habituelle du sujet. */
+  periode: PeriodeLue | null;
+  /** Comparaison demandée en toutes lettres (« novembre par rapport à octobre »). */
+  contre: PeriodeLue | null;
+  /** Deux périodes à départager : la plus haute ou la plus basse. */
+  classer?: "haut" | "bas";
+  /** Dernier jour de ventes reçu, par établissement (jusqu'à hier). */
+  ventesAu?: ReadonlyMap<string, string>;
+  packs: readonly PackCode[];
+  isDemo: boolean;
+  /** Noms mal écrits repris sur ceux de l'établissement : dits dans la réponse. */
+  lus?: readonly NomLu[];
+  /** Personnes nommées que l'équipe ne connaît pas, à côté d'autres qu'elle connaît. */
+  absents?: readonly string[];
+}
+/** La même demande, avec les noms de la question repris sur ceux qui existent ; `null` si aucun ne ressemble. */
+export function avecNomsProches(d: Demande, mots: string, noms: readonly string[]): Demande | null {
+  const lus = d.lus?.length ? [] : nomsProches(mots, noms);
+  return lus.length ? { ...d, lus, texte: remplacer(d.texte, lus), ecrit: remplacer(d.ecrit, lus) } : null;
+}
+export type Reponseur = (d: Demande) => Promise<Bloc>;
+
+/** « Le loyer par an », « mes ventes par an » : douze mois entiers, et non le début du mois en cours (C19-167). */
+const PAR_AN = /(?<= |^)(?:par an|par annee|chaque annee|a l annee)(?= |$)/;
+/** Sujets qui rapportent un montant aux ventes, ou qui comparent des ventes : ils s'arrêtent au dernier jour reçu. */
+const SUIVENT_LES_VENTES = new Set<IntentionId>([
+  "rentabilite",
+  "ca",
+  "couverts",
+  "compte_rendu",
+  "resultat",
+  "marge",
+  "matiere",
+  "prime_cost",
+  "personnel",
+  "paiements",
+  "meilleures_ventes",
+]);
+
+/** Dernier jour de ventes reçu parmi les établissements de la question ("" : aucun ces trois derniers mois). */
+const dernierRecu = (d: Demande) =>
+  d.ids.reduce((m, id) => ((d.ventesAu?.get(id) ?? "") > m ? d.ventesAu!.get(id)! : m), "");
+
+/** « Hier », sans vente reçue : le dernier jour connu est dit, plutôt qu'un simple « rien ». */
+export const dernieresVentes = (d: Demande, p: PeriodeLue): string | null => {
+  const au = dernierRecu(d);
+  return au && au < p.period.from && p.period.from <= d.today ? au : null;
+};
+
+/** Les établissements dont les ventes s'arrêtent avant la fin d'une période qui va jusqu'à hier (CA15-25). */
+export const ventesEnRetard = (d: Demande, p: PeriodeLue) =>
+  d.ids.length > 1 && (p.enCours || p.arret || (nbJours(p.period) > 1 && p.period.to === addDaysIso(d.today, -1)))
+    ? d.sites.filter((s) => {
+        const au = d.ventesAu?.get(s.id);
+        return au && au < p.period.to && au >= addDaysIso(p.period.to, -30);
+      })
+    : [];
+
+/**
+ * La période du sujet. Quand elle va jusqu'à hier, elle s'arrête au dernier jour de ventes reçu : le matin, avant l'import de
+ * la veille, trois jours de ventes comparés à quatre annonçaient une baisse qui n'existait pas.
+ */
+export const periodeDe = (d: Demande, sujet: IntentionId): PeriodeLue => {
+  const p =
+    d.periode ??
+    (PAR_AN.test(d.texte) ? lirePeriode("les 12 derniers mois", d.today) : null) ??
+    periodeParDefaut(INTENTION[sujet].defaut ?? "mois", d.today);
+  const au = dernierRecu(d);
+  const jusquaHier = p.enCours || p.period.to === addDaysIso(d.today, -1);
+  if (!jusquaHier || p.nature === "jour" || !SUIVENT_LES_VENTES.has(sujet) || au < p.period.from || au >= p.period.to)
+    return p;
+  return { ...p, period: { from: p.period.from, to: au }, arret: nbJours({ from: au, to: p.period.to }) - 1 };
+};
+
+const LOYER_SEUL =
+  /^(?:(?:c est )?(?:quel est |combien (?:est |coute |fait |vaut )?))?(?:le montant (?:du |de ))?(?:mon |le |notre )?loyer(?: (?:il |c )?(?:est|coute|fait) (?:de )?combien)?$/;
+/** « Combien me coûte le loyer par mois ? » : un mois entier, et non le début du mois en cours (C19-159, C19-167). */
+export function moisEntierDe(d: Demande, sujet: IntentionId): PeriodeLue {
+  const lue = periodeDe(d, sujet);
+  return lue.enCours &&
+    lue.nature === "mois" &&
+    // « Quel est mon loyer ? » : celui d'un mois, et non sa part depuis le 1er.
+    (/(?<= |^)(?:par mois|chaque mois|mensuel\w*)(?= |$)/.test(d.texte) || (!d.periode && LOYER_SEUL.test(d.texte))) &&
+    !/(?<= |^)(?:ce mois|mois en cours)(?= |$)/.test(d.texte)
+    ? (lirePeriode("le mois dernier", d.today) ?? lue)
+    : lue;
+}
+
+const sitesTexte = (d: Demande) =>
+  d.total <= 1 ? null : d.sites.length === d.total ? "tous les établissements" : d.sites.map((s) => s.name).join(", ");
+
+export const portee = (d: Demande, p: PeriodeLue | null, entiere = false): string | null =>
+  [p ? periodeTexte(entiere ? p.entiere : p.period) : null, sitesTexte(d)].filter(Boolean).join(" · ") || null;
+
+/** Lien vers la page du sujet, avec la même période et le même établissement. */
+export function lienPeriode(d: Demande, href: string, label: string, p: PeriodeLue | null): Lien {
+  const q = new URLSearchParams();
+  if (d.sites.length === 1 && d.total > 1) q.set("e", d.sites[0]!.id);
+  if (p) {
+    q.set("from", p.period.from);
+    q.set("to", p.period.to < d.today || p.period.to === p.period.from ? p.period.to : d.today);
+  }
+  return { href: q.size ? `${href}?${q}` : href, label };
+}
+export const lienSite = (d: Demande, href: string, label: string): Lien => lienPeriode(d, href, label, null);
+
+/** Une période entièrement à venir n'a pas de réalisé : le sujet « prévision » répond à sa place. */
+export const aVenir = (d: Demande, p: PeriodeLue) => p.period.from > d.today;
+
+/** Les deux périodes de comparaison ; celle écrite dans la question passe devant. */
+export function references(d: Demande, p: PeriodeLue) {
+  const c = comparaisons(p);
+  if (!d.contre) return { ...c, avantDit: majuscule(c.avantDit) };
+  // « Par rapport à la semaine dernière » : les mêmes jours, quand ceux d'hier ne sont pas reçus.
+  const { period: q } = d.contre;
+  const avant =
+    p.arret && nbJours(q) === nbJours(p.period) + p.arret ? { from: q.from, to: addDaysIso(q.to, -p.arret) } : q;
+  return { avant, avantDit: majuscule(d.contre.dit), an: c.an, anDit: c.anDit };
+}
+
+export function blocChiffres(
+  sujet: IntentionId,
+  d: Demande,
+  p: PeriodeLue | null,
+  b: { texte: string; chiffres: Chiffre[] } & Partial<Bloc>,
+): Bloc {
+  const figures = b.chiffres.map((c) => c.figure);
+  const certitude = b.certitude ?? certitudeDe(figures);
+  // « Les congés de Karim » sans Karim dans l'équipe : dit d'abord, et la réponse de toute l'équipe n'est plus « sûre ».
+  const introuvables = (d.absents ?? []).filter(() => !b.texte.startsWith("Je ne trouve personne"));
+  return {
+    sujet,
+    titre: INTENTION[sujet].label,
+    portee: portee(d, p),
+    sources: sourcesDe(figures),
+    certitude: certitudeDe(figures),
+    ...b,
+    ...(introuvables.length
+      ? {
+          texte: `${introuvables.map((n) => `Je ne trouve personne du nom de « ${majuscule(n)} » dans votre équipe.`).join(" ")} ${b.texte}`,
+          certitude: certitude === "sure" ? ("partielle" as const) : certitude,
+        }
+      : {}),
+    aSavoir: [
+      ...(d.lus ?? []).map(phraseLue),
+      ...(p?.parDefaut ? [`Pas de période dans votre question : j'ai pris ${p.dit}.`] : []),
+      ...(p && (p.enCours || p.arret) && nbJours(p.entiere) > 1 && p.period.to < d.today
+        ? [
+            p.arret
+              ? `Aucune vente reçue après le ${frDate(p.period.to)} (fermeture, ou caisse pas encore importée) : calcul arrêté à cette date, comparé à la même durée.`
+              : "Période en cours : calcul arrêté à hier soir, comparé à la même durée.",
+          ]
+        : []),
+      ...(p && SUIVENT_LES_VENTES.has(sujet)
+        ? ventesEnRetard(d, p).map(
+            (s) => `${s.name} : ventes reçues jusqu'au ${frDate(d.ventesAu!.get(s.id)!)} seulement.`,
+          )
+        : []),
+      ...(b.aSavoir ?? avertissements(figures)),
+    ],
+  };
+}
+
+/**
+ * Marchandises (nourriture et boissons) sous 12 % du CA : aucun restaurant ne tourne ainsi, des factures d'achat ne sont pas
+ * encore saisies. Sans ce contrôle, un mois en cours paraîtrait excellent alors qu'il est seulement incomplet.
+ */
+export const MARCHANDISES_PLANCHER = new D(12);
+export const ACHATS_INCOMPLETS =
+  "Le coût des marchandises est trop bas pour être vrai : des factures d'achat de la période ne sont sans doute pas encore enregistrées.";
+/** Début de phrase quand un résultat dépend d'achats incomplets : la mise en garde passe avant le chiffre. */
+export const TROP_BEAU = "Chiffre trop beau, des achats manquent.";
+export const partMarchandises = (r: { costOfGoods: Figure; revenueHt: Figure }): D | null => {
+  if (r.revenueHt.value === null || r.costOfGoods.value === null) return null;
+  const ca = toDecimal(r.revenueHt.value);
+  return ca.gt(0) ? toDecimal(r.costOfGoods.value).div(ca).times(100) : null;
+};
+export const achatsIncomplets = (r: { costOfGoods: Figure; revenueHt: Figure }) =>
+  partMarchandises(r)?.lt(MARCHANDISES_PLANCHER) ?? false;
+
+/** Livraisons reçues sans facture (C19-220) : la même phrase que la page Résultat, `null` s'il n'y en a pas. */
+export const sansFacture = (r: { operatingResult: Figure }) => findUninvoicedWarning(r.operatingResult.warnings);
+
+/** « 14,7 % », une décimale. */
+export const pct1 = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replace(".", ",")} %`;
+/** « 12,5 » : deux décimales au plus, sans zéro inutile. */
+export const nombreFr = (d: D | string) =>
+  toDecimal(d).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",");
+/** « 90 pièces », « 5 kg » : l'unité écrite en toutes lettres prend son pluriel. */
+export const quantiteFr = (d: D | string, unite: string) =>
+  `${nombreFr(d)} ${unite}${/^[a-zàâéèêîôû]{4,}[^sx]$/.test(unite) && toDecimal(d).abs().gte(2) ? "s" : ""}`;
+/** « le mois d'avant (novembre 2026) », sans répéter une période que le libellé dit déjà. */
+export const avecDates = (dit: string, p: Period) => {
+  if (p.from === p.to) return dit;
+  const dates = periodeTexte(p);
+  return normaliser(dates).endsWith(normaliser(dit)) || normaliser(dit).endsWith(normaliser(dates))
+    ? dit
+    : `${dit} (${dates})`;
+};
+
+/** Une famille de la caisse qui est de l'alcool : « Vins », « Bières », jamais « Boissons sans alcool ». */
+export const estAlcool = (famille: string | null): boolean => {
+  const n = normaliser(famille ?? "");
+  return (
+    salesSide(famille) === "drinks" &&
+    /(?<= |^)(?:alcool\w*|vins?|bieres?|cocktails?|champagnes?|spiritueux|digestifs?|aperitifs?)(?= |$)/.test(n) &&
+    !/(?<= |^)(?:sans|non) alcool/.test(n)
+  );
+};
+
+/** Une limite lue dans la question : « plus de 500 € », « entre 200 et 500 € » (bornes comprises). */
+type Borne = { de?: string; a?: string; compris?: true };
+export const dansLaBorne = (x: D, { de, a, compris }: Borne): boolean =>
+  (!de || (a || compris ? x.gte(toDecimal(de)) : x.gt(toDecimal(de)))) &&
+  (!a || (de ? x.lte(toDecimal(a)) : x.lt(toDecimal(a))));
+export const borneDite = ({ de, a, compris }: Borne): string => {
+  const eur = (n: string) => formatEUR(Money.of(n));
+  return de && a
+    ? `entre ${eur(de)} et ${eur(a)}`
+    : de
+      ? `${compris ? "d'au moins" : "de plus de"} ${eur(de)}`
+      : `de moins de ${eur(a!)}`;
+};
+
+export const absent = (f: Figure) => f.value === null;
+
+/** « Brasserie : Hotte » dès que plusieurs établissements sont lus. */
+export const avecSite = (d: Demande, nom: string, texte: string) => (d.sites.length > 1 ? `${nom} : ${texte}` : texte);
+
+const frDate = (d: string) => d.split("-").reverse().join("/");
+/** « 02/11 au 08/11/26 » : tient dans une colonne de téléphone. */
+export const semaineCourte = (lundi: string) => {
+  const [de, a] = [frDate(lundi), frDate(addDaysIso(lundi, 6))];
+  return `${de.slice(0, 5)} au ${a.slice(0, 6)}${a.slice(8)}`;
+};
+export const nomMois = (j: string) =>
+  new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+/** Une année glissante, jusqu'à hier. */
+export const douzeMois = (d: Demande): PeriodeLue => {
+  const an = { from: addDaysIso(d.today, -365), to: addDaysIso(d.today, -1) };
+  return { nature: "plage", period: an, entiere: an, enCours: false, dit: "les douze derniers mois", parDefaut: true };
+};
+
+/** Les mois de la période, le premier et le dernier coupés à ses dates. */
+export function moisDe({ from: debut, to }: Period): Period[] {
+  const out: Period[] = [];
+  for (let from = debut; from <= to; from = addDaysIso(monthOf(from).to, 1)) {
+    const fin = monthOf(from).to;
+    out.push({ from, to: fin < to ? fin : to });
+  }
+  return out;
+}
+
+/** Le mois fini le plus récent : dans le mois en cours, des factures d'achat manquent souvent. */
+export function moisFini(d: Demande): PeriodeLue {
+  const m = monthOf(addDaysIso(monthOf(d.today).from, -1));
+  return {
+    ...periodeParDefaut("mois", d.today),
+    period: m,
+    entiere: m,
+    enCours: false,
+    dit: nomMois(m.from),
+    parDefaut: false,
+  };
+}

@@ -17,8 +17,9 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const field = "h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg";
 const NAMES: Record<ExportKind, string> = { fec: "FEC", gl: "Grand livre" };
 const PL: Record<string, string> = {
-  droit: "Le token Pennylane n'a pas le droit d'export : recréez-le avec les cases de la page Finance › Pennylane.",
-  periode: "Période invalide.",
+  droit: "La clé d'accès Pennylane n'a pas le droit d'export : recréez-la en suivant la page Finance › Pennylane.",
+  periode: "Période invalide : la date de fin doit suivre la date de début.",
+  relier: "Pennylane n'est pas relié pour cet établissement : reliez-le dans Finance › Pennylane.",
   erreur: "Pennylane n'a pas répondu, réessayez.",
 };
 
@@ -45,6 +46,7 @@ export default async function ExportsPage({
   const to = ISO.test(one(sp.au)) ? one(sp.au) : today;
   const kind: ExportKind = one(sp.k) === "gl" ? "gl" : "fec";
   const id = /^\d+$/.test(one(sp.id)) ? one(sp.id) : "";
+  // C19-070 : un suivi illisible est dit, jamais affiché « En préparation » pour toujours.
   const st = id ? await exportStatus(s.ctx, est, kind, id).catch(logged("comptable/exports", null)) : null;
   const plKey = ownKey(PL, sp.pl);
   const pl = plKey ? PL[plKey] : null;
@@ -69,6 +71,14 @@ export default async function ExportsPage({
             </a>
           ) : st?.status === "error" ? (
             <p className="mt-1 text-sm text-warning">Pennylane n'a pas pu préparer l'export.</p>
+          ) : !st ? (
+            <p className="mt-1 text-sm text-warning" role="status">
+              Pennylane n&apos;a pas donné l&apos;état de cet export.{" "}
+              <Link href={self} className="text-accent hover:underline">
+                Réessayer
+              </Link>{" "}
+              ou préparez-le à nouveau ci-dessous.
+            </p>
           ) : (
             <p className="mt-1 text-sm text-muted">
               En préparation…{" "}
@@ -83,9 +93,15 @@ export default async function ExportsPage({
         <form action={exportAction} className="space-y-3">
           <FormPending />
           <input type="hidden" name="e" value={est} />
-          <div className="grid grid-cols-2 gap-3">
-            <input name="du" type="date" defaultValue={from} aria-label="Du" required className={field} />
-            <input name="au" type="date" defaultValue={to} aria-label="Au" required className={field} />
+          <div className="grid gap-3 min-[360px]:grid-cols-2">
+            <label className="text-xs text-muted">
+              Du
+              <input name="du" type="date" defaultValue={from} required className={`${field} mt-1 block`} />
+            </label>
+            <label className="text-xs text-muted">
+              Au
+              <input name="au" type="date" defaultValue={to} required className={`${field} mt-1 block`} />
+            </label>
           </div>
           <div className="flex flex-wrap gap-2">
             <button

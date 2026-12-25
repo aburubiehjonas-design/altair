@@ -6,15 +6,23 @@
  * Droits : lecture haccp.view ; réglages et validation haccp.manage. Filtrage organization_id + requireEstablishment,
  * writeAudit pour chaque écriture. Aucune donnée salarié dans le plan (le nom du responsable est saisi par l'établissement).
  */
+import { allFor } from "@/lib/db/concurrency";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
-import { buildPms, PMS_STATUS_LABEL, WATER_SOURCES, type PmsInput, type PmsSection } from "@/lib/haccp/pms";
+import {
+  buildPms,
+  PMS_RECEPTION_SUPPLIERS,
+  PMS_STATUS_LABEL,
+  WATER_SOURCES,
+  type PmsInput,
+  type PmsSection,
+} from "@/lib/haccp/pms";
 import {
   answerKey,
   buildDiagram,
@@ -24,13 +32,16 @@ import {
   resolveFamilies,
 } from "@/lib/haccp/ccp";
 import { listEquipment } from "@/lib/services/haccp/haccp";
-import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { listCoolingMethods } from "@/lib/services/haccp/haccp-cooling";
 import { shelfLifeSettings } from "@/lib/services/haccp/kitchen-labels";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { garder } from "@/lib/web/saisie-fusion";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const P = schema.haccpPmsProfiles;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -41,10 +52,18 @@ const minusDays = (iso: string, n: number) =>
 /** Empreinte du contenu du plan (sans la date d'édition) : change dès qu'un réglage repris dans le plan change. */
 export function pmsFingerprint(sections: PmsSection[]): string {
   // Les compteurs d'enregistrements (section 5) bougent chaque jour : ils ne comptent pas dans l'empreinte.
+  // Les fournisseurs notés à la réception non plus : une livraison n'oblige pas à revalider le plan (C01-179).
   const stable = sections.map((s) =>
-    s.id === "enregistrements"
-      ? { ...s, blocks: s.blocks.filter((b) => b.kind !== "table" || b.columns[0] !== "Enregistrement") }
-      : s,
+    s.id === "approvisionnement"
+      ? { ...s, blocks: s.blocks.filter((b) => b.kind !== "table" || b.columns[0] !== PMS_RECEPTION_SUPPLIERS) }
+      : s.id === "enregistrements"
+        ? {
+            ...s,
+            blocks: s.blocks.filter(
+              (b) => b.kind !== "todo" && (b.kind !== "table" || b.columns[0] !== "Enregistrement"),
+            ),
+          }
+        : s,
   );
   return createHash("sha256").update(JSON.stringify(stable)).digest("hex");
 }
@@ -77,55 +96,78 @@ async function loadInput(
   const PC = schema.pestControlContracts,
     LC = schema.labContracts,
     SU = schema.suppliers,
-    TS = schema.temperatureSensors;
-  const [equipment, cleaning, checklists, cooling, shelf, suppliers, [pest], [lab], sensors, summary] =
-    await Promise.all([
-      listEquipment(ctx, [establishmentId], {}, dbx),
-      cleaningPlan(ctx, establishmentId, { now }, dbx),
-      listChecklistTemplates(ctx, establishmentId, { now }, dbx),
-      listCoolingMethods(ctx, establishmentId, {}, dbx),
-      shelfLifeSettings(ctx, dbx),
-      dbx
-        .select({ name: SU.name, siret: SU.siret, family: SU.family })
-        .from(SU)
-        .where(and(eq(SU.organizationId, ctx.organizationId), isNull(SU.archivedAt), isNull(SU.deletedAt)))
-        .orderBy(asc(SU.name)),
-      dbx
-        .select()
-        .from(PC)
-        .where(
-          and(
-            eq(PC.organizationId, ctx.organizationId),
-            eq(PC.establishmentId, establishmentId),
-            isNull(PC.archivedAt),
+    TS = schema.temperatureSensors,
+    RC = schema.receptionControls;
+  const [equipment, cleaning, checklists, cooling, shelf, suppliers, [pest], [lab], sensors, summary, noted] =
+    await allFor(dbx, [
+      () => listEquipment(ctx, [establishmentId], {}, dbx),
+      () => cleaningPlan(ctx, establishmentId, { now }, dbx),
+      () => listChecklistTemplates(ctx, establishmentId, { now }, dbx),
+      () => listCoolingMethods(ctx, establishmentId, {}, dbx),
+      () => shelfLifeSettings(ctx, dbx),
+      () =>
+        dbx
+          .select({ name: SU.name, siret: SU.siret, family: SU.family })
+          .from(SU)
+          .where(and(eq(SU.organizationId, ctx.organizationId), isNull(SU.archivedAt), isNull(SU.deletedAt)))
+          .orderBy(asc(SU.name)),
+      () =>
+        dbx
+          .select(sansFichiers(PC))
+          .from(PC)
+          .where(
+            and(
+              eq(PC.organizationId, ctx.organizationId),
+              eq(PC.establishmentId, establishmentId),
+              isNull(PC.archivedAt),
+            ),
+          )
+          .orderBy(desc(PC.createdAt))
+          .limit(1),
+      () =>
+        dbx
+          .select()
+          .from(LC)
+          .where(
+            and(
+              eq(LC.organizationId, ctx.organizationId),
+              eq(LC.establishmentId, establishmentId),
+              isNull(LC.archivedAt),
+            ),
+          )
+          .orderBy(desc(LC.createdAt))
+          .limit(1),
+      () =>
+        dbx
+          .select({ equipmentId: TS.equipmentId })
+          .from(TS)
+          .where(
+            and(
+              eq(TS.organizationId, ctx.organizationId),
+              eq(TS.establishmentId, establishmentId),
+              isNull(TS.archivedAt),
+            ),
           ),
-        )
-        .orderBy(desc(PC.createdAt))
-        .limit(1),
-      dbx
-        .select()
-        .from(LC)
-        .where(
-          and(
-            eq(LC.organizationId, ctx.organizationId),
-            eq(LC.establishmentId, establishmentId),
-            isNull(LC.archivedAt),
-          ),
-        )
-        .orderBy(desc(LC.createdAt))
-        .limit(1),
-      dbx
-        .select({ equipmentId: TS.equipmentId })
-        .from(TS)
-        .where(
-          and(
-            eq(TS.organizationId, ctx.organizationId),
-            eq(TS.establishmentId, establishmentId),
-            isNull(TS.archivedAt),
-          ),
-        ),
-      haccpPeriodSummary(ctx.organizationId, establishmentId, { from: minusDays(today, 29), to: today }, dbx),
+      () => haccpPeriodSummary(ctx.organizationId, establishmentId, { from: minusDays(today, 29), to: today }, dbx),
+      () =>
+        dbx
+          .selectDistinct({ name: RC.supplierName })
+          .from(RC)
+          .where(
+            and(
+              eq(RC.organizationId, ctx.organizationId),
+              eq(RC.establishmentId, establishmentId),
+              isNull(RC.supplierId),
+              isNull(RC.cancelledAt),
+              gte(RC.receivedAt, new Date(now.getTime() - 365 * 86_400_000)),
+            ),
+          )
+          .orderBy(asc(RC.supplierName)),
     ]);
+  const known = new Set(suppliers.map((s) => s.name.trim().toLowerCase()));
+  const receptionSuppliers = [
+    ...new Map(noted.map((n) => [n.name.trim().toLowerCase(), n.name.trim()] as const).filter(([k]) => !known.has(k))),
+  ].map(([, name]) => name);
   const withSensor = new Set(sensors.map((s) => s.equipmentId));
   const pick = <T>(a: T | null | undefined, b: T | null | undefined) => a ?? b ?? null;
   const activity = {
@@ -189,6 +231,7 @@ async function loadInput(
       items: shelf.items.map((i) => ({ name: i.name, days: i.openedShelfLifeDays })),
     },
     suppliers,
+    receptionSuppliers,
     pest: pest
       ? {
           provider: pest.providerName,
@@ -292,16 +335,24 @@ const settingsSchema = z.object({
 });
 
 /** Réglages du plan (ce qu'ALTAIR ne peut pas déduire). Ne touche pas à la validation : le plan affichera « modifié » si besoin. */
-export async function savePmsSettings(ctx: AccessContext, raw: z.input<typeof settingsSchema>, dbx: DB = defaultDb) {
+export async function savePmsSettings(
+  ctx: AccessContext,
+  raw: z.input<typeof settingsSchema>,
+  dbx: DB = defaultDb,
+  /** Champs non touchés à l'écran : ils gardent la valeur enregistrée entre-temps par quelqu'un d'autre (C07-057). */
+  untouched: ReadonlySet<string> = new Set(),
+) {
   assertPermission(ctx, "haccp.manage");
   const input = settingsSchema.parse(raw);
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const { establishmentId, ...values } = input;
+  const { establishmentId, ...saisie } = input;
   await dbx.transaction(async (tx) => {
     const [before] = await tx
       .select()
       .from(P)
-      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)))
+      .for("update");
+    const values = garder(saisie, before, untouched);
     await tx
       .insert(P)
       .values({
@@ -512,6 +563,7 @@ function pmsBlocks(plan: PmsSnapshot, head: string, seal: { qr: Uint8Array; line
       else if (b.kind === "verify") blocks.push({ kind: "para", text: `À VALIDER : ${b.text}`, size: 9 });
       else if (b.kind === "missing")
         blocks.push({ kind: "para", text: `DONNÉE MANQUANTE : ${b.text}`, size: 9, bold: true });
+      else if (b.kind === "todo") blocks.push({ kind: "para", text: `À TRAITER : ${b.text}`, size: 9, bold: true });
       else if (b.kind === "team") blocks.push({ kind: "para", text: `Pour l'équipe : ${b.text}`, size: 9 });
       else if (b.kind === "list") blocks.push({ kind: "list", items: b.items });
       else
@@ -610,10 +662,16 @@ export async function savePmsCcpAnswers(ctx: AccessContext, raw: z.input<typeof 
     picked[answerKey(family, step)] = a;
   }
   await dbx.transaction(async (tx) => {
+    // Ligne créée puis tenue avant la lecture (C12-053) : deux familles enregistrées en même temps s'ajoutent.
+    await tx
+      .insert(P)
+      .values({ establishmentId, organizationId: ctx.organizationId, updatedBy: ctx.userId })
+      .onConflictDoNothing();
     const [before] = await tx
       .select({ a: P.ccpAnswers })
       .from(P)
-      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)))
+      .for("update");
     const next = { ...(before?.a ?? {}), ...picked };
     await tx
       .insert(P)

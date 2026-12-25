@@ -1,4 +1,6 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Gift, Star } from "lucide-react";
@@ -16,6 +18,10 @@ import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { pluriel } from "@/lib/format/pluriel";
 import { QrScanner } from "@/components/scan/qr-scanner";
 import { nombre } from "@/lib/format/nombre";
+import { pickMembers } from "@/lib/loyalty/members";
+import { Pager } from "@/components/ui/pager";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Fidélité" };
 const btn =
@@ -31,7 +37,8 @@ export default async function LoyaltyPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("customers.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const manage = hasPermission(s.ctx, "customers.manage");
   const today = todayParis();
   const est = scope.establishments.find((e) => e.id === scope.selection);
@@ -45,29 +52,30 @@ export default async function LoyaltyPage({
   const o = await loyaltyOverview(s.ctx, est.id, today);
   const p = o.program;
   const k = p ? await cardKpis(s.ctx, p, today) : null;
+  const search = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
+  const onlyRewards = sp.f === "recompense";
+  const { items, total, page, pages } = pickMembers(o.members, { search, onlyRewards, page: sp.p });
+  const memberHref = (over: { p?: number; f?: string; q?: string }) => {
+    const u = new URLSearchParams({ e: est.id });
+    const q = over.q ?? search,
+      f = over.f ?? (onlyRewards ? "recompense" : "");
+    if (q) u.set("q", q);
+    if (f) u.set("f", f);
+    if (over.p && over.p > 1) u.set("p", String(over.p));
+    return `/clients/fidelite?${u}#membres`;
+  };
   const signup = p?.signupCode ? signupUrl(p.signupCode) : null;
   const qr = signup ? await QRCode.toString(signup, { type: "svg", margin: 1 }) : null;
   const wallets = [appleWalletConfig() && "Apple Wallet", googleWalletConfig() && "Google Wallet"].filter(Boolean);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Clients"
         title="Programme de fidélité"
         meta={`${est.name} · une récompense toutes les N visites, comptées par un tampon sur la carte du client (QR ou Wallet) et par ses réservations honorées.`}
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
-          {scope.establishments.map((e) => (
-            <Link
-              key={e.id}
-              href={`/clients/fidelite?e=${e.id}`}
-              className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${e.id === est.id ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
-            >
-              {e.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/clients/fidelite" establishments={scope.establishments} selected={est.id} />
       {p && !p.active && (
         <div className="mb-4">
           <Alert
@@ -137,12 +145,52 @@ export default async function LoyaltyPage({
               Les clients apparaissent ici dès leur première visite honorée depuis le {fmt(p.startsOn)}.
             </EmptyState>
           ) : (
-            <Card className="p-0">
-              <div className="px-4 pt-4">
+            <Card className="scroll-mt-20 p-0" id="membres">
+              <div className="space-y-3 px-4 pt-4">
                 <CardTitle hint={`${p.visitsPerReward} visites = ${p.rewardLabel}`}>Membres</CardTitle>
+                <div className="flex flex-wrap items-center gap-2 pb-3">
+                  <form
+                    action="/clients/fidelite#membres"
+                    className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-1"
+                    role="search"
+                  >
+                    <input type="hidden" name="e" value={est.id} />
+                    {onlyRewards && <input type="hidden" name="f" value="recompense" />}
+                    <Input
+                      name="q"
+                      type="search"
+                      defaultValue={search}
+                      placeholder="Nom du client"
+                      aria-label="Chercher un membre"
+                      className="min-w-0 flex-1 sm:max-w-64"
+                    />
+                    <button
+                      type="submit"
+                      className={`${btn} border border-border bg-surface shadow-xs hover:bg-surface-2`}
+                    >
+                      Chercher
+                    </button>
+                  </form>
+                  <Link
+                    href={memberHref({ f: onlyRewards ? "" : "recompense" })}
+                    aria-pressed={onlyRewards}
+                    role="button"
+                    className={`inline-flex h-11 items-center rounded-full border px-3.5 text-sm lg:h-9 ${onlyRewards ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
+                  >
+                    Récompense à offrir
+                  </Link>
+                </div>
               </div>
+              {items.length === 0 && (
+                <p className="px-4 pb-4 text-sm text-muted">
+                  Aucun membre ne correspond.{" "}
+                  <Link href={`/clients/fidelite?e=${est.id}#membres`} className="text-accent underline">
+                    Tout afficher
+                  </Link>
+                </p>
+              )}
               <ul className="divide-y divide-border">
-                {o.members.slice(0, 300).map((m) => {
+                {items.map((m) => {
                   const name = [m.firstName, m.lastName].filter(Boolean).join(" ");
                   return (
                     <li
@@ -150,20 +198,27 @@ export default async function LoyaltyPage({
                       className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
                       data-member={name}
                     >
-                      <Link href={`/clients/${m.customerId}`} className="min-w-[12rem] flex-1 hover:text-accent">
+                      <Link href={`/clients/${m.customerId}`} className="min-w-48 flex-1 hover:text-accent">
                         <span className="block font-medium">
                           {name}
                           {m.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}
                         </span>
                         <span className="block text-xs text-muted">
                           {pluriel(m.visits, "visite")}
-                          {m.adjustments ? ` · ajustement ${m.adjustments > 0 ? "+" : ""}${m.adjustments}` : ""}
+                          {m.adjustments > 0
+                            ? ` · ${pluriel(m.adjustments, "tampon")}`
+                            : m.adjustments < 0
+                              ? ` · ${pluriel(-m.adjustments, "visite retirée", "visites retirées")}`
+                              : ""}
                           {m.rewards
                             ? ` · ${pluriel(m.rewards, "récompense déjà remise", "récompenses déjà remises")}`
                             : ""}
                         </span>
                       </Link>
-                      <span className="w-28" aria-label={`${m.state.progress} visites sur ${p.visitsPerReward}`}>
+                      <span
+                        className="w-20 sm:w-28"
+                        aria-label={`${m.state.progress} visites sur ${p.visitsPerReward}`}
+                      >
                         <span className="block h-2 overflow-hidden rounded-full bg-surface-3">
                           <span
                             className="block h-full rounded-full bg-accent"
@@ -185,20 +240,22 @@ export default async function LoyaltyPage({
                       {manage && p.active && m.state.available > 0 && (
                         <ActionForm
                           action={redeemRewardAction}
+                          className="ml-auto space-y-0 sm:ml-0"
                           hidden={{ establishmentId: est.id, customerId: m.customerId }}
                           submit="Remettre"
                           buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
-                          confirm={`Remettre « ${p.rewardLabel} » à ${name} ?`}
+                          confirm={`Remettre « ${p.rewardLabel} » à ${name} ? ${p.visitsPerReward} visites seront retirées du solde.`}
                         />
                       )}
                     </li>
                   );
                 })}
               </ul>
-              {o.members.length > 300 && (
-                <p className="px-4 pb-4 text-xs text-muted">
-                  300 premiers membres affichés sur {nombre(o.members.length)}.
-                </p>
+              {pages > 1 && (
+                <div className="space-y-2 border-t border-border px-4 py-4">
+                  <Pager page={page} pages={pages} href={(n) => memberHref({ p: n })} label="Pages des membres" />
+                  <p className="text-center text-xs text-muted">{pluriel(total, "membre")}</p>
+                </div>
               )}
             </Card>
           )}
@@ -264,6 +321,7 @@ export default async function LoyaltyPage({
                 submit={p ? "Enregistrer la règle" : "Lancer le programme"}
                 buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong`}
               >
+                {p && <OpenedSince />}
                 <div>
                   <Label htmlFor="l-n" required>
                     Nombre de visites pour une récompense
@@ -334,7 +392,7 @@ export default async function LoyaltyPage({
             </p>
             {hasPermission(s.ctx, "marketing.manage") && (
               <Link
-                href="/marketing/nouvelle"
+                href={lienEtablissement("/marketing/nouvelle", scope.selection)}
                 className="mt-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline"
               >
                 Préparer une campagne
@@ -343,6 +401,6 @@ export default async function LoyaltyPage({
           </Card>
         </div>
       </div>
-    </>
+    </Fragment>
   );
 }

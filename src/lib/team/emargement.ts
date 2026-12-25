@@ -119,6 +119,9 @@ export function missedShift(input: {
   return gone[0]?.startTime.slice(0, 5) ?? null;
 }
 
+/** Pause réelle la plus longue : une grande coupure dans un seul shift (14 h 30 à 19 h) dépasse les 4 h d'une pause prévue. */
+export const MAX_REAL_BREAK_MINUTES = 600;
+
 /** Heures réelles proposées pour un shift d'après ses périodes pointées (null si rien de pointé ou période en cours). */
 export type RealHours = { start: string; end: string; breakMinutes: number; breakClocked: boolean };
 export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): RealHours | null {
@@ -131,7 +134,8 @@ export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): Real
   const clockedBreak = Math.max(0, span - worked);
   // Pause non pointée : on retient la pause prévue (le responsable corrige si elle n'a pas été prise).
   const breakClocked = clockedBreak > 0;
-  const breakMinutes = Math.min(240, breakClocked ? clockedBreak : Math.min(shift.breakMinutes, Math.max(0, span - 1)));
+  // La pause pointée est reprise en entier : ramenée à 4 h, une longue coupure devenait du temps payé (AP-103).
+  const breakMinutes = breakClocked ? clockedBreak : Math.min(shift.breakMinutes, Math.max(0, span - 1));
   return { start: parisHHMM(first.start), end: parisHHMM(last.end!), breakMinutes, breakClocked };
 }
 
@@ -141,9 +145,23 @@ export function realDuration(start: string, end: string, breakMinutes: number): 
   return Math.max(0, r.end - r.start - breakMinutes);
 }
 
+/** Au plus 4 h de part et d'autre de 5 h : les deux heures se suivent, elles ne sont pas à un jour d'écart. */
+const AROUND_CUTOFF_MINUTES = 24 * 60 - 4 * 60;
+
+/**
+ * Écart (minutes) entre deux heures d'un même service : positif = plus tard. La journée de service change à 5 h : sans
+ * correction, 4 h 55 pour 5 h 30 donnerait 23 h 25 de retard au lieu de 35 min d'avance (contre-audit 360°, C02-021).
+ */
+export function minutesApart(plannedHHMM: string, actualHHMM: string): number {
+  const gap = serviceMinutes(actualHHMM) - serviceMinutes(plannedHHMM);
+  if (gap > AROUND_CUTOFF_MINUTES) return gap - 24 * 60;
+  if (gap < -AROUND_CUTOFF_MINUTES) return gap + 24 * 60;
+  return gap;
+}
+
 /** Écart (minutes) d'un pointage par rapport à l'heure prévue : positif = plus tard. */
 export function minutesLate(plannedHHMM: string, at: Date): number {
-  return instantMinutes(at) - serviceMinutes(plannedHHMM);
+  return minutesApart(plannedHHMM, parisHHMM(at));
 }
 
 /** Pointage hors tolérance (arrivée en retard, départ anticipé ou tardif de plus de 5 min). */
@@ -153,11 +171,12 @@ export function offPlan(plannedHHMM: string, at: Date): boolean {
 
 /** Statut d'une ligne d'émargement côté responsable. */
 export type EmargementStatus =
-  "valide" | "absent_valide" | "a_traiter" | "en_cours" | "en_retard" | "a_venir" | "sans_shift";
+  "valide" | "absent_valide" | "a_traiter" | "pointage_a_valider" | "en_cours" | "en_retard" | "a_venir" | "sans_shift";
 export const EMARGEMENT_STATUS_LABEL: Record<EmargementStatus, string> = {
   valide: "Validé",
   absent_valide: "Absence validée",
   a_traiter: "À traiter",
+  pointage_a_valider: "Pointage à valider",
   en_cours: "En cours",
   en_retard: "En retard",
   a_venir: "À venir",
@@ -168,13 +187,17 @@ export function emargementStatus(input: {
   validated: boolean;
   noShow: boolean;
   sessions: ClockSession[];
+  /** Pointages faits sans réseau, pas encore acceptés par le responsable. */
+  pending?: boolean;
   day: string;
   today: string;
   now: Date;
 }): EmargementStatus {
-  const { shift, validated, noShow, sessions, day, today, now } = input;
+  const { shift, validated, noShow, sessions, pending, day, today, now } = input;
   if (!shift) return "sans_shift";
   if (validated) return noShow ? "absent_valide" : "valide";
+  // Il a pointé sans réseau : ni en retard, ni « pas venu ». Ses pointages s'acceptent d'abord.
+  if (pending) return "pointage_a_valider";
   // Journée passée restée sans départ : un oubli à traiter, pas un service « en cours » (hors service de nuit d'hier).
   const openFrom = sessions.filter((s) => !s.end).map((s) => s.start.getTime());
   if (openFrom.length && (day >= today || now.getTime() - Math.min(...openFrom) < NIGHT_SERVICE_MAX_MS))

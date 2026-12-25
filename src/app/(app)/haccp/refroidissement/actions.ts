@@ -1,8 +1,10 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
@@ -21,7 +23,7 @@ function toError(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[haccp-refroidissement]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -29,6 +31,8 @@ async function run(
   perm: "haccp.record" | "haccp.manage",
   fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
 ): Promise<FormState> {
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage(perm);
   let message: string;
   try {
@@ -43,18 +47,20 @@ async function run(
 export async function startCoolingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.record", async (ctx) => {
-    const methodId = str(f, "methodId");
-    const r = await startCooling(ctx, {
-      establishmentId: str(f, "establishmentId"),
-      productLabel: str(f, "productLabel"),
-      methodId: methodId.startsWith("type:") ? null : methodId,
-      method: methodId.startsWith("type:") ? (methodId.slice(5) as "cellule") : null,
-      quantityKg: str(f, "quantityKg"),
-      container: str(f, "container"),
-      temperature: str(f, "temperature"),
-      comment: str(f, "comment"),
+    return uneSeuleFois(f, ctx.userId, async () => {
+      const methodId = str(f, "methodId");
+      const r = await startCooling(ctx, {
+        establishmentId: str(f, "establishmentId"),
+        productLabel: str(f, "productLabel"),
+        methodId: methodId.startsWith("type:") ? null : methodId,
+        method: methodId.startsWith("type:") ? (methodId.slice(5) as "cellule") : null,
+        quantityKg: str(f, "quantityKg"),
+        container: str(f, "container"),
+        temperature: str(f, "temperature"),
+        comment: str(f, "comment"),
+      });
+      return `Refroidissement démarré à ${r.startTemp.replace(".", ",")} °C : ajoutez les points dans « En cours ».${r.warning ? ` ${r.warning}` : ""}`;
     });
-    return `Refroidissement démarré à ${r.startTemp.replace(".", ",")} °C : ajoutez les points dans « En cours ».${r.warning ? ` ${r.warning}` : ""}`;
   });
 }
 
@@ -69,12 +75,13 @@ export async function coolingMeasureAction(_p: FormState, f: FormData): Promise<
         id,
         temperature: str(f, "temperature"),
         correctiveAction: str(f, "correctiveAction"),
-        comment: str(f, "comment"),
+        // L'étape ou le geste écrit avant « Terminer » était perdu : le formulaire l'envoie sous « note » (C01-188).
+        comment: str(f, "note"),
       });
       return "ok";
     });
     if (r.status !== "success") return r;
-    redirect(`/haccp/refroidissement?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
+    redirect(`/haccp/refroidissement?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`, RedirectType.replace);
   }
   return run("haccp.record", async (ctx) => {
     const p = await addCoolingPoint(ctx, {
@@ -99,6 +106,12 @@ export async function saveCoolingMethodAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const id = str(f, "id");
+    const autre = await changedByOther(
+      ctx,
+      { entityType: "cooling_method", entityId: id, action: "cooling_method.update" },
+      f,
+    );
+    if (autre) throw new HaccpError(autre);
     await saveCoolingMethod(ctx, {
       id,
       establishmentId: str(f, "establishmentId"),

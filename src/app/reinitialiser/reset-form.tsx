@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { resetAction, resetInfoAction, type ResetState } from "./actions";
-import { Button, Input, Label } from "@/components/ui/primitives";
-import { PasswordInput } from "@/components/ui/password-input";
+import { Link2Off } from "lucide-react";
+import { AuthResult } from "@/app/inscription/auth-result";
+import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
 export function ResetForm() {
-  const urlToken = useUrlToken();
+  const urlToken = useUrlToken({ onglet: true });
   const token = urlToken ?? "";
   const [loaded, setInfo] = useState<{ name: string; email: string } | null | undefined>(undefined);
   const info = urlToken === null ? null : loaded;
@@ -27,6 +30,7 @@ export function ResetForm() {
   const [state, action, pending] = useActionState<ResetState, FormData>(sansCoupureErreur(resetAction), {
     error: null,
   });
+  const submit = useKeptSubmit(state, action);
   if (info === undefined && coupure) return <CoupureLien onRetry={() => (setCoupure(false), setEssai((n) => n + 1))} />;
   if (info === undefined)
     return (
@@ -36,15 +40,27 @@ export function ResetForm() {
     );
   if (!info)
     return (
-      <p role="alert" className="text-sm text-muted">
-        Ce lien n&apos;est plus valable (déjà utilisé ou expiré).{" "}
-        <Link href="/mot-de-passe-oublie" className="text-accent hover:underline">
-          Refaire une demande
-        </Link>
-      </p>
+      <AuthResult
+        icon={Link2Off}
+        tone="warning"
+        title="Ce lien n'est plus valable"
+        data-lien-mort
+        actions={
+          <>
+            <Link href="/mot-de-passe-oublie" className={buttonClass("primary")}>
+              Refaire une demande
+            </Link>
+            <Link href="/login" className={buttonClass("secondary")}>
+              Retour à la connexion
+            </Link>
+          </>
+        }
+      >
+        <p>Il a déjà servi ou il a expiré. Un lien ne marche qu&apos;une fois.</p>
+      </AuthResult>
     );
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-4">
       <input type="hidden" name="token" value={token} />
       <p className="text-center text-sm text-muted">{info.name} · vos autres appareils seront déconnectés.</p>
       <div>
@@ -53,7 +69,17 @@ export function ResetForm() {
       </div>
       <div>
         <Label htmlFor="password">Nouveau mot de passe (12 caractères min.)</Label>
-        <PasswordInput id="password" name="password" required minLength={12} autoComplete="new-password" />
+        <PasswordInput
+          id="password"
+          name="password"
+          required
+          minLength={12}
+          autoComplete="new-password"
+          aria-describedby="pw-aide"
+        />
+        <p id="pw-aide" className="mt-1 text-xs text-muted">
+          Par exemple trois mots sans rapport entre eux.
+        </p>
       </div>
       <div>
         <Label htmlFor="confirm">Confirmation</Label>

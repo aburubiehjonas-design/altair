@@ -171,7 +171,9 @@ const MONTHS = [
 ];
 export const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 export const periodLabel = (from: string, to: string) =>
-  from === to ? monthLabel(from) : `de ${monthLabel(from)} à ${monthLabel(to)}`;
+  from === to
+    ? monthLabel(from)
+    : `${/^[ao]/.test(monthLabel(from)) ? "d'" : "de "}${monthLabel(from)} à ${monthLabel(to)}`;
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 /* ── Contrôles par salarié ───────────────────────────────────────────── */
@@ -184,6 +186,11 @@ export interface PackEmployeeInput {
   registerGaps: string[];
   dpae: { file: boolean; status: string | null; declaredOn: string | null; reference: string | null };
   contract: { signed: boolean; pending: boolean; file: boolean };
+  /**
+   * Plusieurs embauches et moins de fichiers rangés que d'embauches (C02-060) : un fichier ne dit pas à laquelle il se
+   * rapporte, la pièce est donc « à vérifier », jamais « prête ».
+   */
+  shared?: { hires: number; dpae: number; contract: number };
   /** Mois de la période : état de la signature du planning et jours prévus sans pointage. */
   months: { month: string; signature: string; daysMissing: number; planned: boolean }[];
   /** null : le lecteur n'a pas accès aux données sensibles (team.sensitive). */
@@ -228,6 +235,12 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
     });
   else if (i.dpae.status === "non_concernee_declaree")
     out.push({ code: "dpae", status: "ok", detail: "Déclarée non concernée par l'établissement" });
+  else if (i.shared?.dpae)
+    out.push({
+      code: "dpae",
+      status: "alerte",
+      detail: `${rangedFor(i.shared.dpae, i.shared.hires)} : vérifiez celle du ${fr(i.hiredOn)}`,
+    });
   else out.push({ code: "dpae", status: "manquant", detail: `Aucune DPAE pour l'embauche du ${fr(i.hiredOn)}` });
 
   if (noEmp) out.push({ code: "contrat", status: "na", detail: "Pas de contrat de travail" });
@@ -239,6 +252,12 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
     });
   else if (i.contract.pending)
     out.push({ code: "contrat", status: "alerte", detail: "Envoyé, en attente de la signature du salarié" });
+  else if (i.shared?.contract)
+    out.push({
+      code: "contrat",
+      status: "alerte",
+      detail: `${rangedFor(i.shared.contract, i.shared.hires)} : vérifiez celle du ${fr(i.hiredOn)}`,
+    });
   else out.push({ code: "contrat", status: "manquant", detail: "Aucun contrat signé dans ALTAIR" });
 
   const worked = i.months.filter((m) => m.planned);
@@ -319,6 +338,27 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
   else if (i.medical.file) out.push({ code: "visite", status: "ok", detail: "Justificatif déposé" });
   else out.push({ code: "visite", status: "manquant", detail: "Date de visite à renseigner sur la fiche" });
   return out;
+}
+
+const rangedFor = (files: number, hires: number) =>
+  `${files} fichier${files > 1 ? "s" : ""} rangé${files > 1 ? "s" : ""} pour ${hires} embauches`;
+
+/**
+ * DPAE et contrat se font à chaque embauche (extras, saisonniers repris) : les pièces d'un salarié reprennent la plus en
+ * retard de ses embauches de la période, au lieu de la dernière seulement (C02-060). `hires[0]` = la dernière embauche.
+ */
+export function mergeHirePieces(hires: { hiredOn: string; pieces: PieceCheck[] }[]): PieceCheck[] {
+  const rank: Record<PieceStatus, number> = { manquant: 0, alerte: 1, ok: 2, na: 3, reserve: 3 };
+  return hires[0]!.pieces.map((latest) => {
+    if (hires.length === 1 || (latest.code !== "dpae" && latest.code !== "contrat")) return latest;
+    const all = hires.map((h) => ({ hiredOn: h.hiredOn, p: h.pieces.find((x) => x.code === latest.code)! }));
+    const worst = all.reduce((a, b) => (rank[b.p.status] < rank[a.p.status] ? b : a));
+    const late = all.filter((x) => x.p.status === "manquant" || x.p.status === "alerte");
+    if (late.length < 2) return worst.p;
+    const dates = late.map((x) => fr(x.hiredOn)).reverse();
+    const shown = dates.length > 4 ? `${dates.slice(0, 4).join(", ")}…` : dates.join(", ");
+    return { ...worst.p, detail: `${late.length} embauches à vérifier : ${shown}` };
+  });
 }
 
 /** Mentions du registre (C. trav. D1221-23, à valider) absentes de la fiche. */

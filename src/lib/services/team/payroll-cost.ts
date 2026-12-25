@@ -4,13 +4,15 @@
  * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { mealValueFor } from "@/lib/team/meal-value";
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
   detectPayrollOverlap,
@@ -26,14 +28,18 @@ import {
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { isActiveOn } from "@/lib/team/hr";
-import { addDays, hourlyRateWithMethod, mondayOf } from "@/lib/team/planning";
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
+import { addDays, hourlyRateWithMethod, mondayOf, weekDates } from "@/lib/team/planning";
 import { expenseInputsForDedup } from "@/lib/services/finance/expenses";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen, closedMonthsIn, monthBounds as monthBoundsOf } from "@/lib/services/finance/period-guard";
+import { monthLabel } from "@/lib/finance/fixed-charges";
 import { BOOKS_CHARGE_RATE_NOTE, chargeRateFromBooks, type BooksPayrollMonth } from "@/lib/finance/books-payroll";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class PayrollParametersError extends DomainError {}
 
@@ -46,6 +52,12 @@ export interface PayrollCostInputs {
   bonuses: PayrollBonusInput[];
   /** Jours des semaines entières qui touchent la période, hors période : seuils des heures supplémentaires seulement. */
   contextDays: PayrollDayInput[];
+  /** Congés payés posés dans ces mêmes semaines : comptés dans le seuil des heures supplémentaires (C02-001). */
+  leaveDays: { employeeId: string; date: string; part: string }[];
+  /** Heures validées ou pointées des mêmes salariés hors des établissements demandés : seuils seulement (C19-021). */
+  siblingDays: PayrollDayInput[];
+  /** Société de chaque établissement de l'organisation. */
+  companyOf: Record<string, string>;
 }
 
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
@@ -77,8 +89,44 @@ export async function payrollCostInputs(
 
 const payrollCostInputsMemo = cache(
   (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    payrollCostInputsUncached(ctx, ests ? ests.split(",") : [], { from, to }),
+    payrollCostInputsKept(ctx, ests ? ests.split(",") : [], { from, to }),
 );
+
+/** Environ douze années de restaurant de vingt personnes par processus. */
+const KEPT_INPUTS = new LectureGardee<PayrollCostInputs>((v) => v.days.length + v.siblingDays.length, 80_000);
+
+/** Une période n'est relue que si l'une de ses tables a changé (audit vitesse 360°, lot 6). */
+async function payrollCostInputsKept(ctx: AccessContext, establishmentIds: string[], period: Period) {
+  const load = () => payrollCostInputsUncached(ctx, establishmentIds, period);
+  if (!establishmentIds.length) return load();
+  const org = ctx.organizationId,
+    jours = wholeWeeks(period);
+  return KEPT_INPUTS.lire(
+    `${org}|${establishmentIds.join(",")}|${period.from}|${period.to}`,
+    // Toutes les tables lues par `payrollCostInputsUncached`, sur toute l'organisation (les heures faites ailleurs comptent).
+    () =>
+      empreinteDe(defaultDb, [
+        { suivie: "shifts", org, jours },
+        { suivie: "clock_events", org, jours },
+        { suivie: "planning_absences", org, jours },
+        ...[
+          schema.planningWeeks,
+          schema.payrollParameters,
+          schema.payrollBonuses,
+          schema.employeeContracts,
+          schema.employees,
+          schema.establishments,
+        ].map((table) => ({ table, where: eq(table.organizationId, org) })),
+      ]),
+    load,
+  );
+}
+
+/** Semaines entières (lundi → dimanche) qui touchent la période. */
+const wholeWeeks = (period: Period): Period => ({
+  from: mondayOf(period.from),
+  to: addDays(mondayOf(period.to), 6),
+});
 
 /** Colonnes lues pour le calcul (test de charge 20 restaurants) : un an de pointages et de shifts sans les colonnes inutiles. */
 const shiftCols = () => {
@@ -86,6 +134,7 @@ const shiftCols = () => {
   return {
     establishmentId: s.establishmentId,
     employeeId: s.employeeId,
+    team: s.team,
     date: s.date,
     startTime: s.startTime,
     endTime: s.endTime,
@@ -98,17 +147,35 @@ const shiftCols = () => {
     meals: s.meals,
   };
 };
-const eventCols = () => {
+/**
+ * Pointages d'une période, une ligne par salarié et par jour (PERF, audit vitesse 23/12/2026) : un restaurant de vingt
+ * personnes a 20 000 pointages par an ; regroupés par la base, il reste 6 000 lignes à transporter et à lire. L'heure est
+ * transmise en millisecondes, la précision d'une `Date` JavaScript.
+ */
+async function clockEventsByDay(
+  dbx: DB,
+  where: SQL | undefined,
+): Promise<{ establishmentId: string; employeeId: string; day: string; events: DayClockEvent[] }[]> {
   const c = schema.clockEvents;
-  return {
-    establishmentId: c.establishmentId,
-    employeeId: c.employeeId,
-    day: c.day,
-    kind: c.kind,
-    at: c.at,
-    status: c.status,
-  };
-};
+  const rows = await dbx
+    .select({
+      establishmentId: c.establishmentId,
+      employeeId: c.employeeId,
+      day: c.day,
+      packed: sql<string>`string_agg(floor(extract(epoch from ${c.at}) * 1000)::bigint || ',' || ${c.kind} || ',' || ${c.status}, ';' order by ${c.at})`,
+    })
+    .from(c)
+    .where(where)
+    .groupBy(c.establishmentId, c.employeeId, c.day)
+    .orderBy(sql`min(${c.at})`);
+  return rows.map(({ packed, ...r }) => ({
+    ...r,
+    events: packed.split(";").map((e) => {
+      const [ms, kind, status] = e.split(",") as [string, string, string];
+      return { at: new Date(Number(ms)), kind, status };
+    }),
+  }));
+}
 
 async function payrollCostInputsUncached(
   ctx: AccessContext,
@@ -117,11 +184,21 @@ async function payrollCostInputsUncached(
   dbx: DB = defaultDb,
 ): Promise<PayrollCostInputs> {
   if (!establishmentIds.length)
-    return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [], contextDays: [] };
+    return {
+      days: [],
+      versions: [],
+      notes: [],
+      employeeNames: {},
+      bonuses: [],
+      contextDays: [],
+      leaveDays: [],
+      siblingDays: [],
+      companyOf: {},
+    };
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
   // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
-  const wide: Period = { from: mondayOf(period.from), to: addDays(mondayOf(period.to), 6) };
+  const wide = wholeWeeks(period);
   const s = schema.shifts,
     w = schema.planningWeeks,
     c = schema.clockEvents,
@@ -137,13 +214,14 @@ async function payrollCostInputsUncached(
             eq(s.organizationId, ctx.organizationId),
             inArray(s.establishmentId, establishmentIds),
             isNotNull(s.employeeId),
+            expectedShift(),
             gte(s.date, wide.from),
             lte(s.date, wide.to),
           ),
         ),
     () =>
       dbx
-        .select({ establishmentId: w.establishmentId, weekStart: w.weekStart })
+        .select({ establishmentId: w.establishmentId, weekStart: w.weekStart, teams: w.publishedTeams })
         .from(w)
         .where(
           and(
@@ -155,19 +233,16 @@ async function payrollCostInputsUncached(
           ),
         ),
     () =>
-      dbx
-        .select(eventCols())
-        .from(c)
-        .where(
-          and(
-            eq(c.organizationId, ctx.organizationId),
-            inArray(c.establishmentId, establishmentIds),
-            gte(c.day, wide.from),
-            lte(c.day, wide.to),
-            inArray(c.status, ["ok", "a_valider"]),
-          ),
-        )
-        .orderBy(asc(c.at)),
+      clockEventsByDay(
+        dbx,
+        and(
+          eq(c.organizationId, ctx.organizationId),
+          inArray(c.establishmentId, establishmentIds),
+          gte(c.day, wide.from),
+          lte(c.day, wide.to),
+          inArray(c.status, ["ok", "a_valider"]),
+        ),
+      ),
     () =>
       dbx
         .select()
@@ -218,29 +293,26 @@ async function payrollCostInputsUncached(
                 eq(s.organizationId, ctx.organizationId),
                 notInArray(s.establishmentId, establishmentIds),
                 inArray(s.employeeId, ids),
-                isNotNull(s.validatedAt),
+                expectedShift(),
                 gte(s.date, wide.from),
                 lte(s.date, wide.to),
               ),
             ),
         () =>
-          dbx
-            .select(eventCols())
-            .from(c)
-            .where(
-              and(
-                eq(c.organizationId, ctx.organizationId),
-                notInArray(c.establishmentId, establishmentIds),
-                inArray(c.employeeId, ids),
-                gte(c.day, wide.from),
-                lte(c.day, wide.to),
-                inArray(c.status, ["ok", "a_valider"]),
-              ),
-            )
-            .orderBy(asc(c.at)),
+          clockEventsByDay(
+            dbx,
+            and(
+              eq(c.organizationId, ctx.organizationId),
+              notInArray(c.establishmentId, establishmentIds),
+              inArray(c.employeeId, ids),
+              gte(c.day, wide.from),
+              lte(c.day, wide.to),
+              inArray(c.status, ["ok", "a_valider"]),
+            ),
+          ),
       ])
     : [[], []];
-  const [contracts, people] = ids.length
+  const [contracts, people, leaveDays, companies] = ids.length
     ? await allFor(dbx, [
         () =>
           dbx
@@ -264,8 +336,31 @@ async function payrollCostInputsUncached(
             })
             .from(schema.employees)
             .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))),
+        () =>
+          dbx
+            .select({
+              employeeId: schema.planningAbsences.employeeId,
+              date: schema.planningAbsences.date,
+              part: schema.planningAbsences.part,
+            })
+            .from(schema.planningAbsences)
+            .where(
+              and(
+                eq(schema.planningAbsences.organizationId, ctx.organizationId),
+                inArray(schema.planningAbsences.employeeId, ids),
+                eq(schema.planningAbsences.kind, "conge_paye"),
+                gte(schema.planningAbsences.date, wide.from),
+                lte(schema.planningAbsences.date, wide.to),
+                absenceWhileEmployed(),
+              ),
+            ),
+        () =>
+          dbx
+            .select({ id: schema.establishments.id, companyId: schema.establishments.companyId })
+            .from(schema.establishments)
+            .where(eq(schema.establishments.organizationId, ctx.organizationId)),
       ])
-    : [[], []];
+    : [[], [], [], []];
 
   // Audit RH v0.631 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
   // reparcourait tous les contrats (22,9 s pour 3 000 salariés sur un mois, 63 000 journées).
@@ -277,10 +372,45 @@ async function payrollCostInputsUncached(
   }
   const contractOn = (emp: string, day: string) =>
     (contractsByEmp.get(emp) ?? []).filter((x) => isActiveOn(x, day)).at(-1) ?? null;
-  const published = new Set(weeks.map((x) => `${x.establishmentId}|${x.weekStart}`));
+  // PERF (audit vitesse 23/12/2026) : taux et durée ne dépendent que du contrat ; calculés une fois par contrat, pas par jour.
+  type Contract = (typeof contracts)[number];
+  type Pay = Pick<PayrollDayInput, "rate" | "rateMethod" | "contractWeeklyMinutes">;
+  const pays = new Map<Contract | null, Pay>();
+  const payOf = (k: Contract | null): Pay => {
+    const hit = pays.get(k);
+    if (hit) return hit;
+    const r = hourlyRateWithMethod(k);
+    const pay: Pay = {
+      rate: r ? r.rate.toFixed() : null,
+      rateMethod: r?.method ?? null,
+      contractWeeklyMinutes:
+        k && k.kind !== "extra" && k.weeklyHours
+          ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
+          : null,
+    };
+    pays.set(k, pay);
+    return pay;
+  };
+  // Avenant en milieu de semaine : seuil des heures majorées selon le contrat de chaque jour, comme la paie (C02-182).
+  const mixedWeeks = new Map<string, number | null>();
+  const payOn = (emp: string, day: string): Pay => {
+    const pay = payOf(contractOn(emp, day));
+    if ((contractsByEmp.get(emp)?.length ?? 0) < 2) return pay;
+    const monday = mondayOf(day),
+      key = `${emp}|${monday}`;
+    if (!mixedWeeks.has(key))
+      mixedWeeks.set(
+        key,
+        mixedWeekMinutes(weekDates(monday).map((d) => payOf(contractOn(emp, d)).contractWeeklyMinutes)),
+      );
+    const mixed = mixedWeeks.get(key);
+    return mixed ? { ...pay, contractWeeklyMinutes: mixed } : pay;
+  };
+  const published = new Map(weeks.map((x) => [`${x.establishmentId}|${x.weekStart}`, x.teams]));
+  type TeamShift = DayShift & { team: string };
   const groups = new Map<
     string,
-    { est: string; emp: string; day: string; shifts: DayShift[]; events: DayClockEvent[] }
+    { est: string; emp: string; day: string; shifts: TeamShift[]; events: DayClockEvent[] }
   >();
   const group = (est: string, emp: string, day: string) => {
     const k = `${est}|${emp}|${day}`;
@@ -289,18 +419,22 @@ async function payrollCostInputsUncached(
     return g;
   };
   for (const x of shifts) group(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
-  for (const e of events) group(e.establishmentId, e.employeeId, e.day).events.push(e);
+  for (const e of events) group(e.establishmentId, e.employeeId, e.day).events.push(...e.events);
 
   const days: PayrollDayInput[] = [],
     contextDays: PayrollDayInput[] = [];
   const notes = new Map<string, PayrollNotes>();
-  const chosen = [...groups.values()].map((g) => ({
-    g,
-    h: chooseDayMinutes(g.shifts, g.events, {
-      plannedFallback: "published",
-      published: published.has(`${g.est}|${mondayOf(g.day)}`),
-    }),
-  }));
+  // Semaine publiée pour une partie des équipes : le brouillon des autres n'est pas une masse salariale prévue (C02-107).
+  const hoursOf = (g: { est: string; day: string; shifts: TeamShift[]; events: DayClockEvent[] }) => {
+    const teams = published.get(`${g.est}|${mondayOf(g.day)}`);
+    const counted =
+      teams === undefined ? [] : teams ? g.shifts.filter((s) => s.validatedAt || teams.includes(s.team)) : g.shifts;
+    const all = chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: counted.length > 0 });
+    if (all.method !== "planning" || counted.length === g.shifts.length) return all;
+    const kept = chooseDayMinutes(counted, g.events, { plannedFallback: "published", published: true });
+    return { ...kept, partial: all.partial, draftMinutes: all.plannedMin - kept.plannedMin };
+  };
+  const chosen = [...groups.values()].map((g) => ({ g, h: hoursOf(g) }));
   // FIN-PAYROLL-001 entre établissements : des heures validées ou pointées un jour dans un établissement priment sur le
   // planning (ni validé, ni pointé) du même salarié le même jour dans un autre (réaffectation sans déplacer le shift).
   const isReal = (h: ReturnType<typeof chooseDayMinutes>) =>
@@ -316,12 +450,26 @@ async function payrollCostInputsUncached(
   for (const e of otherEvents) {
     const k = `${e.establishmentId}|${e.employeeId}|${e.day}`;
     const g = elsewhere.get(k) ?? { shifts: [], events: [] };
-    g.events.push(e);
+    g.events.push(...e.events);
     elsewhere.set(k, g);
   }
-  for (const [k, g] of elsewhere)
-    if (isReal(chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: false })))
-      real.add(k.split("|").slice(1).join("|"));
+  const siblingDays: PayrollDayInput[] = [];
+  for (const [k, g] of elsewhere) {
+    const h = chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: false });
+    if (!isReal(h)) continue;
+    const [est, emp, day] = k.split("|") as [string, string, string];
+    real.add(`${emp}|${day}`);
+    siblingDays.push({
+      establishmentId: est,
+      employeeId: emp,
+      date: day,
+      minutes: h.minutes,
+      method: h.method!,
+      rate: null,
+      rateMethod: null,
+      contractWeeklyMinutes: null,
+    });
+  }
   // Repas validés (avantage en nature, FIN-011) : valeur du repas en vigueur ce jour-là, sinon signalés non valorisés.
   const meals: PayrollBonusInput[] = [];
   const unvaluedMeals = new Map<string, number>();
@@ -350,20 +498,14 @@ async function payrollCostInputsUncached(
     const target = inPeriod(g.day) ? days : contextDays;
     if (!inPeriod(g.day)) {
       if (!h.method || h.minutes <= 0 || (h.method === "planning" && real.has(`${g.emp}|${g.day}`))) continue;
-      const k = contractOn(g.emp, g.day);
-      const r = hourlyRateWithMethod(k);
+      const pay = payOn(g.emp, g.day);
       contextDays.push({
         establishmentId: g.est,
         employeeId: g.emp,
         date: g.day,
         minutes: h.minutes,
         method: h.method,
-        rate: r ? r.rate.toFixed() : null,
-        rateMethod: r?.method ?? null,
-        contractWeeklyMinutes:
-          k && k.kind !== "extra" && k.weeklyHours
-            ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
-            : null,
+        ...pay,
       });
       continue;
     }
@@ -377,20 +519,14 @@ async function payrollCostInputsUncached(
       continue;
     }
     // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
-    const k = contractOn(g.emp, g.day);
-    const r = hourlyRateWithMethod(k);
+    const pay = payOn(g.emp, g.day);
     target.push({
       establishmentId: g.est,
       employeeId: g.emp,
       date: g.day,
       minutes: h.minutes,
       method: h.method,
-      rate: r ? r.rate.toFixed() : null,
-      rateMethod: r?.method ?? null,
-      contractWeeklyMinutes:
-        k && k.kind !== "extra" && k.weeklyHours
-          ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
-          : null,
+      ...pay,
     });
   }
   return {
@@ -407,6 +543,9 @@ async function payrollCostInputsUncached(
     })),
     employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
     contextDays,
+    leaveDays,
+    siblingDays,
+    companyOf: Object.fromEntries(companies.map((x) => [x.id, x.companyId])),
     bonuses: [
       ...bonuses.map((x): PayrollBonusInput => ({
         establishmentId: x.establishmentId,
@@ -420,9 +559,13 @@ async function payrollCostInputsUncached(
   };
 }
 
-/** Versions des paramètres d'un établissement, la plus récente d'abord. */
+/**
+ * Versions des paramètres d'un établissement, la plus récente d'abord.
+ * Mêmes droits que le suivi de la masse salariale : « finance.view » ou « team.sensitive » (rôle RH, dont la page plantait).
+ */
 export async function getPayrollParameters(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "finance.view");
+  // Même règle que getPayrollTracking : le rôle RH (« team.sensitive ») lit RH › Masse salariale sans la Finance.
+  if (!hasPermission(ctx, "team.sensitive")) assertPermission(ctx, "finance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const p = schema.payrollParameters;
   return dbx
@@ -461,8 +604,8 @@ export const payrollParametersSchema = z
     establishmentId: z.string().uuid("Établissement obligatoire"),
     effectiveFrom: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-      .refine(isCalendarDay, "Date au format AAAA-MM-JJ"),
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
     employerChargePct: pctField("Coefficient de charges patronales"),
     laborAlertPct: pctField("Seuil d'alerte"),
     sourceNote: z
@@ -552,6 +695,8 @@ export async function savePayrollParameters(
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const p = schema.payrollParameters;
   return dbx.transaction(async (tx) => {
+    // Deux objectifs changés en même temps : l'un après l'autre, chacun relit la version de l'autre (C07-091).
+    await unSeulGeste(tx, `objectifs:${data.establishmentId}`);
     await assertParametersRangeOpen(tx, ctx, data.establishmentId, data.effectiveFrom);
     const [before] = await tx
       .select()
@@ -607,7 +752,7 @@ export async function deletePayrollParameterVersion(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "budget.manage");
-  const reason = input.reason.trim();
+  const reason = motifSaisi(input.reason);
   if (reason.length < 3) throw new PayrollParametersError("Un motif est obligatoire.");
   if (!z.string().uuid().safeParse(input.id).success)
     throw new PayrollParametersError("Version introuvable.", { code: "introuvable" });
@@ -755,7 +900,7 @@ export async function syncChargeRateFromBooks(
   const afterClosed = closed.length ? addDays(monthBoundsOf(closed[closed.length - 1]!).to, 1) : null;
   let from = current ? `${today.slice(0, 7)}-01` : "2000-01-01";
   if (afterClosed && afterClosed > from) from = afterClosed;
-  const note = `${BOOKS_CHARGE_RATE_NOTE} : charges sociales ÷ salaires (${r.months.join(", ")}), à valider par l'expert-comptable.`;
+  const note = `${BOOKS_CHARGE_RATE_NOTE} : charges sociales ÷ salaires (${r.months.map(monthLabel).join(", ")}), à valider par l'expert-comptable.`;
   return dbx.transaction(async (tx) => {
     const [same] = await tx
       .select()

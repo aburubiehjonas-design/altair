@@ -15,8 +15,45 @@ export interface PurchasesGap {
   missingHt: string;
 }
 
+/** Même contrôle entre deux lignes de bénéfice (période affichée, période comparée). */
+export function linesPurchasesGap(
+  cur: { costOfGoods: { value: string | null }; revenueHt: { value: string | null } },
+  usual: { costOfGoods: { value: string | null }; revenueHt: { value: string | null } } | null | undefined,
+): PurchasesGap | null {
+  if (!usual) return null;
+  const goods = (v: string | null) => v?.replace(/^-/, "") ?? null;
+  return purchasesGap(
+    { purchasesHt: goods(cur.costOfGoods.value), revenueHt: cur.revenueHt.value },
+    { purchasesHt: goods(usual.costOfGoods.value), revenueHt: usual.revenueHt.value },
+  );
+}
+
+type Couts = Record<"costOfGoods" | "payroll" | "otherCharges" | "revenueHt", { value: string | null }>;
+const POSTES = [
+  ["costOfGoods", "marchandises"],
+  ["payroll", "salaires"],
+  ["otherCharges", "autres charges"],
+] as const;
+/**
+ * Coûts dont rien n'est connu alors qu'ils l'étaient sur la période comparée (C19-237) : le bénéfice est trop beau, et sa hausse
+ * n'est pas une bonne nouvelle. Un constat, pas une estimation : il vaut pour toute durée. Vide sans vente ou sans comparaison.
+ */
+export function missingCosts(cur: Couts, usual: Couts | null | undefined): string[] {
+  if (!usual || cur.revenueHt.value === null || usual.revenueHt.value === null) return [];
+  return POSTES.filter(([k]) => cur[k].value === null && usual[k].value !== null).map(([, nom]) => nom);
+}
+/** La même phrase à l'écran, dans « En bref » et dans les fichiers. */
+export const missingCostsText = (posts: readonly string[]) =>
+  `Pas encore de chiffre pour : ${posts.join(", ")}. Le bénéfice est donc trop beau.`;
+
 /** Part de référence en dessous de laquelle on ne conclut rien (restaurant sans achats de marchandises). */
 const MIN_USUAL_PCT = new D(10);
+
+/** Achats de marchandises HT (nourriture + boissons) d'un résultat ; null = aucun achat connu. */
+export function goodsHt(charges: { category: string; amountHt: string }[]): string | null {
+  const v = charges.filter((c) => c.category === "food" || c.category === "beverage");
+  return v.length ? v.reduce((a, c) => a.plus(toDecimal(c.amountHt, c.category)), new D(0)).toFixed(2) : null;
+}
 
 export function purchasesGap(
   cur: { purchasesHt: string | null; revenueHt: string | null },

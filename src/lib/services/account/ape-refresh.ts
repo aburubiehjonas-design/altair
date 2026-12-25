@@ -17,8 +17,10 @@ let lastDay: string | null = null;
 /** Une fois par jour et par démarrage du serveur (planificateur). */
 export async function runApeRefresh(today: string): Promise<{ checked: number; updated: number }> {
   if (today < NAF_2025_START || lastDay === today) return { checked: 0, updated: 0 };
+  const r = await refreshApeCodes(today);
+  // Noté après coup : en cas d'erreur, la passe suivante réessaie, et l'échec répété se signale (C12-083).
   lastDay = today;
-  return refreshApeCodes(today);
+  return r;
 }
 
 export async function refreshApeCodes(

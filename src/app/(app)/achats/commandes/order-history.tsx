@@ -50,28 +50,30 @@ export function OrderHistory({ groups }: { groups: { day: string; label: string;
               <li key={r.id} className="border-b border-border last:border-0">
                 <Link
                   href={`/achats/commandes/${r.id}`}
-                  className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:grid-cols-[auto_1.6fr_1fr_auto_auto_auto] touch-manipulation"
+                  className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:grid-cols-[auto_minmax(0,1fr)_13rem_7rem_6rem_1rem] touch-manipulation"
                   data-order-row={r.status}
                 >
                   <SupplierAvatar id={r.supplierId} name={r.supplierName} logo={r.logo} />
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">{r.supplierName}</p>
-                    <p className="truncate text-xs text-muted">
+                    <p className="line-clamp-2 break-words font-semibold">{r.supplierName}</p>
+                    <p className="line-clamp-2 text-xs text-muted">
                       {r.sub}
-                      {r.transmit && (
-                        <span className="font-semibold text-warning sm:hidden" data-order-transmit>
-                          {" "}
-                          · {r.transmit}
-                        </span>
-                      )}
                       {r.mailTo !== null && (
                         <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${r.mailTo}`} />
                       )}
                     </p>
+                    {/* Sur sa propre ligne : à la fin de la précédente, « À transmettre » était coupé sur tous les téléphones. */}
+                    {r.transmit && (
+                      <p className="text-xs font-semibold text-warning sm:hidden" data-order-transmit>
+                        {r.transmit}
+                      </p>
+                    )}
                   </div>
                   <div className="hidden sm:block">
                     {r.when.kind === "received" ? (
-                      <span className="text-sm">{r.when.text}</span>
+                      <span className="inline-flex rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted">
+                        {r.when.text}
+                      </span>
                     ) : r.when.kind === "cancelled" ? (
                       <span className="text-sm text-muted">—</span>
                     ) : (
@@ -93,7 +95,7 @@ export function OrderHistory({ groups }: { groups: { day: string; label: string;
                   <div className="text-right">
                     <p className="num font-semibold">{r.amount}</p>
                     <p className="text-xs text-muted sm:hidden">{r.phoneStatus}</p>
-                    <p className="hidden text-xs text-muted sm:block">HT</p>
+                    {r.amount !== "Vide" && <p className="hidden text-xs text-muted sm:block">HT</p>}
                   </div>
                   <ChevronRight className="hidden h-4 w-4 text-muted sm:block" aria-hidden />
                 </Link>

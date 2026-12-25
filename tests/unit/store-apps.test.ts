@@ -4,8 +4,11 @@ import {
   STORE_COMMON_PATHS,
   storeAppAllows,
   storeAppDesktopOnly,
+  storeAppElsewhere,
   storeAppFromUserAgent,
   storeAppPairingMode,
+  avecPageDemandee,
+  pageDuSite,
   storeAppRedirect,
   storeAppVersion,
   storeAppOutdated,
@@ -49,6 +52,19 @@ describe("Applications des stores (v0.333)", () => {
     expect(storeAppFromUserAgent("Mozilla/5.0 Chrome/131")).toBeNull();
     expect(storeAppFromUserAgent("AltairApp/inconnue")).toBeNull();
     expect(storeAppFromUserAgent(null)).toBeNull();
+  });
+
+  it("IA.LTAIR s'ouvre dans chaque application ; la page d'un autre module part dans le navigateur", () => {
+    for (const a of STORE_APPS) {
+      expect(storeAppRedirect(a, "/ialtair"), a.code).toBeNull();
+      expect(storeAppElsewhere(a, "/finance"), a.code).toBe(true);
+      expect(storeAppElsewhere(a, a.startUrl), a.code).toBe(false);
+      expect(storeAppElsewhere(a, "/ialtair?c=1"), a.code).toBe(false);
+    }
+    // Site officiel, page gardée pour l'ordinateur (elle donne son adresse), site ouvert sans application : inchangés.
+    expect(storeAppElsewhere(app("haccp"), "https://www.service-public.fr")).toBe(false);
+    expect(storeAppElsewhere(app("marketing"), "/clients")).toBe(false);
+    expect(storeAppElsewhere(null, "/finance")).toBe(false);
   });
 
   it("chaque application reste dans son module : les modules ne se mélangent pas", () => {
@@ -228,5 +244,29 @@ describe("MARKETING : gestes rapides dans l'appli, le reste sur ordinateur (v0.6
       ),
     ).toBe("/hors-application");
     for (const a of STORE_APPS.filter((x) => x.code !== "marketing")) expect(a.desktop ?? []).toEqual([]);
+  });
+});
+
+describe("page d'un autre module (appli HACCP, tour 35)", () => {
+  it("garde la page demandée, pour l'ouvrir dans le navigateur", () => {
+    expect(avecPageDemandee("/hors-application", "/administration/fermer")).toBe(
+      "/hors-application?page=%2Fadministration%2Ffermer",
+    );
+    expect(avecPageDemandee("/haccp", "/")).toBe("/haccp");
+  });
+  it("n'accepte qu'un chemin d'ALTAIR", () => {
+    expect(pageDuSite("/menus")).toBe("/menus");
+    for (const v of [
+      "//pirate.test",
+      "https://pirate.test",
+      "/\\pirate.test",
+      "/a?b=1",
+      "/a#b",
+      "javascript:1",
+      "/",
+      ["/a"],
+      undefined,
+    ])
+      expect(pageDuSite(v), String(v)).toBeNull();
   });
 });

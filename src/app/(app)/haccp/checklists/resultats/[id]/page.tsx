@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
-import { checklistRunPhotoIndexes, getChecklistRun } from "@/lib/services/haccp/haccp-routines";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { checklistRunPhotoIndexes, getChecklistRun } from "@/lib/services/haccp/haccp-listes-controle";
 import { HaccpError } from "@/lib/haccp/errors";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
@@ -30,7 +30,7 @@ export default async function ChecklistResultPage({
   try {
     row = await getChecklistRun(s.ctx, id);
   } catch (e) {
-    if (e instanceof HaccpError) notFound();
+    if (e instanceof HaccpError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const r = row.run;
@@ -44,7 +44,10 @@ export default async function ChecklistResultPage({
         actions={
           <>
             <PrintButton />
-            <Link href={`/haccp/checklists?e=${r.establishmentId}`} className="text-sm text-muted hover:text-fg">
+            <Link
+              href={`/haccp/checklists?e=${r.establishmentId}`}
+              className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
+            >
               Listes de contrôle
             </Link>
           </>
@@ -52,7 +55,17 @@ export default async function ChecklistResultPage({
       />
       {sp.ok === "1" && (
         <div className="mb-4">
-          <Alert tone="success" title="Liste de contrôle enregistrée." />
+          <Alert tone="success" title="Liste de contrôle enregistrée.">
+            {r.noCount > 0 && !r.cancelledAt && (
+              <>
+                Un écart est ouvert : un responsable vérifie et le clôt dans{" "}
+                <Link href={`/haccp/actions-correctives?e=${r.establishmentId}`} className="underline">
+                  Actions correctives
+                </Link>
+                .
+              </>
+            )}
+          </Alert>
         </div>
       )}
       {r.cancelledAt && (
@@ -79,7 +92,7 @@ export default async function ChecklistResultPage({
                 {photos.includes(i) && (
                   <a href={`/haccp/checklists/resultats/${r.id}/photo/${i}`} target="_blank" rel="noreferrer">
                     <Img
-                      src={`/haccp/checklists/resultats/${r.id}/photo/${i}`}
+                      src={`/haccp/checklists/resultats/${r.id}/photo/${i}?taille=miniature`}
                       alt={`Photo de preuve : ${a.label}`}
                       className="mt-2 h-24 w-32 rounded-xl border border-border object-cover"
                     />

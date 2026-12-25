@@ -4,9 +4,12 @@ import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { siretStillFits } from "@/lib/administratif/directory";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
   archiveContact,
+  restoreContact,
+  retiredContacts,
   contactDirectory,
   directorySummary,
   emergencySheet,
@@ -17,6 +20,8 @@ import {
 import {
   JobSheetError,
   archiveJobSheet,
+  restoreJobSheet,
+  retiredSheets,
   createMissingSheets,
   getJobSheet,
   importJobSheet,
@@ -89,9 +94,16 @@ describe("annuaire", () => {
     await saveContact(A.ctx, contact({ phone: "01 99 00 45 11", note: "24h/24" }), id);
     expect(await directorySummary(A.ctx, est)).toEqual({ contacts: 1, urgent: 1 });
     expect((await emergencySheet(A.ctx, est)).contacts).toMatchObject([{ phone: "01 99 00 45 11", note: "24h/24" }]);
+    // CA05-06 : établissement créé sans adresse, l'annuaire et la fiche le disent.
+    expect((await emergencySheet(A.ctx, est)).missing).toEqual(["Rue", "Code postal", "Ville"]);
+    expect((await contactDirectory(A.ctx, est)).sheetGaps).toEqual({
+      address: ["Rue", "Code postal", "Ville"],
+      phones: [],
+    });
     for (const bad of [
       { phone: "", email: "" },
       { phone: "abc" },
+      { phone: "+33 1 42 68 00" },
       { trade: "licorne" as never },
       { phone: "", email: "a@exemple.test", urgent: true },
       { siret: "12345678901234" },
@@ -100,6 +112,15 @@ describe("annuaire", () => {
     await archiveContact(A.ctx, id);
     expect((await contactDirectory(A.ctx, est)).contacts).toEqual([]);
     await expect(archiveContact(A.ctx, id)).rejects.toThrow(NotFoundError);
+    // Retiré par erreur : il revient tel qu'il était (C05-034).
+    expect((await retiredContacts(A.ctx, est)).map((c) => c.id)).toEqual([id]);
+    await expect(restoreContact(B.ctx, id)).rejects.toThrow(NotFoundError);
+    await expect(restoreContact(as("viewer"), id)).rejects.toThrow(PermissionDeniedError);
+    await expect(retiredContacts(as("viewer"), est)).rejects.toThrow(PermissionDeniedError);
+    await restoreContact(A.ctx, id);
+    expect((await contactDirectory(A.ctx, est)).contacts.map((c) => c.id)).toEqual([id]);
+    await expect(restoreContact(A.ctx, id)).rejects.toThrow(NotFoundError);
+    await archiveContact(A.ctx, id);
   });
   it("lit les fournisseurs et la dératisation dans leur module, propose les sociétés déjà citées une seule fois", async () => {
     const org = A.ctx.organizationId;
@@ -149,6 +170,28 @@ describe("annuaire", () => {
       .set({ modulePacks: ["haccp", "rh", "achats"] })
       .where(eq(schema.organizations.id, org));
   });
+  it("la même société avec le même numéro n'entre qu'une fois, ni à l'ajout ni au retour (C05-062)", async () => {
+    const one = { name: "S.A.R.L. Doublon", phone: "01 99 00 45 30", urgent: false };
+    const { id } = await saveContact(A.ctx, contact(one));
+    await expect(saveContact(A.ctx, contact({ ...one, name: "doublon", phone: "+33199004530" }))).rejects.toThrow(
+      /déjà dans l'annuaire avec ce numéro/,
+    );
+    // Se modifier soi-même et noter un second numéro restent permis.
+    await saveContact(A.ctx, contact({ ...one, note: "Contrat" }), id);
+    const second = await saveContact(A.ctx, contact({ ...one, phone: "01 99 00 45 31" }));
+    await archiveContact(A.ctx, id);
+    const again = await saveContact(A.ctx, contact(one));
+    await expect(restoreContact(A.ctx, id)).rejects.toThrow(/déjà dans l'annuaire/);
+    for (const x of [second.id, again.id]) await archiveContact(A.ctx, x);
+    const both = await Promise.allSettled([saveContact(A.ctx, contact(one)), saveContact(A.ctx, contact(one))]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    for (const r of both) if (r.status === "fulfilled") await archiveContact(A.ctx, r.value.id);
+  });
+  it("le SIRET ne suit pas un autre nom (C05-063)", () => {
+    expect(siretStillFits("Dupont Froid", "SARL DUPONT")).toBe(true);
+    expect(siretStillFits("Martin Plomberie", "SARL DUPONT")).toBe(false);
+    expect(siretStillFits("", "SARL DUPONT")).toBe(false);
+  });
   it("droits et isolation", async () => {
     const { id } = await saveContact(A.ctx, contact());
     await expect(saveContact(as("viewer"), contact())).rejects.toThrow(PermissionDeniedError);
@@ -187,7 +230,9 @@ describe("fiches de poste", () => {
     await hire("Sacha", "Sommelier", null);
     const before = await listJobSheets(A.ctx, est);
     expect(before.without.map((w) => w.position).sort()).toEqual(["Chef de rang", "Serveuse", "Sommelier"]);
-    expect((await createMissingSheets(A.ctx, est)).sort()).toEqual(["Chef de rang", "Serveur"]);
+    // Deux personnes au même instant : chaque fiche n'est créée qu'une fois (C05-033).
+    const both = await Promise.all([createMissingSheets(A.ctx, est), createMissingSheets(A.ctx, est)]);
+    expect(both.flat().sort()).toEqual(["Chef de rang", "Serveur"]);
     expect(await createMissingSheets(A.ctx, est)).toEqual([]);
     const after = await listJobSheets(A.ctx, est);
     expect(after.without.map((w) => w.position)).toEqual(["Sommelier"]);
@@ -195,8 +240,31 @@ describe("fiches de poste", () => {
     sheet = s.id;
     expect(s.holders).toMatchObject([{ id: serveuse, state: "a_envoyer", hasEmail: true }]);
   });
+  it("la même fiche enregistrée deux fois au même instant : une seule est gardée (C05-033)", async () => {
+    const f = { establishmentId: est, title: "Voiturier", team: "Salle", mission: "Garer.", positions: ["Voiturier"] };
+    const done = await Promise.allSettled([saveJobSheet(A.ctx, f), saveJobSheet(A.ctx, f)]);
+    expect(done.map((d) => d.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const made = (await listJobSheets(A.ctx, est)).sheets.filter((x) => x.title === "Voiturier");
+    expect(made).toHaveLength(1);
+    await archiveJobSheet(A.ctx, made[0]!.id);
+  });
+  it("même version, même date : l'équipe changée ou une fiche retirée puis remise ne la bougent pas (C05-074)", async () => {
+    const f = { establishmentId: est, title: "Écailler", team: "Cuisine", mission: "Ouvrir les huîtres." };
+    const { id } = await saveJobSheet(A.ctx, f);
+    const old = new Date("2026-03-02T10:00:00Z");
+    await db.update(schema.jobSheets).set({ updatedAt: old }).where(eq(schema.jobSheets.id, id));
+    await saveJobSheet(A.ctx, { ...f, team: "Salle" }, id);
+    await archiveJobSheet(A.ctx, id);
+    await restoreJobSheet(A.ctx, id);
+    expect(await getJobSheet(A.ctx, id)).toMatchObject({ team: "Salle", version: 1, updatedAt: old });
+    await saveJobSheet(A.ctx, { ...f, mission: "Ouvrir et dresser les huîtres." }, id);
+    const s = await getJobSheet(A.ctx, id);
+    expect(s.version).toBe(2);
+    expect(s.updatedAt.getTime()).toBeGreaterThan(old.getTime());
+    await archiveJobSheet(A.ctx, id);
+  });
   it("un poste ne va qu'à une fiche, une fiche vide est refusée", async () => {
-    const f = { establishmentId: est, title: "Runner", team: "Salle", mission: "Porter les plats." };
+    const f = { establishmentId: est, title: "Voiturier", team: "Salle", mission: "Porter les plats." };
     await expect(saveJobSheet(A.ctx, { ...f, positions: ["serveur"] })).rejects.toThrow(/déjà rattaché/);
     await expect(saveJobSheet(A.ctx, { ...f, title: "SERVEUSE" })).rejects.toThrow(/existe déjà/);
     await expect(saveJobSheet(A.ctx, { ...f, mission: "" })).rejects.toThrow(JobSheetError);
@@ -213,6 +281,13 @@ describe("fiches de poste", () => {
     const [r] = await db.select().from(S).where(eq(S.jobSheetId, sheet));
     expect(r).toMatchObject({ kind: "fiche_poste", jobSheetVersion: 1, status: "en_attente", employeeId: serveuse });
     expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "a_signer" }]);
+    // Lien expiré sans réponse : la fiche redevient à envoyer, seule comme en groupe.
+    await db
+      .update(S)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(S.id, r!.id));
+    expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "a_envoyer" }]);
+    await db.update(S).set({ expiresAt: r!.expiresAt }).where(eq(S.id, r!.id));
     await expect(sendJobSheet(A.ctx, sheet, chef)).rejects.toThrow(/n'a pas ce poste/);
     await db.update(S).set({ status: "signe", signedAt: new Date() }).where(eq(S.id, r!.id));
     expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "signee", signedVersion: 1 }]);
@@ -229,7 +304,28 @@ describe("fiches de poste", () => {
     expect((await saveJobSheet(A.ctx, input as never, sheet)).version).toBe(1);
     expect((await saveJobSheet(A.ctx, { ...input, mission: "Nouvelle mission." } as never, sheet)).version).toBe(2);
     expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "ancienne", signedVersion: 1 }]);
-    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual({ sent: 1, noMail: [] });
+    const all = { sent: 1, left: [], why: null, noMail: [] };
+    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual(all);
+    // Fiche retirée : plus rien à signer ni à relancer, la version signée reste au dossier (C05-061).
+    const states = async () =>
+      (await db.select({ s: S.status }).from(S).where(eq(S.jobSheetId, sheet))).map((x) => x.s).sort();
+    expect(await states()).toEqual(["en_attente", "signe"]);
+    const N = schema.notifications;
+    await db.update(schema.employees).set({ userId: A.ctx.userId }).where(eq(schema.employees.id, serveuse));
+    await db.insert(N).values({
+      organizationId: A.ctx.organizationId,
+      userId: A.ctx.userId,
+      kind: "document_a_signer",
+      title: "Document à signer : Fiche de poste",
+      href: "/mon-planning/documents",
+    });
+    await archiveJobSheet(A.ctx, sheet);
+    const [bell] = await db.select({ readAt: N.readAt }).from(N).where(eq(N.kind, "document_a_signer"));
+    expect(bell!.readAt).not.toBeNull();
+    await db.update(schema.employees).set({ userId: null }).where(eq(schema.employees.id, serveuse));
+    expect(await states()).toEqual(["annule", "signe"]);
+    await restoreJobSheet(A.ctx, sheet);
+    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual(all);
   });
   it("à l'embauche, la fiche part avec le contrat, une seule fois", async () => {
     const id = await hire("Alex", "Serveur", "alex@exemple.test", "2031-01-01");
@@ -237,16 +333,77 @@ describe("fiches de poste", () => {
     expect(await sendSheetWithContract(A.ctx, id)).toBeNull();
     expect(await sendSheetWithContract(A.ctx, chef).catch((e) => e)).toBeInstanceOf(SignatureError);
   });
+  it("nouveau poste à venir : la fiche du contrat envoyé part, pas celle d'aujourd'hui (C05-101)", async () => {
+    const id = await hire("Mona", "Serveur", "mona@exemple.test");
+    await saveJobSheet(A.ctx, {
+      establishmentId: est,
+      title: "Caviste",
+      team: "Salle",
+      positions: ["Caviste"],
+      mission: "Tenir la cave.",
+    });
+    const K = schema.employeeContracts;
+    const [now] = await db.select().from(K).where(eq(K.employeeId, id));
+    const { id: _id, ...rest } = now!;
+    const [next] = await db
+      .insert(K)
+      .values({ ...rest, position: "Caviste", startDate: "2031-01-01" })
+      .returning({ id: K.id });
+    expect(await sendSheetWithContract(A.ctx, id, db, next!.id)).toBe("Caviste");
+    expect(await sendSheetWithContract(A.ctx, id, db, next!.id)).toBeNull();
+    expect(await sendSheetWithContract(A.ctx, id, db, now!.id)).toBe("Serveur");
+  });
+  it("envoi groupé : une adresse refusée n'arrête pas les autres et ne passe pas pour envoyée (C05-044)", async () => {
+    const f = {
+      establishmentId: est,
+      title: "Voiturier",
+      team: "Salle",
+      positions: ["Voiturier"],
+      mission: "Porter les plats.",
+    };
+    const id = (await saveJobSheet(A.ctx, f)).id;
+    const [bad, good] = [
+      await hire("Abel", "Voiturier", "abel@exemple.test"),
+      await hire("Zoe", "Voiturier", "zoe@exemple.test"),
+    ];
+    await db.update(schema.employees).set({ email: "abel@exemple" }).where(eq(schema.employees.id, bad));
+    const r = await sendJobSheetToAll(A.ctx, id);
+    expect(r).toMatchObject({
+      sent: 1,
+      left: [expect.stringContaining("Abel")],
+      why: expect.stringContaining("mal écrit"),
+    });
+    const S = schema.signatureRequests;
+    expect((await db.select().from(S).where(eq(S.jobSheetId, id))).map((x) => x.employeeId)).toEqual([good]);
+    // Plus personne à qui l'envoyer sauf l'adresse refusée : l'erreur s'affiche.
+    await expect(sendJobSheetToAll(A.ctx, id)).rejects.toThrow(/mal écrit/);
+  });
+  it("deux enregistrements au même instant : deux numéros de version (C05-045)", async () => {
+    const f = { establishmentId: est, title: "Écailler", team: "Cuisine", positions: ["Écailler"], mission: "Un." };
+    const id = (await saveJobSheet(A.ctx, f)).id;
+    const made = await Promise.all(["Deux.", "Trois."].map((mission) => saveJobSheet(A.ctx, { ...f, mission }, id)));
+    expect(made.map((x) => x.version).sort()).toEqual([2, 3]);
+  });
   it("PDF importé rendu tel quel ; fichier illisible refusé ; retrait", async () => {
     const f = { establishmentId: est, title: "Sommelier", team: "Salle", positions: ["Sommelier"] };
     await expect(
       importJobSheet(A.ctx, f, { fileName: "x.pdf", bytes: new TextEncoder().encode("bonjour") }),
-    ).rejects.toThrow(/PDF lisible/);
+    ).rejects.toThrow(/abîmé ou protégé/);
     const { id } = await importJobSheet(A.ctx, f, { fileName: "fiche/sommelier.pdf", bytes: realPdf });
     expect(Buffer.from((await jobSheetPdf(A.ctx, id)).bytes).equals(Buffer.from(realPdf))).toBe(true);
     expect((await listJobSheets(A.ctx, est)).without).toEqual([]);
     await archiveJobSheet(A.ctx, id);
     await expect(getJobSheet(A.ctx, id)).rejects.toThrow(NotFoundError);
+    // Remise en place avec son PDF, sauf si une autre fiche tient le poste depuis (C05-034).
+    expect((await retiredSheets(A.ctx, est)).map((x) => x.id)).toContain(id);
+    await expect(restoreJobSheet(B.ctx, id)).rejects.toThrow(NotFoundError);
+    await expect(restoreJobSheet(as("viewer"), id)).rejects.toThrow(PermissionDeniedError);
+    const other = await saveJobSheet(A.ctx, { ...f, title: "Chef sommelier", mission: "Tenir la cave." });
+    await expect(restoreJobSheet(A.ctx, id)).rejects.toThrow(/déjà rattaché/);
+    await archiveJobSheet(A.ctx, other.id);
+    await restoreJobSheet(A.ctx, id);
+    expect(Buffer.from((await jobSheetPdf(A.ctx, id)).bytes).equals(Buffer.from(realPdf))).toBe(true);
+    await archiveJobSheet(A.ctx, id);
   });
   it("droits et isolation : pas de salariés sans team.view, pas d'écriture en lecture seule", async () => {
     expect((await PDFDocument.load((await jobSheetPdf(A.ctx, sheet)).bytes)).getPageCount()).toBe(1);

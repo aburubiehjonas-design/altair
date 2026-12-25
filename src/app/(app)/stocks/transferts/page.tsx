@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -39,7 +40,7 @@ export default async function TransfersPage({
       <PageHeader
         eyebrow="ALTAIR Stocks"
         title="Transferts entre établissements"
-        description="Marchandise envoyée d'un établissement à un autre : elle sort du stock de l'un et entre dans celui de l'autre, valorisée au coût de sortie selon la méthode de l'organisation. Un transfert n'est ni un achat ni une perte : la somme sur l'organisation est nulle."
+        description="Ce qu'un restaurant envoie à un autre. Le produit sort d'un stock et entre dans l'autre, au même coût. Ce n'est ni un achat ni une perte."
         actions={
           <div className="flex flex-wrap items-end gap-3">
             <ScopeFilter
@@ -75,7 +76,7 @@ export default async function TransfersPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} [&_th.text-right]:text-right`}>
+            <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
               <thead>
                 <tr>
                   <th>Date</th>
@@ -89,7 +90,7 @@ export default async function TransfersPage({
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.transfer.id} className={r.transfer.cancelledAt ? "opacity-60" : undefined}>
-                    <td className="num">{day(r.transfer.transferDate)}</td>
+                    <td className="num font-medium">{day(r.transfer.transferDate)}</td>
                     <td>
                       <Link href={`/stocks/transferts/${r.transfer.id}`} className="font-medium hover:text-accent">
                         {r.transfer.number}
@@ -100,11 +101,11 @@ export default async function TransfersPage({
                     </td>
                     <td className="num text-right">{r.lines}</td>
                     <td className="num text-right">{formatEUR(Money.of(r.transfer.totalValue))}</td>
-                    <td>{r.transfer.cancelledAt ? <Badge>annulé</Badge> : <Badge tone="success">actif</Badge>}</td>
+                    <td>{r.transfer.cancelledAt ? <Badge>Annulé</Badge> : <Badge tone="success">Fait</Badge>}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

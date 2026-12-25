@@ -13,7 +13,7 @@ import {
   StockError,
 } from "@/lib/services/purchasing/stock";
 import { recipeVersionHistory, saveRecipe } from "@/lib/services/purchasing/recipes";
-import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/products";
+import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import {
   SalesRecipeError,
   listProductMappings,
@@ -27,14 +27,10 @@ import {
   TheoreticalStockError,
 } from "@/lib/services/purchasing/theoretical-stock";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
-import {
-  createOrder,
-  getOrder,
-  receiveOrder,
-  saveOrderDraft,
-  sendOrder,
-  OrderError,
-} from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
   ExpiryError,
   addExpiryLot,

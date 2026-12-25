@@ -1,3 +1,6 @@
+import { KeptSelect } from "@/components/ui/kept-select";
+import { InvoiceLink } from "@/components/purchasing/invoice-link";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,7 +8,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { BANK_CATEGORIES, bankCategoryLabel } from "@/lib/bank/rules";
-import { BankError, getBankTransaction, matchSuggestions } from "@/lib/services/finance/bank";
+import { BankError } from "@/lib/services/finance/bank-commun";
+import { getBankTransaction, matchSuggestions } from "@/lib/services/finance/bank-mouvements";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { matchAction, noteAction, ruleAction, unmatchAction } from "../../actions";
@@ -16,6 +20,7 @@ const btn = "inline-flex h-11 items-center justify-center rounded-btn border px-
 
 export default async function OperationPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("bank.view");
+  const central = isCentralPurchasing(s.user);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const row = await getBankTransaction(s.ctx, id);
@@ -76,9 +81,9 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
               <dt className="text-xs text-muted">Facture</dt>
               <dd>
                 {t.purchaseInvoiceId ? (
-                  <Link href={`/achats/factures/${t.purchaseInvoiceId}`} className="text-accent hover:underline">
+                  <InvoiceLink id={t.purchaseInvoiceId} central={central}>
                     {row.supplier} · {row.invoiceNumber}
-                  </Link>
+                  </InvoiceLink>
                 ) : (
                   "—"
                 )}
@@ -95,7 +100,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
             >
               <div>
                 <Label htmlFor="o-cat">Catégorie</Label>
-                <select
+                <KeptSelect
                   id="o-cat"
                   name="category"
                   defaultValue={t.category ?? ""}
@@ -110,8 +115,15 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                       {c.label}
                     </option>
                   ))}
-                </select>
-                {t.purchaseInvoiceId && <input type="hidden" name="category" value="fournisseurs" />}
+                </KeptSelect>
+                {t.purchaseInvoiceId && (
+                  <>
+                    <input type="hidden" name="category" value="fournisseurs" />
+                    <p className="mt-1 text-xs text-muted">
+                      Fixée par la facture rapprochée. Pour la changer, retirez d&apos;abord le rapprochement.
+                    </p>
+                  </>
+                )}
               </div>
               <div>
                 <Label htmlFor="o-note">Note</Label>
@@ -182,7 +194,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                     <Label htmlFor="r-cat" required>
                       Catégorie
                     </Label>
-                    <select
+                    <KeptSelect
                       id="r-cat"
                       name="category"
                       required
@@ -195,7 +207,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                           {c.label}
                         </option>
                       ))}
-                    </select>
+                    </KeptSelect>
                   </div>
                   <p className="text-xs text-muted">
                     Les opérations à classer qui contiennent ce mot seront classées aussi.

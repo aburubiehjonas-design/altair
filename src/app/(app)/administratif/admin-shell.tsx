@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { currentSession } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import {
   BookUser,
   Calculator,
@@ -25,6 +27,7 @@ import {
   TriangleAlert,
   Utensils,
   Wine,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { STATE_LABEL, type PieceState, type Progress } from "@/lib/administratif/catalogue";
@@ -53,6 +56,7 @@ const ICONS: Record<string, LucideIcon> = {
   Target,
   Utensils,
   Wine,
+  Wrench,
 };
 export function ControlIcon({ name, className }: { name: string; className?: string }) {
   const I = ICONS[name] ?? FolderOpen;
@@ -95,6 +99,8 @@ const PAGES = [
   { href: "/administratif/controles", label: "Contrôles" },
   { href: "/administratif/documents", label: "Documents" },
   { href: "/administratif/affichage", label: "Affichage obligatoire" },
+  { href: "/administratif/securite", label: "Registre de sécurité" },
+  { href: "/administratif/pannes", label: "Pannes et entretien" },
   { href: "/administratif/annuaire", label: "Annuaire" },
   { href: "/administratif/postes", label: "Fiches de poste" },
   { href: "/administratif/ventes", label: "Étapes de vente" },
@@ -102,7 +108,7 @@ const PAGES = [
 ];
 
 /** En-tête commun des pages Administratif : titre, choix du restaurant et liste des pages au téléphone. */
-export function AdminShell({
+export async function AdminShell({
   path,
   title,
   description,
@@ -122,6 +128,10 @@ export function AdminShell({
   menu?: boolean;
   children: ReactNode;
 }) {
+  const s = menu ? await currentSession() : null;
+  const pages = PAGES.filter(
+    (p) => p.href !== "/administratif/pannes" || (s?.ctx && hasPermission(s.ctx, "maintenance.view")),
+  );
   return (
     <>
       {/* Page de détail (un contrôle…) : au téléphone, « Contrôles ▾ » nomme déjà la page parente ; le lien « ‹ Contrôles »
@@ -131,7 +141,7 @@ export function AdminShell({
         <SubNav
           register={false}
           label="Pages Administratif"
-          items={PAGES.map((p) => ({ ...p, href: `${p.href}?e=${est.id}`, match: [p.href] }))}
+          items={pages.map((p) => ({ ...p, href: `${p.href}?e=${est.id}`, match: [p.href] }))}
         />
       )}
       <PageHeader
@@ -140,7 +150,10 @@ export function AdminShell({
         actions={
           <>
             <EstablishmentPicker action={path} establishments={ests} selected={est.id} />
-            {actions}
+            {/* Au téléphone, les actions se partagent la largeur au lieu de s'empiler une par ligne. */}
+            {actions && (
+              <div className="contents max-sm:flex max-sm:w-full max-sm:flex-wrap gap-2 max-sm:*:grow">{actions}</div>
+            )}
           </>
         }
       />

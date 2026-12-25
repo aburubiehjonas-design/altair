@@ -1,7 +1,10 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { Money, formatEUR } from "@/lib/finance";
 import { CATEGORY_TARGETS, SPREAD_MONTHS, spreadLabel } from "@/lib/pennylane/categories";
 import { pennylaneCategoriesOverview } from "@/lib/services/finance/pennylane-categories";
@@ -37,6 +40,7 @@ export default async function PennylaneCategoriesPage({
   const s = await requirePage("finance.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const canEdit = hasPermission(s.ctx, "budget.manage");
+  const canClassify = canEdit && (await coversAllEstablishments(s.ctx));
   const [o, review] = await Promise.all([
     pennylaneCategoriesOverview(s.ctx, scope.establishmentIds, parisToday()),
     pennylaneMatchReview(s.ctx, scope.establishmentIds, parisToday()),
@@ -48,7 +52,7 @@ export default async function PennylaneCategoriesPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Catégories Pennylane"
-        description="Les factures et opérations lues dans Pennylane arrivent avec leurs catégories (Food, Beverage, Loyers, Énergie…). ALTAIR les range tout seul dans ses postes (achats alimentaires, boissons, loyer, énergie…) pour le résultat et le bénéfice. Vous ne changez une correspondance qu'en secours. Rien n'est jamais modifié dans Pennylane."
+        description="Dans Pennylane, chaque facture a une catégorie. ALTAIR la range tout seul au bon endroit : achats alimentaires, boissons, loyer, énergie… Changez un choix seulement s'il est faux. Rien n'est jamais modifié dans Pennylane."
       />
       {!o.connected ? (
         <EmptyState
@@ -72,8 +76,8 @@ export default async function PennylaneCategoriesPage({
               >
                 <p className="text-xs">
                   Factures « Non catégorisé » ou dont la catégorie n&apos;a pas encore de poste ALTAIR. Catégorisez-les
-                  dans Pennylane (elles seront relues à la prochaine synchronisation) ou rangez la catégorie ci-dessous.
-                  Tant que ce n&apos;est pas fait, le bénéfice est surestimé d&apos;autant.
+                  dans Pennylane (elles seront relues à la prochaine lecture) ou rangez la catégorie ci-dessous. Tant
+                  que ce n&apos;est pas fait, le bénéfice est surestimé d&apos;autant.
                 </p>
               </Alert>
             </div>
@@ -81,7 +85,7 @@ export default async function PennylaneCategoriesPage({
           {o.notRead > 0 && (
             <p className="mb-4 text-xs text-muted">
               {pluriel(o.notRead, "facture")} dont les catégories ne sont pas encore lues : elles le seront aux
-              prochaines synchronisations.
+              prochaines lectures.
             </p>
           )}
 
@@ -95,7 +99,7 @@ export default async function PennylaneCategoriesPage({
               <p className="text-sm text-muted">Aucune catégorie lue pour l&apos;instant.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Catégorie Pennylane</th>
@@ -103,7 +107,7 @@ export default async function PennylaneCategoriesPage({
                       <th className="text-right">Opérations bancaires</th>
                       <th>Poste ALTAIR</th>
                       <th>Étalement</th>
-                      {canEdit && (
+                      {canClassify && (
                         <th>
                           <span className="sr-only">Modifier</span>
                         </th>
@@ -149,7 +153,7 @@ export default async function PennylaneCategoriesPage({
                           )}
                         </td>
                         <td>
-                          {canEdit &&
+                          {canClassify &&
                           !r.uncategorized &&
                           r.target !== null &&
                           r.target !== "food" &&
@@ -180,7 +184,7 @@ export default async function PennylaneCategoriesPage({
                             <span className="text-xs text-muted">{r.spread > 1 ? spreadLabel(r.spread) : "—"}</span>
                           )}
                         </td>
-                        {canEdit && (
+                        {canClassify && (
                           <td>
                             {!r.uncategorized && (
                               <ActionForm
@@ -214,18 +218,25 @@ export default async function PennylaneCategoriesPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
+                <MotsDuTableau
+                  mots={{
+                    "Poste ALTAIR": "La ligne du bénéfice où ALTAIR range ces factures : marchandises, loyer, énergie…",
+                    Étalement:
+                      "Sur combien de mois répartir la facture. Exemple : une assurance payée une fois par an se répartit sur 12 mois.",
+                  }}
+                />
               </div>
             )}
           </Card>
 
           {o.unsorted.length > 0 && (
             <Card className="mt-6" data-section="pennylane-unsorted">
-              <CardTitle hint="À catégoriser dans Pennylane : ALTAIR les relit à chaque synchronisation.">
+              <CardTitle hint="À catégoriser dans Pennylane : ALTAIR les relit à chaque lecture.">
                 Factures non comptées
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Date</th>
@@ -248,21 +259,21 @@ export default async function PennylaneCategoriesPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </Card>
           )}
 
           {(review.toConfirm.length > 0 || review.decided.length > 0) && (
             <Card className="mt-6" data-section="pennylane-to-confirm">
-              <CardTitle hint="Factures Pennylane qui ressemblent à une facture d'achat saisie dans ALTAIR sans correspondre exactement. Non comptées tant que ce n'est pas tranché, pour ne jamais compter deux fois la marchandise.">
+              <CardTitle hint="Ces factures Pennylane ressemblent à une facture déjà saisie dans ALTAIR, sans être identiques. Elles ne comptent pas tant que vous n'avez pas choisi, pour ne jamais compter deux fois.">
                 Factures à confirmer ({review.toConfirm.length})
               </CardTitle>
               {review.toConfirm.length === 0 ? (
                 <p className="text-sm text-muted">Aucune facture à trancher.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <PhoneTable className={tableClass}>
                     <thead>
                       <tr>
                         <th scope="col">Pennylane</th>
@@ -351,7 +362,7 @@ export default async function PennylaneCategoriesPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
               )}
               {review.decided.length > 0 && (
@@ -412,8 +423,8 @@ export default async function PennylaneCategoriesPage({
                   secours).
                 </li>
                 <li>
-                  Personnel (« rh ») : affiché ici mais non ajouté, la masse salariale vient du planning, des pointages
-                  et des contrats.
+                  Personnel : affiché ici mais non ajouté, la masse salariale vient du planning, des pointages et des
+                  contrats.
                 </li>
                 <li>
                   Les opérations bancaires servent à voir les entrées et sorties par catégorie ; elles ne

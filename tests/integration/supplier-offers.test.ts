@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import {
   archiveOffer,
@@ -56,6 +56,22 @@ afterAll(async () => {
 });
 
 describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
+  it("chaque unité d'achat proposée à l'écran est acceptée pour un prix, sachet compris (C12-020)", async () => {
+    for (const unit of PURCHASE_UNITS) {
+      const itemId = (await createProduct(B.ctx, { name: `Article au ${unit}`, unit, category: "food" })).id;
+      const supplierId = (await createSupplier(B.ctx, { name: `Maison ${unit}` })).id;
+      const offer = await saveOffer(B.ctx, {
+        itemId,
+        supplierId,
+        priceHt: "3,20",
+        contentQuantity: "1",
+        contentUnit: unit,
+        priceDate: "2026-11-01",
+      });
+      expect(offer.contentUnit, unit).toBe(unit);
+    }
+  });
+
   let sack: string;
   it("compare au kg : sac de 25 kg à 20 € = 0,80 €/kg, meilleure offre ; unité incompatible signalée", async () => {
     sack = (
@@ -392,5 +408,46 @@ describe("Comparatif fournisseurs (v0.366) : offres commandables, contenance, é
     ]).toEqual(["2.10", "2.00"]);
     // Autre organisation : rien.
     expect((await supplierComparison(B.ctx, [])).products).toEqual([]);
+  });
+});
+
+describe("Offre restée ouverte pendant une mercuriale (appli Commande, tour 64)", () => {
+  const CASES = ["priceHt", "priceMode", "packCount", "contentQuantity", "contentUnit", "priceDate", "supplierRef"];
+  const page = {
+    priceHt: "2",
+    contentQuantity: "1",
+    contentUnit: "kg" as const,
+    priceDate: "2026-10-01",
+    supplierRef: "",
+  };
+  const mercuriale = { priceHt: "2.350000", priceDate: "2026-11-20", supplierRef: "NEUF", source: "import" as const };
+  const ouvrir = async (name: string) => {
+    const itemId = (await createProduct(A.ctx, { name, unit: "kg", category: "food" })).id;
+    const base = { ...page, itemId, supplierId: s1, priceMode: "unite" as const, packCount: "" };
+    const id = (await saveOffer(A.ctx, base)).id;
+    await db.update(schema.supplierOffers).set(mercuriale).where(eq(schema.supplierOffers.id, id));
+    return { ...base, id };
+  };
+
+  it("libellé corrigé : le nouveau prix, sa date, son origine et la référence restent", async () => {
+    const o = await ouvrir("Sucre roux");
+    expect(await saveOffer(A.ctx, { ...o, label: "Sucre" }, undefined, new Set(CASES))).toMatchObject({
+      ...mercuriale,
+      label: "Sucre",
+    });
+  });
+
+  it("colis précisé : il est enregistré avec le nouveau prix", async () => {
+    const o = await ouvrir("Sucre glace");
+    const lus = new Set(CASES.filter((k) => k !== "packCount"));
+    const row = await saveOffer(A.ctx, { ...o, packCount: "6" }, undefined, lus);
+    expect(row).toMatchObject({ ...mercuriale, orderPackSize: "6.0000" });
+  });
+
+  it("prix tapé : il remplace et devient une saisie", async () => {
+    const o = await ouvrir("Sucre blanc");
+    const lus = new Set(CASES.filter((k) => k !== "priceHt"));
+    const row = await saveOffer(A.ctx, { ...o, priceHt: "2,10" }, undefined, lus);
+    expect(row).toMatchObject({ priceHt: "2.100000", source: "manual", supplierRef: "NEUF" });
   });
 });

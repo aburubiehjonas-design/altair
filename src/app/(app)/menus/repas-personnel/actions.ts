@@ -1,12 +1,13 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError, formatEUR } from "@/lib/finance";
-import { StaffMealError, cancelStaffMeal, recordStaffMeals } from "@/lib/services/haccp/staff-meals";
+import { StaffMealError, cancelStaffMeal, mealPeople, recordStaffMeals } from "@/lib/services/haccp/staff-meals";
 import type { FormState } from "@/components/ui/action-form";
-import { asForm } from "@/lib/web/action-args";
+import { asForm, asText } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -14,34 +15,49 @@ function toError(e: unknown): FormState {
   if (e instanceof StaffMealError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
     return { status: "error", message: e.message };
   console.error("[repas-personnel]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function recordStaffMealAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      const r = await recordStaffMeals(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        mealDate: str(f, "mealDate"),
+        service: str(f, "service"),
+        employeeIds: f.getAll("employeeId").map(String),
+        beneficiaryName: str(f, "beneficiaryName"),
+        recipeId: str(f, "recipeId"),
+        portions: str(f, "portions"),
+        pricing: str(f, "pricing") as "offert",
+        amountPaid: str(f, "amountPaid"),
+        comment: str(f, "comment"),
+      });
+      revalidatePath("/menus/repas-personnel");
+      const paid = r.paid.isZero() ? "offert" : `${formatEUR(r.paid)} payé${r.count > 1 ? "s par chacun" : ""}`;
+      return {
+        status: "success",
+        message: `${r.count} repas enregistré${r.count > 1 ? "s" : ""} (${paid}${r.totalCost ? ` · coût matière ${formatEUR(r.totalCost)} par repas` : " · coût matière inconnu"}).`,
+      };
+    } catch (e) {
+      return toError(e);
+    }
+  });
+}
+
+/** Équipe du jour choisi (C01-208) : la date changée, « au planning » restait celle d'aujourd'hui. Null : pas pu être lue. */
+export async function mealPeopleAction(establishmentId: string, day: string) {
+  day = asText(day);
+  establishmentId = asText(establishmentId);
+  const s = await requirePage("stock.manage");
   try {
-    const r = await recordStaffMeals(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      mealDate: str(f, "mealDate"),
-      service: str(f, "service"),
-      employeeIds: f.getAll("employeeId").map(String),
-      beneficiaryName: str(f, "beneficiaryName"),
-      recipeId: str(f, "recipeId"),
-      portions: str(f, "portions"),
-      pricing: str(f, "pricing") as "offert",
-      amountPaid: str(f, "amountPaid"),
-      comment: str(f, "comment"),
-    });
-    revalidatePath("/menus/repas-personnel");
-    const paid = r.paid.isZero() ? "offert" : `${formatEUR(r.paid)} payé${r.count > 1 ? "s par chacun" : ""}`;
-    return {
-      status: "success",
-      message: `${r.count} repas enregistré${r.count > 1 ? "s" : ""} (${paid}${r.totalCost ? ` · coût matière ${formatEUR(r.totalCost)} par repas` : " · coût matière inconnu"}).`,
-    };
+    return await mealPeople(s.ctx, establishmentId, day);
   } catch (e) {
-    return toError(e);
+    toError(e);
+    return null;
   }
 }
 

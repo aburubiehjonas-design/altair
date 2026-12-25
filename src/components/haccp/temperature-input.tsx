@@ -1,4 +1,22 @@
 "use client";
+import type { KeyboardEvent } from "react";
+import { chiffresLatins } from "@/lib/format/nombre-saisi";
+
+/**
+ * Touche « Suivant » (Entrée) du clavier : passe au champ visible suivant de la saisie (températures et actions correctives).
+ * Sans cela, elle envoyait le formulaire : la tournée partait avec un seul relevé (appli HACCP, tour 10). Sur le dernier
+ * champ, Entrée enregistre comme avant.
+ */
+export function champSuivant(e: KeyboardEvent<HTMLInputElement>) {
+  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+  const ici = e.currentTarget;
+  const suivant = Array.from(
+    ici.form?.querySelectorAll<HTMLInputElement>("[data-temp-input], [data-temp-suite]") ?? [],
+  ).find((c) => ici.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING && c.offsetParent !== null);
+  if (!suivant) return;
+  e.preventDefault();
+  suivant.focus();
+}
 
 /**
  * Champ de température utilisable au clavier numérique de l'iPhone, qui n'a pas de touche « − » (v0.244).
@@ -54,6 +72,7 @@ export function TemperatureInput({
         required={required}
         value={`${neg ? "−" : ""}${digits}`}
         placeholder={placeholder}
+        onKeyDown={champSuivant}
         onChange={(e) => {
           const next = typedTemperature(e.target.value, { neg, digits }, defaultNeg);
           onChange(next.neg, next.digits);
@@ -65,9 +84,11 @@ export function TemperatureInput({
   );
 }
 
-/** Valeur envoyée au serveur : signe ASCII, vide sans chiffre. */
-export const signedTemperature = (neg: boolean, digits: string) =>
-  digits.trim() ? `${neg ? "-" : ""}${digits.trim()}` : "";
+/** Valeur envoyée au serveur : signe ASCII, vide sans chiffre. « 4, » (décimale pas tapée) vaut 4. */
+export const signedTemperature = (neg: boolean, digits: string) => {
+  const v = digits.trim().replace(/[.,]$/, "");
+  return v ? `${neg ? "-" : ""}${v}` : "";
+};
 
 /**
  * État après une frappe dans le champ. Le « − » seul, remplacé par les premiers chiffres (sélection, saisie
@@ -79,9 +100,9 @@ export function typedTemperature(
   prev: { neg: boolean; digits: string },
   defaultNeg = false,
 ): { neg: boolean; digits: string } {
-  const v = raw.trim();
+  const v = chiffresLatins(raw.trim());
   return {
-    neg: /^[-−]/.test(v) || (prev.neg && (prev.digits === "" || defaultNeg)),
+    neg: /^[-−–—]/.test(v) || (prev.neg && (prev.digits === "" || defaultNeg)),
     digits: v.replace(/[^\d,.]/g, ""),
   };
 }

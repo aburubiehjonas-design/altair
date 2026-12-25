@@ -1,0 +1,169 @@
+/** AltairPDF, « PDF en Excel » : les tableaux d'un PDF, ou d'un scan, dans un classeur (chantier 20). Serveur seulement. */
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { strFromU8 } from "fflate";
+import { openZip } from "@/lib/files/unzip";
+import { pluriel } from "@/lib/format/pluriel";
+import { loadImageSafe } from "@/lib/images/safe-image";
+import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
+import { contentChecks } from "./office";
+import { readablePlaces } from "./right-to-left";
+import { PdfEngineError, reportStep, runEngine } from "./exec";
+import { assertLang, eraseImages, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
+import { OCR_MAX_PAGES_PER_JOB } from "./limits";
+import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
+import type { QcCheck } from "./qc";
+import { parseBbox } from "./redact";
+import { renderPages, type Raster } from "./page-raster";
+import { RULES_DPI, pageRules, type Rules } from "./ruled";
+import { uprightText } from "./upright";
+import { pageGrid, readAmount, readPercent, type PlacedWord } from "./tables";
+
+const toCell = (text: string): BookCell | null => {
+  if (!text) return null;
+  const date = dateSerial(text);
+  if (date !== null) return { date };
+  const percent = readPercent(text);
+  if (percent) return percent;
+  const n = readAmount(isOddNegative(text) ? `-${text.replace(/[()\-−]/g, "").trim()}` : text);
+  return n ? { number: n.value, euros: n.euros } : { text };
+};
+
+/** Relit le classeur produit : chaque case attendue y est, avec sa valeur. Rend le nombre de cases manquantes. */
+export function missingCells(book: Uint8Array, sheets: (BookCell | null)[][][]): number {
+  const files = openZip(book);
+  let missing = 0;
+  sheets.forEach((rows, i) => {
+    const xml = strFromU8(files[`xl/worksheets/sheet${i + 1}.xml`] ?? new Uint8Array());
+    const found = [...xml.matchAll(/<(?:v|t)(?: [^>]*)?>([^<]*)<\/(?:v|t)>/g)].map((m) => m[1]!);
+    const want = rows.flat().filter((c): c is BookCell => !!c);
+    want.forEach((c, k) => {
+      const v = "text" in c ? null : "number" in c ? c.number : String(c.date);
+      if (found[k] === undefined || (v !== null && found[k] !== v)) missing++;
+    });
+  });
+  return missing;
+}
+
+/** Montant négatif écrit « (20,00) » ou « 5,00- » : lu comme Excel le lit, et signalé. Règle pure. */
+export const isOddNegative = (text: string) =>
+  /^\(\s?\d[\d\s.]*[.,]\d{2}\s?€?\s?\)$|^\d[\d\s.]*[.,]\d{2}\s?€?\s?[-−]$/.test(text.trim());
+
+/** Traits de la page, dans l'unité de ses mots : points du PDF, ou points de l'image lue pour une page scannée. */
+function rulesFor(
+  words: PlacedWord[],
+  page: Raster | undefined,
+  scan: { width: number; height: number } | undefined,
+  scanned: boolean,
+): Rules | undefined {
+  if (!page || !words.length || (scanned && !scan)) return undefined;
+  const { width, height } = scan ?? { width: (page.width * 72) / RULES_DPI, height: (page.height * 72) / RULES_DPI };
+  return pageRules(words, page, width, height);
+}
+
+export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
+  const source = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(source, "copy");
+  const upright = await uprightText(dir, source.viewPath);
+  const p = { ...source, viewPath: upright.path };
+  const bbox = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", p.viewPath, "-"], {
+    cwd: dir,
+    maxOutputBytes: 256 * 1024 * 1024,
+  });
+  const pages: PlacedWord[][] = parseBbox(bbox.stdout.toString("utf8")).map((x) => readablePlaces(x.words));
+  const scanned = pages.flatMap((w, i) => (w.length ? [] : [i + 1]));
+  if (scanned.length > OCR_MAX_PAGES_PER_JOB)
+    throw new PdfEngineError(
+      `${scanned.length} pages scannées à lire, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois : divisez le document.`,
+    );
+  if (scanned.length) await assertLang(dir, "fra+eng");
+  const scale = new Map<number, { width: number; height: number }>();
+  for (const [i, n] of scanned.entries()) {
+    reportStep(`Lecture de la page scannée ${i + 1} sur ${scanned.length}`);
+    const { path, turn, tilt } = await pageForOcr(dir, p, n);
+    const { words } = await ocrImageFile(dir, path, "fra+eng", n);
+    // Les traits sont cherchés sur la page telle qu'affichée : ceux d'une page remise droite ne correspondraient pas.
+    const { width, height } = await loadImageSafe(await readFile(path));
+    if (!turn && !tilt) scale.set(n, { width, height });
+    await eraseImages(dir, `ocr-${n}`);
+    pages[n - 1] = words.map((w) => ({
+      x0: w.box.x,
+      y0: w.box.y,
+      x1: w.box.x + w.box.w,
+      y1: w.box.y + w.box.h,
+      text: w.text,
+    }));
+  }
+  const grids: ReturnType<typeof pageGrid>[] = [];
+  for (let from = 1; from <= pages.length; from += 20) {
+    reportStep(`Recherche des tableaux, page ${from} sur ${pages.length}`);
+    const part = pages.slice(from - 1, from + 19);
+    const seen = await renderPages(dir, p.viewPath, [[from, from + part.length - 1]], RULES_DPI, true);
+    for (const [i, words] of part.entries())
+      grids.push(pageGrid(words, rulesFor(words, seen.get(from + i), scale.get(from + i), scanned.includes(from + i))));
+  }
+  reportStep("Écriture du classeur");
+  if (!grids.some((g) => g.grid.length)) throw new PdfEngineError("Aucun texte lu dans ce document.");
+  const sheets =
+    o.feuilles === "une"
+      ? [{ name: "Document", rows: grids.flatMap((g, i) => (i && g.grid.length ? [[], ...g.grid] : g.grid)) }]
+      : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
+  const cells = sheets.map((s) => ({ name: s.name, rows: s.rows.map((r) => r.map(toCell)) }));
+  const book = xlsxBook(cells);
+  const out = join(dir, "classeur.xlsx");
+  await writeFile(out, book);
+  const lost = missingCells(
+    book,
+    cells.map((c) => c.rows),
+  );
+  const tables = grids.reduce((n, g) => n + g.tables, 0);
+  const native = p.seenText.filter((_, i) => !scanned.includes(i + 1)).join("\n");
+  const written = sheets.flatMap((s) => s.rows.map((r) => r.join(" "))).join("\n");
+  const checks: QcCheck[] = [
+    {
+      label: "Classeur relu",
+      status: lost ? "echec" : "ok",
+      detail: lost ? `${pluriel(lost, "case")} mal écrite` : pluriel(cells.length, "feuille"),
+    },
+    // Un document entièrement scanné n'a pas de texte à comparer : la lecture OCR est alors signalée à relire.
+    ...(native.trim() ? contentChecks(native, written, 0.98) : []),
+    tables
+      ? {
+          label: "Tableaux",
+          status: "ok",
+          detail: `${pluriel(tables, "tableau", "tableaux")} reconnu${tables > 1 ? "s" : ""}`,
+        }
+      : {
+          label: "Tableaux",
+          status: "attention",
+          detail: "Aucun tableau reconnu : le texte est rangé ligne par ligne.",
+        },
+  ];
+  const odd = sheets.flatMap((s) => s.rows.flat()).filter(isOddNegative);
+  if (odd.length)
+    checks.push({
+      label: "Montants lus en négatif",
+      status: "attention",
+      detail: `${pluriel(odd.length, "montant écrit", "montants écrits")} entre parenthèses ou avec un moins à la fin : ${odd.slice(0, 5).join(" · ")}`,
+    });
+  if (scanned.length)
+    checks.push({
+      label: "Pages scannées",
+      status: "attention",
+      detail: `${pluriel(scanned.length, "page lue", "pages lues")} par OCR : vérifiez les chiffres avant de les utiliser.`,
+    });
+  return {
+    outputs: [
+      {
+        name: `${stem(p.name)}.xlsx`,
+        path: out,
+        mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        checks,
+      },
+    ],
+    notes: [
+      "Les montants et les dates sont de vrais nombres et de vraies dates. Un numéro (téléphone, SIRET) ou une écriture ambiguë reste du texte.",
+    ],
+    engines: ["Poppler", ...(scanned.length ? ["Tesseract"] : [])],
+  };
+}

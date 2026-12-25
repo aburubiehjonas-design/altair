@@ -7,8 +7,10 @@
  * `searchkeywords/impressions/monthly`). Rien n'est une position dans Google : le suivi montre seulement combien de fois la
  * fiche est apparue sur chaque recherche, mois par mois, tel que Google l'annonce (valeur exacte, ou « moins de N »).
  */
-import { placeName } from "@/lib/google-posts/rules";
+import { isGenericSearch, placeName } from "@/lib/google-posts/rules";
+import { cuisineKeywords } from "./rules";
 import { THEMES, isBranded } from "./weekly";
+import { plainText, textCovers, tokens } from "./words";
 
 export type KeywordSource = "quartier" | "cuisine" | "categorie" | "plat" | "avis" | "google";
 export const SOURCE_LABELS: Record<KeywordSource, string> = {
@@ -63,6 +65,11 @@ export interface PlannedKeyword {
   inDescription: boolean;
   inPosts: boolean;
   status: KeywordStatus;
+  /**
+   * Recherche relevée par Google à ne pas reprendre sans réfléchir : « nom » = contient un mot qui n'est ni courant ni à
+   * vous (nom d'un autre restaurant, d'une rue…) ; « proche » = « près de moi », que Google comprend tout seul.
+   */
+  caution: "nom" | "proche" | null;
   /** Recherche Google exacte retenue pour le suivi (peut être plus longue que le mot-clé). */
   matchedSearch: string | null;
 }
@@ -72,63 +79,46 @@ export interface KeywordPlan {
   /** Recherches sur le nom du restaurant (déjà gagnées), dernier mois relevé. */
   branded: { keyword: string; count: number | null; below: number | null }[];
   place: string | null;
+  /**
+   * Mots-clés comptés dans le score : les 10 premiers dans l'ordre du plan (choisis, ville, cuisine, catégorie, avis), quel que
+   * soit leur statut. Triés par statut, un mot-clé que Google se mettait à montrer sortait du compte et le score baissait.
+   */
+  main: PlannedKeyword[];
 }
 
+export const MAIN_MAX = 10;
 export const PLAN_MAX = 40;
 export const CHOSEN_MAX = 15;
 
-const STOP = new Set([
-  "a",
-  "à",
-  "au",
-  "aux",
-  "de",
-  "des",
-  "du",
-  "en",
-  "et",
-  "la",
-  "le",
-  "les",
-  "l",
-  "d",
-  "pour",
-  "sur",
-  "un",
-  "une",
-  "pres",
-  "près",
-  "chez",
-]);
-/** Texte simplifié pour comparer : minuscules, sans accents ni ponctuation. */
-export const plainText = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLocaleLowerCase("fr-FR")
-    .replace(/['’]/g, " ")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-/** Mots qui comptent (sans petits mots), au singulier simple (« pizzas » = « pizza »). */
-export function tokens(s: string): string[] {
-  return plainText(s)
-    .split(" ")
-    .filter((w) => w && !STOP.has(w))
-    .map((w) => (w.length > 3 && /[sx]$/.test(w) && !/(ss|us)$/.test(w) ? w.slice(0, -1) : w));
-}
-/** Le texte contient-il tous les mots du mot-clé (dans n'importe quel ordre) ? */
-export function textCovers(text: string | null | undefined, keyword: string): boolean {
-  if (!text) return false;
-  const have = new Set(tokens(text));
-  const need = tokens(keyword);
-  return need.length > 0 && need.every((w) => have.has(w));
-}
 const clean = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 
 /** Catégorie Google en mot-clé : « Restaurant italien » → « restaurant italien » ; « Restaurant » seul ignoré. */
 function categoryWord(c: string): string | null {
   const t = clean(c);
   return t.length >= 4 && t !== "restaurant" && t.length <= 40 ? t : null;
+}
+
+const NEARBY = /(^| )((pres|proche|autour) (de moi|d ici)|a proximite)( |$)/;
+/** Mots courants des recherches, en plus de ceux que les actualités Google savent déjà reconnaître. */
+const EVERYDAY = new Set(
+  tokens(
+    `${THEMES.join(" ")} menu carte formule buffet volonté plat jour nuit rapide ouvert ouverte aujourd'hui maintenant demain semaine prix
+     salle entreprise séminaire repas affaires noël réveillon nouvel an saint valentin terrasses calme moderne original avis adresse`,
+  ),
+);
+/** Une recherche faite de mots courants, de votre ville ou de vos propres mots (cuisine, plats, catégories) est sans risque. */
+function searchCaution(keyword: string, city: string | null, own: ReadonlySet<string>): PlannedKeyword["caution"] {
+  const text = plainText(keyword);
+  if (NEARBY.test(text)) return "proche";
+  const known = text.split(" ").every((w) => {
+    const t = tokens(w)[0];
+    return (
+      (t && (own.has(t) || EVERYDAY.has(t) || isGenericSearch(t, city))) ||
+      isGenericSearch(w, city) ||
+      /^\d{5}$/.test(w)
+    );
+  });
+  return known ? null : "nom";
 }
 
 /**
@@ -209,10 +199,10 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
     if (city && city !== at) add(`restaurant ${city}`, "quartier");
   }
   for (const c of i.cuisines.slice(0, 5)) {
-    const x = clean(c);
+    const x = cuisineKeywords(c);
     if (!x) continue;
-    add(at ? `restaurant ${x} ${at}` : `restaurant ${x}`, "cuisine");
-    if (city) add(`${x} ${city}`, "cuisine");
+    add(at ? `${x.restaurant} ${at}` : x.restaurant, "cuisine");
+    if (city) add(`${x.dish} ${city}`, "cuisine");
   }
   for (const c of i.googleCategories.slice(0, 4)) {
     const w = categoryWord(c);
@@ -223,15 +213,18 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
   for (const t of cited.themes) add(at ? `${t} ${at}` : t, "avis");
 
   const history = [...i.history].sort((a, b) => a.month.localeCompare(b.month));
+  // Dernier mois pas encore publié par Google : il ne fait pas passer un mot-clé trouvé pour perdu.
+  while (history.length && !history[history.length - 1]!.keywords.length) history.pop();
   const last = history[history.length - 1];
   const branded: KeywordPlan["branded"] = [];
   for (const k of last?.keywords ?? []) {
-    if (isBranded(k.keyword, i.name)) branded.push(k);
+    if (isBranded(k.keyword, i.name, i.city)) branded.push(k);
     else add(k.keyword, "google");
   }
   for (const m of history.slice(0, -1))
-    for (const k of m.keywords) if (!isBranded(k.keyword, i.name)) add(k.keyword, "google");
+    for (const k of m.keywords) if (!isBranded(k.keyword, i.name, i.city)) add(k.keyword, "google");
 
+  const own = new Set([...i.cuisines, ...i.googleCategories, ...i.dishes, ...i.chosen, ...areas].flatMap(tokens));
   const posts = i.recentPosts.join("\n");
   const keywords: PlannedKeyword[] = [...out.entries()].map(([key, v]) => {
     const months = history.map((m) => {
@@ -251,9 +244,13 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
       inDescription,
       inPosts,
       status: found ? "trouve" : chosen || inDescription || inPosts ? "travaille" : "a_travailler",
+      caution:
+        !chosen && v.sources.size === 1 && v.sources.has("google") ? searchCaution(v.keyword, i.city, own) : null,
       matchedSearch: [...months].reverse().find((m) => m.search)?.search ?? null,
     };
   });
+  // Le nom d'un autre restaurant ne compte jamais dans le score : on ne demande pas de l'écrire.
+  const main = keywords.filter((k) => !k.caution).slice(0, MAIN_MAX);
   const rank: Record<KeywordStatus, number> = { a_travailler: 1, travaille: 0, trouve: 2 };
   const lastVal = (k: PlannedKeyword) => {
     const m = k.months[k.months.length - 1];
@@ -267,7 +264,7 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
       b.sources.length - a.sources.length ||
       a.keyword.localeCompare(b.keyword, "fr"),
   );
-  return { keywords: keywords.slice(0, PLAN_MAX), months: history.map((m) => m.month), branded, place };
+  return { keywords: keywords.slice(0, PLAN_MAX), months: history.map((m) => m.month), branded, place, main };
 }
 
 /** Affichage d'une valeur Google : « 120 », « moins de 15 », ou null (absent ce mois-là). */
@@ -289,7 +286,7 @@ export function focusKeyword(chosen: readonly string[], found: readonly string[]
 export interface LocalScoreInput {
   /** Points du contrôle de la fiche (auditScore). */
   fiche: { earned: number; total: number };
-  /** 10 premiers mots-clés du plan : combien sont utilisés (description ou actualités) ou déjà trouvés par Google. */
+  /** 10 mots-clés principaux du plan : combien sont utilisés (description ou actualités) ou déjà trouvés par Google. */
   keywords: { covered: number; total: number };
   /** Actualités Google publiées ou planifiées sur 28 jours (objectif : 4, une par semaine). */
   posts28: number;

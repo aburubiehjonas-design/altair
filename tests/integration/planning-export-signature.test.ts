@@ -6,13 +6,8 @@ import { PDFDocument } from "pdf-lib";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  monthPlanningData,
-  monthPlanningPdf,
-  monthPlanningXlsx,
-  updateShift,
-} from "@/lib/services/team/planning";
+import { createShift, updateShift } from "@/lib/services/team/planning";
+import { monthPlanningData, monthPlanningPdf, monthPlanningXlsx } from "@/lib/services/team/planning-export-mois";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { monthSignatures, sendForSignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
@@ -97,7 +92,7 @@ beforeAll(async () => {
     })
   ).id;
   const g = await grantEmployeeAccess(A.ctx, lina);
-  const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", meta);
+  const s = await acceptInvite(g.token!, "MotDePasse-Essai-1", meta);
   linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
   shiftId = (
     await createShift(A.ctx, {

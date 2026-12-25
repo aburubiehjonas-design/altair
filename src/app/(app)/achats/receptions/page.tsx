@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { STALE_DAYS, receptionsByDate, type ReceptionState } from "@/lib/services/purchasing/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { Money, formatEUR } from "@/lib/finance";
@@ -36,6 +37,8 @@ export default async function ReceptionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
+  // « Commander » lit aussi le stock : pas de bouton vers un refus (C08-081).
+  const canOrder = hasPermission(s.ctx, "stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const [{ today, days: allDays, stale }, logos] = await Promise.all([
@@ -64,13 +67,14 @@ export default async function ReceptionsPage({
   };
   return (
     <>
-      <ModuleHeader title="Réceptions" addHref="/achats/catalogue" addLabel="Commander">
+      <ModuleHeader title="Réceptions" addHref={canOrder ? "/achats/catalogue" : undefined} addLabel="Commander">
         {scope.establishments.length > 1 ? (
           <AutoForm className="flex items-center gap-2" label="Établissement">
+            {etat && <input type="hidden" name="etat" value={etat} />}
             <Select
               name="e"
               defaultValue={scope.selection}
-              className="h-10 max-w-[9.5rem] truncate text-sm sm:max-w-none"
+              className="h-10 max-w-38 truncate text-sm sm:max-w-none"
               aria-label="Établissement"
             >
               <option value="all">Tous</option>
@@ -116,9 +120,11 @@ export default async function ReceptionsPage({
         <EmptyState
           title={etat ? "Rien dans cet onglet" : "Aucune livraison attendue"}
           action={
-            <Link href="/achats/catalogue" className={buttonClass("primary", "sm")}>
-              Commander
-            </Link>
+            canOrder && (
+              <Link href="/achats/catalogue" className={buttonClass("primary", "sm")}>
+                Commander
+              </Link>
+            )
           }
         />
       ) : (

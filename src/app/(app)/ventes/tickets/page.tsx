@@ -1,15 +1,16 @@
+import { PhoneTable, hideIfEmpty } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { CHANNEL_LABELS, Money, TICKET_FLAG_LABEL, formatEUR, type TicketFlag, type TicketSort } from "@/lib/finance";
 import { listTickets } from "@/lib/services/finance/sales-detail";
-import { getSalesDetail } from "@/lib/services/finance/sales-detail";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { DetailFilterForm, detailQuery, parseDetailFilters } from "../detail-filters";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneMore } from "@/components/ui/phone-more";
+import { connu } from "@/lib/format/dictionnaire";
 
 export const metadata: Metadata = { title: "Tickets de caisse" };
 
@@ -34,13 +35,17 @@ export default async function TicketsPage({
   const filters = parseDetailFilters(sp);
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const search = one(sp.q).slice(0, 80);
-  const sort = (one(sp.tri) in SORTS ? one(sp.tri) : "recent") as TicketSort;
+  const sort = (connu(SORTS, one(sp.tri)) ? one(sp.tri) : "recent") as TicketSort;
   const flag = (FLAGS as string[]).includes(one(sp.signal)) ? (one(sp.signal) as TicketFlag) : null;
   const page = Math.max(1, Number.parseInt(one(sp.page) || "1", 10) || 1);
-  const loaded = await Promise.all([
-    listTickets(s.ctx, scope.establishmentIds, scope.period, { ...filters, search, sort, flag, page, pageSize: 50 }),
-    getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { filters: {} }),
-  ]).catch((e: unknown) => {
+  const loaded = await listTickets(s.ctx, scope.establishmentIds, scope.period, {
+    ...filters,
+    search,
+    sort,
+    flag,
+    page,
+    pageSize: 50,
+  }).catch((e: unknown) => {
     if (e instanceof SalesVolumeError) return e;
     throw e;
   });
@@ -55,7 +60,7 @@ export default async function TicketsPage({
         </div>
       </>
     );
-  const [res, detail] = loaded;
+  const res = loaded;
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   const base = { e: scope.selection, from: scope.period.from, to: scope.period.to };
   const q = (extra: Record<string, string | null>) =>
@@ -88,7 +93,7 @@ export default async function TicketsPage({
         selection={scope.selection}
         period={scope.period}
         filters={res.withServerDetail ? filters : { ...filters, server: null }}
-        options={detail.options}
+        options={res.options}
       >
         <div>
           <label htmlFor="t-q" className="mb-1.5 block text-meta font-medium text-fg">
@@ -141,7 +146,9 @@ export default async function TicketsPage({
       </DetailFilterForm>
       <Card>
         {res.total === 0 ? (
-          <EmptyState title="Aucun ticket ne correspond" />
+          <EmptyState title="Aucun ticket ne correspond">
+            Élargissez les dates ou retirez un filtre. Vérifiez aussi que les ventes de ces jours sont bien arrivées.
+          </EmptyState>
         ) : (
           <>
             <p className="mb-2 text-xs text-muted" data-ticket-total={res.total}>
@@ -154,12 +161,12 @@ export default async function TicketsPage({
             </p>
             <PhoneMore count={res.rows.length}>
               <div className="overflow-x-auto">
-                <table className={`${tableClass} [&_th.text-right]:text-right`}>
+                <PhoneTable roomy className={`${tableClass} [&_th.text-right]:text-right`}>
                   <thead>
                     <tr>
+                      <th>Ticket</th>
                       <th>Date</th>
                       <th>Heure</th>
-                      <th>Ticket</th>
                       {scope.establishmentIds.length > 1 && <th>Établissement</th>}
                       <th>Service</th>
                       {res.withServerDetail && <th>Serveur</th>}
@@ -175,8 +182,6 @@ export default async function TicketsPage({
                   <tbody>
                     {res.rows.map((t) => (
                       <tr key={t.key} data-ticket={t.ticketRef}>
-                        <td className="num whitespace-nowrap">{fmtDay(t.businessDate)}</td>
-                        <td className="num">{t.time ?? "—"}</td>
                         <td>
                           <Link
                             className="whitespace-nowrap font-medium text-accent hover:underline"
@@ -185,24 +190,30 @@ export default async function TicketsPage({
                             {t.ticketRef}
                           </Link>
                         </td>
+                        <td className="num whitespace-nowrap">{fmtDay(t.businessDate)}</td>
+                        <td className={`num ${hideIfEmpty(t.time)}`}>{t.time ?? "—"}</td>
                         {scope.establishmentIds.length > 1 && (
                           <td className="text-xs">{estName.get(t.establishmentId)}</td>
                         )}
-                        <td className="text-xs">{t.service ?? "—"}</td>
-                        {res.withServerDetail && <td className="text-xs">{t.servers.join(", ") || "—"}</td>}
-                        <td className="text-xs">{t.table ?? "—"}</td>
-                        <td className="text-xs">{t.channel ? (CHANNEL_LABELS[t.channel] ?? t.channel) : "—"}</td>
-                        <td className="num text-right">{t.covers ?? "—"}</td>
-                        <td className="num text-right">
+                        <td className={`text-xs ${hideIfEmpty(t.service)}`}>{t.service ?? "—"}</td>
+                        {res.withServerDetail && (
+                          <td className={`text-xs ${hideIfEmpty(t.servers.join())}`}>{t.servers.join(", ") || "—"}</td>
+                        )}
+                        <td className={`text-xs ${hideIfEmpty(t.table)}`}>{t.table ?? "—"}</td>
+                        <td className={`text-xs ${hideIfEmpty(t.channel)}`}>
+                          {t.channel ? (CHANNEL_LABELS[t.channel] ?? t.channel) : "—"}
+                        </td>
+                        <td className={`num text-right ${hideIfEmpty(t.covers)}`}>{t.covers ?? "—"}</td>
+                        <td className={`num text-right ${hideIfEmpty(t.items)}`}>
                           {t.items ? t.items.replace(/\.?0+$/, "").replace(".", ",") : "—"}
                         </td>
                         <td className="num text-right">{eur(t.ttc)}</td>
-                        <td className="text-xs">
+                        <td className={`text-xs ${hideIfEmpty(t.payments.length > 0 || t.lineMethods.length > 0)}`}>
                           {t.payments.length
                             ? t.payments.map((p) => p.method).join(" + ")
                             : t.lineMethods.join(", ") || "—"}
                         </td>
-                        <td>
+                        <td className={`[grid-column:1/-1] ${hideIfEmpty(t.flags.some((f) => f !== "v1"))}`}>
                           {t.flags
                             .filter((f) => f !== "v1")
                             .map((f) => (
@@ -218,7 +229,7 @@ export default async function TicketsPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </PhoneMore>
             {res.pages > 1 && (

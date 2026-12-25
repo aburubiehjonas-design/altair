@@ -1,9 +1,10 @@
+import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PayslipBatchError, getPayslipBatch } from "@/lib/services/team/payslip-batches";
-import { MATCH_REASON_LABEL, monthLabel, type PageMatchReason } from "@/lib/team/payslip-split";
+import { MATCH_REASON_LABEL, monthLabel, needsCheck, type PageMatchReason } from "@/lib/team/payslip-split";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "RH · Vérifier les bulletins" };
 const TONE: Record<PageMatchReason, string> = {
   nir: "text-ok",
   nom: "text-ok",
+  verifier: "text-wait-ink-2",
   suite: "text-wait-ink-2",
   homonymes: "text-ko",
   recap: "text-muted",
@@ -35,7 +37,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
   const { batch: b, employees, alreadyFor } = data;
   const editable = b.status === "a_verifier" && b.hasFile;
   const toSort = b.pages.filter((p) => !p.employeeId && p.reason !== "recap").length;
-  const toCheck = b.pages.filter((p) => p.reason === "suite").length;
+  const toCheck = b.pages.filter((p) => needsCheck(p.reason)).length;
   const people = new Set(b.pages.map((p) => p.employeeId).filter(Boolean)).size;
   const already = employees.filter((e) => alreadyFor.includes(e.id) && b.pages.some((p) => p.employeeId === e.id));
   const name = (id: string | null) => employees.find((e) => e.id === id)?.name ?? "";
@@ -43,7 +45,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
     <>
       <PageHeader
         eyebrow="RH & Planning"
-        title={`Bulletins de ${monthLabel(b.period)}`}
+        title={`Bulletins ${deMois(monthLabel(b.period))}`}
         meta={`${b.fileName} · ${b.pageCount} page${b.pageCount > 1 ? "s" : ""} · ${people} salarié${people > 1 ? "s" : ""} reconnu${people > 1 ? "s" : ""}`}
         actions={
           <Link href={`/rh/bulletins?e=${b.establishmentId}`} className="text-sm font-semibold text-accent underline">
@@ -70,10 +72,12 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
         ></Alert>
       )}
       {editable && already.length > 0 && (
-        <Alert
-          tone="info"
-          title={`Déjà un bulletin de ${monthLabel(b.period)} pour : ${already.map((e) => e.name).join(", ")}.`}
-        />
+        <div className="mt-3">
+          <Alert
+            tone="info"
+            title={`Déjà un bulletin ${deMois(monthLabel(b.period))} pour : ${already.map((e) => e.name).join(", ")}.`}
+          />
+        </div>
       )}
       <Card className="mt-4">
         <CardTitle>Pages</CardTitle>
@@ -93,12 +97,12 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
             {[
               {
                 key: "check",
-                rows: b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || p.reason === "suite"),
+                rows: b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || needsCheck(p.reason)),
                 title: null,
               },
               {
                 key: "ok",
-                rows: b.pages.filter((p) => (p.employeeId && p.reason !== "suite") || p.reason === "recap"),
+                rows: b.pages.filter((p) => (p.employeeId && !needsCheck(p.reason)) || p.reason === "recap"),
                 title: "Pages reconnues",
               },
             ].map((grp) =>
@@ -106,8 +110,9 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
                 ? null
                 : (() => {
                     const table = (
-                      <div className="overflow-x-auto">
-                        <table className={tableClass} data-batch-pages={grp.key}>
+                      <div className="@container overflow-x-auto">
+                        {/* Au téléphone, le choix du salarié était hors de l'écran, à droite (C02-167). */}
+                        <table className={cn(tableClass, "@max-lg:table-cartes")} data-batch-pages={grp.key}>
                           <thead>
                             <tr>
                               <th>Page</th>
@@ -124,7 +129,10 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
                                 className={cn(!p.employeeId && p.reason !== "recap" && "[&_td]:bg-ko-mist")}
                               >
                                 <td className="whitespace-nowrap">
-                                  <b>{p.page}</b>{" "}
+                                  <b>
+                                    <span className="sm:hidden">Page </span>
+                                    {p.page}
+                                  </b>{" "}
                                   <a
                                     href={`/rh/bulletins/${b.id}/page/${p.page}`}
                                     target="_blank"
@@ -134,11 +142,13 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
                                     Voir
                                   </a>
                                 </td>
-                                <td className="max-w-[22rem] text-xs text-muted">{p.excerpt || "(aucun texte)"}</td>
+                                <td className="col-span-full max-w-88 text-xs text-muted">
+                                  {p.excerpt || "(aucun texte)"}
+                                </td>
                                 <td className={cn("text-xs font-semibold", TONE[p.reason as PageMatchReason])}>
                                   {MATCH_REASON_LABEL[p.reason as PageMatchReason] ?? p.reason}
                                 </td>
-                                <td>
+                                <td className="col-span-full">
                                   <Select
                                     name={`page-${p.page}`}
                                     defaultValue={p.employeeId ?? ""}

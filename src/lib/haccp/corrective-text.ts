@@ -84,3 +84,32 @@ export function correctiveTextProblem(text: string | null | undefined): string |
   if (t.length < 10 || words.length < 2 || letters < 8 || JUNK.has(n)) return CORRECTIVE_TEXT_HELP;
   return null;
 }
+
+/**
+ * Action corrective d'une saisie faite sans réseau (C01-088). La refuser au retour du réseau ferait perdre la mesure hors
+ * plage elle-même, une fois l'équipe partie : elle est enregistrée, l'écart s'ouvre et le texte dit qu'il reste à préciser.
+ */
+export function offlineCorrectiveText(text: string | null | undefined): string {
+  const t = (text ?? "").trim();
+  if (!correctiveTextProblem(t)) return t;
+  return `${t ? `« ${t.slice(0, 200)} »` : "Action non indiquée"} : à préciser (saisi sans réseau)`;
+}
+
+/** Fiche retirée après la saisie faite sans réseau : elle existait encore à ce moment-là, la saisie compte. */
+export const activeAt = (archivedAt: Date | string | null | undefined, at: Date | null | undefined): boolean =>
+  !archivedAt || (!!at && new Date(archivedAt).getTime() > at.getTime());
+
+/**
+ * Sépare « Constat. 1. Première consigne. 2. Deuxième consigne. » en constat et consignes. Une seule suite 1, 2, 3… compte :
+ * « 3 °C. 2 produits » ou un numéro de lot ne sont jamais coupés.
+ */
+export function splitSteps(text: string): { intro: string; steps: string[] } {
+  const starts: { at: number; from: number }[] = [];
+  for (const m of text.matchAll(/(^|\s)(\d{1,2})\. (?=\p{Lu})/gu))
+    if (Number(m[2]) === starts.length + 1) starts.push({ at: m.index, from: m.index + m[0].length });
+  if (starts.length < 2) return { intro: text, steps: [] };
+  return {
+    intro: text.slice(0, starts[0]!.at).trim(),
+    steps: starts.map((x, i) => text.slice(x.from, starts[i + 1]?.at).trim()),
+  };
+}

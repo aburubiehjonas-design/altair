@@ -11,9 +11,7 @@ import { PermissionDeniedError, assertPermission, hasPermission, type AccessCont
 import { D, resolvePurchaseControl, type PurchaseControl, type PurchaseControlRow } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { DomainError } from "@/lib/errors";
-
-export class PurchaseSettingsError extends DomainError {}
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 const rowOf = (r: typeof schema.purchaseControlSettings.$inferSelect | undefined): PurchaseControlRow | null =>
   r
@@ -97,9 +95,9 @@ export const purchaseControlSchema = z.object({
     .union([z.string(), z.number(), z.null()])
     .optional()
     .transform((v) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim()))
-    .refine((v) => v === null || /^\d{1,3}$/.test(v), "Fenêtre : nombre de jours entier")
+    .refine((v) => v === null || /^\d{1,3}$/.test(v), "Prix comparés sur : un nombre de jours entier")
     .transform((v) => (v === null ? null : Number.parseInt(v, 10)))
-    .refine((v) => v === null || (v >= 7 && v <= 365), "Fenêtre : entre 7 et 365 jours"),
+    .refine((v) => v === null || (v >= 7 && v <= 365), "Prix comparés sur : entre 7 et 365 jours"),
   receptionTolerancePct: pctField("Tolérance de réception", 50, true),
   priceTolerancePct: pctField("Tolérance d'écart de prix", 20, true),
   /** Case à cocher : « oui » bloque, « non » n'avertit que, vide = hériter. */
@@ -111,7 +109,14 @@ export const purchaseControlSchema = z.object({
 export type PurchaseControlInput = z.input<typeof purchaseControlSchema>;
 
 /** Enregistre (upsert) le réglage de l'organisation ou d'un établissement. Champs vides = hériter. */
-export async function savePurchaseControl(ctx: AccessContext, input: PurchaseControlInput, dbx: DB = defaultDb) {
+export const savePurchaseControl = recommenceSiDoublon(savePurchaseControlUneFois);
+async function savePurchaseControlUneFois(
+  ctx: AccessContext,
+  input: PurchaseControlInput,
+  dbx: DB = defaultDb,
+  /** Champs non touchés à l'écran : ils gardent la valeur enregistrée entre-temps par quelqu'un d'autre (C07-045). */
+  untouched: ReadonlySet<string> = new Set(),
+) {
   assertPermission(ctx, "purchases.manage");
   const data = purchaseControlSchema.parse(input);
   // Le réglage de l'organisation s'applique à tous les établissements : refusé à un responsable restreint.
@@ -125,12 +130,13 @@ export async function savePurchaseControl(ctx: AccessContext, input: PurchaseCon
   );
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select().from(t).where(where).for("update");
+    const pick = <K extends keyof PurchaseControlRow>(k: K) => (before && untouched.has(k) ? before[k] : data[k]);
     const values = {
-      riseThresholdPct: data.riseThresholdPct,
-      riseWindowDays: data.riseWindowDays,
-      receptionTolerancePct: data.receptionTolerancePct,
-      priceTolerancePct: data.priceTolerancePct,
-      requireCustomerRef: data.requireCustomerRef,
+      riseThresholdPct: pick("riseThresholdPct"),
+      riseWindowDays: pick("riseWindowDays"),
+      receptionTolerancePct: pick("receptionTolerancePct"),
+      priceTolerancePct: pick("priceTolerancePct"),
+      requireCustomerRef: pick("requireCustomerRef"),
       updatedBy: ctx.userId,
       updatedAt: new Date(),
     };

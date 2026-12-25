@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
@@ -173,14 +174,16 @@ export function SignupForm({ stamp }: { stamp: string }) {
     </div>
   );
   const legend = (n: number, t: string) => (
-    <legend className="mb-2 text-sm font-semibold text-fg">
-      <span className="mr-1.5 text-muted">{n}</span>
+    <legend className="mb-3 flex items-center gap-2 text-base font-semibold text-fg">
+      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs text-accent">
+        {n}
+      </span>
       {t}
     </legend>
   );
 
   return (
-    <form action={action} onSubmit={submit} className="space-y-5" data-signup-form>
+    <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-8" data-signup-form>
       <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
@@ -212,39 +215,35 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
       <fieldset className="space-y-3" data-signup-company>
         {legend(2, "La société")}
-        <div className="grid gap-3 sm:grid-cols-2">
-          {field("companyName", "Raison sociale", 120, {
-            required: true,
-            autoComplete: "organization",
-            placeholder: "Ex. SAS Les Tilleuls",
-          })}
-          <details className="rounded-lg border border-border px-3 py-2 sm:col-span-2" data-signup-more>
-            <summary className="cursor-pointer text-sm font-medium text-muted">
-              Plus d’informations (facultatif)
-            </summary>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
-              {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
-              {field("registeredAddress", "Siège social", 200)}
-              {field("representativeName", "Dirigeant", 120)}
-              {field("representativeTitle", "Qualité", 80, { placeholder: "Ex. Président" })}
-              {field(
-                "contactEmail",
-                "E-mail de la société",
-                200,
-                { type: "email", autoComplete: "off" },
-                "Reprend votre e-mail de connexion : modifiable.",
-              )}
-              {field(
-                "contactPhone",
-                "Téléphone de la société",
-                25,
-                { type: "tel", autoComplete: "tel", placeholder: "01 23 45 67 89" },
-                "L'annuaire public ne donne pas le téléphone.",
-              )}
-            </div>
-          </details>
-        </div>
+        {field("companyName", "Raison sociale", 120, {
+          required: true,
+          autoComplete: "organization",
+          placeholder: "Ex. SAS Les Tilleuls",
+        })}
+        <details className="rounded-lg border border-border px-3 py-2" data-signup-more>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Plus d’informations (facultatif)</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
+            {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
+            {field("registeredAddress", "Siège social", 200)}
+            {field("representativeName", "Dirigeant", 120)}
+            {field("representativeTitle", "Fonction", 80, { placeholder: "Ex. Président" })}
+            {field(
+              "contactEmail",
+              "E-mail de la société",
+              200,
+              { type: "email", autoComplete: "off" },
+              "Reprend votre e-mail de connexion\u00a0: modifiable.",
+            )}
+            {field(
+              "contactPhone",
+              "Téléphone de la société",
+              25,
+              { type: "tel", autoComplete: "tel", placeholder: "01 23 45 67 89" },
+              "L'annuaire public ne donne pas le téléphone.",
+            )}
+          </div>
+        </details>
         <input type="hidden" id="urssaf" name="urssaf" defaultValue="" />
       </fieldset>
 
@@ -254,8 +253,10 @@ export function SignupForm({ stamp }: { stamp: string }) {
           required: true,
           placeholder: "Ex. Les Tilleuls",
         })}
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-          {field("addressLine", "Adresse", 200, { autoComplete: "address-line1" })}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+          <div className="col-span-2 sm:col-span-1">
+            {field("addressLine", "Adresse", 200, { autoComplete: "address-line1" })}
+          </div>
           {field("postalCode", "Code postal", 5, { inputMode: "numeric", autoComplete: "postal-code" })}
           {field("city", "Ville", 80, { required: true, autoComplete: "address-level2" })}
         </div>
@@ -278,23 +279,35 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
       <fieldset className="space-y-3" data-signup-you>
         {legend(4, "Votre accès")}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           {field("firstName", "Prénom", 60, { required: true, autoComplete: "given-name" })}
           {field("lastName", "Nom", 60, { required: true, autoComplete: "family-name" })}
         </div>
         {field("email", "E-mail", 200, { required: true, type: "email", autoComplete: "email" })}
         <div className="grid gap-3 sm:grid-cols-2">
-          {field("password", "Mot de passe (12 caractères min.)", 256, {
-            required: true,
-            type: "password",
-            autoComplete: "new-password",
-            minLength: "12",
-          })}
-          {field("confirm", "Confirmation", 256, {
-            required: true,
-            type: "password",
-            autoComplete: "new-password",
-          })}
+          <div>
+            <Label htmlFor="password" required>
+              Mot de passe
+            </Label>
+            <PasswordInput
+              id="password"
+              name="password"
+              maxLength={256}
+              minLength={12}
+              required
+              autoComplete="new-password"
+              aria-describedby="password-aide"
+            />
+            <p id="password-aide" className="mt-1 text-xs text-muted">
+              12 caractères au minimum.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="confirm" required>
+              Confirmation
+            </Label>
+            <PasswordInput id="confirm" name="confirm" maxLength={256} required autoComplete="new-password" />
+          </div>
         </div>
       </fieldset>
 
@@ -328,12 +341,20 @@ export function SignupForm({ stamp }: { stamp: string }) {
         Vos modules (HACCP, RH &amp; Planning, Achats, Marketing, Finance) se choisissent à la première connexion.
       </p>
       <p className="text-center text-sm text-muted">
-        Déjà un compte ?{" "}
+        Déjà un compte&nbsp;?{" "}
         <Link
           href="/login"
-          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          className="text-accent underline underline-offset-2 inline-flex min-h-6 items-center pointer-coarse:min-h-11"
         >
           Se connecter
+        </Link>
+      </p>
+      <p className="text-center text-sm">
+        <Link
+          href="/decouvrir"
+          className="text-muted hover:text-fg inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+        >
+          ← Retour au site ALTAIR
         </Link>
       </p>
     </form>

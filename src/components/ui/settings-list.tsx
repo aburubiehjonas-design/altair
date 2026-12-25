@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, type LucideIcon } from "lucide-react";
 import { cn } from "./cn";
 
 /**
@@ -12,7 +12,8 @@ import { cn } from "./cn";
 
 export type SettingsTone = "haccp" | "achats" | "rh" | "marketing" | "reglages" | "pilotage" | "finance" | "clients";
 
-const TONE: Record<SettingsTone, string> = {
+/** Fond et couleur d'une pastille d'icône, par module. */
+export const SETTINGS_TONE: Record<SettingsTone, string> = {
   haccp: "bg-[var(--mod-haccp-soft)] text-[var(--mod-haccp)]",
   achats: "bg-[var(--mod-achats-soft)] text-[var(--mod-achats)]",
   rh: "bg-[var(--mod-rh-soft)] text-[var(--mod-rh)]",
@@ -54,7 +55,7 @@ export function SettingsGroup({
     <section {...data}>
       <h2 className="mb-2 flex items-center gap-2 px-1 text-lead font-semibold text-fg">
         {Icon && tone && (
-          <span aria-hidden className={cn("grid h-5 w-5 place-items-center rounded-md", TONE[tone])}>
+          <span aria-hidden className={cn("grid h-5 w-5 place-items-center rounded-md", SETTINGS_TONE[tone])}>
             <Icon className="h-3.5 w-3.5" />
           </span>
         )}
@@ -84,13 +85,25 @@ function RowBody({
   return (
     <>
       {Icon && (
-        <span aria-hidden className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", TONE[tone])}>
+        <span aria-hidden className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", SETTINGS_TONE[tone])}>
           <Icon className="h-4 w-4" />
         </span>
       )}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-fg">{label}</span>
-        {hint && <span className="block truncate text-meta text-muted">{hint}</span>}
+        {/* Audit 360° C07-010 : au téléphone, une explication passe à la ligne au lieu d'être coupée. Une explication
+            composée (adresse, SIRET…) garde sa propre mise en page. */}
+        {hint && (
+          <span
+            data-setting-hint
+            className={cn(
+              "text-meta text-muted [overflow-wrap:anywhere]",
+              typeof hint === "string" ? "line-clamp-3 sm:line-clamp-1" : "block sm:truncate",
+            )}
+          >
+            {hint}
+          </span>
+        )}
       </span>
       {value && <span className="hidden max-w-[45%] truncate text-right text-meta text-muted sm:block">{value}</span>}
     </>
@@ -107,15 +120,25 @@ export function SettingsLink({
   label,
   hint,
   value,
+  download,
   ...data
 }: {
   href: string;
+  /** Fichier à télécharger : lien ordinaire, sans navigation interne ni préchargement. */
+  download?: boolean;
   icon?: LucideIcon;
   tone?: SettingsTone;
   label: ReactNode;
   hint?: ReactNode;
   value?: ReactNode;
 } & Record<`data-${string}`, string | boolean | undefined>) {
+  if (download)
+    return (
+      <a href={href} download className={rowClass} {...data}>
+        <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
+        <Download aria-hidden className="h-4 w-4 shrink-0 text-muted" />
+      </a>
+    );
   return (
     <Link href={href} className={rowClass} {...data}>
       <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
@@ -132,6 +155,7 @@ export function SettingsDisclosure({
   hint,
   value,
   open,
+  id,
   children,
   ...data
 }: {
@@ -141,15 +165,27 @@ export function SettingsDisclosure({
   hint?: ReactNode;
   value?: ReactNode;
   open?: boolean;
+  /** Repère d'un lien direct (« page#regle »). */
+  id?: string;
   children: ReactNode;
 } & Record<`data-${string}`, string | boolean | undefined>) {
   return (
-    <details className="group" open={open} {...data}>
-      <summary className={cn(rowClass, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
-        <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
-        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="border-t border-border bg-surface-2/40 px-4 py-4">{children}</div>
+    <details id={id} className="group scroll-mt-24" open={open} {...data}>
+      <SettingsSummary icon={icon} tone={tone} label={label} hint={hint} value={value} />
+      <div className={settingsOpenClass}>{children}</div>
     </details>
+  );
+}
+
+/** Contenu ouvert d'une ligne dépliable. */
+export const settingsOpenClass = "border-t border-border bg-surface-2/40 px-4 py-4";
+
+/** Ligne à toucher d'un `details` (classe `group`) : seule, pour un `details` ouvert ou fermé par du code. */
+export function SettingsSummary(props: Parameters<typeof RowBody>[0]) {
+  return (
+    <summary className={cn(rowClass, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
+      <RowBody {...props} />
+      <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+    </summary>
   );
 }

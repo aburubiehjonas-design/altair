@@ -1,5 +1,35 @@
-@import "tailwindcss";
-@import "./teintes-anciennes.css";
+@import "tailwindcss" source("..");
+/* Mots de texte ou de code pris à tort pour des classes : inutiles, ils partaient sur chaque écran. */
+@source not inline("{[paie:acomptes],[pointeuse:photo-demandee],[tablette:appairage],[tablette:notifications],ordinal,blur,!relative,!hidden,table!}");
+
+/* Secours d'Inter sur Android, qui n'a pas Arial : Roboto élargie à la largeur d'Inter (mesurée sur des textes du site), pour
+   qu'aucune ligne ne se coupe autrement quand Inter arrive. iPhone, Mac et Windows utilisent l'Arial ajustée de next/font. */
+@font-face { font-family: "Inter Android"; src: local("Roboto"), local("Roboto-Regular"); font-weight: 400 500; size-adjust: 107.2%; ascent-override: 90.4%; descent-override: 22.5%; line-gap-override: 0%; }
+@font-face { font-family: "Inter Android"; src: local("Roboto Bold"), local("Roboto-Bold"); font-weight: 600 900; size-adjust: 107.2%; ascent-override: 90.4%; descent-override: 22.5%; line-gap-override: 0%; }
+/* Téléphone tenu en largeur : l'en-tête, la barre du bas et le panier prenaient la moitié de la hauteur. */
+@custom-variant couche (@media (max-height: 480px) and (orientation: landscape));
+
+/*
+ * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
+ * en `lab()` (0,6 Ko de plus sur chaque écran). Une couleur ajoutée sans figurer ici marche quand même.
+ *
+ * « inline » (audit 360°, C10-050) : la valeur est écrite directement dans la classe. Une couleur fixe avec une opacité (`bg-white/20`) était
+ * livrée deux fois, en clair puis en `color-mix()`, pour le même rendu : 0,3 Ko de moins sur chaque écran. À réserver aux
+ * couleurs qui ne changent jamais : celles d'un thème ou d'un module restent dans les autres blocs.
+ */
+@theme inline {
+  --color-white: #fff; --color-black: #000; --color-night: #081a3a; --color-coal: #1d1a1b;
+  --color-red-500: #fb2c36; --color-red-600: #e40014; --color-orange-500: #fe6e00;
+  --color-orange-700: #c53c00; --color-amber-500: #f99c00; --color-amber-800: #953d00;
+  --color-yellow-500: #edb200; --color-green-700: #008138; --color-green-800: #016630;
+  --color-emerald-500: #00bb7f; --color-emerald-600: #009767; --color-emerald-700: #007956;
+  --color-emerald-800: #005f46; --color-sky-500: #00a5ef; --color-sky-600: #0084cc;
+  --color-sky-700: #0069a4; --color-sky-800: #005986; --color-violet-500: #8d54ff;
+  --color-violet-800: #5d0ec0; --color-pink-500: #f6339a; --color-rose-500: #ff2357;
+  --color-rose-800: #a30037; --color-slate-500: #62748e; --color-slate-700: #314158;
+  --color-gray-200: #e5e7eb; --color-gray-300: #d1d5dc; --color-gray-400: #99a1af;
+  --color-gray-600: #4a5565; --color-zinc-500: #71717b;
+}
 
 /*
  * ALTAIR Design System v4 — « Aigle tricolore » : ivoire, bleu marine et rouge du logo (DESIGN_SYSTEM.md).
@@ -30,10 +60,6 @@
   --danger: #a8330a;          /* rouge orangé : se distingue du rouge de la marque */
   --info: #1b5fa8;
   --demo: #7429c9;
-  --success-solid: #19613a;
-  --warning-solid: #8a5200;
-  --danger-solid: #a8330a;
-  --info-solid: #1b5fa8;
   --field: #ffffff;
   --ring: #3a62a3;
   --ring-soft: rgb(12 57 116 / 0.15);
@@ -45,8 +71,6 @@
   --elev-lg: 0 2px 4px rgb(15 28 54 / 0.05), 0 24px 48px -20px rgb(15 28 54 / 0.28);
   --elev-accent: none;
   --side-bg: #0b2147;         /* fond des bandeaux « encre » (marine profond) */
-  --side-border: var(--border);
-  --ink-glow: rgb(222 58 58 / 0.32);
   --logo-surface: transparent;
   /* Couleur discrète de chaque catégorie (pictogrammes, pastilles) : texte AA sur sa teinte pâle. */
   --mod-espace: #4b5468;     --mod-espace-soft: #eceef3;
@@ -167,7 +191,6 @@
   --color-navy-mist: #eaf0fa;
   --color-navy-tint: #dce6f5;
   --color-navy-dot: #6b8fc4;
-  --color-night: #081a3a;
   --color-night-2: #06142e;
   --color-night-3: #0b2147;
   --color-sky: #2f6db5;
@@ -178,7 +201,6 @@
   --color-violet: #6b5bb5;
   --color-violet-ink: #4b3a7a;
   --color-violet-soft: #e6e0f3;
-  --color-coal: #1d1a1b;
   --color-stone: #b4b4b8;
 }
 
@@ -204,16 +226,17 @@
   --color-demo: var(--demo);
   --color-field: var(--field);
   --color-side: var(--side-bg);
-  /* Texte d'accent : nuance lisible (AA) sur chaque thème ; aplats d'état : nuance sur laquelle le blanc reste lisible. */
+  /* Texte d'accent : nuance lisible (AA) sur chaque thème ; aplats d'état : nuance sur laquelle le blanc reste
+     lisible, écrite en dur (jamais changée par .ink) pour que ses transparences soient calculées à la construction, une seule fois. */
   --text-color-accent: var(--accent-text);
-  --background-color-success: var(--success-solid);
-  --background-color-warning: var(--warning-solid);
-  --background-color-danger: var(--danger-solid);
-  --background-color-info: var(--info-solid);
-  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --background-color-success: #19613a;
+  --background-color-warning: #8a5200;
+  --background-color-danger: #a8330a;
+  --background-color-info: #1b5fa8;
+  --font-sans: var(--font-inter), "Inter", "Inter Android", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Une seule famille (refonte du 20/12/2026) : Inter partout ; « display » et « serif » restent des alias pour le code existant. */
-  --font-display: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-inter), "Inter", "Inter Android", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-inter), "Inter", "Inter Android", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   --radius-card: 12px;
   --radius-control: 8px;
@@ -236,6 +259,11 @@
 @layer base {
   main { overflow-wrap: break-word; }
   main h1 { overflow-wrap: anywhere; }
+  /* Un motif ou une note d'un seul tenant (adresse web, référence) passe à la ligne au lieu d'élargir la page : une
+     ligne qui se replie laisse ses textes rétrécir. Pas les blocs flex-1 (leur minimum les fait passer à la ligne), ni les étiquettes insécables. */
+  main .flex-wrap > :is(span, p):not(.flex-1, .whitespace-nowrap) { min-width: 0; }
+  /* À toutes les tailles : une liste au libellé très long ne pousse plus la page (« Profil métier », iPad en paysage). */
+  main :is(form, .flex, .grid) > :is(:has(> select), form) { max-width: 100%; }
   @media (max-width: 639px) {
     main .grid:not([class^="grid-cols"], [class*=" grid-cols"]) > * { min-width: 0; }
     main :is(form, .flex, .grid) > :is(.establishment-picker, :has(> select, > .establishment-picker), form) { min-width: 0; max-width: 100%; }
@@ -243,15 +271,12 @@
   }
 }
 
-/* Accessibilité (WCAG 2.1 AA, ADR-186) : `--accent` est la teinte des aplats (texte blanc lisible), `--accent-text` celle des liens ;
-   `--accent-fill` reste disponible pour le code qui le nomme. Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
-:root, .ink { --accent-fill: var(--accent); }
+/* Accessibilité (WCAG 2.1 AA, ADR-186) : `--accent` est la teinte des aplats (texte blanc lisible), `--accent-text` celle des liens.
+   Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
 :where(p, li, span, td, dd, label) > a.text-accent:not(.inline-flex):not(.flex):not(.block):not(.grid) { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Base ──────────────────────────────────────────────────────────────────────────────────────────────── */
 html, body { background: var(--bg); color: var(--text); }
-/* Défilement doux réservé au site public (ancres) : dans l'application il fausserait les glisser-déposer et les défilements programmés. */
-html:has(.site-smooth) { scroll-behavior: smooth; }
 html { scrollbar-color: var(--border-strong) transparent; }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 1; }
 h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: balance; }
@@ -259,6 +284,13 @@ h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: 
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
 /* Clavier (audit du 23/12/2026) : un champ atteint avec Tab ne reste pas sous une barre collée en haut ou en bas de l'écran. */
 :where(a, button, input, select, textarea, summary) { scroll-margin-block: 5.5rem; }
+/* Contrastes forcés (Windows) : les fonds disparaissent, un trait garde la forme des boutons et le nom ALTAIR reste dessiné. */
+@media (forced-colors: active) {
+  :where(button) { border: 1px solid; }
+  [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
+}
+/* Texte à lire (pages légales, inscription) : sans chiffres de largeur fixe, qui élargissaient aussi les tirets (« Faites - vous »). */
+.texte-courant { font-feature-settings: "cv11" 1, "ss01" 1; }
 .num { font-variant-numeric: tabular-nums; }
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
@@ -280,7 +312,8 @@ select.border-0:focus-visible { outline: 2px solid var(--ring); outline-offset: 
 :where(input, select, textarea)[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 :where(input, select, textarea):disabled { cursor: not-allowed; opacity: 0.6; }
 :where(input, textarea)::placeholder { color: var(--text-muted); }
-select:not([multiple], [size]) { appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 1rem; padding-right: 2rem; text-overflow: ellipsis; }
+/* overflow : sous Safari, un choix au texte très long élargissait la page, qui glissait de côté au téléphone (lot 30). */
+select:not([multiple], [size]) { appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 1rem; padding-right: 2rem; text-overflow: ellipsis; overflow: clip; }
 input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--accent); }
 input[type="checkbox"], input[type="radio"] { cursor: pointer; }
 /* Cases à cocher et boutons radio dessinés par le design system (même rendu en clair et en sombre, plus de carré gris natif). */
@@ -308,9 +341,7 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes draw { from { stroke-dashoffset: var(--len, 1000); } to { stroke-dashoffset: 0; } }
-@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @keyframes star-in { from { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.35); } to { opacity: 1; transform: scale(1); } }
 @keyframes shoot { 0% { opacity: 0; transform: rotate(24deg) translateX(0); } 2% { opacity: 1; } 9%, 100% { opacity: 0; transform: rotate(24deg) translateX(260px); } }
@@ -351,40 +382,36 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   .star-twinkle { animation: twinkle 4.5s ease-in-out infinite; }
   .sky-line { stroke-dasharray: var(--len, 1000); animation: draw 1.8s var(--ease-out-soft) 200ms backwards; }
   .star-in { transform-box: fill-box; transform-origin: center; animation: star-in 700ms var(--ease-out-soft) backwards; }
-  .fade-in { animation: fade-in 280ms ease-out both; }
   /* Entrée de page : le contenu monte de quelques pixels à chaque changement d'écran. */
   /* « backwards » et non « both » : une fois l'animation finie, plus aucun contexte d'empilement ne retient les barres fixes et les menus de la page. */
   /* v0.232 : 160 ms au lieu de 360 ms, le site paraissait plus lent qu'il ne l'est. */
   .page-enter { animation: fade-in 160ms var(--ease-out-soft) backwards; }
   /* Cascade des cartes retirée (refonte du 20/12/2026) : le contenu arrive d'un bloc, sans effet. */
-  .bar-grow { transform-origin: bottom; transform-box: fill-box; animation: grow-y 360ms var(--ease-out-soft) backwards; }
-  details[open] > summary ~ * { animation: pop 180ms var(--ease-out-soft) backwards; }
-  .skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.6s linear infinite; }
+  /* Enfants directs, jamais « summary ~ * » : un voisin universel fait recalculer toute la page au moindre ajout (v0.892). */
+  details[open] > :not(summary) { animation: pop 180ms var(--ease-out-soft) backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:has(.site-smooth) { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-.skeleton { background-color: var(--surface-2); border-radius: 8px; }
 
 /* Carte cliquable (refonte du 20/12/2026) : au survol, le filet se renforce seulement ; plus de soulèvement ni d'ombre. */
 .lift { transition: border-color 140ms ease, background-color 140ms ease; }
 @media (hover: hover) { .lift:hover { border-color: var(--border-strong); } }
 
-/* Halo et quadrillage décoratifs retirés (refonte du 20/12/2026, « pas de dégradés gratuits ») : classes gardées vides. */
-.halo, .grain-grid { background-image: none; }
 
 /* ── Menu latéral (design v4) : colonne ivoire 212 px (−20 % le 05/12/2026, demande du porteur), repliable en rail d'icônes (data-nav sur <html>) ─── */
 :root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 212px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
-.nav-rail-only { display: none; }
+/* Barre du bas de la tablette HACCP reliée (C01-033) : présente à TOUTES les largeurs, donc aussi en paysage (≥ 1024 px), où
+   --tabbar-h vaut 0 pour les comptes. Sans cette règle, « Enregistrer les relevés » se cachait dessous. 4 rem + trait + encoche. */
+@media screen { :root:has([data-tablet-tabs]) { --tabbar-h: calc(4rem + 1px + env(safe-area-inset-bottom)); } }
 /* Barre flottante du module Achats (v0.257) : posée 0,5 rem au-dessus de la zone du geste iPhone, 4,5 rem de haut.
    Tout ce qui se colle en bas (« Voir mon panier », barres d'action) doit passer AU-DESSUS : --tabbar-h vaut alors son bord haut. */
 @media (max-width: 1023px) { :root:has([data-module-tabbar]) { --tabbar-h: calc(4.25rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 1023px) and (max-height: 480px) and (orientation: landscape) { :root:has([data-module-tabbar]) { --tabbar-h: calc(3.25rem + env(safe-area-inset-bottom)); } }
 @media (min-width: 1024px) {
   :root { --tabbar-h: 0px; }
   :root[data-nav="rail"] { --nav-w: 72px; }
   :root[data-nav="rail"] .nav-label, :root[data-nav="rail"] .nav-group-title, :root[data-nav="rail"] .nav-extra { display: none; }
-  :root[data-nav="rail"] .nav-rail-only { display: flex; }
   /* Une seule navigation (UX lot 2b) : les sous-pages vivent dans la colonne ; colonne repliée en icônes → onglets dans la page. */
   :root[data-nav="rail"] .page-subnav { display: block; }
   :root[data-nav="rail"] .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
@@ -395,13 +422,10 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   :root:not([data-nav="rail"]):has([data-nav-recent]) [data-recent-pages] { display: none; }
   .app-grid { grid-template-columns: var(--nav-w) minmax(0, 1fr); transition: grid-template-columns 220ms var(--ease-out-soft); }
 }
-/* Planning sur tablette paysage (v0.431, audit R-07) : le menu passe en rail d'icônes pour que les 7 jours tiennent sans glisser. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  :root:has([data-planning-grid]) { --nav-w: 72px; }
-  :root:has([data-planning-grid]) .nav-label, :root:has([data-planning-grid]) .nav-group-title, :root:has([data-planning-grid]) .nav-extra { display: none; }
-  :root:has([data-planning-grid]) .nav-rail-only { display: flex; }
-  :root:has([data-planning-grid]) .page-subnav { display: block; }
-  :root:has([data-planning-grid]) .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+/* Aide de la page (audit 360°, chantier 17) : à l'ordinateur, la page laisse la place au volet. Le bouton dont parle le guide
+   n'est donc jamais caché derrière lui. */
+@media (min-width: 1280px) {
+  .app-grid:has(> dialog[data-page-help][open]) { padding-right: 396px; }
 }
 /* Un seul choix du restaurant (UX lot 2c, UX-10) : quand l'en-tête montre un restaurant précis, le choix répété dans la page
    disparaît (la page lit le même choix). Il reste quand l'en-tête est sur « Tous » et que la page veut un seul restaurant.
@@ -428,18 +452,38 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   * { animation: none !important; }
 }
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
-/* iOS agrandit la page quand un champ a une police < 16 px : on l'évite sur téléphone. */
-@media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; } }
+/* iOS agrandit la page quand un champ a une police < 16 px : jamais moins sur téléphone. Le champ grandit avec le texte choisi
+   par la personne, jusqu'à 22 px ; date et heure ensemble restent à 16 px, sinon l'heure sort du champ. */
+@media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: clamp(16px, 1rem, 22px); } input[type="datetime-local"] { font-size: 16px !important; } }
 .touch-manipulation { touch-action: manipulation; }
-/* Texte agrandi par la personne (tour 20, v0.866) : en rem, la largeur ne passe sous 19,9 rem qu'avec une police du navigateur
-   agrandie (un téléphone de 320 px fait 20 rem). Le bandeau passe à la ligne et les boutons grandissent avec leur texte. */
-@media (max-width: 19.9rem) {
-  header.sticky { height: auto; min-height: calc(3.5rem + env(safe-area-inset-top)); flex-wrap: wrap; padding-bottom: 0.25rem; }
-  body { overflow-wrap: anywhere; }
+/* Texte agrandi par la personne (tour 20, v0.866) : moins de 19,9 rem de large, police du navigateur ou réglage de l'iPhone
+   (attribut posé par src/lib/web/grand-texte.ts ; un téléphone de 320 px fait 20 rem). Le bandeau passe à la ligne et les boutons grandissent avec leur texte. */
+:where([data-grand-texte]) {
+  /* Bandeau sur plusieurs lignes : il défile avec la page au lieu de couvrir l'écran. */
+  header.sticky { position: relative; height: auto; min-height: calc(3.5rem + env(safe-area-inset-top)); flex-wrap: wrap; padding-bottom: 0.25rem; }
+  /* Filtres et totaux collés aux bords : ils défilent aussi, il ne restait plus de place pour la liste. */
+  main .sticky:not(th, td) { position: relative; inset: auto; }
+  body, main { overflow-wrap: anywhere; }
   input, select, textarea { max-width: 100%; min-width: 0; }
   [role="tablist"] { flex-wrap: wrap; max-width: 100%; }
-  main.grid > * { min-width: 0; }
-  main :is(.flex, .inline-flex):not(.overflow-x-auto) { flex-wrap: wrap; max-width: 100%; }
+  main.grid > *, main .grid > * { min-width: 0; }
+  /* Une pile (flex-col) ne passe jamais à la ligne : ses éléments partaient dans une deuxième colonne, hors de l'écran. */
+  main :is(.flex, .inline-flex):not(.overflow-x-auto) { max-width: 100%; }
+  main :is(.flex, .inline-flex):not(.overflow-x-auto, .flex-col, a.inline-flex, button) { flex-wrap: wrap; }
+  /* Case à cocher ou icône d'un message : elle reste à côté de son texte au lieu de passer seule sur une ligne (v0.1131.0). */
+  main :is(label:has(> input:is([type="checkbox"], [type="radio"])), [role="status"], [role="alert"]):is(.flex, .inline-flex) { flex-wrap: nowrap; }
+  main :is(.flex, .inline-flex):not(.overflow-x-auto) > * { max-width: 100%; }
+  main .truncate { white-space: normal; }
+  main [class*="line-clamp-"] { -webkit-line-clamp: none; }
+  main .flex:not(.overflow-x-auto, .flex-col) > .flex-1 { flex-basis: 5rem; min-width: 0; }
+  /* Deux cartes côte à côte coupaient les mots et les montants (« 0,0 / 0 € ») : une seule colonne. */
+  main :is(.grid-cols-2, .grid-cols-3, .grid-cols-4), main :is(dl, ol, ul, li, form *)[class*="grid-cols-["] { grid-template-columns: minmax(0, 1fr); }
+  /* Une carte sur deux colonnes en recréait une seconde, par-dessus la première (AltairPDF). */
+  main :is(.grid-cols-2, .grid-cols-3, .grid-cols-4) > [class*="col-span-"] { grid-column: auto; }
+  main :is(.min-w-\[9rem\], .min-w-\[10rem\], .min-w-\[12rem\], .min-w-\[16rem\]) { min-width: 0; }
+  main :is(.w-48, .w-56, .w-64), main :is(.w-48, .w-56, .w-64) svg { max-width: 100%; }
+  main :has(> table) { overflow-x: auto; }
+  nav.fixed .w-12 { width: 100%; }
   main :is(.min-w-40, .min-w-44, .min-w-48, .min-w-52, .min-w-56, .min-w-60, .min-w-64) { min-width: 0; }
   main :not(td, th, pre).whitespace-nowrap { white-space: normal; }
   :is(button, a, label).h-8 { height: auto; min-height: 2rem; }
@@ -447,6 +491,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   :is(button, a, label).h-10 { height: auto; min-height: 2.5rem; }
   :is(button, a, label).h-11 { height: auto; min-height: 2.75rem; }
   :is(button, a, label).h-12 { height: auto; min-height: 3rem; }
+  /* Menu ouvert : à la fin, sinon les règles du dessus le réduisaient à la largeur de son bouton (une lettre par ligne). */
+  :is(details > .absolute, [role="menu"], [role="tooltip"]) { min-width: min(14rem, 100vw - 1rem); max-width: calc(100vw - 1rem); }
 }
 /* Tableau dans une zone de défilement focalisable (role="region" tabIndex 0) : c'est la zone qui défile au clavier,
    pas le tableau, qui sinon devient une seconde zone défilante sans focus (axe « scrollable-region-focusable »). */
@@ -457,6 +503,12 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
  * viewport et par NoZoom ; l'échelle maximale 1 empêche aussi Safari d'agrandir la page quand on touche un champ.
  */
 html { touch-action: manipulation; }
+/* Fenêtre ouverte : la page derrière ne défile plus (on la retrouvait ailleurs) ; la place de la barre de défilement est gardée. */
+@media screen {
+  html:has([aria-modal="true"], [data-create-drawer]) { overflow: hidden; scrollbar-gutter: stable; }
+  /* À part : un vieux Safari sans `:modal` ignorerait toute la ligne. Pas `dialog[open]` : l'aide s'ouvre à côté de la page. */
+  html:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }
+}
 /* Panier Achats ouvert (v0.301) : un seul en-tête « ← Mon panier », sans le titre « Commander » au-dessus. */
 :root:has([data-cart]) [data-module-header] { display: none; }
 
@@ -494,19 +546,12 @@ html { touch-action: manipulation; }
 a[data-hors-appli="masque"] { display: none !important; }
 a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decoration: none; }
 
-/* HACCP (H-03, audit v0.429) : phrase d'en-tête sur une ligne à l'ordinateur, aucune sur téléphone et tablette ;
-   pas de surtitre « ALTAIR HACCP » sur la tablette appairée. */
-[data-haccp] [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
-@media (max-width: 1023px) { [data-haccp] [data-page-desc] { display: none; } }
-[data-tablet] [data-haccp] [data-page-desc], [data-tablet] [data-haccp] [data-page-eyebrow] { display: none; }
 /* Moins de texte au téléphone (audit UX du 19/12/2026, lot 4, D2) : la phrase d'en-tête d'une page tient en deux lignes au
    plus ; le titre et le contenu montent d'un écran. La phrase entière reste lue par les lecteurs d'écran. */
 @media (max-width: 639px) { [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
-/* HACCP au doigt (H-19, audit v0.429) : sur écran tactile, chaque champ, bouton et lien-bouton fait au moins 44 px. */
-@media (pointer: coarse) {
-  [data-haccp] :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, button, a.inline-flex) { min-height: 44px; }
-  [data-haccp] summary { min-height: 44px; display: flex; align-items: center; }
-}
+[data-page-desc][data-ouvert] { display: block; -webkit-line-clamp: none; overflow: visible; }
+/* Audit 360° C07-021 : avec de gros caractères, ces explications s'affichent en entier au lieu d'être coupées. */
+:where([data-grand-texte]) { [data-page-desc], [data-setting-hint] { display: block; -webkit-line-clamp: none; overflow: visible; } }
 /* Au doigt, partout dans l'application (UX-12/13, audit UX v0.462) : téléphone ET tablette, quelle que soit la largeur
    (iPad paysage compris), chaque bouton, lien-bouton, champ, liste et onglet offre au moins 44 × 44 px ; cases à cocher
    agrandies. Souris inchangée. Une petite pastille garde sa taille et étend sa zone de toucher (data-touch-halo). Une grille volontairement dense s'exclut avec data-dense (ses cellules ouvrent un panneau). */
@@ -533,35 +578,9 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
   .app-grid main td > a:not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]):not([data-dense] *) { padding-block: 15px; }
 }
 
-/* ── Planning : cartes de shift, poignées et bouton « + » des cases (audit performance PERF-12, v0.642) ──── */
-/* Une classe courte au lieu des mêmes longues listes répétées sur les ~200 shifts et ~160 cases d'une semaine
-   (page et données envoyées au navigateur). Couche « components » : un utilitaire posé à côté garde la priorité. */
-@layer components {
-  .pl-card { @apply block rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight; }
-  .pl-card-head { @apply flex items-center justify-between gap-1; }
-  .pl-card-name { @apply truncate font-semibold; }
-  .pl-card-time { display: block; }
-  .pl-cell { @apply border-l border-border/60 px-1; }
-  .pl-drag { cursor: grab; }
-  .pl-drag:active { cursor: grabbing; }
-  .pl-hover:hover { @apply ring-1 ring-accent/60; }
-  .pl-edge { @apply absolute inset-y-0 w-2 cursor-ew-resize touch-none opacity-0 transition-opacity hover:bg-fg/20; }
-  .pl-edge::after { content: ""; @apply absolute inset-y-1.5 w-0.5 rounded bg-fg/40; }
-  .pl-edge-s { @apply left-0 rounded-l-md; }
-  .pl-edge-s::after { @apply left-0.5; }
-  .pl-edge-e { @apply right-0 rounded-r-md; }
-  .pl-edge-e::after { @apply right-0.5; }
-  [data-shift-id]:hover > .pl-edge { opacity: 1; }
-  @media (pointer: coarse) { .pl-edge { opacity: 1; } }
-  .pl-add { @apply mt-auto self-start rounded px-1 text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg; }
-  td:hover .pl-add, .pl-add:focus { opacity: 1; }
-  .pl-add::before {
-    content: "";
-    display: block;
-    @apply h-3.5 w-3.5;
-    background: currentColor;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
-  }
+/* Audit 360°, chantier 17, tour 12 : sans souris, un mot qui porte une explication est souligné de points ; un toucher l'affiche. */
+@media (hover: none) {
+  :is(span, th, td, p, dd)[title]:not([title=""], [data-figure], .truncate, [aria-hidden=true], :is(a, button, label, summary, [role=button], [data-day-track]) *) { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 }
 
 /* Fil d'Ariane masqué dès le rendu serveur sur une page qui figure dans ses propres sous-pages (PERF-19, v0.642). */
@@ -597,39 +616,37 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 .phone-fold-summary::-webkit-details-marker { display: none; }
 @supports selector(::details-content) {
   @media (min-width: 640px) {
-    .phone-fold > .phone-fold-summary { display: none; }
+    .phone-fold > .phone-fold-summary, .app-grid .phone-fold > summary.phone-fold-summary:not([data-dense] *) { display: none; }
     .phone-fold::details-content { content-visibility: visible; display: block; height: auto; }
     .phone-fold > div { margin-top: 0; }
   }
 }
 
+/* Actions d'une ligne de mercuriale : repliées au téléphone, toujours visibles dès 768 px ; un navigateur ancien garde le bouton (mercuriales/page.tsx). */
+.row-actions > summary::-webkit-details-marker { display: none; }
+@supports selector(::details-content) {
+  @media (min-width: 768px) {
+    .row-actions > summary, .app-grid .row-actions > summary:not([data-dense] *) { display: none; }
+    .row-actions::details-content { content-visibility: visible; display: block; height: auto; }
+  }
+}
+
 /* Audit design D-05 (v0.753) : signature de la marque. Fine bande en haut de l'application et des pages de compte, aux
    couleurs du logo : marine, filet blanc, rouge (aplats, pas de dégradé). Le rouge reste sinon réservé à l'urgent. */
-.brand-stripe { position: relative; }
+/* « :not(.sticky) » : hors calque, « relative » l'emportait sur « sticky top-0 » et le bandeau partait au défilement. */
+.brand-stripe:not(.sticky) { position: relative; }
+/* Touche Tab vers le haut : l'élément atteint s'arrête sous le bandeau, pas derrière. */
+@layer base { main :is(a, button, input, select, textarea, summary, [tabindex], [id]) { scroll-margin-top: 5rem; } }
 .brand-stripe::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; pointer-events: none;
   background: linear-gradient(90deg, var(--color-accent, #0c3974) 0 78%, #fff 78% 79%, #c42f33 79% 100%);
 }
 @media print { .brand-stripe::before { display: none; } }
 
-/* Fiche d'accès d'un membre (audit rôles RO-03, 21/12/2026) : le résumé du rôle complet choisi, ou les cartes par module. */
-[data-role-scope] [data-role-summary-for] { display: none; }
-[data-role-scope]:has(select[name="role"] option[value=""]:checked) [data-module-cards] { display: block; }
-[data-role-scope]:not(:has(select[name="role"] option[value=""]:checked)) [data-module-cards] { display: none; }
-[data-role-scope]:has(option[value="admin"]:checked) [data-role-summary-for="admin"],
-[data-role-scope]:has(option[value="director"]:checked) [data-role-summary-for="director"],
-[data-role-scope]:has(option[value="manager"]:checked) [data-role-summary-for="manager"],
-[data-role-scope]:has(option[value="rh"]:checked) [data-role-summary-for="rh"],
-[data-role-scope]:has(option[value="controller"]:checked) [data-role-summary-for="controller"],
-[data-role-scope]:has(option[value="purchasing"]:checked) [data-role-summary-for="purchasing"],
-[data-role-scope]:has(option[value="accountant"]:checked) [data-role-summary-for="accountant"],
-[data-role-scope]:has(option[value="chef"]:checked) [data-role-summary-for="chef"],
-[data-role-scope]:has(option[value="viewer"]:checked) [data-role-summary-for="viewer"],
-[data-role-scope]:has(option[value="staff"]:checked) [data-role-summary-for="staff"],
-[data-role-scope]:has(option[value="cuisine"]:checked) [data-role-summary-for="cuisine"] { display: block; }
 
-/* Audit design D-06 (v0.754) : longues listes au téléphone, 20 lignes puis « Afficher les N suivantes » (PhoneMore). */
-@media (max-width: 639.98px) {
+/* Audit design D-06 (v0.754) : longues listes au téléphone, 20 lignes puis « Afficher les N suivantes » (PhoneMore).
+   À l'écran seulement : une feuille A4 est plus étroite qu'une tablette, le registre imprimé perdait ses lignes repliées. */
+@media screen and (max-width: 639.98px) {
   [data-phone-more="closed"] ul > li:nth-child(n + 21),
   [data-phone-more="closed"] tbody > tr:nth-child(n + 21) {
     display: none;
@@ -642,4 +659,94 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   [data-phone-more="closed"][data-step="5"] tbody > tr:nth-child(n + 6) {
     display: none;
   }
+  [data-phone-more="closed"][data-step="3"] ul > li:nth-child(n + 4),
+  [data-phone-more="closed"][data-step="3"] tbody > tr:nth-child(n + 4) {
+    display: none;
+  }
+}
+/* `partout` avec un pas de 10, hors HACCP (analyse des clients) : sans cette règle, le bouton « Afficher les suivantes »
+   s'affichait à l'ordinateur sous une liste déjà entière (C04-207). Imprimé, tout sort. */
+@media screen {
+  [data-phone-more="closed"][data-more-partout][data-step="10"] ul > li:nth-child(n + 11) {
+    display: none;
+  }
+}
+
+/*
+ * Tableau en cartes (composant PhoneTable) : posé par une requête de conteneur, donc selon la place réelle du tableau.
+ * `!important` : l'emporte sur les marges, largeurs minimales et alignements écrits sur chaque cellule.
+ */
+@utility table-cartes {
+  display: block !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  & > thead {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & > tbody,
+  & > tfoot {
+    display: block;
+  }
+  & > * > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(7rem, 22%), 1fr));
+    gap: 0.375rem 1rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  & > tbody:last-child > tr:last-child,
+  & > tfoot > tr:last-child {
+    border-bottom: 0;
+  }
+  & > :not(thead) > tr > * {
+    display: block !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  /* Pastilles et listes déroulantes longues : elles passent à la ligne ou se resserrent au lieu de sortir de la carte. */
+  & > :not(thead) > tr > * :is(span, select) {
+    max-width: 100%;
+  }
+  & > :not(thead) > tr > * :is(a, span) {
+    white-space: normal !important;
+  }
+  & > :not(thead) > tr > :first-child {
+    font-weight: 500;
+  }
+  & > :not(thead) > tr > :empty {
+    display: none !important;
+  }
+  & > :not(thead) > tr > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+}
+/* Tableaux en fiches, écrit une seule fois pour toutes les tailles (C19-221) : un bouton ne se coupe jamais au milieu d'un
+   mot (« Supprimer » s'écrivait « S / u / p ») ; le titre et une cellule avec un formulaire prennent toute la largeur de la
+   fiche (« grid-column » est sans effet quand le tableau reste un tableau). */
+[class*="table-cartes"] {
+  & button { flex-shrink: 0; overflow-wrap: normal; }
+  & > :not(thead) > tr > :is(:first-child, [colspan], :has(form :is(input:not([type="hidden"]), select, textarea))) { grid-column: 1 / -1; }
+}
+
+/* Annulation ouverte en bas d'un tableau : le tableau défile en largeur, il coupait le formulaire et
+   « Confirmer » restait caché dessous (appli HACCP, tour 46). La place est réservée tant que le volet est ouvert. */
+.overflow-x-auto:has(details[data-annuler][open]) {
+  padding-bottom: 12rem;
 }

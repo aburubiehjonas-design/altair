@@ -10,13 +10,17 @@ import {
   requestProfileCorrection,
   updateMyContact,
 } from "@/lib/services/team/employee-space";
+import { CONTACT_FIELDS, readShownContact } from "@/lib/team/contact-shown";
+import { readShownAvailability } from "@/lib/team/availability";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/account/onboarding";
-import { TeamError } from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
 import { EmployeeFileError, saveMyAvailability } from "@/lib/services/team/employee-file";
 import type { FormState } from "@/components/ui/action-form";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import { asForm, asText } from "@/lib/web/action-args";
+import { switchOrganizationAction } from "../(app)/actions";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
 /** Actions de « Mon espace » (v0.276) reprises de l'Espace salarié : absences et coordonnées. */
 async function run(fn: () => Promise<unknown>, ok: string, path: string): Promise<FormState> {
@@ -41,7 +45,7 @@ async function run(fn: () => Promise<unknown>, ok: string, path: string): Promis
     )
       return { status: "error", message: e.message };
     console.error("[mon espace]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -50,23 +54,28 @@ export async function requestMyAbsenceAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("self.view");
   deliverAfterResponse(s.ctx.organizationId);
-  return run(
-    () =>
-      requestAbsence(s.ctx, {
-        kind: str(f, "kind"),
-        part: (str(f, "part") || "journee") as "journee",
-        startDate: str(f, "startDate"),
-        endDate: str(f, "endDate"),
-        comment: str(f, "comment"),
-      }),
-    "Demande envoyée à votre responsable.",
-    "/mon-planning/absences",
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(
+      () =>
+        requestAbsence(s.ctx, {
+          kind: str(f, "kind"),
+          part: (str(f, "part") || "journee") as "journee",
+          startDate: str(f, "startDate"),
+          endDate: str(f, "endDate"),
+          comment: str(f, "comment"),
+        }),
+      "Demande envoyée à votre responsable.",
+      "/mon-planning/absences",
+    ),
   );
 }
 export async function cancelMyRequestAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
-  return run(() => cancelAbsenceRequest(s.ctx, str(f, "id")), "Demande annulée.", "/mon-planning/absences");
+  const r = await run(() => cancelAbsenceRequest(s.ctx, str(f, "id")), "Demande annulée.", "/mon-planning/absences");
+  // Déjà traitée par le responsable : la page montre sa réponse à côté du refus, au lieu de rester « En attente ».
+  if (r?.status === "error") revalidatePath("/mon-planning/absences");
+  return r;
 }
 export async function updateMyContactAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -75,12 +84,9 @@ export async function updateMyContactAction(_p: FormState, f: FormData): Promise
     () =>
       updateMyContact(
         s.ctx,
-        Object.fromEntries(
-          ["phone", "addressLine", "postalCode", "city", "emergencyContact", "emergencyPhone"].map((k) => [
-            k,
-            str(f, k),
-          ]),
-        ),
+        Object.fromEntries(CONTACT_FIELDS.map((k) => [k, str(f, k)])),
+        undefined,
+        readShownContact(f.get("avant")),
       ),
     "Coordonnées enregistrées.",
     "/mon-planning/moi",
@@ -91,10 +97,12 @@ export async function updateMyContactAction(_p: FormState, f: FormData): Promise
 export async function requestCorrectionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
-  return run(
-    () => requestProfileCorrection(s.ctx, { field: str(f, "field"), message: str(f, "message") }),
-    "Demande envoyée à votre responsable.",
-    "/mon-planning/moi",
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(
+      () => requestProfileCorrection(s.ctx, { field: str(f, "field"), message: str(f, "message") }),
+      "Demande envoyée à votre responsable.",
+      "/mon-planning/moi",
+    ),
   );
 }
 
@@ -122,7 +130,7 @@ export async function saveMyAvailabilityAction(_p: FormState, f: FormData): Prom
     note: str(f, `note${w}`),
   }));
   return run(
-    () => saveMyAvailability(s.ctx, days),
+    () => saveMyAvailability(s.ctx, days, undefined, readShownAvailability(f.get("avant"))),
     "Disponibilités enregistrées : votre responsable les voit au planning.",
     "/mon-planning/disponibilites",
   );
@@ -144,4 +152,14 @@ export async function lookupMyAddressAction(
     if (e instanceof AddressDirectoryError) return { ok: false, error: e.message };
     return { ok: false, error: "Suggestions indisponibles pour le moment : saisissez à la main." };
   }
+}
+
+/** Salarié de plusieurs sociétés : ouvre l'autre (appartenance vérifiée par l'action commune), sur son planning. */
+export async function switchMyCompanyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  f.set("back", "/mon-planning");
+  // Le cadre (nom de la société, onglets, cloche) est commun à toutes les pages : sans cela, il gardait l'ancienne société.
+  revalidatePath("/mon-planning", "layout");
+  await switchOrganizationAction(f);
+  return { status: "error", message: "Société introuvable. Rechargez la page." };
 }

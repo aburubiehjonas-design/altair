@@ -1,6 +1,9 @@
 "use client";
 /** Formulaires interactifs de la fiche salarié (v0.211) : disponibilités, mutuelle, document à générer. */
+import { suggestedDocTitle } from "@/lib/team/contract-checks";
+import { MonthInput } from "@/components/ui/month-input";
 import { trouve } from "@/lib/format/sans-accent";
+import { shownAvailability } from "@/lib/team/availability";
 import { openAppFile } from "@/components/shell/store-app-files";
 import { PenLine } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -29,7 +32,7 @@ const DOC_KEYS = [
 ];
 
 const primary =
-  "inline-flex h-10 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
+  "inline-flex h-10 pointer-coarse:h-12 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
 const secondary =
   "inline-flex h-10 items-center justify-center rounded-full border border-border bg-surface px-5 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
@@ -54,10 +57,21 @@ export function AvailabilityForm({
   note?: string;
 }) {
   const [st, setSt] = useState<Record<number, string>>(Object.fromEntries(days.map((d) => [d.weekday, d.status])));
+  // Page relue (enregistrement, retour dans l'appli) : un jour pas touché à l'écran prend la valeur enregistrée entre-temps.
+  const [seen, setSeen] = useState(days);
+  if (shownAvailability(seen) !== shownAvailability(days)) {
+    const was = new Map(seen.map((d) => [d.weekday, d.status]));
+    setSeen(days);
+    setSt(
+      Object.fromEntries(
+        days.map((d) => [d.weekday, st[d.weekday] === was.get(d.weekday) ? d.status : (st[d.weekday] ?? d.status)]),
+      ),
+    );
+  }
   return (
     <ActionForm
       action={action}
-      hidden={employeeId ? { employeeId } : undefined}
+      hidden={{ ...(employeeId ? { employeeId } : {}), avant: shownAvailability(days) }}
       submit="Enregistrer les disponibilités"
       buttonClass={primary}
       className="space-y-4"
@@ -102,8 +116,8 @@ export function AvailabilityForm({
                 name={`note${d.weekday}`}
                 defaultValue={d.note ?? ""}
                 maxLength={200}
-                placeholder="Remarque (facultatif)"
-                className="h-9 min-w-0 flex-1"
+                placeholder="Remarque"
+                className="h-9 min-w-32 flex-1"
               />
             </div>
           </div>
@@ -177,11 +191,21 @@ export function CoverageForm({
             <Input id="cov-insurer" name="insurer" maxLength={120} placeholder="Nom de l'organisme" />
           </div>
           <div>
-            <Label htmlFor="cov-er">Part employeur (€ / mois)</Label>
+            <Label
+              htmlFor="cov-er"
+              aide="Ce que le restaurant paie chaque mois pour la mutuelle de ce salarié. Le montant est sur le bulletin de paie."
+            >
+              Part employeur (€ / mois)
+            </Label>
             <Input id="cov-er" name="employerShare" inputMode="decimal" />
           </div>
           <div>
-            <Label htmlFor="cov-ee">Part salarié (€ / mois)</Label>
+            <Label
+              htmlFor="cov-ee"
+              aide="Ce qui est retiré chaque mois du salaire pour la mutuelle. Le montant est sur le bulletin de paie."
+            >
+              Part salarié (€ / mois)
+            </Label>
             <Input id="cov-ee" name="employeeShare" inputMode="decimal" />
           </div>
         </div>
@@ -269,7 +293,7 @@ export function GenerateDocumentForm({
     setValue(v);
     const n = models.find((x) => x.value === v);
     if (n) {
-      setTitle(`${n.label} · ${n.detail}`.slice(0, 120));
+      setTitle(suggestedDocTitle(n));
       setCat(n.category);
     }
   };
@@ -412,8 +436,7 @@ export function GenerateDocumentForm({
       {m?.kind === "releve_heures" && (
         <label className="block text-xs text-muted">
           Mois
-          <input
-            type="month"
+          <MonthInput
             name="month"
             max={today.slice(0, 7)}
             defaultValue={today.slice(0, 7)}
@@ -430,7 +453,7 @@ export function GenerateDocumentForm({
           </label>
           <label className="text-xs text-muted">
             Mois
-            <input type="month" name="month" className={small} />
+            <MonthInput name="month" className={small} />
           </label>
         </div>
       )}

@@ -1,9 +1,12 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { saveServiceAction } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
@@ -29,14 +32,19 @@ export type ServiceInitial = {
   active: boolean;
 };
 
+const joursTries = (d: number[]) => [...d].sort().join(",");
+
 export function ServiceForm({ establishmentId, initial }: { establishmentId: string; initial: ServiceInitial }) {
-  const [s, action, pending] = useActionState(saveServiceAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(saveServiceAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const [active, setActive] = useState(initial.active);
+  // Jours et case « Ouvert » tels qu'affichés au départ : ils ne suivent pas la page si un collègue les change.
+  const [vus, setVus] = useState({ weekdays: joursTries(initial.weekdays), active: initial.active });
   const ref = useRef<HTMLFormElement>(null);
-  if (useChanged(s) && s.status === "success" && !initial.id) {
-    setDays([1, 2, 3, 4, 5, 6, 7]);
+  if (useChanged(s) && s.status === "success") {
+    if (initial.id) setVus({ weekdays: joursTries(days), active });
+    else setDays([1, 2, 3, 4, 5, 6, 7]);
   }
   useEffect(() => {
     if (s.status === "success" && !initial.id) {
@@ -46,8 +54,27 @@ export function ServiceForm({ establishmentId, initial }: { establishmentId: str
   const p = initial.id ?? "new";
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3">
+      {initial.id && <OpenedSince />}
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.id && (
+        <input
+          type="hidden"
+          name={CHAMPS_LUS}
+          value={champsLus({
+            name: initial.name,
+            weekdays: vus.weekdays,
+            firstTime: initial.firstTime,
+            lastTime: initial.lastTime,
+            slotMinutes: String(initial.slotMinutes),
+            slotCapacity: initial.slotCapacity,
+            serviceCapacity: initial.serviceCapacity,
+            durationMinutes: String(initial.durationMinutes),
+            active: vus.active ? "1" : "0",
+          })}
+        />
+      )}
+      <input type="hidden" name="weekdays" value={joursTries(days)} />
       <input type="hidden" name="active" value={active ? "1" : "0"} />
       {days.map((d) => (
         <input key={d} type="hidden" name="weekday" value={d} />

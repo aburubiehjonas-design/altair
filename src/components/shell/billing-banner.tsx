@@ -6,9 +6,8 @@ const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris
 const SHOWN_DAYS = 30;
 
 const WHY = {
-  refus: "Paiement refusé. À régler",
-  litige: "Paiement contesté. À régler",
-  etablissement: "Un établissement n'a pas d'abonnement. À compléter",
+  facture: "Une facture est à régler",
+  etablissement: "Un restaurant n'a pas d'abonnement. À compléter",
 } as const;
 
 export function BillingBanner({ state }: { state: BillingState }) {

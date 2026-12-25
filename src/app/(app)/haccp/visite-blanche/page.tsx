@@ -1,8 +1,9 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
+import { cesure } from "@/lib/format/cesure";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
 import { haccpVisiteBlanche, VISITE_WINDOW_DAYS } from "@/lib/services/haccp/haccp-visite-blanche";
 import { DOMAINS, LEVELS, severityLabel, type GapSeverity, type VisiteLevel } from "@/lib/haccp/visite-blanche";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -13,14 +14,14 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 export const metadata: Metadata = { title: "Visite blanche HACCP" };
 
 const LEVEL_TONE: Record<VisiteLevel, { bar: string; box: string; text: string }> = {
-  tres_satisfaisant: { bar: "bg-success", box: "border-success/40 bg-success/[0.07]", text: "text-success" },
-  satisfaisant: { bar: "bg-success/60", box: "border-success/30 bg-success/[0.05]", text: "text-success" },
-  a_ameliorer: { bar: "bg-warning", box: "border-warning/40 bg-warning/[0.07]", text: "text-warning" },
-  a_corriger_urgence: { bar: "bg-danger", box: "border-danger/40 bg-danger/[0.07]", text: "text-danger" },
+  tres_satisfaisant: { bar: "bg-success", box: "border-success/40 bg-success/7", text: "text-success" },
+  satisfaisant: { bar: "bg-success/60", box: "border-success/30 bg-success/5", text: "text-success" },
+  a_ameliorer: { bar: "bg-warning", box: "border-warning/40 bg-warning/7", text: "text-warning" },
+  a_corriger_urgence: { bar: "bg-danger", box: "border-danger/40 bg-danger/7", text: "text-danger" },
 };
 const SEVERITY_TONE: Record<GapSeverity, string> = {
-  urgent: "border-danger/40 bg-danger/[0.05]",
-  majeur: "border-warning/40 bg-warning/[0.05]",
+  urgent: "border-danger/40 bg-danger/5",
+  majeur: "border-warning/40 bg-warning/5",
   mineur: "border-border bg-surface",
   conseil: "border-border bg-surface-2/50",
 };
@@ -46,8 +47,7 @@ export default async function VisiteBlanchePage({
   const counted = r ? r.gaps.filter((g) => g.severity !== "conseil") : [];
   const advice = r ? r.gaps.filter((g) => g.severity === "conseil") : [];
   // Audit total v0.700 AX-08 (v0.702) : en lecture seule, « Nouvelle réception » (refusée) devient la liste des réceptions.
-  const canRecord = hasPermission(s.ctx, "haccp.record");
-  const go = (href: string) => (canRecord ? href : href.replace("/haccp/receptions/nouvelle", "/haccp/receptions"));
+  const go = (href: string) => lienOuvrable(s.ctx, href) ?? href;
   return (
     <>
       <PageHeader
@@ -92,7 +92,7 @@ export default async function VisiteBlanchePage({
                       i === levelIdx ? "font-semibold text-fg" : "text-muted",
                     )}
                   >
-                    {l.label}
+                    {cesure(l.label)}
                     {i === levelIdx && <span className="sr-only"> (votre niveau)</span>}
                   </p>
                 </li>
@@ -107,11 +107,14 @@ export default async function VisiteBlanchePage({
           {counted.length > 0 && (
             <section aria-labelledby="vb-ecarts" className="space-y-3">
               <h2 id="vb-ecarts" className="text-base font-semibold">{`À reprendre (${counted.length})`}</h2>
-              <ul className="space-y-3">
+              <ul className="grid gap-3 lg:grid-cols-2">
                 {counted.map((g) => (
                   <li
                     key={g.id}
-                    className={cn("rounded-2xl border p-4 shadow-xs", SEVERITY_TONE[g.severity])}
+                    className={cn(
+                      "flex flex-col items-start rounded-2xl border p-4 shadow-xs",
+                      SEVERITY_TONE[g.severity],
+                    )}
                     data-gap={g.id}
                   >
                     <div className="flex flex-wrap items-center gap-2">
@@ -123,14 +126,14 @@ export default async function VisiteBlanchePage({
                       <span className="text-xs text-muted">{DOMAINS[g.domain]}</span>
                     </div>
                     <p className="mt-2 font-semibold">{g.title}</p>
-                    <details className="mt-1 text-sm">
-                      <summary className="cursor-pointer text-xs font-semibold text-muted">Pourquoi ?</summary>
+                    <details className="mb-3 mt-1 text-sm">
+                      <summary className="cursor-pointer text-xs font-semibold text-muted">Pourquoi&nbsp;?</summary>
                       <p className="mt-1">{g.todo}</p>
                       <p className="mt-1 text-xs text-muted">{g.why}</p>
                     </details>
                     <Link
                       href={go(g.href)}
-                      className="mt-3 inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent touch-manipulation hover:bg-accent-strong"
+                      className="mt-auto inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent touch-manipulation hover:bg-accent-strong"
                     >
                       {g.cta}
                       <ArrowRight className="h-4 w-4" aria-hidden />

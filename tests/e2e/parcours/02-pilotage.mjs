@@ -3,7 +3,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { strToU8, zipSync } from "fflate";
-import { BASE, pickFilter } from "../lib.mjs";
+import { BASE, acceptNextConfirm, pickFilter, setCentralPurchasing } from "../lib.mjs";
 
 /** Parcours e2e › Pilotage : tableau de bord, imports, charges, résultat, budget, prévisions, profil. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ step, shot, loginAs, owner }) {
@@ -16,6 +16,23 @@ export default async function parcours({ step, shot, loginAs, owner }) {
       0,
       "aucun lien vers un module « à venir » sur l'accueil",
     );
+    // Audit 360° chantier 08, tour 25 : Administratif manquait dans « Mes modules » alors que ses tâches sont sur l'accueil.
+    await owner.page.locator('[data-packs-home] a[data-pack="administratif"][href="/administratif"]').waitFor();
+    // Tour 29 : le nom d'un module d'un seul mot tient sur une ligne, jamais coupé au milieu.
+    const lines = await owner.page
+      .locator('[data-packs-home] a[data-pack="administratif"] span.line-clamp-2')
+      .evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+    assert.equal(lines, 1, "« Administratif » sur une seule ligne");
+    // Tour 34 : « 15 min, 30 min, 1 h, Tout » sur une ligne à toutes les largeurs d'ordinateur.
+    const size = owner.page.viewportSize();
+    for (const width of [1024, 1280]) {
+      await owner.page.setViewportSize({ width, height: 800 });
+      const tops = await owner.page
+        .locator("[data-home-time] a")
+        .evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+      assert.ok(tops <= 1, `choix du temps sur ${tops} lignes à ${width} px`);
+    }
+    if (size) await owner.page.setViewportSize(size);
     await shot(owner.page, "02-dashboard");
   });
 
@@ -149,7 +166,10 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await inv.getByRole("button", { name: "Inviter" }).click();
     await inv.getByLabel("Lien à copier").waitFor();
     assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
-    await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
+    await p
+      .locator('[data-member="claire.compta@demo.altair.local"]')
+      .getByText(/invitation valable jusqu'au \d{2}\/\d{2}\/\d{4}/)
+      .waitFor();
     // Rôles par module (v0.251) : HACCP en modification et Achats en lecture, montrés en pastilles.
     await p.goto(BASE + "/administration/membres");
     await p.locator("[data-invite-open]").click();
@@ -242,7 +262,13 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await owner.page.goto(BASE + "/finance/budget");
     const vs = owner.page.locator("[data-budget-vs-actual]");
     await vs.getByText(/Budget et réalisé/).waitFor();
-    assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+    // Le 1er du mois, aucune journée n'est terminée : la page l'annonce et ne compare pas encore.
+    const first = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }).endsWith("-01");
+    if (first) await vs.getByText("la comparaison démarre demain").waitFor();
+    assert.match(
+      await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(),
+      first ? /^—$/ : /% de l'objectif/,
+    );
     await pickFilter(owner.page, "#b-e", { label: "Brasserie Démo" }, /e=/);
     const month = new Date().toISOString().slice(0, 7);
     const box = owner.page.locator(`[data-budget-month="${month}"]`);
@@ -312,6 +338,22 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.getByRole("button", { name: "Changer le mot de passe" }).waitFor();
     assert.equal(await p.getByText("Appareils connus").count(), 0, "plus de liste des appareils");
     assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
+    // Audit 360° (chantier 18) : autres appareils, copie de mes données, fermeture pour le propriétaire, déconnexion.
+    await p.locator("[data-devices-link]").waitFor();
+    assert.equal(await p.locator("[data-delete-account]").count(), 0, "l'équipe ALTAIR ne se supprime pas d'ici");
+    // Propriétaire ordinaire : le compte de démonstration quitte l'équipe achats ALTAIR le temps du contrôle.
+    await setCentralPurchasing(false);
+    try {
+      await p.reload();
+      await p.locator("[data-close-account]").waitFor();
+      assert.equal(await p.locator("[data-delete-account]").count(), 0, "le propriétaire ferme ou transfère");
+    } finally {
+      await setCentralPurchasing(true);
+    }
+    await p.locator("[data-account-logout] button").waitFor();
+    const mine = await p.request.get(BASE + "/profil/mes-donnees");
+    assert.equal(mine.status(), 200);
+    assert.match(mine.headers()["content-type"] ?? "", /spreadsheetml/);
     await p.locator("[data-install-card] summary").click();
     await p.locator("[data-install-card] [data-install]").waitFor();
     const identityBox = await p.locator("[data-identity]").boundingBox();
@@ -323,8 +365,40 @@ export default async function parcours({ step, shot, loginAs, owner }) {
       "plus de carte de double authentification",
     );
     await shot(p, "08-profil");
+    await p.goto(BASE + "/profil/appareils");
+    await p.locator("[data-current-device]").waitFor();
     await p.goto(BASE + "/");
     await p.goto(BASE + "/finance/resultat");
     assert.deepEqual(violations, [], "aucune violation CSP");
+  });
+
+  await step("IA.LTAIR : question, suite, refus d'agir, historique effacé", async () => {
+    const { page: p } = await loginAs("demo.direction@altair.local");
+    await p.waitForURL(BASE + "/");
+    await p.locator("[data-idea-link]").click();
+    await p.waitForURL(/\/ialtair/);
+    await p.getByText("sans service d'intelligence artificielle").first().waitFor();
+    await p.fill("#question", "Quel est mon CA le mois dernier ?");
+    await p.press("#question", "Enter");
+    await p.waitForURL(/\/ialtair\?c=/);
+    await p.locator('[data-bloc="ca"] [data-figure]').first().waitFor();
+    assert.match(await p.locator('[data-bloc="ca"] [data-sources]').first().innerText(), /Sources dans ALTAIR/);
+    const pose = async (q, bloc) => {
+      const n = await p.locator("[data-conversation] > li").count();
+      await p.fill("#question", q);
+      await p.press("#question", "Enter");
+      await p
+        .locator("[data-conversation] > li")
+        .nth(n + 1)
+        .waitFor();
+      await p.locator(`[data-conversation] > li:last-child [data-bloc="${bloc}"]`).waitFor();
+    };
+    await pose("et la semaine dernière ?", "ca");
+    await pose("supprime la facture 12", "action");
+    await shot(p, "02-ialtair");
+    acceptNextConfirm(p);
+    await p.getByRole("button", { name: "Effacer la conversation" }).click();
+    await p.waitForURL(/effacee=1/);
+    await p.getByText("Conversation effacée.").waitFor();
   });
 }

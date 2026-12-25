@@ -1,3 +1,6 @@
+import { PhoneTable } from "@/components/ui/phone-table";
+import { deMois } from "@/lib/home/dates";
+import { monthLabel } from "@/lib/team/timesheet";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -5,6 +8,7 @@ import { cpMonthly } from "@/lib/services/team/rh-overview";
 import { cpMonthChoices, frDate, monthShort } from "@/lib/team/rh";
 import { fmtDays, isNegative } from "@/lib/team/leave";
 import { todayParis } from "@/lib/web/scope";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
@@ -69,7 +73,7 @@ export default async function RhLeavePage({
           <p className="text-sm text-muted">Aucun salarié avec des congés payés sur ce mois.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-cp-table>
+            <PhoneTable className={tableClass} data-cp-table>
               <thead>
                 <tr>
                   <th>Salarié</th>
@@ -90,7 +94,10 @@ export default async function RhLeavePage({
                       </Link>
                       <span className="block text-xs text-muted">{l.subtitle}</span>
                     </td>
-                    <td className="num text-right">{days(l.row.balancePrev)}</td>
+                    <td className="num text-right">
+                      {days(l.row.balancePrev)}
+                      {l.row.toConfirm && <span className="block text-xs text-warning">à confirmer</span>}
+                    </td>
                     <td className="num text-right">{days(l.row.acquired)}</td>
                     <td className="num text-right">{days(l.row.takenInMonth)}</td>
                     {when !== "past" && (
@@ -108,16 +115,23 @@ export default async function RhLeavePage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
+            <MotsDuTableau
+              mots={{
+                "Solde N-1": "Les jours qui restent de l'année de congés précédente. Ils sont utilisés en premier.",
+                "Posés à venir": "Les congés déjà inscrits au planning après aujourd'hui.",
+                "Solde total": "Tout ce qu'il reste à prendre, une fois les congés déjà posés retirés.",
+              }}
+            />
           </div>
         )}
       </Card>
       <p className="mt-3 text-xs text-muted">
         {when === "past"
-          ? `Mois passé : ce qui était acquis, pris et le solde à la fin de ${label}.`
+          ? `Mois passé : ce qui était acquis, pris et le solde à la fin ${deMois(monthLabel(month))}.`
           : when === "current"
             ? "Mois en cours : acquis projeté à la fin du mois, congés déjà posés retirés du solde."
-            : `Mois à venir : projection avec les congés déjà posés au planning jusqu'à la fin de ${label}.`}{" "}
+            : `Mois à venir : projection avec les congés déjà posés au planning jusqu'à la fin ${deMois(monthLabel(month))}.`}{" "}
         En jours {unit === "ouvres" ? "ouvrés" : "ouvrables"}. « Corriger » (reprise du bulletin de paie) reste possible
         sur la fiche congés de chaque salarié, avec motif et journal. Le bulletin de paie fait foi.
       </p>

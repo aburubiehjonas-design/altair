@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { and, eq, sql } from "drizzle-orm";
+import type { PoolClient } from "pg";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createSession, getSession } from "@/lib/services/core/auth";
 import {
@@ -13,6 +15,7 @@ import {
   cancelClientDeletion,
   clientDeletionPreview,
   deleteClient,
+  deleteClientNow,
   endAssistance,
   assistanceHistory,
   getPlatformClient,
@@ -20,7 +23,7 @@ import {
   startAssistance,
 } from "@/lib/services/platform/platform-admin";
 import { populateDemoOrganization } from "@/lib/demo/build";
-import { runAccountClosures } from "@/lib/services/account/account-closure";
+import { closeDueAccounts, runAccountClosures } from "@/lib/services/account/account-closure";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -71,6 +74,10 @@ describe("renommer un client", () => {
       PlatformAccessError,
     );
     await expect(renameClient(A.userId, { organizationId: A.org.id, name: " A " })).rejects.toThrow(/entre 2 et 80/);
+    // Nom des inscriptions effacées, masquées des listes : un client ainsi renommé disparaîtrait (C14-028).
+    await expect(renameClient(A.userId, { organizationId: R.org.id, name: PURGED_SIGNUP_NAME })).rejects.toThrow(
+      /réservé/,
+    );
     expect(await renameClient(A.userId, { organizationId: A.org.id, name: "  ALTAIR " }, META)).toEqual({
       changed: true,
     });
@@ -239,6 +246,119 @@ describe("suppression définitive d'un client", () => {
     expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
   }, 120_000);
 
+  it("suppression immédiate : tout est effacé sans attendre, trace au journal, mêmes refus que la suppression à 30 jours", async () => {
+    const N = await makeTenant("Pressé");
+    await populateDemoOrganization(N.ctx, todayParis(), () => {});
+    const now = (userId: string, organizationId: string, confirmName: string) =>
+      deleteClientNow(userId, { organizationId, confirmName }, META);
+    await expect(now(R.userId, N.org.id, "Pressé")).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(now(A.userId, N.org.id, "Presse")).rejects.toThrow(/ne correspond pas/);
+    await expect(now(A.userId, A.org.id, "ALTAIR")).rejects.toThrow(/test/);
+    expect((await getPlatformClient(A.userId, N.org.id)).suspendedAt).toBeNull(); // rien n'a bougé
+
+    const r = await now(A.userId, N.org.id, "Pressé");
+    expect(r.rows).toBeGreaterThan(0);
+    expect(r.accountsAnonymized).toBeGreaterThanOrEqual(1);
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, N.org.id));
+    expect(org?.deletedAt).not.toBeNull();
+    const left = await db.select().from(schema.employees).where(eq(schema.employees.organizationId, N.org.id));
+    expect(left).toEqual([]);
+    const [trace] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, N.org.id), eq(schema.auditLog.action, "platform.client_delete")));
+    expect(trace).toMatchObject({ userId: A.userId, before: { name: "Pressé" } });
+    // Deuxième clic ou page restée ouverte : rien d'autre n'est touché.
+    await expect(now(A.userId, N.org.id, "Pressé")).rejects.toThrow(/introuvable/);
+    expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
+  }, 120_000);
+
+  /** Efface le client pendant qu'une écriture, déjà partie, n'est validée qu'une seconde et demie plus tard. */
+  async function eraseWhileWriting(
+    name: string,
+    write: (c: PoolClient, orgId: string, estId: string) => Promise<unknown>,
+  ) {
+    const W = await makeTenant(name);
+    const company = await createCompany(W.ctx, { legalName: `${name} SARL` });
+    const est = await createEstablishment(W.ctx, { companyId: company.id, name });
+    const writer = await pool.connect();
+    try {
+      await writer.query("BEGIN");
+      await write(writer, W.org.id, est.id);
+      const erasing = deleteClientNow(A.userId, { organizationId: W.org.id, confirmName: name }, META);
+      const settled = erasing.catch(() => {});
+      await new Promise((r) => setTimeout(r, 1500));
+      await writer.query("COMMIT");
+      await settled;
+      await erasing;
+    } finally {
+      writer.release();
+    }
+    return W;
+  }
+
+  it("un restaurant en plein service s'efface quand même : l'écriture en cours fait recommencer (C14-149)", async () => {
+    const W = await eraseWhileWriting("En service", (c, org, est) =>
+      c.query(
+        "INSERT INTO inventories (organization_id, establishment_id, count_date, created_by) VALUES ($1, $2, '2026-12-25', $3)",
+        [org, est, A.userId],
+      ),
+    );
+    const left = await db.select().from(schema.inventories).where(eq(schema.inventories.organizationId, W.org.id));
+    expect(left).toEqual([]);
+    await expect(getPlatformClient(A.userId, W.org.id)).rejects.toThrow(/introuvable/);
+  }, 60_000);
+
+  it("une ligne validée juste après l'effacement est retirée au passage suivant du planificateur (C14-149)", async () => {
+    const W = await eraseWhileWriting("Réservation", (c, org) =>
+      c.query("INSERT INTO customers (organization_id, last_name) VALUES ($1, 'Client fictif')", [org]),
+    );
+    const left = () => db.select().from(schema.customers).where(eq(schema.customers.organizationId, W.org.id));
+    const lines: string[] = [];
+    await closeDueAccounts((l) => lines.push(l));
+    expect(await left()).toEqual([]);
+    expect(lines.join()).toMatch(/pendant un effacement, retirées : 1/);
+    expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
+  }, 60_000);
+
+  it("un restaurant qui enregistre sans arrêt s'efface aussi (CA14-03)", async () => {
+    const W = await makeTenant("Sans arrêt");
+    const company = await createCompany(W.ctx, { legalName: "Sans arrêt SARL" });
+    const est = await createEstablishment(W.ctx, { companyId: company.id, name: "Sans arrêt" });
+    let stop = false;
+    let written = 0;
+    const writers = Array.from({ length: 4 }, async () => {
+      while (!stop)
+        await pool
+          .query(
+            "INSERT INTO inventories (organization_id, establishment_id, count_date, created_by) VALUES ($1, $2, '2026-12-25', $3)",
+            [W.org.id, est.id, A.userId],
+          )
+          .then(
+            () => written++,
+            () => {}, // établissement effacé : l'écriture est refusée, c'est le but
+          );
+    });
+    try {
+      await new Promise((r) => setTimeout(r, 200));
+      await deleteClientNow(A.userId, { organizationId: W.org.id, confirmName: "Sans arrêt" }, META);
+    } finally {
+      stop = true;
+      await Promise.all(writers);
+    }
+    expect(written).toBeGreaterThan(0);
+    const left = await db.select().from(schema.inventories).where(eq(schema.inventories.organizationId, W.org.id));
+    expect(left).toEqual([]);
+  }, 60_000);
+
+  it("suppression immédiate d'un client dont l'effacement était déjà prévu", async () => {
+    const P = await makeTenant("Prévu");
+    await deleteClient(A.userId, { organizationId: P.org.id, confirmName: "Prévu" }, META);
+    expect((await clientDeletionPreview(A.userId, P.org.id)).blocker).toBeNull();
+    await deleteClientNow(A.userId, { organizationId: P.org.id, confirmName: "Prévu" }, META);
+    await expect(getPlatformClient(A.userId, P.org.id)).rejects.toThrow(/introuvable/);
+  });
+
   it("un membre qui a une autre société garde son compte", async () => {
     const D = await makeTenant("Cave");
     await db.insert(schema.memberships).values({ userId: R.userId, organizationId: D.org.id, role: "manager" });
@@ -260,7 +380,8 @@ describe("suppression définitive d'un client", () => {
       deleteClient(A.userId, { organizationId: E.org.id, confirmName: "Annulable" }, META),
     ).resolves.toMatchObject({ alreadyPlanned: true });
     await expect(reactivateOrganization(A.userId, E.org.id, META)).rejects.toThrow(/annulez-la d'abord/);
-    expect(await cancelClientDeletion(A.userId, E.org.id, META)).toEqual({ cancelled: true });
+    expect((await getPlatformClient(A.userId, E.org.id)).closureByClient).toBe(false);
+    expect(await cancelClientDeletion(A.userId, E.org.id, META)).toEqual({ cancelled: true, suspended: true });
     await runAccountClosures(new Date(Date.now() + 31 * 86_400_000));
     const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, E.org.id));
     expect(org?.deletedAt).toBeNull();
@@ -279,5 +400,47 @@ describe("suppression définitive d'un client", () => {
         "platform.organization_reactivate",
       ]),
     );
+  });
+
+  const askClosure = (T: Awaited<ReturnType<typeof makeTenant>>, ago = 0) =>
+    db
+      .update(schema.organizations)
+      .set({ closureRequestedAt: new Date(Date.now() - ago * 86_400_000), closureRequestedBy: T.userId })
+      .where(eq(schema.organizations.id, T.org.id));
+
+  it("supprimé pendant que le restaurant demandait sa fermeture : suspendu tout de suite, il ne peut plus annuler (C14-089)", async () => {
+    const G = await makeTenant("Croisée");
+    await askClosure(G, 10);
+    const r = await deleteClient(A.userId, { organizationId: G.org.id, confirmName: "Croisée" }, META);
+    expect(r.alreadyPlanned).toBe(false);
+    expect(Math.round((r.eraseOn.getTime() - Date.now()) / 86_400_000)).toBe(30);
+    const c = await getPlatformClient(A.userId, G.org.id);
+    expect(c.closureByClient).toBe(false);
+    expect(c.suspendedAt).not.toBeNull();
+    await cancelClientDeletion(A.userId, G.org.id, META);
+  });
+
+  it("fermeture demandée par le restaurant : signalée comme telle, et son compte ouvert n'est pas dit suspendu (C14-060)", async () => {
+    const F = await makeTenant("Fermant");
+    await askClosure(F);
+    expect(await getPlatformClient(A.userId, F.org.id)).toMatchObject({ closureByClient: true, suspendedAt: null });
+    expect(await cancelClientDeletion(A.userId, F.org.id, META)).toEqual({ cancelled: true, suspended: false });
+    expect(await getPlatformClient(A.userId, F.org.id)).toMatchObject({ closureByClient: false, eraseOn: null });
+  });
+
+  it("effacement promis mais impossible : l'étape échoue et l'équipe est prévenue, les autres comptes sont effacés (C14-059)", async () => {
+    const G = await makeTenant("Bloqué");
+    const H = await makeTenant("Partant");
+    await askClosure(G, 31);
+    await askClosure(H, 31);
+    // Un administrateur ALTAIR devenu membre empêche l'effacement.
+    await db.insert(schema.memberships).values({ userId: A.userId, organizationId: G.org.id, role: "staff" });
+    const lines: string[] = [];
+    await expect(closeDueAccounts((l) => lines.push(l))).rejects.toThrow("1 compte à effacer");
+    expect(lines).toEqual(["comptes fermés : 1"]);
+    const [h] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, H.org.id));
+    expect(h?.deletedAt).not.toBeNull();
+    await db.delete(schema.memberships).where(eq(schema.memberships.organizationId, G.org.id));
+    await expect(closeDueAccounts(() => {})).resolves.toEqual({ closed: 1, failed: 0 });
   });
 });

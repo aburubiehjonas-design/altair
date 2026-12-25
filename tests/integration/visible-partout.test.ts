@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { emptyWeek } from "@/lib/google/fiche-edit";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveSeoProfile } from "@/lib/services/marketing/seo";
+import { getSeo, publicJsonLd, saveSeoProfile } from "@/lib/services/marketing/seo";
 import {
   checkListing,
   getVisibility,
@@ -174,6 +175,132 @@ describe("Visible partout", () => {
     expect(await publicRestaurantPage("../x")).toBeNull();
     // Remise en ligne : même adresse.
     expect((await setPublicPage(A.ctx, { establishmentId: est, enabled: true })).publicSlug).toBe("le-bistrot-lyon");
+  });
+
+  it("page publique et réservation : les vrais horaires de la fiche Google, pas ceux déduits des services", async () => {
+    const IC = schema.integrationConnections;
+    const week = { ...emptyWeek(), SATURDAY: [{ open: "18:30", close: "23:00" }] };
+    await db.insert(IC).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      provider: "google_business",
+      status: "connected",
+      publicConfig: {
+        locationName: "accounts/1/locations/10",
+        insights: { info: { week, reviewUri: "https://g.test/avis" } },
+      },
+    });
+    const sat = async () => (await publicRestaurantPage("le-bistrot-lyon"))!.hours!.SATURDAY;
+    expect(await sat()).toEqual([{ open: "18:30", close: "23:00" }]);
+    const ld = await publicJsonLd(est, A.ctx.organizationId, `${ORIGIN}/reserver/abc`);
+    expect(ld!.openingHoursSpecification).toHaveLength(1);
+    const seo = await getSeo(A.ctx, est, TODAY, ORIGIN);
+    expect(seo).toMatchObject({
+      hoursFromGoogle: true,
+      input: { hours: [{ day: 6, opens: "18:30", closes: "23:00" }] },
+    });
+    // Le lien « laisser un avis » de la fiche reliée compte, sans le recopier à la main (C04-085).
+    expect(seo.checks.find((c) => c.code === "review_link")!.ok).toBe(true);
+    // Jour férié et fermeture temporaire saisis sur Google : la page publique et la réservation suivent (tour 30).
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const info = { week, openStatus: "OPEN", specialDays: [{ date: tomorrow, closed: true, open: "", close: "" }] };
+    const google = (over: object) =>
+      db
+        .update(IC)
+        .set({ publicConfig: { locationName: "accounts/1/locations/10", insights: { info: { ...info, ...over } } } })
+        .where(eq(IC.establishmentId, est));
+    const reserver = () => publicJsonLd(est, A.ctx.organizationId, `${ORIGIN}/reserver/abc`);
+    await google({});
+    expect((await publicRestaurantPage("le-bistrot-lyon"))!.specialDays).toEqual([{ date: tomorrow, slots: [] }]);
+    expect((await reserver())!.specialOpeningHoursSpecification).toHaveLength(1);
+    await google({ openStatus: "CLOSED_TEMPORARILY" });
+    expect((await publicRestaurantPage("le-bistrot-lyon"))!.closed).toBe("temporaire");
+    expect(await reserver()).not.toHaveProperty("openingHoursSpecification");
+    // Fiche déliée : retour aux services.
+    await db.update(IC).set({ status: "disabled" }).where(eq(IC.establishmentId, est));
+    expect(await sat()).toEqual([{ open: "19:00", close: "23:30" }]);
+    await db.delete(IC).where(eq(IC.establishmentId, est));
+  });
+
+  it("téléphone, site et description absents d'ALTAIR : repris de la fiche Google, sans fausser les vérifications", async () => {
+    const IC = schema.integrationConnections,
+      SP = schema.seoProfiles;
+    const [saved] = await db.select().from(SP).where(eq(SP.establishmentId, est));
+    await db.update(SP).set({ phone: null, website: null, description: null }).where(eq(SP.establishmentId, est));
+    await checkListing(A.ctx, { establishmentId: est, directory: "tripadvisor", mismatches: [] }, TODAY, ORIGIN);
+    const nap = async () => {
+      const seo = await getSeo(A.ctx, est, TODAY, ORIGIN);
+      return { ...seo, trip: seo.listings.find((l) => l.directory === "tripadvisor")!.stale };
+    };
+    expect(await nap()).toMatchObject({ trip: false, input: { phone: null, website: null } });
+    await db.insert(IC).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      provider: "google_business",
+      status: "connected",
+      publicConfig: {
+        locationName: "accounts/1/locations/10",
+        insights: {
+          info: { phone: "04 78 11 22 33", website: "https://bistrot.fr/", description: "Bistrot de quai." },
+        },
+      },
+    });
+    // La vérification déjà faite reste valable ; les infos à copier dans les annuaires sont remplies.
+    expect(await nap()).toMatchObject({
+      trip: false,
+      input: { phone: "+33478112233", website: "https://bistrot.fr/", description: "Bistrot de quai." },
+    });
+    const ld = await publicJsonLd(est, A.ctx.organizationId, `${ORIGIN}/reserver/abc`);
+    expect(ld).toMatchObject({
+      telephone: "+33478112233",
+      url: "https://bistrot.fr/",
+      description: "Bistrot de quai.",
+    });
+    expect(await publicRestaurantPage("le-bistrot-lyon")).toMatchObject({
+      phone: "+33478112233",
+      website: "https://bistrot.fr/",
+    });
+    // Une information saisie dans ALTAIR n'est jamais remplacée.
+    await db.update(SP).set({ phone: "+33478000000" }).where(eq(SP.establishmentId, est));
+    expect(await nap()).toMatchObject({ trip: true, input: { phone: "+33478000000" } });
+    await db.delete(IC).where(eq(IC.establishmentId, est));
+    await db
+      .update(SP)
+      .set({ phone: saved!.phone, website: saved!.website, description: saved!.description })
+      .where(eq(SP.establishmentId, est));
+  });
+
+  it("deux restaurants du même nom mis en ligne au même instant : deux adresses, aucune erreur", async () => {
+    const ids: { ctx: typeof A.ctx; id: string }[] = [];
+    for (const t of [A, B]) {
+      const co = await createCompany(t.ctx, { legalName: "Jumeau SAS" });
+      const e = await createEstablishment(t.ctx, { companyId: co.id, name: "Le Jumeau", city: "Lyon" });
+      ids.push({ ctx: t.ctx, id: e.id });
+    }
+    const rows = await Promise.all(
+      [...ids, ids[0]!].map((x) => setPublicPage(x.ctx, { establishmentId: x.id, enabled: true })),
+    );
+    expect(new Set(rows.map((r) => r.publicSlug))).toEqual(new Set(["le-jumeau-lyon", "le-jumeau-lyon-2"]));
+  });
+
+  it("actualité prévue dans un mois : la tâche « publier cette semaine » reste", async () => {
+    const post = (scheduledFor: string) =>
+      db.insert(schema.googlePosts).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        source: "manuel",
+        generator: "modele",
+        publicToken: `jeton-${scheduledFor}`,
+        summary: "Menu de saison",
+        status: "planifie",
+        scheduledFor: new Date(scheduledFor),
+      });
+    const has = async () => (await getVisibility(A.ctx, est, TODAY, ORIGIN)).tasks.some((t) => t.code === "post");
+    await post("2027-01-12T10:00:00Z");
+    expect(await has()).toBe(true);
+    await post("2026-12-14T10:00:00Z");
+    expect(await has()).toBe(false);
+    await db.delete(schema.googlePosts).where(eq(schema.googlePosts.establishmentId, est));
   });
 
   it("à faire de la semaine : « Fait » range la tâche jusqu'à la semaine suivante", async () => {

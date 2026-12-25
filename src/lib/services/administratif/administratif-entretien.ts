@@ -1,0 +1,339 @@
+/**
+ * Rappels de pannes et d'entretien (audit 360°, chantier 06, tour 5) : panne bloquante, panne que personne n'a prise en
+ * charge, panne qui dure, devis à valider, facture attendue après une réparation, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
+ * Les pannes d'un équipement archivé ne sont plus rappelées.
+ */
+import { chacun } from "@/lib/ops/chacun";
+import { and, asc, eq, gt, gte, isNull, lte, ne, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import type { TodoTask } from "@/lib/home/todo";
+import { addDays } from "@/lib/team/planning";
+import { servicesToPlan } from "@/lib/services/compliance/maintenance";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
+import { todayParis } from "@/lib/web/scope";
+
+const P = schema.maintenanceIssues,
+  Q = schema.maintenanceQuotes,
+  E = schema.equipment;
+const DAY = 86_400_000;
+const fr = (iso: string) => iso.split("-").reverse().join("/");
+/** Une panne ou un devis a déjà prévenu à son arrivée : la cloche n'y revient qu'après deux jours. */
+const QUIET_DAYS = 2;
+const REMIND_EVERY_DAYS = 7;
+/** Un réparateur se réserve à l'avance : un mois avant à l'accueil, deux semaines avant dans la cloche. */
+const PLAN_DAYS = 30;
+const PLAN_DAYS_BELL = 14;
+/** Un réparateur envoie sa facture après coup : elle n'est réclamée que deux semaines après la réparation. */
+const INVOICE_DAYS = 14;
+/** « Prise en charge » puis oubliée : une panne gênante ou petite est rappelée après un mois (C06-093). */
+const LONG_DAYS = 30;
+
+export interface MaintenanceReminder {
+  key: "bloquantes" | "a-prendre" | "qui-dure" | "devis" | "factures" | "entretiens" | "a-prevoir" | "garanties";
+  title: string;
+  detail: string;
+  late: boolean;
+  date: string | null;
+  href: string;
+  action: string;
+}
+
+const names = (l: readonly string[]) => l.slice(0, 3).join(", ") + (l.length > 3 ? ` et ${l.length - 3} de plus` : "");
+
+/** L'appelant a vérifié les droits. `before` : seulement ce qui est arrivé avant cet instant. */
+async function remindersOf(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  o: { follow: boolean; quotes: boolean; before?: Date },
+  dbx: DB,
+): Promise<MaintenanceReminder[]> {
+  const old = (d: Date) => !o.before || d <= o.before;
+  const repairedBefore = new Date(Date.parse(`${today}T12:00:00Z`) - INVOICE_DAYS * DAY);
+  const [issues, quotes, unbilled, services, warranties] = await Promise.all([
+    o.follow
+      ? dbx
+          .select({
+            id: P.id,
+            title: P.title,
+            severity: P.severity,
+            status: P.status,
+            at: P.reportedAt,
+            equipment: E.name,
+          })
+          .from(P)
+          .innerJoin(E, eq(E.id, P.equipmentId))
+          .where(
+            and(
+              eq(P.organizationId, organizationId),
+              eq(P.establishmentId, establishmentId),
+              ne(P.status, "resolu"),
+              isNull(E.archivedAt),
+            ),
+          )
+          .orderBy(asc(P.reportedAt))
+      : [],
+    o.quotes
+      ? dbx
+          .select({ issueId: Q.issueId, repairer: Q.repairer, at: Q.createdAt, equipment: E.name })
+          .from(Q)
+          .innerJoin(P, eq(P.id, Q.issueId))
+          .innerJoin(E, eq(E.id, P.equipmentId))
+          .where(
+            and(
+              eq(Q.organizationId, organizationId),
+              eq(Q.establishmentId, establishmentId),
+              eq(Q.status, "a_valider"),
+              ne(P.status, "resolu"),
+              isNull(E.archivedAt),
+            ),
+          )
+          .orderBy(asc(Q.createdAt))
+      : [],
+    o.follow
+      ? dbx
+          .select({ id: P.id, at: P.resolvedAt, repairer: Q.repairer, equipment: E.name })
+          .from(Q)
+          .innerJoin(P, eq(P.id, Q.issueId))
+          .innerJoin(E, eq(E.id, P.equipmentId))
+          .where(
+            and(
+              eq(Q.organizationId, organizationId),
+              eq(Q.establishmentId, establishmentId),
+              eq(Q.status, "valide"),
+              eq(P.status, "resolu"),
+              lte(P.resolvedAt, repairedBefore),
+              isNull(E.archivedAt),
+              sql`not exists (select 1 from maintenance_invoices mi where mi.issue_id = ${P.id} and mi.cancelled_at is null)`,
+            ),
+          )
+          .orderBy(asc(P.resolvedAt))
+      : [],
+    o.follow ? servicesToPlan(organizationId, establishmentId, today, o.before ? PLAN_DAYS_BELL : PLAN_DAYS, dbx) : [],
+    // Passé la date, la même réparation se paie : la fin de garantie s'annonce avant, jamais après (C06-144).
+    o.follow
+      ? dbx
+          .select({ id: E.id, name: E.name, until: sql<string>`${E.warrantyUntil}::text` })
+          .from(E)
+          .where(
+            and(
+              eq(E.organizationId, organizationId),
+              eq(E.establishmentId, establishmentId),
+              isNull(E.archivedAt),
+              gte(E.warrantyUntil, today),
+              lte(E.warrantyUntil, addDays(today, o.before ? PLAN_DAYS_BELL : PLAN_DAYS)),
+            ),
+          )
+          .orderBy(asc(E.warrantyUntil))
+      : [],
+  ]);
+  const list = `/administratif/pannes?e=${establishmentId}`;
+  const out: MaintenanceReminder[] = [];
+  const add = (
+    key: MaintenanceReminder["key"],
+    rows: readonly { equipment: string; detail: string; href: string }[],
+    one: string,
+    many: string,
+    rest: Pick<MaintenanceReminder, "late" | "date" | "action">,
+  ) => {
+    if (!rows.length) return;
+    const first = rows[0]!;
+    out.push({
+      key,
+      title: rows.length > 1 ? `${rows.length} ${many}` : `${one} : ${first.equipment}`,
+      detail: rows.length > 1 ? names(rows.map((r) => r.equipment)) : first.detail,
+      href: rows.length > 1 ? list : first.href,
+      ...rest,
+    });
+  };
+  const waiting = issues
+    .filter((i) => old(i.at))
+    .map((i) => ({
+      ...i,
+      detail: `${i.title}, signalée le ${fr(todayParis(i.at))}`,
+      href: `/maintenance/pannes/${i.id}`,
+    }));
+  add(
+    "bloquantes",
+    waiting.filter((i) => i.severity === "bloquant"),
+    "Panne bloquante",
+    "pannes bloquantes",
+    { late: true, date: null, action: "Suivre" },
+  );
+  add(
+    "a-prendre",
+    waiting.filter((i) => i.severity !== "bloquant" && i.status === "ouvert"),
+    "Panne à prendre en charge",
+    "pannes à prendre en charge",
+    { late: false, date: null, action: "Suivre" },
+  );
+  const longAgo = todayParis(new Date(Date.parse(`${today}T12:00:00Z`) - LONG_DAYS * DAY));
+  add(
+    "qui-dure",
+    waiting.filter((i) => i.severity !== "bloquant" && i.status === "en_cours" && todayParis(i.at) <= longAgo),
+    "Panne qui dure",
+    "pannes durent depuis plus d'un mois",
+    { late: false, date: null, action: "Suivre" },
+  );
+  // Une panne peut avoir plusieurs devis : elle ne compte qu'une fois.
+  const byIssue = new Map<string, string[]>();
+  const pending = quotes.filter((q) => old(q.at));
+  for (const q of pending) byIssue.set(q.issueId, [...(byIssue.get(q.issueId) ?? []), q.repairer]);
+  add(
+    "devis",
+    [...byIssue].map(([id, repairers]) => ({
+      equipment: pending.find((q) => q.issueId === id)!.equipment,
+      detail: names(repairers),
+      href: `/maintenance/pannes/${id}#devis`,
+    })),
+    "Devis à valider",
+    "pannes avec un devis à valider",
+    { late: false, date: null, action: "Décider" },
+  );
+  add(
+    "factures",
+    unbilled.map((u) => ({
+      equipment: u.equipment,
+      detail: `${u.repairer}, réparée le ${fr(todayParis(u.at!))}`,
+      href: `/maintenance/pannes/${u.id}#facture`,
+    })),
+    "Facture de réparation attendue",
+    "factures de réparation attendues",
+    { late: false, date: null, action: "Déposer" },
+  );
+  for (const late of [true, false]) {
+    const mine = services.filter((s) => s.late === late);
+    add(
+      late ? "entretiens" : "a-prevoir",
+      mine.map((s) => ({
+        equipment: s.name,
+        detail: `prévu le ${fr(s.dueOn)}`,
+        href: `/administratif/pannes/${s.id}${late ? "?noter=1#interventions" : ""}`,
+      })),
+      late ? "Entretien en retard" : "Entretien à prévoir",
+      late ? "entretiens en retard" : "entretiens à prévoir",
+      { late: false, date: mine[0]?.dueOn ?? null, action: late ? "Noter" : "Appeler" },
+    );
+  }
+  add(
+    "garanties",
+    warranties.map((w) => ({
+      equipment: w.name,
+      detail: `jusqu'au ${fr(w.until)}, faites réparer les défauts avant`,
+      href: `/administratif/pannes/${w.id}`,
+    })),
+    "Garantie bientôt terminée",
+    "garanties bientôt terminées",
+    { late: false, date: warranties[0]?.until ?? null, action: "Vérifier" },
+  );
+  return out;
+}
+
+/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Huit lignes au plus. */
+export async function maintenanceTodos(
+  ctx: AccessContext,
+  establishment: { id: string; name: string },
+  o: { multi: boolean; today: string },
+  dbx: DB = defaultDb,
+): Promise<TodoTask[]> {
+  assertPermission(ctx, "maintenance.view");
+  await requireEstablishment(ctx, establishment.id, dbx);
+  const list = await remindersOf(
+    ctx.organizationId,
+    establishment.id,
+    o.today,
+    { follow: hasPermission(ctx, "maintenance.manage"), quotes: hasPermission(ctx, "maintenance.approve") },
+    dbx,
+  );
+  return list.map((r) => ({
+    key: `entretien-${r.key}-${establishment.id}`,
+    module: "administratif",
+    level: r.late ? "urgent" : "semaine",
+    title: r.title,
+    detail: o.multi ? `${r.detail} · ${establishment.name}` : r.detail,
+    date: r.date,
+    amount: null,
+    minutes: 5,
+    href: r.href,
+    action: r.action,
+    ...(o.multi ? { place: establishment.name } : {}),
+  }));
+}
+
+/** Planificateur : au plus une notification par établissement et par semaine, entre 8 h et 20 h. Aucun montant dans la cloche. */
+export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB = defaultDb): Promise<number> {
+  if (hour < 8 || hour >= 20) return 0; // 8 h : avec les autres rappels du jour
+  const today = todayParis(now);
+  const T = schema.establishments,
+    D = schema.notificationDeliveries;
+  const ests = await dbx
+    .select({ id: T.id, org: T.organizationId, name: T.name })
+    .from(T)
+    .where(sql`exists (select 1 from ${E} where ${and(eq(E.establishmentId, T.id), isNull(E.archivedAt))})`);
+  let sent = 0;
+  const suite = chacun("rappels d'entretien");
+  const waiting = await unreadReminders(dbx, "entretien_a_suivre", now);
+  for (const e of ests) {
+    try {
+      const title = `${e.name} : pannes et entretien à suivre`.slice(0, 200);
+      const before = new Date(now.getTime() - QUIET_DAYS * DAY);
+      const due = () => remindersOf(e.org, e.id, today, { follow: true, quotes: true, before }, dbx);
+      // Tout est fait depuis (C16-130) : le rappel de la semaine ne reste pas « non lu ».
+      if (waiting.some((w) => w.org === e.org && w.title === title) && !(await due()).length) {
+        await settleNotifications(dbx, e.org, { kinds: ["entretien_a_suivre"], title });
+        continue;
+      }
+      const [recent] = await dbx
+        .select({ id: D.id })
+        .from(D)
+        .where(
+          and(
+            eq(D.organizationId, e.org),
+            eq(D.category, "maintenance"),
+            eq(D.title, title),
+            gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * DAY)),
+          ),
+        )
+        .limit(1);
+      if (recent) continue;
+      const all = await due();
+      if (!all.length) continue;
+      const [follow, decide] = await Promise.all([
+        membersWith(dbx, e.org, "maintenance.manage", e.id),
+        membersWith(dbx, e.org, "maintenance.approve", e.id),
+      ]);
+      // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141).
+      await settleNotifications(dbx, e.org, { kinds: ["entretien_a_suivre"], title });
+      const both = follow.filter((u) => decide.includes(u));
+      let any = false;
+      for (const [who, list] of [
+        [both, all],
+        [follow.filter((u) => !both.includes(u)), all.filter((r) => r.key !== "devis")],
+        [decide.filter((u) => !both.includes(u)), all.filter((r) => r.key === "devis")],
+      ] as const) {
+        if (!who.length || !list.length) continue;
+        await dispatchNotification(dbx, e.org, who, {
+          category: "maintenance",
+          kind: "entretien_a_suivre",
+          title,
+          body: `${list.map((r) => `${r.title} (${r.detail})`).join(", ")}.`,
+          href: list.length === 1 ? list[0]!.href : `/administratif/pannes?e=${e.id}`,
+        });
+        any = true;
+      }
+      if (any) sent++;
+    } catch (err) {
+      // Un restaurant en erreur ne prive pas les autres de leur rappel.
+      suite.rater(`établissement ${e.id}`, err);
+    }
+  }
+  suite.conclure();
+  return sent;
+}

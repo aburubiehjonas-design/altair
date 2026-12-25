@@ -5,9 +5,9 @@ import {
   keywordPlan,
   localScore,
   searchesText,
-  textCovers,
   type KeywordPlanInput,
 } from "@/lib/seo/keyword-plan";
+import { textCovers } from "@/lib/seo/words";
 
 const base: KeywordPlanInput = {
   name: "Le Lion d'Argent",
@@ -47,7 +47,7 @@ describe("plan de mots-clés local (v0.677)", () => {
   it("propose quartier, cuisine, catégorie Google, plats et thèmes cités dans les avis", () => {
     expect(plan.place).toBe("Paris 11e");
     expect(find("restaurant paris 11e")?.sources).toContain("quartier");
-    expect(find("restaurant italienne paris 11e")?.sources).toContain("cuisine");
+    expect(find("cuisine italienne paris")?.sources).toContain("cuisine");
     expect(find("restaurant italien paris 11e")?.sources).toEqual(expect.arrayContaining(["categorie", "google"]));
     expect(find("tiramisu paris 11e")?.sources).toEqual(["plat"]);
     expect(find("terrasse paris 11e")?.sources).toEqual(["avis"]);
@@ -76,6 +76,28 @@ describe("plan de mots-clés local (v0.677)", () => {
     expect(plan.months).toEqual(["2026-10", "2026-11"]);
   });
 
+  it("mots-clés comptés dans le score : ceux du restaurant, même quand Google se met à les montrer", () => {
+    expect(plan.main).toHaveLength(10);
+    expect(plan.main[0]!.keyword).toBe("brunch paris 11e");
+    const avec = keywordPlan({
+      ...base,
+      history: [
+        ...base.history,
+        {
+          month: "2026-12",
+          keywords: plan.main.map((m) => ({ keyword: m.keyword, count: 50, below: null })),
+        },
+      ],
+    });
+    // Avant : triés par statut, les mots-clés trouvés sortaient des 10 comptés et le score baissait.
+    expect(avec.main.map((m) => m.keyword)).toEqual(plan.main.map((m) => m.keyword));
+    expect(avec.main.every((m) => m.status === "trouve")).toBe(true);
+  });
+
+  it("mois pas encore publié par Google : rien ne change dans le plan", () => {
+    expect(keywordPlan({ ...base, history: [...base.history, { month: "2099-01", keywords: [] }] })).toEqual(plan);
+  });
+
   it("sans ville ni données, le plan reste vide (pas de mot-clé inventé)", () => {
     const empty = keywordPlan({
       ...base,
@@ -96,6 +118,7 @@ describe("outils du plan", () => {
     expect(textCovers("Les meilleures pizzas du 11e à Paris", "pizza paris 11e")).toBe(true);
     expect(textCovers("Brasserie à Lyon", "brasserie paris")).toBe(false);
     expect(textCovers(null, "x")).toBe(false);
+    expect(textCovers("Des œufs cocotte à Paris", "oeuf paris")).toBe(true);
   });
   it("un plat ou un thème doit être cité dans au moins deux bons avis", () => {
     expect(citedInReviews(["tiramisu", "Tiramisu !", "brunch"], ["Tiramisu", "Tiramisu"])).toEqual({

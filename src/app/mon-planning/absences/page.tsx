@@ -9,11 +9,15 @@ import {
 } from "@/lib/services/team/employee-space";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
-import { LEAVE_UNITS, SICK_CARRY_MONTHS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
+import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Badge, Input, Label, Select } from "@/components/ui/primitives";
+import { LeaveCount } from "./leave-count";
 import { cancelMyRequestAction, requestMyAbsenceAction } from "../espace-actions";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Absences" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -29,18 +33,14 @@ const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
 export default async function MyAbsences() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
-  if (!me)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
+  if (!me) return <NotLinked title="Absences" />;
   const [requests, leave] = await Promise.all([myAbsenceRequests(s.ctx), myLeaveBalance(s.ctx)]);
-  const showLeave = !!leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0);
+  const showLeave = !!leave && (leave.cp.eligible || leave.rc.shown);
   return (
     <>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Absences</h1>
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      {/* Côte à côte sur grand écran seulement : sur tablette, le type, la durée et les dates étaient coupés. */}
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <div className="space-y-4">
           {showLeave && leave && (
             <section className={card} data-my-leave>
@@ -55,20 +55,26 @@ export default async function MyAbsences() {
                   <dl className="mt-3 divide-y divide-border text-sm">
                     <div className="flex justify-between py-1.5">
                       <dt>Solde N-1</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.balancePrev)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balancePrev)}</dd>
                     </div>
                     <div className="flex justify-between py-1.5">
                       <dt>Solde N (en cours)</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
                     </div>
                     <div className="flex justify-between py-1.5">
                       <dt>Après les congés déjà posés</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.projected)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.projected)}</dd>
                     </div>
                   </dl>
                 </>
               )}
-              {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
+              {leave.cp.toConfirm && (
+                <p className="mt-2 text-xs text-warning" data-solde-a-confirmer>
+                  Solde à confirmer avec votre responsable : des congés pris avant l&apos;arrivée dans ALTAIR peuvent
+                  manquer.
+                </p>
+              )}
+              {leave.rc.shown && (
                 <p className="mt-2 flex justify-between text-sm">
                   <span>Repos compensateur</span>
                   <strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>
@@ -110,10 +116,11 @@ export default async function MyAbsences() {
           <ActionForm
             action={requestMyAbsenceAction}
             submit="Envoyer la demande"
+            uneFois
             pending="Envoi…"
             reset
             className="space-y-3"
-            buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+            buttonClass="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
           >
             <div className="grid grid-cols-2 gap-3">
               {/* R2-03 (v0.776) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}
@@ -164,6 +171,21 @@ export default async function MyAbsences() {
                 />
               </div>
             </div>
+            {leave?.cp.eligible && (
+              <LeaveCount
+                unit={leave.settings.cpUnit}
+                department={leave.department}
+                left={
+                  // Solde à confirmer avec le responsable : pas de comparaison sur un chiffre incertain.
+                  leave.cp.toConfirm
+                    ? null
+                    : {
+                        half: toDecimal(leave.cp.projected).times(2).floor().toNumber(),
+                        text: fmtDays(leave.cp.projected),
+                      }
+                }
+              />
+            )}
             <div>
               <Label htmlFor="ab-comment">Message</Label>
               <Input id="ab-comment" name="comment" maxLength={500} placeholder="Facultatif" />
@@ -171,13 +193,20 @@ export default async function MyAbsences() {
           </ActionForm>
           <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
           {requests.length ? (
-            <ul className="divide-y divide-border" data-my-requests>
+            <FoldedList>
               {requests.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <span className="min-w-0">
                     {absenceLabel(r.kind)} ·{" "}
                     {r.startDate === r.endDate ? day(r.startDate) : `du ${day(r.startDate)} au ${day(r.endDate)}`}
                     {r.part !== "journee" ? ` (${r.part === "matin" ? "matin" : "après-midi"})` : ""}
+                    {r.kind === "conge_paye" && leave?.cp.eligible && (
+                      // « 4 j » d'un seul tenant : sur un petit téléphone, le « j » passait seul à la ligne.
+                      <span className="whitespace-nowrap text-muted">
+                        {" "}
+                        · {fmtDays(cpDaysBetween(r, leave.settings.cpUnit))}
+                      </span>
+                    )}
                     {r.decisionNote && <span className="block text-xs text-muted">Réponse : {r.decisionNote}</span>}
                   </span>
                   <span className="flex items-center gap-2">
@@ -187,14 +216,19 @@ export default async function MyAbsences() {
                         action={cancelMyRequestAction}
                         hidden={{ id: r.id }}
                         submit="Annuler"
+                        confirm={{
+                          title: "Retirer cette demande ?",
+                          message: "Votre responsable ne la verra plus en attente.",
+                          confirmLabel: "Retirer la demande",
+                        }}
                         className="space-y-0"
-                        buttonClass="rounded-lg border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+                        buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
                       />
                     )}
                   </span>
                 </li>
               ))}
-            </ul>
+            </FoldedList>
           ) : (
             <p className="text-sm text-muted">Aucune demande pour l&apos;instant.</p>
           )}

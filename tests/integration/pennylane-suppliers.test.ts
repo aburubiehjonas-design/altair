@@ -3,13 +3,14 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { savePennylaneToken, syncPennylane } from "@/lib/services/finance/pennylane";
+import { categorizeInPennylane, validateAccountingInPennylane } from "@/lib/services/finance/pennylane-write";
+import { PennylaneAlreadySentError } from "@/lib/services/finance/pennylane-write-commun";
 import {
-  categorizeInPennylane,
+  checkNewInvoice,
   createSupplierInPennylane,
   importInvoiceToPennylane,
-  unmatchTransactionInPennylane,
-  validateAccountingInPennylane,
-} from "@/lib/services/finance/pennylane-write";
+} from "@/lib/services/finance/pennylane-write-creation";
+import { unmatchTransactionInPennylane } from "@/lib/services/finance/pennylane-write-banque";
 import { clearPennylaneLists, pennylaneCategories, pennylaneSuppliers } from "@/lib/services/finance/pennylane-lists";
 import { invoiceDetail } from "@/lib/services/finance/invoice-detail";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
@@ -240,6 +241,47 @@ describe("Pennylane dans ALTAIR, lot 2 : fournisseurs", () => {
         "pennylane.supplier.create",
       ]),
     );
+  });
+
+  it("C19-040 : même fournisseur redemandé après une saisie corrigée → repris, pas créé deux fois", async () => {
+    const s = { name: "Primeur", siret: null, vatNumber: null, email: null, address: null };
+    calls.length = 0;
+    expect(await createSupplierInPennylane(A.ctx, est, s, db, fake)).toBe("601");
+    expect(await createSupplierInPennylane(A.ctx, est, { ...s, name: " Primeur " }, db, fake)).toBe("601");
+    expect(calls).toHaveLength(1);
+    await createSupplierInPennylane(A.ctx, est, { ...s, name: "Primeur Nord" }, db, fake);
+    expect(calls).toHaveLength(2);
+    const ok = { date: "2026-12-10", deadline: "2027-01-09", amountTtc: "120,00", vatRate: "0.2" };
+    expect(checkNewInvoice(ok).ttc.toFixed()).toBe("120.00");
+    expect(() => checkNewInvoice({ ...ok, amountTtc: "" })).toThrow(/Montant/);
+    expect(() => checkNewInvoice({ ...ok, date: "2026-02-31" })).toThrow(/Date/);
+  });
+
+  it("C19-042 : fichier non déposé (coupure) → renvoi possible ; coupure pendant la création → bloquée et dite", async () => {
+    const inv = {
+      file: { bytes: new Uint8Array([1, 2, 3, 42]), name: "facture.pdf", type: "application/pdf" },
+      supplierId: "11",
+      supplierName: "Boucherie",
+      number: "C19-042",
+      date: "2026-12-11",
+      deadline: "2027-01-10",
+      amountTtc: "120,00",
+      vatRate: "0.2",
+    };
+    const cutOn =
+      (part: string): Fetcher =>
+      async (url, init) => {
+        if (init.method === "POST" && url.includes(part)) throw new Error("connexion coupée");
+        return fake(url, init);
+      };
+    const noFile = await importInvoiceToPennylane(A.ctx, est, inv, db, cutOn("/file_attachments")).catch((e) => e);
+    expect(noFile).toBeInstanceOf(PennylaneError);
+    const cut = await importInvoiceToPennylane(A.ctx, est, inv, db, cutOn("/import")).catch((e) => e);
+    expect(cut).toBeInstanceOf(PennylaneError);
+    expect(cut).not.toBeInstanceOf(PennylaneAlreadySentError);
+    const again = await importInvoiceToPennylane(A.ctx, est, inv, db, fake).catch((e) => e);
+    expect(again).toBeInstanceOf(PennylaneAlreadySentError);
+    expect(again.state).toBe("coupe");
   });
 
   it("relire Pennylane garde les liens posés par ALTAIR (altair_*)", async () => {

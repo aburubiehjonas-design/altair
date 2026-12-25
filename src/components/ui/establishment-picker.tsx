@@ -8,11 +8,23 @@ export function EstablishmentPicker({
   action,
   establishments,
   selected,
+  keep,
 }: {
   action: string;
   establishments: { id: string; name: string }[];
   selected: string;
+  /** Réglages de la page à garder en changeant d'établissement (ex. le mois affiché). */
+  keep?: Record<string, string>;
 }) {
   if (establishments.length < 2) return null;
-  return <EstablishmentSelect action={action} establishments={establishments} selected={selected} />;
+  // `key` : un lien vers un autre restaurant sur la même page change aussi la liste (audit 360°, C11-085).
+  return (
+    <EstablishmentSelect
+      key={selected}
+      action={action}
+      establishments={establishments}
+      selected={selected}
+      keep={keep}
+    />
+  );
 }

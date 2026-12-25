@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
+  reopenXhsPost,
   approveXhsPost,
   cancelXhsPost,
   getXhsFacts,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/services/marketing/xiaohongshu";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives. Aucune requête réseau : le module n'appelle jamais Xiaohongshu.
@@ -83,8 +85,8 @@ const bells = (kind: string) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Xhs A");
-  B = await makeTenant("Xhs B");
+  A = await makeTenant("Xhs A", "owner", ["marketing"]);
+  B = await makeTenant("Xhs B", "owner", ["marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Xhs SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soleil", city: "Paris", postalCode: "75011" }))
     .id;
@@ -136,6 +138,69 @@ describe("liaison par établissement (v0.791)", () => {
 });
 
 describe("préparer, publier, suivre", () => {
+  it("« C'est publié » touché trop tôt se rattrape (tour 33) : à publier de nouveau, sans rappel de commentaires", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    await expect(reopenXhsPost(A.ctx, id, NOW)).rejects.toThrow(/est validée et reste à publier/);
+    await markXhsPublished(A.ctx, id, NOW);
+    await expect(reopenXhsPost(as("viewer"), id, NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(reopenXhsPost(B.ctx, id, NOW)).rejects.toThrow(/introuvable/);
+    await reopenXhsPost(A.ctx, id, NOW);
+    const at = new Date("2026-12-22T17:30:00Z");
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({
+      status: "prete",
+      publishedAt: null,
+      remindAt: at,
+      commentsAt: null,
+      commentsDue: false,
+    });
+    // Le site officiel ne l'a pas fait paraître : à publier, sans sonner pour une heure passée.
+    await markXhsScheduledThere(A.ctx, id, NOW);
+    await reopenXhsPost(A.ctx, id, new Date("2026-12-22T18:00:00Z"));
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({ status: "prete", remindAt: null, commentsAt: null });
+    // Des chiffres recopiés prouvent qu'elle est parue.
+    await markXhsPublished(A.ctx, id, at);
+    await saveXhsStats(A.ctx, id, { views: "12" }, at);
+    await expect(reopenXhsPost(A.ctx, id, at)).rejects.toThrow(/bien parue/);
+  });
+  it("retirer une photo encore attendue prévient avant (tour 29) : tous les réseaux, seulement ce qui va paraître", async () => {
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    const at = new Date("2026-12-23T18:00:00Z");
+    const social = (status: string) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      source: "manuel",
+      kind: "post",
+      mediaIds: [pic],
+      networks: ["instagram"],
+      caption: status,
+      scheduledAt: at,
+      status,
+      publicToken: `jeton-${status}`,
+    });
+    await db.insert(schema.socialPosts).values([social("planifie"), social("publie"), social("annule")]);
+    const other = await photo(est, "Cuisine");
+    const n = await photosAwaited(A.ctx, [pic, other]);
+    expect([...n]).toEqual([[pic, 2]]);
+    expect(awaitedPhotoWarning(n.get(pic)!)).toMatch(/2 publications à venir/);
+    expect(awaitedPhotoWarning(1)).toMatch(/1 publication à venir/);
+    expect(awaitedPhotoWarning(0)).toBe("");
+    expect((await photosAwaited(B.ctx, [pic])).size).toBe(0);
+    expect((await photosAwaited(A.ctx, [])).size).toBe(0);
+    await expect(photosAwaited(as("viewer"), [pic])).rejects.toThrow(PermissionDeniedError);
+    await cancelXhsPost(A.ctx, id, NOW);
+    await db.delete(schema.socialPosts);
+    expect((await photosAwaited(A.ctx, [pic])).size).toBe(0);
+  });
+  it("réponse perdue puis nouvel essai (tour 28) : la même publication n'est pas ajoutée, une autre l'est", async () => {
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    await expect(saveXhsPost(A.ctx, draft(), NOW)).rejects.toThrow(/déjà prévue/);
+    expect(await saveXhsPost(A.ctx, { ...draft(), id, time: "19:00" }, NOW)).toBe(id);
+    await saveXhsPost(A.ctx, draft({ title: "巴黎晚餐｜来坐坐吧" }), NOW);
+    expect(await db.select().from(P)).toHaveLength(2);
+    await cancelXhsPost(A.ctx, id, NOW);
+    expect(await saveXhsPost(A.ctx, draft(), NOW)).not.toBe(id);
+  });
   it("le serveur refait le contrôle", async () => {
     await expect(saveXhsPost(A.ctx, draft({ mediaIds: [] }), NOW)).rejects.toThrow(/au moins une photo/);
     await expect(saveXhsPost(A.ctx, draft({ body: "加微信 abc" }), NOW)).rejects.toThrow(/Retirez/);
@@ -154,7 +219,9 @@ describe("préparer, publier, suivre", () => {
     await snoozeXhsPost(A.ctx, id, due);
     expect(await runXhsReminders(new Date(due.getTime() + 3_600_000))).toBe(1);
     await markXhsPublished(A.ctx, id, due);
-    await expect(markXhsPublished(A.ctx, id, due)).rejects.toThrow(/déjà changé/);
+    // Renvoyé après une coupure de réseau, ou noté par un collègue : le message dit ce qui est fait (tour 50).
+    await expect(markXhsPublished(A.ctx, id, due)).rejects.toThrow(/déjà notée comme publiée/);
+    await expect(cancelXhsPost(A.ctx, id, due)).rejects.toThrow(/déjà notée comme publiée/);
     // Publiée à 18 h 30 : rappel à 20 h 30, puis le lendemain, puis à trois jours, puis plus rien.
     expect(await runXhsReminders(new Date("2026-12-22T19:29:00Z"))).toBe(0);
     expect(await runXhsReminders(new Date("2026-12-22T19:30:00Z"))).toBe(1);
@@ -192,6 +259,13 @@ describe("préparer, publier, suivre", () => {
     expect([img.width, img.height]).toEqual([1080, 1440]);
     expect(await readXhsPhoto(A.ctx, id, 2)).toBeNull();
     expect(Object.values((await getXhsProfile(A.ctx, est)).dishNames)).toEqual(["主厨特选"]);
+    // Deux publications enregistrées en même temps (C12-054) : les deux noms restent.
+    await Promise.all(
+      ["一号菜", "二号菜", "三号菜"].map((zh, i) =>
+        saveXhsPost(A.ctx, draft({ title: `${zh}｜来坐坐吧`, dish: { name: `Plat numéro ${"abc"[i]}`, zh } }), NOW),
+      ),
+    );
+    expect(Object.values((await getXhsProfile(A.ctx, est)).dishNames)).toHaveLength(4);
     const c = await xhsComposer(A.ctx, est, NOW);
     expect(c.photos.find((p) => p.id === pic)?.used).toBe(true);
     expect((await getXhsFacts(A.ctx, est, NOW)).mains).toBeNull();
@@ -226,5 +300,154 @@ describe("préparation automatique", () => {
     await cancelXhsPost(A.ctx, waiting[1]!.id, NOW);
     // Une proposition annulée ne revient pas.
     expect(await prepareXhsPosts(later(2))).toBe(0);
+  });
+  it("menus : celui de Noël s'annonce dans la semaine qui précède, avec ses dates ; jamais un menu de groupe", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoMenus: true }, NOW);
+    const menu = (name: string, o: Partial<typeof schema.setMenus.$inferInsert>) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      name,
+      category: "carte",
+      lines: [{ label: "Menu", description: null, unitPriceTtc: "45.00", vatRate: "10" }],
+      createdAt: later(1),
+      ...o,
+    });
+    await db
+      .insert(schema.setMenus)
+      .values([
+        menu("Menu de Noël", { availableFrom: "2026-12-24", availableTo: "2026-12-25" }),
+        menu("Menu Saint-Valentin", { availableFrom: "2027-02-14", availableTo: "2027-02-14" }),
+        menu("Menu groupe", { category: "groupe", minGuests: 20 }),
+      ]);
+    try {
+      expect(await prepareXhsPosts(later(2))).toBe(1);
+      const { waiting } = await listXhsPosts(A.ctx, est, NOW);
+      expect(waiting.map((p) => p.label)).toEqual(["Menu de Noël"]);
+      expect(waiting[0]!.french).toContain("Proposé du 24 décembre au 25 décembre");
+      // La Saint-Valentin sort à son tour, une semaine avant.
+      expect(await prepareXhsPosts(new Date("2027-02-08T09:00:00Z"))).toBe(1);
+    } finally {
+      await db.delete(schema.setMenus);
+    }
+  });
+  it("grande photothèque (tour 36) : une photo ancienne se reprend d'Instagram, et reste proposée avec son plat", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoInstagram: true }, NOW);
+    const M = schema.mediaAssets,
+      old = await photo(est, "Tartare de bœuf"),
+      lost = await photo(est, "Terrasse");
+    await db
+      .update(M)
+      .set({ createdAt: new Date("2025-01-01T09:00:00Z") })
+      .where(inArray(M.id, [old, lost]));
+    const data = Buffer.from("x");
+    const many = await db
+      .insert(M)
+      .values(
+        Array.from({ length: 230 }, (_, i) => ({
+          organizationId: A.org.id,
+          establishmentId: est,
+          title: `Salle ${i}`,
+          source: "upload",
+          mime: "image/jpeg",
+          data,
+          size: 1,
+          sha256: `tour36-${i}`,
+        })),
+      )
+      .returning({ id: M.id });
+    const [dish] = await db
+      .insert(schema.recipes)
+      .values({ organizationId: A.org.id, name: "Tartare de bœuf", sellingPriceTtc: "19.00", createdBy: A.ctx.userId })
+      .returning({ id: schema.recipes.id });
+    const [insta] = await db
+      .insert(schema.socialPosts)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel",
+        publicToken: "tour36",
+        kind: "post",
+        networks: ["instagram"],
+        caption: "Le tartare",
+        mediaIds: [old],
+        status: "publie",
+        scheduledAt: later(1),
+        publishedAt: later(1),
+        createdBy: A.ctx.userId,
+      })
+      .returning({ id: schema.socialPosts.id });
+    try {
+      const c = await xhsComposer(A.ctx, est, NOW);
+      const ids = c.photos.map((p) => p.id);
+      expect(ids).toContain(old);
+      expect(ids).not.toContain(lost);
+      expect(c.photosTotal).toBeGreaterThan(c.photos.length);
+      expect(await prepareXhsPosts(later(2))).toBe(1);
+      const { waiting } = await listXhsPosts(A.ctx, est, NOW);
+      expect(waiting.map((p) => [p.source, p.mediaIds])).toEqual([["instagram", [old]]]);
+    } finally {
+      await db.delete(schema.socialPosts).where(eq(schema.socialPosts.id, insta!.id));
+      await db.delete(P);
+      await db.delete(schema.recipes).where(eq(schema.recipes.id, dish!.id));
+      await db.delete(M).where(inArray(M.id, [old, lost, ...many.map((m) => m.id)]));
+    }
+  });
+});
+
+describe("sans validation et jours choisis (v0.2510)", () => {
+  it("prête d'office aux jours et à l'heure choisis, et le téléphone sonne", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Annexe SAS" });
+    const other = await createEstablishment(A.ctx, { companyId: co.id, name: "Annexe fictive" });
+    await linkXhsAccount(A.ctx, { establishmentId: other.id, name: "巴黎分店", profile: `${PROFILE}9` });
+    await photo(other.id, "Tartare de bœuf");
+    await expect(saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [], time: "19:00" })).rejects.toThrow(
+      /au moins un jour/,
+    );
+    await saveXhsSettings(
+      A.ctx,
+      other.id,
+      { autoPhotos: true, autoReady: true, remindPublish: false },
+      NOW,
+      undefined,
+      {
+        weekdays: [3],
+        time: "19:00",
+      },
+    );
+    // Sans validation, la sonnerie ne peut pas être coupée.
+    expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({ remindPublish: true, autoWeekdays: [3] });
+    await prepareXhsPosts(NOW);
+    const [p] = await db
+      .select()
+      .from(schema.xiaohongshuPosts)
+      .where(eq(schema.xiaohongshuPosts.establishmentId, other.id));
+    expect(p).toMatchObject({ status: "prete", source: "photo" });
+    expect(p!.scheduledAt.toISOString()).toBe("2026-12-23T18:00:00.000Z");
+    expect(p!.remindAt).toEqual(p!.scheduledAt);
+    // Fermé ce jour-là depuis la préparation : le téléphone prévient de ne pas publier (C04-211).
+    await db.insert(schema.reservationExceptions).values({
+      organizationId: A.org.id,
+      establishmentId: other.id,
+      day: "2026-12-23",
+      closed: true,
+      createdBy: A.ctx.userId,
+    });
+    const before = (await bells("xiaohongshu_publier")).length;
+    await runXhsReminders(p!.scheduledAt);
+    expect(await bells("xiaohongshu_publier")).toHaveLength(before);
+    expect((await bells("xiaohongshu_a_valider")).some((b) => /fermé aujourd'hui/.test(b.body ?? ""))).toBe(true);
+    expect((await getXhsPost(A.ctx, p!.id)).status).toBe("a_valider");
+    // De nouveau ouvert, mais la photo a été retirée depuis : pas de « C'est l'heure de publier » non plus (C04-216).
+    await db.delete(schema.reservationExceptions).where(eq(schema.reservationExceptions.establishmentId, other.id));
+    await db.update(schema.mediaAssets).set({ archivedAt: NOW }).where(eq(schema.mediaAssets.id, p!.mediaIds[0]!));
+    await db
+      .update(schema.xiaohongshuPosts)
+      .set({ status: "prete", remindAt: p!.scheduledAt })
+      .where(eq(schema.xiaohongshuPosts.id, p!.id));
+    await runXhsReminders(p!.scheduledAt);
+    expect(await bells("xiaohongshu_publier")).toHaveLength(before);
+    expect((await bells("xiaohongshu_a_valider")).some((b) => /photo a été retirée/.test(b.body ?? ""))).toBe(true);
   });
 });

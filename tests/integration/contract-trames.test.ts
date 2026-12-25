@@ -77,7 +77,7 @@ const pdfText = async (bytes: Uint8Array) => {
 describe("trames de contrat de l'établissement (v0.656)", () => {
   it("sans trame déposée : modèle ALTAIR, rien n'est partagé", async () => {
     const rows = await listTrames(A.ctx, est);
-    expect(rows).toHaveLength(21);
+    expect(rows).toHaveLength(23);
     expect(rows.every((r) => r.trame === null)).toBe(true);
     const doc = (await availableDocuments(A.ctx, emp)).find((d) => d.kind === "contrat")!;
     expect(doc.docx).toBeFalsy();
@@ -104,6 +104,7 @@ describe("trames de contrat de l'établissement (v0.656)", () => {
         position: "Responsable hôtesse",
         fileName: "14_CDI-Chef_hotesse-42H.docx",
         note: "intitulé de la trame « Chef Hôtesse », le contrat écrira « Responsable hôtesse »",
+        replaced: null,
       },
     ]);
     const rows = await listTrames(A.ctx, est);
@@ -134,6 +135,16 @@ describe("trames de contrat de l'établissement (v0.656)", () => {
     const xml = strFromU8(unzipSync(bytes)["word/document.xml"]!);
     expect(xml).toContain("Trames Restauration SAS");
     expect(xml).not.toContain("FF0000");
+  });
+
+  it("C07-076 : une trame qui en remplace une autre le dit, à l'écran et au journal", async () => {
+    const r = await uploadTrames(A.ctx, est, [{ name: "v2.docx", bytes: trame() }]);
+    expect(r.saved[0]).toMatchObject({ fileName: "v2.docx", replaced: "14_CDI-Chef_hotesse-42H.docx" });
+    const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "contract_trame.upload"));
+    expect(logs.map((l) => (l.before as { fileName?: string } | null)?.fileName ?? null).sort()).toEqual([
+      "14_CDI-Chef_hotesse-42H.docx",
+      null,
+    ]);
   });
 
   it("trame retirée : le poste reprend le modèle ALTAIR", async () => {

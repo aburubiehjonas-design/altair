@@ -8,9 +8,11 @@
  *   présomption à vérifier (affichée comme telle), jamais présenté comme certain.
  * Lecture seule ; droits HACCP (haccp.view) ; les données du stock affichées sont celles du lot (jamais de prix).
  */
-import { trouve } from "@/lib/format/sans-accent";
-import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { sansAccent, trouve } from "@/lib/format/sans-accent";
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
 import { contient } from "@/lib/db/contient";
+import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -72,8 +74,8 @@ export async function searchLot(
     if (rows.length > max) incomplete = true;
     return rows.slice(0, max);
   };
-  const byLot = (col: typeof RL.lotNumber | typeof TL.lotNumber | typeof L.lotNumber) =>
-    sql`CASE WHEN ${contient(col, like(q))} THEN 0 ELSE 1 END`;
+  const lotIs = (col: SQLWrapper): SQL => lotContient(col, q);
+  const byLot = (col: SQLWrapper) => sql`CASE WHEN ${lotIs(col)} THEN 0 ELSE 1 END`;
   const [receptions, labels, lots, direct] = await Promise.all([
     dbx
       .select({
@@ -93,7 +95,7 @@ export async function searchLot(
           eq(RC.organizationId, ctx.organizationId),
           inArray(RC.establishmentId, establishmentIds),
           isNull(RC.cancelledAt),
-          or(contient(RL.lotNumber, like(q)), contient(RL.label, like(q))),
+          or(lotIs(RL.lotNumber), contient(RL.label, like(q))),
         ),
       )
       .orderBy(byLot(RL.lotNumber), desc(RC.receivedAt))
@@ -120,7 +122,7 @@ export async function searchLot(
           eq(TL.organizationId, ctx.organizationId),
           inArray(TL.establishmentId, establishmentIds),
           isNull(TL.cancelledAt),
-          or(contient(TL.lotNumber, like(q)), contient(TL.productLabel, like(q))),
+          or(lotIs(TL.lotNumber), contient(TL.productLabel, like(q))),
         ),
       )
       .orderBy(byLot(TL.lotNumber), desc(TL.takenAt))
@@ -144,7 +146,7 @@ export async function searchLot(
         and(
           eq(L.organizationId, ctx.organizationId),
           inArray(L.establishmentId, establishmentIds),
-          or(contient(L.lotNumber, like(q)), contient(schema.purchaseItems.name, like(q))),
+          or(lotIs(L.lotNumber), contient(schema.purchaseItems.name, like(q))),
         ),
       )
       .orderBy(byLot(L.lotNumber), desc(L.receivedOn))
@@ -158,7 +160,7 @@ export async function searchLot(
           eq(K.organizationId, ctx.organizationId),
           inArray(K.establishmentId, establishmentIds),
           isNull(K.cancelledAt),
-          or(contient(K.lotNumber, like(q)), contient(K.supplierLot, like(q))),
+          or(lotIs(K.lotNumber), lotIs(K.supplierLot)),
         ),
       )
       .orderBy(desc(K.producedAt))
@@ -166,7 +168,9 @@ export async function searchLot(
   ]).then(([a, b, c, d]) => [cut(a), cut(b), cut(c), cut(d)] as const);
 
   // Lots trouvés par leur n° (pas par le nom) : chacun donne un produit, un site et une fenêtre de fabrication.
-  const hit = (v: string | null) => !!v && trouve(v, q);
+  const pattern = lotPattern(q);
+  const lotRe = pattern ? new RegExp(pattern) : null;
+  const hit = (v: string | null) => !!v && (trouve(v, q) || !!lotRe?.test(normalizeLot(v) ?? ""));
   type Source = { establishmentId: string; product: string; production: string | null; at: Date; dlc: string | null };
   const found: Source[] = [
     ...receptions
@@ -229,8 +233,8 @@ export async function searchLot(
   if (sources.length) {
     const conds: SQL[] = sources.map((src) => {
       const w = lotWindow(src.at, src.dlc);
-      const product = src.product.trim().toLowerCase();
-      const byIngredient = sql`EXISTS (SELECT 1 FROM jsonb_path_query(${K.ingredients}, 'lax $.**.name') AS n(v) WHERE position(${product} in lower(n.v #>> '{}')) > 0)`;
+      const product = `%${src.product.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+      const byIngredient = sql`EXISTS (SELECT 1 FROM jsonb_path_query(${K.ingredients}, 'lax $.**.name') AS n(v) WHERE ${contient(sql`(n.v #>> '{}')`, product)})`;
       const byProduction = src.production
         ? sql`lower(${K.productLabel}) = ${src.production.trim().toLowerCase()}`
         : sql`false`;
@@ -260,17 +264,18 @@ export async function searchLot(
     );
     for (const { ingredients, ...k } of linked) {
       if (directIds.has(k.id)) continue;
-      const names = JSON.stringify(ingredients).toLowerCase();
-      const src = sources.find(
-        (x) => x.establishmentId === k.establishmentId && names.includes(x.product.trim().toLowerCase()),
-      );
+      // Même comparaison que la requête : sans accents (« Crème » sur la livraison, « creme » sur la fiche).
+      const names = sansAccent(JSON.stringify(ingredients));
+      const ici = sources.filter((x) => x.establishmentId === k.establishmentId);
+      const src = ici.find((x) => names.includes(sansAccent(JSON.stringify(x.product.trim()).slice(1, -1))));
+      const nom = k.productLabel.toLowerCase();
       preparations.push(
         src
           ? { ...k, link: "ingredient", via: src.product }
           : {
               ...k,
               link: "production",
-              via: sources.find((x) => x.establishmentId === k.establishmentId)?.product ?? null,
+              via: ici.find((x) => x.production?.trim().toLowerCase() === nom)?.product ?? null,
             },
       );
     }

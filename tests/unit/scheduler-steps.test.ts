@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { runSchedulerSteps } from "@/lib/scheduler";
+import { runSchedulerSteps, schedulerSteps } from "@/lib/scheduler";
 
 // TEC-002 / INT-005 : une étape qui échoue n'arrête plus les suivantes (file d'e-mails, rapports, sorties de salariés).
 describe("planificateur : étapes isolées", () => {
@@ -44,6 +44,25 @@ describe("planificateur : étapes isolées", () => {
     ]);
     expect(log.error).toHaveBeenCalledTimes(2);
     expect(String(log.error.mock.calls[0]![0])).toMatch(/« HACCP » en échec/);
+  });
+
+  it("une tâche du jour dit si elle a vraiment tourné, son échec est marqué (C12-028)", async () => {
+    const r = await runSchedulerSteps(
+      [
+        { name: "faite", quotidienne: true, run: async () => true },
+        { name: "pas encore l'heure", quotidienne: true, run: async () => false },
+        {
+          name: "ratée",
+          quotidienne: true,
+          run: async () => {
+            throw new Error("panne fictive");
+          },
+        },
+      ],
+      { error: vi.fn(), warn: vi.fn() },
+    );
+    expect(r.dailyDone).toEqual(["faite"]);
+    expect(r.failed).toEqual([{ name: "ratée", error: "panne fictive", quotidienne: true }]);
   });
 
   it("toutes les étapes de la passe ont un nom unique", async () => {
@@ -110,5 +129,15 @@ describe("planificateur : modules masqués", () => {
     expect(moduleOfferedAnywhere("integrations")).toBe(false);
     expect(moduleOfferedAnywhere("integrations", all)).toBe(true);
     expect(moduleOfferedAnywhere("haccp")).toBe(true);
+  });
+});
+
+describe("ordre des étapes", () => {
+  it("les alertes réglées passent avant les e-mails et les push gardés pour le matin (C16-125)", () => {
+    const names = schedulerSteps(new Date()).map((s) => s.name);
+    const settled = names.indexOf("alertes réglées");
+    expect(settled).toBeGreaterThan(-1);
+    expect(settled).toBeLessThan(names.indexOf("file d'e-mails"));
+    expect(settled).toBeLessThan(names.indexOf("notifications push"));
   });
 });

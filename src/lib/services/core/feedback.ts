@@ -7,19 +7,35 @@
  * Visibilité dans le restaurant : l'auteur, et la direction (`feedback.manage`) pour ses établissements. Jamais les collègues.
  * Écrire à ALTAIR n'est lié à aucun droit : tout membre peut le faire, même un accès limité à un seul module.
  */
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { CURRENT_RELEASE } from "@/lib/releases";
-import { DAILY_LIMIT, KIND_CODES, kindDef, safePagePath } from "@/lib/feedback/rules";
+import { DAILY_LIMIT, KIND_CODES, cleanText, isSilentClose, kindDef, safePagePath } from "@/lib/feedback/rules";
 import { moduleForPath } from "@/lib/feedback/module";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
+import { pushTag } from "@/lib/notify/priority";
 import { DomainError } from "@/lib/errors";
+import { assertNotAssistance, inAssistance } from "@/lib/services/core/assistance-guard";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class FeedbackError extends DomainError {}
@@ -42,15 +58,11 @@ const { screenshot: _image, ...ITEM } = getTableColumns(F);
 
 /* ──────────────── Envoi ──────────────── */
 
-/** Texte propre : sans caractère de contrôle ni caractère invisible, qui casseraient l'enregistrement ou l'objet d'un e-mail. */
-const clean = (v: string) =>
-  v.replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "");
-
 export const submitSchema = z.object({
   kind: z.enum(KIND_CODES, { message: "Choisissez : idée, modification, problème ou question" }),
   title: z
     .string()
-    .transform((v) => clean(v).replace(/\s+/g, " ").trim())
+    .transform((v) => cleanText(v).replace(/\s+/g, " ").trim())
     .pipe(z.string().min(5, "Le titre doit faire au moins 5 caractères").max(140, "Titre : 140 caractères au plus")),
   body: z
     .string()
@@ -58,7 +70,7 @@ export const submitSchema = z.object({
     .max(4000, "Détails : 4 000 caractères au plus")
     .optional()
     .nullable()
-    .transform((v) => (v && clean(v).trim()) || null),
+    .transform((v) => (v && cleanText(v).trim()) || null),
   /** Vide : la demande concerne tous les établissements du compte. */
   establishmentId: z
     .string()
@@ -251,7 +263,7 @@ export async function listFeedback(ctx: AccessContext, dbx: DB = defaultDb, want
       mine: sql<boolean>`${F.authorId} = ${ctx.userId}`,
       authorName: schema.users.displayName,
       establishment: schema.establishments.name,
-      answers: sql<number>`(select count(*)::int from ${C} c where c.feedback_id = ${F.id} and c.kind in ('reponse', 'statut'))`,
+      answers: sql<number>`(select count(*)::int from ${C} c where c.feedback_id = ${F.id} and c.kind in ('reponse', 'statut') and (c.kind <> 'statut' or c.from_status is distinct from c.to_status))`,
     })
     .from(F)
     .leftJoin(schema.users, eq(schema.users.id, F.authorId))
@@ -291,6 +303,7 @@ export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defa
         id: C.id,
         kind: C.kind,
         body: C.body,
+        fromStatus: C.fromStatus,
         toStatus: C.toStatus,
         createdAt: C.createdAt,
         name: U.displayName,
@@ -305,7 +318,7 @@ export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defa
     mine: item.authorId === ctx.userId,
     authorName: author?.name ?? "Ancien membre",
     establishment: est?.name ?? null,
-    thread,
+    thread: thread.filter((m) => !isSilentClose(m)),
     canWithdraw: item.authorId === ctx.userId && !item.firstResponseAt,
   };
 }
@@ -325,7 +338,7 @@ export async function readScreenshot(ctx: AccessContext, id: string, dbx: DB = d
 export const commentSchema = z.object({
   body: z
     .string()
-    .transform((v) => clean(v).trim())
+    .transform((v) => cleanText(v).trim())
     .pipe(z.string().min(2, "Message trop court").max(2000, "2 000 caractères au plus")),
 });
 
@@ -409,7 +422,7 @@ export async function notify(
   dbx: DB | Tx,
   organizationId: string,
   userIds: string[],
-  n: { kind: string; title: string; body?: string | null; href?: string | null; email?: NotificationInput["email"] },
+  n: Pick<NotificationInput, "title" | "body" | "href" | "email" | "establishmentId"> & { kind: string },
 ) {
   if (!userIds.length) return;
   await dispatchNotification(dbx, organizationId, userIds, { category: n.kind, ...n });
@@ -424,31 +437,210 @@ export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defa
   return Number(r?.n ?? 0);
 }
 
-export async function listNotifications(ctx: AccessContext, limit = 50, dbx: DB = defaultDb) {
-  const N = schema.notifications;
-  return dbx
-    .select()
-    .from(N)
-    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId)))
-    .orderBy(desc(N.createdAt))
-    .limit(limit);
+/**
+ * Plus rien à lire, dans aucune des sociétés de la personne (elles partagent ses appareils) ? Faux aussi si elle a coupé la
+ * cloche pour un sujet : une alerte de ce sujet n'existe que sur son téléphone, l'effacer la perdrait.
+ */
+export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promise<boolean> {
+  const N = schema.notifications,
+    M = schema.memberships,
+    P = schema.notificationPreferences;
+  return withoutTenant(async () => {
+    const [unread] = await dbx
+      .select({ id: N.id })
+      .from(M)
+      .innerJoin(N, and(eq(N.organizationId, M.organizationId), eq(N.userId, M.userId), isNull(N.readAt)))
+      .where(eq(M.userId, userId))
+      .limit(1);
+    if (unread) return false;
+    const [cut] = await dbx
+      .select({ c: P.category })
+      .from(P)
+      .where(and(eq(P.userId, userId), eq(P.channel, "in_app"), eq(P.enabled, false)))
+      .limit(1);
+    return !cut;
+  });
 }
 
-export async function markNotificationsRead(ctx: AccessContext, dbx: DB = defaultDb) {
+export const NOTIFICATIONS_PER_PAGE = 30;
+export type NotificationFilter = "toutes" | "non_lues";
+
+/** Une page de MES notifications (répétitions du jour comprises), de la plus récente à la plus ancienne, avec le nombre total et le nombre de non lues. */
+export async function listNotifications(
+  ctx: AccessContext,
+  opts: { page?: number; filter?: NotificationFilter; perPage?: number } = {},
+  dbx: DB = defaultDb,
+) {
+  const N = schema.notifications;
+  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId));
+  const perPage = opts.perPage ?? NOTIFICATIONS_PER_PAGE;
+  const [c] = await dbx
+    .select({
+      all: sql<number>`count(*)::int`,
+      unread: sql<number>`(count(*) filter (where ${N.readAt} is null))::int`,
+    })
+    .from(N)
+    .where(mine);
+  const total = Number(c?.all ?? 0),
+    unread = Number(c?.unread ?? 0);
+  // Une page compte des lignes affichées : les répétitions du jour n'en font qu'une (mêmes règles que `groupNotifications`).
+  // Comptées une à une, 28 connexions identiques ne laissaient que trois lignes en première page.
+  const listed = opts.filter === "non_lues" ? and(mine, isNull(N.readAt)) : mine;
+  const lines = dbx
+    .select({
+      ids: sql<string[]>`array_agg(${N.id})`.as("ids"),
+      latest: sql`max(${N.createdAt})`.as("latest"),
+      last: sql`max(${N.id}::text)`.as("last"),
+    })
+    .from(N)
+    .where(listed)
+    .groupBy(
+      sql`(${N.createdAt} at time zone 'Europe/Paris')::date`,
+      N.href,
+      N.title,
+      sql`regexp_replace(coalesce(${N.body}, ''), '\\y\\d{1,2}\\s?[:h]\\s?\\d{2}\\y', '', 'g')`,
+    )
+    .as("lines");
+  const [k] = total ? await dbx.select({ n: sql<number>`count(*)::int` }).from(lines) : [];
+  const shown = Number(k?.n ?? 0);
+  const pages = Math.max(1, Math.ceil(shown / perPage));
+  const page = Math.min(Math.max(1, Math.trunc(opts.page ?? 1) || 1), pages);
+  const ids = shown
+    ? (
+        await dbx
+          .select({ ids: lines.ids })
+          .from(lines)
+          .orderBy(desc(lines.latest), desc(lines.last))
+          .limit(perPage)
+          .offset((page - 1) * perPage)
+      ).flatMap((r) => r.ids)
+    : [];
+  const items = ids.length
+    ? await dbx
+        .select()
+        .from(N)
+        .where(and(mine, inArray(N.id, ids)))
+        .orderBy(desc(N.createdAt), desc(N.id))
+    : [];
+  return { items, total, unread, page, pages };
+}
+
+/**
+ * Marque MES notifications comme lues : celles données (la page affichée), ou toutes sans liste. Avant la v0.901, ouvrir la
+ * page marquait tout comme lu, y compris les notifications au-delà des 50 affichées, que personne n'avait vues.
+ * `until` : heure d'affichage de la page. Une alerte arrivée depuis, que la personne n'a pas vue, reste non lue (C16-152).
+ */
+export async function markNotificationsRead(
+  ctx: AccessContext,
+  ids?: readonly string[],
+  dbx: DB = defaultDb,
+  until?: Date,
+) {
+  if (ids && !ids.length) return;
+  // Assistance ALTAIR : la page s'ouvre sans rien marquer lu, sinon la personne ne verrait jamais ses alertes (C13-136).
+  if (ids && inAssistance()) return;
+  assertNotAssistance((m) => new FeedbackError(m));
   const N = schema.notifications;
   await dbx
     .update(N)
     .set({ readAt: new Date() })
-    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
+    .where(
+      and(
+        eq(N.organizationId, ctx.organizationId),
+        eq(N.userId, ctx.userId),
+        isNull(N.readAt),
+        ids ? inArray(N.id, [...ids]) : undefined,
+        until && lte(N.createdAt, until),
+      ),
+    );
 }
 
-/** « Tout supprimer » : efface toutes MES notifications de la cloche (jamais celles des autres). Renvoie le nombre effacé. */
-export async function clearNotifications(ctx: AccessContext, dbx: DB = defaultDb) {
+/**
+ * Alerte touchée sur un appareil : lue, avec ses répétitions plus anciennes (même étiquette : l'appareil n'en montrait qu'une). Elle peut venir
+ * d'une autre société de la personne que celle ouverte à l'écran : seul son destinataire compte.
+ */
+export async function markTouchedNotification(userId: string, id: string, dbx: DB = defaultDb): Promise<number> {
+  if (!isUuid(id) || inAssistance()) return 0;
+  const N = schema.notifications;
+  return withoutTenant(async () => {
+    const [n] = await dbx
+      .select()
+      .from(N)
+      .where(and(eq(N.id, id), eq(N.userId, userId)));
+    if (!n) return 0;
+    const older = await dbx
+      .select()
+      .from(N)
+      .where(
+        and(
+          eq(N.organizationId, n.organizationId),
+          eq(N.userId, userId),
+          eq(N.kind, n.kind),
+          n.href ? eq(N.href, n.href) : isNull(N.href),
+          isNull(N.readAt),
+          // Comparée en base : une date lue ici perd ses microsecondes et l'alerte s'exclurait elle-même.
+          sql`${N.createdAt} <= (select x.created_at from ${N} x where x.id = ${id})`,
+        ),
+      );
+    const tag = (x: typeof n) => pushTag("", x.title, x.href, x.body, x.kind);
+    const ids = older.filter((x) => tag(x) === tag(n)).map((x) => x.id);
+    if (ids.length) await dbx.update(N).set({ readAt: new Date() }).where(inArray(N.id, ids));
+    return ids.length;
+  });
+}
+
+/** Supprime une ligne de MA cloche (toutes ses répétitions du jour). Renvoie le nombre effacé. */
+export async function deleteNotifications(ctx: AccessContext, ids: readonly string[], dbx: DB = defaultDb) {
+  const N = schema.notifications;
+  const valid = ids.filter(isUuid).slice(0, 2000);
+  if (!valid.length) return 0;
+  assertNotAssistance((m) => new FeedbackError(m));
+  await forgetWaitingPush(dbx, ctx, valid);
+  const gone = await dbx
+    .delete(N)
+    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), inArray(N.id, valid)))
+    .returning({ id: N.id });
+  return gone.length;
+}
+
+/** Notification supprimée pendant la nuit : son push gardé pour le matin ne part plus. */
+async function forgetWaitingPush(dbx: DB | Tx, ctx: AccessContext, ids?: string[], until?: Date) {
+  const D = schema.notificationDeliveries,
+    N = schema.notifications;
+  await dbx
+    .update(D)
+    .set({ status: "desactive", error: "Supprimée avant l'envoi.", payload: null, nextAttemptAt: null })
+    .where(
+      and(
+        eq(D.organizationId, ctx.organizationId),
+        eq(D.userId, ctx.userId),
+        eq(D.channel, "push"),
+        eq(D.status, "en_attente"),
+        ids ? inArray(D.notificationId, ids) : isNotNull(D.notificationId),
+        until &&
+          inArray(
+            D.notificationId,
+            dbx
+              .select({ id: N.id })
+              .from(N)
+              .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), lte(N.createdAt, until))),
+          ),
+      ),
+    );
+}
+
+/**
+ * « Tout supprimer » : efface toutes MES notifications de la cloche (jamais celles des autres). Renvoie le nombre effacé.
+ * `until` : heure d'affichage de la page. Un frigo hors plage signalé entre-temps partait avec le reste, sans être vu (C16-152).
+ */
+export async function clearNotifications(ctx: AccessContext, until?: Date, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new FeedbackError(m));
   const N = schema.notifications;
   return dbx.transaction(async (tx) => {
+    await forgetWaitingPush(tx, ctx, undefined, until);
     const gone = await tx
       .delete(N)
-      .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId)))
+      .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), until && lte(N.createdAt, until)))
       .returning({ id: N.id });
     if (gone.length)
       await writeAudit(tx, {

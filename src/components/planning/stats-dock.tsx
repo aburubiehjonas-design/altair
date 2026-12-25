@@ -14,6 +14,7 @@ import { BarChart3, ChevronDown, ChevronUp, Info, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { Money, formatEUR, type StripCell } from "@/lib/finance";
 import { fmtHours } from "@/lib/team/planning";
+import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 import { saveDayBudgetValuesAction, savePlanningObjectivesAction } from "@/app/(app)/planning/strip-actions";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -51,6 +52,13 @@ const subscribe = (l: () => void) => {
 };
 const useDock = () => useSyncExternalStore(subscribe, read, () => "ferme" as DockState);
 
+/** Écran bas : le panneau n'est plus collé, il s'ouvre sous la grille. On y amène l'écran, sinon rien ne semble se passer. */
+const montrer = () =>
+  requestAnimationFrame(() => {
+    const dock = document.getElementById("planning-stats-dock");
+    if (dock && getComputedStyle(dock).position === "static") dock.scrollIntoView({ block: "center" });
+  });
+
 /** Bouton de la barre du planning : ouvre ou ferme le panneau du bas. */
 export function StatsDockToggle({ title }: { title: string }) {
   const state = useDock();
@@ -58,7 +66,10 @@ export function StatsDockToggle({ title }: { title: string }) {
   return (
     <button
       type="button"
-      onClick={() => write(open ? "ferme" : "ouvert")}
+      onClick={() => {
+        write(open ? "ferme" : "ouvert");
+        if (!open) montrer();
+      }}
       aria-expanded={open}
       aria-controls="planning-stats-dock"
       aria-label={title}
@@ -93,6 +104,8 @@ export interface DockProps {
   monday: string;
   today: string;
   canManage: boolean;
+  /** Coût d'un jour lisible (paie ou finance) ; sinon « Réservé » (chantier 13, C13-008). */
+  laborSeen: boolean;
   budget: DockStrip;
   real: DockStrip;
   dayInputs: Record<string, string>;
@@ -119,7 +132,8 @@ const SOURCE: Record<string, string> = {
   jour: "saisi",
   semaine: "CA prévu de la semaine réparti",
   prevision: "prévision ALTAIR",
-  mois: "budget du mois ÷ jours",
+  mois: "budget du mois ÷ jours d'ouverture",
+  ferme: "jour de fermeture",
   "n-1": "ventes N-1 (même jour de semaine)",
   reel: "ventes de la caisse",
 };
@@ -203,9 +217,10 @@ export function PlanningStatsDock(p: DockProps) {
       id="planning-stats-dock"
       aria-label={p.title}
       data-stats-dock={mode}
-      className="sticky bottom-0 z-20 mt-3 rounded-t-tile border border-border bg-surface shadow-[0_-8px_24px_-12px_rgb(15_23_42/0.25)] print:hidden"
+      // Au doigt : 60 % de l'écran au plus, au-dessus des onglets ; il cachait toute la grille (audit 360°, chantier 11).
+      className="sticky [@media(max-height:640px)]:static bottom-[var(--tabbar-h,0px)] z-20 mt-3 flex max-h-[60dvh] flex-col lg:pointer-fine:max-h-none rounded-t-tile border border-border bg-surface shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] print:hidden"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
         <div className="flex rounded-full bg-surface-3 p-0.5" role="tablist" aria-label="Prévu ou réel">
           <button
             type="button"
@@ -228,7 +243,7 @@ export function PlanningStatsDock(p: DockProps) {
             Réel
           </button>
         </div>
-        <h2 className="text-lead font-semibold text-fg">{p.title}</h2>
+        <h2 className="text-lead font-semibold text-fg max-sm:sr-only">{p.title}</h2>
         {state === "reduit" && (
           <Summary c={w} reel={reel} tone={tone} hoursOk={hoursOk} prodOk={prodOk} pctOk={pctOk} />
         )}
@@ -257,7 +272,7 @@ export function PlanningStatsDock(p: DockProps) {
 
       {state === "ouvert" && (
         <>
-          <div ref={body} className="overflow-x-auto">
+          <div ref={body} className="min-h-0 overflow-auto">
             <table className="w-full min-w-[1160px] table-fixed border-collapse text-xs" data-stats-table>
               <thead>
                 <tr className="border-b border-border/60 text-xs text-muted">
@@ -375,7 +390,15 @@ export function PlanningStatsDock(p: DockProps) {
                 <tr data-row="cout">
                   <RowHead label={"Coût estimé des shifts"}>
                     <Flash v={w.cost ?? ""} className={tone(!maxC || !w.cost ? null : !w.overCost)}>
-                      {w.cost ? `${eur(w.cost)}${w.loaded ? "" : " brut"}` : w.plannedMinutes ? <Missing /> : "—"}
+                      {w.cost ? (
+                        `${eur(w.cost)}${w.loaded ? "" : " brut"}`
+                      ) : !w.plannedMinutes ? (
+                        "—"
+                      ) : p.laborSeen ? (
+                        <Missing />
+                      ) : (
+                        <span className="text-xs font-normal text-muted">Réservé</span>
+                      )}
                     </Flash>
                     {goal(
                       monthly ? "maxMonthlyCost" : "maxWeeklyCost",
@@ -400,8 +423,10 @@ export function PlanningStatsDock(p: DockProps) {
                           <Flash v={d.cost}>{eur(d.cost)}</Flash>
                           <Info className="h-3.5 w-3.5 text-muted" aria-hidden />
                         </span>
-                      ) : (
+                      ) : p.laborSeen ? (
                         <Missing />
+                      ) : (
+                        <span className="text-xs font-normal text-muted">Réservé</span>
                       )}
                     </td>
                   ))}
@@ -566,23 +591,26 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (useChanged(saved)) setV(saved);
+  // Échap : la sortie de la case qui suit ne doit pas enregistrer ce qui vient d'être abandonné (C02-143).
+  const dropped = useRef(false);
   const save = () => {
-    if (v.trim() === saved) return;
-    const values: Record<string, string> = {};
-    for (const [k, x] of Object.entries(dayInputs)) values[k] = x;
-    values[date] = v.trim();
+    if (dropped.current || v.trim() === saved) {
+      dropped.current = false;
+      setErr(null);
+      return;
+    }
     start(async () => {
-      const r = await saveDayBudgetValuesAction(establishmentId, monday, values);
+      const r = await gesteSansCoupure(saveDayBudgetValuesAction(establishmentId, monday, { [date]: v.trim() }));
       if (!r.ok) {
+        // La saisie reste : une coupure ou une faute de frappe ne fait pas retaper le montant.
         setErr(r.message);
-        setV(saved);
       } else {
         setErr(null);
         router.refresh();
       }
     });
   };
-  const auto = !saved && cell.budget ? num(cell.budget.value) : "";
+  const auto = saved || !cell.budget ? "" : cell.budget.source === "ferme" ? "Fermé" : num(cell.budget.value);
   return (
     <label
       className="relative mx-auto block max-w-[140px]"
@@ -600,6 +628,7 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
           if (e.key === "Escape") {
+            dropped.current = true;
             setV(saved);
             (e.target as HTMLInputElement).blur();
           }
@@ -639,10 +668,12 @@ type GoalField =
 function PeriodSwitch({ establishmentId, monday, weekNumber, period, month, canManage }: DockProps) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
   const set = (v: "semaine" | "mois") => {
     if (v === period || !canManage) return;
     start(async () => {
-      const r = await savePlanningObjectivesAction(establishmentId, monday, { objectivePeriod: v });
+      const r = await gesteSansCoupure(savePlanningObjectivesAction(establishmentId, monday, { objectivePeriod: v }));
+      setErr(r.ok ? null : r.message);
       if (r.ok) router.refresh();
     });
   };
@@ -673,6 +704,11 @@ function PeriodSwitch({ establishmentId, monday, weekNumber, period, month, canM
       <button type="button" onClick={() => set("mois")} className={seg(period === "mois")} data-period-set="mois">
         {period === "mois" && month ? month.label : "Mois"}
       </button>
+      {err && (
+        <span className="px-1 text-xs text-danger" role="alert">
+          {err}
+        </span>
+      )}
     </span>
   );
 }
@@ -714,13 +750,14 @@ function GoalInput({
     setOpen(false);
     if (v.trim() === saved || !v.trim()) {
       setV(saved);
+      setErr(null);
       return;
     }
     start(async () => {
-      const r = await savePlanningObjectivesAction(establishmentId, monday, { [field]: v.trim() });
+      const r = await gesteSansCoupure(savePlanningObjectivesAction(establishmentId, monday, { [field]: v.trim() }));
       if (!r.ok) {
+        // La saisie reste : une coupure ou une faute de frappe ne fait pas retaper le montant.
         setErr(r.message);
-        setV(saved);
       } else {
         setErr(null);
         router.refresh();

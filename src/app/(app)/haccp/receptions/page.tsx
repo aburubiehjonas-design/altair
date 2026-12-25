@@ -6,12 +6,16 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { decisionLabel, listReceptionControls } from "@/lib/services/haccp/haccp";
 import { receptionGoodsLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Contrôles à réception" };
+
+const LIGNES_MAX = 2000;
 
 export default async function ReceptionsPage({
   searchParams,
@@ -19,8 +23,11 @@ export default async function ReceptionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const scope = await loadScope(s.ctx, await searchParams);
-  const rows = await listReceptionControls(s.ctx, scope.establishmentIds, scope.period);
+  const scope = await loadScope(s.ctx, await searchParams, { today: serviceDay(new Date()) });
+  const rows = await listReceptionControls(s.ctx, scope.establishmentIds, scope.period, undefined, LIGNES_MAX + 1);
+  // Une ligne de plus que le plafond : la page dit quand elle ne montre pas tout (C12-113).
+  const coupee = rows.length > LIGNES_MAX;
+  if (coupee) rows.pop();
   const qs = new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to }).toString();
   const newHref = `/haccp/receptions/nouvelle${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;
   return (
@@ -32,6 +39,7 @@ export default async function ReceptionsPage({
         actions={
           <>
             <ScopeFilter
+              today={serviceDay(new Date())}
               action="/haccp/receptions"
               establishments={scope.establishments}
               selected={scope.selection}
@@ -56,65 +64,84 @@ export default async function ReceptionsPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0 has-[>.border-dashed]:shadow-none">
+      {coupee && (
+        <div className="mb-4">
+          <Alert
+            tone="warning"
+            title={`Seules les ${LIGNES_MAX.toLocaleString("fr-FR")} dernières réceptions sont affichées`}
+          >
+            Choisissez une période plus courte pour voir les autres, ou téléchargez l&apos;export CSV.
+          </Alert>
+        </div>
+      )}
+      <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0! has-[>.border-dashed]:shadow-none">
         {!rows.length ? (
           <EmptyState title="Aucun contrôle sur la période">
-            Rien pour l&apos;instant : aucune livraison contrôlée n&apos;a été enregistrée.
+            Rien pour l&apos;instant&nbsp;: aucune livraison contrôlée n&apos;a été enregistrée sur ces dates.
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  <th>Date et heure</th>
-                  <th>Fournisseur</th>
-                  <th>Livré, contrôles</th>
-                  <th>Décision</th>
-                  <th>Fait par</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ control: c, by, establishmentName, lines, nonConformLines }) => (
-                  <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
-                    <td className="num whitespace-nowrap">
-                      <Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">
-                        {fmtDateTime(c.receivedAt)}
-                      </Link>
-                      {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
-                    </td>
-                    <td>
-                      <Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">
-                        {c.supplierName}
-                      </Link>
-                      {c.deliveryNote && <p className="text-xs text-muted">BL {c.deliveryNote}</p>}
-                    </td>
-                    <td className="text-sm">
-                      {c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : `${pluriel(lines, "produit")}`}
-                      {c.goods.length > 0 && lines > 0 && <span className="text-muted"> · {lines} T°</span>}
-                      {nonConformLines > 0 && (
-                        <span className="text-danger">
-                          {" "}
-                          · {pluriel(nonConformLines, "non conforme", "non conformes")}
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      {c.cancelledAt ? (
-                        <Badge>{c.cancelReason?.startsWith("Corrigé") ? "corrigé" : "annulé"}</Badge>
-                      ) : (
-                        <Badge
-                          tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}
-                        >
-                          {decisionLabel(c.decision)}
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="text-xs">{by}</td>
+          <PhoneMore count={rows.length} step={10}>
+            <div className="overflow-x-auto">
+              <table data-cartes className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>Date et heure</th>
+                    <th>Fournisseur</th>
+                    <th>Livré, contrôles</th>
+                    <th>Décision</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map(({ control: c, by, establishmentName, lines, nonConformLines }) => (
+                    <tr key={c.id} className={`hover:bg-surface-2 ${c.cancelledAt ? "ligne-annulee" : ""}`}>
+                      <td className="num whitespace-nowrap">
+                        {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
+                        <Link
+                          href={`/haccp/receptions/${c.id}`}
+                          className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                        >
+                          {fmtDateTime(c.receivedAt)}
+                        </Link>
+                        <p className="text-xs font-normal text-muted">
+                          {scope.establishments.length > 1 ? `${establishmentName} · ${by}` : `par ${by}`}
+                        </p>
+                      </td>
+                      <td data-label="Fournisseur">
+                        <Link
+                          href={`/haccp/receptions/${c.id}`}
+                          className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                        >
+                          {c.supplierName}
+                        </Link>
+                        {c.deliveryNote && <p className="text-xs text-muted">BL {c.deliveryNote}</p>}
+                      </td>
+                      <td data-label="Livré, contrôles" className="text-sm">
+                        {c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : `${pluriel(lines, "produit")}`}
+                        {c.goods.length > 0 && lines > 0 && <span className="text-muted"> · {lines} T°</span>}
+                        {nonConformLines > 0 && (
+                          <span className="text-danger">
+                            {" "}
+                            · {pluriel(nonConformLines, "non conforme", "non conformes")}
+                          </span>
+                        )}
+                      </td>
+                      <td data-label="Décision">
+                        {c.cancelledAt ? (
+                          <Badge>{c.cancelReason?.startsWith("Corrigé") ? "Corrigé" : "Annulé"}</Badge>
+                        ) : (
+                          <Badge
+                            tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}
+                          >
+                            {decisionLabel(c.decision)}
+                          </Badge>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </PhoneMore>
         )}
       </Card>
     </>

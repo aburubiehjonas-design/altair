@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
-import { findDuplicates, unjustifiedFee, type BoardInvoice } from "@/lib/services/finance/invoice-board";
+import { findDuplicates } from "@/lib/pennylane/duplicates";
+import { unjustifiedFee, type BoardInvoice } from "@/lib/services/finance/invoice-board";
 import { effectiveLines, linesHaveQuantities } from "@/lib/pennylane/invoice-file";
 
 const inv = (id: string, v: Partial<BoardInvoice>): BoardInvoice => ({
@@ -26,6 +27,26 @@ describe("Finance lot 1 : règles pures des factures", () => {
       inv("f", { supplier: "EDF", number: "F-12", date: "2026-12-03" }),
     ]);
     expect(Object.fromEntries(d)).toEqual({ b: "a" });
+    // « - » n'est pas un numéro ; trois exemplaires renvoient tous au premier.
+    const e = findDuplicates([
+      inv("a", { number: "-" }),
+      inv("b", { number: "--" }),
+      ...["x", "y", "z"].map((id, i) => inv(id, { number: "F-9", date: `2026-12-0${i + 1}` })),
+    ]);
+    expect(Object.fromEntries(e)).toEqual({ y: "x", z: "x" });
+    // C19-091 : la facture déjà payée est l'originale ; celle qui reste à payer est signalée, même plus ancienne.
+    const p = findDuplicates([
+      inv("a", { number: "F-9", date: "2026-11-01" }),
+      inv("b", { number: "F-9", paid: true }),
+    ]);
+    expect(Object.fromEntries(p)).toEqual({ a: "b" });
+    // C19-113 : numérotation qui recommence chaque année, vue sur une longue période : pas un doublon.
+    const y = findDuplicates([
+      inv("a", { number: "12", date: "2025-01-10", paid: true }),
+      inv("b", { number: "12", date: "2026-01-10" }),
+      inv("c", { number: "12", date: "2026-02-10" }),
+    ]);
+    expect(Object.fromEntries(y)).toEqual({ c: "b" });
   });
 
   it("frais de port injustifiés seulement si le franco en euros est atteint", () => {

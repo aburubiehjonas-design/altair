@@ -2,7 +2,7 @@ import { FAQ, MODULES } from "@/lib/site/catalog";
 import { PRICING_FAQ } from "@/lib/site/pricing-faq";
 import { GUIDES, guidePath } from "@/lib/site/guides";
 import { CONSEILS, conseilPath } from "@/lib/site/conseils";
-import { PAGES } from "@/lib/site/nav";
+import { CONTACT, PAGES } from "@/lib/site/nav";
 import { siteUrl } from "@/lib/site/url";
 
 /**
@@ -17,7 +17,7 @@ export function GET() {
   const lines = [
     "# ALTAIR",
     "",
-    "> ALTAIR est un logiciel de gestion de restaurant tout-en-un : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et communication, sur ordinateur, tablette et téléphone. Idée originale d'un restaurateur, depuis 2021. Site en français.",
+    "> ALTAIR est un logiciel de gestion de restaurant tout-en-un : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques, communication, finance et papiers du restaurant, sur ordinateur, tablette et téléphone. Idée originale d'un restaurateur, depuis 2021. Site en français.",
     "",
     "ALTAIR ne remplace ni la caisse ni la comptabilité, et ne fait pas la paie (il prépare un export pour le comptable).",
     "",
@@ -32,6 +32,7 @@ export function GET() {
     "",
     "## Pages",
     ...Object.values(PAGES).map((p) => `- [${p.label}](${base}${p.href}): ${p.hint}`),
+    `- [${CONTACT.label}](${base}${CONTACT.href}): e-mail et téléphone d'ALTAIR`,
     "",
     "## Questions fréquentes",
     ...[...PRICING_FAQ, ...FAQ].map((f) => `- ${f.q} ${f.a}`),

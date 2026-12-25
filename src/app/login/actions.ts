@@ -19,13 +19,16 @@ import {
   requestPath,
   setDeviceCookie,
   setMfaCookie,
+  oublierAppareilRetire,
   setSessionCookie,
+  setPushBackCookie,
   takePushDeviceCookie,
 } from "@/lib/auth/session";
 import { linkSessionDevice, noteLoginDevice } from "@/lib/services/account/login-devices";
 import { alertAccountTargeted, alertPlatformBurst } from "@/lib/services/account/security-alerts";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
-import { loginUrlFor, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
+import { loginAfterLogout, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
+import { directReturn } from "@/lib/notify/company-link";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { asForm } from "@/lib/web/action-args";
@@ -59,7 +62,7 @@ async function sendLoginAlerts(a: { accountUserId: string | null; burst: boolean
 }
 
 const LOGIN_REFUSED_MESSAGE =
-  "Identifiant ou mot de passe incorrect, ou trop d'essais. Réessayez plus tard, ou choisissez un nouveau mot de passe avec « Mot de passe oublié ».";
+  "Identifiant ou mot de passe incorrect, ou trop d'essais. Réessayez plus tard, ou choisissez un nouveau mot de passe avec «\u00a0Mot de passe oublié\u00a0».";
 export type LoginState = { error: string | null; email: string; unverified?: boolean };
 
 // Identifiant (v0.303) : l'adresse e-mail, ou le nom d'utilisateur choisi dans Mon compte.
@@ -116,11 +119,12 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
     redirect("/login/verification");
   }
   await setSessionCookie(result.token, result.expiresAt);
+  await oublierAppareilRetire();
   await checkDevice(result.userId, result.token);
   // Retour à la page demandée (icône d'un module sur l'écran d'accueil), sinon l'accueil ; dans une application des stores,
   // la page de départ de son module (jamais « / », qui n'appartient à aucune application).
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
-  redirect(safeReturnPath(form.get("suite")) ?? storeApp?.startUrl ?? "/");
+  redirect(directReturn(safeReturnPath(form.get("suite"))) ?? storeApp?.startUrl ?? "/");
 }
 
 export type MfaState = { error: string | null };
@@ -145,10 +149,14 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
       redirect("/login?expire=1");
     }
     if (r.reason === "throttled") return { error: "Code refusé. Réessayez plus tard." };
-    return { error: "Code incorrect." };
+    const left = r.attemptsLeft ?? 1;
+    return {
+      error: `Code incorrect. ${left > 1 ? `Encore ${left} essais` : "Dernier essai"} avant de vous reconnecter.`,
+    };
   }
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);
+  await oublierAppareilRetire();
   await checkDevice(r.userId, r.token);
   redirect(
     r.usedRecoveryCode
@@ -174,7 +182,7 @@ export async function logoutAction(form?: FormData) {
   const pushDevice = await takePushDeviceCookie();
   if (token && pushDevice) {
     const current = await getSession(token);
-    if (current) await forgetNativeDevice(pushDevice, current.user.id);
+    if (current && (await forgetNativeDevice(pushDevice, current.user.id))) await setPushBackCookie(current.user.id);
   }
   if (token) {
     const admin = await endAssistance(token, { ip: (await requestMeta()).ip });
@@ -193,7 +201,7 @@ export async function logoutAction(form?: FormData) {
   // Application de module installée (icône HACCP, Mon planning…) : la connexion suivante y ramène.
   // Application des stores (« ALTAIR - HACCP »…, v0.364) : toujours sa propre connexion, jamais le site public.
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
-  if (storeApp) redirect(loginUrlFor(storeApp.startUrl));
+  if (storeApp) redirect(loginAfterLogout(storeApp.startUrl));
   const app = moduleAppForPath(await requestPath());
   redirect(logoutDestination(app?.startUrl ?? null, form?.get("installe") === "1"));
 }

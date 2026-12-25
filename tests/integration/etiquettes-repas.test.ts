@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
-import { db, pool } from "@/lib/db/pool";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { kitchenLabels, purchaseItems, shifts } from "@/lib/db/schema";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
@@ -9,6 +10,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import {
   cancelKitchenLabel,
+  freePreparations,
   labelChoices,
   labelPreparers,
   labelsForPrint,
@@ -17,7 +19,7 @@ import {
   printKitchenLabel,
   saveShelfLife,
 } from "@/lib/services/haccp/kitchen-labels";
-import { listTraces } from "@/lib/services/haccp/haccp-trace";
+import { cancelTrace, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import {
   cancelStaffMeal,
@@ -26,14 +28,21 @@ import {
   staffMealRecap,
 } from "@/lib/services/haccp/staff-meals";
 import { renderKitchenLabelsPdf } from "@/lib/haccp/label-pdf";
-import { compositionText } from "@/lib/haccp/kitchen-labels";
+import { allergensToCheck, compositionText } from "@/lib/haccp/kitchen-labels";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { PDFDocument } from "pdf-lib";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, cook: AccessContext, chef: AccessContext;
-let creme: string, beurre: string, sauce: string, plat: string, eva: string, max: string;
+let creme: string,
+  beurre: string,
+  farine: string,
+  poulet: string,
+  sauce: string,
+  plat: string,
+  eva: string,
+  max: string;
 const NOW = new Date("2026-12-01T10:30:00Z");
 const all = { from: "2020-01-01", to: "2030-12-31" };
 
@@ -48,10 +57,9 @@ beforeAll(async () => {
   const sup = (await createSupplier(A.ctx, { name: "Halles" })).id;
   creme = (await createProduct(A.ctx, { name: "Crème fraîche", unit: "kg", category: "food", allergens: ["lait"] })).id;
   beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food", allergens: ["lait"] })).id;
-  const farine = (
-    await createProduct(A.ctx, { name: "Farine de blé", unit: "kg", category: "food", allergens: ["gluten"] })
-  ).id;
-  const poulet = (await createProduct(A.ctx, { name: "Suprême de volaille", unit: "kg", category: "food" })).id;
+  farine = (await createProduct(A.ctx, { name: "Farine de blé", unit: "kg", category: "food", allergens: ["gluten"] }))
+    .id;
+  poulet = (await createProduct(A.ctx, { name: "Suprême de volaille", unit: "kg", category: "food" })).id;
   const l = (label: string, price: string) => ({
     label,
     category: "food" as const,
@@ -130,11 +138,36 @@ afterAll(async () => {
 
 describe("étiquettes cuisine", () => {
   it("étiqueteuse v0.319 : préparateur choisi imprimé, équipe du jour en premier, impression signée limitée à l'organisation", async () => {
+    // C01-217 : la durée remplacée reste au journal.
+    await saveShelfLife(A.ctx, { target: "recipe", id: plat, days: "4" });
     await saveShelfLife(A.ctx, { target: "recipe", id: plat, days: "2" });
+    const saved = await db
+      .select({ before: schema.auditLog.before, after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "kitchen_label.shelf_life"), eq(schema.auditLog.entityId, plat)));
+    expect(
+      saved.map((x) => [(x.before as { days: number | null }).days, (x.after as { days: number }).days]),
+    ).toContainEqual([4, 2]);
     await db.insert((await import("@/lib/db/schema")).shifts).values({
       organizationId: A.ctx.organizationId,
       establishmentId: est,
       employeeId: max,
+      team: "Cuisine",
+      date: "2026-12-11",
+      startTime: "09:00",
+      endTime: "15:00",
+      createdBy: A.ctx.userId,
+    });
+    // C01-216 : planifiée ce jour-là dans un autre restaurant, elle n'est pas « du jour » ici.
+    const [{ companyId }] = (await db
+      .select({ companyId: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est))) as [{ companyId: string }];
+    const ailleurs = (await createEstablishment(A.ctx, { companyId, name: "Ailleurs" })).id;
+    await db.insert(schema.shifts).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: ailleurs,
+      employeeId: eva,
       team: "Cuisine",
       date: "2026-12-11",
       startTime: "09:00",
@@ -184,6 +217,9 @@ describe("étiquettes cuisine", () => {
     expect(compositionText(labels[0]!.ingredients)).toBe(
       "Suprême de volaille, Sauce suprême [Crème fraîche (lait), Beurre doux (lait), Farine de blé (gluten)]",
     );
+    // C01-096 : aucun produit vérifié sur l'emballage : l'étiquette et l'écran de choix disent que la liste reste à vérifier.
+    expect(allergensToCheck(labels[0]!.ingredients)).toBe(true);
+    expect((await labelChoices(cook)).recipes.find((r) => r.id === plat)!.toCheck).toBe(true);
     // La durée n'est mémorisée que par un responsable HACCP.
     await expect(
       printKitchenLabel(
@@ -245,6 +281,31 @@ describe("étiquettes cuisine", () => {
     const pdf2 = await PDFDocument.load(await renderKitchenLabelsPdf(big.labels, big.format));
     expect(pdf2.getPageCount()).toBe(3);
     expect(Math.round((pdf2.getPage(0).getSize().width / 72) * 25.4)).toBe(102);
+  });
+
+  it("C01-097 : annuler la ligne de traçabilité annule aussi l'étiquette de cuisine liée", async () => {
+    const r = await printKitchenLabel(
+      cook,
+      { establishmentId: est, kind: "production", recipeId: sauce, days: "2" },
+      new Date("2026-12-20T10:00:00Z"),
+    );
+    const [trace] = await listTraces(A.ctx, [est], all, { search: r.lotNumber });
+    await cancelTrace(A.ctx, trace!.id, "Mauvais bac étiqueté");
+    await expect(labelsForPrint(A.ctx, [r.id])).rejects.toThrow(/annulée/);
+    const [k] = await db.select().from(kitchenLabels).where(eq(kitchenLabels.id, r.id));
+    expect(k!.cancelReason).toBe("Annulée depuis la traçabilité : Mauvais bac étiqueté");
+    expect(k!.cancelledBy).toBe(A.ctx.userId);
+  });
+
+  it("C01-096 : tous les produits vérifiés, plus aucun doute sur l'étiquette", async () => {
+    const lines = [farine, creme, beurre, poulet];
+    await db.update(purchaseItems).set({ allergensVerifiedAt: new Date() }).where(inArray(purchaseItems.id, lines));
+    expect((await labelChoices(cook)).recipes.find((r) => r.id === plat)!.toCheck).toBe(false);
+    await db.update(purchaseItems).set({ allergensVerifiedAt: null }).where(eq(purchaseItems.id, farine));
+    // La farine n'est que dans la sauce : le doute remonte jusqu'au plat.
+    expect((await labelChoices(cook)).recipes.find((r) => r.id === plat)!.toCheck).toBe(true);
+    expect((await labelChoices(cook)).items.find((i) => i.id === farine)!.toCheck).toBe(true);
+    expect((await labelChoices(cook)).items.find((i) => i.id === creme)!.toCheck).toBe(false);
   });
 
   it("annulation avec motif (étiquette et traçabilité), jamais modifiée, isolée par organisation", async () => {
@@ -369,5 +430,119 @@ describe("repas du personnel", () => {
       "Max",
     ]);
     await expect(staffMealRecap(B.ctx, est, "2026-12")).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("C01-165 : un salarié prêté par un autre restaurant est proposé le jour où il est au planning ici", async () => {
+    const autre = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Prêt SAS" })).id,
+        name: "Annexe",
+      })
+    ).id;
+    const zoe = (
+      await createEmployee(A.ctx, {
+        establishmentId: autre,
+        team: "Cuisine",
+        firstName: "Zoé",
+        birthName: "Fictive",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Commis",
+          weeklyHours: "35",
+          hourlyRateGross: "12",
+        },
+      })
+    ).id;
+    await db.insert(shifts).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: zoe,
+      date: "2026-12-03",
+      startTime: "09:00",
+      endTime: "15:00",
+      team: "Cuisine",
+      createdBy: A.ctx.userId,
+    });
+    const names = async (day: string) =>
+      (await mealBeneficiaryChoices(chef, est, day)).map((p) => [p.firstName, p.working]);
+    expect(await names("2026-12-03")).toEqual([
+      ["Zoé", true],
+      ["Eva", false],
+      ["Max", false],
+    ]);
+    expect((await names("2026-12-04")).map(([n]) => n)).toEqual(["Eva", "Max"]);
+    // C01-203 : la personne limitée à ce restaurant se voyait proposer Zoé, puis refuser son repas.
+    const limite: AccessContext = { ...chef, establishmentIds: [est] };
+    const repas = (mealDate: string) =>
+      recordStaffMeals(
+        limite,
+        { establishmentId: est, mealDate, employeeIds: [zoe], recipeId: plat, pricing: "offert" },
+        new Date("2026-12-05T10:00:00Z"),
+      );
+    expect((await repas("2026-12-03")).count).toBe(1);
+    await expect(repas("2026-12-04")).rejects.toThrow(/Salarié introuvable/);
+  });
+});
+
+describe("étiquettes saisies après coup et durées mémorisées (tour 16)", () => {
+  const base = { establishmentId: "", kind: "ouverture" as const, preparedBy: "Max F." };
+  it("une durée trop longue à mémoriser est expliquée, l'étiquette seule passe (C01-148)", async () => {
+    const o = { ...base, establishmentId: est, itemId: creme, days: 75 };
+    await expect(printKitchenLabel(chef, { ...o, remember: true }, NOW)).rejects.toThrow(/60 jours au plus/);
+    expect((await printKitchenLabel(chef, o, NOW)).passed).toBe(false);
+    await expect(
+      printKitchenLabel(chef, { ...o, kind: "decongelation", days: 45, remember: true }, NOW),
+    ).rejects.toThrow(/30 jours au plus/);
+  });
+  it("un jour passé : date dépassée signalée, aucune heure imprimée (C01-147, C01-150)", async () => {
+    const r = await printKitchenLabel(
+      chef,
+      { ...base, establishmentId: est, productLabel: "Fond brun", day: "2026-11-26", days: 2 },
+      NOW,
+    );
+    expect(r).toMatchObject({ dlc: "2026-11-28", passed: true });
+    expect((await labelsForPrint(chef, [r.id])).labels[0]!.producedAt).toBe("26/11/2026");
+  });
+});
+
+describe("préparation sans fiche technique (C01-181)", () => {
+  const free = (o: object = {}) => ({
+    establishmentId: est,
+    kind: "production" as const,
+    productLabel: "Houmous maison",
+    days: "3",
+    allergens: ["sesame", "inconnu"],
+    ...o,
+  });
+  it("refuse sans nom, sans durée, sans réponse sur les allergènes ou avec deux réponses contraires", async () => {
+    await expect(printKitchenLabel(cook, free({ productLabel: "" }), NOW)).rejects.toThrow(/saisissez son nom/);
+    await expect(printKitchenLabel(cook, free({ days: "" }), NOW)).rejects.toThrow(/Durée de conservation/);
+    await expect(printKitchenLabel(cook, free({ allergens: ["inconnu"] }), NOW)).rejects.toThrow(/Aucun des 14/);
+    await expect(printKitchenLabel(cook, free({ noAllergen: true }), NOW)).rejects.toThrow(/l'un ou l'autre/);
+  });
+  it("s'imprime, entre dans la traçabilité, se retouche le lendemain, et sort de la liste une fois annulée", async () => {
+    // « Mémoriser » n'a rien à mémoriser sans fiche : ni refus ni erreur technique.
+    const r = await printKitchenLabel(cook, free({ remember: true }), NOW);
+    expect(r.dlc).toBe("2026-12-04");
+    const { labels } = await labelsForPrint(cook, [r.id]);
+    expect(labels[0]).toMatchObject({ productLabel: "Houmous maison", allergens: ["sesame"], ingredients: [] });
+    // Composition inconnue : la liste imprimée reste « à vérifier ».
+    expect(allergensToCheck(labels[0]!.ingredients)).toBe(true);
+    expect((await renderKitchenLabelsPdf(labels, "62x100")).byteLength).toBeGreaterThan(1000);
+    const traces = await listTraces(A.ctx, [est], all);
+    expect(traces.some((t) => t.lotNumber === r.lotNumber && t.productionName === "Houmous maison")).toBe(true);
+    const again = await printKitchenLabel(cook, free({ productLabel: "houmous maison", days: 2 }), NOW);
+    const later = new Date("2026-12-02T10:30:00Z");
+    const list = await freePreparations(cook, est, later);
+    expect(list.filter((x) => x.name.toLowerCase() === "houmous maison")).toHaveLength(1);
+    await cancelKitchenLabel(A.ctx, again.id, "essai de test");
+    await cancelKitchenLabel(A.ctx, r.id, "essai de test");
+    expect((await freePreparations(cook, est, later)).some((x) => /houmous/i.test(x.name))).toBe(false);
+  });
+  it("aucun allergène : déclaré par l'équipe ; ni autre organisation ni nom d'une fiche existante", async () => {
+    await printKitchenLabel(cook, free({ productLabel: "Glaçons", allergens: [], noAllergen: true }), NOW);
+    expect(await freePreparations(cook, est, NOW)).toEqual([{ name: "Glaçons", days: 3, allergens: [] }]);
+    await expect(freePreparations(B.ctx, est, NOW)).rejects.toThrow();
   });
 });

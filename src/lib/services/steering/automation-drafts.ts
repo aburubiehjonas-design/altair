@@ -31,12 +31,12 @@ import {
 } from "@/lib/automations/rules";
 import { issueSeverityLabel } from "@/lib/ops/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, leavePlan } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { pickOffer } from "@/lib/services/purchasing/supplier-offers";
-import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders";
+import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders-controle";
 import { suggestionsFromOrder, type CreditReason } from "@/lib/services/finance/credit-requests";
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
 import { parisDate } from "@/lib/team/clock";
@@ -433,7 +433,7 @@ async function maintenanceCandidates(
     const e = r.equipment;
     add(
       maintenanceOccurrenceKey({ issueId: i.id }),
-      `/maintenance?e=${est}`,
+      `/administratif/pannes?e=${est}`,
       `Demande d'intervention : ${e.name} (${i.title})`,
       {
         establishmentId: est,
@@ -465,7 +465,7 @@ async function maintenanceCandidates(
     if (pending.some((p) => p.equipmentId === e.id && !p.issueId && p.nextDue === r.nextDue)) continue;
     add(
       maintenanceOccurrenceKey({ equipmentId: e.id, nextDue: r.nextDue }),
-      `/maintenance?e=${est}`,
+      `/administratif/pannes?e=${est}`,
       `Demande d'intervention : entretien de ${e.name}`,
       {
         establishmentId: est,
@@ -672,6 +672,13 @@ export async function prepareDrafts(
       });
       const href = `/automatisations/brouillons/${d!.id}`;
       const told = people.filter((p) => canAccessEstablishment(p.ctx, c.establishmentId));
+      const { resting } = await leavePlan(
+        tx,
+        rule.organizationId,
+        told.map((p) => p.id),
+        "automatisations",
+        !!mailCfg,
+      );
       if (told.length)
         await dispatchNotification(
           tx,
@@ -683,11 +690,12 @@ export async function prepareDrafts(
             title: `${DRAFT_KIND_LABEL[kind]} préparé : à valider`,
             body: `${rule.name} · ${b.title}`,
             href,
+            bellOnly: [...resting],
           },
         );
       res.notified += told.length;
       if (mailCfg) {
-        for (const p of told) {
+        for (const p of told.filter((x) => !resting.has(x.id))) {
           const sent = await enqueueMail(
             tx,
             rule.organizationId,

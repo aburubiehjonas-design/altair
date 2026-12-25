@@ -21,5 +21,7 @@ process.env.ALTAIR_BOOKING_PARTNERS_TRANSPORT = "mock";
 process.env.ALTAIR_CLUB_TRANSPORT = "mock";
 // Aucune notification push réelle pendant les tests.
 process.env.ALTAIR_PUSH_TRANSPORT = "log";
+// Les tests tournent à toute heure : le silence de la nuit (23 h – 7 h) n'est actif que dans son propre test.
+process.env.ALTAIR_PUSH_NIGHT = "off";
 // Aucune requête vers l'annuaire de l'administration (inspection du travail, santé au travail) pendant les tests.
 process.env.ALTAIR_PUBLIC_DIRECTORY_TRANSPORT = "mock";

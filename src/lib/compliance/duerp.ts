@@ -2,8 +2,9 @@
  * Modèle de DUERP (document unique d'évaluation des risques professionnels, §15.4, v0.93) : règles pures.
  *
  * Règles (CLAUDE.md, ADR-092) :
- * - C'est un MODÈLE proposé par ALTAIR, « à valider par un professionnel » (préventeur, médecine du travail, conseil). ALTAIR
- *   n'indique ni périodicité légale de mise à jour, ni seuil d'effectif, ni sanction, ni référence juridique non vérifiée.
+ * - C'est un MODÈLE proposé par ALTAIR, « à valider par un professionnel » (préventeur, médecine du travail, conseil). Depuis
+ *   l'audit 360° (chantier 06), le rythme de mise à jour est indiqué avec sa source : entreprendre.service-public.gouv.fr,
+ *   fiche F35360 « Vérifié le 22 juillet 2026 », relue le 23/12/2026. Ni sanction, ni référence non vérifiée.
  * - Les unités de travail et familles de dangers du modèle sont des PROPOSITIONS génériques pour un restaurant : l'employeur les
  *   garde, les modifie ou les supprime. Aucune cotation n'est préremplie : gravité et probabilité sont saisies par l'établissement.
  * - Grille de cotation 1 à 4 × 1 à 4 : méthode proposée par ALTAIR (pas une méthode officielle) ; priorité = produit entier.
@@ -11,7 +12,26 @@
 
 export const DUERP_DISCLAIMER =
   "Modèle proposé par ALTAIR, à valider par un professionnel (préventeur, médecine du travail ou conseil). " +
-  "Ce n'est pas un avis juridique ; ALTAIR n'indique aucune périodicité légale de mise à jour.";
+  "Ce n'est pas un avis juridique.";
+
+/** Rythme de mise à jour et conservation (service-public, fiche F35360, vérifiée le 22/07/2026). */
+export const DUERP_UPDATE_RULE =
+  "À mettre à jour à chaque changement important des conditions de travail et, à partir de 11 salariés, au moins une fois par an. Chaque version se garde 40 ans.";
+/** Envoi au service de santé au travail (même fiche, relue le 25/12/2026) : ALTAIR n'envoie rien, il garde la date. */
+export const DUERP_SEND_RULE =
+  "À partir de 11 salariés, chaque mise à jour s'envoie aussi à votre service de santé au travail.";
+export const DUERP_REVIEW_DAYS = 366;
+
+export type DuerpState = "jamais" | "a_publier" | "a_relire" | "a_jour";
+/** État du document : jamais publié, modifié depuis la dernière version, plus d'un an, ou à jour. */
+export function duerpState(publishedOn: string | null, changedAfter: boolean, today: string): DuerpState {
+  if (!publishedOn) return "jamais";
+  if (changedAfter) return "a_publier";
+  return (Date.parse(today) - Date.parse(publishedOn)) / 86_400_000 > DUERP_REVIEW_DAYS ? "a_relire" : "a_jour";
+}
+/** Action de prévention dépassée : une échéance passée et pas encore faite. */
+export const actionLate = (r: { actionStatus: string | null; actionDue: string | null }, today: string) =>
+  !!r.actionStatus && r.actionStatus !== "faite" && !!r.actionDue && r.actionDue < today;
 
 /** Familles de dangers proposées (libellés génériques de prévention, à adapter). */
 export const HAZARDS = [

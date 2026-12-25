@@ -5,7 +5,7 @@
  * chaque ligne « libellé … quantité [unité] » est reconnue.
  */
 import { D } from "@/lib/finance";
-import { PriceListError, normalizeLabel, parsePriceCell, readTable } from "./price-list";
+import { PriceListError, normalizeLabel, parsePriceCell, readTable, scientificCell } from "./price-list";
 
 export const MAX_INVENTORY_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_INVENTORY_ROWS = 3000;
@@ -41,14 +41,46 @@ const HEAD = {
 
 /** Nombre décimal d'une cellule (« 2,5 », « 1 250,00 », « 3 kg » → 3). null si illisible ou négatif. */
 export function parseQuantityCell(raw: string): string | null {
+  // Excel enregistre 0,012 sous la forme « 1.2E-2 » : lu « 1,2 », le stock était cent fois trop grand (audit 24/12).
+  const sci = scientificCell(raw);
+  if (sci !== null) return new D(sci).lt(1_000_000_000) ? new D(sci).toDecimalPlaces(4).toString() : null;
+  if (/^\s*\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b/.test(String(raw ?? ""))) return null; // une date n'est pas une quantité
   const m = /^\s*([0-9][0-9\s.,]*)/.exec(String(raw ?? "").replace(/ | /g, " "));
   if (!m) return null;
+  // « 2 x 6 » ou « 3 + 2 » : seul le premier nombre était compté. La personne corrige la cellule (C03-211).
+  if (/^\s*[x×*+/-]\s*\d/i.test(raw.slice(m[0].length))) return null;
+  if (/\d\s+\d/.test(m[1]!) && !/^\d{1,3}(\s\d{3})+([.,]\d+)?$/.test(m[1]!.trim())) return null; // deux nombres
   let v = m[1]!.replace(/\s/g, "");
   if (v.includes(",") && v.includes("."))
     v = v.lastIndexOf(",") > v.lastIndexOf(".") ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
   else v = v.replace(",", ".");
   if (!/^\d{1,9}(\.\d+)?$/.test(v)) return null;
   return new D(v).toDecimalPlaces(4).toString();
+}
+
+/**
+ * Quantité et unité d'une cellule. Le texte après l'unité la faisait oublier : « 500g (2 sachets) » comptait 500 kg et
+ * « 2 colis de 6 » 2 kg (C03-227). Une remarque entre parenthèses est laissée de côté ; un second nombre rend la cellule
+ * illisible, à corriger par la personne ; un mot inconnu reste l'unité, que la fiche produit accepte ou refuse.
+ */
+function readQuantity(
+  written: string,
+  column: string | null,
+): { raw: string; quantity: string | null; unit: string | null } {
+  const text = written.replace(/\([^()]*\)\s*$/, "").trim();
+  const m = QUANTITY_TEXT.exec(text);
+  if (!m) return inCentilitres(written, parseQuantityCell(text), column);
+  const rest = m[2]!;
+  if (/\d/.test(rest) || /^[aà]\s/i.test(rest)) return { raw: written, quantity: null, unit: column };
+  const number = m[1]!.trim();
+  return inCentilitres(number, parseQuantityCell(number), /^[a-zà-ÿ]+/i.exec(rest)?.[0] ?? column);
+}
+
+/** Le décilitre n'est une unité d'aucune fiche : 17 dl = 170 cl. */
+function inCentilitres(raw: string, quantity: string | null, unit: string | null) {
+  if (!quantity || !/^(dl|d[eé]cilitres?)$/i.test(unit ?? "")) return { raw, quantity, unit };
+  const cl = new D(quantity).times(10).toString();
+  return { raw: cl.replace(".", ","), quantity: cl, unit: "cl" };
 }
 
 function findHeader(table: string[][]) {
@@ -85,15 +117,16 @@ export function extractInventoryRows(table: string[][]): InventoryFile {
     const r = table[i]!;
     const name = cell(r, h.idx.name),
       ref = cell(r, h.idx.ref),
-      rawQuantity = cell(r, h.idx.quantity) ?? "";
-    if (!name && !ref && !rawQuantity) continue;
+      written = cell(r, h.idx.quantity) ?? "";
+    if (!name && !ref && !written) continue;
+    const read = readQuantity(written, cell(r, h.idx.unit));
     rows.push({
       line: i + 1,
       ref,
       name,
-      rawQuantity,
-      quantity: parseQuantityCell(rawQuantity),
-      unit: cell(r, h.idx.unit),
+      rawQuantity: read.raw,
+      quantity: read.quantity,
+      unit: read.unit,
       category: cell(r, h.idx.category),
       price: h.idx.price === null ? null : parsePriceCell(cell(r, h.idx.price) ?? ""),
     });
@@ -116,23 +149,31 @@ export function extractInventoryRows(table: string[][]): InventoryFile {
 }
 
 const UNIT_WORD =
-  "kg|kgs|kilos?|g|gr|grammes?|l|lt|litres?|cl|ml|pi[eè]ces?|pces?|pc|u|unit[eé]s?|colis|cartons?|bouteilles?|btl|bottes?|f[uû]ts?|lots?";
-const FREE_LINE = new RegExp(`^(.*?[a-zà-ÿ].*?)\\s+([0-9][0-9\\s]*(?:[.,][0-9]+)?)\\s*(${UNIT_WORD})?\\.?\\s*$`, "i");
+  "kg|kgs|kilos?|g|gr|grammes?|l|lt|litres?|dl|cl|ml|pi[eè]ces?|pces?|pc|u|unit[eé]s?|colis|cartons?|bouteilles?|btl|bottes?|f[uû]ts?|lots?";
+/** Un nombre, puis du texte ; l'écriture scientifique d'Excel (« 1.2E-2 ») n'en est pas. */
+const QUANTITY_TEXT = /^([0-9][0-9\s.,]*)(?!e[+-]?\d)([a-zà-ÿ].*)$/i;
+/** Un espace ne sépare que des milliers : « Bordeaux 2019 12 bouteilles » était lu 201 912 bouteilles (C19-199). */
+const FREE_LINE = new RegExp(
+  `^(.*?[a-zà-ÿ].*?)\\s+((?:[0-9]{1,3}(?:\\s[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?)\\s*(${UNIT_WORD})?\\.?\\s*$`,
+  "i",
+);
 
 /** Lignes libres d'un PDF sans tableau : « Beurre doux 2,5 kg ». */
 export function extractFreeLines(text: string): InventoryFile {
   const rows: InventoryFileRow[] = [];
   text.split(/\r?\n/).forEach((raw, i) => {
     const l = raw.replace(/\s+/g, " ").trim();
+    if (l.length > 300) return;
     const m = FREE_LINE.exec(l);
     if (!m || /^(total|page|date|inventaire)\b/i.test(m[1]!)) return;
+    const read = inCentilitres(m[2]!.trim(), parseQuantityCell(m[2]!), m[3] ?? null);
     rows.push({
       line: i + 1,
       ref: null,
       name: m[1]!.replace(/[\s:;.-]+$/, ""),
-      rawQuantity: m[2]!.trim(),
-      quantity: parseQuantityCell(m[2]!),
-      unit: m[3] ?? null,
+      rawQuantity: read.raw,
+      quantity: read.quantity,
+      unit: read.unit,
       category: null,
       price: null,
     });

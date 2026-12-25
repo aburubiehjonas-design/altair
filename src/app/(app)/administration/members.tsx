@@ -1,4 +1,6 @@
+import "./roles.css";
 import Link from "next/link";
+import { waitingFirst } from "@/lib/auth/members-order";
 import { ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions";
 import { GRANTABLE_ROLES } from "@/lib/services/account/members";
 import { sensitiveAdded } from "@/lib/auth/permission-catalog";
@@ -12,9 +14,13 @@ import {
   type ModuleRoles,
 } from "@/lib/auth/module-roles";
 import type { PackCode } from "@/lib/modules/packs";
+import { cn } from "@/components/ui/cn";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus, ShieldCheck } from "lucide-react";
+import { LongList } from "@/components/ui/long-list";
+import { SETTINGS_TONE, SettingsSummary, settingsOpenClass } from "@/components/ui/settings-list";
+import { initiales } from "@/lib/format/initiales";
 import { inviteMemberAction } from "./member-actions";
 
 export type Est = { id: string; name: string };
@@ -26,7 +32,7 @@ export type Member = {
   all: boolean;
   establishments: Est[];
   lastLoginAt: Date | null;
-  pendingInviteUntil: Date | null;
+  inviteUntil: Date | null;
   self: boolean;
   editable: boolean;
   customizable: boolean;
@@ -38,9 +44,20 @@ export type Member = {
   moduleRoles: ModuleRoles | null;
   viaGroup: boolean;
 };
-const small =
-  "inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
+/** Personne jamais connectée : invitation en cours avec sa date de fin, ou expirée et à renvoyer (C07-064). */
+export function InviteBadge({ until, shared }: { until: Date | null; shared: boolean }) {
+  // Compte partagé avec une autre organisation : aucun lien ne part d'ici.
+  if (!until || shared) return <Badge tone="neutral">jamais connecté</Badge>;
+  return until > new Date() ? (
+    <Badge tone="warning" className="max-sm:whitespace-normal">
+      invitation valable jusqu&apos;au {fr(until)}
+    </Badge>
+  ) : (
+    <Badge tone="danger">invitation expirée, à renvoyer</Badge>
+  );
+}
 
 const DOT: Record<string, string> = {
   success: "bg-success",
@@ -73,8 +90,24 @@ function ModuleRolesField({
   const defs = MODULE_ROLES.filter((d) => packs.includes(d.code));
   // Audit rôles RO-01 (21/12) : seuls les rôles qui ne dépassent pas les droits de l'appelant sont proposés (le serveur refuse les autres).
   const full = allowedRoles ?? GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
+  const choix = (
+    <div className="max-w-sm">
+      <Label htmlFor={`${prefix}-role`}>Rôle complet</Label>
+      <Select id={`${prefix}-role`} name="role" defaultValue={role ?? ""}>
+        <option value="">Aucun : rôles par module</option>
+        {full.map((r) => (
+          <option key={r} value={r}>
+            {ROLE_LABEL[r]}
+          </option>
+        ))}
+      </Select>
+      <p className="mt-1 text-xs text-muted">Un rôle complet remplace les rôles par module.</p>
+    </div>
+  );
   return (
     <div className="space-y-3" data-module-roles data-role-scope>
+      {/* Une personne qui a déjà un rôle complet : le choix est en tête, le résumé dessous dit ce qu'il donne (tour 33). */}
+      {role !== null && choix}
       {/* Audit rôles RO-03 (21/12) : avec un rôle complet, on montre ce qu'il donne module par module (les cartes « Aucun »
           faisaient croire à un accès nul) ; les cartes reviennent quand on choisit « Aucun : rôles par module ». CSS : globals.css. */}
       {full.map((r) => (
@@ -88,7 +121,7 @@ function ModuleRolesField({
           </p>
           <ul className="mt-2 grid gap-1.5 sm:grid-cols-2" data-role-modules>
             {moduleAccessOf(new Set(ROLE_PERMISSIONS[r]), packs).map((m) => (
-              <li key={m.code} className="flex items-center gap-2" data-role-module={m.code}>
+              <li key={m.code} className="flex flex-wrap items-center gap-x-2" data-role-module={m.code}>
                 <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[m.tone]}`} />
                 <span className="font-semibold">{m.label}</span>
                 <span className={m.level === "aucun" ? "text-muted" : ""}>{MODULE_ACCESS_LABEL[m.level]}</span>
@@ -96,7 +129,7 @@ function ModuleRolesField({
             ))}
           </ul>
           <p className="mt-2 text-muted">
-            Pour choisir module par module, mettez « Aucun : rôles par module » dans Rôle complet, plus bas.
+            Pour choisir module par module, choisissez « Aucun : rôles par module » dans Rôle complet.
           </p>
         </div>
       ))}
@@ -120,7 +153,7 @@ function ModuleRolesField({
                 {d.label}
               </p>
               <p className="mb-2 ml-[18px] text-xs text-muted">{d.hint}</p>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="flex gap-1.5">
                 {MODULE_ROLE_LEVELS.map((l) => {
                   // Audit rôles RO-01 : un niveau qui dépasse les droits de l'appelant est grisé (le serveur le refuserait).
                   const off =
@@ -133,7 +166,7 @@ function ModuleRolesField({
                       key={l}
                       htmlFor={`${prefix}-${d.code}-${l}`}
                       title={off ? "Vous n'avez pas vous-même ces droits" : undefined}
-                      className="flex min-h-11 cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 items-center justify-center rounded-btn border border-border bg-surface-2/60 px-2 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
+                      className="flex min-h-11 flex-auto cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 items-center justify-center rounded-btn border border-border bg-surface-2/60 px-1 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
                     >
                       <input
                         type="radio"
@@ -153,23 +186,14 @@ function ModuleRolesField({
           ))}
         </div>
       </fieldset>
-      <details open={role !== null} className="text-sm">
-        <summary className="cursor-pointer text-xs font-medium text-muted hover:text-fg">
-          Ou donner un rôle complet (directeur, administrateur, comptable…)
-        </summary>
-        <div className="mt-2 max-w-sm">
-          <Label htmlFor={`${prefix}-role`}>Rôle complet</Label>
-          <Select id={`${prefix}-role`} name="role" defaultValue={role ?? ""}>
-            <option value="">Aucun : rôles par module ci-dessus</option>
-            {full.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
-              </option>
-            ))}
-          </Select>
-          <p className="mt-1 text-xs text-muted">Un rôle complet remplace les rôles par module.</p>
-        </div>
-      </details>
+      {role === null && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-xs font-medium text-muted hover:text-fg">
+            Ou donner un rôle complet (directeur, administrateur, comptable…)
+          </summary>
+          <div className="mt-2">{choix}</div>
+        </details>
+      )}
     </div>
   );
 }
@@ -239,22 +263,26 @@ export function RoleScope({
             </label>
           </>
         )}
-        <div className="flex flex-wrap gap-2 pl-6">
-          {ests.map((e) => (
-            <label
-              key={e.id}
-              className="flex min-h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:border-border-strong"
-            >
-              <input
-                type="checkbox"
-                name="establishmentIds"
-                value={e.id}
-                defaultChecked={selected.includes(e.id)}
-                className="h-4 w-4 shrink-0"
-              />
-              {e.name}
-            </label>
-          ))}
+        {/* Grand groupe : la liste défile dans son cadre, « Enregistrer » reste à portée (audit 360° C07-015). */}
+        <div className={cn("flex flex-wrap gap-2 pl-6", ests.length > 12 && "max-h-72 overflow-y-auto py-1")}>
+          {/* Établissements déjà donnés en tête : dans un grand groupe, ils se perdaient au milieu de la liste. */}
+          {[...ests]
+            .sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)))
+            .map((e) => (
+              <label
+                key={e.id}
+                className="flex min-h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:border-border-strong"
+              >
+                <input
+                  type="checkbox"
+                  name="establishmentIds"
+                  value={e.id}
+                  defaultChecked={selected.includes(e.id)}
+                  className="h-4 w-4 shrink-0"
+                />
+                {e.name}
+              </label>
+            ))}
         </div>
       </fieldset>
     </>
@@ -283,10 +311,75 @@ export function MembersCard({
   allowedLevels?: Record<string, readonly string[]>;
 }) {
   return (
-    <div className="space-y-4">
-      <ul className="divide-y divide-border">
-        {members.map((m) => (
-          <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0" data-member={m.email}>
+    <LongList
+      placeholder="Chercher un membre"
+      empty="Aucun membre ne correspond."
+      itemClassName="px-4 py-3"
+      filterClassName="border-b border-border p-3"
+      // C07-007 : l'invitation en tête (avant : sous toute la liste) ; ouverte, elle prend toute la largeur.
+      lead={
+        <details className="max-sm:w-full open:w-full" data-invite>
+          <summary
+            className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden"
+            data-invite-open
+          >
+            <Plus aria-hidden className="h-4 w-4" />
+            Inviter un membre
+          </summary>
+          <div className="mt-4">
+            <ActionForm action={inviteMemberAction} uneFois reset submit="Inviter" pending="Invitation…">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="inv-name" required>
+                    Nom
+                  </Label>
+                  <Input id="inv-name" name="name" required autoComplete="off" />
+                </div>
+                <div>
+                  <Label htmlFor="inv-email" required>
+                    E-mail
+                  </Label>
+                  <Input id="inv-email" name="email" type="email" required autoComplete="off" />
+                </div>
+              </div>
+              <RoleScope
+                prefix="inv"
+                ests={ests}
+                packs={packs}
+                isOwner={isOwner}
+                restricted={restricted}
+                allowedRoles={allowedRoles}
+                allowedLevels={allowedLevels}
+              />
+              {/* RG-17 : un salarié a son accès depuis sa fiche Équipe (planning, bulletins, absences). */}
+              {packs.includes("rh") && (
+                <p className="text-xs text-muted">
+                  Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
+                  <Link href="/equipe" className="font-semibold text-accent underline" data-team-link>
+                    Ouvrir l&apos;Équipe
+                  </Link>
+                  .
+                </p>
+              )}
+            </ActionForm>
+          </div>
+        </details>
+      }
+      rows={waitingFirst(members).map((m) => ({
+        id: m.id,
+        member: m.email,
+        search: `${m.name} ${m.email} ${ROLE_LABEL[m.role]} ${m.establishments.map((e) => e.name).join(" ")}`,
+        node: (
+          <div className="relative flex items-center gap-3 sm:gap-4">
+            <span
+              aria-hidden
+              className={cn(
+                "grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold",
+                SETTINGS_TONE[m.role === "owner" ? "pilotage" : "reglages"],
+              )}
+            >
+              {initiales(m.name)}
+            </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <span className="text-body font-semibold text-fg max-sm:w-full">{m.name}</span>
@@ -318,86 +411,32 @@ export function MembersCard({
                   </Badge>
                 )}
                 {m.hidden && <Badge tone="neutral">compte d&apos;une autre organisation</Badge>}
-                {!m.hidden &&
-                  !m.lastLoginAt &&
-                  (m.pendingInviteUntil ? (
-                    <Badge tone="warning">invitation en attente</Badge>
-                  ) : (
-                    <Badge tone="neutral">jamais connecté</Badge>
-                  ))}
+                {!m.hidden && !m.lastLoginAt && <InviteBadge until={m.inviteUntil} shared={m.shared} />}
               </div>
               <p className="mt-1 text-meta leading-snug text-muted">
                 {m.email} ·{" "}
                 {m.all
                   ? "Tous les établissements"
                   : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}
-                {m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}
+                {m.lastLoginAt && <span className="block">Dernière connexion : {fr(m.lastLoginAt)}</span>}
               </p>
             </div>
             {(m.customizable || m.editable) && (
               <Link
                 href={`/administration/membres/${m.id}`}
-                className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
+                className="flex h-11 w-11 shrink-0 items-center justify-end no-underline pointer-coarse:min-h-11 max-sm:text-muted max-sm:after:absolute max-sm:after:inset-0 sm:inline-flex sm:h-10 sm:w-auto sm:rounded-btn sm:border sm:border-border sm:bg-surface sm:px-4 sm:text-sm sm:font-semibold sm:text-fg sm:shadow-xs sm:hover:border-border-strong sm:hover:bg-surface-2"
                 data-manage-access
               >
-                Gérer l&apos;accès
+                {/* Au téléphone, toute la ligne s'ouvre : la flèche remplace le bouton, le texte prend la largeur. */}
+                <span className="max-sm:sr-only">Gérer l&apos;accès</span>
+                <span className="sr-only"> de {m.name}</span>
+                <ChevronRight aria-hidden className="h-4 w-4 sm:hidden" />
               </Link>
             )}
-          </li>
-        ))}
-      </ul>
-      <details className="rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5" data-invite>
-        <summary
-          className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden"
-          data-invite-open
-        >
-          <Plus aria-hidden className="h-4 w-4" />
-          Inviter un membre
-        </summary>
-        <div className="mt-4">
-          <ActionForm
-            action={inviteMemberAction}
-            uneFois
-            reset
-            submit="Inviter"
-            pending="Invitation…"
-            buttonClass={small}
-          >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="inv-name" required>
-                  Nom
-                </Label>
-                <Input id="inv-name" name="name" required autoComplete="off" />
-              </div>
-              <div>
-                <Label htmlFor="inv-email" required>
-                  E-mail
-                </Label>
-                <Input id="inv-email" name="email" type="email" required autoComplete="off" />
-              </div>
-            </div>
-            <RoleScope
-              prefix="inv"
-              ests={ests}
-              packs={packs}
-              isOwner={isOwner}
-              restricted={restricted}
-              allowedRoles={allowedRoles}
-              allowedLevels={allowedLevels}
-            />
-            {/* RG-17 : un salarié a son accès depuis sa fiche Équipe (planning, bulletins, absences). */}
-            <p className="text-xs text-muted">
-              Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
-              <Link href="/equipe" className="font-semibold text-accent underline" data-team-link>
-                Ouvrir l&apos;Équipe
-              </Link>
-              .
-            </p>
-          </ActionForm>
-        </div>
-      </details>
-    </div>
+          </div>
+        ),
+      }))}
+    />
   );
 }
 
@@ -417,50 +456,56 @@ export function RolesComparison({ packs }: { packs: readonly PackCode[] }) {
   };
   return (
     <details
-      className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-5"
+      className="group overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface"
       data-roles-compare
     >
-      <summary className="cursor-pointer text-body font-semibold text-fg">Comparer les rôles</summary>
-      <p className="mt-2 text-xs text-muted">
-        Du plus large au plus étroit. « Modif. en partie » : le rôle modifie une partie du module seulement (par exemple
-        le Responsable gère l&apos;équipe sans voir les données sensibles).
-      </p>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-left text-xs">
-          <thead>
-            <tr className="border-b border-border text-muted">
-              <th className="py-2 pr-3 font-medium">Rôle</th>
-              {cols.map((c) => (
-                <th key={c.code} className="py-2 pr-3 font-medium">
-                  {c.label}
-                </th>
-              ))}
-              <th className="py-2 pr-3 font-medium">Membres</th>
-              <th className="py-2 font-medium">Restaurants</th>
-            </tr>
-          </thead>
-          <tbody>
-            {roles.map((r) => {
-              const perms = new Set<string>(ROLE_PERMISSIONS[r]);
-              return (
-                <tr key={r} className="border-b border-border last:border-0" data-role-row={r}>
-                  <th scope="row" className="py-2 pr-3 font-semibold text-fg">
-                    {ROLE_LABEL[r]}
+      <SettingsSummary
+        icon={ShieldCheck}
+        label="Comparer les rôles"
+        hint="Ce que chaque rôle ouvre, module par module"
+      />
+      <div className={settingsOpenClass}>
+        <p className="text-xs text-muted">
+          Du plus large au plus étroit. « Modif. en partie » : le rôle modifie une partie du module seulement (par
+          exemple le Responsable gère l&apos;équipe sans voir les données sensibles).
+        </p>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-136 text-left text-xs">
+            <thead>
+              <tr className="border-b border-border text-muted">
+                <th className="py-2 pr-3 font-medium">Rôle</th>
+                {cols.map((c) => (
+                  <th key={c.code} className="py-2 pr-3 font-medium">
+                    {c.label}
                   </th>
-                  {moduleAccessOf(perms, packs).map((m) => (
-                    <td key={m.code} className={`py-2 pr-3 ${m.level === "aucun" ? "text-muted" : "text-fg"}`}>
-                      {short[m.level]}
+                ))}
+                <th className="py-2 pr-3 font-medium">Membres</th>
+                <th className="py-2 font-medium">Restaurants</th>
+              </tr>
+            </thead>
+            <tbody>
+              {roles.map((r) => {
+                const perms = new Set<string>(ROLE_PERMISSIONS[r]);
+                return (
+                  <tr key={r} className="border-b border-border last:border-0" data-role-row={r}>
+                    <th scope="row" className="py-2 pr-3 font-semibold text-fg">
+                      {ROLE_LABEL[r]}
+                    </th>
+                    {moduleAccessOf(perms, packs).map((m) => (
+                      <td key={m.code} className={`py-2 pr-3 ${m.level === "aucun" ? "text-muted" : "text-fg"}`}>
+                        {short[m.level]}
+                      </td>
+                    ))}
+                    <td className="py-2 pr-3">{perms.has("members.manage") ? "Gère" : "—"}</td>
+                    <td className="py-2">
+                      {perms.has("structure.manage") ? "Modifie" : perms.has("structure.view") ? "Voit" : "—"}
                     </td>
-                  ))}
-                  <td className="py-2 pr-3">{perms.has("members.manage") ? "Gère" : "—"}</td>
-                  <td className="py-2">
-                    {perms.has("structure.manage") ? "Modifie" : perms.has("structure.view") ? "Voit" : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </details>
   );

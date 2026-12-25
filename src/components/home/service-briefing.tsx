@@ -1,61 +1,173 @@
+import { insecable } from "@/lib/format/espaces";
 import Link from "next/link";
-import { CalendarRange, Truck } from "lucide-react";
+import { CalendarRange, CalendarCheck, ShieldCheck, Truck, type LucideIcon } from "lucide-react";
 import type { ServiceBriefing } from "@/lib/services/steering/service-briefing";
+import type { HomeTodo } from "@/lib/services/steering/home-todo";
+import { MISSING } from "@/lib/home/figures";
+import { pluriel } from "@/lib/format/pluriel";
+import { cn } from "@/components/ui/cn";
 
-const MISSING = "Donnée manquante";
-const n = (k: number, one: string, many: string) => `${k} ${k > 1 ? many : one}`;
+type Tile = {
+  key: string;
+  label: string;
+  href: string | null;
+  icon: LucideIcon;
+  tone: string;
+  value: string;
+  detail: string | null;
+  warn?: boolean;
+};
 
-/**
- * Briefing du service (audit UX du 19/12/2026, lot 5, F1) : une ligne par sujet, en tête de l'accueil. Rien à dire : pas de
- * bandeau. Chaque ligne mène à la page qui détaille.
- */
-export function ServiceBriefingCard({ b }: { b: ServiceBriefing }) {
-  const lines: { key: string; href: string; icon: typeof Truck; text: string; warn?: boolean }[] = [];
-  if (b.team !== undefined)
-    lines.push({
+/** « 1 absent à remplacer · 2 à pourvoir ». */
+const missingStaff = (t: { open: number; away: number }) =>
+  [t.away ? `${t.away} ${t.away > 1 ? "absents" : "absent"} à remplacer` : "", t.open ? `${t.open} à pourvoir` : ""]
+    .filter(Boolean)
+    .join(" · ");
+
+/** Les tuiles « Aujourd'hui » : équipe, HACCP, livraisons, réservations, selon les modules et les droits. */
+export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsHref: string | null): Tile[] {
+  const out: Tile[] = [];
+  if (b.team !== undefined) {
+    const t = b.team;
+    const none = t !== null && t.midi + t.soir + t.open + t.away === 0;
+    out.push({
       key: "team",
+      label: "Équipe",
       href: "/planning",
       icon: CalendarRange,
-      text:
-        b.team === null
-          ? `Équipe : ${MISSING}`
-          : b.team.midi + b.team.soir + b.team.open === 0
-            ? "Équipe : aucun shift prévu aujourd'hui"
-            : `Équipe : ${n(b.team.midi, "shift", "shifts")} le midi, ${n(b.team.soir, "shift", "shifts")} le soir${b.team.open ? ` · ${b.team.open} à pourvoir` : ""}`,
-      warn: !!b.team?.open,
+      tone: "rh",
+      value: t === null ? MISSING : none ? "Personne" : `${t.midi} midi · ${t.soir} soir`,
+      detail: t === null ? null : none ? "aucun shift prévu" : t.open + t.away ? missingStaff(t) : "au complet",
+      warn: !!t && t.open + t.away > 0,
     });
-  if (b.deliveries !== undefined)
-    lines.push({
+  }
+  if (haccp !== undefined)
+    out.push({
+      key: "haccp",
+      label: haccp?.eve ? "HACCP, service d'hier" : "HACCP",
+      href: "/haccp",
+      icon: ShieldCheck,
+      tone: "haccp",
+      value:
+        haccp === null
+          ? MISSING
+          : haccp.done + haccp.left === 0
+            ? "Rien de prévu"
+            : `${haccp.done}/${haccp.done + haccp.left} faits`,
+      detail:
+        haccp === null
+          ? null
+          : haccp.late
+            ? `${haccp.late} en retard`
+            : haccp.left
+              ? `${pluriel(haccp.left, "contrôle")} à faire`
+              : haccp.done
+                ? "tout est fait"
+                : "aucun contrôle ce jour",
+      warn: !!haccp?.late,
+    });
+  if (b.deliveries !== undefined) {
+    const d = b.deliveries;
+    out.push({
       key: "deliveries",
+      label: "Livraisons",
       href: "/achats/receptions",
       icon: Truck,
-      text:
-        b.deliveries === null
-          ? `Livraisons : ${MISSING}`
-          : `Livraisons : ${b.deliveries.today.length ? b.deliveries.today.join(", ") : "aucune attendue aujourd'hui"}${b.deliveries.late ? ` · ${n(b.deliveries.late, "en retard", "en retard")}` : ""}`,
-      warn: !!b.deliveries?.late,
+      tone: "achats",
+      value:
+        d === null ? MISSING : d.today.length > 1 ? `${d.today.length} attendues` : (d.today[0] ?? "Aucune ce jour"),
+      detail:
+        d === null
+          ? null
+          : d.late + d.unsent
+            ? [d.unsent ? `${pluriel(d.unsent, "commande")} à transmettre` : "", d.late ? `${d.late} en retard` : ""]
+                .filter(Boolean)
+                .join(" · ")
+            : d.today.length > 1
+              ? d.today.join(", ")
+              : d.today.length
+                ? "attendue ce jour"
+                : "rien d'attendu",
+      warn: !!d && d.late + d.unsent > 0,
     });
-  if (!lines.length) return null;
+  }
+  if (b.bookings !== undefined)
+    out.push({
+      key: "bookings",
+      label: "Réservations",
+      href: bookingsHref,
+      icon: CalendarCheck,
+      tone: "clients",
+      // « 0 couvert, 0 réservation » se lisait comme une erreur : même tournure que les livraisons (C08-159).
+      value:
+        b.bookings === null ? MISSING : b.bookings.count ? pluriel(b.bookings.covers, "couvert") : "Aucune ce jour",
+      detail:
+        b.bookings === null ? null : b.bookings.count ? pluriel(b.bookings.count, "réservation") : "rien de réservé",
+    });
+  return out;
+}
+
+/**
+ * « Aujourd'hui » (audit UX du 19/12/2026, F1 ; audit 360° du 23/12, chantier 08) : la journée en quatre tuiles au plus,
+ * toujours visible, même pendant la mise en place du compte. Chaque tuile mène à la page qui détaille.
+ */
+export function ServiceBriefingCard({
+  b,
+  haccp,
+  bookingsHref,
+}: {
+  b: ServiceBriefing;
+  haccp?: HomeTodo["haccp"];
+  bookingsHref: string | null;
+}) {
+  const tiles = dayTiles(b, haccp, bookingsHref);
+  if (!tiles.length) return null;
   return (
-    <section
-      aria-label="Aujourd'hui"
-      className="mb-5 rounded-panel border border-border bg-surface p-3 sm:p-4"
-      data-briefing
-    >
-      <p className="mb-1.5 text-meta font-semibold text-muted">Aujourd&apos;hui</p>
-      <ul className="space-y-1">
-        {lines.map((l) => (
-          <li key={l.key}>
-            <Link
-              href={l.href}
-              className="flex min-h-11 items-center gap-2.5 rounded-btn px-1 text-sm text-fg hover:bg-surface-2"
-              data-briefing-line={l.key}
+    <section aria-labelledby="accueil-jour" className="mb-6" data-briefing>
+      <h2 id="accueil-jour" className="mb-2 text-lead font-semibold text-fg">
+        Aujourd&apos;hui
+      </h2>
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(min(12rem,100%),1fr))]">
+        {tiles.map((t) => {
+          const body = (
+            <>
+              <span className="flex items-center gap-1.5 text-meta text-muted">
+                <t.icon className="h-4 w-4 shrink-0 text-[var(--tone)]" aria-hidden />
+                {t.label}
+              </span>
+              <span className="mt-0.5 line-clamp-2 break-words text-body font-semibold leading-snug text-fg">
+                {t.value}
+              </span>
+              {t.detail && (
+                <span
+                  className={cn(
+                    "line-clamp-2 text-meta leading-snug",
+                    t.warn ? "font-semibold text-danger" : "text-muted",
+                  )}
+                >
+                  {insecable(t.detail)}
+                </span>
+              )}
+            </>
+          );
+          const box = "block h-full min-h-20 rounded-xl border border-border bg-surface px-3 py-2.5";
+          return (
+            <li
+              key={t.key}
+              className="max-lg:last:odd:col-span-full"
+              style={{ "--tone": `var(--mod-${t.tone})` } as React.CSSProperties}
+              data-briefing-line={t.key}
             >
-              <l.icon className={`h-4 w-4 shrink-0 ${l.warn ? "text-warning" : "text-muted"}`} aria-hidden />
-              <span className="min-w-0">{l.text}</span>
-            </Link>
-          </li>
-        ))}
+              {t.href ? (
+                <Link href={t.href} className={`${box} touch-manipulation hover:border-[var(--tone)]`}>
+                  {body}
+                </Link>
+              ) : (
+                <div className={box}>{body}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

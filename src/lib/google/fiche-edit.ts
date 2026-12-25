@@ -16,7 +16,7 @@
  * (accounts.locations, locations.patch, locations.getAttributes/updateAttributes, attributes.list, categories.list).
  * Google peut garder une modification « en attente » de son contrôle avant de l'afficher.
  */
-import { GBP_INFO, GoogleError, classifyError, defaultFetcher, isLocationName, type GoogleFetcher } from "./business";
+import { GBP_INFO, GoogleError, call, defaultFetcher, isLocationName, type GoogleFetcher } from "./business";
 
 export const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const;
 export type Day = (typeof DAYS)[number];
@@ -88,6 +88,16 @@ export interface SpecialDay {
 }
 export const MAX_ADDITIONAL_PHONES = 2;
 export const MAX_ADDITIONAL_CATEGORIES = 9;
+/**
+ * Une catégorie devient la principale : l'ancienne passe en secondaire. Liste pleine : l'ancienne sort, et on le dit
+ * (`dropped`) ; si la nouvelle vient des secondaires, sa place libérée suffit (C04-113, l'ancienne disparaissait en silence).
+ */
+export function promoteCategory(primary: CategoryRef | null, additional: CategoryRef[], next: CategoryRef) {
+  const rest = additional.filter((x) => x.name !== next.name);
+  if (!primary || primary.name === next.name) return { primary: next, additional: rest, dropped: null };
+  if (rest.length >= MAX_ADDITIONAL_CATEGORIES) return { primary: next, additional: rest, dropped: primary };
+  return { primary: next, additional: [...rest, primary], dropped: null };
+}
 export const MAX_ADDRESS_LINES = 5;
 export const MAX_LABELS = 10;
 export const TITLE_MAX = 100;
@@ -129,7 +139,21 @@ export function fromGoogleHours(regularHours: unknown): WeekHours {
   for (const p of arr(obj(regularHours).periods)) {
     const d = str(p.openDay) as Day;
     if (!DAYS.includes(d)) continue;
-    w[d].push({ open: toHm(p.openTime), close: toHm(p.closeTime) });
+    const open = toHm(p.openTime),
+      close = toHm(p.closeTime);
+    const last = DAYS.indexOf(str(p.closeDay) as Day);
+    const span = last < 0 ? 0 : (last - DAYS.indexOf(d) + 7) % 7;
+    if (span < 1 || (span === 1 && close <= open)) {
+      w[d].push({ open, close });
+      continue;
+    }
+    // Plus de 24 h d'affilée (ex. lundi 8 h à mercredi 20 h) : une plage par jour, sinon les jours suivants seraient effacés.
+    w[d].push({ open, close: "00:00" });
+    for (let i = 1; i <= span; i++) {
+      const end = i === span ? close : "00:00";
+      const nothing = i === span && num(obj(p.closeTime).hours) !== 24 && close === "00:00";
+      if (!nothing) w[DAYS[(DAYS.indexOf(d) + i) % 7]!].push({ open: "00:00", close: end });
+    }
   }
   for (const d of DAYS) w[d].sort((a, b) => a.open.localeCompare(b.open));
   return w;
@@ -161,15 +185,83 @@ export function readHoursForm(get: (k: string) => string): WeekHours {
       if (!open && !close) continue;
       if (!TIME_RE.test(open) || !TIME_RE.test(close))
         throw new GoogleError(`${DAY_LABELS[d]} : indiquez l'heure d'ouverture et de fermeture (HH:MM).`);
-      if (open === close) throw new GoogleError(`${DAY_LABELS[d]} : ouverture et fermeture identiques.`);
+      // 00:00 – 00:00 = ouvert 24 h sur 24 (Google : 0 h → 24 h le même jour).
+      if (open === close && open !== "00:00")
+        throw new GoogleError(`${DAY_LABELS[d]} : ouverture et fermeture identiques.`);
       w[d].push({ open, close });
     }
   for (const d of DAYS) w[d].sort((a, b) => a.open.localeCompare(b.open));
   return w;
 }
 
+const minutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
+const DAY_MIN = 1440;
+/** Plage en minutes depuis le début du jour ; une fermeture plus tôt que l'ouverture finit le lendemain. */
+const spanOf = (s: Slot) => {
+  const from = minutes(s.open),
+    to = minutes(s.close);
+  return { from, to: to <= from ? to + DAY_MIN : to };
+};
+/** Plages qui se chevauchent (même jour, ou nuit qui déborde sur le lendemain) : Google refuse tout sans dire quel jour. */
+export function overlappingDay(w: WeekHours): Day | null {
+  for (const [i, d] of DAYS.entries()) {
+    const today = w[d].map(spanOf).sort((a, b) => a.from - b.from);
+    if (today.some((s, n) => n > 0 && s.from < today[n - 1]!.to)) return d;
+    const after = w[DAYS[(i + 1) % 7]!].map(spanOf);
+    if (today.some((s) => after.some((x) => x.from + DAY_MIN < s.to))) return d;
+  }
+  return null;
+}
+
+/** Partie de la fiche telle qu'affichée : comparée à l'enregistrement pour ne pas écraser un changement fait sur Google. */
+export function fichePart(f: FicheEdit, section: string): string | null {
+  switch (section) {
+    case "title":
+      return JSON.stringify(f.title);
+    case "address":
+      return JSON.stringify(f.addressParts);
+    case "categories":
+      return JSON.stringify([f.categoryRefs.primary?.name ?? null, ...f.categoryRefs.additional.map((c) => c.name)]);
+    case "description":
+      return JSON.stringify(f.description);
+    case "phone":
+      return JSON.stringify([f.phone, ...f.additionalPhones]);
+    case "website":
+      return JSON.stringify(f.website);
+    case "hours":
+      return JSON.stringify(DAYS.map((d) => f.hours[d]));
+    case "specialHours":
+      return JSON.stringify(f.specialHours);
+    case "openInfo":
+      return JSON.stringify([f.openStatus, f.openingDate]);
+    case "labels":
+      return JSON.stringify(f.labels);
+    default:
+      return null;
+  }
+}
+
 export const sameHours = (a: WeekHours, b: WeekHours) =>
   DAYS.every((d) => JSON.stringify(a[d]) === JSON.stringify(b[d]));
+
+/** Horaires exceptionnels Google (specialHours) → une ligne par jour et par plage. */
+export function fromGoogleSpecialHours(specialHours: unknown): SpecialDay[] {
+  return arr(obj(specialHours).specialHourPeriods)
+    .flatMap((p) => {
+      const date = fromDate(p.startDate),
+        end = fromDate(p.endDate);
+      if (p.closed !== true) return [{ date, closed: false, open: toHm(p.openTime), close: toHm(p.closeTime) }];
+      const day = { closed: true, open: "", close: "" };
+      // Fermeture qui finit le lendemain : deux jours, sinon le second serait rouvert à l'enregistrement.
+      return date.length === 10 && end === addDay(date)
+        ? [
+            { date, ...day },
+            { date: end, ...day },
+          ]
+        : [{ date, ...day }];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
 
 /** Fiche Google → valeurs modifiables. */
 export function mapFicheEdit(o: Record<string, unknown>): FicheEdit {
@@ -213,14 +305,7 @@ export function mapFicheEdit(o: Record<string, unknown>): FicheEdit {
       ? (str(obj(o.openInfo).status) as OpenStatus)
       : "OPEN",
     openingDate: fromDate(obj(o.openInfo).openingDate),
-    specialHours: arr(obj(o.specialHours).specialHourPeriods)
-      .map((p) => ({
-        date: fromDate(p.startDate),
-        closed: p.closed === true,
-        open: p.closed === true ? "" : toHm(p.openTime),
-        close: p.closed === true ? "" : toHm(p.closeTime),
-      }))
-      .sort((a, b) => a.date.localeCompare(b.date)),
+    specialHours: fromGoogleSpecialHours(o.specialHours),
     labels: (Array.isArray(o.labels) ? (o.labels as unknown[]) : []).map(str).filter(Boolean),
     pendingEdits: obj(o.metadata).hasPendingEdits === true,
   };
@@ -241,7 +326,9 @@ function toDate(s: string, needDay: boolean) {
   const m = DATE_RE.exec(s.trim());
   if (!m || (needDay && !m[3])) throw new GoogleError(`Date invalide : ${s || "(vide)"} (AAAA-MM-JJ).`);
   const [y, mo, d] = [Number(m[1]), Number(m[2]), m[3] ? Number(m[3]) : 0];
-  if (mo < 1 || mo > 12 || (m[3] && (d < 1 || d > 31))) throw new GoogleError(`Date invalide : ${s}.`);
+  // Nombre de jours réel du mois : « 31 avril » serait refusé par Google sans explication.
+  const last = new Date(Date.UTC(y, mo, 0, 12)).getUTCDate();
+  if (y < 1000 || mo < 1 || mo > 12 || (m[3] && (d < 1 || d > last))) throw new GoogleError(`Date invalide : ${s}.`);
   return { year: y, month: mo, ...(d ? { day: d } : {}) };
 }
 const addDay = (iso: string) => {
@@ -259,10 +346,12 @@ export function buildFichePatch(
 ): { body: Record<string, unknown>; updateMask: string[] } | null {
   const body: Record<string, unknown> = {},
     updateMask: string[] = [];
-  if (next.description !== undefined && next.description.trim() !== current.description) {
-    if (next.description.trim().length > GOOGLE_DESCRIPTION_MAX)
+  // Le navigateur envoie les retours à la ligne en \r\n : ce n'est pas une modification.
+  const description = next.description?.replace(/\r\n?/g, "\n").trim();
+  if (description !== undefined && description !== current.description) {
+    if (description.length > GOOGLE_DESCRIPTION_MAX)
       throw new GoogleError(`Description Google : ${GOOGLE_DESCRIPTION_MAX} caractères au plus.`);
-    body.profile = { description: next.description.trim() };
+    body.profile = { description };
     updateMask.push("profile.description");
   }
   if (next.title !== undefined && next.title !== null && next.title.trim() !== (current.title ?? "")) {
@@ -350,11 +439,17 @@ export function buildFichePatch(
     if (!sameJson(days, current.specialHours)) {
       if (days.length && !current.hasHours && next.hours === undefined)
         throw new GoogleError("Horaires exceptionnels : Google demande d'abord des horaires habituels.");
+      for (const [i, d] of days.entries()) {
+        const same = days.slice(i + 1).filter((x) => x.date === d.date);
+        const twice = { ...emptyWeek(), MONDAY: d.closed ? [] : [d, ...same.filter((x) => !x.closed)] };
+        if (same.length && (d.closed || same.some((x) => x.closed) || overlappingDay(twice)))
+          throw new GoogleError(`${d.date} : ce jour est indiqué deux fois, gardez une seule ligne.`);
+      }
       body.specialHours = {
         specialHourPeriods: days.map((d) => {
           const startDate = toDate(d.date, true);
           if (d.closed) return { startDate, closed: true };
-          if (!TIME_RE.test(d.open) || !TIME_RE.test(d.close) || d.open === d.close)
+          if (!TIME_RE.test(d.open) || !TIME_RE.test(d.close) || (d.open === d.close && d.open !== "00:00"))
             throw new GoogleError(`${d.date} : indiquez l'ouverture et la fermeture (HH:MM), ou cochez « Fermé ».`);
           const overnight = d.close !== "00:00" && d.close <= d.open;
           return {
@@ -384,6 +479,8 @@ export function buildFichePatch(
     updateMask.push("websiteUri");
   }
   if (next.hours !== undefined && !sameHours(next.hours, current.hours)) {
+    const bad = overlappingDay(next.hours);
+    if (bad) throw new GoogleError(`${DAY_LABELS[bad]} : deux plages se chevauchent, corrigez les heures.`);
     body.regularHours = toGoogleHours(next.hours);
     updateMask.push("regularHours");
   }
@@ -397,36 +494,12 @@ const locId = (locationName: string) => {
   return locationName.split("/").slice(2).join("/");
 };
 
-async function send(token: string, method: "GET" | "PATCH", url: string, f: GoogleFetcher, body?: unknown) {
-  let res;
-  try {
-    res = await f(url, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
-  }
-  const text = await res.text();
-  if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
-  try {
-    return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
-  } catch {
-    throw new GoogleError("Réponse illisible de Google.");
-  }
-}
-
 export async function readFiche(
   token: string,
   locationName: string,
   f: GoogleFetcher = defaultFetcher(),
 ): Promise<FicheEdit> {
-  return mapFicheEdit(await send(token, "GET", `${GBP_INFO}/${locId(locationName)}?readMask=${READ_MASK}`, f));
+  return mapFicheEdit(await call(token, "GET", `${GBP_INFO}/${locId(locationName)}?readMask=${READ_MASK}`, f));
 }
 
 export async function patchFiche(
@@ -436,7 +509,7 @@ export async function patchFiche(
   f: GoogleFetcher = defaultFetcher(),
 ): Promise<FicheEdit> {
   const q = new URLSearchParams({ updateMask: patch.updateMask.join(",") });
-  return mapFicheEdit(await send(token, "PATCH", `${GBP_INFO}/${locId(locationName)}?${q}`, f, patch.body));
+  return mapFicheEdit(await call(token, "PATCH", `${GBP_INFO}/${locId(locationName)}?${q}`, f, patch.body));
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------
@@ -457,7 +530,7 @@ export async function searchCategories(
     view: "BASIC",
     pageSize: "20",
   });
-  const o = await send(token, "GET", `${GBP_INFO}/categories?${p}`, f);
+  const o = await call(token, "GET", `${GBP_INFO}/categories?${p}`, f);
   return arr(o.categories)
     .map(catRef)
     .filter((c): c is CategoryRef => !!c);
@@ -514,7 +587,10 @@ export function mapAttributeValues(o: Record<string, unknown>): AttributeValues 
   return out;
 }
 
-const attrKey = (v: AttributeValue) => JSON.stringify(Array.isArray(v) ? [...v].sort() : (v ?? null));
+/** Valeur vide (« », liste sans choix) = non renseigné ; l'ordre d'une liste ne compte pas. */
+const attrKey = (v: AttributeValue) =>
+  JSON.stringify(Array.isArray(v) ? (v.length ? [...v].sort() : null) : v === "" ? null : (v ?? null));
+export const sameAttribute = (a: AttributeValue, b: AttributeValue) => attrKey(a) === attrKey(b);
 
 /** Corps et masque : seulement les attributs modifiés ; un attribut vidé est dans le masque sans valeur (= retiré). */
 export function buildAttributesPatch(
@@ -528,6 +604,8 @@ export function buildAttributesPatch(
   for (const [name, raw] of Object.entries(next)) {
     const d = byName.get(name);
     if (!d) throw new GoogleError("Attribut inconnu pour cette fiche.");
+    // Inchangé : jamais contrôlé ni renvoyé, même si Google garde une valeur qu'ALTAIR n'accepterait pas (http://, choix retiré).
+    if (sameAttribute(raw, current[name] ?? null)) continue;
     let v: AttributeValue = raw;
     if (d.type === "URL" && Array.isArray(v)) {
       v = clean(v);
@@ -538,11 +616,13 @@ export function buildAttributesPatch(
     if (d.type === "ENUM" && typeof v === "string" && v && !d.options.some((o) => o.value === v))
       throw new GoogleError(`${d.label} : valeur inconnue.`);
     if (d.type === "REPEATED_ENUM" && Array.isArray(v)) {
-      if (v.some((x) => !d.options.some((o) => o.value === x))) throw new GoogleError(`${d.label} : valeur inconnue.`);
+      const known = Array.isArray(current[name]) ? (current[name] as string[]) : [];
+      if (v.some((x) => !d.options.some((o) => o.value === x) && !known.includes(x)))
+        throw new GoogleError(`${d.label} : valeur inconnue.`);
       v = [...new Set(v)].sort();
     }
     if (v === "") v = null;
-    if (attrKey(v) === attrKey(current[name] ?? null)) continue;
+    if (sameAttribute(v, current[name] ?? null)) continue;
     mask.push(name);
     if (v === null) continue;
     if (d.type === "BOOL") attributes.push({ name, values: [v === true] });
@@ -572,12 +652,12 @@ export async function readAttributes(
       pageSize: "200",
       ...(pageToken ? { pageToken } : {}),
     });
-    const o = await send(token, "GET", `${GBP_INFO}/attributes?${p}`, f);
+    const o = await call(token, "GET", `${GBP_INFO}/attributes?${p}`, f);
     defs.push(...mapAttributeDefs(o));
     pageToken = str(o.nextPageToken);
     if (!pageToken) break;
   }
-  const values = mapAttributeValues(await send(token, "GET", `${GBP_INFO}/${id}/attributes`, f));
+  const values = mapAttributeValues(await call(token, "GET", `${GBP_INFO}/${id}/attributes`, f));
   return { defs, values };
 }
 
@@ -589,7 +669,7 @@ export async function patchAttributes(
 ): Promise<void> {
   const id = locId(locationName);
   const q = new URLSearchParams({ attributeMask: patch.mask.join(",") });
-  await send(token, "PATCH", `${GBP_INFO}/${id}/attributes?${q}`, f, {
+  await call(token, "PATCH", `${GBP_INFO}/${id}/attributes?${q}`, f, {
     name: `${id}/attributes`,
     attributes: patch.attributes,
   });

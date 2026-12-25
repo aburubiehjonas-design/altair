@@ -3,6 +3,7 @@
  * où l'équipe doit les faire, calculée à partir du paramétrage (heures des relevés, plan de nettoyage, listes de contrôle,
  * livraisons attendues) et de ce qui est déjà enregistré. Fonctions pures : aucune lecture de base ici.
  */
+import { HACCP_DAY_CUTOFF_HOUR } from "./service-time";
 import { whyFor, type WhyText } from "./why";
 
 export type NowKind = "releve" | "nettoyage" | "liste" | "reception";
@@ -20,6 +21,8 @@ export type NowTask = {
   href: string;
   /** Poste de nettoyage : validable en un geste depuis l'écran. */
   cleaningTaskId?: string;
+  /** Contrôles que la tâche représente quand il y en a plusieurs : un par équipement d'une tournée, un par livraison. */
+  count?: number;
   why: WhyText;
 };
 
@@ -28,7 +31,11 @@ export const SOON_MINUTES = 60;
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export const isHHMM = (s: string) => HHMM.test(s);
-export const toMinutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+/** Minutes dans la journée de service : 00:30 (avant 4 h) vient après 23:30, comme « 24:30 » (service-day.ts). */
+export const toMinutes = (s: string) => {
+  const h = Number(s.slice(0, 2));
+  return (h < HACCP_DAY_CUTOFF_HOUR ? h + 24 : h) * 60 + Number(s.slice(3, 5));
+};
 
 /** Heures des tournées par défaut, selon le nombre de relevés par jour : avant le service de midi, puis du soir. */
 export const DEFAULT_READING_TIMES: Record<number, string[]> = {
@@ -38,9 +45,14 @@ export const DEFAULT_READING_TIMES: Record<number, string[]> = {
   4: ["09:00", "12:00", "16:00", "20:00"],
 };
 
-/** Nettoie une saisie d'heures : format HH:MM, sans doublon, triées, 4 au plus. */
+/**
+ * Nettoie une saisie d'heures : format HH:MM, sans doublon, 4 au plus, dans l'ordre de la journée de service. C01-101 : une
+ * tournée de fermeture à 1 h passait avant celle de 11 h ; le relevé du matin couvrait la nuit et restait « en retard ».
+ */
 export function normalizeTimes(times: readonly string[]): string[] {
-  return [...new Set(times.map((t) => t.trim()).filter(isHHMM))].sort().slice(0, 4);
+  return [...new Set(times.map((t) => t.trim()).filter(isHHMM))]
+    .sort((a, b) => toMinutes(a) - toMinutes(b))
+    .slice(0, 4);
 }
 
 /**
@@ -58,6 +70,21 @@ export function readingSlots(configured: readonly string[], perDay: number): str
 function spread(t: string[], n: number): string[] {
   if (n === 1) return [t[0]!];
   return Array.from({ length: n }, (_, i) => t[Math.round((i * (t.length - 1)) / (n - 1))]!);
+}
+
+/**
+ * Tournées du jour encore à faire (C01-212). Un relevé couvre la dernière tournée commencée (une heure avant son heure
+ * limite) ; s'il n'y en a pas, la première à venir. Avant, le premier relevé couvrait toujours la première tournée : celle
+ * de 11 h oubliée, le relevé de 19 h laissait « 19 h 00 en retard », avec un rappel aux responsables pour un relevé fait.
+ */
+export function openSlots(slots: readonly string[], count: number, readTimes?: readonly string[]): string[] {
+  if (!readTimes) return slots.slice(count);
+  const left = [...slots];
+  for (const at of [...readTimes].sort((a, b) => toMinutes(a) - toMinutes(b))) {
+    const started = left.filter((t) => toMinutes(t) - SOON_MINUTES <= toMinutes(at)).length;
+    left.splice(Math.max(started - 1, 0), 1);
+  }
+  return left;
 }
 
 export function taskState(dueBy: string | null, nowHHMM: string, soon = SOON_MINUTES): NowState {
@@ -79,6 +106,8 @@ export type NowEquipment = {
   kind: string;
   perDay: number;
   todayCount: number;
+  /** Heures de service (HH:MM) des relevés du jour. Absentes : les premières tournées sont couvertes d'abord. */
+  readTimes?: readonly string[];
   since?: string | null;
 };
 export type NowCleaning = {
@@ -88,6 +117,8 @@ export type NowCleaning = {
   dueBy: string | null;
   method: string | null;
   since?: string | null;
+  /** Second passage du jour (après le service du soir) : le midi est déjà fait. */
+  evening?: boolean;
 };
 export type NowChecklist = {
   id: string;
@@ -117,6 +148,8 @@ export type NowInput = {
 export const DEFAULT_DUE_BY = "15:00";
 const OPENING_DUE_BY = "11:00";
 const CLOSING_DUE_BY = "23:30";
+/** Une heure limite réglée avant 18 h vise le passage du midi. */
+const EVENING_FROM = "18:00";
 
 /**
  * Heure limite effective d'une tâche : la sienne si elle est réglée ; sinon une liste « ouverture » avant 11 h, une tâche
@@ -131,20 +164,27 @@ export function effectiveDueBy(dueBy: string | null | undefined, name: string, f
 }
 
 /**
+ * C01-100 : le passage du soir est dû à la fermeture. Il reprenait l'heure du midi (15 h) : « en retard » dès 17 h, avec un
+ * rappel aux responsables, alors que le service du soir n'avait pas commencé.
+ */
+export const cleaningDueBy = (c: Pick<NowCleaning, "dueBy" | "name" | "evening">, fallback?: string | null): string =>
+  c.evening
+    ? c.dueBy && isHHMM(c.dueBy) && toMinutes(c.dueBy) > toMinutes(EVENING_FROM)
+      ? c.dueBy
+      : CLOSING_DUE_BY
+    : effectiveDueBy(c.dueBy, c.name, fallback);
+
+/**
  * Tâches du jour restant à faire, dans l'ordre : en retard d'abord (la plus ancienne en premier), puis maintenant,
  * puis plus tard, chacune par heure limite. Une tournée de relevés regroupe tous les équipements de la même heure :
- * le k-ième relevé du jour d'un équipement couvre sa k-ième heure.
+ * chaque relevé du jour couvre une tournée (`openSlots`).
  */
 export function buildNowList(i: NowInput): NowTask[] {
   const out: NowTask[] = [];
   const slots = new Map<string, NowEquipment[]>();
   for (const e of i.equipment) {
-    readingSlots(i.readingTimes, e.perDay)
-      .filter((t) => !dueBeforeCreation(t, e.since))
-      .forEach((t, k) => {
-        if (e.todayCount > k) return;
-        slots.set(t, [...(slots.get(t) ?? []), e]);
-      });
+    const due = readingSlots(i.readingTimes, e.perDay).filter((t) => !dueBeforeCreation(t, e.since));
+    for (const t of openSlots(due, e.todayCount, e.readTimes)) slots.set(t, [...(slots.get(t) ?? []), e]);
   }
   for (const [t, list] of slots) {
     out.push({
@@ -155,6 +195,7 @@ export function buildNowList(i: NowInput): NowTask[] {
       dueBy: t,
       state: taskState(t, i.nowHHMM),
       href: `/haccp/releves${i.query}`,
+      count: list.length,
       why: whyFor(
         "releve",
         list.map((e) => e.kind),
@@ -162,14 +203,16 @@ export function buildNowList(i: NowInput): NowTask[] {
     });
   }
   for (const c of i.cleaning) {
-    if (dueBeforeCreation(effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), c.since)) continue;
+    const due = cleaningDueBy(c, i.defaultDueBy);
+    if (dueBeforeCreation(due, c.since)) continue;
     out.push({
-      key: `nettoyage:${c.id}`,
+      // Clé à part : un rappel du midi ne fait pas taire celui du soir.
+      key: `nettoyage:${c.id}${c.evening ? ":soir" : ""}`,
       kind: "nettoyage",
       title: c.name,
       detail: c.zone || null,
-      dueBy: effectiveDueBy(c.dueBy, c.name, i.defaultDueBy),
-      state: taskState(effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), i.nowHHMM),
+      dueBy: due,
+      state: taskState(due, i.nowHHMM),
       href: `/haccp/nettoyage${i.query}`,
       cleaningTaskId: c.id,
       why: whyFor("nettoyage"),
@@ -201,6 +244,7 @@ export function buildNowList(i: NowInput): NowTask[] {
       dueBy: null,
       state: "maintenant",
       href: `/haccp/receptions/nouvelle${i.query}`,
+      count: left,
       why: whyFor("reception"),
     });
   }
@@ -208,10 +252,13 @@ export function buildNowList(i: NowInput): NowTask[] {
   return out.sort(
     (a, b) =>
       rank[a.state] - rank[b.state] ||
-      (a.dueBy ?? "99:99").localeCompare(b.dueBy ?? "99:99") ||
+      (a.dueBy ? toMinutes(a.dueBy) : 9999) - (b.dueBy ? toMinutes(b.dueBy) : 9999) ||
       a.title.localeCompare(b.title, "fr"),
   );
 }
+
+/** Contrôles que ces tâches représentent, dans la même unité que ceux déjà faits (chaque relevé compte). */
+export const controlsIn = (tasks: readonly NowTask[]): number => tasks.reduce((n, t) => n + (t.count ?? 1), 0);
 
 /** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`. */
 export function tasksToAlert(tasks: readonly NowTask[], nowHHMM: string, afterMinutes: number | null): NowTask[] {

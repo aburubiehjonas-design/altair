@@ -7,11 +7,14 @@
  * - une ligne sans date lisible, ou datée dans le futur, n'est pas importée, elle est comptée et montrée ;
  * - une colonne non reconnue n'est pas perdue : son contenu est ajouté au détail de la ligne.
  */
+import { contenuDe } from "@/lib/files/balises";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
 import { formatTemperature } from "@/lib/haccp/rules";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { normalizeLabel } from "./price-list";
+import { valeurDe } from "@/lib/format/dictionnaire";
+import { LIGNES_PAR_ETAPE, dUnTrait, type Etapes } from "./par-etapes";
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 20_000;
@@ -243,17 +246,20 @@ export function parseConform(raw: string): boolean | null {
 
 /** « 2 Oui 0 Non 0 Non évalué » → non conforme au premier « Non », conforme si tout est « Oui », sinon non indiqué. */
 export function checklistConform(raw: string): boolean | null {
-  const n = (re: RegExp) => Number(re.exec(raw)?.[1] ?? 0);
+  const court = raw.slice(0, 200);
+  const n = (re: RegExp) => Number(re.exec(court)?.[1] ?? 0);
   if (n(/(\d+)\s*(?:[^\w\s]\s*)?non(?!\s*[ée]valu)/i) > 0) return false;
   return n(/(\d+)\s*(?:[^\w\s]\s*)?oui/i) > 0 && n(/(\d+)\s*(?:[^\w\s]\s*)?non\s*[ée]valu/i) === 0 ? true : null;
 }
 
 /** Plage de l'équipement : « Frigo [0.00°C->4.00°C] » → « Frigo (0 °C à 4 °C) ». */
 const equipmentType = (raw: string) =>
-  raw.replace(
-    /\[\s*([-+\d.,]+)\s*°?C?\s*->\s*([-+\d.,]+)\s*°?C?\s*\]/i,
-    (_, a: string, b: string) => `(${temperatureText(a)} à ${temperatureText(b)})`,
-  );
+  raw
+    .slice(0, 500)
+    .replace(
+      /\[\s*([-+\d.,]+)\s*°?C?\s*->\s*([-+\d.,]+)\s*°?C?\s*\]/i,
+      (_, a: string, b: string) => `(${temperatureText(a)} à ${temperatureText(b)})`,
+    );
 
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -367,6 +373,16 @@ export function parseHaccpHistory(
   forced: ImportKind | null,
   now: { day: string; time: string },
 ): ParsedHistory {
+  return dUnTrait(etapesHaccpHistory(fileName, tables, forced, now));
+}
+
+/** La même lecture, en étapes : voir `par-etapes`. */
+export function* etapesHaccpHistory(
+  fileName: string,
+  tables: ImportTable[],
+  forced: ImportKind | null,
+  now: { day: string; time: string },
+): Etapes<ParsedHistory> {
   const rows: ImportedRow[] = [];
   const unreadable: UnreadableRow[] = [];
   const kinds: ImportKind[] = [];
@@ -374,7 +390,7 @@ export function parseHaccpHistory(
   for (const t of tables) {
     let cols: Cols | null = null;
     let tableKind: ImportKind | null = null;
-    t.rows.forEach((raws, i) => {
+    const lireLigne = (raws: (typeof t.rows)[number], i: number) => {
       // Certains exports laissent des codes HTML dans leurs cellules (« L&#039;Office »).
       const cells = Array.from(raws, (x) => unescapeMarkup(x ?? ""));
       const header = headerOf(cells);
@@ -412,7 +428,11 @@ export function parseHaccpHistory(
         throw new HaccpImportError(
           `Plus de ${MAX_IMPORT_ROWS.toLocaleString("fr-FR")} lignes : exportez une période plus courte.`,
         );
-    });
+    };
+    for (const [i, raws] of t.rows.entries()) {
+      if (i % LIGNES_PAR_ETAPE === LIGNES_PAR_ETAPE - 1) yield;
+      lireLigne(raws, i);
+    }
   }
   if (!found)
     throw new HaccpImportError("Aucun tableau reconnu : il faut une ligne de titres avec une colonne « Date ».");
@@ -428,6 +448,41 @@ export const dedupText = (r: ImportedRow): string =>
     ...[r.item, r.detail, r.value].map(normalizeLabel),
     r.value.includes("−") ? "-" : "",
   ].join("|");
+
+/**
+ * Lignes d'un fichier que l'autre format (Excel ou PDF) n'a pas déjà données. Le texte change un peu d'un format à
+ * l'autre : l'instant et le registre suffisent tant que l'autre format a au moins autant de lignes à cette minute (ou ce
+ * jour, sans heure). S'il en a moins, l'élément départage : cinq nettoyages sans heure ne disparaissent plus parce que
+ * l'autre fichier en avait un ce jour-là (C01-182).
+ */
+export function sansJumeaux(
+  rows: readonly ImportedRow[],
+  others: readonly { kind: string; day: string; time: string; item: string }[],
+): Set<ImportedRow> {
+  const group = <T extends { kind: string; day: string; time: string | null }>(list: readonly T[]) => {
+    const m = new Map<string, T[]>();
+    for (const r of list) {
+      const k = `${r.kind}|${r.day}|${r.time ?? ""}`;
+      const g = m.get(k);
+      if (g) g.push(r);
+      else m.set(k, [r]);
+    }
+    return m;
+  };
+  const there = group(others),
+    out = new Set<ImportedRow>();
+  for (const [k, here] of group(rows)) {
+    const left = (there.get(k) ?? []).map((o) => normalizeLabel(o.item));
+    if (left.length >= here.length) continue;
+    for (const r of here) {
+      const name = normalizeLabel(r.item);
+      const i = left.findIndex((o) => o === name || (!!o && !!name && (o.startsWith(name) || name.startsWith(o))));
+      if (i >= 0) left.splice(i, 1);
+      else out.add(r);
+    }
+  }
+  return out;
+}
 
 export function periodOf(days: readonly string[]): { from: string; to: string } | null {
   if (!days.length) return null;
@@ -475,12 +530,12 @@ const ENT: Record<string, string> = {
 };
 export const unescapeMarkup = (s: string) =>
   s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]+);/gi, (whole, e: string) => {
-    if (e[0] !== "#") return ENT[e] ?? ENT[e.toLowerCase()] ?? whole;
+    if (e[0] !== "#") return valeurDe(ENT, e) ?? valeurDe(ENT, e.toLowerCase()) ?? whole;
     const n = e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
     return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole;
   });
 const strip = (s: string) =>
-  unescapeMarkup(s.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " "))
+  unescapeMarkup(s.replace(/<br\s*\/?>/gi, " ").replace(/<[^<>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 
@@ -500,14 +555,14 @@ export function readMarkupTable(text: string): ImportTable[] {
             for (const part of row.split(/<Cell\b/i).slice(1)) {
               const idx = Number(/^[^>]*ss:Index="(\d+)"/i.exec(part)?.[1] ?? 0);
               if (idx > cells.length + 1 && idx <= 200) while (cells.length < idx - 1) cells.push("");
-              const data = /<(?:ss:)?Data\b[^>]*>([^]*?)<\/(?:ss:)?Data>/i.exec(part)?.[1] ?? "";
+              const data = contenuDe(part, "Data", true) ?? "";
               cells.push(strip(data));
             }
             return cells;
           }),
       }));
   }
-  const title = strip(/<title\b[^>]*>([^<]*)/i.exec(text)?.[1] ?? "");
+  const title = strip(/<title\b[^<>]*>([^<]*)/i.exec(text)?.[1] ?? "");
   const rows = text
     .split(/<tr\b/i)
     .slice(1)
@@ -527,6 +582,9 @@ export function readMarkupTable(text: string): ImportTable[] {
 
 /* ───────────── PDF ───────────── */
 
+/** Textes comparés deux à deux au plus : 200 pages de 1 000 textes passent. */
+const MAX_PDF_PAIRS = 200_000_000;
+
 /**
  * Tableau d'un PDF, d'après la position des textes : l'en-tête donne le début de chaque colonne, chaque texte va dans la
  * colonne qui commence juste avant lui. Une ligne commence à chaque date de la première colonne ; un texte plus proche
@@ -537,12 +595,23 @@ export function tableFromPdfItems(pages: { str: string; x: number; y: number }[]
   let labels: string[] = [];
   const out: string[][] = [];
   const titles: string[][] = [];
+  let room = MAX_PDF_PAIRS;
   for (const page of pages) {
     const items = page.filter((i) => i.str.trim());
+    // Document qui n'est pas un registre (des dizaines de milliers de textes par page) : gardé tel quel.
+    room -= items.length ** 2;
+    if (room < 0) return [];
     const lines = new Map<number, typeof items>();
     for (const it of items) {
-      const y = [...lines.keys()].find((k) => Math.abs(k - it.y) <= 3) ?? it.y;
-      lines.set(y, [...(lines.get(y) ?? []), it]);
+      let y = it.y;
+      for (const k of lines.keys())
+        if (Math.abs(k - it.y) <= 3) {
+          y = k;
+          break;
+        }
+      const line = lines.get(y);
+      if (line) line.push(it);
+      else lines.set(y, [it]);
     }
     const ordered = [...lines.entries()].sort((a, b) => b[0] - a[0]);
     let top = Infinity;

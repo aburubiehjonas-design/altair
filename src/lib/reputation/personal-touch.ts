@@ -9,6 +9,12 @@ import type { ReviewTheme } from "./rules";
 
 type Lang = "fr" | "en";
 
+/** Ce qu'on remercie, quand ce n'est pas le même mot que ce qu'on regrette (« ravis que l'attente vous ait plu »). */
+const PRAISE_PHRASE: Record<Lang, Partial<Record<ReviewTheme, string>>> = {
+  fr: { attente: "la rapidité" },
+  en: { attente: "the prompt service" },
+};
+
 const PHRASE: Record<Lang, Record<ReviewTheme, string>> = {
   fr: {
     service: "le service",
@@ -37,16 +43,30 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
   service: [
     "service",
     "serveur",
+    "serveurs",
     "serveuse",
+    "serveuses",
     "accueil",
     "accueillant",
+    "accueillante",
+    "accueillants",
     "personnel",
     "equipe",
     "aimable",
+    "aimables",
     "souriant",
+    "souriants",
+    "souriante",
+    "souriantes",
     "sympathique",
+    "sympathiques",
+    "sympa",
+    "sympas",
     "desagreable",
+    "desagreables",
     "impoli",
+    "impolis",
+    "impolie",
     "staff",
     "waiter",
     "friendly",
@@ -58,10 +78,15 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "attendre",
     "long",
     "longue",
+    "longs",
+    "longues",
     "lent",
     "lente",
+    "lents",
+    "lentes",
     "lenteur",
     "rapide",
+    "rapides",
     "rapidement",
     "retard",
     "oublie",
@@ -70,32 +95,73 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "waited",
   ],
   cuisine: [
+    "salee",
     "plat",
     "plats",
+    "nourriture",
     "cuisine",
     "delicieux",
     "delicieuse",
+    "delicieuses",
     "savoureux",
+    "savoureuse",
+    "savoureuses",
     "gout",
     "fade",
+    "fades",
     "tiede",
+    "tiedes",
     "repas",
     "froid",
     "froide",
+    "froids",
+    "froides",
     "cuisson",
     "cuit",
+    "cuits",
+    "cuite",
+    "cuites",
     "frais",
     "fraiche",
+    "fraiches",
     "dessert",
+    "desserts",
     "entree",
+    "entrees",
     "viande",
+    "viandes",
     "poisson",
+    "poissons",
     "food",
     "tasty",
     "delicious",
   ],
-  prix: ["prix", "cher", "chere", "addition", "tarif", "tarifs", "abordable", "expensive", "price", "cheap"],
-  quantite: ["portion", "portions", "quantite", "copieux", "copieuse", "genereux", "genereuse", "faim"],
+  prix: [
+    "prix",
+    "cher",
+    "chere",
+    "chers",
+    "cheres",
+    "addition",
+    "tarif",
+    "tarifs",
+    "abordable",
+    "expensive",
+    "price",
+    "cheap",
+  ],
+  quantite: [
+    "portion",
+    "portions",
+    "quantite",
+    "copieux",
+    "copieuse",
+    "copieuses",
+    "genereux",
+    "genereuse",
+    "genereuses",
+    "faim",
+  ],
   ambiance: [
     "ambiance",
     "cadre",
@@ -107,22 +173,25 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "musique",
     "calme",
     "chaleureux",
+    "chaleureuse",
     "terrasse",
     "atmosphere",
     "noisy",
     "cosy",
   ],
   proprete: ["proprete", "propre", "sale", "sales", "salete", "toilettes", "wc", "hygiene", "dirty", "clean"],
-  reservation: ["reservation", "reserve", "table", "complet", "booking"],
+  // « table » et « complet » seuls (« une bonne table », « petit déjeuner complet ») ne parlent pas de la réservation.
+  reservation: ["reservation", "reserve", "booking"],
 };
 
+/** Mots de négation ou d'excès : seuls, ils ne font pas un reproche (« pas d'attente », « je n'ai pas attendu »). */
+const NEGATION = ["pas", "ne", "n", "trop", "jamais", "rien", "not", "never"];
+
 const NEGATIVE = [
-  "pas",
-  "ne",
-  "n",
-  "trop",
   "decu",
   "decue",
+  "decus",
+  "decues",
   "decevant",
   "decevante",
   "dommage",
@@ -139,8 +208,6 @@ const NEGATIVE = [
   "sales",
   "bruyant",
   "bruyante",
-  "jamais",
-  "rien",
   "moyen",
   "moyenne",
   "fade",
@@ -158,8 +225,15 @@ const NEGATIVE = [
   "regret",
   "helas",
   "malheureusement",
+  "bemol",
+  "deception",
+  "catastrophique",
+  "infect",
+  "infecte",
+  "immangeable",
+  "minuscule",
+  "minuscules",
   "bad",
-  "not",
   "slow",
   "cold",
   "rude",
@@ -169,7 +243,41 @@ const NEGATIVE = [
   "disappointed",
   "disappointing",
   "poor",
-  "never",
+  // Pluriels et reproches courants : sans eux, « plats froids » à 4 ★ passait pour un compliment.
+  "mauvaises",
+  "froids",
+  "froides",
+  "longs",
+  "longues",
+  "lents",
+  "lentes",
+  "moyens",
+  "moyennes",
+  "fades",
+  "tiedes",
+  "chers",
+  "cheres",
+  "impolis",
+  "desagreables",
+  "horribles",
+  "nuls",
+  "nulles",
+  "infects",
+  "infectes",
+  "glacial",
+  "glaciale",
+  "deplorable",
+  "deplorables",
+  "mediocre",
+  "mediocres",
+  "lamentable",
+  "arrogant",
+  "arrogante",
+  "arrogants",
+  "arnaque",
+  "awful",
+  "worst",
+  "overpriced",
 ];
 const POSITIVE = [
   "bon",
@@ -209,6 +317,12 @@ const POSITIVE = [
   "recommande",
   "bravo",
   "magnifique",
+  "joli",
+  "jolie",
+  "beau",
+  "belle",
+  "charmant",
+  "charmante",
   "savoureux",
   "savoureuse",
   "incroyable",
@@ -232,57 +346,243 @@ const POSITIVE = [
   "fast",
   "quick",
   "nice",
+  "adorable",
+  "adorables",
+  "impeccable",
+  "impeccables",
+  "attentionne",
+  "attentionnee",
+  "attentionnes",
+  "efficace",
+  "efficaces",
+  "excellents",
+  "excellentes",
+  "parfaits",
+  "parfaites",
+  "delicieuses",
+  "savoureuses",
+  "copieuses",
+  "genereuses",
+  "agreables",
+  "aimables",
+  "souriants",
+  "souriantes",
+  "accueillants",
+  "sympas",
+  "sympathiques",
+  "rapides",
+  "belles",
+  "propres",
 ];
-/** « pas mal », « pas cher », « jamais déçu » : tournures négatives qui veulent dire du bien. */
+/** Tournures négatives qui veulent dire du bien (en plus de « pas cher », « jamais déçu », reconnues par `NOT_BAD`). */
 const POSITIVE_PHRASES = [
   " pas mal ",
-  " pas cher ",
-  " pas chere ",
-  " jamais decu ",
-  " jamais decue ",
   " rien a redire ",
-  " not bad ",
+  " rien a reprocher ",
+  " pas d attente ",
+  " sans attente ",
+  " aucune attente ",
+  " pas attendu ",
+  " sans attendre ",
+  " no wait ",
+  " aucun bemol ",
+  " sans bemol ",
+  " pas de bemol ",
 ];
+/** Excès et manques : un vrai reproche, même dans un avis de 4 ou 5 étoiles. */
+const NEGATIVE_PHRASES = [
+  " trop salee ",
+  " trop cuit ",
+  " trop cuite ",
+  " trop cuits ",
+  " trop de bruit ",
+  " trop d attente ",
+  " trop attendu ",
+  " pas mal d attente ",
+  " pas assez ",
+  " trop peu ",
+  " laisse a desirer ",
+  " laissent a desirer ",
+  " laissait a desirer ",
+  " laissaient a desirer ",
+  " a revoir ",
+  " a ameliorer ",
+  " a rafraichir ",
+  " a renover ",
+  " a nettoyer ",
+  " tout sauf ",
+  " hors de prix ",
+  " trop sale ",
+  // « Terrible » seul est un compliment en français parlé, « pas terrible » un reproche.
+  " pas terrible ",
+  " terrible service ",
+  " terrible food ",
+  " terrible staff ",
+];
+/** Reproches sur un prix ou une portion, que les mots seuls ne montrent pas (« le prix est élevé », « portions petites »). */
+const NEGATIVE_PATTERNS = [
+  / (?:prix|tarifs?|addition) (?:[a-z]+ ){0,3}(?:elevee?s?|excessi(?:fs?|ves?)|exageree?s?|exorbitante?s?|abusi(?:fs?|ves?)|gonflee?s?|salee) /,
+  / portions? (?:[a-z]+ ){0,3}(?:petites?|maigres?|chiches?|legeres?|ridicules?) /,
+  / petites? portions? /,
+  /(?<! (?:ne|n)) manqu(?:e|ent|ait|aient) (?!de rien)(?:un peu |cruellement |clairement |vraiment )?d(?:e|u)? /,
+];
+/** Une réserve annoncée (« sauf les toilettes », « malgré l'attente ») regrette ce qu'elle nomme, même sans mot négatif. */
+const RESERVE = /^ (?:sauf|hormis|excepte|malgre|meme si|seule?s? (?:le|la|les|l)|except|despite) /;
+/** « Mieux que le voisin où le service est lent » : le reproche vise un autre restaurant. */
+const COMPARED = / (?:mieux|meilleure?s?) que | contrairement a | better than /;
+/** « Cher mais ça les vaut » : le client ne se plaint pas du prix. */
+const WORTH = / (?:les? vaut|le valent|les valent|vaut le coup|justifiee?s?|le meritent?|worth it) /;
 
-const plain = (s: string) =>
-  ` ${s
+const ADVERB =
+  "(?:(?:tres|trop|si|assez|aussi|vraiment|du tout|ete|etait|des plus|very|so|that|too|at all|de|d|etre) )*";
+/** « pas bon », « pas très aimable » : un compliment nié est un reproche. */
+const NOT_GOOD = new RegExp(` (?:pas|ni|aucune?|not) ${ADVERB}(?:${POSITIVE.join("|")}) `);
+/** « pas trop long », « jamais déçus » : un reproche nié est un compliment. */
+const NOT_BAD = new RegExp(
+  ` (?:pas|jamais|aucune?|aucunement|sans|impossible|not|never) ${ADVERB}(?:${NEGATIVE.join("|")}) `,
+);
+
+/** Un plat « trop sale » tapé sans accent parle du sel, sauf quand le passage parle vraiment de propreté. */
+const DIRT =
+  / (?:toilettes?|wc|sols?|tables?|salles?|verres?|assiettes?|couverts?|vaisselle|nappes?|hygiene|proprete) /;
+
+/**
+ * Texte d'un avis pour la recherche de mots : minuscules sans accents, entouré d'espaces. « salé » devient « salee »
+ * (cuisine) avant de perdre son accent, pour ne jamais être lu comme « sale » (propreté) ; « au long de » est retiré
+ * (« tout au long du repas » ne parle pas d'attente).
+ */
+export function reviewPlain(s: string): string {
+  const p = ` ${s
     .toLowerCase()
+    .normalize("NFC")
+    .replace(/(?<!\p{L})salé(?:e|s|es)?(?!\p{L})/gu, "salee")
+    .replace(/œ/g, "oe")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
-    .trim()} `;
+    .trim()} `.replace(/ au long /g, " ");
+  return DIRT.test(p) ? p : p.replace(/ trop sales? /g, " trop salee ");
+}
 
 const has = (p: string, words: readonly string[]) => words.some((w) => p.includes(` ${w} `));
 const count = (p: string, words: readonly string[]) => words.filter((w) => p.includes(` ${w} `)).length;
 
-/** Passages de l'avis : phrases, coupées aussi sur « mais » / « but » (« plats délicieux mais service lent »). */
+/**
+ * Passages de l'avis : phrases, coupées aussi sur « mais » / « but » (« plats délicieux mais service lent ») et avant
+ * « seul bémol », « dommage », « malheureusement » (« très bon repas, seul bémol le bruit »).
+ */
 function clauses(text: string): string[] {
   return text
-    .split(/[.!?;\n]+|\s(?:mais|but|par contre|cependant|however)\s/i)
+    .normalize("NFC")
+    .replace(/(?<!\p{L})dommage,? (?:car|parce qu(?:e |['’]))/giu, " ; ")
+    .split(
+      /[.!?;\n]+|\s(?:mais|but|par contre|cependant|however)\s|(?<!(?:pas de|aucun|sans|zéro)\s)(?<!\p{L})(?=(?:(?:seul|petit|unique)\s+)*b[ée]mol(?!\p{L})|(?:dommage|hélas|malheureusement)(?!\p{L}))|(?<!tout\s)(?<!\p{L})(?=(?:sauf|hormis|excepté|malgré|même si|seule?s? l(?:e|a|es)|except|despite)\s|seule?s? l['’])/iu,
+    )
+    .flatMap(parts)
     .map((c) => c.trim())
     .filter(Boolean);
 }
 
+const FEELING = [...NEGATIVE, ...POSITIVE];
+const aboutTheme = (p: string) => (Object.keys(THEME_WORDS) as ReviewTheme[]).some((t) => has(p, THEME_WORDS[t]));
+/**
+ * Coupe aussi sur une virgule ou « et » quand chaque morceau parle d'un sujet ET porte son propre jugement (« service au top,
+ * plat un peu trop salé ») : sinon un seul reproche faisait s'excuser aussi de ce qui est complimenté.
+ */
+function parts(clause: string): string[] {
+  if (COMPARED.test(reviewPlain(clause))) return [clause];
+  // « Malgré le monde, service rapide » : la réserve s'arrête à la virgule.
+  const comma = clause.indexOf(",");
+  if (comma > 0 && RESERVE.test(reviewPlain(clause.slice(0, comma))))
+    return [clause.slice(0, comma), ...parts(clause.slice(comma + 1))];
+  const out: string[] = [];
+  const judged = (x: string) => {
+    const p = reviewPlain(x);
+    return aboutTheme(p) && (has(p, FEELING) || NEGATIVE_PHRASES.some((n) => p.includes(n)));
+  };
+  for (const piece of clause.split(/(,\s*|\s(?:et|and)\s)/iu)) {
+    const last = out[out.length - 1];
+    if (last !== undefined && !(judged(piece) && judged(last))) out[out.length - 1] = last + piece;
+    else out.push(piece);
+  }
+  return out;
+}
+
 export type ReviewFeel = { praised: ReviewTheme[]; regretted: ReviewTheme[] };
 
-/** Ce que le client a aimé et regretté, thème par thème. Un passage neutre suit la note (4-5 ★ : aimé, 1-2 ★ : regretté). */
+/**
+ * Un passage de l'avis : compliment, reproche, ou rien de sûr (null, on n'en parle pas dans la réponse). Un passage neutre
+ * suit la note (4-5 ★ : aimé, 1-2 ★ : regretté). Une simple négation ne suffit jamais à y voir un reproche dans un bon
+ * avis, ni un compliment dans un avis de 3 ★ ou moins.
+ */
+function feelOf(p: string, rating: number): "good" | "bad" | null {
+  if (NEGATIVE_PHRASES.some((x) => p.includes(x)) || NEGATIVE_PATTERNS.some((x) => x.test(p))) return "bad";
+  const goodPhrase = POSITIVE_PHRASES.some((x) => p.includes(x)) || NOT_BAD.test(p);
+  if (!goodPhrase && NOT_GOOD.test(p)) return "bad";
+  const neg = goodPhrase ? 0 : count(p, NEGATIVE);
+  const pos = count(p, POSITIVE) + (goodPhrase ? 1 : 0);
+  const negation = !goodPhrase && has(p, NEGATION);
+  if (neg && COMPARED.test(p)) return null;
+  if (RESERVE.test(p)) return pos > neg ? null : "bad";
+  if (neg > pos) return "bad";
+  // Un compliment dans un avis de 1 ★ est presque toujours ironique (« bravo pour l'accueil ») : on ne remercie pas.
+  if (rating <= 1 && pos > neg) return null;
+  if (rating >= 4) return pos > neg || !negation ? "good" : null;
+  if (pos > neg && !negation) return "good";
+  return rating <= 2 ? "bad" : null;
+}
+
+/** « Long comptoir en zinc », « froid dehors mais chaleureux dedans » : ni attente, ni plat froid. */
+const WAITING =
+  / (?:service|attente|attendu|attendre|temps|delai|commande|servis?|trop|tres|peu|minutes?|heures?|plats?) /;
+const COLD_WEATHER = / (?:dehors|exterieur|hiver|terrasse|salle|faisait|fait) /;
+const COLD_FOOD = / (?:plats?|viande|poisson|cuisine|assiettes?|repas|entrees?|desserts?|servie?s?) /;
+function withoutFalseFriends(p: string, rating: number): string {
+  let out = p;
+  if (rating >= 4 && !WAITING.test(out)) out = out.replace(/ long(?:ue)? /g, " ");
+  if (COLD_WEATHER.test(out) && !COLD_FOOD.test(out)) out = out.replace(/ froide? /g, " ");
+  return out;
+}
+/** « Service rapide mais froid » parle de l'accueil, pas d'un plat froid. */
+const STAFF = / (?:service|accueil|personnel|equipe|serveurs?|serveuses?) /;
+/** On ne remercie pour la rapidité que si le client en parle : « un peu d'attente » n'est pas un compliment. */
+const FAST = / (?:rapides?|rapidement|rapidite|vite|prompt|promptly|fast|quick|quickly) /;
+const NO_WAIT = / (?:pas|sans|aucune|no|peu) (?:d )?(?:attente|attendu|attendre|wait) /;
+const SOME_WAIT = / un peu (?:trop )?(?:d attente|attendu|long|longue|lent|lente) /;
+const EASY = / (?:facile|facilement|simple|pratique|easy) /;
+const CLEAN = / (?:propres?|proprete|impeccables?|nickel|clean|spotless) /;
+const QUIET = / (?:sans|pas de|peu de|aucun) bruit /;
+const PLEASANT_PLACE = THEME_WORDS.ambiance.filter((w) => !["bruit", "bruyant", "bruyante", "noisy"].includes(w));
+function reallyPraised(t: ReviewTheme, p: string): boolean {
+  if (t === "attente") return !SOME_WAIT.test(p) && (FAST.test(p) || NO_WAIT.test(p) || NOT_BAD.test(p));
+  // « Personnel sympathique, toilettes au sous-sol » : nommer les toilettes n'est pas louer la propreté.
+  if (t === "proprete") return CLEAN.test(p);
+  if (t === "reservation") return EASY.test(p);
+  if (t === "ambiance") return has(p, PLEASANT_PLACE) || QUIET.test(p) || NOT_BAD.test(p);
+  return true;
+}
+
+/** Ce que le client a aimé et regretté, thème par thème. */
 export function reviewFeel(text: string | null, rating: number): ReviewFeel {
   const praised = new Set<ReviewTheme>(),
     regretted = new Set<ReviewTheme>();
   if (!text?.trim()) return { praised: [], regretted: [] };
+  let before = "";
   for (const c of clauses(text)) {
-    const p = plain(c);
-    const themes = (Object.keys(THEME_WORDS) as ReviewTheme[]).filter((t) => has(p, THEME_WORDS[t]));
+    const p = withoutFalseFriends(reviewPlain(c), rating);
+    const topics = STAFF.test(before + p) && !COLD_FOOD.test(p) ? p.replace(/ froide?s? /g, " ") : p;
+    before = p;
+    const themes = (Object.keys(THEME_WORDS) as ReviewTheme[]).filter((t) => has(topics, THEME_WORDS[t]));
     if (!themes.length) continue;
-    const goodPhrase = POSITIVE_PHRASES.some((x) => p.includes(x));
-    const neg = goodPhrase ? 0 : count(p, NEGATIVE);
-    const pos = count(p, POSITIVE) + (goodPhrase ? 1 : 0);
-    const feel = neg > pos ? "bad" : pos > neg ? "good" : rating >= 4 ? "good" : rating <= 2 ? "bad" : null;
+    const feel = feelOf(p, rating);
     for (const t of themes) {
-      if (feel === "good") praised.add(t);
-      else if (feel === "bad") regretted.add(t);
+      if (t === "attente" && SOME_WAIT.test(p)) regretted.add(t);
+      else if (feel === "good") {
+        if (reallyPraised(t, p)) praised.add(t);
+      } else if (feel === "bad") regretted.add(t);
     }
   }
+  if (rating >= 4 && WORTH.test(reviewPlain(text))) regretted.delete("prix");
   for (const t of regretted) praised.delete(t);
   return { praised: [...praised].slice(0, 3), regretted: [...regretted].slice(0, 3) };
 }
@@ -310,14 +610,14 @@ export function personalTouch(r: { rating: number; text: string | null }, lang: 
   const P = PHRASE[lang];
   const out: string[] = [];
   if (praised.length) {
-    const x = (lang === "en" ? joinEn : joinFr)(praised.map((t) => P[t]));
+    const x = (lang === "en" ? joinEn : joinFr)(praised.map((t) => PRAISE_PHRASE[lang][t] ?? P[t]));
     const plural = praised.length > 1 || /^(les|the) /.test(x);
     out.push(
       lang === "en"
         ? pick(
             [
               `We are delighted you enjoyed ${x}.`,
-              `Thank you for your kind words about ${x}: the whole team will be happy to read them.`,
+              `Your comments about ${x} mean a lot to us.`,
               `It means a lot that ${x} stood out for you.`,
             ],
             seed,
@@ -325,7 +625,7 @@ export function personalTouch(r: { rating: number; text: string | null }, lang: 
         : pick(
             [
               `Nous sommes ravis que ${x} vous ${plural ? "aient" : "ait"} plu.`,
-              `Merci pour vos mots sur ${x} : toute l'équipe sera heureuse de les lire.`,
+              `Vos mots sur ${x} nous touchent beaucoup.`,
               `Cela nous fait très plaisir que vous ayez apprécié ${x}.`,
             ],
             seed,

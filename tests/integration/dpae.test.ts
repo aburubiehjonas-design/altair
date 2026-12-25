@@ -4,7 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addContract, createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { addContract, recordDpae } from "@/lib/services/team/team-contrats";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { dpaeVue } from "@/lib/team/dpae";
 import { updateEmployer, employeeDossier } from "@/lib/services/team/hr-documents";
 import { DpaeError, attachDpaeReceipt, declareDpae, dpaeOverview } from "@/lib/services/team/dpae";
 import { listEmployeeFiles } from "@/lib/services/team/employee-space";
@@ -132,6 +134,11 @@ describe("DPAE en un clic", () => {
     const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, contractId));
     expect(c!).toMatchObject({ dpaeStatus: "enregistree", dpaeReference: "AR-TEST-1" });
     expect(c!.dpaeDeclaredOn).not.toBeNull();
+    // C02-144 : une page ouverte avant l'accusé ne l'efface plus ; relue, elle corrige.
+    const vide = dpaeVue({ dpaeStatus: null, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: null });
+    await expect(recordDpae(A.ctx, contractId, { status: null, vue: vide })).rejects.toThrow(/a changé depuis/);
+    const relue = { status: "enregistree", declaredOn: c!.dpaeDeclaredOn, reference: "AR-TEST-1", vue: dpaeVue(c!) };
+    expect((await recordDpae(A.ctx, contractId, relue)).dpaeReference).toBe("AR-TEST-1");
     const f = (await listEmployeeFiles(A.ctx, emp)).find((x) => x.id === r.fileId)!;
     expect(f.category).toBe("dpae");
     const d = await employeeDossier(A.ctx, emp);

@@ -1,6 +1,6 @@
 /**
  * « Pour démarrer » (HACCP-002, audit v0.410) : un compte neuf ne voit plus « Tout est à jour » alors que rien n'est
- * paramétré. À la place, 5 étapes courtes, cochées toutes seules d'après ce qui est enregistré : rien à saisir pour cocher.
+ * paramétré. À la place, 6 étapes courtes, cochées toutes seules d'après ce qui est enregistré : rien à saisir pour cocher.
  * Fonctions pures, sans base de données.
  */
 export type StarterFacts = {
@@ -8,6 +8,8 @@ export type StarterFacts = {
   equipment: number;
   /** Postes du plan de nettoyage. */
   cleaningTasks: number;
+  /** Salariés de l'établissement : ce sont les prénoms de la tablette. */
+  staff: number;
   /** Au moins une personne formée à l'hygiène (ou dispensée). */
   trained: boolean;
   /** Tablettes ou téléphones HACCP reliés et non retirés. */
@@ -16,10 +18,10 @@ export type StarterFacts = {
   readings: number;
 };
 
-export type StarterKey = "frigos" | "nettoyage" | "formation" | "tablette" | "releve";
+export type StarterKey = "frigos" | "nettoyage" | "equipe" | "formation" | "tablette" | "releve";
 export type StarterStep = { key: StarterKey; label: string; href: string; done: boolean; manager: boolean };
 
-/** Les 5 étapes, dans l'ordre où les faire. `manager` : réservé au responsable HACCP (paramétrage). */
+/** Les 6 étapes, dans l'ordre où les faire. `manager` : réservé au responsable HACCP (paramétrage). */
 export function starterSteps(f: StarterFacts, query = ""): StarterStep[] {
   return [
     {
@@ -34,6 +36,13 @@ export function starterSteps(f: StarterFacts, query = ""): StarterStep[] {
       label: "Créer le plan de nettoyage",
       href: `/haccp/nettoyage/plan${query}`,
       done: f.cleaningTasks > 0,
+      manager: true,
+    },
+    {
+      key: "equipe",
+      label: "Ajouter votre équipe",
+      href: `/haccp/personnel${query}`,
+      done: f.staff > 0,
       manager: true,
     },
     {

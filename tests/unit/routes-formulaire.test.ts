@@ -23,8 +23,26 @@ describe("Routes : corps de formulaire illisible (v0.864)", () => {
     expect((await readForm(ok))?.get("token")).toBe("t");
   });
 
-  it("aucune route ne lit req.formData() sans readForm", () => {
-    const bad = routes("src/app").filter((f) => /\breq(uest)?\.formData\(\)/.test(readFileSync(f, "utf8")));
+  it("un formulaire trop gros, même envoyé sans annoncer sa taille, donne null", async () => {
+    const big = new Request("http://x/controle/rh", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new ReadableStream({
+        start(c) {
+          for (let i = 0; i < 20; i++) c.enqueue(new TextEncoder().encode("token=" + "a".repeat(8_000)));
+          c.close();
+        },
+      }),
+      // @ts-expect-error option Node pour un corps en flux
+      duplex: "half",
+    });
+    expect(await readForm(big)).toBeNull();
+  });
+
+  it("aucune route ne lit le corps sans borne : readForm, readLimitedText ou readLimitedBytes", () => {
+    const bad = routes("src/app").filter((f) =>
+      /\breq(uest)?\.(formData|json|text|arrayBuffer|blob)\(\)/.test(readFileSync(f, "utf8")),
+    );
     expect(bad).toEqual([]);
   });
 });

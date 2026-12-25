@@ -7,10 +7,13 @@
 import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { seasonalMoments } from "@/lib/google-posts/rules";
+import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { anonymizeReviewExcerpt, seasonalMoments } from "@/lib/google-posts/rules";
 import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
 import {
   bestPostingTimes,
+  ideaCaption,
+  mentionsSubject,
   repeatKey,
   repetitionWarnings,
   type BestTime,
@@ -87,15 +90,21 @@ export interface ContentIdea {
   title: string;
   detail: string;
   href: string | null;
+  /** Texte proposé dans « Programmer » (à relire) ; null : la légende reste à écrire. */
+  caption: string | null;
+  /** Photo proposée (celle de la fiche technique du plat). */
+  mediaId: string | null;
 }
 
-/** Clé d'anti-répétition d'une publication : titre du visuel (le plat, l'événement) ou origine automatique. */
-const keyOf = (p: { visualTitle: string | null; source: string; sourceKey: string | null }) =>
+/** Clé d'anti-répétition d'une publication : titre du visuel (le plat, l'événement), première photo ou origine automatique. */
+const keyOf = (p: { visualTitle: string | null; source: string; sourceKey: string | null; mediaIds: string[] }) =>
   p.visualTitle
     ? repeatKey(p.visualTitle.replace(/\s*\(copie( \d+)?\)$/, ""))
-    : p.sourceKey
-      ? `${p.source}:${p.sourceKey}`
-      : null;
+    : p.mediaIds[0]
+      ? `photo:${p.mediaIds[0]}`
+      : p.sourceKey
+        ? `${p.source}:${p.sourceKey}`
+        : null;
 
 /** Publications d'une fenêtre, avec leur clé de répétition (pour les avertissements et les idées). Sans contrôle de droit. */
 async function plannedUnchecked(organizationId: string, establishmentIds: string[], from: string, to: string, dbx: DB) {
@@ -108,6 +117,8 @@ async function plannedUnchecked(organizationId: string, establishmentIds: string
       status: P.status,
       source: P.source,
       sourceKey: P.sourceKey,
+      mediaIds: P.mediaIds,
+      caption: P.caption,
       visualTitle: V.title,
     })
     .from(P)
@@ -126,6 +137,7 @@ async function plannedUnchecked(organizationId: string, establishmentIds: string
     day: parisDay(r.scheduledAt),
     status: r.status,
     key: keyOf(r),
+    caption: r.caption,
   }));
 }
 
@@ -189,26 +201,31 @@ export async function socialInsights(
     addDaysIso(today, 30),
     dbx,
   );
-  const live = planned.filter((p) => p.status !== "annule");
-  const recentKeys = new Set(
-    live
-      .filter((p) => p.day >= addDaysIso(today, -repeatDays))
-      .map((p) => p.key)
-      .filter(Boolean),
+  // Un échec, ou un accord jamais donné avant la date prévue, n'est pas une publication parue : l'idée reste proposée.
+  const live = planned.filter(
+    (p) => p.status !== "annule" && p.status !== "echec" && !(p.status === "a_valider" && p.day < today),
   );
+  // Sujet déjà traité : titre du visuel, ou nom du plat / du moment écrit dans la légende d'une photo.
+  const recent = live.filter((p) => p.day >= addDaysIso(today, -repeatDays));
+  const alreadyTold = (subject: string) =>
+    recent.some((p) => p.key === repeatKey(subject) || mentionsSubject(p.caption, subject));
   const ideas: ContentIdea[] = [];
   // MKT-03 (choix de Jonas du 17/12 : « Partir d'une photo ») : une idée mène à « Programmer » à partir d'une photo.
-  const program = `/instagram/programmer?${new URLSearchParams({ e: e.id })}`;
+  // L'idée est retrouvée par sa clé : son texte et sa photo sont déjà en place à l'ouverture.
+  const program = (key?: string) =>
+    `/instagram/programmer?${new URLSearchParams({ e: e.id, ...(key ? { idee: key } : {}) })}`;
 
   // Moments de l'année à venir.
   for (const m of seasonalMoments(today)) {
-    if (recentKeys.has(repeatKey(m.label))) continue;
+    if (alreadyTold(m.label)) continue;
     ideas.push({
       key: `moment:${m.code}`,
       kind: "moment",
       title: `Annoncer ${m.label}`,
       detail: `${m.hint}${m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : ""}`,
-      href: program,
+      href: program(`moment:${m.code}`),
+      caption: ideaCaption({ kind: "moment", hint: m.hint }, e.name),
+      mediaId: null,
     });
   }
 
@@ -231,10 +248,12 @@ export async function socialInsights(
       .groupBy(E.product)
       .orderBy(desc(sql`sum(coalesce(${E.quantity}, 1))`))
       .limit(30);
-    const recipes = await dbx
+    const carte = await dbx
       .select({ id: R.id, name: R.name, course: R.course, createdAt: R.createdAt })
       .from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), isNull(R.archivedAt), ne(R.course, "preparation")));
+    // Jamais d'alcool proposé de lui-même (C04-217).
+    const recipes = carte.filter((r) => !mentionsAlcohol(r.name, r.course === "boisson" ? houseDrinks([r.name]) : []));
     const byName = new Map(recipes.map((r) => [repeatKey(r.name), r]));
     const photos = await recipePhotos(
       ctx,
@@ -243,7 +262,7 @@ export async function socialInsights(
     );
     const top = sold
       .map((s) => ({ s, r: byName.get(repeatKey(s.product!)) }))
-      .filter((x) => x.r && !recentKeys.has(repeatKey(x.r.name)))
+      .filter((x) => x.r && !alreadyTold(x.r.name))
       .sort((a, b) => Number(photos.has(b.r!.id)) - Number(photos.has(a.r!.id)))
       .slice(0, 3);
     for (const { s, r } of top)
@@ -252,18 +271,22 @@ export async function socialInsights(
         kind: "plat",
         title: `Mettre en avant « ${r!.name} »`,
         detail: `${pluriel(s.qty.replace(/\.0+$/, "").replace(".", ","), "vendu")} en 30 jours, pas publié depuis ${repeatDays} jours${photos.has(r!.id) ? " ; sa photo est prête" : " ; ajoutez sa photo sur la fiche technique"}.`,
-        href: program,
+        href: program(`plat:${r!.id}`),
+        caption: ideaCaption({ kind: "plat", dish: r!.name }, e.name),
+        mediaId: photos.get(r!.id) ?? null,
       });
     // Nouveautés de la carte (fiches créées depuis 21 jours).
     const since = new Date(now.getTime() - 21 * 86_400_000);
-    for (const r of recipes.filter((x) => x.createdAt >= since && !recentKeys.has(repeatKey(x.name))).slice(0, 3)) {
+    for (const r of recipes.filter((x) => x.createdAt >= since && !alreadyTold(x.name)).slice(0, 3)) {
       if (ideas.some((i) => i.key === `plat:${r.id}`)) continue;
       ideas.push({
         key: `nouveau:${r.id}`,
         kind: "nouveau",
         title: `Présenter la nouveauté « ${r.name} »`,
         detail: `Fiche technique créée le ${parisDay(r.createdAt).split("-").reverse().join("/")}${photos.has(r.id) ? ", photo prête" : ""}.`,
-        href: program,
+        href: program(`nouveau:${r.id}`),
+        caption: ideaCaption({ kind: "nouveau", dish: r.name }, e.name),
+        mediaId: photos.get(r.id) ?? null,
       });
     }
   }
@@ -272,7 +295,11 @@ export async function socialInsights(
   if (!st?.autoReviews && hasPermission(ctx, "reviews.view")) {
     const RV = schema.reviews;
     const [n] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
+      .select({
+        n: sql<number>`count(*)::int`,
+        last: sql<string | null>`(array_agg(${RV.text} ORDER BY ${RV.reviewedOn} DESC, ${RV.id}))[1]`,
+        author: sql<string | null>`(array_agg(${RV.author} ORDER BY ${RV.reviewedOn} DESC, ${RV.id}))[1]`,
+      })
       .from(RV)
       .where(
         and(
@@ -289,8 +316,12 @@ export async function socialInsights(
         kind: "avis",
         title: `Partager ${n.n} avis 5 ★ des 14 derniers jours`,
         detail:
-          "La confiance des clients se partage : ALTAIR peut aussi les préparer tout seul (Automatique et connexion).",
-        href: program,
+          "Le plus récent est repris dans la légende, sans le nom du client. Ajoutez une photo de la salle ou d'un plat.",
+        href: program("avis"),
+        caption: n.last
+          ? ideaCaption({ kind: "avis", text: anonymizeReviewExcerpt(n.last, n.author, 400) }, e.name)
+          : null,
+        mediaId: null,
       });
   }
 
@@ -307,7 +338,7 @@ export async function socialInsights(
         sql`${M.source} <> 'produit'`,
         sql`${M.mime} IN ('image/jpeg', 'image/png', 'image/webp')`,
         sql`(${M.establishmentId} IS NULL OR ${M.establishmentId} = ${e.id})`,
-        sql`NOT EXISTS (SELECT 1 FROM social_posts sp WHERE ${M.id} = ANY(sp.media_ids) AND sp.establishment_id = ${e.id} AND sp.status <> 'annule')`,
+        sql`NOT EXISTS (SELECT 1 FROM social_posts sp WHERE ${M.id} = ANY(sp.media_ids) AND sp.establishment_id = ${e.id} AND sp.status NOT IN ('annule', 'echec'))`,
       ),
     );
   if (unused && unused.n > 0)
@@ -316,7 +347,9 @@ export async function socialInsights(
       kind: "photos",
       title: pluriel(unused.n, "photo jamais publiée", "photos jamais publiées"),
       detail: "Elles attendent dans vos photos : choisissez-en une pour votre prochaine publication.",
-      href: `/instagram/programmer?${new URLSearchParams({ e: e.id })}`,
+      href: program(),
+      caption: null,
+      mediaId: null,
     });
 
   // Rythme : au moins 3 publications par semaine.
@@ -327,7 +360,9 @@ export async function socialInsights(
       kind: "rythme",
       title: "Publier plus régulièrement",
       detail: `${pluriel(week, "publication")} sur les 7 derniers et 7 prochains jours ; 3 par semaine au moins entretiennent la visibilité.`,
-      href: "/instagram/programmer",
+      href: program(),
+      caption: null,
+      mediaId: null,
     });
 
   return { best, ideas, autoBestTimes: st?.autoBestTimes ?? false, repeatDays };

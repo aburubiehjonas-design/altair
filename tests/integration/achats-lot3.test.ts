@@ -1,20 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct } from "@/lib/services/purchasing/products";
+import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
 import {
   approveOrder,
   createOrder,
-  getOrder,
-  receiveOrder,
   rejectOrder,
   saveOrderDraft,
   sendOrRequestApproval,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import {
@@ -105,6 +105,17 @@ describe("Notifications de livraison", () => {
     expect(n[0]!.href).toBe(`/achats/commandes/${id}`);
   });
 
+  it("société suspendue : la livraison n'est pas notée comme annoncée, elle l'est à la réouverture (C16-126)", async () => {
+    const id = await sent("2026-12-21");
+    const pause = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, chef.organizationId));
+    await pause(new Date());
+    expect(await runDeliveryAlerts(new Date("2026-12-22T07:00:00Z"))).toEqual({ due: 0, late: 0 });
+    await pause(null);
+    expect(await runDeliveryAlerts(new Date("2026-12-22T08:00:00Z"))).toEqual({ due: 0, late: 1 });
+    await db.update(schema.purchaseOrders).set({ status: "received" }).where(eq(schema.purchaseOrders.id, id));
+  });
+
   it("une vieille commande (plus de 3 jours) ne déclenche rien ; une commande reçue non plus", async () => {
     await sent("2026-12-10");
     expect(await runDeliveryAlerts(new Date("2026-12-23T08:00:00Z"))).toEqual({ due: 0, late: 0 });
@@ -124,8 +135,19 @@ describe("Commandes à valider", () => {
     expect(await kinds(chef.userId)).not.toContain("commande_a_valider");
     await rejectOrder(A.ctx, o.id, "Trop de vin cette semaine");
     expect(await kinds(chef.userId)).toContain("commande_refusee");
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "commande_a_valider"), isNull(schema.notifications.readAt)))
+      ).length;
+    expect(await unread()).toBe(0);
+    // Renvoyée aussitôt, même montant : une vraie nouvelle demande, pas un doublon.
     expect(await sendOrRequestApproval(chef, o.id)).toMatchObject({ sent: false });
+    expect(await unread()).toBe(1);
     await approveOrder(A.ctx, o.id);
+    expect(await unread()).toBe(0);
     expect(await kinds(chef.userId)).toContain("commande_validee");
   });
 });
@@ -168,5 +190,15 @@ describe("Inventaire express de la semaine", () => {
     expect(await expressDoneThisWeek(A.ctx, est, undefined, new Date("2026-12-28T10:00:00Z"))).toBe(false);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "express_count.create"));
     expect(audit).toHaveLength(1);
+  });
+
+  it("un produit sorti de la feuille pendant le comptage reste accepté ; une unité changée est refusée", async () => {
+    const id = (await expressCountSheet(A.ctx, est, undefined, NOW)).items[0]!.itemId;
+    const count = (unit: string) => saveExpressCount(A.ctx, est, [{ itemId: id, quantity: "1", unit }], undefined, NOW);
+    await setProductArchived(A.ctx, id, true);
+    expect((await expressCountSheet(A.ctx, est, undefined, NOW)).items.some((i) => i.itemId === id)).toBe(false);
+    expect((await count("kg")).lines[0]).toMatchObject({ itemId: id, counted: "1" });
+    await expect(count("pièce")).rejects.toThrow(/se compte maintenant en kg, plus en pièce/);
+    await setProductArchived(A.ctx, id, false);
   });
 });

@@ -19,12 +19,12 @@ export default async function DemoPage() {
         eyebrow="Démonstration"
         title={
           <>
-            N&apos;écoutez pas. <span className="st-grad">Essayez.</span>
+            <span className="whitespace-nowrap">N&apos;écoutez pas.</span> <span className="st-grad">Essayez.</span>
           </>
         }
         lead="Quatre gestes du quotidien, à faire vous-même. Sans compte, sans e-mail, avec des données fictives qui ne quittent pas votre écran."
       />
-      <section className="st-wrap -mt-10 pb-20 sm:pb-28">
+      <section className="st-wrap relative z-10 -mt-10 pb-20 sm:pb-28">
         <div data-reveal="scale">
           <h2 className="sr-only">Essayer ALTAIR</h2>
           <DemoSandbox />

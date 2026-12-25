@@ -1,13 +1,17 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { invoiceBoard, invoiceTotals } from "@/lib/services/finance/invoice-board";
 import { syncInvoiceFiles } from "@/lib/services/finance/pennylane";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { eq } from "drizzle-orm";
+import { Client } from "pg";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -133,6 +137,19 @@ describe("Finance › Factures : chaque facture Pennylane reliée à sa commande
     expect(rows[0]!.state).toBe("ecart");
     const t = invoiceTotals(rows);
     expect([t.toRecover.toFixed(), t.ecart, t.sansCommande, t.conforme, t.total]).toEqual(["12.00", 2, 1, 1, 4]);
+  });
+
+  it("tableau de contrôle : lignes des commandes lues une seule fois, montants et facture de la bonne commande", async () => {
+    const read = vi.spyOn(Client.prototype, "query");
+    const { rows } = await orderControlBoard(A.ctx, [est], period);
+    const sql = read.mock.calls.map((c) => JSON.stringify((c as unknown[])[0]));
+    read.mockRestore();
+    expect(sql.length).toBeGreaterThan(3);
+    expect(sql.filter((q) => /from \\?"purchase_order_lines/.test(q))).toHaveLength(1);
+    const by = (id: string) => rows.find((r) => r.orderId === id)!;
+    expect([by(poMaree).orderedHt.toFixed(), by(poMaree).receivedHt!.toFixed()]).toEqual(["200.00", "200.00"]);
+    expect([by(poCave).orderedHt.toFixed(), by(poCave).receivedHt!.toFixed()]).toEqual(["72.00", "72.00"]);
+    expect([by(poMaree).invoice.number, by(poCave).invoice.number]).toEqual(["MD-1", "CM-7"]);
   });
 
   it("fichier de la facture lu quand Pennylane n'a pas les quantités ; lien expiré noté « erreur », facture sans fichier « absent »", async () => {

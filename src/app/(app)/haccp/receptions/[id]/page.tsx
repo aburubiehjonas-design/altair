@@ -1,10 +1,13 @@
+import { ReceptionDraftDone } from "../reception-form";
+import { RetourApresReception } from "@/components/haccp/retour-apres-reception";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { HaccpError, decisionLabel, getReceptionControl } from "@/lib/services/haccp/haccp";
+import { recalledLots } from "@/lib/services/haccp/haccp-alerts";
 import { formatTemperature, receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
@@ -29,20 +32,39 @@ export default async function ReceptionPage({
   try {
     r = await getReceptionControl(s.ctx, id);
   } catch (e) {
-    if (e instanceof HaccpError) notFound();
+    if (e instanceof HaccpError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const c = r.control;
+  const rappeles = c.cancelledAt
+    ? []
+    : await recalledLots(
+        s.ctx,
+        r.lines.map((l) => l.lotNumber),
+      );
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title={`Réception ${c.supplierName}`}
-        meta={`${r.establishmentName} · ${fmtDateTime(c.receivedAt)} · contrôlé par ${r.by}`}
+        meta={
+          <>
+            <Badge
+              className="mr-2"
+              tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}
+            >
+              {decisionLabel(c.decision)}
+            </Badge>
+            {`${r.establishmentName} · ${fmtDateTime(c.receivedAt)} · contrôlé par ${r.by}`}
+          </>
+        }
         actions={
           <>
             <PrintButton />
-            <Link href="/haccp/receptions" className="text-sm text-muted hover:text-fg">
+            <Link
+              href="/haccp/receptions"
+              className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
+            >
               Tous les contrôles
             </Link>
           </>
@@ -51,6 +73,8 @@ export default async function ReceptionPage({
       {sp.ok === "1" && (
         <div className="mb-4">
           <Alert tone="success" title="Contrôle enregistré." />
+          <RetourApresReception liste={`/haccp/receptions?e=${c.establishmentId}`} />
+          {!c.replacesId && <ReceptionDraftDone establishmentId={c.establishmentId} />}
         </div>
       )}
       {c.cancelledAt && (
@@ -72,6 +96,16 @@ export default async function ReceptionPage({
           </Alert>
         </div>
       )}
+      {rappeles.length > 0 && (
+        <div className="mb-4" data-reception-recalled>
+          <Alert
+            tone="danger"
+            title={`${rappeles.length > 1 ? "Lots rappelés" : "Lot rappelé"} par le fournisseur : ${rappeles.join(", ")}`}
+          >
+            Ne pas utiliser, mettre à part et prévenir le responsable.
+          </Alert>
+        </div>
+      )}
       {c.replacesId && (
         <div className="mb-4">
           <Alert tone="info" title="Cette réception corrige un contrôle précédent.">
@@ -81,14 +115,14 @@ export default async function ReceptionPage({
           </Alert>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2fr_1fr] xl:items-start">
         <Card>
           <CardTitle>{c.goods.length ? "Températures relevées" : "Produits contrôlés"}</CardTitle>
           {!r.lines.length ? (
             <p className="text-sm text-muted">Aucune température à relever (produits secs).</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table data-cartes className={tableClass}>
                 <thead>
                   <tr>
                     <th>Produit</th>
@@ -107,13 +141,17 @@ export default async function ReceptionPage({
                           <p className="text-xs text-muted">{receptionCategoryLabel(l.category)}</p>
                         )}
                       </td>
-                      <td className="num text-right">
+                      <td data-label="Température" className="num text-right">
                         {l.temperature ? formatTemperature(l.temperature) : "—"}
                         {l.tempMax && <p className="text-xs text-muted">max {formatTemperature(l.tempMax)}</p>}
                       </td>
-                      <td className="num">{l.dlc ? day(l.dlc) : "—"}</td>
-                      <td className="text-xs">{l.lotNumber ?? "—"}</td>
-                      <td>
+                      <td data-label="DLC" className="num">
+                        {l.dlc ? day(l.dlc) : "—"}
+                      </td>
+                      <td data-label="Lot" className="text-xs">
+                        {l.lotNumber ?? "—"}
+                      </td>
+                      <td data-label="Contrôle">
                         {l.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
                         {!l.packagingOk && <p className="text-xs text-danger">Emballage abîmé</p>}
                         {!l.labelOk && <p className="text-xs text-danger">Étiquetage absent ou illisible</p>}
@@ -125,17 +163,9 @@ export default async function ReceptionPage({
             </div>
           )}
         </Card>
-        <Card className="xl:self-start">
+        <Card>
           <CardTitle>Livraison</CardTitle>
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted">Décision</dt>
-              <dd>
-                <Badge tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}>
-                  {decisionLabel(c.decision)}
-                </Badge>
-              </dd>
-            </div>
+          <dl className="space-y-2 text-sm [&_dd]:min-w-0 [&_dd]:[overflow-wrap:anywhere] [&_dt]:shrink-0">
             {c.goods.length > 0 && (
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Produits livrés</dt>

@@ -12,7 +12,9 @@ import { pluriel } from "@/lib/format/pluriel";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { runEngine, qpdfArgFile } from "./exec";
-import { missingAmounts, parseCheckOutput, splitPages, wordRetention } from "./parse";
+import { fittingRuns, takePnm } from "./page-raster";
+import { missingAmounts, splitPages, wordRetention } from "./parse";
+import { checkStructure } from "./structure";
 import { sniffFormat, type RealFormat } from "./sniff";
 
 export type CheckStatus = "ok" | "attention" | "echec";
@@ -54,27 +56,39 @@ export function inkRatio(pgm: Uint8Array): number | null {
   return ink / data.length;
 }
 
-/** Rend les pages `pages` (1..n) en niveaux de gris basse définition et mesure leur encre. null = page illisible. */
+/** Regroupe des numéros de page croissants en plages continues : [1,2,3,7] → [[1,3],[7,7]]. Règle pure. */
+export function pageRuns(pages: number[], max = 60): [number, number][] {
+  const runs: [number, number][] = [];
+  for (const p of [...pages].sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last && p === last[1] + 1 && p - last[0] < max) last[1] = p;
+    else if (!last || p > last[1]) runs.push([p, p]);
+  }
+  return runs;
+}
+
+/**
+ * Rend les pages `pages` (1..n) en niveaux de gris basse définition et mesure leur encre. null = page illisible.
+ * Un seul lancement de Poppler par suite de pages (un par page prenait plus de temps que le traitement lui-même).
+ */
 export async function pageInk(dir: string, file: string, pages: number[]): Promise<(number | null)[]> {
-  const out: (number | null)[] = [];
-  for (const p of pages) {
-    const prefix = join(dir, `qc-${p}-${Math.random().toString(36).slice(2, 8)}`);
-    const r = await runEngine(
+  const ink = new Map<number, number | null>();
+  const runs: [number, number][] = [];
+  for (const run of pageRuns(pages)) runs.push(...(await fittingRuns(dir, file, [run], 24, 1, "CropBox")));
+  for (const [from, to] of runs) {
+    const prefix = `qc-${from}-${Math.random().toString(36).slice(2, 8)}`;
+    await runEngine(
       "pdftoppm",
-      ["-q", "-r", "24", "-gray", "-f", String(p), "-l", String(p), "-singlefile", file, prefix],
+      ["-q", "-cropbox", "-r", "24", "-gray", "-f", String(from), "-l", String(to), file, join(dir, prefix)],
       { cwd: dir },
     ).catch(() => null);
-    if (!r || r.code !== 0) {
-      out.push(null);
-      continue;
-    }
-    try {
-      out.push(inkRatio(new Uint8Array(await readFile(`${prefix}.pgm`))));
-    } catch {
-      out.push(null);
+    for (const path of await listFiles(dir, `${prefix}-`)) {
+      const n = Number(/-(\d+)\.pgm$/.exec(path)?.[1]);
+      const bytes = await takePnm(path);
+      if (n && bytes) ink.set(n, inkRatio(bytes));
     }
   }
-  return out;
+  return pages.map((p) => ink.get(p) ?? null);
 }
 
 /** Pages échantillonnées pour le rendu : toutes jusqu'à 40, sinon 40 réparties (première et dernière incluses). */
@@ -92,10 +106,12 @@ export interface PdfExpectations {
   sourceTextPages?: string[] | null;
   /** Correspondance page produite → page source (1..n) ; par défaut identité. */
   pageMap?: number[] | null;
+  /** Lignes retirées exprès (« Modifier le texte ») : elles ne comptent pas comme perdues. */
+  removedLines?: { p: number; text: string }[];
   /** Part minimale des mots retrouvés (défaut 0,98). */
   minRetention?: number;
-  /** Encre des pages source (même ordre que pageMap) : une page encrée devenue blanche est une erreur. */
-  sourceInk?: (number | null)[] | null;
+  /** Mesure l'encre de pages de la source : une page encrée devenue blanche est une erreur. */
+  sourceInk?: ((pages: number[]) => Promise<(number | null)[]>) | null;
   /** Mot de passe d'ouverture posé sur le fichier produit (contrôle d'ouverture). */
   openPassword?: string | null;
   /** Le fichier produit doit être chiffré (protection). */
@@ -104,6 +120,16 @@ export interface PdfExpectations {
   mustBeDecrypted?: boolean;
   /** Le texte est volontairement retiré (caviardage, aplatissement) : pas de contrôle de conservation. */
   textMayChange?: boolean;
+}
+
+/** Constat de qpdf dit simplement : ses messages sont en anglais et citent des fichiers du serveur. Règle pure. */
+export function structureDetail(state: "saine" | "avertissements" | "abimee", messages: string[]): string {
+  if (state === "saine") return "Vérifiée par qpdf";
+  if (messages.some((m) => /jpe?g|jpx|image/i.test(m)))
+    return "Une image du document est incomplète ou abîmée : vérifiez son affichage.";
+  return state === "abimee"
+    ? "Le fichier est abîmé : essayez « Réparer » sur l'original."
+    : "Le fichier s'ouvre, avec de petits défauts d'écriture : vérifiez son affichage.";
 }
 
 export async function checkPdf(dir: string, file: string, expect: PdfExpectations = {}): Promise<QcCheck[]> {
@@ -121,7 +147,10 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
   checks.push({ label: "Format réel", status: "ok", detail: "PDF" });
 
   const pw = expect.openPassword ? [await qpdfArgFile(dir, [`--password=${expect.openPassword}`])] : [];
-  const req = await runEngine("qpdf", ["--requires-password", file], { cwd: dir });
+  const req =
+    expect.mustBeEncrypted || expect.mustBeDecrypted
+      ? await runEngine("qpdf", ["--requires-password", file], { cwd: dir })
+      : null;
   if (expect.mustBeEncrypted) {
     const enc = await runEngine("qpdf", ["--show-encryption", ...pw, file], { cwd: dir });
     const encrypted = !/not encrypted/i.test(enc.stdout.toString("utf8"));
@@ -133,24 +162,23 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
     if (expect.openPassword)
       checks.push({
         label: "Mot de passe demandé à l'ouverture",
-        status: req.code === 0 ? "ok" : "echec",
-        detail: req.code === 0 ? undefined : "Le fichier s'ouvre sans mot de passe.",
+        status: req?.code === 0 ? "ok" : "echec",
+        detail: req?.code === 0 ? undefined : "Le fichier s'ouvre sans mot de passe.",
       });
   }
   if (expect.mustBeDecrypted) {
     checks.push({
       label: "Ouverture sans mot de passe",
-      status: req.code === 2 ? "ok" : "echec",
-      detail: req.code === 2 ? undefined : "Le fichier est encore chiffré.",
+      status: req?.code === 2 ? "ok" : "echec",
+      detail: req?.code === 2 ? undefined : "Le fichier est encore chiffré.",
     });
   }
 
-  const check = await runEngine("qpdf", [...pw, "--check", file], { cwd: dir, maxOutputBytes: 8 * 1024 * 1024 });
-  const st = parseCheckOutput(check.code, check.stdout.toString("utf8") + "\n" + check.stderr);
+  const st = await checkStructure(dir, file, pw);
   checks.push({
     label: "Structure du PDF",
     status: st.state === "saine" ? "ok" : st.state === "avertissements" ? "attention" : "echec",
-    detail: st.state === "saine" ? "Vérifiée par qpdf" : st.messages.slice(0, 3).join(" · "),
+    detail: structureDetail(st.state, st.messages),
   });
 
   const np = await runEngine("qpdf", [...pw, "--show-npages", file], { cwd: dir });
@@ -186,11 +214,10 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
   });
   if (expect.sourceInk) {
     const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
-    const blanks = sample.filter((p, i) => {
-      const srcIdx = map[p - 1];
-      const before = srcIdx ? expect.sourceInk![srcIdx - 1] : null;
-      return before != null && before > 0.002 && ink[i] != null && ink[i]! < 0.0005;
-    });
+    // Seules les pages sorties blanches sont comparées à leur source : le plus souvent aucune.
+    const white = sample.filter((p, i) => map[p - 1] && ink[i] != null && ink[i]! < 0.0005);
+    const before = white.length ? await expect.sourceInk(white.map((p) => map[p - 1]!)) : [];
+    const blanks = white.filter((_, i) => before[i] != null && before[i]! > 0.002);
     checks.push({
       label: "Pages blanches involontaires",
       status: blanks.length ? "echec" : "ok",
@@ -201,7 +228,8 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
   }
 
   if (expect.sourceTextPages && !expect.textMayChange) {
-    const srcAll = expect.sourceTextPages;
+    const srcAll = [...expect.sourceTextPages];
+    for (const l of expect.removedLines ?? []) srcAll[l.p - 1] = withoutLine(srcAll[l.p - 1] ?? "", l.text);
     const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
     const before = map.map((p) => srcAll[p - 1] ?? "").join("\n");
     if (before.replace(/\s+/g, "").length >= 20) {
@@ -290,4 +318,18 @@ export async function listFiles(dir: string, prefix: string): Promise<string[]> 
     .filter((n) => n.startsWith(prefix))
     .sort((a, b) => a.localeCompare(b, "fr", { numeric: true }))
     .map((n) => join(dir, n));
+}
+
+/** Texte d'une page sans une de ses lignes (une seule occurrence, quels que soient les espaces). Règle pure. */
+export function withoutLine(page: string, line: string): string {
+  const words = line.split(/\s+/).filter(Boolean);
+  const cut = (parts: string[]) => {
+    const re = new RegExp(`(^|\\s)${parts.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")}(?=\\s|$)`);
+    const found = re.test(page);
+    page = page.replace(re, "$1");
+    return found;
+  };
+  // Poppler peut ranger les mots d'une ligne à d'autres endroits (colonnes) : on les retire alors un à un.
+  if (words.length && !cut(words)) for (const w of words) cut([w]);
+  return page;
 }

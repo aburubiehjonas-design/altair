@@ -7,9 +7,16 @@ import { Camera } from "lucide-react";
 import { ActionForm, IDLE } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { SignaturePad } from "@/components/ui/signature-pad";
-import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { photoFile, preparerPhotos } from "@/lib/web/shrink-photo";
 import { HYGIENE_PROOFS, RENEWAL_CHOICES } from "@/lib/haccp/personnel";
-import { addHygieneProofAction, setHygieneRenewalAction, signHygieneRulesAction } from "./actions";
+import { DEFAULT_TEAMS } from "@/lib/team/hr";
+import {
+  addHygieneProofAction,
+  ajouterPersonneAction,
+  retirerPersonneAction,
+  setHygieneRenewalAction,
+  signHygieneRulesAction,
+} from "./actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const big =
@@ -27,9 +34,10 @@ export function ProofForm({
   today: string;
   defaultEmployeeId?: string;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(addHygieneProofAction), IDLE);
-  const [shot, setShot] = useState<{ blob: Blob; url: string; name: string } | null>(null);
+  const [s, action, pending] = useActionState(sansCoupure(addHygieneProofAction, { uneFois: true }), IDLE);
+  const [shot, setShot] = useState<{ blob: Blob; url: string; name: string; takenAt: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [renew, setRenew] = useState("0");
   const ref = useRef<HTMLFormElement>(null);
   if (useChanged(s) && s.status === "success") {
@@ -45,15 +53,23 @@ export function ProofForm({
     if (!f) return;
     setBusy(true);
     const isPdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
-    const blob = isPdf ? f : await shrinkPhoto(f);
+    const garder = (blob: Blob) =>
+      setShot({
+        blob,
+        url: URL.createObjectURL(blob),
+        name: isPdf ? f.name : "attestation-hygiene.jpg",
+        takenAt: f.lastModified,
+      });
+    setPhotoMsg(null);
+    if (isPdf) garder(f);
+    else setPhotoMsg(await preparerPhotos([f], { prete: garder }));
     setBusy(false);
-    setShot({ blob, url: URL.createObjectURL(blob), name: isPdf ? f.name : "attestation-hygiene.jpg" });
   };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     fd.delete("photoInput");
-    if (shot) fd.set("photo", new File([shot.blob], shot.name, { type: shot.blob.type || "image/jpeg" }));
+    if (shot) fd.set("photo", photoFile(shot.blob, shot.name, shot.takenAt));
     startTransition(() => action(fd));
   };
   return (
@@ -104,10 +120,15 @@ export function ProofForm({
             e.target.value = "";
           }}
         />
+        {photoMsg && (
+          <p role="alert" className="mb-2 text-sm font-medium text-danger" data-photo-probleme>
+            {photoMsg}
+          </p>
+        )}
         {shot ? (
           <div className="flex items-center gap-3">
             {shot.blob.type === "application/pdf" ? (
-              <span className="rounded-lg border border-border px-3 py-2 text-sm">PDF : {shot.name}</span>
+              <span className="rounded-lg border border-border px-3 py-2 text-sm">PDF&nbsp;: {shot.name}</span>
             ) : (
               <Img
                 src={shot.url}
@@ -170,7 +191,7 @@ export function ProofForm({
             {renew === "date" && (
               <Input name="renewOn" type="date" min={today} required className="mt-2" aria-label="Date du rappel" />
             )}
-            <p className="mt-1 text-xs text-muted">Aucune durée légale (à faire valider) : votre choix.</p>
+            <p className="mt-1 text-xs text-muted">Aucune durée légale (à faire valider)&nbsp;: votre choix.</p>
           </div>
         </div>
       </details>
@@ -251,5 +272,59 @@ export function SignRulesForm({
       </ol>
       <SignaturePad name="drawing" label="Signez avec le doigt" canvasClassName="h-48" />
     </ActionForm>
+  );
+}
+
+/** Ajouter un prénom à la tablette, sans contrat ni paie : ce restaurant n'a que le HACCP. */
+export function AjouterPersonneForm({ establishmentId }: { establishmentId: string }) {
+  return (
+    <ActionForm action={ajouterPersonneAction} submit="Ajouter" reset uneFois hidden={{ establishmentId }}>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <Label htmlFor="ap-prenom" required>
+            Prénom
+          </Label>
+          <Input id="ap-prenom" name="firstName" required maxLength={80} autoComplete="off" />
+        </div>
+        <div>
+          <Label htmlFor="ap-nom" required>
+            Nom
+          </Label>
+          <Input id="ap-nom" name="birthName" required maxLength={80} autoComplete="off" />
+        </div>
+        <div>
+          <Label htmlFor="ap-equipe" required>
+            Équipe
+          </Label>
+          <Select id="ap-equipe" name="team" required defaultValue={DEFAULT_TEAMS[0]}>
+            {DEFAULT_TEAMS.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+    </ActionForm>
+  );
+}
+
+export function RetirerPersonneForm({ employeeId, name }: { employeeId: string; name: string }) {
+  return (
+    <ActionForm
+      action={retirerPersonneAction}
+      submit="Retirer"
+      quoi={name}
+      pending="…"
+      hidden={{ employeeId }}
+      className="space-y-0"
+      buttonClass="inline-flex min-h-11 items-center text-sm text-muted hover:text-danger disabled:opacity-50"
+      confirm={{
+        title: `Retirer ${name} de l'équipe ?`,
+        message:
+          "Son prénom quitte la tablette et son accès à ALTAIR est fermé. Ses relevés et signatures sont gardés.",
+        confirmLabel: "Retirer",
+      }}
+    />
   );
 }

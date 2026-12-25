@@ -1,4 +1,7 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
+import { changedSettings } from "@/lib/stock/changed-settings";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
@@ -6,20 +9,20 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FinancialInputError } from "@/lib/finance";
-import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
+import { D, FinancialInputError, Money, formatEUR } from "@/lib/finance";
+import { unitCount } from "@/lib/format/quantite";
+import { SharedSettingError } from "@/lib/services/core/scope";
+import { SameProductInUnitError, convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
+import { ProductError, type ProductInput } from "@/lib/services/purchasing/products-commun";
+import { cancelLoss, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import {
-  ProductError,
-  cancelLoss,
   createProduct,
-  recordLoss,
-  saveStockSettings,
   setProductArchived,
   setProductContent,
   setProductFamily,
   updateProduct,
-  type ProductInput,
 } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { asForm, asText } from "@/lib/web/action-args";
 
 export type ProductState = { status: "idle" | "success" | "error"; message: string | null };
@@ -30,7 +33,7 @@ function toError(e: unknown, scope: string): ProductState {
   if (e instanceof ProductError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -57,24 +60,26 @@ const productInput = (f: FormData): ProductInput => ({
 export async function saveProductAction(_p: ProductState, f: FormData): Promise<ProductState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  const id = str(f, "id");
-  let saved: string;
-  try {
-    const other = await changedByOther(
-      s.ctx,
-      { entityType: "purchase_item", entityId: id, action: "product.update" },
-      f,
-    );
-    if (other) return { status: "error", message: other };
-    saved = id
-      ? (await updateProduct(s.ctx, id, productInput(f))).id
-      : (await createProduct(s.ctx, productInput(f))).id;
-  } catch (e) {
-    return toError(e, "produits");
-  }
-  revalidatePath("/stocks", "layout");
-  if (!id) redirect(`/stocks/produits/${saved}?cree=1`);
-  return { status: "success", message: "Produit enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id");
+    let saved: string;
+    try {
+      const other = await changedByOther(
+        s.ctx,
+        { entityType: "purchase_item", entityId: id, action: "product.update" },
+        f,
+      );
+      if (other) return { status: "error", message: other };
+      saved = id
+        ? (await updateProduct(s.ctx, id, productInput(f), undefined, str(f, "uniteVue"), champsInchanges(f))).id
+        : (await createProduct(s.ctx, productInput(f))).id;
+    } catch (e) {
+      return toError(e, "produits");
+    }
+    revalidatePath("/stocks", "layout");
+    if (!id) redirect(`/stocks/produits/${saved}?cree=1`);
+    return { status: "success", message: "Produit enregistré." };
+  });
 }
 
 export async function setProductFamilyAction(_p: ProductState, f: FormData): Promise<ProductState> {
@@ -114,16 +119,15 @@ export async function saveSettingsAction(_p: ProductState, f: FormData): Promise
   ];
   try {
     // Surstock : champ facultatif, absent du formulaire compact de la fiche produit (undefined = inchangé).
-    const n = await saveStockSettings(
-      s.ctx,
-      str(f, "establishmentId"),
-      ids.map((itemId) => ({
-        itemId,
-        minStock: str(f, `min:${itemId}`),
-        targetStock: str(f, `target:${itemId}`),
-        ...(f.has(`overstock:${itemId}`) ? { overstockDays: str(f, `overstock:${itemId}`) } : {}),
-      })),
-    );
+    const rows = ids.map((itemId) => ({
+      itemId,
+      minStock: str(f, `min:${itemId}`),
+      targetStock: str(f, `target:${itemId}`),
+      ...(f.has(`overstock:${itemId}`) ? { overstockDays: str(f, `overstock:${itemId}`) } : {}),
+    }));
+    const changed = changedSettings(rows, (id) => str(f, `was:${id}`));
+    if (!changed.length) return { status: "success", message: "Aucun seuil changé : rien à enregistrer." };
+    const n = await saveStockSettings(s.ctx, str(f, "establishmentId"), changed);
     revalidatePath("/stocks", "layout");
     return { status: "success", message: `Seuils enregistrés (${n} produit${n > 1 ? "s" : ""}).` };
   } catch (e) {
@@ -134,31 +138,41 @@ export async function saveSettingsAction(_p: ProductState, f: FormData): Promise
 export async function recordLossAction(_p: ProductState, f: FormData): Promise<ProductState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  try {
-    const l = await recordLoss(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      itemId: str(f, "itemId"),
-      lossDate: str(f, "lossDate"),
-      quantity: str(f, "quantity"),
-      unit: str(f, "unit"),
-      reason: str(f, "reason"),
-      comment: str(f, "comment"),
-    });
-    revalidatePath("/stocks", "layout");
-    const n = l.closedLots.length;
-    const lots = n
-      ? ` ${n} lot${n > 1 ? "s" : ""} périmé${n > 1 ? "s" : ""} clos automatiquement (Dates limites).`
-      : "";
-    return {
-      status: "success",
-      message:
-        (l.value
-          ? `Perte enregistrée : ${l.value.replace(/(\.\d{2})\d*$/, "$1").replace(".", ",")} € HT.`
-          : "Perte enregistrée (sans prix connu : non valorisée).") + lots,
-    };
-  } catch (e) {
-    return toError(e, "pertes");
-  }
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      const l = await recordLoss(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        itemId: str(f, "itemId"),
+        lossDate: str(f, "lossDate"),
+        quantity: str(f, "quantity"),
+        unit: str(f, "unit"),
+        packShown: str(f, "colisLu") || undefined,
+        reason: str(f, "reason"),
+        comment: str(f, "comment"),
+      });
+      revalidatePath("/stocks", "layout");
+      const n = l.closedLots.length;
+      const lots = n
+        ? ` ${n} lot${n > 1 ? "s" : ""} périmé${n > 1 ? "s" : ""} clos automatiquement (Dates limites).`
+        : "";
+      return {
+        status: "success",
+        message:
+          (l.value
+            ? `Perte enregistrée : ${formatEUR(Money.of(l.value))} HT.`
+            : "Perte enregistrée (sans prix connu : non valorisée).") +
+          lots +
+          (l.beyondStock
+            ? ` Vérifiez la quantité : ${unitCount(l.beyondStock.quantity, l.beyondStock.unit)} pour ${unitCount(D.max(l.beyondStock.known, 0), l.beyondStock.unit)} en stock. En cas d'erreur, annulez la perte dans la liste.`
+            : "") +
+          (l.countedOn
+            ? ` Le stock affiché ne change pas : l'inventaire du ${l.countedOn.split("-").reverse().join("/")} compte déjà cette journée.`
+            : ""),
+      };
+    } catch (e) {
+      return toError(e, "pertes");
+    }
+  });
 }
 
 export async function cancelLossAction(_p: ProductState, f: FormData): Promise<ProductState> {
@@ -215,7 +229,7 @@ export async function convertContentUnitAction(f: FormData): Promise<void> {
     await convertItemToContentUnit(s.ctx, id);
   } catch (e) {
     if (!(e instanceof ProductError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)) throw e;
-    done = "erreur";
+    done = e instanceof SharedSettingError ? "partage" : e instanceof SameProductInUnitError ? "doublon" : "erreur";
   }
   revalidatePath("/stocks", "layout");
   revalidatePath("/achats", "layout");

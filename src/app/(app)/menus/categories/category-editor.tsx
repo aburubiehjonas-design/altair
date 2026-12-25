@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from "lucide-react";
-import { Alert, Input } from "@/components/ui/primitives";
+import { Alert, Input, buttonClass } from "@/components/ui/primitives";
 import { IDLE } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { IconPicker } from "@/components/ui/icon-picker";
@@ -13,7 +13,22 @@ type Cat = { id: string; name: string; icon: string };
 const iconBtn =
   "grid h-10 w-10 shrink-0 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation";
 
-function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: boolean; last: boolean }) {
+function Row({
+  cat,
+  icons,
+  first,
+  last,
+  canDelete,
+  ranger,
+}: {
+  cat: Cat;
+  icons: string[];
+  first: boolean;
+  last: boolean;
+  canDelete: boolean;
+  /** Au téléphone, les flèches et la corbeille ne prennent une ligne de plus que si on les demande. */
+  ranger: boolean;
+}) {
   const [s, save, saving] = useActionState(sansCoupure(saveRecipeCategoryAction), IDLE);
   const [m, change, changing] = useActionState(sansCoupure(changeRecipeCategoryAction), IDLE);
   const [icon, setIcon] = useState(cat.icon);
@@ -22,8 +37,8 @@ function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: bo
   const msg = m.status === "error" ? m : s.status === "error" ? s : null;
   return (
     <li className="border-b border-border/70 py-2 last:border-b-0" data-category-row={cat.name}>
-      <div className="flex items-center gap-2">
-        <form action={save} className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-0">
+        <form action={save} className="flex min-w-0 flex-1 max-sm:basis-full items-center gap-2">
           <input type="hidden" name="id" value={cat.id} />
           <input type="hidden" name="icon" value={icon} />
           <IconPicker icons={icons} value={icon} onChange={setIcon} label={`Icône de ${cat.name}`} />
@@ -46,7 +61,7 @@ function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: bo
             </button>
           )}
         </form>
-        <form action={change} className="flex shrink-0 items-center">
+        <form action={change} className={cn("flex shrink-0 items-center", !ranger && "max-sm:hidden")}>
           <input type="hidden" name="id" value={cat.id} />
           <button
             type="submit"
@@ -68,19 +83,21 @@ function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: bo
           >
             <ArrowDown className="h-4 w-4" />
           </button>
-          <button
-            type="submit"
-            name="op"
-            value="supprimer"
-            disabled={changing}
-            aria-label={`Supprimer ${cat.name}`}
-            className={cn(iconBtn, "hover:bg-danger/8 hover:text-danger")}
-            onClick={(e) =>
-              confirmClick(e, `Supprimer la catégorie « ${cat.name} » ? Ses fiches seront rangées automatiquement.`)
-            }
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+          {canDelete && (
+            <button
+              type="submit"
+              name="op"
+              value="supprimer"
+              disabled={changing}
+              aria-label={`Supprimer ${cat.name}`}
+              className={cn(iconBtn, "hover:bg-danger/8 hover:text-danger")}
+              onClick={(e) =>
+                confirmClick(e, `Supprimer la catégorie « ${cat.name} » ? Ses fiches seront rangées automatiquement.`)
+              }
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
         </form>
       </div>
       {msg?.message && (
@@ -133,9 +150,28 @@ function AddRow({ icons }: { icons: string[] }) {
   );
 }
 
-export function CategoryEditor({ categories, icons }: { categories: Cat[]; icons: string[] }) {
+export function CategoryEditor({
+  categories,
+  icons,
+  canDelete,
+}: {
+  categories: Cat[];
+  icons: string[];
+  /** Faux pour une personne limitée à un établissement : la catégorie sert à tous. */
+  canDelete: boolean;
+}) {
+  const [ranger, setRanger] = useState(false);
   return (
     <div>
+      <button
+        type="button"
+        aria-pressed={ranger}
+        onClick={() => setRanger((r) => !r)}
+        className={buttonClass("secondary", "sm") + " mb-2 w-full sm:hidden"}
+        data-categories-ranger
+      >
+        {ranger ? "Terminé" : canDelete ? "Changer l'ordre ou supprimer" : "Changer l'ordre"}
+      </button>
       <ul>
         {categories.map((c, i) => (
           <Row
@@ -144,6 +180,8 @@ export function CategoryEditor({ categories, icons }: { categories: Cat[]; icons
             icons={icons}
             first={i === 0}
             last={i === categories.length - 1}
+            canDelete={canDelete}
+            ranger={ranger}
           />
         ))}
       </ul>

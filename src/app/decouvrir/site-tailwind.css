@@ -11,14 +11,22 @@
 @source "../../components/site";
 @source "../../components/brand";
 @source "../../components/ui/img.tsx";
+@source "../../components/ui/bulle.tsx";
 @source "../../components/ui/cn.ts";
 @source "../../components/ui/file-weight-guard.tsx";
+@source "../../components/ui/explication-au-doigt.tsx";
+@source "../../components/ui/explication-au-doigt-bulle.tsx";
 @source "../../components/ui/toast.tsx";
 @source "../../components/ui/confirm-dialog.tsx";
+@source "../../components/ui/page-description.tsx";
 @source "../../components/ui/primitives.tsx";
+@source "../../components/ui/kept-select.tsx";
+@source "../../components/ui/month-input.tsx";
 @source "../../components/shell/no-zoom.tsx";
 @source "../../components/shell/theme-toggle.tsx";
 @source "../../components/pwa/vitals-reporter.tsx";
+@source "../../components/pwa/vitals-measure.tsx";
+@source "../../components/pwa/apres-ecran.tsx";
 @source "../../components/pwa/mise-a-jour-auto.tsx";
 @source "../../lib/site";
 

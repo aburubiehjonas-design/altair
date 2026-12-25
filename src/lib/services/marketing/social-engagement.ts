@@ -6,25 +6,37 @@
  *   (nom, quartier), photos partagées seulement.
  * - Comparer son compte Instagram à 5 comptes professionnels publics (Business Discovery, lecture seule).
  */
-import { and, desc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { logged } from "@/lib/fallback";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
-import { SocialError, engagementConnection } from "@/lib/services/marketing/social";
+import { SocialError } from "@/lib/services/marketing/social-commun";
+import { engagementConnection } from "@/lib/services/marketing/social-connexion";
 import {
   COMMENT_MAX_CHARS,
   MetaError,
   discoverAccount,
   instagramProfile,
   listComments,
+  readComments,
   replyToComment,
   type MetaFetcher,
   type SocialComment,
 } from "@/lib/social/meta";
-import { captionProblems, isNetwork, type SocialNetwork } from "@/lib/social/rules";
+import {
+  addDaysIso,
+  captionProblems,
+  isNetwork,
+  parisDay,
+  parisInstant,
+  parisTime,
+  type SocialNetwork,
+} from "@/lib/social/rules";
 import { placeName } from "@/lib/google-posts/rules";
 import {
   COMPETITORS_MAX,
@@ -44,6 +56,8 @@ const PUBLISHED = ["publie", "partiel"];
 /** Publications examinées pour les commentaires : 30 derniers jours, 10 au plus (une lecture Meta par réseau). */
 export const COMMENT_POSTS_DAYS = 30;
 export const COMMENT_POSTS_MAX = 10;
+/** Lectures simultanées chez Meta. */
+const READS_AT_ONCE = 5;
 
 const metaMessage = (e: unknown) => (e instanceof MetaError ? new SocialError(e.message) : e);
 const missingPermission = (e: unknown) => e instanceof MetaError && /Permission Meta manquante/.test(e.message);
@@ -57,6 +71,8 @@ export type PostComments = {
   publishedAt: Date | null;
   permalink: string | null;
   comments: SocialComment[];
+  /** Commentaires plus anciens non lus : trop nombreux sous cette publication. */
+  more: boolean;
 };
 
 /** Commentaires des publications récentes d'un réseau (ou des deux), les plus récents d'abord. null = rien de relié. */
@@ -73,7 +89,7 @@ export async function listRecentComments(
   const c = await engagementConnection(ctx.organizationId, e.id, dbx, fetcher);
   if (!c) return null;
   const since = new Date(now.getTime() - COMMENT_POSTS_DAYS * 86_400_000);
-  const posts = await dbx
+  const found = await dbx
     .select({ id: P.id, caption: P.caption, kind: P.kind, external: P.external, publishedAt: P.publishedAt })
     .from(P)
     .where(
@@ -86,32 +102,88 @@ export async function listRecentComments(
       ),
     )
     .orderBy(desc(P.publishedAt))
-    .limit(COMMENT_POSTS_MAX);
+    .limit(200);
+  // Les publications de l'autre réseau ne prennent pas la place de celles qu'on lit ici.
+  const readable = found.filter((p) =>
+    (["instagram", "facebook"] as const).some(
+      (n) => (!network || network === n) && p.external[n]?.id && (n === "facebook" || c.conn.igUserId),
+    ),
+  );
+  const posts = readable.slice(0, COMMENT_POSTS_MAX);
+  // Publications plus anciennes de la période, non lues : l'écran le dit au lieu d'annoncer « tout est répondu ».
+  const notRead = readable.length - posts.length;
   const out: PostComments[] = [];
-  let error: string | null = null;
-  for (const p of posts) {
-    for (const n of ["instagram", "facebook"] as const) {
-      if (network && network !== n) continue;
+  let error: string | null = null,
+    gone = 0;
+  const toAnswer = () => out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0);
+  const reads = posts.flatMap((p) =>
+    (["instagram", "facebook"] as const).flatMap((n) => {
       const ext = p.external[n];
-      if (!ext?.id || (n === "instagram" && !c.conn.igUserId)) continue;
-      try {
-        const comments = await listComments(c.conn, n, ext.id, c.igUsername, fetcher);
+      return (network && network !== n) || !ext?.id || (n === "instagram" && !c.conn.igUserId) ? [] : [{ p, n, ext }];
+    }),
+  );
+  // Quelques lectures à la fois (tour 38) : l'une après l'autre, dix publications faisaient attendre la page plusieurs secondes.
+  for (let i = 0; i < reads.length; i += READS_AT_ONCE) {
+    const batch = reads.slice(i, i + READS_AT_ONCE);
+    const results = await Promise.allSettled(
+      batch.map(({ n, ext }) => readComments(c.conn, n, ext.id, c.igUsername, fetcher)),
+    );
+    for (const [k, r] of results.entries()) {
+      const { p, n, ext } = batch[k]!;
+      if (r.status === "fulfilled") {
         out.push({
           postId: p.id,
           network: n,
           caption: p.caption,
           publishedAt: p.publishedAt,
           permalink: ext.permalink ?? null,
-          comments,
+          ...r.value,
         });
-      } catch (err) {
-        if (!(err instanceof MetaError)) throw err;
-        error = missingPermission(err) ? RELINK : err.message;
-        if (missingPermission(err)) return { posts: out, error, toAnswer: 0 };
+        continue;
       }
+      const err: unknown = r.reason;
+      if (!(err instanceof MetaError)) throw err;
+      // Publication retirée directement sur le réseau : rien à relier ni à corriger, l'écran le dit simplement.
+      if (err.gone) {
+        gone++;
+        continue;
+      }
+      error = missingPermission(err) ? RELINK : err.message;
+      if (missingPermission(err)) return { posts: out, error, toAnswer: toAnswer(), notRead, gone };
     }
   }
-  return { posts: out, error, toAnswer: out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0) };
+  return {
+    posts: out,
+    error,
+    toAnswer: toAnswer(),
+    notRead,
+    gone,
+  };
+}
+
+const DEJA_REPONDU = "Ce commentaire a déjà une réponse de votre page : rechargez la page.";
+
+/**
+ * Réponse partie d'ALTAIR à l'instant : Meta peut mettre un moment à la rendre dans la liste des réponses. Passé dix minutes,
+ * seule la liste de Meta compte (réponse supprimée là-bas : on peut en écrire une autre).
+ */
+async function vientDeRepondre(organizationId: string, postId: string, commentId: string, dbx: DB): Promise<boolean> {
+  const A = schema.auditLog;
+  const [r] = await dbx
+    .select({ id: A.id })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "social_post"),
+        eq(A.entityId, postId),
+        eq(A.action, "social.comment_reply"),
+        gte(A.createdAt, sql`now() - interval '10 minutes'`),
+        sql`${A.after}->>'commentId' = ${commentId}`,
+      ),
+    )
+    .limit(1);
+  return !!r;
 }
 
 /** Réponse publique à un commentaire d'une publication de l'établissement, écrite par la personne connectée. */
@@ -128,7 +200,9 @@ export async function replyToPostComment(
   const message = input.message.trim();
   if (!message) throw new SocialError("La réponse est vide.");
   if (message.length > COMMENT_MAX_CHARS)
-    throw new SocialError(`Réponse trop longue (${COMMENT_MAX_CHARS} caractères au plus).`);
+    throw new SocialError(
+      `Réponse trop longue : ${message.length.toLocaleString("fr-FR")} caractères, ${COMMENT_MAX_CHARS.toLocaleString("fr-FR")} au plus. Rien n'est envoyé, raccourcissez-la.`,
+    );
   const [p] = await dbx
     .select({ id: P.id, establishmentId: P.establishmentId, external: P.external, status: P.status })
     .from(P)
@@ -138,13 +212,14 @@ export async function replyToPostComment(
   await requireEstablishment(ctx, p.establishmentId, dbx);
   const c = await engagementConnection(ctx.organizationId, p.establishmentId, dbx, fetcher);
   if (!c) throw new SocialError("Reliez d'abord Facebook et Instagram (Réglages › Connexions).");
-  try {
+  const repondre = async () => {
     // Le commentaire doit bien être sous cette publication (jamais une réponse ailleurs avec le jeton de la page).
     const list = await listComments(c.conn, network, p.external[network]!.id, c.igUsername, fetcher);
     const target = list.find((x) => x.id === input.commentId);
     if (!target) throw new SocialError("Commentaire introuvable sous cette publication (supprimé ?).");
     // Deux clics, deux onglets ou deux personnes : jamais deux réponses de la page au même commentaire (tour 6 Marketing).
-    if (target.answered) throw new SocialError("Ce commentaire a déjà une réponse de votre page : rechargez la page.");
+    if (target.answered || (await vientDeRepondre(ctx.organizationId, p.id, target.id, dbx)))
+      throw new SocialError(DEJA_REPONDU);
     const id = await replyToComment(c.conn, network, target.id, message, fetcher);
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
@@ -155,6 +230,12 @@ export async function replyToPostComment(
       after: { network, commentId: target.id, replyId: id, message },
     });
     return id;
+  };
+  try {
+    // Lire puis répondre prend une seconde chez Meta : deux téléphones au même instant lisaient tous deux « sans réponse ».
+    const r = await siLibre(`commentaire:${p.id}:${network}:${input.commentId}`, repondre);
+    if (!r.pris) throw new SocialError("Une réponse à ce commentaire est déjà en train de partir : rechargez la page.");
+    return r.valeur;
   } catch (err) {
     if (missingPermission(err)) throw new SocialError(RELINK);
     throw metaMessage(err);
@@ -208,11 +289,14 @@ export async function copyPostToEstablishments(
     .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [src.id, ...targets])));
   const byId = new Map(ests.map((x) => [x.id, x]));
   const from = byId.get(src.id)!;
-  const day = 86_400_000;
+  // Même heure de Paris, aussi quand le changement d'heure est passé entre-temps (ajouter 24 h décalait d'une heure).
   let at = p.scheduledAt;
-  while (at.getTime() < now.getTime() + 3_600_000) at = new Date(at.getTime() + day);
+  for (let d = parisDay(now); at.getTime() < now.getTime() + 3_600_000; d = addDaysIso(d, 1))
+    at = parisInstant(d, parisTime(p.scheduledAt));
   const key = `copie:${p.id}`;
   return dbx.transaction(async (tx) => {
+    // Deux appuis en même temps : le second attend et voit les copies du premier (C04-087).
+    await unSeulGeste(tx, `recopie:${p.id}`);
     const done = await tx
       .select({ establishmentId: P.establishmentId })
       .from(P)
@@ -324,10 +408,12 @@ export async function getCompetitorBenchmark(
   const names = await getCompetitors(ctx, e.id, dbx);
   if (!c.conn.igUserId)
     return { own: null, others: [], findings: [], error: "Aucun compte Instagram professionnel relié à la page." };
-  let own: AccountStats | null = null;
+  let own: AccountStats | null = null,
+    error: string | null = null;
   try {
     const me = c.igUsername ?? (await instagramProfile(c.conn, fetcher)).username;
     if (me) own = accountStats(await discoverAccount(c.conn, me, fetcher));
+    else error = "Votre compte Instagram n'a pas pu être lu : la comparaison se fait sans lui.";
   } catch (err) {
     if (missingPermission(err))
       return {
@@ -337,6 +423,7 @@ export async function getCompetitorBenchmark(
         error: "Meta n'autorise pas encore la comparaison : reliez de nouveau la page dans Réglages › Connexions.",
       };
     if (!(err instanceof MetaError)) throw err;
+    error = `Votre compte Instagram n'a pas pu être lu : ${err.message}`;
   }
   const others: Benchmark["others"] = [];
   for (const n of names) {
@@ -348,7 +435,7 @@ export async function getCompetitorBenchmark(
     }
   }
   const ok = others.filter((o): o is AccountStats => !("error" in o));
-  return { own, others, findings: own ? compareAccounts(own, ok) : [], error: null };
+  return { own, others, findings: own ? compareAccounts(own, ok) : [], error };
 }
 
 /** Établissements vers lesquels recopier (accessibles, hors celui d'origine). */

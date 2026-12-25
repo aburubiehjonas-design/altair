@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import Link from "next/link";
 import { Download, Eye, FileText, PenLine } from "lucide-react";
 import { mySignatures } from "@/lib/services/team/signatures";
@@ -5,14 +6,17 @@ import { myProfile } from "@/lib/services/team/employee-space";
 import { todayParis } from "@/lib/web/scope";
 import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myEmployee, myFiles } from "@/lib/services/team/employee-space";
-import { contractKindLabel } from "@/lib/team/hr";
+import { emptyContractText } from "./contract-text";
+import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { myEstablishmentPostings } from "@/lib/services/compliance/compliance-postings";
-import { uploadMyFileAction } from "../actions";
+import { myDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { uploadMyFileAction, withdrawMyFileAction } from "../actions";
 import { ownAttestationBlocker } from "@/lib/services/team/hr-documents";
 import { logged } from "@/lib/fallback";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Mes documents" };
 
@@ -43,8 +47,9 @@ type File = Awaited<ReturnType<typeof myFiles>>[number];
 
 function FileRow({ f, label }: { f: File; label: string }) {
   return (
-    <li className="flex items-center gap-3 py-3">
-      <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="flex min-w-0 flex-1 items-center gap-3">
+    <li className="flex flex-wrap items-center gap-3 py-3">
+      {/* Largeur minimale : sans elle, « Retirer ce document » réduisait le titre à une lettre par ligne sur téléphone. */}
+      <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="flex min-w-32 flex-1 items-center gap-3">
         <span aria-hidden className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
           <FileText className="h-4 w-4" />
         </span>
@@ -66,6 +71,20 @@ function FileRow({ f, label }: { f: File; label: string }) {
       <a href={`/fichiers/${f.id}?dl=1`} className={btn} aria-label={`Télécharger : ${label}`} title="Télécharger">
         <Download className="h-4 w-4" aria-hidden />
       </a>
+      {f.canWithdraw && (
+        <ActionForm
+          action={withdrawMyFileAction}
+          hidden={{ id: f.id }}
+          submit="Retirer ce document"
+          confirm={{
+            title: "Retirer ce document ?",
+            message: "Il disparaît de votre fiche et votre responsable ne le verra plus.",
+            confirmLabel: "Retirer le document",
+          }}
+          className="space-y-0"
+          buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+        />
+      )}
     </li>
   );
 }
@@ -85,11 +104,11 @@ function Section({
     <section className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs">
       <h2 className="text-body font-bold text-fg">{title}</h2>
       {files.length ? (
-        <ul className="divide-y divide-border">
+        <FoldedList>
           {files.map((f) => (
             <FileRow key={f.id} f={f} label={label(f)} />
           ))}
-        </ul>
+        </FoldedList>
       ) : (
         <p className="py-2 text-sm text-muted">{empty}</p>
       )}
@@ -104,17 +123,13 @@ function Section({
 export default async function MyDocuments() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
-  if (!me)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
-  const [files, signatures, profile, postings, blocker] = await Promise.all([
+  if (!me) return <NotLinked title="Mes documents" />;
+  const [files, signatures, profile, postings, duerp, blocker] = await Promise.all([
     myFiles(s.ctx),
     mySignatures(s.ctx),
     myProfile(s.ctx),
     myEstablishmentPostings(s.ctx),
+    myDuerpVersion(s.ctx),
     // AP2-08 (v0.741) : raison en clair si l'attestation ne peut pas encore être générée (bouton grisé).
     ownAttestationBlocker(s.ctx).catch(logged("mes-documents", null)),
   ]);
@@ -127,10 +142,11 @@ export default async function MyDocuments() {
   const contracts = files.filter((f) => f.category === "contrat");
   // Audit RH du 21/12 (RH-07) : un contrat existe sur la fiche mais son document n'est pas encore déposé.
   const cur = profile?.current ?? null;
-  const fr = (d: string) => d.split("-").reverse().join("/");
-  const contractEmpty = cur
-    ? `${contractKindLabel(cur.kind)}${cur.weeklyHours ? ` ${String(Number(cur.weeklyHours)).replace(".", ",")} h` : ""} depuis le ${fr(cur.startDate)}${cur.endDate ? `, jusqu'au ${fr(cur.endDate)}` : ""}. Le document signé n'est pas encore déposé : votre responsable l'ajoute sur votre fiche.`
-    : "Pas encore de contrat : votre responsable l'ajoute sur votre fiche.";
+  const contractEmpty = emptyContractText(
+    cur ? { ...cur, endDate: profile?.currentEnd ?? null } : (lastContract ?? null),
+    todayParis(),
+    profile?.nextAmendment ?? null,
+  );
   const payslips = files.filter((f) => f.category === "bulletin");
   const others = files.filter((f) => f.category !== "contrat" && f.category !== "bulletin");
   return (
@@ -182,7 +198,7 @@ export default async function MyDocuments() {
         title="Mes fiches de paie"
         empty="Aucune fiche de paie pour l'instant."
         files={payslips}
-        label={(f) => (f.period ? `Fiche de paie de ${monthLabel(f.period)}` : f.title)}
+        label={(f) => (f.period ? `Fiche de paie ${deMois(monthLabel(f.period) ?? f.period)}` : f.title)}
       />
       <Section
         title="Autres documents"
@@ -230,11 +246,29 @@ export default async function MyDocuments() {
         </details>
       )}
 
+      {duerp && (
+        <a
+          href="/moi/document-unique"
+          target="_blank"
+          rel="noopener"
+          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:bg-surface-2"
+          data-my-duerp
+        >
+          <span className="min-w-0">
+            <span className="block text-body font-bold text-fg">Risques au travail</span>
+            <span className="block text-xs text-muted">
+              Document unique du restaurant (DUERP), version du {day(duerp.publishedAt)}
+            </span>
+          </span>
+          <Eye className="h-4 w-4 shrink-0" aria-hidden />
+        </a>
+      )}
+
       <section className="mb-6" data-generate>
         <h2 className="mb-1 text-body font-bold text-fg">À générer</h2>
         <ul className="divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs">
-          <li className="flex items-center gap-3 py-3">
-            <span className="flex-1 text-sm font-semibold text-fg">
+          <li className="flex flex-wrap items-center gap-3 py-3">
+            <span className="min-w-32 flex-1 text-sm font-semibold text-fg">
               Attestation employeur{" "}
               <span
                 className="block text-xs font-normal text-muted"
@@ -254,8 +288,8 @@ export default async function MyDocuments() {
             )}
           </li>
           {left && (
-            <li className="flex items-center gap-3 py-3">
-              <span className="flex-1 text-sm font-semibold text-fg">Certificat de travail</span>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <span className="min-w-32 flex-1 text-sm font-semibold text-fg">Certificat de travail</span>
               <a href="/moi/document?type=certificat" target="_blank" rel="noopener" className={gen}>
                 Générer
               </a>
@@ -272,6 +306,7 @@ export default async function MyDocuments() {
         <ActionForm
           action={uploadMyFileAction}
           submit="Envoyer"
+          uneFois
           pending="Envoi…"
           reset
           className="space-y-3"

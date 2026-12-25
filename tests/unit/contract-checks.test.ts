@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractWarnings, type CheckedContract } from "@/lib/team/contract-checks";
+import { suggestedDocTitle, contractWarnings, type CheckedContract } from "@/lib/team/contract-checks";
 
 /** Audit RH RHP-08 (v0.597) : alertes de contrat non bloquantes. */
 const base: CheckedContract = {
@@ -29,6 +29,31 @@ describe("contrôles de contrat (RHP-08)", () => {
     const short = { ...base, kind: "cdd", endDate: "2026-03-05" };
     expect(contractWarnings({ ...short, trialEndDate: "2026-01-13" })).toEqual([]);
     expect(contractWarnings({ ...short, trialEndDate: "2026-01-20" })[0]).toMatch(/9 jour/);
+  });
+  it("essai d'un CDD : 6 mois du calendrier, un mois au-delà, saisonnier compris (C02-147)", () => {
+    const half = { ...base, kind: "cdd", startDate: "2026-07-01", endDate: "2026-12-31" };
+    expect(contractWarnings({ ...half, trialEndDate: "2026-07-14" })).toEqual([]);
+    expect(contractWarnings({ ...half, trialEndDate: "2026-07-30" })[0]).toMatch(/14 jours/);
+    expect(contractWarnings({ ...half, kind: "saisonnier", trialEndDate: "2026-07-30" })[0]).toMatch(/14 jours/);
+    const longer = { ...half, endDate: "2027-01-01" };
+    // Un mois entier de 31 jours est permis.
+    expect(contractWarnings({ ...longer, trialEndDate: "2026-07-31" })).toEqual([]);
+    expect(contractWarnings({ ...longer, trialEndDate: "2026-08-01" })[0]).toMatch(/1 mois au plus/);
+  });
+  it("contrat commencé un 31 : le délai finit au dernier jour du mois (C02-153)", () => {
+    const c = { ...base, kind: "cdd", startDate: "2026-08-31", trialEndDate: "2026-09-29" };
+    expect(contractWarnings({ ...c, endDate: "2027-02-28" })[0]).toMatch(/14 jours/);
+    expect(contractWarnings({ ...c, endDate: "2027-03-01" })).toEqual([]);
+    const cdi = { ...base, kind: "cdi", category: "employe", startDate: "2026-12-31" };
+    expect(contractWarnings({ ...cdi, trialEndDate: "2027-02-28" })).toEqual([]);
+    expect(contractWarnings({ ...cdi, trialEndDate: "2027-03-01" })[0]).toMatch(/plus de 2 mois/);
+  });
+  it("nom proposé : la consigne au responsable n'y entre pas (C02-157)", () => {
+    const m = { label: "Avertissement", detail: "retard, vol ou autre manquement", needsInput: true };
+    expect(suggestedDocTitle(m)).toBe("Avertissement");
+    expect(suggestedDocTitle({ label: "Contrat de travail", detail: "CDI du 05/01/2026", needsInput: false })).toBe(
+      "Contrat de travail · CDI du 05/01/2026",
+    );
   });
   it("temps partiel sous 24 h, sauf extra et stage", () => {
     expect(contractWarnings({ ...base, weeklyHours: "20" })[0]).toMatch(/24 h/);

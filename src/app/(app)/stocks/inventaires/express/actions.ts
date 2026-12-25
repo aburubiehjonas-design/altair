@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -11,18 +12,24 @@ export type ExpressState = { status: "idle" | "success" | "error"; message: stri
 export async function saveExpressCountAction(_p: ExpressState, f: FormData): Promise<ExpressState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  const est = String(f.get("establishmentId") ?? "");
-  const counts = [...f.entries()]
-    .filter(([k]) => k.startsWith("q:"))
-    .map(([k, v]) => ({ itemId: k.slice(2), quantity: String(v) }));
-  try {
-    await saveExpressCount(s.ctx, est, counts);
-  } catch (e) {
-    if (e instanceof ExpressCountError) return { status: "error", message: e.message };
-    if (e instanceof PermissionDeniedError)
-      return { status: "error", message: "Vous n'avez pas le droit de compter le stock de ce restaurant." };
-    console.error("[inventaire express]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
-  }
-  redirect(`/stocks/inventaires/express?e=${encodeURIComponent(est)}&fait=1`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const est = String(f.get("establishmentId") ?? "");
+    const counts = [...f.entries()]
+      .filter(([k]) => k.startsWith("q:"))
+      .map(([k, v]) => ({
+        itemId: k.slice(2),
+        quantity: String(v),
+        unit: String(f.get(`u:${k.slice(2)}`) ?? "") || undefined,
+      }));
+    try {
+      await saveExpressCount(s.ctx, est, counts);
+    } catch (e) {
+      if (e instanceof ExpressCountError) return { status: "error", message: e.message };
+      if (e instanceof PermissionDeniedError)
+        return { status: "error", message: "Votre accès ne permet pas de compter ce stock. Demandez à la direction." };
+      console.error("[inventaire express]", e);
+      return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
+    }
+    redirect(`/stocks/inventaires/express?e=${encodeURIComponent(est)}&fait=1`);
+  });
 }

@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
-import { and, eq } from "drizzle-orm";
+import { asc, and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
+import { seal } from "@/lib/auth/secret-box";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { rectifyContract } from "@/lib/services/team/employee-file";
 import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -33,6 +35,7 @@ import {
   refuseSignature,
   requestSignature,
   resendSignature,
+  runSignatureReminders,
   sendSignatureCode,
   signDocument,
   signatureDocument,
@@ -58,7 +61,9 @@ const outbox = (kind?: string) =>
       kind
         ? and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind))
         : eq(schema.emailOutbox.organizationId, A.org.id),
-    );
+    )
+    // Sans tri, PostgreSQL rend parfois les lignes dans un autre ordre, et « le dernier code » était celui d'avant.
+    .orderBy(asc(schema.emailOutbox.createdAt));
 const tokenFrom = (text: string) => /#jeton=([\w-]+)/.exec(text)![1]!;
 const lastCode = async () => {
   const rows = await outbox("signature_code");
@@ -213,6 +218,32 @@ describe("Notifications", () => {
     const [ans] = await outbox("absence_reponse");
     expect(ans!.toEmail).toBe("lea@test.local");
     expect(ans!.text).toContain("Effectif complet");
+    expect(ans!.text).toContain("/mon-planning/absences");
+    expect(ans!.text).not.toContain("/moi/profil");
+
+    // Alertes d'absence coupées par la salariée : son choix est respecté, même à l'adresse de sa fiche.
+    const P = schema.notificationPreferences;
+    await db.insert(P).values(
+      (["in_app", "email", "push"] as const).map((channel) => ({
+        organizationId: A.org.id,
+        userId: empCtx.userId,
+        category: "absences",
+        channel,
+        enabled: false,
+      })),
+    );
+    const muted = await requestAbsence(empCtx, { kind: "conge_paye", startDate: future(40), endDate: future(41) });
+    await decideAbsenceRequest(A.ctx, muted, true);
+    expect(await outbox("absence_reponse")).toHaveLength(1);
+    await db.delete(P).where(eq(P.userId, empCtx.userId));
+    // Accès retiré : la réponse part à l'adresse de la fiche, avec un lien qui ouvre bien ses absences.
+    const last = await requestAbsence(empCtx, { kind: "conge_paye", startDate: future(50), endDate: future(51) });
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, empCtx.userId));
+    await decideAbsenceRequest(A.ctx, last, true);
+    await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, empCtx.userId));
+    const byFile = await outbox("absence_reponse");
+    expect(byFile).toHaveLength(2);
+    for (const m of byFile) expect(m.text).toContain("/mon-planning/absences");
 
     const d = await deliverOutbox(A.org.id);
     expect(d.failed).toBe(0);
@@ -257,9 +288,27 @@ describe("Signature électronique", () => {
     expect(await signatureView({ token }, META)).toMatchObject({ status: "annule" });
     reqId = second;
     await resendSignature(A.ctx, reqId);
+    // Renvoyé : dit aussi dans la cloche et sur le téléphone, une seule alerte « non lue » à la fin.
+    const bell = await db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "document_a_signer")),
+      );
+    expect(bell.filter((n) => !n.readAt).map((n) => n.body)).toEqual([expect.stringMatching(/^Rappel : /)]);
     const links = (await outbox("signature_demande")).map((m) => tokenFrom(m.text));
     token = links.at(-1)!;
     expect(await signatureView({ token: links.at(-2)! }, META)).toBeNull();
+    expect(await signatureView({ token }, META)).toMatchObject({ status: "en_attente" });
+  });
+
+  it("société suspendue : plus rien à signer par le lien, et tout reprend à la réouverture (C13-051)", async () => {
+    const set = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, A.org.id));
+    await set(new Date());
+    expect(await signatureView({ token }, META)).toBeNull();
+    await expect(sendSignatureCode({ token }, META)).rejects.toThrow(/plus valable/);
+    await set(null);
     expect(await signatureView({ token }, META)).toMatchObject({ status: "en_attente" });
   });
 
@@ -267,8 +316,25 @@ describe("Signature électronique", () => {
     await expect(
       signDocument({ token }, { code: "123456", typedName: "Léa Fictive", consent: true }, META),
     ).rejects.toThrow(/Code expiré/);
+    // Le restaurant a sa boîte : la demande en part, le code part de celle d'ALTAIR (C13-080).
+    const T = await makeTenant("Exploitant");
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
+    await db.insert(schema.integrationConnections).values({
+      organizationId: T.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "envoi@altair.example", senderName: "ALTAIR", appUrl: URL_ },
+    });
+    await db
+      .insert(schema.platformSettings)
+      .values({ id: 1, mailOrganizationId: T.org.id })
+      .onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: T.org.id } });
     const sent = await sendSignatureCode({ token }, META);
     expect(sent.email).toContain("@test.local");
+    expect((await outbox("signature_demande")).at(-1)!.via).toBeNull();
+    expect((await outbox("signature_code")).at(-1)!.via).toBe("plateforme");
+    await db.update(schema.platformSettings).set({ mailOrganizationId: null });
     await expect(sendSignatureCode({ token }, META)).rejects.toThrow(/patientez/);
     const code = await lastCode();
     const wrong = code === "000000" ? "111111" : "000000";
@@ -283,7 +349,9 @@ describe("Signature électronique", () => {
 
   it("signe : PDF scellé avec certificat, rangé sur la fiche, envoyé aux deux parties", async () => {
     const code = await lastCode();
-    await signDocument({ token }, { code, typedName: "lea fictive", consent: true }, META);
+    expect(await signDocument({ token }, { code, typedName: "lea fictive", consent: true }, META)).toMatchObject({
+      emailed: true,
+    });
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, reqId));
     expect(row!.status).toBe("signe");
     expect(row!.events.map((e) => e.event)).toEqual(
@@ -304,6 +372,18 @@ describe("Signature électronique", () => {
     );
     const mine = await signatureDocument({ token }, META);
     expect(mine.fileName).toMatch(/-signe\.pdf$/);
+    // C13-024 : le lien de l'e-mail ne donne plus le contrat signé 14 jours après ; la personne le garde avec son compte.
+    const signedAt = row!.signedAt!;
+    const datedFrom = (d: Date) =>
+      db.update(schema.signatureRequests).set({ signedAt: d }).where(eq(schema.signatureRequests.id, reqId));
+    await datedFrom(new Date(Date.now() - 13 * 86_400_000));
+    expect((await signatureDocument({ token }, META)).fileName).toMatch(/-signe\.pdf$/);
+    await datedFrom(new Date(Date.now() - 15 * 86_400_000));
+    await expect(signatureDocument({ token }, META)).rejects.toThrow(/Ce lien a expiré/);
+    expect(await signatureView({ token }, META)).toMatchObject({ status: "signe", copyClosed: true });
+    expect((await signatureDocument({ ctx: empCtx, id: reqId }, META)).fileName).toMatch(/-signe\.pdf$/);
+    expect(await signatureView({ ctx: empCtx, id: reqId }, META)).toMatchObject({ copyClosed: false });
+    await datedFrom(signedAt);
     // L'exemplaire signé ouvert par la direction est inscrit au journal des téléchargements (contrat = restreint depuis v0.611.5), comme par /fichiers/[id].
     // v0.611.5 : un manager (sans team.sensitive) n'ouvre pas le contrat signé.
     await expect(signaturePdfForManager({ ...A.ctx, role: "manager" }, reqId)).rejects.toThrow();
@@ -335,6 +415,11 @@ describe("Signature électronique", () => {
     ).id;
     await expect(signatureView({ ctx: { ...A.ctx }, id: w }, META)).resolves.toBeNull();
     expect(await signatureView({ ctx: empCtx, id: w }, META)).toMatchObject({ status: "en_attente" });
+    // C02-125 : un chef de cuisine consulte l'équipe, pas les avertissements ; la direction, si.
+    const chef = { ...A.ctx, role: "chef" as const };
+    expect((await listSignatures(chef, emp)).map((x) => x.id)).not.toContain(w);
+    await expect(signaturePdfForManager(chef, w)).rejects.toThrow(/team\.manage|droit|autoris/i);
+    expect((await signaturePdfForManager(A.ctx, w)).bytes.length).toBeGreaterThan(0);
     await refuseSignature({ ctx: empCtx, id: w }, "Je conteste", META);
     expect((await listSignatures(A.ctx, emp)).find((x) => x.id === w)).toMatchObject({
       status: "refuse",
@@ -342,6 +427,73 @@ describe("Signature électronique", () => {
     });
     expect((await outbox("signature_refus"))[0]!.toEmail).toBe("resto@gmail.com");
     await expect(cancelSignature(A.ctx, w)).rejects.toThrow(/en attente/);
+    // C02-062 : dit aussi dans l'application aux responsables, même sans boîte d'envoi du restaurant ; jamais au salarié.
+    const told = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "document_refuse")));
+    expect(told.map((n) => [n.userId, n.title, n.href])).toEqual([
+      [A.ctx.userId, "Signature refusée par Léa Fictive", `/equipe/${emp}?onglet=documents`],
+    ]);
+  });
+
+  it("C02-063 : adresse corrigée sur la fiche, le renvoi et la relance ne partent plus à l'ancienne", async () => {
+    const E = schema.employees,
+      SR = schema.signatureRequests;
+    const id = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    const mails = async (kind: string) => (await outbox(kind)).filter((m) => m.signatureRequestId === id);
+    const setEmail = (email: string | null) => db.update(E).set({ email }).where(eq(E.id, emp));
+    try {
+      await setEmail(null);
+      await expect(resendSignature(A.ctx, id)).rejects.toThrow(/e-mail du salarié/);
+      await setEmail("lea.corrigee@test.local");
+      await resendSignature(A.ctx, id);
+      expect((await mails("signature_demande")).at(-1)!.toEmail).toBe("lea.corrigee@test.local");
+      expect((await db.select().from(SR).where(eq(SR.id, id)))[0]!.signerEmail).toBe("lea.corrigee@test.local");
+      await setEmail("lea.nouvelle@test.local");
+      await runSignatureReminders(new Date(Date.now() + 4 * 86_400_000), 10);
+      expect((await mails("signature_relance")).map((m) => m.toEmail)).toEqual(["lea.nouvelle@test.local"]);
+    } finally {
+      await setEmail("lea@test.local");
+      await cancelSignature(A.ctx, id);
+    }
+  });
+
+  it("C02-101 : contrat rectifié ou corrigé, la demande en attente est annulée et la direction prévenue", async () => {
+    const SR = schema.signatureRequests;
+    const rectify = () =>
+      rectifyContract(A.ctx, contractId, {
+        position: "Serveuse",
+        category: "employe",
+        timeMeasure: "heures",
+        reason: "Poste mal écrit",
+      });
+    const id = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    expect((await rectify()).signaturesCancelled).toBe(1);
+    const [r] = await db.select().from(SR).where(eq(SR.id, id));
+    expect(r!.status).toBe("annule");
+    expect(r!.events.at(-1)).toMatchObject({ event: "annulation" });
+    // Rien en attente : rien à annoncer.
+    expect((await rectify()).signaturesCancelled).toBe(0);
+  });
+
+  it("C02-102 : e-mail illisible, la relance ne coupe pas le lien reçu et le code n'est pas dit envoyé", async () => {
+    const E = schema.employees,
+      SR = schema.signatureRequests;
+    const id = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    const link = tokenFrom((await outbox("signature_demande")).find((m) => m.signatureRequestId === id)!.text);
+    try {
+      await db.update(E).set({ email: "lea@@test" }).where(eq(E.id, emp));
+      await runSignatureReminders(new Date(Date.now() + 4 * 86_400_000), 10);
+      expect(await signatureView({ token: link }, META)).toMatchObject({ status: "en_attente" });
+      expect((await db.select().from(SR).where(eq(SR.id, id)))[0]!.remindersSent).toBe(0);
+      await db.update(SR).set({ signerEmail: "lea@@test" }).where(eq(SR.id, id));
+      await expect(sendSignatureCode({ token: link }, META)).rejects.toThrow(/pas pu partir/);
+      expect((await db.select().from(SR).where(eq(SR.id, id)))[0]!.codesSent).toBe(0);
+    } finally {
+      await db.update(E).set({ email: "lea@test.local" }).where(eq(E.id, emp));
+      await cancelSignature(A.ctx, id);
+    }
   });
 
   it("code : des essais simultanés ne dépassent pas 5, chacun journalisé", async () => {
@@ -414,6 +566,33 @@ describe("Signature électronique", () => {
           (x.action === "signature.refuse" && JSON.stringify(x.after).includes(b)),
       ),
     ).toBe(false);
+  });
+
+  it("demande annulée par l'employeur pendant la signature : jamais annoncée « déjà signée » (C12-062)", async () => {
+    const id = (
+      await requestSignature(A.ctx, emp, "avertissement", contractId, {
+        warningKind: "retard",
+        rank: "1",
+        date: future(-1),
+        detail: "Annulée",
+      })
+    ).id;
+    await sendSignatureCode({ ctx: empCtx, id }, META);
+    const code = await lastCode();
+    const annulee = new Proxy(db, {
+      get(target, prop) {
+        if (prop === "transaction")
+          return async (fn: Parameters<typeof db.transaction>[0]) => {
+            await cancelSignature(A.ctx, id);
+            return target.transaction(fn);
+          };
+        const v = Reflect.get(target, prop, target);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    }) as typeof db;
+    await expect(
+      signDocument({ ctx: empCtx, id }, { code, typedName: "Léa Fictive", consent: true }, META, annulee),
+    ).rejects.toThrow(/annulée ou refusée/);
   });
 
   it("désactiver l'envoi efface le mot de passe et bloque les envois", async () => {

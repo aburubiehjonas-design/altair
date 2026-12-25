@@ -8,41 +8,61 @@
  * déclencheur d'automatisation « ecart_fournisseur » et, au moment de la lecture du bon, une notification immédiate.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { groupBy } from "@/lib/cache/memo";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
 import {
   D,
   Money,
   addDays,
+  MATCH_THRESHOLD,
   labelSimilarity,
   matchDocument,
   normalizeLabel,
+  overchargedHt,
   type DocumentLine,
   type DocumentMatch,
   type ExpectedLine,
   type MatchOptions,
 } from "@/lib/finance";
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
-import { OcrError, ocrDocument } from "@/lib/ocr/tesseract";
+import { OcrError, ocrReadings, photoTurn } from "@/lib/ocr/tesseract";
 import { resolveItemContent } from "@/lib/finance/stock";
-import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
-import { referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
+import { mergeReadings, parseDeliveryNoteText, readEnough, withoutLostComma } from "@/lib/ocr/delivery-note-text";
+import { referenceKey, referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/steering/ai-budget";
 import { notify } from "@/lib/services/core/feedback";
+import { settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
+import { uniqueViolation } from "@/lib/services/platform/platform-catalog-common";
 
 export class SupplierControlError extends DomainError {}
+/** Photo du bon prise de travers : `turn` = degrés à tourner, dans le sens des aiguilles, avant de la relire. */
+export class PhotoTurnedError extends SupplierControlError {
+  constructor(
+    message: string,
+    readonly turn: 90 | 180 | 270,
+  ) {
+    super(message);
+  }
+}
 /** Photo réduite dans le navigateur avant envoi (limite des formulaires : 5 Mo). */
 export const MAX_NOTE_BYTES = 4_500_000;
+/** Pages d'un même bon : au-delà, la liste des lignes et la pièce jointe à la réclamation grossiraient sans fin (C13-129). */
+export const MAX_NOTE_PAGES = 15;
+const TOO_MANY_PAGES = `Un bon de livraison se lit en ${MAX_NOTE_PAGES} pages au plus. Les pages déjà lues sont gardées.`;
+const tooManyPages = (note: { pages?: string[] }) => (note.pages?.length ?? 0) + 1 >= MAX_NOTE_PAGES;
 /** Fenêtre des alertes « écart fournisseur » (jours). */
 export const SUPPLIER_ALERT_DAYS = 30;
 /** Une facture Pennylane est cherchée de 7 jours avant à 45 jours après la livraison. */
@@ -81,34 +101,60 @@ async function expectedLines(
   });
 }
 
+type OrderLine = typeof schema.purchaseOrderLines.$inferSelect;
+/** Ligne de commande et ce que l'article en dit : seulement les colonnes utiles au rapprochement. */
+export interface ExpectedSource {
+  line: Pick<
+    OrderLine,
+    "id" | "orderId" | "itemId" | "packSize" | "quantity" | "unitPriceHt" | "receivedQuantity" | "receivedUnitPriceHt"
+  >;
+  name: string;
+  unit: string;
+  barcode: string | null;
+  supplierRef: string | null;
+  packSize: string | null;
+  netQuantity: string | null;
+  netUnit: string | null;
+}
+const offerKey = (supplierId: string, itemId: string) => `${supplierId}|${itemId}`;
+const noExpected = (): ExpectedPrefetch => ({
+  lines: new Map(),
+  aliases: new Map(),
+  offers: new Map(),
+  priceTolerance: new Map(),
+});
+
 /**
  * Test de charge 20 restaurants (v0.468) : lignes, alias et références de plusieurs commandes lus en 3 requêtes au lieu
  * de 3 par commande (À payer, Factures, Contrôle des commandes lisaient jusqu'à 1 200 requêtes par page).
  */
 export interface ExpectedPrefetch {
-  lines: {
-    line: typeof schema.purchaseOrderLines.$inferSelect;
-    name: string;
-    unit: string;
-    barcode: string | null;
-    supplierRef: string | null;
-    packSize: string | null;
-    netQuantity: string | null;
-    netUnit: string | null;
-  }[];
-  aliases: { itemId: string | null; label: string }[];
-  offers: { itemId: string; supplierId: string; ref: string | null; label: string | null }[];
+  /** Lignes rangées par commande, dans l'ordre du bon. */
+  lines: Map<string, ExpectedSource[]>;
+  /** Libellés déjà vus sur les factures, rangés par article. */
+  aliases: Map<string, { label: string }[]>;
+  /** Références fournisseur, rangées par fournisseur et article (`offerKey`). */
+  offers: Map<string, { ref: string | null; label: string | null }[]>;
   /** Tolérance d'écart de prix par établissement (audit Achats du 20/12/2026, lot 2) ; null = 0 %. */
   priceTolerance: Map<string, string | null>;
 }
 
 async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], dbx: DB): Promise<ExpectedPrefetch> {
-  if (!orders.length) return { lines: [], aliases: [], offers: [], priceTolerance: new Map() };
+  if (!orders.length) return noExpected();
   const L = schema.purchaseOrderLines,
     I = schema.purchaseItems;
   const lines = await dbx
     .select({
-      line: L,
+      line: {
+        id: L.id,
+        orderId: L.orderId,
+        itemId: L.itemId,
+        packSize: L.packSize,
+        quantity: L.quantity,
+        unitPriceHt: L.unitPriceHt,
+        receivedQuantity: L.receivedQuantity,
+        receivedUnitPriceHt: L.receivedUnitPriceHt,
+      },
       name: I.name,
       unit: I.unit,
       barcode: I.barcode,
@@ -134,7 +180,7 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
   const [aliases, offers] = ids.length
     ? await Promise.all([
         dbx
-          .selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label })
+          .select({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label })
           .from(schema.purchaseInvoiceLines)
           .where(
             and(
@@ -142,6 +188,9 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
               inArray(schema.purchaseInvoiceLines.itemId, ids),
             ),
           )
+          // Les libellés les plus courants d'abord : le plafond gardait des lignes au hasard, et le rapprochement changeait (C12-113).
+          .groupBy(schema.purchaseInvoiceLines.itemId, schema.purchaseInvoiceLines.label)
+          .orderBy(sql`count(*) DESC`, schema.purchaseInvoiceLines.itemId, schema.purchaseInvoiceLines.label)
           .limit(Math.max(500, ids.length * 20)),
         dbx
           .select({
@@ -164,30 +213,35 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
   const estIds = [...new Set(orders.map((o) => o.establishmentId))];
   const control = await purchaseControlForUnchecked(ctx, estIds, dbx);
   const priceTolerance = new Map(estIds.map((id) => [id, control.get(id)?.priceTolerancePct ?? null]));
-  return { lines, aliases, offers, priceTolerance };
+  return {
+    lines: groupBy(lines, (l) => l.line.orderId),
+    aliases: groupBy(aliases, (a) => a.itemId ?? ""),
+    offers: groupBy(offers, (x) => offerKey(x.supplierId, x.itemId)),
+    priceTolerance,
+  };
 }
 
 function buildExpected(o: Order, basis: "commande" | "facture", data: ExpectedPrefetch): ExpectedLine[] {
-  const own = data.lines.filter((l) => l.line.orderId === o.id).sort((a, b) => a.line.position - b.line.position);
-  const offers = data.offers.filter((x) => x.supplierId === o.supplierId);
+  const own = data.lines.get(o.id) ?? [];
   const received = basis === "facture" && o.status === "received";
-  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize, netQuantity, netUnit }) => ({
-    lineId: l.id,
-    itemId: l.itemId,
-    name,
-    unit,
-    content: resolveItemContent({ name, unit, netQuantity, netUnit }),
-    aliases: [
-      ...data.aliases.filter((a) => a.itemId === l.itemId).map((a) => a.label),
-      ...offers.filter((x) => x.itemId === l.itemId && x.label).map((x) => x.label!),
-    ],
-    references: [barcode, supplierRef, ...offers.filter((x) => x.itemId === l.itemId).map((x) => x.ref)].filter(
-      (x): x is string => !!x,
-    ),
-    packSize: l.packSize ?? packSize,
-    quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
-    unitPriceHt: l.unitPriceHt,
-  }));
+  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize, netQuantity, netUnit }) => {
+    const offers = data.offers.get(offerKey(o.supplierId, l.itemId)) ?? [];
+    return {
+      lineId: l.id,
+      itemId: l.itemId,
+      name,
+      unit,
+      content: resolveItemContent({ name, unit, netQuantity, netUnit }),
+      aliases: [
+        ...(data.aliases.get(l.itemId) ?? []).map((a) => a.label),
+        ...offers.filter((x) => x.label).map((x) => x.label!),
+      ],
+      references: [barcode, supplierRef, ...offers.map((x) => x.ref)].filter((x): x is string => !!x),
+      packSize: l.packSize ?? packSize,
+      quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
+      unitPriceHt: l.unitPriceHt,
+    };
+  });
 }
 
 /* ───────── Bon de livraison photographié ───────── */
@@ -203,6 +257,10 @@ export async function scanDeliveryNote(
   bytes: Uint8Array,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Photo déjà redressée par l'écran : lue et enregistrée telle quelle. */
+  turned = false,
+  /** Page suivante du bon déjà lu : ses lignes s'ajoutent. Avant, elle le remplaçait et la 1re page passait en manquants. */
+  nextPage = false,
 ) {
   assertPermission(ctx, "purchases.manage");
   const o = await loadOrder(ctx, orderId, dbx);
@@ -216,6 +274,10 @@ export async function scanDeliveryNote(
     );
   const mime = sniffMime(bytes) as DeliveryNoteMime | null;
   if (!mime) throw new SupplierControlError("Photo au format JPEG, PNG ou WebP, ou PDF, seulement.");
+  const previous = nextPage ? await latestScan(ctx, o.id, dbx) : null;
+  if (nextPage && (previous?.status !== "lu" || !previous.extracted))
+    throw new SupplierControlError("Photographiez d'abord la première page du bon.");
+  if (previous?.extracted && tooManyPages(previous.extracted)) throw new SupplierControlError(TOO_MANY_PAGES);
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -230,11 +292,17 @@ export async function scanDeliveryNote(
 
   let status: "lu" | "echec" = "lu",
     error: string | null = null,
-    extracted = null as (DeliveryNoteRead & { engine?: "ocr" | "ia" }) | null,
+    extracted = null as (DeliveryNoteRead & { engine?: "ocr" | "ia"; pages?: string[] }) | null,
     cost = "0";
   const readLocally = async () => {
-    const names = (await expectedLines(ctx, o, "commande", dbx)).flatMap((e) => [e.name, ...(e.aliases ?? [])]);
-    return { ...parseDeliveryNoteText(await ocrDocument(bytes, mime), names), engine: "ocr" as const };
+    const expected = await expectedLines(ctx, o, "commande", dbx);
+    const names = expected.flatMap((e) => [e.name, ...(e.aliases ?? [])]);
+    // Une seule lecture perd des virgules ou des lignes entières (cases tracées, colonnes écartées) : le bon est relu autrement
+    // tant que tous les produits commandés ne sont pas retrouvés, et les lectures se complètent (C03-156).
+    const notes = (texts: readonly string[]) => texts.map((t) => parseDeliveryNoteText(t, names));
+    const texts = await ocrReadings(bytes, mime, (all) => readEnough(notes(all), names, expected.length));
+    const note = mergeReadings(notes(texts), names);
+    return { ...withoutLostComma(note, expected), engine: "ocr" as const };
   };
   try {
     if (useAi) {
@@ -248,12 +316,8 @@ export async function scanDeliveryNote(
           await dbx
             .update(schema.integrationConnections)
             .set({ status: "error", lastError: e.message })
-            .where(
-              and(
-                eq(schema.integrationConnections.id, c!.id),
-                eq(schema.integrationConnections.organizationId, ctx.organizationId),
-              ),
-            );
+            // Une nouvelle clé enregistrée pendant la lecture n'est pas marquée en erreur (C12-050).
+            .where(connexionInchangee(c!));
         // IA indisponible (clé refusée, refus, réseau) : la lecture locale prend le relais (audit IA-02).
         engine = "ocr";
         extracted = await readLocally();
@@ -270,7 +334,24 @@ export async function scanDeliveryNote(
     error = e instanceof AiProviderError || e instanceof OcrError ? e.message : "Erreur technique pendant la lecture.";
     if (!(e instanceof AiProviderError) && !(e instanceof OcrError)) console.error("[bon de livraison]", e);
   }
+  // Photo prise de travers ou à l'envers : rien n'est enregistré, l'écran la redresse et la renvoie une seule fois.
+  if (extracted && !extracted.lines.length && engine === "ocr" && !turned) {
+    const turn = await photoTurn(bytes, mime);
+    if (turn) throw new PhotoTurnedError(error!, turn);
+  }
+  // Page illisible : rien n'est enregistré, les pages déjà lues restent.
+  if (nextPage && (status === "echec" || !extracted))
+    throw new SupplierControlError(`${error} Les pages déjà lues sont gardées.`);
   const scan = await dbx.transaction(async (tx) => {
+    // Deux téléphones photographient chacun une page : l'une après l'autre, sinon la seconde effaçait la première (C13-129).
+    await unSeulGeste(tx, `bon-livraison:${o.id}`);
+    if (nextPage && extracted) {
+      const before = await latestScan(ctx, o.id, tx as unknown as DB);
+      if (before?.status !== "lu" || !before.extracted)
+        throw new SupplierControlError("Photographiez d'abord la première page du bon.");
+      if (tooManyPages(before.extracted)) throw new SupplierControlError(TOO_MANY_PAGES);
+      extracted = addNotePage(before.id, before.extracted, extracted);
+    }
     const [row] = await tx
       .insert(schema.deliveryNoteScans)
       .values({
@@ -285,6 +366,8 @@ export async function scanDeliveryNote(
         error,
         costUsd: cost,
         createdBy: ctx.userId,
+        // L'heure du verrou, pas celle du début de l'envoi : la dernière page ajoutée reste la dernière lue.
+        ...(nextPage ? { createdAt: sql`clock_timestamp()` } : {}),
       })
       .returning({ id: schema.deliveryNoteScans.id, createdAt: schema.deliveryNoteScans.createdAt });
     await writeAudit(tx, {
@@ -297,6 +380,7 @@ export async function scanDeliveryNote(
         scanId: row!.id,
         status,
         engine,
+        page: (extracted?.pages?.length ?? 0) + 1,
         lines: extracted?.lines.length ?? 0,
         number: extracted?.number ?? null,
         costUsd: cost,
@@ -308,6 +392,8 @@ export async function scanDeliveryNote(
   });
   const control = status === "lu" ? await deliveryNoteControlUnchecked(ctx, o, dbx) : null;
   if (control?.match) await learnReferencesUnchecked(ctx, o, scan.id, control.match, dbx);
+  // Nouvelle page ou photo reprise : l'alerte précédente, pas encore lue, annonçait des manquants qui n'en sont plus.
+  if (status === "lu") await settleGapAlerts(ctx, o.id, dbx);
   // Écart à la lecture : notification immédiate aux personnes qui gèrent les achats de l'établissement.
   if (control?.match && control.match.status === "ecart") {
     const people = (await membersWithAccess(dbx, ctx.organizationId, o.establishmentId)).filter(
@@ -329,11 +415,43 @@ export async function scanDeliveryNote(
             " ",
           ),
         body: gapSummary(control.match),
+        establishmentId: o.establishmentId,
         href: `/achats/commandes/${o.id}`,
       },
     );
   }
   return { scanId: scan.id, status, error, control };
+}
+
+/** Alertes d'écart encore non lues d'une commande : réglées, leur texte ne vaut plus. */
+const settleGapAlerts = (ctx: AccessContext, orderId: string, dbx: Parameters<typeof settleNotifications>[0]) =>
+  settleNotifications(dbx, ctx.organizationId, {
+    kinds: ["ecart_fournisseur"],
+    href: `/achats/commandes/${orderId}`,
+  });
+
+type NotePage = NonNullable<Scan["extracted"]>;
+/**
+ * Page suivante d'un bon : ses lignes s'ajoutent. Celles qui terminent la page 1 et recommencent la page 2 (photos qui se
+ * recouvrent) comptent une fois ; une page dont toutes les lignes sont connues est refusée.
+ */
+function addNotePage(scanId: string, before: NotePage, page: NotePage): NotePage {
+  const key = (l: NotePage["lines"][number]) => JSON.stringify([l.label, l.reference, l.quantity, l.lineHt]);
+  const seen = before.lines.map(key),
+    added = page.lines.map(key);
+  const known = new Set(seen);
+  if (added.every((k) => known.has(k)))
+    throw new SupplierControlError("Cette page est déjà lue : photographiez la page suivante.");
+  let overlap = Math.min(seen.length, added.length);
+  while (overlap > 0 && !added.slice(0, overlap).every((k, i) => k === seen[seen.length - overlap + i])) overlap--;
+  return {
+    ...page,
+    supplierName: before.supplierName ?? page.supplierName,
+    number: before.number ?? page.number,
+    date: before.date ?? page.date,
+    lines: [...before.lines, ...page.lines.slice(overlap)],
+    pages: [...(before.pages ?? []), scanId],
+  };
 }
 
 /**
@@ -359,6 +477,7 @@ export async function removeDeliveryNoteScan(ctx: AccessContext, orderId: string
       entityId: o.id,
       before: { scanId, status: r[0]!.status },
     });
+    await settleGapAlerts(ctx, o.id, tx);
   });
 }
 
@@ -414,7 +533,31 @@ async function learnReferencesUnchecked(
       : []
     ).map((r) => r.b!),
   );
-  const todo = referencesToLearn(cands, o.supplierId, taken);
+  // Bons déjà lus sur d'autres commandes de ce fournisseur : une référence y est confirmée si elle suit le même produit.
+  const S = schema.deliveryNoteScans;
+  const earlier = await dbx
+    .select({ extracted: S.extracted })
+    .from(S)
+    .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, S.orderId))
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(schema.purchaseOrders.supplierId, o.supplierId),
+        ne(S.orderId, o.id),
+        eq(S.status, "lu"),
+      ),
+    )
+    .orderBy(desc(S.createdAt))
+    .limit(30);
+  const read = earlier.flatMap((e) => e.extracted?.lines ?? []).filter((l) => l.reference);
+  const confirmed = new Set(
+    pairs.flatMap((p) =>
+      read
+        .filter((l) => labelSimilarity(l.label, p.doc!.label) >= MATCH_THRESHOLD)
+        .map((l) => referenceKey(p.expected!.itemId, l.reference)),
+    ),
+  );
+  const todo = referencesToLearn(cands, o.supplierId, taken, confirmed);
   if (!todo.length) return [];
   return dbx.transaction(async (tx) => {
     const done: (Learned & { name: string })[] = [];
@@ -433,7 +576,8 @@ async function learnReferencesUnchecked(
             .returning({ id: I.id }),
         );
         if (r.length) done.push({ ...l, name: byId.get(l.itemId)!.name });
-      } catch {
+      } catch (e) {
+        if (!uniqueViolation(e)) throw e;
         /* code-barres pris entre-temps par un autre produit : ignoré */
       }
     }
@@ -441,7 +585,8 @@ async function learnReferencesUnchecked(
     const [cur] = await tx
       .select({ extracted: schema.deliveryNoteScans.extracted })
       .from(schema.deliveryNoteScans)
-      .where(eq(schema.deliveryNoteScans.id, scanId));
+      .where(eq(schema.deliveryNoteScans.id, scanId))
+      .for("update");
     if (cur?.extracted)
       await tx
         .update(schema.deliveryNoteScans)
@@ -510,6 +655,25 @@ async function latestScan(ctx: AccessContext, orderId: string, dbx: DB) {
   return s ?? null;
 }
 
+/** Pages du bon de livraison affiché, dans l'ordre, pour les montrer dans la commande : photo ou PDF. */
+export async function deliveryNotePages(
+  ctx: AccessContext,
+  scan: Pick<Scan, "id" | "extracted" | "orderId">,
+  dbx: DB = defaultDb,
+): Promise<{ id: string; pdf: boolean }[]> {
+  assertPermission(ctx, "purchases.view");
+  const ids = [...(scan.extracted?.pages ?? []), scan.id];
+  const S = schema.deliveryNoteScans;
+  const rows = await dbx
+    .select({ id: S.id, mime: S.mime })
+    .from(S)
+    .where(and(eq(S.organizationId, ctx.organizationId), eq(S.orderId, scan.orderId), inArray(S.id, ids)));
+  return ids.flatMap((id) => {
+    const r = rows.find((x) => x.id === id);
+    return r ? [{ id, pdf: r.mime === "application/pdf" }] : [];
+  });
+}
+
 /** Dernier bon de livraison de chaque commande, en une requête (tableaux de contrôle). */
 export async function prefetchLatestScans(
   ctx: AccessContext,
@@ -548,7 +712,10 @@ export async function deliveryNoteControlUnchecked(
     if (l.docQuantity !== null)
       prefill[l.expected.lineId] = {
         quantity: l.docQuantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(),
-        unitPriceHt: l.docUnitPrice?.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed() ?? null,
+        // Même prix, à l'arrondi près : la réception garde le prix commandé, sans faux écart au dix-millième.
+        unitPriceHt: l.priceGap?.isZero()
+          ? null
+          : (l.docUnitPrice?.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed() ?? null),
       };
   }
   return { scan, match, prefill, number: scan.extracted.number };
@@ -614,7 +781,7 @@ export async function prefetchPennylaneInvoices(
     records: [],
     numbers: new Map(),
     suppliers: new Map(),
-    expected: { lines: [], aliases: [], offers: [], priceTolerance: new Map() },
+    expected: noExpected(),
   };
   if (!orders.length) return empty;
   const R = schema.pennylaneRecords,
@@ -650,6 +817,8 @@ export async function prefetchPennylaneInvoices(
           eq(R.kind, "supplier_invoice"),
           gte(R.date, addDays(refs[0]!, -INVOICE_WINDOW.before)),
           lte(R.date, addDays(refs[refs.length - 1]!, INVOICE_WINDOW.after)),
+          // Un avoir (montant négatif) n'est jamais la facture d'une commande (C03-027).
+          sql`coalesce(${R.amount}, 0) >= 0`,
           sql`${R.raw}->>'archived_at' IS NULL`,
         ),
       ),
@@ -734,6 +903,8 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
           eq(R.kind, "supplier_invoice"),
           gte(R.date, from),
           lte(R.date, to),
+          // Un avoir (montant négatif) n'est jamais la facture d'une commande (C03-027).
+          sql`coalesce(${R.amount}, 0) >= 0`,
           sql`${R.raw}->>'archived_at' IS NULL`,
         ),
       );
@@ -801,25 +972,139 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
   };
 }
 
+type PennylaneInvoiceMatch = Awaited<ReturnType<typeof pennylaneInvoiceUnchecked>>;
+const refDate = (o: Order) => o.receivedDate ?? o.expectedDate;
+
+/**
+ * Facture Pennylane de chaque commande ; une même facture n'est rattachée qu'à une commande : celle qui porte son numéro, sinon
+ * une commande reçue, sinon la plus proche en date (à égalité, la première de la liste). Les autres commandes du même fournisseur
+ * restent « facture pas encore dans Pennylane ». Règle unique du tableau de contrôle, des alertes, du bon de commande et des
+ * demandes d'avoir (C03-027 : les trois derniers réclamaient l'écart d'une facture qui concernait une autre livraison).
+ */
+export async function invoicesByOrderUnchecked(
+  ctx: AccessContext,
+  orders: readonly Order[],
+  dbx: DB,
+  pre?: InvoicePrefetch,
+): Promise<Map<string, PennylaneInvoiceMatch>> {
+  const data = pre ?? (await prefetchPennylaneInvoices(ctx, orders, dbx));
+  const out = new Map<string, PennylaneInvoiceMatch>();
+  const owner = new Map<string, { orderId: string; rank: number; dist: number }>();
+  for (const o of orders) {
+    const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, data);
+    out.set(o.id, pl);
+    if (!pl.invoice) continue;
+    const cand = {
+      orderId: o.id,
+      rank: pl.how === "numéro de facture" ? 2 : o.status === "received" ? 1 : 0,
+      dist: Math.abs(Date.parse(pl.invoice.date ?? o.expectedDate) - Date.parse(refDate(o))),
+    };
+    const cur = owner.get(pl.invoice.id);
+    if (!cur || cand.rank > cur.rank || (cand.rank === cur.rank && cand.dist < cur.dist))
+      owner.set(pl.invoice.id, cand);
+  }
+  for (const [orderId, pl] of out)
+    if (pl.invoice && owner.get(pl.invoice.id)!.orderId !== orderId)
+      out.set(orderId, { state: "aucune_facture", invoice: null, match: null, how: null });
+  for (const o of orders) {
+    const whole = withBackorders(o, orders, out, data);
+    if (whole) out.set(o.id, whole);
+  }
+  return out;
+}
+
+/**
+ * Commande livrée en deux fois mais facturée en une : la facture se compare à ce qui est arrivé en tout, reliquats reçus
+ * compris. Avant, le reliquat déjà livré était signalé « facturé en trop » et proposé en demande d'avoir. Null si cette
+ * lecture n'explique pas mieux la facture, ou si un reliquat a sa propre facture.
+ */
+function withBackorders(
+  o: Order,
+  orders: readonly Order[],
+  found: ReadonlyMap<string, PennylaneInvoiceMatch>,
+  data: InvoicePrefetch,
+): PennylaneInvoiceMatch | null {
+  const pl = found.get(o.id);
+  if (!pl?.invoice || !pl.match || pl.match.status !== "ecart") return null;
+  const later: Order[] = [];
+  for (let from = [o.id]; from.length;) {
+    const next = orders.filter((x) => x.backorderOfId && from.includes(x.backorderOfId) && !later.includes(x));
+    later.push(...next);
+    from = next.map((x) => x.id);
+  }
+  const arrived = later.filter((x) => x.status === "received" && !found.get(x.id)?.invoice);
+  const record = data.records.find((r) => r.id === pl.invoice.id);
+  const lines = record ? effectiveLines(record as Parameters<typeof effectiveLines>[0]) : null;
+  if (!arrived.length || !lines) return null;
+  const extra = new Map<string, D>();
+  for (const x of arrived)
+    for (const l of data.expected.lines.get(x.id) ?? [])
+      extra.set(l.line.itemId, (extra.get(l.line.itemId) ?? new D(0)).plus(l.line.receivedQuantity ?? "0"));
+  const expected = buildExpected(o, "facture", data.expected).map((e) => ({
+    ...e,
+    quantity: new D(e.quantity).plus(extra.get(e.itemId) ?? 0).toFixed(),
+  }));
+  const match = matchDocument(expected, lines, {
+    priceTolerancePct: data.expected.priceTolerance.get(o.establishmentId) ?? null,
+  });
+  return match.gapCount < pl.match.gapCount ? { ...pl, match } : null;
+}
+
+/** Facture d'une seule commande, en tenant compte des autres livraisons du même fournisseur à la même période. */
+export async function orderInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB): Promise<PennylaneInvoiceMatch> {
+  const O = schema.purchaseOrders;
+  const span = INVOICE_WINDOW.before + INVOICE_WINDOW.after;
+  const day = sql`coalesce(${O.receivedDate}, ${O.expectedDate})`;
+  const siblings = await dbx
+    .select()
+    .from(O)
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        eq(O.establishmentId, o.establishmentId),
+        eq(O.supplierId, o.supplierId),
+        ne(O.id, o.id),
+        inArray(O.status, ["sent", "confirmed", "received"]),
+        sql`${day} >= ${addDays(refDate(o), -span)}`,
+        sql`${day} <= ${addDays(refDate(o), span)}`,
+      ),
+    );
+  return (await invoicesByOrderUnchecked(ctx, [o, ...siblings], dbx)).get(o.id)!;
+}
+
 /** Facture Pennylane de la commande comparée aux prix commandés et aux quantités reçues. */
 export async function pennylaneInvoiceControl(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const o = await loadOrder(ctx, orderId, dbx);
   if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
-  return pennylaneInvoiceUnchecked(ctx, o, dbx);
+  return orderInvoiceUnchecked(ctx, o, dbx);
 }
 
 /* ───────── Écarts traités, alertes ───────── */
+
+type AckColumns = Pick<Order, "supplierGapsAckAt" | "supplierGapsAckInvoice">;
+const invoiceKey = (i: { id: string; number: string | null }) => i.number?.trim() || i.id;
+
+/** Écart du bon de livraison traité : seulement si le bon a été lu avant. */
+export const noteGapsAcknowledged = (o: AckColumns, scan: { createdAt: Date } | null) =>
+  !!o.supplierGapsAckAt && !!scan && scan.createdAt <= o.supplierGapsAckAt;
+
+/** Écart de la facture traité : seulement si cette facture était déjà comparée à ce moment-là (C03-203). */
+export const invoiceGapsAcknowledged = (o: AckColumns, invoice: { id: string; number: string | null } | null) =>
+  !!o.supplierGapsAckAt &&
+  (o.supplierGapsAckInvoice === "toutes" || (!!invoice && o.supplierGapsAckInvoice === invoiceKey(invoice)));
 
 /** Marque les écarts de la commande comme vus et traités (avoir demandé, accord du fournisseur…). */
 export async function acknowledgeSupplierGaps(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const o = await loadOrder(ctx, orderId, dbx);
   if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
+  const seen = o.status === "received" ? await orderInvoiceUnchecked(ctx, o, dbx) : null;
+  const ackInvoice = seen?.match && seen.invoice ? invoiceKey(seen.invoice) : null;
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.purchaseOrders)
-      .set({ supplierGapsAckAt: new Date(), supplierGapsAckBy: ctx.userId })
+      .set({ supplierGapsAckAt: new Date(), supplierGapsAckBy: ctx.userId, supplierGapsAckInvoice: ackInvoice })
       .where(and(eq(schema.purchaseOrders.id, o.id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -828,7 +1113,9 @@ export async function acknowledgeSupplierGaps(ctx: AccessContext, orderId: strin
       entityType: "purchase_order",
       entityId: o.id,
       before: { ackAt: o.supplierGapsAckAt },
+      after: { invoice: ackInvoice },
     });
+    await settleGapAlerts(ctx, o.id, tx);
   });
 }
 
@@ -843,11 +1130,16 @@ export interface SupplierGap {
   summary: string;
   gapCount: number;
   impactHt: Money;
+  /**
+   * Montant facturé en trop, ligne à ligne : un manque de 15 € n'efface pas un surcoût de 9 € (C03-172). Le bon de livraison
+   * vaut 0 dès que la facture est comparée : c'est elle qui fait foi, le même surcoût ne compte pas deux fois (C03-173).
+   */
+  overchargedHt: Money;
 }
 
 /**
  * Commandes des `days` derniers jours avec un écart non traité : bon de livraison lu (dernier scan postérieur au dernier
- * « vu et traité ») ou facture Pennylane rapprochée (tant que la commande n'est pas marquée traitée). Centre d'alertes.
+ * « vu et traité ») ou facture Pennylane rapprochée (tant que cette facture n'a pas été marquée traitée). Centre d'alertes.
  */
 export async function supplierGaps(
   ctx: AccessContext,
@@ -884,11 +1176,8 @@ export async function supplierGaps(
       toCheck.map((o) => o.id),
       dbx,
     ),
-    prefetchPennylaneInvoices(
-      ctx,
-      toCheck.filter((o) => o.status === "received" && !o.supplierGapsAckAt),
-      dbx,
-    ),
+    // Toutes les commandes, même déjà traitées : une facture qui leur appartient ne passe pas à une autre livraison.
+    invoicesByOrderUnchecked(ctx, toCheck, dbx),
   ]);
   const expected = await prefetchExpected(
     ctx,
@@ -906,7 +1195,8 @@ export async function supplierGaps(
       supplierName: r.supplierName,
     };
     const bl = await deliveryNoteControlUnchecked(ctx, o, dbx, { scans, expected });
-    if (bl.match && bl.match.status === "ecart" && (!o.supplierGapsAckAt || bl.scan!.createdAt > o.supplierGapsAckAt))
+    const billed = o.status === "received" ? invoices.get(o.id)!.match : null;
+    if (bl.match && bl.match.status === "ecart" && !noteGapsAcknowledged(o, bl.scan))
       out.push({
         ...base,
         source: "bon_de_livraison",
@@ -914,10 +1204,11 @@ export async function supplierGaps(
         summary: gapSummary(bl.match),
         gapCount: bl.match.gapCount,
         impactHt: bl.match.impactHt,
+        overchargedHt: billed ? Money.zero() : overchargedHt(bl.match),
       });
-    if (o.status === "received" && !o.supplierGapsAckAt) {
-      const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, invoices);
-      if (pl.match && pl.match.status === "ecart")
+    if (o.status === "received") {
+      const pl = invoices.get(o.id)!;
+      if (pl.match && pl.match.status === "ecart" && !invoiceGapsAcknowledged(o, pl.invoice))
         out.push({
           ...base,
           source: "pennylane",
@@ -925,6 +1216,7 @@ export async function supplierGaps(
           summary: `Facture ${pl.invoice!.number ?? ""} : ${gapSummary(pl.match)}`.replace(/\s+/g, " "),
           gapCount: pl.match.gapCount,
           impactHt: pl.match.impactHt,
+          overchargedHt: overchargedHt(pl.match),
         });
     }
   }

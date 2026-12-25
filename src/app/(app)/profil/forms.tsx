@@ -1,6 +1,8 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { useActionState, useState } from "react";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
+import { useActionState, useRef, useState } from "react";
+import { adresseProche } from "@/lib/format/adresse-proche";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
 import {
@@ -14,6 +16,7 @@ import {
   type FormState,
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
@@ -32,27 +35,27 @@ function useSuccessRound(s: { status: string }): number {
   return round;
 }
 
-export function PasswordForm() {
+/** `email` : range le nouveau mot de passe sous le bon compte dans le gestionnaire de mots de passe. */
+export function PasswordForm({ email }: { email: string }) {
   const [s, a, p] = useActionState(sansCoupure(changePasswordAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const round = useSuccessRound(s);
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-3" key={round}>
-      <input type="text" name="username" autoComplete="username" hidden readOnly />
+    <form action={a} onSubmit={aSubmit} onInput={verifierConfirmation} className="space-y-3" key={round}>
+      <input type="text" name="username" autoComplete="username" value={email} hidden readOnly />
       <div>
         <Label htmlFor="pw-cur" required>
           Mot de passe actuel
         </Label>
-        <Input id="pw-cur" name="current" type="password" autoComplete="current-password" required />
+        <PasswordInput id="pw-cur" name="current" autoComplete="current-password" required />
       </div>
       <div>
         <Label htmlFor="pw-new" required>
           Nouveau mot de passe
         </Label>
-        <Input
+        <PasswordInput
           id="pw-new"
           name="next"
-          type="password"
           autoComplete="new-password"
           required
           minLength={12}
@@ -60,13 +63,13 @@ export function PasswordForm() {
         />
       </div>
       <p id="pw-hint" className="text-xs text-muted">
-        Au moins 12 caractères. Plus il est long, plus il est sûr.
+        Au moins 12 caractères. Par exemple trois mots sans rapport entre eux.
       </p>
       <div>
         <Label htmlFor="pw-conf" required>
           Confirmer le nouveau mot de passe
         </Label>
-        <Input id="pw-conf" name="confirm" type="password" autoComplete="new-password" required />
+        <PasswordInput id="pw-conf" name="confirm" autoComplete="new-password" required />
       </div>
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Enregistrement…" : "Changer le mot de passe"}
@@ -79,15 +82,44 @@ export function PasswordForm() {
 /** E-mail et nom d'utilisateur de connexion (v0.303), sans lien de validation ; mot de passe actuel redemandé. */
 export function LoginForm({ email, username }: { email: string; username: string | null }) {
   const [s, a, p] = useActionState(sansCoupure(changeLoginAction), idle);
+  const champ = useRef<HTMLInputElement>(null);
+  const [proche, setProche] = useState<string | null>(null);
   const aSubmit = useKeptSubmit(s, a);
   const round = useSuccessRound(s);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3" data-login-form key={round}>
+      <input type="hidden" name={CHAMPS_LUS} value={champsLus({ email, username })} />
       <div>
         <Label htmlFor="lg-email" required>
           E-mail de connexion
         </Label>
-        <Input id="lg-email" name="email" type="email" autoComplete="email" required defaultValue={email} />
+        <Input
+          ref={champ}
+          id="lg-email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          defaultValue={email}
+          aria-describedby="lg-proche"
+          onChange={(e) => setProche(adresseProche(e.target.value))}
+        />
+        <div id="lg-proche" aria-live="polite">
+          {proche && (
+            <button
+              type="button"
+              className="mt-1 min-h-6 text-left text-sm font-medium text-accent underline [overflow-wrap:anywhere] pointer-coarse:min-h-11"
+              data-email-proche
+              onClick={() => {
+                champ.current!.value = proche;
+                setProche(null);
+                champ.current!.focus();
+              }}
+            >
+              Vouliez-vous dire {proche} ?
+            </button>
+          )}
+        </div>
       </div>
       <div>
         <Label htmlFor="lg-user">Nom d&apos;utilisateur (facultatif)</Label>
@@ -112,7 +144,7 @@ export function LoginForm({ email, username }: { email: string; username: string
         <Label htmlFor="lg-cur" required>
           Mot de passe actuel
         </Label>
-        <Input id="lg-cur" name="current" type="password" autoComplete="current-password" required />
+        <PasswordInput id="lg-cur" name="current" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer l'identifiant"}
@@ -234,7 +266,7 @@ export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: strin
         <Label htmlFor="mfa-pw" required>
           Mot de passe actuel
         </Label>
-        <Input id="mfa-pw" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="mfa-pw" name="password" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Préparation…" : "Configurer la double authentification"}
@@ -254,7 +286,7 @@ export function RegenerateCodes() {
         <Label htmlFor="rc-pw" required>
           Mot de passe actuel
         </Label>
-        <Input id="rc-pw" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="rc-pw" name="password" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="sm" variant="secondary" disabled={p}>
         Générer de nouveaux codes
@@ -275,7 +307,7 @@ export function DisableMfa() {
         <Label htmlFor="dis-pw" required>
           Mot de passe actuel
         </Label>
-        <Input id="dis-pw" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="dis-pw" name="password" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="sm" variant="danger" disabled={p}>
         Désactiver

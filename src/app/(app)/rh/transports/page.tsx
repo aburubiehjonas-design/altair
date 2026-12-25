@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import { ChevronLeft, ChevronRight, Square, SquareCheck } from "lucide-react";
 import Link from "next/link";
@@ -6,8 +7,12 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { needsAction, transportBoard, type BoardRow } from "@/lib/services/team/transport";
 import { PASS_KINDS, TRANSPORT_STATUSES, addMonths, monthName, type TransportStatus } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
+import { Ailleurs } from "@/components/ui/ailleurs";
+import { pluriel } from "@/lib/format/pluriel";
+import "@/components/ui/phone-cards.css";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, EmptyState, Input, Label, Select, tableClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, Input, Label, Select, fileInputClass, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
@@ -26,7 +31,7 @@ const TONE: Record<string, "success" | "warning" | "danger" | "info" | "neutral"
   bleu: "info",
   gris: "neutral",
 };
-const btn = "inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold";
+const btn = "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold";
 
 function validity(r: BoardRow) {
   const live = r.passes.filter((p) => p.review !== "refuse").at(-1);
@@ -67,10 +72,11 @@ export default async function RhTransportsPage({
     return `/rh/transports?${p.toString()}`;
   };
   const missing = board.totals.manquant + board.totals.expire;
-  const tile = (n: number | string, label: string, tone?: "warn" | "ko") => (
+  const tile = (n: number | string, label: string, tone?: "warn" | "ko", wide = false) => (
     <div
       className={cn(
         "min-w-28 rounded-tile border border-border px-3.5 py-2.5",
+        wide && "col-span-2",
         tone === "warn" && "border-warning/30 bg-warning/8",
         tone === "ko" && "border-danger/30 bg-danger/8",
       )}
@@ -106,14 +112,26 @@ export default async function RhTransportsPage({
         </Link>
         {board.sent && <Badge tone="info">Fin de mois déjà envoyée à la comptable</Badge>}
       </div>
-      <div className="mb-4 flex flex-wrap gap-2.5" data-transport-totals>
+      <Ailleurs
+        here={est.id}
+        restaurants={scope.establishments}
+        count={async (id) => (await transportBoard(s.ctx, id, month, today)).totals.a_verifier}
+        label={(n) => `${pluriel(n, "justificatif")} à vérifier`}
+        href={(id) => `/rh/transports?e=${id}&mois=${month}`}
+      />
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap" data-transport-totals>
         {tile(board.totals.valide + board.totals.transmis, "Valides")}
         {tile(board.totals.a_verifier, "À vérifier", board.totals.a_verifier ? "warn" : undefined)}
         {tile(missing, "Manquants ou expirés", missing ? "ko" : undefined)}
         {tile(board.totals.expire_bientot, "Expire bientôt", board.totals.expire_bientot ? "warn" : undefined)}
         {board.totals.a_regulariser > 0 && tile(board.totals.a_regulariser, "À régulariser", "ko")}
         {board.payrollTotal != null &&
-          tile(euros(board.payrollTotal), `Sur la paie de ${monthName(month).split(" ")[0] ?? ""}`)}
+          tile(
+            euros(board.payrollTotal),
+            `Sur la paie ${deMois(monthName(month).split(" ")[0] ?? "")}`,
+            undefined,
+            !board.totals.a_regulariser,
+          )}
       </div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Link
@@ -136,14 +154,11 @@ export default async function RhTransportsPage({
                 action={sendRequestsAction}
                 hidden={{ establishmentId: est.id, month }}
                 submit={`Relancer ${missing + board.totals.expire_bientot === 1 ? "le salarié" : `les ${missing + board.totals.expire_bientot}`}`}
+                buttonClass={`${btn} bg-accent text-white`}
                 className="space-y-0"
               />
             )}
-            <Link
-              href={q({ salarie: "nouveau" }) + "#panneau"}
-              className={`${btn} border border-border`}
-              scroll={false}
-            >
+            <Link href={q({ salarie: "nouveau" }) + "#panneau"} className={`${btn} border border-border`}>
               Ajouter un abonnement
             </Link>
           </div>
@@ -158,7 +173,7 @@ export default async function RhTransportsPage({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-transport-table>
+            <PhoneTable className={tableClass} compact data-transport-table>
               <thead>
                 <tr>
                   <th>Salarié</th>
@@ -183,15 +198,20 @@ export default async function RhTransportsPage({
                           {r.team} · {r.contract}
                         </span>
                       </td>
-                      <td>{live?.label ?? "—"}</td>
-                      <td className="whitespace-nowrap">{validity(r)}</td>
+                      <td data-vide={live ? undefined : ""}>{live?.label ?? "—"}</td>
+                      <td className="whitespace-nowrap" data-vide={live ? undefined : ""}>
+                        {validity(r)}
+                      </td>
                       <td>
                         <Badge tone={TONE[st.tone] ?? "neutral"}>{st.label}</Badge>
-                        {r.issues.map((i) => (
-                          <span key={i} className="block text-xs text-muted">
-                            {i}
-                          </span>
-                        ))}
+                        {/* « Justificatif à vérifier » répéterait l'étiquette « À vérifier » juste au-dessus. */}
+                        {r.issues
+                          .filter((i) => i !== `Justificatif ${st.label.toLowerCase()}`)
+                          .map((i) => (
+                            <span key={i} className="block text-xs text-muted">
+                              {i}
+                            </span>
+                          ))}
                         {r.lastRequest && r.lastRequest.month === month && (
                           <span className="block text-xs text-muted">
                             {r.lastRequest.answer === "sans_abonnement"
@@ -201,21 +221,26 @@ export default async function RhTransportsPage({
                         )}
                       </td>
                       {board.sensitive && (
-                        <td className="num whitespace-nowrap text-right">
+                        <td className="num whitespace-nowrap text-right" data-vide={live?.amount ? undefined : ""}>
                           {live?.amount
                             ? `${euros(live.amount.replace(/(\.\d\d)\d+$/, "$1"))} · ${live.rate?.replace(/\.00$/, "")} %`
                             : "—"}
                         </td>
                       )}
                       {board.sensitive && (
-                        <td className="num text-right">
+                        <td
+                          className="num whitespace-nowrap text-right"
+                          data-vide={r.payroll && r.payroll !== "0.00" ? undefined : ""}
+                        >
                           {r.payroll && r.payroll !== "0.00" ? euros(r.payroll) : "—"}
                           {r.payrollDetail?.includes("R3261-9") && (
                             <span className="block text-xs text-muted">temps partiel &lt; mi-temps (R3261-9)</span>
                           )}
                         </td>
                       )}
-                      <td className="whitespace-nowrap">{r.coveredUntil ? fr(r.coveredUntil) : "—"}</td>
+                      <td className="whitespace-nowrap" data-vide={r.coveredUntil ? undefined : ""}>
+                        {r.coveredUntil ? fr(r.coveredUntil) : "—"}
+                      </td>
                       <td className="whitespace-nowrap text-right">
                         <span className="inline-flex gap-2">
                           {canManage &&
@@ -224,12 +249,12 @@ export default async function RhTransportsPage({
                                 action={sendRequestsAction}
                                 hidden={{ establishmentId: est.id, month, employeeId: r.employeeId }}
                                 submit="Relancer"
+                                buttonClass={`${btn} bg-accent text-white`}
                                 className="space-y-0"
                               />
                             )}
                           <Link
                             href={q({ salarie: r.employeeId }) + "#panneau"}
-                            scroll={false}
                             className={cn(
                               btn,
                               r.status === "a_verifier"
@@ -245,7 +270,7 @@ export default async function RhTransportsPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
 
@@ -305,24 +330,30 @@ export default async function RhTransportsPage({
                             <Input
                               id={`a-${p.id}`}
                               name="amount"
-                              defaultValue={p.amount?.replace(/(\.\d\d)\d+$/, "$1") ?? ""}
+                              defaultValue={p.amount?.replace(/(\.\d\d)\d+$/, "$1").replace(".", ",") ?? ""}
+                              inputMode="decimal"
+                              placeholder={board.sensitive ? undefined : "Inchangé"}
                               className="w-24"
                             />
                           </div>
-                          <div>
-                            <Label htmlFor={`r-${p.id}`}>Taux %</Label>
-                            <Input
-                              id={`r-${p.id}`}
-                              name="rate"
-                              defaultValue={p.rate?.replace(/\.00$/, "") ?? "50"}
-                              className="w-16"
-                            />
-                          </div>
+                          {/* Le taux enregistré est caché à ce rôle : proposer 50 % le remplaçait (C02-136). */}
+                          {board.sensitive && (
+                            <div>
+                              <Label htmlFor={`r-${p.id}`}>Taux %</Label>
+                              <Input
+                                id={`r-${p.id}`}
+                                name="rate"
+                                defaultValue={p.rate?.replace(/\.00$/, "") ?? "50"}
+                                className="w-16"
+                              />
+                            </div>
+                          )}
                         </ActionForm>
                         <ActionForm
                           action={refusePassAction}
                           hidden={{ passId: p.id }}
                           submit="Refuser"
+                          buttonClass={`${btn} border border-ko-line text-ko`}
                           className="flex flex-wrap items-end gap-2"
                         >
                           <div className="min-w-48 flex-1">
@@ -404,12 +435,23 @@ export default async function RhTransportsPage({
                 <Input id="t-end" name="coverEnd" type="date" required />
               </div>
               <div>
-                <Label htmlFor="t-rate">Pris en charge (%)</Label>
+                <Label
+                  htmlFor="t-rate"
+                  aide="La part de l'abonnement de transport en commun que le restaurant rembourse : au moins 50 %, c'est la loi."
+                >
+                  Pris en charge (%)
+                </Label>
                 <Input id="t-rate" name="rate" defaultValue="50" inputMode="decimal" />
               </div>
               <div className="md:col-span-2">
                 <Label htmlFor="t-file">Justificatif (photo ou PDF)</Label>
-                <Input id="t-file" name="file" type="file" accept="application/pdf,image/*" />
+                <Input
+                  id="t-file"
+                  name="file"
+                  type="file"
+                  accept="application/pdf,image/*"
+                  className={fileInputClass}
+                />
               </div>
               <label className="flex items-center gap-2 self-end text-sm">
                 <input type="checkbox" name="verified" /> J&apos;ai vu le justificatif : compter dans la paie

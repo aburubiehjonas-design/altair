@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
-import { getOrder } from "@/lib/services/purchasing/orders";
-import { orderPlan, prepareOrderFromPlan } from "@/lib/services/purchasing/order-planning";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { orderPlan } from "@/lib/services/purchasing/order-planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. Lundi 30/11/2026, 8 h à Paris (7 h UTC).
@@ -155,34 +155,53 @@ describe("commandes du jour (FIN-PURCH-010)", () => {
     });
   });
 
-  it("droits et isolement", async () => {
-    await expect(orderPlan(B.ctx, est, NOW)).rejects.toThrow();
-    await expect(prepareOrderFromPlan({ ...A.ctx, role: "viewer" }, est, minoterie, NOW)).rejects.toThrow(
-      PermissionDeniedError,
-    );
+  it("congé noté dans HACCP : rien n'est prévu pour ces jours (C19-134)", async () => {
+    const h = schema.haccpDaySettings;
+    await db.insert(h).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      closures: [{ from: "2026-11-30", to: "2026-11-30", label: "Travaux" }],
+    });
+    const m = (await orderPlan(A.ctx, est, NOW)).suppliers.find((x) => x.supplier.id === minoterie)!;
+    expect(m.lines.find((l) => l.itemId === farine)!.consumption).toBe("0");
+    await db.delete(h).where(eq(h.establishmentId, est));
   });
 
-  it("« Préparer le bon » : brouillon prérempli pour la livraison visée, une seule fois", async () => {
-    const r = await prepareOrderFromPlan(A.ctx, est, minoterie, NOW);
-    expect(r.lines).toBe(2);
-    const o = await getOrder(A.ctx, r.id);
-    expect(o!.order).toMatchObject({ status: "draft", expectedDate: "2026-12-01", supplierId: minoterie });
-    expect(o!.lines.map((l) => [l.line.itemId, l.line.quantity])).toEqual(
-      expect.arrayContaining([
-        [farine, "25.0000"],
-        [sel, "3.0000"],
-      ]),
-    );
-    expect((await prepareOrderFromPlan(A.ctx, est, minoterie, NOW)).id).toBe(r.id);
-    const audit = await db
-      .select()
-      .from(schema.auditLog)
-      .where(
-        and(
-          eq(schema.auditLog.organizationId, A.ctx.organizationId),
-          eq(schema.auditLog.action, "purchase_order.from_plan"),
-        ),
-      );
-    expect(audit).toHaveLength(1);
+  it("une livraison lointaine n'évite pas la rupture d'ici là ; une livraison proche, si (C03-191)", async () => {
+    const O = schema.purchaseOrders;
+    const { id } = await createOrder(A.ctx, {
+      establishmentId: est,
+      supplierId: minoterie,
+      expectedDate: "2027-01-19",
+    });
+    await saveOrderDraft(A.ctx, id, {
+      expectedDate: "2027-01-19",
+      lines: [
+        { itemId: farine, amount: "2", unitPriceHt: "1.2" },
+        { itemId: sel, amount: "3", unitPriceHt: "0.5" },
+      ],
+    });
+    await db.update(O).set({ status: "sent", number: "BC-2026-9001", orderedAt: NOW }).where(eq(O.id, id));
+    const needs = async () => {
+      const m = (await orderPlan(A.ctx, est, NOW)).suppliers.find((x) => x.supplier.id === minoterie)!;
+      return [farine, sel].map((i) => {
+        const l = m.lines.find((x) => x.itemId === i)!;
+        return [l.incoming, l.need.packs?.toString() ?? null];
+      });
+    };
+    // Farine : encore 1 sac pour tenir jusqu'à vendredi. Sel, sans prévision : le stock cible compte tout ce qui est commandé.
+    expect(await needs()).toEqual([
+      ["50", "1"],
+      ["3", null],
+    ]);
+    await db.update(O).set({ expectedDate: "2026-12-01" }).where(eq(O.id, id));
+    expect(await needs()).toEqual([
+      ["50", null],
+      ["3", null],
+    ]);
+  });
+
+  it("droits et isolement", async () => {
+    await expect(orderPlan(B.ctx, est, NOW)).rejects.toThrow();
   });
 });

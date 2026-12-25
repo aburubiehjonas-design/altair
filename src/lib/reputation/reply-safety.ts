@@ -1,13 +1,21 @@
 /**
  * Sécurité des réponses publiées sans relecture (v0.611.4, audit Marketing du 19/12/2026, MKX-01 à 04).
- * Fonctions pures, sans dépendance : utilisables côté serveur (publication automatique, enregistrement des modèles)
+ * Fonctions pures : utilisables côté serveur (publication automatique, enregistrement des modèles)
  * comme côté client.
  *
  * - Marqueur non remplacé (« @[Prénom] », « [Nom] », « {{prenom}} », « {prenom} ») : jamais publié.
  * - Réponse qui cite une autre note que celle de l'avis (« 3 étoiles » sur un avis 2 ★) : jamais publiée.
- * - Avis 1 à 3 ★ sensible (facturation, hygiène, intoxication, allergie, malaise, discrimination, menace juridique) : à relire.
- * - Avis écrit dans une autre langue que la réponse : à relire (ou réponse ALTAIR écrite dans la langue de l'avis).
+ * - Avis 1 à 3 ★ sensible (facturation, hygiène, intoxication, allergie, malaise, blessure, discrimination, gestes déplacés,
+ *   menace juridique) : à relire.
+ * - Avis 1 à 3 ★ dont un mot sort des reproches ordinaires (attente, prix, bruit, goût) : à relire (tours 29 et 31).
+ * - Avis 4 et 5 ★ : à relire s'il raconte un sujet grave, s'il contient un mot inhabituel dans une réserve (« mais… »), ou s'il
+ *   ne contient aucun compliment (tour 36, CA21-06).
+ * - Avis dans une autre langue : réponse écrite dans cette langue et envoyée sans relecture, sauf fait grave (25/12/2026).
  */
+
+import { alarmingEmoji, unusualWords } from "./ordinary-words";
+import { foreignGrave, otherGrave } from "./replies-foreign";
+import { detectReviewLanguage, isOtherLanguage, type ReplyLanguage } from "./review-language";
 
 /** Marqueurs restés tels quels : @[…], […] avec des lettres, {{…}}, {…}. */
 const MARKER_RE = /@\[[^\]\n]{0,40}\]|\[[^\]\n]*[A-Za-zÀ-ÿ][^\]\n]{0,38}\]|\{\{[^}\n]{0,40}\}\}|\{[^{}\n]{0,40}\}/g;
@@ -23,6 +31,8 @@ const norm = (s: string) =>
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
     .replace(/[\u2018\u2019\u02BC]/g, "'");
 
 const NUM: Record<string, number> = {
@@ -58,8 +68,11 @@ export function ratingMismatch(text: string | null | undefined, rating: number):
   return citedRatings(text).filter((n) => n !== Math.round(rating));
 }
 
-/** Sujets qui demandent toujours une personne (jamais de réponse automatique). Mots en début de mot, sans accents. */
-export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[] = [
+/**
+ * Sujets qui demandent toujours une personne (jamais de réponse automatique). `words` : débuts de mot, sans accents ;
+ * `patterns` : tournures où le début du mot ne suffit pas (« volé » mais pas « volaille »). Dans le doute, l'avis est retenu.
+ */
+export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; patterns?: RegExp[] }[] = [
   {
     code: "facturation",
     label: "facturation",
@@ -83,6 +96,17 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[
       "rip-off",
       "the bill",
       "our bill",
+      "trop percu",
+      "double debit",
+      "double paiement",
+      "double prelevement",
+      "charged me twice",
+      "charged extra",
+    ],
+    // « débité 2 fois », sans retenir « payer deux fois plus cher ».
+    patterns: [
+      /\b(?:debit|prelev|pay|encaiss|compt|charged)\w* (?:\w+ ){0,3}(?:2|3|deux|trois|two|three|plusieurs) (?:fois|times)\b(?! (?:plus|moins|trop|more|the))/,
+      /\bcharged (?:\w+ ){1,4}twice\b/,
     ],
   },
   {
@@ -115,17 +139,110 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[
       "hygiene",
       "unhygien",
       "filthy",
+      "asticot",
+      "moucheron",
+      "punaise",
+      "moisi",
+      "perime",
+      "avarie",
+      "mouldy",
+      "moldy",
+      "maggot",
+      "pregnant",
+      "listeri",
+      "salmonel",
+      "toxoplasm",
+    ],
+    patterns: [
+      /\brats?\b/,
+      /(?<!bateau[x]?[ -])\bmouches?\b/,
+      /\b(?:cheveux?|poils?|hairs?)\b[^.]{0,20}\b(?:dans|sur|in|on)\b/,
+      /\b(?:trouve|decouvert|avait|avec|found)\b[^.]{0,20}\b(?:cheveux?|poils?|hairs?)\b/,
+      /\b(?:fly|flies|bugs?|worms?) in\b/,
+      // « des vers dans le poisson », « un ver vivant », sans retenir « vers 20 h » ni « vers la gare ».
+      /\b(?:un|petit|gros) ver\b/,
+      /\bvers (?:dans (?:le|la|les|l'|mon|ma|mes|notre|nos|son|sa)|blancs?|vivants?)\b/,
+      /\b(?:des|petits|gros|trouve) vers\b(?! \d)/,
+      // Femme enceinte mal servie, sans retenir « dans l'enceinte du musée » ni « les enceintes trop fortes ».
+      /(?<!l'|\b(?:une|les|des|ces|cette|leurs?|deux|grosses?|petites?) )\benceintes?\b/,
+      /\b(?:bouts?|morceaux?|eclats?) d[e'] ?(?:verre|plastique|metal|ferraille)\b/,
+      // Tour 29 (CA21-04) : corps étranger, volaille ou porc mal cuits, sans retenir « un verre dans la main ».
+      /\b(?:verre|vis|clous?|agrafe|plastique|metal|caillou|pansement|ongle) dans (?:l[ea] |les |l'|m(?:on|a|es) |notre |nos |s(?:on|a|es) )(?!mains?\b|salle\b|terrasse\b)/,
+      /\b(?:poulet|volaille|porc|dinde|steak hache|viande hachee)s? (?:\w+ |n'){0,3}(?:crue?s?|roses?|pas (?:assez )?cuite?s?|mal cuite?s?)\b/,
+      /\bfuites? de gaz\b/,
+      // Tour 27, avis de touristes : « threw up all night », « raw chicken », « glass in my salad » (sans « a glass of wine »).
+      /\b(?:threw|throw|throwing) up\b/,
+      /\b(?:glass|plastic|metal|wire|stones?|nails?|band aid|bandage|larvae?|spiders?) in (?:my|our|the|his|her) (?!hands?\b|room\b|terrace\b|garden\b)/,
+      /\b(?:chicken|pork|meat|burger|poultry|duck) (?:was|were|came|is) (?:\w+ ){0,3}(?:raw|undercooked|pink|rotten|spoiled|off)\b(?! the bone)/,
+      /\b(?:raw|undercooked|rotten|spoiled) (?:chicken|pork|meat|burger|poultry|food|fish)\b/,
+      /\b(?:rotten|expired|spoiled|mould|mold)\b/,
+      /\b(?:spat|spit|spitting) (?:in|on)\b/,
+      // Espagnol, italien, allemand : seulement les mots sans ambiguïté.
+      /\b(?:vomitos?|vomitando|intossicazion\w*|cucarachas?|scarafaggi?o?|lebensmittelvergiftung|kakerlaken?|erbrochen|ubergeben)\b/,
     ],
   },
   {
     code: "allergie",
     label: "allergie",
-    words: ["allerg", "anaphyla", "arachide", "cacahuete", "coeliaque", "celiac", "peanut", "epipen"],
+    words: [
+      "allerg",
+      "anaphyla",
+      "arachide",
+      "cacahuete",
+      "coeliaque",
+      "celiac",
+      "peanut",
+      "epipen",
+      "gluten",
+      "intoleran",
+      "lactose",
+    ],
   },
   {
     code: "malaise",
     label: "malaise ou urgence",
-    words: ["malaise", "ambulance", "urgences", "hopital", "pompiers", "samu", "hospital", "emergency", "fainted"],
+    words: [
+      "malaise",
+      "ambulance",
+      "urgences",
+      "hopital",
+      "pompiers",
+      "samu",
+      "emergency",
+      "fainted",
+      "evanoui",
+      "etrangle",
+      "choked",
+      "choking",
+      "blesse",
+      "blessure",
+      "brulure",
+      "fractur",
+      "points de suture",
+      "entorse",
+      "injur",
+      "ankle",
+      "bitten",
+    ],
+    // « s'est étouffée », sans retenir « une chaleur étouffante » ni un plat « à l'étouffée ».
+    patterns: [
+      // « hospital », « hospitalisé », sans retenir « hospitalité » (« hospitality », « hospitalidad »).
+      /\bhospital(?!it|id|ier)/,
+      /(?<!a l')\betouff(?:er|ee?s?)\b/,
+      // Morsure, sans retenir « mordu de cuisine italienne ».
+      /\bmord(?:ue?s?|re|ait)\b(?! d[e'])/,
+      /\bmorsures?\b/,
+      /\bbrule(?:e|s|es)? (?:au|a la|aux|a l'|le |la |les )/,
+      // Chute : « tombée dans l'escalier », sans retenir « tombés sur ce restaurant ».
+      /\b(?:tomb|chut|gliss|trebuch)\w* (?:\w+ ){0,2}(?:dans|de|du|d'une?|sur|a cause d\w*) ?(?:l'|la |le |les |des |une? |ma |mon )?(?:escaliers?|marches?|chaise|tabouret|banquette|sol|carrelage)\b/,
+      /\b(?:sol|carrelage|escaliers?|marches?) (?:\w+ )?glissante?s?\b/,
+      /\b(?:cheville|jambe|bras|poignet|dent|pied|genou|nez|epaule|doigt|main)s? (?:\w+ )?(?:casse|foule|tordu|ouvert|coupe)e?s?\b/,
+      /\b(?:broke|chipped|cracked|lost|hurt|burn(?:t|ed)|cut|injured|twisted) (?:a|my|his|her|our) (?:tooth|teeth|back|leg|arm|wrist|hand|finger|foot|knee|tongue|mouth|gum)\b/,
+      /\b(?:slipped|tripped|fell) (?:\w+ ){0,2}(?:on|down|over|off) (?:the|a|some|their)\b(?! bone)/,
+      /\b(?:in|to) the (?:er|a e)\b/,
+      /\b(?:krankenhaus|ospedale|pronto soccorso|notaufnahme)\b/,
+      /\b(?:casse|foule|tordu|coupe) (?:une?|la|le|ma|mon) (?:cheville|jambe|bras|poignet|dent|pied|genou|nez|epaule|doigt|main)\b/,
+    ],
   },
   {
     code: "conflit",
@@ -148,6 +265,49 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[
       "assault",
       "rude",
       "insulted",
+      "homophob",
+      "transphob",
+      "xenophob",
+      "islamophob",
+      "grossophob",
+      "antisemit",
+      "sexis",
+      "misogyn",
+      "attouchement",
+      "tripot",
+      "geste deplace",
+      "gestes deplaces",
+      "propos deplaces",
+      "remarque deplacee",
+      "remarques deplacees",
+      "groped",
+      "tribunal",
+      "huissier",
+      "mise en demeure",
+      "pickpocket",
+      "stolen",
+      "stole ",
+    ],
+    // Vol : « on m'a volé mon sac », « c'est du vol », sans retenir « volaille » ni « à la volée ».
+    patterns: [
+      /\bmains? (?:tres |trop |un peu )?baladeuses?\b/,
+      /\bfess(?:es|iers?)\b/,
+      /\bmains? sur (?:la|les|ma|mes|sa|ses) (?:cuisses?|seins?|poitrine|jambes?|hanches?)\b/,
+      /(?<!a la )\bvol(?:ee?s?|eurs?|euses?)\b/,
+      /\bfai(?:t|re|sait) voler\b/,
+      /\b(?:du|le|un) vol\b(?! au vent|-au-vent)/,
+      /\b(?:touched|grabbed|groping|pushed|shoved|hit|slapped|punched) (?:me|us|my|her|him|our)\b(?! to\b)/,
+      /\b(?:yelled|shouted|screamed|swore) at\b/,
+      /\brefused to serve\b/,
+      /\b(?:report|reported|reporting) (?:you|them|this|it)\b/,
+      /\b(?:staff|waiters?|waitress|owner|manager|chef|bartender) (?:was|were|is|are|seemed) (?:\w+ )?(?:drunk|high|stoned)\b/,
+      /\b(?:inappropriate|inappropriately|creepy|sue you|sue them)\b/,
+      // Tour 29 : personne mise à l'écart ou filmée, insulte sur l'origine.
+      /\bfauteuils? roulants?\b|\bhandicap\w*|\bwheelchair\b/,
+      /\bsales? (?:arabe|noire?|juif|juive|etrangere?|asiatique|chinoise?|gitane?|pede|gouine|race)s?\b/,
+      /\b(?:film|photographi)\w* (?:\w+ ){0,3}(?:toilettes|a (?:mon|notre|son) insu)\b/,
+      /\brefuse (?:\w+ )?(?:l'entree|de (?:nous |me |la |le |les )?(?:servir|laisser entrer))\b/,
+      /\b(?:rubat[oai]|robaron|robado|gestohlen|bestohlen|razzist[aie]|rassistisch|racistas?)\b/,
     ],
   },
 ];
@@ -157,46 +317,82 @@ export function sensitiveTopics(reviewText: string | null | undefined): { code: 
   const t = ` ${norm(reviewText)
     .replace(/[^a-z0-9'/ -]+/g, " ")
     .replace(/\s+/g, " ")} `;
-  return SENSITIVE_TOPICS.filter((s) => s.words.some((w) => t.includes(` ${w}`))).map(({ code, label }) => ({
+  return SENSITIVE_TOPICS.filter(
+    (s) => s.words.some((w) => t.includes(` ${w}`)) || s.patterns?.some((p) => p.test(t)),
+  ).map(({ code, label }) => ({
     code,
     label,
   }));
 }
 
-const FR_WORDS = new Set(
-  "le la les un une des et est tres pas pour avec nous vous il elle mais tout bien bon tres plat service etait sont plus que qui dans au aux du ce cette c'est j'ai on".split(
-    " ",
-  ),
-);
-const EN_WORDS = new Set(
-  "the and was is very not for with we you it but all good great food service were are more than that which in of this it's i we've i've our my they had".split(
-    " ",
-  ),
-);
+/** Texte écrit par le client : Google garde l'original après « (Original) ». */
+const originalOf = (text: string) => text.split(/\(Original\)/i).pop() ?? text;
+
+/** Langue d'un avis d'après son texte d'origine, ou null si elle n'est pas sûre. */
+export const reviewLanguage = (text: string | null | undefined): ReplyLanguage | null =>
+  text ? detectReviewLanguage(originalOf(text)) : null;
 
 /**
- * Langue d'un avis (français ou anglais) d'après ses mots courants. Un texte traduit par Google garde l'original après
- * « (Original) ». null : trop court ou indécis.
+ * Langue de la réponse : celle de l'avis quand elle est reconnue, sinon celle du modèle écrit par le restaurant, sinon celle
+ * des réglages (français). Même règle pour la réponse proposée à l'écran et pour la publication automatique.
+ * `template` : le modèle du restaurant, gardé seulement si le client écrit dans sa langue. Un avis en espagnol reçoit une
+ * réponse en espagnol, jamais le modèle français (demande de Jonas du 25/12/2026).
  */
-export function reviewLanguage(text: string | null | undefined): "fr" | "en" | null {
-  if (!text) return null;
-  const original = text.split(/\(Original\)/i).pop() ?? text;
-  const words = norm(original)
-    .replace(/[^a-z' ]+/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length < 4) return null;
-  let fr = 0,
-    en = 0;
-  for (const w of words) {
-    if (FR_WORDS.has(w)) fr++;
-    if (EN_WORDS.has(w)) en++;
-  }
-  if (fr + en < 2) return null;
-  if (en >= 2 * Math.max(1, fr)) return "en";
-  if (fr >= 2 * Math.max(1, en)) return "fr";
-  return null;
+export function draftLanguage(
+  original: string | null,
+  template: string | null,
+  fallback: "fr" | "en",
+): { language: ReplyLanguage; template: string | null } {
+  const written = reviewLanguage(template);
+  const own = template && (written === "fr" || written === "en") ? written : fallback;
+  // Langue étrangère sans textes de réponse (suédois, grec, turc…) : l'anglais, jamais le modèle français.
+  const language = reviewLanguage(original) ?? (original && isOtherLanguage(originalOf(original)) ? "en" : own);
+  return { language, template: language === own ? template : null };
 }
+
+/** Sujets cités en bien dans un avis à 4 ou 5 ★ : jamais retenus pour eux seuls. « Malgré mon handicap, accueil parfait ». */
+const OFTEN_PRAISED = /\benceintes?\b|\bfauteuils? roulants?\b|\bhandicap\w*|\bwheelchair\b|\bpregnant\b/g;
+/** Un compliment, dans une des langues courantes : sans lui, un texte à 4 ou 5 ★ peut être une plainte mal notée. */
+const PRAISE =
+  /\b(?:bon|bonne|bons|bonnes|bien(?!venu)|super|top|parfait|excellen|delici|genial|merci|recommand|ador|aime|regal|agreabl|sympa|gentil|accueillant|chaleureu|souriant|magnifi|superbe|sublime|belle|beau|joli|charmant|formidabl|exceptionnel|incroyabl|impeccabl|savour|ravi|enchant|bravo|incontournabl|fabuleu|merveill|cool|rapide|attentionn|professionnel|copieu|frais|fraich|great|good|nice|lovely|amazing|awesome|love|best|perfect|tast|friendly|wonderful|fantastic|recommend|beautiful|enjoy|fresh|thank|happy|helpful|yum|worth|gem\b|spot on|die for|petits soins|meilleur|remarquabl|exquis|divin|soigne|imbattabl|fete|sans hesit|valide|vacances|tomber par terre|typique|folle ambiance|ambiance folle|etoiles?|vaut le|bueno|buena|rico|gracias|recomend|buon|ottim|grazie|consigli|lecker|gut|schon|danke|empfehl)/;
+/** Mots de compliment que la liste des reproches ordinaires ne connaît pas : retirés avant de chercher un mot inhabituel. */
+const CHEERFUL =
+  /\b(?:regal\w*|meilleure?s?|remarquables?|extraordinaires?|exquise?s?|divine?s?|soignee?s?|imbattables?|typiquement|chichis?|sans hesit\w*|n'hesitez|yeux fermes|a tomber(?! malade)|tres pro|gourmands?|restent (?:doux|raisonnables|corrects)|pensez a|petits soins|every penny|save room|spot on|hidden gem|to die for|petite police|police (?:du menu|de la carte|d'ecriture))\b/g;
+/** Réserve au milieu des compliments : ce qui suit se lit comme un reproche. « mais aussi », « mais quel régal » n'en sont pas. */
+const RESERVE =
+  /\b(?:mais(?! (?:aussi|surtout|quel|egalement)\b)|dommage|sauf|hormis|cependant|toutefois|par contre|en revanche|malheureusement|seul bemol|but(?! also\b)|however|except|unfortunately|although|pity|shame)\b/;
+/** « Un verre cassé dans la salade, sinon parfait » : ici le reproche est avant. */
+const RESERVE_EITHER = /\b(?:sinon|a part ca|a part cela|otherwise|apart from that|other than that)\b/;
+
+const cheerless = (text: string) => norm(text).replace(CHEERFUL, " ");
+
+/**
+ * Mots inhabituels de la partie d'un avis à 4 ou 5 ★ qui se lit comme un reproche : la réserve après « mais », ou tout le
+ * texte quand il ne contient aucun compliment. Les plats et les prénoms cités dans les compliments ne comptent pas.
+ */
+function unusualInPraise(text: string): string[] {
+  if (text.trim().split(/\s+/).length >= 4 && !PRAISE.test(norm(text))) return unusualWords(cheerless(text));
+  const out = new Set<string>();
+  // Accents retirés phrase par phrase : la recherche se fait sur le texte simplifié, les mots cités viennent de lui.
+  for (const phrase of text.split(/[.!?;\n]+/)) {
+    const t = cheerless(phrase);
+    // « Sinon » annonce ou suit le reproche : toute la phrase est lue.
+    const at = RESERVE_EITHER.test(t) ? 0 : t.search(RESERVE);
+    if (at >= 0) for (const w of unusualWords(t.slice(at))) out.add(w);
+  }
+  return [...out];
+}
+
+/** Sujets graves d'un avis à 4 ou 5 ★ : l'allergie, la grossesse et le handicap y sont le plus souvent un compliment. */
+const gravesInPraise = (text: string) =>
+  sensitiveTopics(cheerless(text).replace(OFTEN_PRAISED, " ")).filter((t) => t.code !== "allergie");
+
+/**
+ * Faits graves en anglais que les sujets communs ne connaissent pas. L'anglais n'est plus contrôlé mot à mot (la réponse part
+ * sans relecture) : cette liste est donc plus large que pour les autres sujets.
+ */
+const ENGLISH_GRAVE =
+  /\b(?:glass|metal|plastic|staples?|screws?|nails?|needle|blood|maggots?|worms?|feces|urine) (?:was |were )?(?:in|on|inside) (?:the|my|our|his|her|a)\b|\b(?:followed|filmed|recorded|photographed|spied on|spying on|watched|stalked|hit on|threatened|beat|kicked|attacked|spat at) (?:me|us|my|our|her|him)\b|\b(?:beaten|collapsed|passed out|unconscious|seizure|bleeding|choked|electrocuted|electric shock|gas leak|smell of gas|caught fire|underage|minors?|drugged|spiked|illegal|undeclared|fraud\w*|cloned|skimmed|disappeared|went missing|missing (?:wallet|bag|phone|purse)|robbed|theft|thief|thieves|police|racial slur|slurs?|because (?:we|i) (?:are|were|am|was) (?:black|asian|arab|muslim|jewish|gay|indian|chinese|african|foreign\w*)|(?:food|was|were|got|felt|feeling|terribly|violently) (?:ill|nauseous)|diarrh\w*|bed ?bugs?|expired|out of date|dead (?:fly|bug|insect|mouse|rat))\b|\b(?:ignored|forgot|dismissed|despite|nobody|no one|didn'?t|did not|warned|laughed)\b[^.!?]{0,40}\b(?:allerg\w*|celiac|coeliac)\b|\b(?:allerg\w*|celiac|coeliac)\b[^.!?]{0,40}\b(?:ignored|forgot\w*|dismissed|nobody|no one|didn'?t|did not|not warned|reaction|laughed|refused)\b/;
 
 export interface AutoReplyCheck {
   /** Raisons de ne pas publier sans relecture (vide : publiable). */
@@ -204,20 +400,38 @@ export interface AutoReplyCheck {
   markers: string[];
   wrongRatings: number[];
   topics: string[];
-  language: "fr" | "en" | null;
+  language: ReplyLanguage | null;
 }
 
 /** Contrôles d'une réponse avant publication sans relecture. */
 export function checkAutoReply(
-  review: { rating: number; text: string | null },
+  review: { rating: number; text: string | null; translation?: string | null },
   reply: string,
-  replyLanguage: "fr" | "en",
 ): AutoReplyCheck {
   const markers = leftoverMarkers(reply);
   const wrongRatings = ratingMismatch(reply, review.rating);
-  // Un avis positif qui parle d'allergie bien gérée n'a pas besoin d'être retenu : seuls les avis 1 à 3 ★ le sont.
-  const topics = review.rating <= 3 ? sensitiveTopics(review.text).map((t) => t.label) : [];
+  // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
+  // « rất » veut dire « très » en vietnamien : ce n'est pas un rat.
+  const own = (review.text ?? "").replace(/\brất(?=\s)/giu, " ");
+  const whole = `${own}\n${review.translation ?? ""}`;
+  const low = review.rating <= 3;
+  // CA21-06 : « Super cuisine, mais le serveur a fait une remarque raciste » (4 ★) ne reçoit pas un remerciement tout prêt.
+  const topics = (low ? sensitiveTopics(whole) : gravesInPraise(whole)).map((t) => t.label);
   const language = reviewLanguage(review.text);
+  const written = originalOf(own);
+  // Suédois, grec, turc… : la réponse part en anglais ; les faits graves sont lus dans le texte et dans sa traduction.
+  const other = isOtherLanguage(written);
+  if (!topics.length && language !== "fr")
+    if (
+      ((language || other) && alarmingEmoji(written)) ||
+      (language === "en" ? ENGLISH_GRAVE.test(norm(written)) : foreignGrave(written, review.rating)) ||
+      (other && (otherGrave(written) || ENGLISH_GRAVE.test(norm(review.translation ?? ""))))
+    )
+      topics.push("fait grave");
+  // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
+  // Avis dans une autre langue que le français : la réponse part sans relecture (Jonas, 25/12/2026), sauf fait grave.
+  const read = !other && (language === null || language === "fr") ? review.translation || review.text : null;
+  const unusual = topics.length || !read ? [] : low ? unusualWords(read) : unusualInPraise(read);
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
   if (wrongRatings.length)
@@ -225,9 +439,12 @@ export function checkAutoReply(
       `la réponse parle de ${wrongRatings[0]} étoile${wrongRatings[0]! > 1 ? "s" : ""} sur un avis ${review.rating} ★`,
     );
   if (topics.length) hold.push(`avis sensible (${topics.join(", ")}) : à relire`);
-  if (language && language !== replyLanguage)
+  // Un reproche que rien ne permet de lire (ni langue connue, ni traduction) n'est jamais remercié à l'aveugle.
+  if (other && low && !topics.length && !review.translation?.trim())
+    hold.push("avis dans une langue qu'ALTAIR ne sait pas lire, sans traduction : à relire");
+  if (unusual.length)
     hold.push(
-      `avis en ${language === "en" ? "anglais" : "français"}, réponse en ${replyLanguage === "en" ? "anglais" : "français"}`,
+      `${low ? `avis ${review.rating === 3 ? "mitigé" : "négatif"}` : "avis positif qui contient peut-être un reproche"}, mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
     );
   return { hold, markers, wrongRatings, topics, language };
 }
@@ -244,6 +461,8 @@ export function repairMarkers(text: string, firstName: string | null): string | 
     .replace(/,(?=[,.])/g, "")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/^[ \t]+|[ \t]+$/gm, "")
+    // Marqueur en tête de phrase : pas de virgule orpheline (« , merci » → « Merci »).
+    .replace(/^,[ \t]*(\p{L}?)/gmu, (_, c: string) => c.toLocaleUpperCase("fr-FR"))
     .trim();
   return out;
 }

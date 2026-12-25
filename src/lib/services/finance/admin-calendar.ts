@@ -14,6 +14,7 @@ import { buildDeadlines, thresholdStatus, type CalendarCompany } from "@/lib/adm
 import type { VatRegime } from "@/lib/bank/cash-rules";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { writeAudit } from "@/lib/services/core/audit";
+import { requireWholeCompany } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
 export class CalendarError extends DomainError {}
@@ -115,22 +116,32 @@ export const calendarSettingsSchema = z.object({
   dsnDay: z.enum(["5", "15", ""]).transform((v) => (v === "" ? null : (Number(v) as 5 | 15))),
 });
 
-/** Réglages du calendrier d'une société (direction ou responsable conformité). */
+/** Exercice, impôt et date de DSN d'une société : Réglages › Mes restaurants (C07-053). */
 export async function saveCalendarSettings(
   ctx: AccessContext,
   input: z.input<typeof calendarSettingsSchema>,
   dbx: DB = defaultDb,
+  /** Champs que la personne n'a pas touchés : ils gardent la valeur enregistrée entre-temps (C07-017). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "compliance.manage");
   const d = calendarSettingsSchema.parse(input);
   const visible = new Set((await listEstablishments(ctx, dbx)).map((r) => r.e.companyId));
   if (!visible.has(d.companyId)) throw new CalendarError("Société introuvable.", { code: "introuvable" });
-  const [before] = await dbx
-    .select({ s: schema.companies.calendarSettings })
-    .from(schema.companies)
-    .where(and(eq(schema.companies.id, d.companyId), eq(schema.companies.organizationId, ctx.organizationId)));
-  const settings = { fiscalYearEndMonth: d.fiscalYearEndMonth, corporateTax: d.corporateTax, dsnDay: d.dsnDay };
+  await requireWholeCompany(ctx, d.companyId, dbx);
   await dbx.transaction(async (tx) => {
+    const [before] = await tx
+      .select({ s: schema.companies.calendarSettings })
+      .from(schema.companies)
+      .where(and(eq(schema.companies.id, d.companyId), eq(schema.companies.organizationId, ctx.organizationId)))
+      .for("no key update");
+    const garde = <K extends "fiscalYearEndMonth" | "corporateTax" | "dsnDay">(k: K) =>
+      untouched.has(k) ? (before?.s?.[k] ?? null) : d[k];
+    const settings = {
+      fiscalYearEndMonth: garde("fiscalYearEndMonth"),
+      corporateTax: garde("corporateTax"),
+      dsnDay: garde("dsnDay"),
+    } as NonNullable<typeof schema.companies.$inferInsert.calendarSettings>;
     await tx
       .update(schema.companies)
       .set({ calendarSettings: settings })

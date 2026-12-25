@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { describeModuleRoles } from "@/lib/auth/module-roles";
-import { visiblePermissionGroups } from "@/lib/auth/permission-catalog";
+import { viewNeededBy, visiblePermissionGroups } from "@/lib/auth/permission-catalog";
 import { moduleVisible, normalizePacks, viewOf } from "@/lib/modules/packs";
 import {
+  accessFingerprint,
   getMemberAccess,
   grantableModuleLevelsFor,
   grantableRolesFor,
@@ -13,7 +15,8 @@ import {
 } from "@/lib/services/account/members";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, Label, PageHeader } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   applyJobProfileAction,
   removeMemberAction,
@@ -24,7 +27,9 @@ import {
   transferOwnershipAction,
   updateMemberAction,
 } from "../../member-actions";
-import { RoleScope } from "../../members";
+import { devicesAddedBy } from "@/lib/services/account/tablets";
+import { LinkedRights } from "./linked-rights";
+import { InviteBadge, RoleScope } from "../../members";
 import { profilesForRole } from "@/lib/auth/job-profiles";
 
 export const metadata: Metadata = { title: "Accès d'un membre" };
@@ -48,20 +53,34 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
   const isOwner = s.ctx.role === "owner";
   const restricted = s.ctx.establishmentIds !== null;
   const fine = isOwner && m.customizable ? await getMemberAccess(s.ctx, id) : null;
+  const devices = m.editable ? await devicesAddedBy(s.ctx, m.userId) : [];
   const base = new Set<string>(fine?.roleDefaults ?? []),
     added = new Set<string>(fine?.added ?? []),
     removed = new Set<string>(fine?.removed ?? []);
   const has = (p: string) => (base.has(p) && !removed.has(p)) || added.has(p);
   const view = viewOf(s.org);
   const { groups, hidden } = visiblePermissionGroups((slug) => moduleVisible(slug, view));
+  // Geste → « Voir » dont il a besoin, quand les deux cases sont à l'écran.
+  const items = groups.flatMap((g) => g.items);
+  const links = items.flatMap((i) => {
+    const view = items.find((x) => x.code === viewNeededBy(i.code));
+    return view ? [{ code: i.code, label: i.label, view: view.code, viewLabel: view.label }] : [];
+  });
   const diff = added.size + removed.size;
+  const shown = accessFingerprint({
+    role: m.role,
+    all: m.all,
+    establishmentIds: m.establishments.map((e) => e.id),
+    added: m.permissionsAdded,
+    removed: m.permissionsRemoved,
+  });
   const roles = m.moduleRoles ? describeModuleRoles(m.moduleRoles) : null;
   return (
     <>
       <PageHeader
         eyebrow="Équipe et accès"
         title={m.name}
-        meta={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}. Changer son rôle ou ses établissements la déconnecte ; le réglage fin s'applique dès sa prochaine page.`}
+        meta={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}`}
       />
       <div className="mb-4 flex flex-wrap gap-1.5" data-member-summary>
         {roles ? (
@@ -73,24 +92,15 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
         ) : (
           <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
         )}
-        {!m.hidden &&
-          !m.lastLoginAt &&
-          (m.pendingInviteUntil ? (
-            <Badge tone="warning">invitation en attente</Badge>
-          ) : (
-            <Badge tone="neutral">jamais connecté</Badge>
-          ))}
+        {!m.hidden && !m.lastLoginAt && <InviteBadge until={m.inviteUntil} shared={m.shared} />}
       </div>
 
       {m.editable && (
         <Card className="mb-4" data-member-access>
-          <CardTitle hint="Ce que la personne voit, et où">Accès</CardTitle>
-          <ActionForm
-            action={updateMemberAction}
-            hidden={{ id: m.id }}
-            submit="Enregistrer l'accès"
-            buttonClass={small}
-          >
+          <CardTitle hint="Ce que la personne voit, et où. Changer son rôle ou ses établissements la déconnecte.">
+            Accès
+          </CardTitle>
+          <ActionForm action={updateMemberAction} hidden={{ id: m.id, shown }} submit="Enregistrer l'accès">
             <RoleScope
               prefix={`m-${m.id}`}
               ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))}
@@ -132,23 +142,29 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
 
       {fine && (
         <details
-          className="mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-5"
+          className="group mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-5"
           data-fine-access
           open={diff > 0}
         >
           <summary
-            className="flex cursor-pointer list-none flex-wrap items-center gap-2 [&::-webkit-details-marker]:hidden"
+            className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden"
             data-custom-access
           >
-            <span className="text-body font-semibold text-fg">Réglage fin</span>
-            <span className="text-meta text-muted">droit par droit, pour les modules ouverts</span>
-            {diff > 0 ? (
-              <Badge tone="warning">
-                {diff === 1 ? "1 différence avec le rôle" : `${diff} différences avec le rôle`}
-              </Badge>
-            ) : (
-              <Badge tone="neutral">identique au rôle</Badge>
-            )}
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <span className="text-body font-semibold text-fg">Réglage fin</span>
+              <span className="text-meta text-muted">droit par droit, dès sa prochaine page</span>
+              {diff > 0 ? (
+                <Badge tone="warning">
+                  {diff === 1 ? "1 différence avec le rôle" : `${diff} différences avec le rôle`}
+                </Badge>
+              ) : (
+                <Badge tone="neutral">identique au rôle</Badge>
+              )}
+            </span>
+            <ChevronDown
+              aria-hidden
+              className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+            />
           </summary>
           <div className="mt-4 space-y-4">
             {profilesForRole(fine.role).length > 0 && (
@@ -159,12 +175,12 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                 className="flex flex-wrap items-end gap-3"
                 buttonClass={small}
               >
-                <label className="text-sm" htmlFor="profile">
+                <label className="min-w-0 max-w-full text-sm" htmlFor="profile">
                   Profil métier (remplit les cases d&apos;un coup)
                   <select
                     id="profile"
                     name="profile"
-                    className="mt-1 block h-10 rounded-btn border border-border bg-surface px-2 text-sm"
+                    className="mt-1 block h-10 w-full max-w-full rounded-btn border border-border bg-surface px-2 text-sm"
                   >
                     {profilesForRole(fine.role).map((p) => (
                       <option key={p.code} value={p.code}>
@@ -177,21 +193,21 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
             )}
             <ActionForm
               action={setMemberPermissionsAction}
-              hidden={{ id: m.id }}
+              hidden={{ id: m.id, role: m.role, shown }}
               submit="Enregistrer les accès"
               className="space-y-4"
             >
               {hidden.filter(has).map((p) => (
                 <input key={p} type="hidden" name="permissions" value={p} />
               ))}
-              <div className="grid gap-4 lg:grid-cols-2">
+              <LinkedRights links={links}>
                 {groups.map((g) => (
                   <div key={g.module} className="rounded-xl border border-border bg-surface-2/60 p-4">
                     <p className="mb-2 text-body font-semibold text-fg">{g.module}</p>
                     <ul className="space-y-2.5 text-sm">
                       {g.items.map((i) => (
                         <li key={i.code}>
-                          <label className="flex items-start gap-2" data-permission={i.code}>
+                          <label className="flex flex-wrap items-start gap-2" data-permission={i.code}>
                             <input
                               type="checkbox"
                               name="permissions"
@@ -199,7 +215,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                               defaultChecked={has(i.code)}
                               className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
                             />
-                            <span className="flex-1">
+                            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                               {i.label}
                               {i.sensitive && <span className="ml-1 text-xs text-warning">sensible</span>}
                             </span>
@@ -216,7 +232,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                     </ul>
                   </div>
                 ))}
-              </div>
+              </LinkedRights>
             </ActionForm>
             {diff > 0 && (
               <ActionForm
@@ -224,7 +240,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                 hidden={{ id: m.id }}
                 submit="Revenir aux accès du rôle"
                 buttonClass={small}
-                confirm="Retirer tous les réglages fins de cette personne ?"
+                confirm="Revenir aux accès du rôle ? Les accès ajoutés ou retirés un par un pour cette personne sont effacés. Il faudra les cocher à nouveau pour les remettre."
               />
             )}
           </div>
@@ -235,17 +251,29 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
         <Card className="border-danger/25" data-member-danger>
           <CardTitle hint="Actions importantes, à part">Transférer ou supprimer</CardTitle>
           <div className="flex flex-wrap gap-3">
-            {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté. */}
+            {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté ; mot de passe redemandé (C18-048). */}
             {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && (
-              <ActionForm
-                action={transferOwnershipAction}
-                hidden={{ id: m.id }}
-                submit="Lui transférer la direction"
-                pending="Transfert…"
-                className="space-y-0"
-                buttonClass={small}
-                confirm={`${m.name} devient propriétaire du compte ; vous restez administrateur. Vous serez déconnecté. Continuer ?`}
-              />
+              <details className="group w-full sm:w-auto sm:open:w-full" data-transfer>
+                <summary className={`${small} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                  Lui transférer la direction
+                </summary>
+                <ActionForm
+                  action={transferOwnershipAction}
+                  hidden={{ id: m.id }}
+                  submit="Transférer"
+                  pending="Transfert…"
+                  className="mt-3 max-w-sm space-y-3"
+                  buttonClass={small}
+                  confirm={`${m.name} devient propriétaire du compte ; vous restez administrateur. Vous serez déconnecté. Continuer ?`}
+                >
+                  <div>
+                    <Label htmlFor="transfer-password" required>
+                      Votre mot de passe
+                    </Label>
+                    <PasswordInput id="transfer-password" name="password" autoComplete="current-password" required />
+                  </div>
+                </ActionForm>
+              </details>
             )}
             {m.editable && (
               <ActionForm
@@ -256,7 +284,28 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                 className="space-y-0"
                 buttonClass="inline-flex h-10 items-center rounded-btn border border-danger/25 bg-surface px-4 text-sm font-semibold text-danger shadow-xs hover:bg-danger/8"
                 confirm={`Supprimer ${m.name} des membres ? La personne ne pourra plus se connecter à ce compte. Son historique (journal, documents) est conservé.`}
-              />
+              >
+                {devices.length > 0 && (
+                  <div className="mb-3 max-w-xl space-y-2 text-sm" data-member-devices>
+                    <p className="text-warning">
+                      {devices.length > 1 ? "Ces appareils s'arrêteront" : "Cet appareil s'arrêtera"} avec son accès :{" "}
+                      {devices.map((d) => d.name).join(", ")}.
+                    </p>
+                    {devices.some((d) => d.mayKeep) && (
+                      <label className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          name="keepDevices"
+                          className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                        />
+                        <span>
+                          Les garder en service, à mon nom. À éviter pour un appareil que la personne emporte.
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
+              </ActionForm>
             )}
           </div>
         </Card>

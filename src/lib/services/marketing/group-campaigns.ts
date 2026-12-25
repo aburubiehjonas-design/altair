@@ -8,6 +8,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
 import { parseEuro } from "@/lib/ops/service";
 import {
@@ -20,8 +21,10 @@ import {
   type CampaignSiteState,
 } from "@/lib/marketing/campaign";
 import { establishmentConnections, locationOf } from "@/lib/services/marketing/google-connection";
-import { GooglePostError, draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
-import { META_PROVIDER, SocialError, draftCampaignSocialPost } from "@/lib/services/marketing/social";
+import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
+import { META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
+import { draftCampaignSocialPost } from "@/lib/services/marketing/social";
 
 export { CampaignError };
 const GC = schema.groupCampaigns,
@@ -105,19 +108,31 @@ export async function createGroupCampaign(
     : new Set<string | null>();
 
   return dbx.transaction(async (tx) => {
-    const [c] = await tx
-      .insert(GC)
-      .values({
-        organizationId: ctx.organizationId,
-        title,
-        googleText,
-        socialCaption,
-        networks: socialCaption ? (input.networks ?? []) : [],
-        mediaId: socialCaption ? input.mediaId! : null,
-        scheduledAt: at,
-        createdBy: ctx.userId,
-      })
-      .returning({ id: GC.id });
+    const saisie = {
+      organizationId: ctx.organizationId,
+      title,
+      googleText,
+      socialCaption,
+      networks: socialCaption ? (input.networks ?? []) : [],
+      mediaId: socialCaption ? input.mediaId! : null,
+      scheduledAt: at,
+      createdBy: ctx.userId,
+    };
+    // Envoi refait après une coupure de réseau : mêmes textes, même heure, mêmes établissements = la campagne déjà créée.
+    const deja = await dejaSaisi(tx, GC, `campagne-groupe:${ctx.organizationId}`, saisie);
+    if (deja) {
+      const before = await tx.select().from(GS).where(eq(GS.campaignId, deja.id));
+      if (before.length === sites.length && sites.every((s) => before.some((b) => b.establishmentId === s.e.id)))
+        return {
+          id: deja.id,
+          created: before.filter((b) => b.googlePostId || b.socialPostId).length,
+          notes: sites.flatMap(({ e }) => {
+            const note = before.find((b) => b.establishmentId === e.id)!.note;
+            return note ? [`${e.name} : ${note}`] : [];
+          }),
+        };
+    }
+    const [c] = await tx.insert(GC).values(saisie).returning({ id: GC.id });
     const id = c!.id;
     const notes: string[] = [];
     let created = 0;
@@ -174,6 +189,8 @@ export async function createGroupCampaign(
         note,
       });
     }
+    // Aucun établissement ne l'a reçue : rien n'est gardé, le formulaire reste rempli pour corriger (C04-127).
+    if (!created) throw new CampaignError(`Campagne non créée. ${notes.join(" · ")}`);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -210,7 +227,26 @@ export async function listGroupCampaigns(ctx: AccessContext, limit = 20, dbx: DB
   const campaigns = await dbx
     .select()
     .from(GC)
-    .where(eq(GC.organizationId, ctx.organizationId))
+    .where(
+      and(
+        eq(GC.organizationId, ctx.organizationId),
+        // Accès limité à certains restaurants : la limite compte leurs campagnes, pas celles des autres.
+        ctx.establishmentIds === null
+          ? undefined
+          : inArray(
+              GC.id,
+              dbx
+                .select({ id: GS.campaignId })
+                .from(GS)
+                .where(
+                  and(
+                    eq(GS.organizationId, ctx.organizationId),
+                    inArray(GS.establishmentId, [...ctx.establishmentIds]),
+                  ),
+                ),
+            ),
+      ),
+    )
     .orderBy(desc(GC.scheduledAt))
     .limit(limit);
   if (!campaigns.length) return [];

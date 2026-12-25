@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -69,7 +70,7 @@ export default async function PennylanePricesPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Prix depuis Pennylane"
-        description="Chaque ligne des factures fournisseurs lues dans Pennylane donne le prix de l'article correspondant, ramené à son unité de stock. Le coût des fiches techniques suit donc chaque nouvelle facture, sans saisie. Une ligne douteuse est à confirmer une seule fois : la correspondance sert ensuite pour toutes les factures de ce fournisseur."
+        description="ALTAIR lit les prix dans vos factures Pennylane et met à jour chaque produit. Le coût de vos plats suit donc tout seul. Une ligne douteuse ? Confirmez-la une fois : ALTAIR s'en souvient pour les prochaines factures de ce fournisseur."
         actions={
           <Link href="/achats/prix" className="text-sm text-muted hover:text-fg">
             ← Historique des prix
@@ -120,7 +121,7 @@ export default async function PennylanePricesPage({
           }
         >
           Reliez Pennylane à cet établissement : les lignes des factures fournisseurs des 120 derniers jours sont lues à
-          chaque synchronisation.
+          chaque lecture.
         </EmptyState>
       ) : (
         <>
@@ -175,7 +176,7 @@ export default async function PennylanePricesPage({
                                   : "prix illisible"}
                             </span>
                           </td>
-                          <td className="md:min-w-[20rem]">
+                          <td className="md:min-w-80">
                             {canEdit ? (
                               <>
                                 <form action={linkLabelAction} className="flex flex-wrap items-center gap-2">
@@ -259,7 +260,7 @@ export default async function PennylanePricesPage({
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass} data-pennylane-prices>
+                <table className={`${tableClass} ${PHONE_CARDS}`} data-pennylane-prices>
                   <thead>
                     <tr>
                       <th>Article</th>
@@ -277,18 +278,24 @@ export default async function PennylanePricesPage({
                             {l.name}
                           </Link>
                         </td>
-                        <td className="num text-right whitespace-nowrap">
+                        <td data-label="Prix HT" className="num text-right whitespace-nowrap">
                           {formatUnitPrice(l.price)} / {l.unit}
                         </td>
-                        <td className="text-xs">
-                          {l.supplier ?? "—"}
-                          <br />
-                          <span className="text-muted">{day(l.date)}</span>
+                        <td data-label="Fournisseur, date" className="text-xs">
+                          <div className="min-w-0 max-md:text-right">
+                            {l.supplier ?? "—"}
+                            <br />
+                            <span className="text-muted">{day(l.date)}</span>
+                          </div>
                         </td>
-                        <td className="text-xs">
-                          {l.label} <Badge tone="neutral">{METHOD[l.method] ?? l.method}</Badge>
+                        <td data-label="Libellé lu" className="text-xs">
+                          <div className="min-w-0 max-md:text-right">
+                            {l.label} <Badge tone="neutral">{METHOD[l.method] ?? l.method}</Badge>
+                          </div>
                         </td>
-                        <td className="num text-right">{l.lines}</td>
+                        <td data-label="Lignes" className="num text-right">
+                          {l.lines}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

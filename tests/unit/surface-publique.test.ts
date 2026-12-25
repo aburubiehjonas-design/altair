@@ -21,6 +21,9 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "api/haccp/etiquettes/brother/[token]/etiquette.pdf/route.ts": "fichier ou manifeste à jeton aléatoire",
   "api/mesures/route.ts":
     "mesures de vitesse anonymes des navigateurs : 16 Ko au plus, 120 par minute et par IP, aucune donnée lue en retour (204)",
+  "api/notifications/ouvrir/route.ts":
+    "alerte touchée ou lien d'e-mail : lit la session (`openCompany`), société changée pour un membre seulement, page interne",
+  "api/oubli/route.ts": "déconnexion : demande au navigateur d'oublier ses copies, sans lire ni écrire aucune donnée",
   "api/health/route.ts": "état du service, sans donnée",
   "api/session/route.ts":
     "session du navigateur : rend seulement les identifiants de son propre compte et de sa société, null sans session",
@@ -28,8 +31,6 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "api/social/image/[token]/route.ts": "fichier ou manifeste à jeton aléatoire",
   "api/social/video/[token]/route.ts":
     "vidéo lue par Meta (v0.637) : jeton aléatoire, servie seulement si prête et liée à une publication programmée ou publiée",
-  "api/stripe/webhook/route.ts":
-    "événements de Stripe : refusés sans signature valide (secret du serveur, 5 minutes) ; le contenu ne sert qu'à relire l'abonnement chez Stripe",
   "api/wallet/apple/[code]/route.ts":
     "carte de fidélité : code aléatoire, jamais la carte d'une fiche existante (N-01)",
   "api/wallet/google/[code]/route.ts":
@@ -55,12 +56,14 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "controle/pieces/route.ts": "accès contrôleur : lien à jeton, durée limitée, lecture seule",
   "controle/pms/route.ts": "accès contrôleur : lien à jeton, durée limitée, lecture seule",
   "controle/rh/route.ts": "accès contrôleur : lien à jeton, durée limitée, lecture seule",
+  "decouvrir/[...inconnue]/page.tsx": "page introuvable du site public, aucune donnée lue",
   "decouvrir/conseils/[slug]/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/conseils/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/demonstration/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/ecosysteme/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/faq/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/groupes/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
+  "decouvrir/ia-ltair/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/metiers/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/modules/[slug]/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",

@@ -1,10 +1,17 @@
 "use client";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useState } from "react";
-import { unzip } from "fflate";
+import { unzip, unzipSync } from "fflate";
 import { FileArchive, ImagePlus } from "lucide-react";
 import { Alert, Badge, Card, buttonClass, tableClass } from "@/components/ui/primitives";
-import { PHOTO_LOT_BATCH_BYTES, isLotImage, type LotMatch } from "@/lib/services/purchasing/product-photo-lot-rules";
+import {
+  PHOTO_LOT_BATCH_BYTES,
+  sortLotFiles,
+  type LotMatch,
+  type SetAside,
+} from "@/lib/services/purchasing/product-photo-lot-rules";
+import { nomDansZip } from "@/lib/files/nom-zip";
 import { applyPhotoLotAction, planPhotoLotAction } from "./actions";
 
 type Img = { path: string; bytes: Uint8Array; url: string; sha: string };
@@ -19,27 +26,44 @@ async function sha256(bytes: Uint8Array) {
   return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function readImages(list: FileList): Promise<Img[]> {
-  const out: Img[] = [];
+async function readImages(list: FileList): Promise<{ images: Img[]; aside: SetAside[] }> {
+  const out: Img[] = [],
+    aside: SetAside[] = [];
   for (const f of Array.from(list)) {
-    const buf = new Uint8Array(await f.arrayBuffer());
     if (/\.zip$/i.test(f.name)) {
+      const buf = new Uint8Array(await f.arrayBuffer());
+      // Table du ZIP d'abord (rien n'est décompressé), pour nommer chaque image écartée.
+      const all: { path: string; size: number }[] = [];
+      unzipSync(buf, {
+        filter: (e) => {
+          all.push({ path: nomDansZip(e.name), size: e.originalSize });
+          return false;
+        },
+      });
+      const sorted = sortLotFiles(all);
+      aside.push(...sorted.aside);
+      const keep = new Set(sorted.keep);
       const entries = await new Promise<Record<string, Uint8Array>>((ok, ko) =>
-        unzip(buf, { filter: (e) => isLotImage(e.name) && e.originalSize <= 5 * 1024 * 1024 }, (err, r) =>
-          err ? ko(err) : ok(r),
-        ),
+        unzip(buf, { filter: (e) => keep.has(nomDansZip(e.name)) }, (err, r) => (err ? ko(err) : ok(r))),
       );
-      for (const [path, bytes] of Object.entries(entries))
+      for (const [brut, bytes] of Object.entries(entries)) {
+        const path = nomDansZip(brut);
         out.push({
           path,
           bytes,
           sha: await sha256(bytes),
           url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: mimeOf(path) })),
         });
-    } else if (isLotImage(f.name))
+      }
+    } else {
+      const sorted = sortLotFiles([{ path: f.name, size: f.size }]);
+      aside.push(...sorted.aside);
+      if (!sorted.keep.length) continue;
+      const buf = new Uint8Array(await f.arrayBuffer());
       out.push({ path: f.name, bytes: buf, sha: await sha256(buf), url: URL.createObjectURL(f) });
+    }
   }
-  return out.sort((a, b) => a.path.localeCompare(b.path, "fr"));
+  return { images: out.sort((a, b) => a.path.localeCompare(b.path, "fr")), aside };
 }
 
 const STATUS: Record<LotMatch["status"], { label: string; tone: "success" | "warning" | "neutral" | "danger" }> = {
@@ -71,6 +95,8 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
   const [replaceOwn, setReplaceOwn] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Images du fichier déposé qui ne peuvent pas être posées, chacune avec sa raison. */
+  const [aside, setAside] = useState<SetAside[]>([]);
   /** Choix faits dans l'aperçu (v0.358) : fichier → produit choisi (« Changer », « Déposer quand même ») ou « ne pas poser ». */
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
@@ -116,12 +142,20 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
     setError(null);
     setDone(null);
     setPlan(null);
+    setAside([]);
     setOverrides({});
     setEditing(null);
     setBusy("Lecture du ZIP…");
     let read: Img[] = [];
     try {
-      read = await readImages(list);
+      const r = await readImages(list);
+      read = r.images;
+      setAside(r.aside);
+      if (!read.length && r.aside.length) {
+        setBusy(null);
+        setImgs([]);
+        return;
+      }
     } catch {
       setBusy(null);
       setError("Ce fichier ne s'ouvre pas : déposez un ZIP d'images WebP, JPEG ou PNG.");
@@ -235,6 +269,20 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
       <div aria-live="polite" className="space-y-3 empty:hidden">
         {busy && <Alert tone="info" title={busy} />}
         {error && <Alert tone="danger" title={error} />}
+        {aside.length > 0 && (
+          <Alert
+            tone="warning"
+            title={`${aside.length} image${aside.length > 1 ? "s" : ""} du fichier ne ${aside.length > 1 ? "seront" : "sera"} pas posée${aside.length > 1 ? "s" : ""} :`}
+          >
+            <ul className="mt-1 list-disc pl-5" data-photo-lot-aside>
+              {aside.map((x, i) => (
+                <li key={i} className="break-words">
+                  {shortName(x.file)} : {x.reason}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        )}
         {done && (
           <Alert
             tone={done.failed.length ? "warning" : "success"}
@@ -273,7 +321,7 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
               <ImagePlus className="h-4 w-4" aria-hidden /> Poser {toPlace.length} photo{toPlace.length > 1 ? "s" : ""}
             </button>
           </div>
-          <table className={tableClass + " mt-4"}>
+          <PhoneTable className={tableClass + " mt-4"}>
             <thead>
               <tr>
                 <th>Image</th>
@@ -412,7 +460,7 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
                   </tr>
                 ))}
             </tbody>
-          </table>
+          </PhoneTable>
           <datalist id="photo-lot-produits">
             {products.map((p) => (
               <option key={p.id} value={p.name} />

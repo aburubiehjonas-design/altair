@@ -5,24 +5,18 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setWeekPublished } from "@/lib/services/team/planning";
+import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { emargementDay, kioskBoard } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
-import {
-  addManualEvent,
-  applyToPlanning,
-  cancelEvent,
-  dayBoard,
-  kioskPhotoNeeded,
-  kioskQrToken,
-  myPhoneClock,
-  punch,
-  punchOffline,
-  punchQr,
-  setPhoneSettings,
-  setQrEnabled,
-} from "@/lib/services/team/clock";
+import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning } from "@/lib/services/team/clock-validation";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
+import { kioskPhotoNeeded } from "@/lib/services/team/clock-preuves";
+import { kioskQrToken, punchQr, setQrEnabled } from "@/lib/services/team/clock-qr";
+import { myPhoneClock, setPhoneSettings } from "@/lib/services/team/clock-telephone";
+import { punch } from "@/lib/services/team/clock";
+import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";
 
@@ -175,6 +169,40 @@ describe("coupure (deux services)", () => {
     expect([of(soir.id).actualStart, of(soir.id).actualEnd]).toEqual(["18:00", "22:50"]);
   });
 
+  it("report : garde les repas prévus et celui coché au départ, et un service refusé n'arrête pas les autres", async () => {
+    const S = schema.shifts;
+    const omarMidi = await shift(a1, omar, "10:00", "15:00");
+    const omarSoir = await shift(a1, omar, "18:00", "23:00");
+    const zoeMidi = await shift(a1, zoe, "10:00", "15:00");
+    await db.update(S).set({ meals: 2 }).where(eq(S.id, zoeMidi.id));
+    // Omar : le midi, arrivée et départ à la même minute (refusé) ; le soir, repas coché en partant.
+    await manual(omar, "in", "10:00");
+    const leaves = (when: Date, mealTaken: boolean | null) =>
+      db.insert(schema.clockEvents).values({
+        organizationId: A.org.id,
+        establishmentId: a1,
+        employeeId: omar,
+        kind: "out",
+        at: when,
+        day: DAY,
+        source: "borne",
+        status: "ok",
+        createdBy: A.ctx.userId,
+        mealTaken,
+      });
+    await leaves(new Date(at("10:00").getTime() + 30_000), null);
+    await manual(omar, "in", "18:00");
+    await leaves(at("23:00"), true);
+    await manual(zoe, "in", "10:00");
+    await manual(zoe, "out", "15:00");
+    const r = await applyToPlanning(A.ctx, a1, DAY, at("23:59"));
+    expect(r.applied).toBe(2);
+    expect(r.skipped).toEqual([expect.stringMatching(/^Omar .* : Heures réelles/)]);
+    const got = new Map((await db.select().from(S)).map((s) => [s.id, s]));
+    expect(got.get(omarMidi.id)!.validatedAt).toBeNull();
+    expect([omarSoir.id, zoeMidi.id].map((id) => got.get(id)!.meals)).toEqual([1, 2]);
+  });
+
   it("report : un départ sans arrivée ou une période à cheval sur deux services n'est jamais reporté", async () => {
     await shift(a1, omar, "10:00", "15:00");
     await shift(a1, omar, "18:00", "23:00");
@@ -214,6 +242,19 @@ describe("coupure (deux services)", () => {
       .from(schema.shifts)
       .where(and(eq(schema.shifts.organizationId, A.org.id), eq(schema.shifts.startTime, "10:00")));
     expect(marked[0]!.missedClockAlertAt).toBeNull();
+  });
+
+  it("absent toute la journée : ni rappel d'oubli, ni retard à la borne", async () => {
+    await shift(a1, omar, "18:00", "23:00");
+    await shift(a1, zoe, "18:00", "23:00");
+    await setWeekPublished(A.ctx, a1, "2026-11-30", true);
+    await setAbsence(A.ctx, { employeeId: omar, date: DAY, kind: "maladie" });
+    const z = await manual(zoe, "in", "17:55");
+    expect((await runMissedClockAlerts(at("18:20"))).sent).toBe(0);
+    await cancelEvent(A.ctx, z.id, "Erreur de personne", at("23:59"));
+    expect((await runMissedClockAlerts(at("18:25"))).sent).toBe(1);
+    const rows = (await emargementDay(A.ctx, a1, DAY, at("23:59"))).rows;
+    expect(rows.filter((r) => r.employee.id === omar)).toEqual([]);
   });
 });
 

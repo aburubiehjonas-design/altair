@@ -1,8 +1,14 @@
 import { listDeductions, fmtAmount } from "@/lib/services/team/payroll-deductions";
+import { todayParis } from "@/lib/web/scope";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
-import { createDeductionAction, decideAdvanceAction, deleteDeductionAction } from "./deductions-actions";
+import {
+  createDeductionAction,
+  decideAdvanceAction,
+  deleteDeductionAction,
+  endDeductionAction,
+} from "./deductions-actions";
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const ml = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
@@ -40,6 +46,7 @@ export async function DeductionsCard({
                 </b>{" "}
                 demande un acompte de <b>{fmtAmount(r.d.amount)}</b> sur {ml(r.d.monthFrom)}
                 {r.d.note ? ` · ${r.d.note}` : ""}
+                {r.granted ? ` · déjà ${fmtAmount(r.granted)} accordés pour ce mois` : ""}
               </span>
               <span className="flex gap-2">
                 <ActionForm
@@ -75,14 +82,48 @@ export async function DeductionsCard({
                 · {fmtAmount(r.d.amount)}
                 {r.d.kind === "saisie"
                   ? ` par mois · ${r.d.creditor ?? ""} · de ${ml(r.d.monthFrom)}${r.d.monthTo ? ` à ${ml(r.d.monthTo)}` : " jusqu'à nouvel ordre"}`
-                  : ` · ${ml(r.d.monthFrom)}`}
+                  : ` · ${ml(r.d.monthFrom)} · ${r.d.paidOn ? `versé le ${r.d.paidOn.slice(8, 10)}/${r.d.paidOn.slice(5, 7)}` : "à verser"}`}
               </span>
-              <ActionForm
-                action={deleteDeductionAction}
-                hidden={{ id: r.d.id }}
-                submit="Supprimer"
-                buttonClass={`${small} text-danger`}
-              />
+              <span className="flex flex-wrap items-center gap-2">
+                {r.d.kind === "saisie" && r.d.monthTo !== r.d.monthFrom && (
+                  <details className="text-xs">
+                    <summary className={`${small} w-fit cursor-pointer border border-border`}>Arrêter</summary>
+                    <ActionForm
+                      action={endDeductionAction}
+                      hidden={{ id: r.d.id }}
+                      submit="Confirmer"
+                      className="mt-2 flex flex-wrap items-end gap-2"
+                      buttonClass={`${small} bg-accent text-white`}
+                    >
+                      <div>
+                        <Label htmlFor={`d-last-${r.d.id}`}>Dernier mois retenu</Label>
+                        <Input
+                          id={`d-last-${r.d.id}`}
+                          name="lastMonth"
+                          type="month"
+                          required
+                          min={r.d.monthFrom}
+                          max={r.d.monthTo ?? undefined}
+                          defaultValue={month < r.d.monthFrom ? r.d.monthFrom : month}
+                        />
+                      </div>
+                    </ActionForm>
+                  </details>
+                )}
+                <ActionForm
+                  action={deleteDeductionAction}
+                  hidden={{ id: r.d.id, unpaidOnly: r.d.kind === "acompte" && !r.d.paidOn ? "1" : "" }}
+                  submit="Supprimer"
+                  confirm={
+                    r.d.kind === "saisie"
+                      ? "Supprimer cette saisie, y compris les mois déjà retenus ? Pour l'arrêter sans toucher au passé, utilisez « Arrêter »."
+                      : r.d.paidOn
+                        ? "Supprimer cet acompte déjà versé ? La somme remise au salarié ne sera plus reprise sur sa paie."
+                        : "Supprimer cet acompte ? Il ne sera plus déduit de la paie du mois."
+                  }
+                  buttonClass={`${small} text-danger`}
+                />
+              </span>
             </li>
           ))}
         </ul>
@@ -116,7 +157,7 @@ export async function DeductionsCard({
               Type
             </Label>
             <Select id="d-kind" name="kind">
-              <option value="acompte">Acompte versé</option>
+              <option value="acompte">Acompte</option>
               <option value="saisie">Saisie sur salaire</option>
             </Select>
           </div>
@@ -137,8 +178,18 @@ export async function DeductionsCard({
             <Input id="d-to" name="monthTo" type="month" />
           </div>
           <div>
-            <Label htmlFor="d-cred">Créancier (saisie)</Label>
+            <Label
+              htmlFor="d-cred"
+              aide="Pour une saisie sur salaire : à qui l'argent doit être versé. Le nom est sur le courrier reçu. Vide pour un acompte."
+            >
+              Créancier (saisie)
+            </Label>
             <Input id="d-cred" name="creditor" maxLength={160} placeholder="Ex. Trésor public" />
+          </div>
+          <div>
+            <Label htmlFor="d-paid">Versé le (acompte)</Label>
+            <Input id="d-paid" name="paidOn" type="date" defaultValue={todayParis()} />
+            <p className="mt-1 text-xs text-muted">Vide : l&apos;acompte reste « à verser » dans RH › Acomptes.</p>
           </div>
         </ActionForm>
       </details>

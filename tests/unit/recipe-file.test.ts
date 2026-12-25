@@ -7,7 +7,6 @@ import {
   normalizeUnit,
   readRecipeFile,
 } from "@/lib/imports/recipe-file";
-import { guessCourse } from "@/lib/services/purchasing/recipe-import";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 
 describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
@@ -25,6 +24,14 @@ describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
     });
     expect(f.recipes[1]).toMatchObject({ yieldQuantity: "2", yieldUnit: "kg" });
     expect(f.recipes[1]!.lines[0]).toMatchObject({ quantity: "2.2", wastePct: "20" });
+  });
+
+  it("rendement en ml : gardé en cl, la base n'accepte pas les ml", () => {
+    const f = extractRecipes([
+      ["Fiche", "Portions", "Rendement", "Unité de rendement", "Ingrédient", "Quantité", "Unité"],
+      ["Sirop", "1", "750", "ml", "Sucre", "500", "g"],
+    ]);
+    expect(f.recipes[0]).toMatchObject({ yieldQuantity: "75", yieldUnit: "cl" });
   });
 
   it("reconnaît d'autres titres, un titre au-dessus de l'en-tête et signale les lignes illisibles", () => {
@@ -56,7 +63,7 @@ describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
     ).toThrow(RecipeFileError);
   });
 
-  it("unités et type de plat", () => {
+  it("unités", () => {
     expect(["Kg", "gr", "Litre", "CL", "ml", "pce", "U"].map(normalizeUnit)).toEqual([
       "kg",
       "g",
@@ -66,8 +73,5 @@ describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
       "pièce",
       "pièce",
     ]);
-    expect(guessCourse({ name: "Ti-punch", category: "Cocktails", yieldQuantity: null })).toBe("boisson");
-    expect(guessCourse({ name: "Fond brun", category: null, yieldQuantity: "2" })).toBe("preparation");
-    expect(guessCourse({ name: "Burger maison", category: null, yieldQuantity: null })).toBe("plat");
   });
 });

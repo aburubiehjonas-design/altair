@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { addTransport } from "@/lib/services/team/employee-file";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
@@ -15,6 +16,7 @@ import {
   sendTransportRequests,
   submitMyPass,
   transportBoard,
+  withdrawMyPass,
 } from "@/lib/services/team/transport";
 import { closeMonth, monthCloseView } from "@/lib/services/finance/month-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -51,7 +53,7 @@ beforeAll(async () => {
   tom = await mk("Tom");
   sam = await mk("Sam", "7");
   const g = await grantEmployeeAccess(A.ctx, lina);
-  const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  const s = await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.9", userAgent: "vitest" });
   linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
 });
 afterAll(async () => {
@@ -222,5 +224,194 @@ describe("Navigo et transports", () => {
     expect(again.map((a) => a.entityId).sort()).toEqual([sam, tom].sort());
     // Jamais de troisième envoi.
     expect((await runTransportReminders(new Date("2027-01-20T09:00:00Z"), 10, db, { force: true })).sent).toBe(0);
+  });
+
+  it("panne pendant la relance : signalée, refaite une heure après et pas à chaque minute, sans doublon (C12-035)", async () => {
+    const R = schema.employeeTransportRequests;
+    const sent = () => db.$count(R, eq(R.month, "2027-02"));
+    const at = (hhmm: string) => new Date(`2027-02-08T${hhmm}:00Z`);
+    await pool.query(
+      `CREATE FUNCTION panne_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'panne simulée'; END $$;
+       CREATE TRIGGER panne_test BEFORE INSERT ON employee_transport_requests FOR EACH ROW EXECUTE FUNCTION panne_test();`,
+    );
+    try {
+      await expect(runTransportReminders(at("09:00"), 10)).rejects.toThrow(/relances transport.*en échec/);
+    } finally {
+      await pool.query("DROP TRIGGER panne_test ON employee_transport_requests; DROP FUNCTION panne_test();");
+    }
+    expect(await sent()).toBe(0);
+    expect(await runTransportReminders(at("09:01"), 10)).toEqual({ sent: 0, establishments: 0 });
+    const r = await runTransportReminders(at("10:00"), 11);
+    expect(r.sent).toBeGreaterThan(0);
+    expect(await sent()).toBe(r.sent);
+    expect(await runTransportReminders(at("11:30"), 12)).toEqual({ sent: 0, establishments: 0 });
+  });
+
+  it("le salarié retire son envoi non vérifié : la demande redevient ouverte, l'alerte du responsable tombe", async () => {
+    const R = schema.employeeTransportRequests;
+    const month = { coverStart: "2027-12-01", coverEnd: "2027-12-31" };
+    const send = (amount: string) =>
+      submitMyPass(linaCtx, { kind: "navigo_mois", amount, ...month }, pdf(`lina-12-${amount}`));
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "transport_depose"), isNull(schema.notifications.readAt)))
+      ).filter((n) => n.href?.includes("mois=2027-12")).length;
+    const answer = async () =>
+      (
+        await db
+          .select()
+          .from(R)
+          .where(and(eq(R.employeeId, lina), eq(R.month, "2027-12")))
+      )[0]?.answer;
+    await db.insert(R).values({ organizationId: A.org.id, employeeId: lina, month: "2027-12", reason: "manquant" });
+    const wrong = await send("908");
+    expect(await answer()).toBe("depose");
+    expect(await unread()).toBeGreaterThan(0);
+    // C02-105 : refusé par le responsable, il ne répond plus à la demande ; un nouvel envoi y répond.
+    await reviewPass(A.ctx, wrong.id, { accept: false, reason: "Photo illisible" });
+    expect((await answer()) ?? null).toBeNull();
+    await db
+      .update(schema.employeeTransportPasses)
+      .set({ review: "a_verifier" })
+      .where(eq(schema.employeeTransportPasses.id, wrong.id));
+    await db
+      .update(R)
+      .set({ answer: "depose" })
+      .where(and(eq(R.employeeId, lina), eq(R.month, "2027-12")));
+    const mine = (await myTransport(linaCtx, "2027-12-05")).passes;
+    expect(mine.find((p) => p.id === wrong.id)!.canWithdraw).toBe(true);
+    expect(mine.filter((p) => p.review === "valide").some((p) => p.canWithdraw)).toBe(false);
+    await expect(withdrawMyPass(B.ctx, wrong.id)).rejects.toThrow();
+    await withdrawMyPass(linaCtx, wrong.id);
+    expect([(await answer()) ?? null, await unread()]).toEqual([null, 0]);
+    await expect(withdrawMyPass(linaCtx, wrong.id)).rejects.toThrow(/en vérification/);
+    await expect(withdrawMyPass(linaCtx, "abc")).rejects.toThrow(/introuvable/);
+    // Deux envois pour le même mois : retirer le premier laisse la demande répondue et l'alerte du second.
+    const first = await send("908");
+    const second = await send("90,80");
+    // Le même, renvoyé après une coupure ou avec les dates oubliées : dit franchement, pas de titre en double (tour 61).
+    await expect(send("90,80")).rejects.toThrow(
+      /déjà envoyé ce justificatif, du 01\/12\/2027 au 31\/12\/2027.*retirez/,
+    );
+    await withdrawMyPass(linaCtx, first.id);
+    expect(await answer()).toBe("depose");
+    expect(await unread()).toBeGreaterThan(0);
+    // Validé par le responsable : il ne se retire plus.
+    await reviewPass(A.ctx, second.id, { accept: true });
+    await expect(withdrawMyPass(linaCtx, second.id)).rejects.toThrow(/en vérification/);
+  });
+
+  it("valider sans voir le taux ne le ramène pas à 50 % (C02-136)", async () => {
+    const { id } = await addPass(
+      A.ctx,
+      lina,
+      {
+        kind: "navigo_mois",
+        amount: "90,80",
+        coverStart: "2028-03-01",
+        coverEnd: "2028-03-31",
+        employerRatePct: "75",
+      },
+      null,
+    );
+    const manager = { ...A.ctx, role: "manager" as const };
+    const seen = (await transportBoard(manager, est, "2028-03", "2028-03-10")).rows.find((r) => r.employeeId === lina)!;
+    expect(seen.passes.find((p) => p.id === id)).toMatchObject({ rate: null, amount: null });
+    await reviewPass(manager, id, { accept: true, changes: { employerRatePct: "50" } });
+    const rate = async () =>
+      (await db.select().from(schema.employeeTransportPasses).where(eq(schema.employeeTransportPasses.id, id)))[0]!
+        .employerRatePct;
+    expect(Number(await rate())).toBe(75);
+    // La direction, qui voit le taux, peut le changer.
+    await reviewPass(A.ctx, id, { accept: true, changes: { employerRatePct: "60" } });
+    expect(Number(await rate())).toBe(60);
+  });
+
+  it("demande de décembre ouverte en janvier : le formulaire propose décembre, et tout se ferme (C02-121)", async () => {
+    const mia = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Mia",
+        birthName: "Fictif",
+        email: "mia@exemple.test",
+        contract: { ...contract, position: "Serveuse" },
+      })
+    ).id;
+    const g = await grantEmployeeAccess(A.ctx, mia);
+    const s = await acceptInvite(g.token!, "MotDePasse-Mia-1", { ip: "203.0.113.9", userAgent: "vitest" });
+    const ctx = (await loadAccessContext(s.userId, A.org.id))!;
+    const mois = (m: string, fin: string) =>
+      ({ kind: "navigo_mois", amount: "90,80", coverStart: `${m}-01`, coverEnd: `${m}-${fin}` }) as const;
+    await addPass(A.ctx, mia, { ...mois("2026-10", "31"), verified: true }, pdf("mia-10"));
+    const R = schema.employeeTransportRequests;
+    const demande = (month: string, reason: string) =>
+      db.insert(R).values({ organizationId: A.org.id, employeeId: mia, month, reason, sentBy: null });
+    await demande("2026-11", "manquant");
+    await demande("2026-12", "manquant");
+    expect(await myTransport(ctx, "2027-01-02")).toMatchObject({
+      askedMonth: "2026-12",
+      openRequest: { month: "2026-12" },
+    });
+    // Justificatif de décembre remis à la direction : la page ne le redemande plus.
+    await addPass(A.ctx, mia, { ...mois("2026-12", "31"), verified: true }, pdf("mia-12"));
+    expect((await myTransport(ctx, "2027-01-02")).askedMonth).toBe("2026-11");
+    // « Je n'ai plus d'abonnement » : plus aucune demande, celle de novembre comprise.
+    await declareNoPass(ctx, "2027-01");
+    const fin = await myTransport(ctx, "2027-01-02");
+    expect([fin.openRequest, fin.state.needsUpload, fin.askedMonth]).toEqual([null, false, "2027-01"]);
+  });
+
+  it("annuel bientôt fini : le formulaire propose le mois qui suit, puis le mois en cours une fois fini (C02-121)", async () => {
+    const leo = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Léo",
+        birthName: "Fictif",
+        email: "leo@exemple.test",
+        contract: { ...contract, position: "Serveur" },
+      })
+    ).id;
+    const g = await grantEmployeeAccess(A.ctx, leo);
+    const s = await acceptInvite(g.token!, "MotDePasse-Leo-1", { ip: "203.0.113.9", userAgent: "vitest" });
+    const ctx = (await loadAccessContext(s.userId, A.org.id))!;
+    await addPass(
+      A.ctx,
+      leo,
+      { kind: "navigo_annuel", amount: "1000", coverStart: "2026-01-01", coverEnd: "2026-12-31", verified: true },
+      pdf("leo-annuel"),
+    );
+    await db.insert(schema.employeeTransportRequests).values({
+      organizationId: A.org.id,
+      employeeId: leo,
+      month: "2026-12",
+      reason: "expire_bientot",
+      sentBy: null,
+    });
+    expect(await myTransport(ctx, "2026-12-10")).toMatchObject({
+      state: { status: "expire_bientot" },
+      askedMonth: "2027-01",
+    });
+    expect(await myTransport(ctx, "2027-02-02")).toMatchObject({
+      state: { status: "expire" },
+      askedMonth: "2027-02",
+      openRequest: null,
+    });
+  });
+
+  it("Navigo vérifié et montant fixe de transports publics : signalé en fin de mois (C02-187)", async () => {
+    const double = async () =>
+      (await monthCloseView(A.ctx, est, "2026-09")).checks.find((c) => c.key === "transport_double");
+    // Un forfait vélo s'ajoute à l'abonnement : rien à dire.
+    const fixed = { monthlyAmount: "30", startDate: "2026-09-01", endDate: "2026-09-30" };
+    await addTransport(A.ctx, tom, { ...fixed, kind: "mobilites_durables" });
+    expect(await double()).toBeUndefined();
+    await addTransport(A.ctx, tom, { ...fixed, kind: "transports_publics" });
+    expect((await double())?.detail).toContain("Tom Fictif");
+    expect((await double())?.href).toBe(`/equipe/${tom}?onglet=contrats`);
   });
 });

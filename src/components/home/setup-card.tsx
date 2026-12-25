@@ -1,5 +1,14 @@
 import Link from "next/link";
-import { CalendarRange, CheckCircle2, ChevronRight, Circle, Boxes, ShieldCheck, type LucideIcon } from "lucide-react";
+import {
+  CalendarRange,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  Boxes,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { SETUP_LABEL, nextStep, setupProgress, type SetupModule, type SetupStep } from "@/lib/home/setup";
 
@@ -22,12 +31,14 @@ export function SetupCard({ steps, establishmentName }: { steps: SetupStep[]; es
     <section
       aria-label="Mise en place"
       data-home-setup
-      className="mb-6 rounded-2xl border border-accent/30 bg-surface p-4 shadow-xs sm:p-5"
+      className="mb-6 rounded-2xl border border-accent/30 bg-surface px-4 pb-2 pt-4 shadow-xs"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold leading-snug tracking-[-0.01em] sm:text-xl">
+        <h2 className="text-lead font-semibold leading-snug text-fg">
           Mise en place
-          {establishmentName ? <span className="font-normal text-muted"> · {establishmentName}</span> : null}
+          {establishmentName ? (
+            <span className="font-normal text-muted wrap-anywhere"> · {establishmentName}</span>
+          ) : null}
         </h2>
         <p className="text-meta text-muted" data-setup-progress>
           <span className="num font-semibold text-accent">
@@ -58,9 +69,9 @@ export function SetupCard({ steps, establishmentName }: { steps: SetupStep[]; es
           href={next.href}
           style={tone(next.module)}
           data-setup-next={next.key}
-          className="mt-4 flex min-h-16 items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-white shadow-xs touch-manipulation hover:opacity-95"
+          className="mt-3 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-accent px-4 py-3 text-white shadow-xs touch-manipulation hover:opacity-95"
         >
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 basis-30">
             <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-white/80">
               Prochaine étape · {SETUP_LABEL[next.module]}
             </span>
@@ -72,78 +83,85 @@ export function SetupCard({ steps, establishmentName }: { steps: SetupStep[]; es
         </Link>
       )}
 
-      <div className="mt-4 grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
-        {modules.map((m) => {
-          const list = steps.filter((s) => s.module === m);
-          const I = ICON[m];
-          const allDone = list.every((s) => s.done || s.optional);
-          return (
-            <div key={m} style={tone(m)} data-setup-module={m} data-done={allDone ? "1" : "0"}>
-              <h3 className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
-                <span
-                  aria-hidden
-                  className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--tone-soft)] text-[var(--tone)]"
-                >
-                  <I className="h-4 w-4" />
-                </span>
-                {SETUP_LABEL[m]}
-                <span className="num ml-auto text-xs font-medium text-muted">
-                  {list.filter((s) => s.done).length}/{list.length}
-                </span>
-              </h3>
-              <ol className="space-y-1">
-                {list.map((s) => {
-                  const open = !s.done && !s.waitsFor;
-                  const body = (
-                    <>
-                      {s.done ? (
-                        <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden />
-                      ) : (
-                        <Circle className="h-5 w-5 shrink-0 text-muted" aria-hidden />
-                      )}
-                      <span
-                        className={cn("min-w-0 flex-1 text-sm", s.done ? "text-muted line-through" : "font-medium")}
-                      >
-                        {s.label}
-                        {s.optional && !s.done ? <span className="font-normal text-muted"> (facultatif)</span> : null}
-                      </span>
-                      {s.done ? (
-                        <span className="sr-only">fait</span>
-                      ) : s.waitsFor ? (
-                        <span className="shrink-0 text-xs text-muted">{s.waitsFor}</span>
-                      ) : (
-                        <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
-                      )}
-                    </>
-                  );
-                  const row = "flex min-h-11 items-center gap-2.5 rounded-xl px-2 py-1.5";
-                  return (
-                    <li key={s.key} data-setup-step={s.key} data-done={s.done ? "1" : "0"}>
-                      {open ? (
-                        <div className="flex items-center gap-1">
-                          <Link href={s.href} className={cn(row, "flex-1 touch-manipulation hover:bg-surface-2")}>
-                            {body}
-                          </Link>
-                          {s.alt && (
-                            <Link
-                              href={s.alt.href}
-                              className="shrink-0 rounded-lg px-2 py-2 text-xs font-semibold text-accent hover:bg-surface-2"
-                            >
-                              {s.alt.label}
+      {/* Audit 360° (C08-005) : la prochaine étape suffit pour avancer ; la liste complète s'ouvre d'un toucher. */}
+      <details className="group mt-2" data-setup-all>
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-meta font-semibold text-accent sm:min-h-8">
+          Voir toutes les étapes
+          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="mt-2 grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(min(15rem,100%),1fr))]">
+          {modules.map((m) => {
+            const list = steps.filter((s) => s.module === m);
+            const I = ICON[m];
+            const allDone = list.every((s) => s.done || s.optional);
+            return (
+              <div key={m} style={tone(m)} data-setup-module={m} data-done={allDone ? "1" : "0"}>
+                <h3 className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
+                  <span
+                    aria-hidden
+                    className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--tone-soft)] text-[var(--tone)]"
+                  >
+                    <I className="h-4 w-4" />
+                  </span>
+                  {SETUP_LABEL[m]}
+                  <span className="num ml-auto text-xs font-medium text-muted">
+                    {list.filter((s) => s.done).length}/{list.length}
+                  </span>
+                </h3>
+                <ol className="space-y-1">
+                  {list.map((s) => {
+                    const open = !s.done && !s.waitsFor;
+                    const body = (
+                      <>
+                        {s.done ? (
+                          <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden />
+                        ) : (
+                          <Circle className="h-5 w-5 shrink-0 text-muted" aria-hidden />
+                        )}
+                        <span
+                          className={cn("min-w-0 flex-1 text-sm", s.done ? "text-muted line-through" : "font-medium")}
+                        >
+                          {s.label}
+                          {s.optional && !s.done ? <span className="font-normal text-muted"> (facultatif)</span> : null}
+                        </span>
+                        {s.done ? (
+                          <span className="sr-only">fait</span>
+                        ) : s.waitsFor ? (
+                          <span className="shrink-0 text-xs text-muted">{s.waitsFor}</span>
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+                        )}
+                      </>
+                    );
+                    const row = "flex min-h-11 items-center gap-2.5 rounded-xl px-2 py-1.5";
+                    return (
+                      <li key={s.key} data-setup-step={s.key} data-done={s.done ? "1" : "0"}>
+                        {open ? (
+                          <div className="flex items-center gap-1">
+                            <Link href={s.href} className={cn(row, "flex-1 touch-manipulation hover:bg-surface-2")}>
+                              {body}
                             </Link>
-                          )}
-                        </div>
-                      ) : (
-                        <div className={row}>{body}</div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          );
-        })}
-      </div>
+                            {s.alt && (
+                              <Link
+                                href={s.alt.href}
+                                className="shrink-0 rounded-lg px-2 py-2 text-xs font-semibold text-accent hover:bg-surface-2"
+                              >
+                                {s.alt.label}
+                              </Link>
+                            )}
+                          </div>
+                        ) : (
+                          <div className={row}>{body}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            );
+          })}
+        </div>
+      </details>
     </section>
   );
 }

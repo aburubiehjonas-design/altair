@@ -26,7 +26,10 @@ function fail(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof CampaignError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[marketing]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été envoyé ni enregistré." };
+  return {
+    status: "error",
+    message: "Erreur technique : rien n'a été envoyé ni enregistré. Réessayez dans un instant.",
+  };
 }
 const input = (f: FormData): CampaignInput => ({
   establishmentId: str(f, "establishmentId"),
@@ -55,7 +58,7 @@ export async function updateCampaignAction(_p: FormState, f: FormData): Promise<
   const s = await requirePage("marketing.manage");
   const id = str(f, "id");
   try {
-    await updateCampaign(s.ctx, id, input(f));
+    await updateCampaign(s.ctx, id, input(f), undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }
@@ -107,7 +110,7 @@ export async function sendCampaignAction(_p: FormState, f: FormData): Promise<Fo
   const id = str(f, "id");
   let n: number;
   try {
-    n = (await sendCampaign(s.ctx, id, todayParis())).recipients;
+    n = (await sendCampaign(s.ctx, id, todayParis(), undefined, str(f, "vue"))).recipients;
   } catch (e) {
     return fail(e);
   }

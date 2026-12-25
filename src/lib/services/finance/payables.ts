@@ -13,7 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
 import { invoiceBoard } from "@/lib/services/finance/invoice-board";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 import { UNPROCESSED_PAYMENT_STATUS } from "@/lib/pennylane/client";
@@ -70,6 +70,30 @@ export function dueBucket(dueDate: string | null, today: string): { bucket: DueB
 }
 
 /**
+ * Reste à payer : celui de Pennylane, sinon le montant TTC entier, comme sur la page Trésorerie. Une facture non payée
+ * sans reste écrit disparaissait de « À payer » alors qu'elle comptait dans la prévision (C19-065).
+ */
+const leftOf = (r: { remaining: string | null; amount: string | null }) => r.remaining ?? r.amount;
+const isManual = (d: string | null): d is "pay" | "hold" => d === "pay" || d === "hold";
+const isOpen = (left: string | null) => !!left && !Money.of(left).isZero() && !Money.of(left).isNegative();
+
+/** Facture à montrer comme « en retard de paiement » : échue, à payer, paiement pas encore parti. */
+export const isOverdue = (p: Payable) => p.bucket === "retard" && p.decision === "pay" && !p.onItsWay;
+
+/**
+ * Factures en retard de paiement (accueil). Le contrôle des commandes, la partie lente, ne sert qu'à en retenir : il n'est
+ * fait que s'il en reste au moins une à juger, sur la même période que « À payer », donc la liste est la même.
+ */
+export async function overduePayables(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<Payable[]> {
+  return (await payables(ctx, establishmentIds, today, dbx, { overdueOnly: true })).filter(isOverdue);
+}
+
+/**
  * Factures fournisseurs non payées (reste à payer > 0) de toutes dates, la plus urgente d'abord. Droit « finance.view » ;
  * la proposition automatique a besoin aussi de « purchases.view » (sinon tout est « Bon à payer » sauf décision posée).
  */
@@ -78,6 +102,8 @@ export async function payables(
   establishmentIds: string[],
   today: string,
   dbx: DB = defaultDb,
+  /** `overdueOnly` : l'appelant ne garde que les factures en retard (`isOverdue`) ; les autres n'ont pas de proposition. */
+  opts: { overdueOnly?: boolean } = {},
 ): Promise<Payable[]> {
   assertPermission(ctx, "finance.view");
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
@@ -111,11 +137,20 @@ export async function payables(
           sql`coalesce(${R.raw}->>'payment_status', '') <> ${UNPROCESSED_PAYMENT_STATUS}`,
         ),
       )
-  ).filter((r) => r.remaining && !Money.of(r.remaining).isZero() && !Money.of(r.remaining).isNegative());
+  ).filter((r) => isOpen(leftOf(r)));
   if (!rows.length) return [];
   // Proposition automatique : écarts et doublons des factures (lot 1), sur la période couverte par les factures à payer.
   const auto = new Map<string, string>();
-  if (hasPermission(ctx, "purchases.view")) {
+  // Seule une facture en retard, sans décision posée et dont le paiement n'est pas parti attend cette proposition.
+  const toJudge =
+    !opts.overdueOnly ||
+    rows.some(
+      (r) =>
+        dueBucket(r.dueDate, today).bucket === "retard" &&
+        !isManual(r.payDecision) &&
+        !ON_ITS_WAY.has(r.rawStatus ?? ""),
+    );
+  if (toJudge && hasPermission(ctx, "purchases.view")) {
     const dates = rows
       .map((r) => r.date)
       .filter((d): d is string => !!d)
@@ -134,7 +169,7 @@ export async function payables(
       const { bucket, daysLate } = dueBucket(r.dueDate, today);
       // Test de charge 20 restaurants (v0.468) : seul le statut brut est lu, pas toute la pièce Pennylane.
       const st = r.rawStatus ?? "";
-      const manual = r.payDecision === "pay" || r.payDecision === "hold" ? r.payDecision : null;
+      const manual = isManual(r.payDecision) ? r.payDecision : null;
       const autoHold = auto.get(r.id) ?? null;
       return {
         id: r.id,
@@ -143,7 +178,7 @@ export async function payables(
         number: r.number,
         date: r.date,
         dueDate: r.dueDate,
-        remainingTtc: Money.of(r.remaining!),
+        remainingTtc: Money.of(leftOf(r)!),
         bucket,
         daysLate,
         decision: manual ?? (autoHold ? "hold" : "pay"),
@@ -174,7 +209,7 @@ export async function unprocessedPayables(
   if (!scope.length) return { count: 0, totalTtc: Money.zero() };
   const R = schema.pennylaneRecords;
   const rows = await dbx
-    .select({ remaining: R.remaining })
+    .select({ remaining: R.remaining, amount: R.amount })
     .from(R)
     .where(
       and(
@@ -185,10 +220,8 @@ export async function unprocessedPayables(
         sql`${R.raw}->>'payment_status' = ${UNPROCESSED_PAYMENT_STATUS}`,
       ),
     );
-  const open = rows.filter(
-    (r) => r.remaining && !Money.of(r.remaining).isZero() && !Money.of(r.remaining).isNegative(),
-  );
-  return { count: open.length, totalTtc: open.reduce((t, r) => t.add(Money.of(r.remaining!)), Money.zero()) };
+  const open = rows.filter((r) => isOpen(leftOf(r)));
+  return { count: open.length, totalTtc: open.reduce((t, r) => t.add(Money.of(leftOf(r)!)), Money.zero()) };
 }
 
 /** Avoir fournisseur pas encore utilisé (reste négatif dans Pennylane) : à déduire du total à payer (audit FI-13). */
@@ -230,17 +263,19 @@ export async function supplierCredits(
         inArray(R.establishmentId, scope),
         eq(R.kind, "supplier_invoice"),
         inArray(R.paymentStatus, ["unpaid", "partial"]),
+        // Comme les factures : un avoir encore « à traiter » dans Pennylane n'entre pas dans « À payer ».
+        sql`coalesce(${R.raw}->>'payment_status', '') <> ${UNPROCESSED_PAYMENT_STATUS}`,
       ),
     );
   return rows
-    .filter((r) => r.amount && r.remaining && Money.of(r.amount).isNegative() && Money.of(r.remaining).isNegative())
+    .filter((r) => r.amount && Money.of(r.amount).isNegative() && Money.of(leftOf(r)!).isNegative())
     .map((r) => ({
       id: r.id,
       establishmentId: r.establishmentId,
       supplier: r.supplier ?? r.label,
       number: r.number,
       date: r.date,
-      amountTtc: Money.of(r.remaining!).negate(),
+      amountTtc: Money.of(leftOf(r)!).negate(),
     }))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 }
@@ -270,6 +305,7 @@ export async function setPayDecision(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "bank.manage");
+  if (!isUuid(recordId)) throw new PayableError("Facture introuvable.", { code: "introuvable" });
   const R = schema.pennylaneRecords;
   const [r] = await dbx
     .select({

@@ -1,3 +1,4 @@
+import { MonthInput } from "@/components/ui/month-input";
 import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, PenLine, Printer } from "lucide-react";
 import { StatsDockToggle } from "@/components/planning/stats-dock";
@@ -6,28 +7,13 @@ import { buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { WeekActions, DuplicateWeekButton } from "./editors";
 import { EmployeeSearch, EstablishmentSelect, MoreMenu, WeekPicker, SelectionBar, UndoButtons } from "./grid";
+import { ViewSwitch } from "./view-switch";
 import type { PlanningView } from "./view-data";
 
 /** Barre du haut du planning : établissement, recherche, semaine, vues, actions. */
 export function PlanningToolbar({ v }: { v: PlanningView }) {
-  const {
-    scope,
-    est,
-    today,
-    monday,
-    vue,
-    jour,
-    w,
-    canManage,
-    teamFilter,
-    eq,
-    base,
-    weekHref,
-    c,
-    weekLabel,
-    seg,
-    hourBank,
-  } = v;
+  const { scope, est, today, monday, vue, jour, w, canManage, teamFilter, eq, base, weekHref, c, weekLabel, hourBank } =
+    v;
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2" data-planning-toolbar>
@@ -71,27 +57,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
             </Link>
           </span>
         </div>
-        <div className="hidden gap-1 rounded-btn border border-border bg-surface p-0.5 text-meta shadow-xs sm:flex">
-          <Link
-            href={`${base}&semaine=${monday}`}
-            aria-current={vue === "semaine" ? "page" : undefined}
-            className={seg(vue === "semaine")}
-          >
-            Semaine
-          </Link>
-          <Link
-            href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`}
-            aria-current={vue === "jour" ? "page" : undefined}
-            className={seg(vue === "jour")}
-          >
-            Jour
-          </Link>
-          {vue === "heures" && (
-            <span aria-current="page" className={seg(true)}>
-              Heures et budget
-            </span>
-          )}
-        </div>
+        <ViewSwitch base={base} monday={monday} jour={jour} vue={vue} />
         <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:[&>[data-week-actions]]:ml-auto">
           <UndoButtons />
           {vue === "semaine" && <SelectionBar />}
@@ -121,9 +87,8 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
                 Planning du mois (tableau)
               </label>
               <div className="flex gap-1.5">
-                <input
+                <MonthInput
                   id="export-mois"
-                  type="month"
                   name="mois"
                   required
                   defaultValue={addDays(monday, 3).slice(0, 7)}

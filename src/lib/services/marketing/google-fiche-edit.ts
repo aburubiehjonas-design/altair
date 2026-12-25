@@ -4,13 +4,14 @@
  * Droits : lecture `marketing.view`, envoi `marketing.manage` ; établissement vérifié ; organisation de démonstration
  * refusée (aucun appel) ; chaque envoi audité (champs avant / après) ; seuls les champs modifiés partent chez Google.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { GoogleError, type GoogleFetcher } from "@/lib/google/business";
 import {
   buildAttributesPatch,
   buildFichePatch,
+  fichePart,
   patchAttributes,
   patchFiche,
   readAttributes,
@@ -30,7 +31,6 @@ import {
   locationOf,
   orgConnection,
   safeError,
-  type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -95,6 +95,8 @@ export async function saveGoogleFiche(
   dbx: DB = defaultDb,
   f?: GoogleFetcher,
   now: Date = new Date(),
+  /** Partie telle qu'affichée dans le formulaire : changée entre-temps sur Google, rien n'est écrasé. */
+  seen?: { section: string; value: string },
 ): Promise<{ sent: string[] }> {
   assertPermission(ctx, "marketing.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -107,47 +109,54 @@ export async function saveGoogleFiche(
   const current = await readFiche(token, l.location, f);
   const patch = buildFichePatch(current, changes);
   if (!patch) return { sent: [] };
+  if (seen?.value && fichePart(current, seen.section) !== seen.value)
+    throw new GoogleError(
+      "Cette partie a changé sur Google depuis l'ouverture de la page : rien n'est envoyé. Rechargez la page, puis refaites votre modification.",
+    );
   await patchFiche(token, l.location, patch, f);
   // Infos de la fiche gardées pour « Ma fiche » : relues à la prochaine synchronisation (marquées à relire).
-  const cfg = (l.conn.publicConfig ?? {}) as GoogleEstConfig;
-  if (cfg.insights)
-    await dbx
+  // Seul ce repère est écrit : une lecture des avis faite pendant l'échange avec Google n'est pas écrasée.
+  await dbx.transaction(async (tx) => {
+    await tx
       .update(schema.integrationConnections)
-      .set({ publicConfig: { ...cfg, insights: { ...cfg.insights, fetchedAt: new Date(0).toISOString() } } })
+      .set({
+        publicConfig: sql`coalesce(${schema.integrationConnections.publicConfig}, '{}'::jsonb) || '{"insightsRefresh": true}'::jsonb`,
+      })
       .where(eq(schema.integrationConnections.id, l.conn.id));
-  const pick = (o: FicheEdit | FicheChanges, isCurrent: boolean) =>
-    Object.fromEntries(
-      patch.updateMask.map((m) => {
-        const k = MASK_KEYS[m] ?? m;
-        const cur = o as FicheEdit;
-        // Valeurs « avant » lues sur la fiche Google (formes structurées), « après » telles que demandées.
-        const v = isCurrent
-          ? k === "address"
-            ? cur.addressParts
-            : k === "categories"
-              ? cur.categoryRefs
-              : k === "openInfo"
-                ? { status: cur.openStatus, openingDate: cur.openingDate }
-                : k === "phone"
-                  ? { phone: cur.phone, additionalPhones: cur.additionalPhones }
-                  : (o as Record<string, unknown>)[k]
-          : k === "phone"
-            ? {
-                phone: (o as FicheChanges).phone ?? null,
-                additionalPhones: (o as FicheChanges).additionalPhones ?? null,
-              }
-            : (o as Record<string, unknown>)[k];
-        return [k, v ?? null];
-      }),
-    );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "google.fiche_update",
-    entityType: "establishment",
-    entityId: establishmentId,
-    before: pick(current, true),
-    after: { ...pick(changes, false), updateMask: patch.updateMask },
+    const pick = (o: FicheEdit | FicheChanges, isCurrent: boolean) =>
+      Object.fromEntries(
+        patch.updateMask.map((m) => {
+          const k = MASK_KEYS[m] ?? m;
+          const cur = o as FicheEdit;
+          // Valeurs « avant » lues sur la fiche Google (formes structurées), « après » telles que demandées.
+          const v = isCurrent
+            ? k === "address"
+              ? cur.addressParts
+              : k === "categories"
+                ? cur.categoryRefs
+                : k === "openInfo"
+                  ? { status: cur.openStatus, openingDate: cur.openingDate }
+                  : k === "phone"
+                    ? { phone: cur.phone, additionalPhones: cur.additionalPhones }
+                    : (o as Record<string, unknown>)[k]
+            : k === "phone"
+              ? {
+                  phone: (o as FicheChanges).phone ?? null,
+                  additionalPhones: (o as FicheChanges).additionalPhones ?? null,
+                }
+              : (o as Record<string, unknown>)[k];
+          return [k, v ?? null];
+        }),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "google.fiche_update",
+      entityType: "establishment",
+      entityId: establishmentId,
+      before: pick(current, true),
+      after: { ...pick(changes, false), updateMask: patch.updateMask },
+    });
   });
   return { sent: patch.updateMask };
 }

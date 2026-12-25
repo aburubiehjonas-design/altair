@@ -1,0 +1,429 @@
+/**
+ * Publications automatiques sur Instagram et Facebook (v0.2510), sur le modèle des actualités Google : des jours et une heure,
+ * des sources réelles (Mes photos, fermetures, plats les plus vendus, moments de l'année, beaux avis), le même texte préparé
+ * par les modèles d'ALTAIR, et toujours une photo du restaurant (Instagram n'accepte pas de texte seul).
+ *
+ * - Interrupteur `auto_photos`, coupé par défaut. Avec validation (par défaut) : la publication attend une personne.
+ * - Sans validation : elle part seule à son heure. Restent toujours à relire : un avis client, un texte avec un mot interdit,
+ *   et tout ce qui se prépare quand Facebook n'est pas relié ou que la personne qui a réglé n'a plus ses droits.
+ * - Préparée au plus deux jours avant, une par jour au plus, jamais en démonstration ni pendant l'arrêt d'urgence.
+ * Droits : `marketing.view` (voir), `marketing.manage` (régler). Chaque écriture est auditée.
+ */
+import { ALCOHOL_HOLD, mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { randomBytes } from "node:crypto";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { z } from "zod";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { photoSubject, pickSource, slotsFor, templateDraft, type PostFacts } from "@/lib/google-posts/rules";
+import { findForbiddenWords } from "@/lib/reputation/rules";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { notify } from "@/lib/services/core/feedback";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { closedDays, estInfo, gatherCommonFacts, menuDrinks } from "@/lib/services/marketing/post-facts";
+import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
+import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
+import { SocialError } from "@/lib/services/marketing/social-commun";
+import { activeConnection } from "@/lib/services/marketing/social-connexion";
+import { marketingManagers } from "@/lib/services/marketing/social-envoi";
+import { socialPhotoQueue, toJpeg } from "@/lib/services/marketing/social-images";
+import { automationState } from "@/lib/services/steering/automations";
+import {
+  addDaysIso,
+  captionProblems,
+  isHHMM,
+  isNetwork,
+  parisDay,
+  parisInstant,
+  parseHashtags,
+  withHashtags,
+  type SocialSource,
+  type SocialStatus,
+} from "@/lib/social/rules";
+
+const S = schema.socialSettings,
+  P = schema.socialPosts,
+  M = schema.mediaAssets;
+type Settings = typeof S.$inferSelect;
+
+/** Heures d'avance d'une publication préparée : le temps de la voir dans le calendrier et de l'écarter. */
+export const LEAD_HOURS = 48;
+/** Photos essayées : dix fichiers illisibles en tête arrêtaient tout (C12-093). */
+const PHOTOS_ESSAYEES = 60;
+/** Origines préparées par ALTAIR seul (ni la main d'une personne, ni une campagne du groupe). */
+const AUTO_SOURCES: readonly SocialSource[] = ["photo", "fermeture", "meilleures_ventes", "saison", "avis"];
+const SOURCE_KEYS = ["srcPhotos", "srcClosures", "srcBestSellers", "srcSeasonal", "srcReviews"] as const;
+const SWITCH_OF: Partial<Record<SocialSource, (typeof SOURCE_KEYS)[number]>> = {
+  photo: "srcPhotos",
+  fermeture: "srcClosures",
+  meilleures_ventes: "srcBestSellers",
+  saison: "srcSeasonal",
+  avis: "srcReviews",
+};
+/** Même origine des deux côtés : la fermeture s'appelle « horaires » dans les faits partagés avec Google. */
+const sourceOf = (s: PostFacts["source"]) => (s === "horaires" ? "fermeture" : s) as SocialSource;
+const factSourceOf = (s: string) => (s === "fermeture" ? "horaires" : s);
+
+/* ──────────────── Réglages ──────────────── */
+
+export const autoSchema = z
+  .object({
+    enabled: z.boolean(),
+    networks: z
+      .array(z.string())
+      .transform((a) => [...new Set(a)])
+      .refine((a) => a.length > 0 && a.every(isNetwork), "Choisissez au moins un réseau."),
+    mode: z.enum(["weekdays", "per_week"], { message: "Rythme invalide." }),
+    weekdays: z.array(z.coerce.number().int().min(1).max(7)).transform((a) => [...new Set(a)].sort()),
+    perWeek: z.coerce.number().int().min(1, "Entre 1 et 7 par semaine.").max(7, "Entre 1 et 7 par semaine."),
+    time: z.string().trim().refine(isHHMM, "Heure incomplète : écrivez-la comme 12:00."),
+    srcPhotos: z.boolean(),
+    srcClosures: z.boolean(),
+    srcBestSellers: z.boolean(),
+    srcSeasonal: z.boolean(),
+    srcReviews: z.boolean(),
+    requireApproval: z.boolean(),
+  })
+  .superRefine((v, c) => {
+    if (v.mode === "weekdays" && !v.weekdays.length)
+      c.addIssue({ code: "custom", message: "Choisissez au moins un jour." });
+    if (!SOURCE_KEYS.some((k) => v[k]))
+      c.addIssue({ code: "custom", message: "Choisissez au moins une source : photos, fermetures, plats…" });
+  });
+export type SocialAutoInput = z.input<typeof autoSchema>;
+export type SocialAuto = z.output<typeof autoSchema>;
+
+const valuesOf = (r: Settings | undefined): SocialAuto => ({
+  enabled: r?.autoPhotos ?? false,
+  networks: r?.autoNetworks ?? ["instagram", "facebook"],
+  mode: r?.autoWeekdays.length ? "weekdays" : "per_week",
+  weekdays: r?.autoWeekdays ?? [],
+  perWeek: r?.photosPerWeek ?? DEFAULT_SOCIAL_SETTINGS.photosPerWeek,
+  time: r?.photoTime ?? DEFAULT_SOCIAL_SETTINGS.photoTime,
+  srcPhotos: r?.srcPhotos ?? true,
+  srcClosures: r?.srcClosures ?? true,
+  srcBestSellers: r?.srcBestSellers ?? true,
+  srcSeasonal: r?.srcSeasonal ?? true,
+  srcReviews: r?.srcReviews ?? false,
+  requireApproval: r?.requireApproval ?? true,
+});
+const rhythm = (v: SocialAuto) => ({
+  scheduleMode: v.mode,
+  weekdays: v.weekdays,
+  perWeek: v.perWeek,
+  postTime: v.time,
+});
+
+async function settingsRow(organizationId: string, establishmentId: string, dbx: DB) {
+  const [r] = await dbx
+    .select()
+    .from(S)
+    .where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, organizationId)));
+  return r;
+}
+
+export async function getSocialAuto(
+  ctx: AccessContext,
+  establishmentId: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const v = valuesOf(await settingsRow(ctx.organizationId, e.id, dbx));
+  const [conn, state, photos] = await Promise.all([
+    activeConnection(ctx.organizationId, e.id, dbx),
+    automationState(ctx.organizationId, dbx),
+    socialPhotoQueue(ctx.organizationId, e.id, dbx, 1),
+  ]);
+  return {
+    ...v,
+    linked: !!conn,
+    paused: state.paused,
+    hasPhoto: photos.length > 0,
+    /** Prochain créneau du rythme enregistré, ou null si rien n'est actif. */
+    next: v.enabled ? (slotsFor(rhythm(v), parisDay(now), 9).find((d) => d > now) ?? null) : null,
+  };
+}
+
+/**
+ * Enregistre le rythme, les sources et qui valide. Ce qu'ALTAIR avait préparé et que personne n'a validé suit les nouveaux
+ * réglages : écarté s'il n'en fait plus partie, remis « à valider » si la validation est demandée.
+ */
+export async function saveSocialAuto(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: SocialAutoInput,
+  now = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const parsed = autoSchema.safeParse(input);
+  if (!parsed.success) throw new SocialError(parsed.error.issues[0]?.message ?? "Réglages invalides.");
+  const v = parsed.data;
+  const values = {
+    autoPhotos: v.enabled,
+    autoNetworks: v.networks,
+    autoWeekdays: v.mode === "weekdays" ? v.weekdays : [],
+    photosPerWeek: v.perWeek,
+    photoTime: v.time,
+    srcPhotos: v.srcPhotos,
+    srcClosures: v.srcClosures,
+    srcBestSellers: v.srcBestSellers,
+    srcSeasonal: v.srcSeasonal,
+    srcReviews: v.srcReviews,
+    requireApproval: v.requireApproval,
+    updatedBy: ctx.userId,
+    updatedAt: now,
+  };
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `reseaux-reglages:${e.id}`);
+    const before = valuesOf(await settingsRow(ctx.organizationId, e.id, tx as unknown as DB));
+    await tx
+      .insert(S)
+      .values({ establishmentId: e.id, organizationId: ctx.organizationId, ...values })
+      .onConflictDoUpdate({
+        target: S.establishmentId,
+        set: values,
+        setWhere: eq(S.organizationId, ctx.organizationId),
+      });
+    const mine = and(
+      eq(P.organizationId, ctx.organizationId),
+      eq(P.establishmentId, e.id),
+      inArray(P.source, [...AUTO_SOURCES]),
+      isNull(P.approvedBy),
+      inArray(P.status, ["a_valider", "planifie"]),
+      gt(P.scheduledAt, now),
+      // Déjà parue ou en route sur un réseau : on n'y touche plus.
+      sql`${P.external} = '{}'::jsonb`,
+    );
+    const pending = await tx.select({ id: P.id, source: P.source, at: P.scheduledAt }).from(P).where(mine);
+    // Rythme inchangé : une publication déplacée à la main garde sa date.
+    const sameRhythm = JSON.stringify(rhythm(before)) === JSON.stringify(rhythm(v));
+    const wanted = new Set(slotsFor(rhythm(v), parisDay(now), 9).map((d) => d.getTime()));
+    const cancel = pending
+      .filter((p) => {
+        const k = SWITCH_OF[p.source as SocialSource];
+        return !v.enabled || (!sameRhythm && !wanted.has(p.at.getTime())) || (k !== undefined && !v[k]);
+      })
+      .map((p) => p.id);
+    // Origine libérée (sourceKey vidé) : le même fait peut servir au créneau du nouveau rythme.
+    if (cancel.length)
+      await tx
+        .update(P)
+        .set({ status: "annule", sourceKey: null, lastError: null, updatedAt: now })
+        .where(and(mine, inArray(P.id, cancel)));
+    if (pending.length > cancel.length)
+      await tx
+        .update(P)
+        .set({
+          networks: v.networks,
+          ...(v.requireApproval ? { status: "a_valider", approvedAt: null } : {}),
+          updatedAt: now,
+        })
+        .where(mine);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.auto_save",
+      entityType: "establishment",
+      entityId: e.id,
+      before,
+      after: { ...v, cancelled: cancel.length },
+    });
+    return { cancelled: cancel.length };
+  });
+}
+
+/* ──────────────── Préparation (planificateur) ──────────────── */
+
+/** La personne qui a enregistré les réglages, si elle peut encore gérer le marketing de l'établissement. */
+async function preparerCtx(st: Settings, dbx: DB): Promise<AccessContext | null> {
+  if (!st.updatedBy) return null;
+  const [u] = await dbx
+    .select({ disabledAt: schema.users.disabledAt })
+    .from(schema.users)
+    .where(eq(schema.users.id, st.updatedBy));
+  if (!u || u.disabledAt) return null;
+  const ctx = await loadAccessContext(st.updatedBy, st.organizationId, dbx);
+  return ctx && hasPermission(ctx, "marketing.manage") && canAccessEstablishment(ctx, st.establishmentId) ? ctx : null;
+}
+
+/** Première photo lisible de la file (jamais publiée d'abord), ou null. */
+async function nextPhoto(st: Settings, dbx: DB, sober?: readonly string[]) {
+  for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
+    if (sober && mentionsAlcohol(ph.title, sober)) continue;
+    const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
+    if (m && (await toJpeg(m.data, m.mime))) return ph;
+  }
+  return null;
+}
+
+/** Une passe pour les établissements où la préparation est active. Rend le nombre de publications créées. */
+export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const O = schema.organizations;
+  const list = await dbx
+    .select({ s: S })
+    .from(S)
+    .innerJoin(O, eq(O.id, S.organizationId))
+    .where(and(eq(O.isDemo, false), isNull(O.suspendedAt), isNotNull(S.updatedBy), eq(S.autoPhotos, true)));
+  let created = 0;
+  for (const { s: st } of list) {
+    try {
+      if ((await automationState(st.organizationId, dbx)).paused) continue;
+      const r = await prepareFor(st, now, dbx);
+      created += r.created;
+      if (r.toApprove)
+        await notify(dbx, st.organizationId, await marketingManagers(st.organizationId, st.establishmentId, dbx), {
+          kind: "social_a_valider",
+          establishmentId: st.establishmentId,
+          title: `${r.toApprove} publication${r.toApprove > 1 ? "s" : ""} Instagram / Facebook à valider`,
+          body: `${r.toApprove > 1 ? "Préparées" : "Préparée"} automatiquement par ALTAIR : relisez puis validez ou écartez.`,
+          href: st.autoNetworks.includes("instagram") ? "/instagram" : "/facebook",
+        });
+    } catch (e) {
+      console.error("[réseaux sociaux] préparation", st.establishmentId, e);
+    }
+  }
+  return created;
+}
+
+async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: number; toApprove: number }> {
+  const out = { created: 0, toApprove: 0 };
+  const today = parisDay(now);
+  const slots = slotsFor(rhythm(valuesOf(st)), today, 4).filter(
+    (d) => d > now && d.getTime() - now.getTime() <= LEAD_HOURS * 3_600_000,
+  );
+  if (!slots.length) return out;
+  const here = and(eq(P.organizationId, st.organizationId), eq(P.establishmentId, st.establishmentId));
+  // Écartées par un changement de réglages (origine vidée) : ni leur jour ni leur source ne sont pris.
+  const live = sql`NOT (${P.status} = 'annule' AND ${P.sourceKey} IS NULL)`;
+  const near = await dbx
+    .select({ at: P.scheduledAt, source: P.source, status: P.status })
+    .from(P)
+    .where(
+      and(
+        here,
+        live,
+        gte(P.scheduledAt, parisInstant(today, "00:00")),
+        lt(P.scheduledAt, parisInstant(addDaysIso(today, 5), "00:00")),
+      ),
+    );
+  const free = slots.filter((slot) => {
+    const day = near.filter((p) => parisDay(p.at) === parisDay(slot));
+    return (
+      !day.some((p) => (AUTO_SOURCES as readonly string[]).includes(p.source)) &&
+      day.filter((p) => p.status !== "annule").length < st.maxPostsPerDay
+    );
+  });
+  if (!free.length) return out;
+  const ctx = await preparerCtx(st, dbx);
+  const alone = !st.requireApproval && !!ctx && !!(await activeConnection(st.organizationId, st.establishmentId, dbx));
+  const [info, policy] = [
+    await estInfo(st.organizationId, st.establishmentId, now, dbx),
+    await reputationPolicyFor({ organizationId: st.organizationId }, [st.establishmentId], dbx),
+  ];
+  const words = policy.get(st.establishmentId)?.forbiddenWords ?? [];
+  const used = new Set(
+    (
+      await dbx
+        .select({ s: P.source, k: P.sourceKey })
+        .from(P)
+        .where(and(here, isNotNull(P.sourceKey)))
+    ).map((r) => `${factSourceOf(r.s)}|${r.k}`),
+  );
+  const drinks = free.length ? await menuDrinks(st.organizationId, dbx) : [];
+  for (const slot of free) {
+    const day = parisDay(slot);
+    const next = await nextPhoto(st, dbx);
+    if (!next) break; // sans photo, rien ne se publie sur Instagram : la page le dit
+    const facts = await gatherCommonFacts(
+      ctx,
+      {
+        organizationId: st.organizationId,
+        establishmentId: st.establishmentId,
+        srcMenu: false,
+        srcEvents: false,
+        srcHours: st.srcClosures,
+        srcBestSellers: st.srcBestSellers,
+        srcSeasonal: st.srcSeasonal,
+        srcReviews: st.srcReviews,
+        reviewMinRating: st.reviewMinRating,
+      },
+      day,
+      now,
+      dbx,
+      used,
+    );
+    // Une photo n'est le sujet que si elle n'est pas parue depuis `repeatDays` jours ; sinon elle illustre un autre sujet.
+    const rested = !next.lastUse || addDaysIso(parisDay(new Date(next.lastUse)), st.repeatDays) <= day;
+    const closed = await closedDays(st.organizationId, st.establishmentId, day, day, dbx);
+    if (st.srcPhotos && rested && !closed.length)
+      facts.push({ source: "photo", key: `${next.id}:${day}`, title: photoSubject(next.title), mediaId: next.id });
+    const recent = await dbx
+      .select({ source: P.source })
+      .from(P)
+      .where(and(here, ne(P.status, "annule"), inArray(P.source, [...AUTO_SOURCES])))
+      .orderBy(desc(P.scheduledAt))
+      .limit(5);
+    const f = pickSource(
+      facts.filter((x) => !used.has(`${x.source}|${x.key}`)),
+      recent.map((r) => factSourceOf(r.source)),
+    );
+    if (!f) continue; // aucune donnée réelle pour ce créneau : rien n'est inventé
+    used.add(`${f.source}|${f.key}`);
+    // Un verre de vin n'illustre pas une fermeture : la photo suivante, s'il y en a une.
+    const photo =
+      f.source !== "photo" && mentionsAlcohol(next.title, drinks) ? ((await nextPhoto(st, dbx, drinks)) ?? next) : next;
+    const caption = withHashtags(templateDraft(f, { ...info, publishDay: day }).summary, parseHashtags(st.hashtags));
+    const bad = findForbiddenWords(caption, words);
+    const alcohol = mentionsAlcohol(caption, drinks) || mentionsAlcohol(photo.title, drinks);
+    const source = sourceOf(f.source);
+    // Un avis client repris sur les réseaux est toujours relu par une personne (audit Marketing MK-06).
+    const status: SocialStatus =
+      alone && source !== "avis" && !bad.length && !alcohol && !captionProblems(caption, st.autoNetworks).length
+        ? "planifie"
+        : "a_valider";
+    const done = await dbx.transaction(async (tx) => {
+      const [p] = await tx
+        .insert(P)
+        .values({
+          organizationId: st.organizationId,
+          establishmentId: st.establishmentId,
+          source,
+          sourceKey: f.key,
+          networks: st.autoNetworks,
+          caption,
+          scheduledAt: slot,
+          status,
+          publicToken: randomBytes(24).toString("base64url"),
+          mediaIds: [photo.id],
+          lastError: bad.length
+            ? `Mot interdit dans le texte : « ${bad.join(" », « ")} ». Corrigez-le, puis validez.`
+            : alcohol
+              ? ALCOHOL_HOLD
+              : null,
+          ...(status === "planifie" ? { approvedAt: now } : {}),
+        })
+        .onConflictDoNothing()
+        .returning({ id: P.id });
+      if (!p) return false;
+      await writeAudit(tx, {
+        organizationId: st.organizationId,
+        userId: null,
+        action: "social.post_auto",
+        entityType: "social_post",
+        entityId: p.id,
+        after: { source, sourceKey: f.key, scheduledAt: slot.toISOString(), status },
+      });
+      return true;
+    });
+    if (!done) continue;
+    out.created++;
+    if (status === "a_valider") out.toApprove++;
+  }
+  return out;
+}

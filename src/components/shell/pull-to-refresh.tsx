@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { rechargerEnGardant } from "@/lib/web/saisie-gardee";
 
 /**
  * Tirer vers le bas pour actualiser (AP-19, audit applis v0.571, v0.592) : la vue web des applications des stores n'a pas
  * le geste du navigateur. Seulement en haut de la page, jamais depuis un champ, une fenêtre ouverte, une zone qui défile
- * ou la borne en plein écran. Rien n'est envoyé : la page se recharge.
+ * ou la borne en plein écran. Rien n'est envoyé : la page se recharge. Sans réseau elle reste telle quelle : la recharger
+ * remplacerait un écran encore utilisable (relevés gardés sur l'appareil) par « pas de réseau » (tour 71).
  */
 const TRIGGER = 70;
 
@@ -35,7 +37,7 @@ export function PullToRefresh() {
       setPull(Math.min(dist, TRIGGER + 20));
     };
     const up = () => {
-      if (start !== null && dist >= TRIGGER) window.location.reload();
+      if (start !== null && dist >= TRIGGER && navigator.onLine) rechargerEnGardant();
       else setPull(0);
       start = null;
       dist = 0;
@@ -53,6 +55,7 @@ export function PullToRefresh() {
   }, []);
   if (pull < 12) return null;
   const ready = pull >= TRIGGER;
+  const horsLigne = !navigator.onLine;
   return (
     <div
       aria-hidden
@@ -62,7 +65,7 @@ export function PullToRefresh() {
     >
       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-fg shadow-float">
         <RefreshCw className="h-4 w-4 text-accent" style={{ transform: `rotate(${pull * 4}deg)` }} />
-        {ready ? "Relâchez pour actualiser" : "Tirez pour actualiser"}
+        {horsLigne ? "Pas de réseau" : ready ? "Relâchez pour actualiser" : "Tirez pour actualiser"}
       </span>
     </div>
   );

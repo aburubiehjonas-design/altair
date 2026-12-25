@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
@@ -6,20 +7,23 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SharedSettingError } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 import { FinancialInputError } from "@/lib/finance";
 import {
   PurchaseError,
   cancelInvoice,
   createInvoice,
   createSupplier,
+  sameNameSupplier,
   setSupplierArchived,
   updateSupplier,
   type InvoiceInput,
 } from "@/lib/services/purchasing/purchases";
-import { PurchaseSettingsError, savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
+import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { deleteProduct } from "@/lib/services/purchasing/products";
 import {
-  SupplierOfferError,
   archiveOffer,
   archiveSupplierOffers,
   saveOffer,
@@ -48,7 +52,11 @@ function toError(e: unknown, scope: string): ActionState {
   if (e instanceof PurchaseError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message, fieldErrors: {} };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+  return {
+    status: "error",
+    message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+    fieldErrors: {},
+  };
 }
 
 const SUPPLIER_FIELDS = [
@@ -89,14 +97,25 @@ const supplierValues = (f: FormData) => {
 export async function createSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let id: string;
-  try {
-    id = (await createSupplier(s.ctx, supplierValues(f) as never)).id;
-  } catch (e) {
-    return toError(e, "fournisseurs");
-  }
-  revalidatePath("/fournisseurs");
-  redirect(`/fournisseurs/${id}?cree=1`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string;
+    try {
+      const same = await sameNameSupplier(s.ctx, String(f.get("name") ?? ""));
+      if (same)
+        return {
+          ...idle,
+          status: "error",
+          message: same.archivedAt
+            ? `« ${same.name} » existe déjà dans vos fournisseurs archivés : réactivez sa fiche, ou donnez un autre nom.`
+            : `« ${same.name} » existe déjà : ouvrez sa fiche dans la liste, ou donnez un autre nom à celui-ci.`,
+        };
+      id = (await createSupplier(s.ctx, supplierValues(f) as never)).id;
+    } catch (e) {
+      return toError(e, "fournisseurs");
+    }
+    revalidatePath("/fournisseurs");
+    redirect(`/fournisseurs/${id}?cree=1`);
+  });
 }
 
 export async function updateSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -109,7 +128,10 @@ export async function updateSupplierAction(_p: ActionState, f: FormData): Promis
       f,
     );
     if (other) return { ...idle, status: "error", message: other };
-    await updateSupplier(s.ctx, String(f.get("id") ?? ""), supplierValues(f) as never);
+    const jours = f.getAll("deliveryDays").map(Number);
+    f.set("joursLivraison", jours.sort((a, b) => a - b).join(","));
+    const inchanges = new Set([...champsInchanges(f)].map((k) => (k === "joursLivraison" ? "deliveryDays" : k)));
+    await updateSupplier(s.ctx, String(f.get("id") ?? ""), supplierValues(f) as never, undefined, inchanges);
     revalidatePath("/fournisseurs", "layout");
     return { ...idle, status: "success", message: "Fiche fournisseur enregistrée." };
   } catch (e) {
@@ -164,12 +186,12 @@ type FormState = { status: "idle" | "success" | "error"; message: string | null 
 const formError = (e: unknown, scope: string): FormState => {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof PurchaseSettingsError || e instanceof SupplierOfferError || e instanceof FinancialInputError)
-    return { status: "error", message: e.message };
+  if (e instanceof SharedSettingError) return { status: "error", message: e.message };
   if (e instanceof PermissionDeniedError)
-    return { status: "error", message: "Vous n'avez pas le droit de modifier ce réglage." };
+    return { status: "error", message: "Votre accès ne permet pas de changer ce réglage. Demandez à la direction." };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 };
 
 /** Seuils d'achat de l'organisation (establishmentId vide) ou d'un établissement. Champs vides = hériter. */
@@ -177,14 +199,19 @@ export async function savePurchaseControlAction(_p: FormState, f: FormData): Pro
   f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
-    await savePurchaseControl(s.ctx, {
-      establishmentId: String(f.get("establishmentId") ?? ""),
-      riseThresholdPct: String(f.get("riseThresholdPct") ?? ""),
-      riseWindowDays: String(f.get("riseWindowDays") ?? ""),
-      receptionTolerancePct: String(f.get("receptionTolerancePct") ?? ""),
-      priceTolerancePct: String(f.get("priceTolerancePct") ?? ""),
-      requireCustomerRef: String(f.get("requireCustomerRef") ?? ""),
-    });
+    await savePurchaseControl(
+      s.ctx,
+      {
+        establishmentId: String(f.get("establishmentId") ?? ""),
+        riseThresholdPct: String(f.get("riseThresholdPct") ?? ""),
+        riseWindowDays: String(f.get("riseWindowDays") ?? ""),
+        receptionTolerancePct: String(f.get("receptionTolerancePct") ?? ""),
+        priceTolerancePct: String(f.get("priceTolerancePct") ?? ""),
+        requireCustomerRef: String(f.get("requireCustomerRef") ?? ""),
+      },
+      undefined,
+      champsInchanges(f),
+    );
   } catch (e) {
     return formError(e, "seuils d'achat");
   }
@@ -195,6 +222,12 @@ export async function savePurchaseControlAction(_p: FormState, f: FormData): Pro
 export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "supplier_offer", entityId: String(f.get("id") ?? ""), action: "supplier_offer.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   const keys = [
     "id",
     "itemId",
@@ -217,7 +250,7 @@ export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormS
       input.priceMode = String(f.get("priceMode"));
       input.packCount = String(f.get("packCount") ?? "");
     }
-    await saveOffer(s.ctx, input as never);
+    await saveOffer(s.ctx, input as never, undefined, champsInchanges(f));
   } catch (e) {
     return formError(e, "offres fournisseurs");
   }
@@ -238,7 +271,7 @@ export async function archiveOfferAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/achats", "layout");
   revalidatePath("/fournisseurs", "layout");
   revalidatePath("/stocks/produits", "layout");
-  return { status: "success", message: "Offre archivée." };
+  return { status: "success", message: "Offre archivée : ce produit n'est plus proposé chez ce fournisseur." };
 }
 
 /** Supprime un produit (archivé avec ses offres, historique gardé) depuis Mercuriales ou la fiche fournisseur (20/12/2026). */

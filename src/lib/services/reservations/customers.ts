@@ -4,17 +4,24 @@
  * Les fiches sont créées automatiquement à la réservation (téléphone ou e-mail) ou à la main.
  * Un compte limité à certains établissements ne voit que les clients venus (ou attendus) dans ses établissements.
  */
-import { consentProof } from "@/lib/reservations/consent-proof";
+import { consentProof, mergeConsents } from "@/lib/reservations/consent-proof";
+import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
-import { contient } from "@/lib/db/contient";
+import { chiffresTelephone } from "@/lib/format/sans-accent";
+import { contient, contientMots } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
+import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 import { writeAudit } from "@/lib/services/core/audit";
+import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
+import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
-import { DomainError } from "@/lib/errors";
+import { DomainError, seulementRefus } from "@/lib/errors";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 
 export class CustomerError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -63,13 +70,19 @@ export const customerSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+    .refine(
+      (v) => v === null || z.string().email().safeParse(v).success,
+      "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    ),
   birthday: z
     .string()
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'anniversaire invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date d'anniversaire incomplète : choisissez le jour, le mois et l'année.",
+    ),
   vip: z.boolean().default(false),
   /** Étiquettes : texte séparé par des virgules ou liste. */
   /** Absent : étiquettes inchangées. */
@@ -123,6 +136,20 @@ export const consentSchema = z
     message: "Indiquez comment le client a donné son accord.",
   });
 
+/** Recherche, filtre et étiquette lus dans l'adresse : la liste et son export montrent les mêmes fiches. */
+export function customerView(get: (key: string) => unknown): { q: string; filter: CustomerFilter; tag: string } {
+  // Caractère nul retiré : PostgreSQL le refuse dans un texte (erreur 500 sinon, tour 8 Marketing).
+  const text = (key: string, max: number) => {
+    const v = get(key);
+    return typeof v === "string" ? v.replace(/\0/g, "").trim().slice(0, max) : "";
+  };
+  return {
+    q: text("q", 60),
+    filter: CUSTOMER_FILTERS.find((f) => f.code === get("f"))?.code ?? "tous",
+    tag: text("tag", 30),
+  };
+}
+
 /** Statistiques par client sur les établissements accessibles. */
 function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
   const r = schema.reservations;
@@ -136,7 +163,9 @@ function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
     .select({
       customerId: r.customerId,
       bookings: sql<number>`count(*)::int`.as("bookings"),
-      visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee'))::int`.as("visits"),
+      visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee') and ${visitNotStamped})::int`.as(
+        "visits",
+      ),
       covers: sql<number>`coalesce(sum(${r.covers}) filter (where ${r.status} in ('arrivee','terminee')), 0)::int`.as(
         "covers",
       ),
@@ -160,7 +189,8 @@ function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
     .as("st");
 }
 
-/** Liste des clients avec leur historique (visites, non-venues, dernière visite). 50 par page. */
+const CUSTOMERS_PER_PAGE = 25;
+/** Liste des clients avec leur historique (visites, non-venues, dernière visite), par pages de 25. */
 export async function listCustomers(
   ctx: AccessContext,
   opts: {
@@ -178,18 +208,18 @@ export async function listCustomers(
   assertPermission(ctx, "customers.view");
   const c = schema.customers;
   const st = statsQuery(ctx, dbx, opts.today);
+  const sp = stampVisits(dbx, ctx.organizationId, ctx.establishmentIds);
+  const visits = sql<number>`coalesce(${st.visits}, 0) + coalesce(${sp.n}, 0)`;
+  const lastVisit = sql<string | null>`greatest(${st.lastVisit}, ${sp.last})`;
   const term = (opts.q ?? "").trim().slice(0, 60);
-  const like = `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
-  const digits = /^[\d\s.+()-]+$/.test(term) ? term.replace(/\D/g, "").replace(/^0033|^0/, "") : "";
+  const digits = chiffresTelephone(term);
   const conds: (SQL | undefined)[] = [eq(c.organizationId, ctx.organizationId)];
   if (!opts.includeAnonymized) conds.push(isNull(c.anonymizedAt));
   if (ctx.establishmentIds !== null) conds.push(sql`${st.bookings} is not null`);
   if (term.length >= 2)
     conds.push(
       or(
-        contient(c.lastName, like),
-        contient(c.firstName, like),
-        contient(c.email, like),
+        contientMots([c.lastName, c.firstName, c.email], term),
         digits.length >= 2 ? contient(c.phone, `%${digits}%`) : undefined,
       ),
     );
@@ -200,7 +230,7 @@ export async function listCustomers(
       conds.push(eq(c.vip, true));
       break;
     case "habitues":
-      conds.push(sql`coalesce(${st.visits}, 0) >= 3`);
+      conds.push(sql`${visits} >= 3`);
       break;
     case "allergies":
       conds.push(sql`coalesce(${c.allergies}, '') <> ''`);
@@ -213,44 +243,51 @@ export async function listCustomers(
       break;
   }
   const where = and(...conds);
-  const page = Math.max(1, Math.min(1000, Math.floor(opts.page ?? 1)));
-  const [rows, totals] = await allFor(dbx, [
-    () => {
-      const q = dbx
-        .select({
-          c,
-          bookings: st.bookings,
-          visits: st.visits,
-          noShows: st.noShows,
-          lastVisit: st.lastVisit,
-          nextBooking: st.nextBooking,
-        })
-        .from(c)
-        .leftJoin(st, eq(st.customerId, c.id))
-        .where(where)
-        .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
-      return opts.all ? q : q.limit(50).offset((page - 1) * 50);
-    },
+  const wanted = Math.max(1, Math.min(1000, Math.floor(opts.page ?? 1)));
+  const read = (n: number) => {
+    const q = dbx
+      .select({
+        c,
+        bookings: st.bookings,
+        visits,
+        noShows: st.noShows,
+        lastVisit,
+        nextBooking: st.nextBooking,
+      })
+      .from(c)
+      .leftJoin(st, eq(st.customerId, c.id))
+      .leftJoin(sp, eq(sp.customerId, c.id))
+      .where(where)
+      .orderBy(sql`${lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
+    return opts.all ? q : q.limit(CUSTOMERS_PER_PAGE).offset((n - 1) * CUSTOMERS_PER_PAGE);
+  };
+  const [asked, totals] = await allFor(dbx, [
+    () => read(wanted),
     () =>
       dbx
         .select({ total: sql<number>`count(*)::int` })
         .from(c)
         .leftJoin(st, eq(st.customerId, c.id))
+        .leftJoin(sp, eq(sp.customerId, c.id))
         .where(where),
   ]);
   const total = totals[0]?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / CUSTOMERS_PER_PAGE));
+  // Page au-delà de la dernière (adresse gardée, clients effacés depuis) : la dernière page, pas une liste vide (C04-108).
+  const page = opts.all ? 1 : Math.min(wanted, pages);
+  const rows = page < wanted && !opts.all ? await read(page) : asked;
   return {
     rows: rows.map((r) => ({
       ...r.c,
       bookings: r.bookings ?? 0,
-      visits: r.visits ?? 0,
+      visits: r.visits,
       noShows: r.noShows ?? 0,
       lastVisit: r.lastVisit,
       nextBooking: r.nextBooking,
     })),
     total,
     page,
-    pages: Math.max(1, Math.ceil(total / 50)),
+    pages,
   };
 }
 
@@ -298,6 +335,19 @@ export async function getCustomer(ctx: AccessContext, id: string, today: string,
     .orderBy(desc(r.day), desc(r.time))
     .limit(200);
   const ids = history.map((h) => h.r.id);
+  // Visites faites sans réserver, carte tamponnée ; une réservation tamponnée ne compte qu'une fois.
+  const sp = stampVisits(dbx, ctx.organizationId, ctx.establishmentIds);
+  const [stamps] = await dbx.select({ n: sp.n, first: sp.first, last: sp.last }).from(sp).where(eq(sp.customerId, id));
+  const reserved = await dbx.$count(
+    r,
+    and(
+      eq(r.organizationId, ctx.organizationId),
+      eq(r.customerId, id),
+      inArray(r.status, ["arrivee", "terminee"]),
+      visitNotStamped,
+      scope,
+    ),
+  );
   const tables = ids.length
     ? await dbx
         .select({
@@ -324,12 +374,16 @@ export async function getCustomer(ctx: AccessContext, id: string, today: string,
     history: history.map((h) => ({ ...h.r, establishment: h.establishment, tables: labelsOf(h.r.id) })),
     stats: {
       bookings: history.length,
-      visits: done.length,
+      visits: reserved + (stamps?.n ?? 0),
       covers: done.reduce((a, h) => a + h.r.covers, 0),
       noShows: history.filter((h) => h.r.status === "no_show").length,
       cancelled: history.filter((h) => h.r.status === "annulee").length,
-      firstVisit: done.at(-1)?.r.day ?? null,
-      lastVisit: done[0]?.r.day ?? null,
+      firstVisit: [done.at(-1)?.r.day, stamps?.first].flatMap((d) => d ?? []).sort()[0] ?? null,
+      lastVisit:
+        [done[0]?.r.day, stamps?.last]
+          .flatMap((d) => d ?? [])
+          .sort()
+          .at(-1) ?? null,
       next:
         history.filter((h) => (h.r.status === "confirmee" || h.r.status === "en_attente") && h.r.day >= today).at(-1)
           ?.r ?? null,
@@ -362,17 +416,30 @@ async function duplicateOf(
   return d ?? null;
 }
 
+/** Une seule fiche par téléphone ou e-mail, même si deux personnes enregistrent au même instant (C13-127). */
+async function assertNoDuplicate(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  organizationId: string,
+  phone: string | null,
+  email: string | null,
+  exceptId: string | null,
+) {
+  if (!phone && !email) return;
+  await unSeulGeste(tx, `clients:${organizationId}`);
+  const dup = await duplicateOf(tx, organizationId, phone, email, exceptId);
+  if (dup)
+    throw new CustomerError(
+      `Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`,
+    );
+}
+
 export async function createCustomer(ctx: AccessContext, input: CustomerInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
   const { allergyConsent, ...d } = customerSchema.parse(input);
   if (d.allergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
-  const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, null);
-  if (dup)
-    throw new CustomerError(
-      `Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`,
-    );
   return dbx.transaction(async (tx) => {
+    await assertNoDuplicate(tx, ctx.organizationId, phone, d.email, null);
     const [row] = await tx
       .insert(schema.customers)
       .values({ organizationId: ctx.organizationId, ...d, phone })
@@ -389,6 +456,13 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
   });
 }
 
+/**
+ * Fiche fusionnée ou effacée entre l'ouverture et l'enregistrement (C12-039) : avant, la réponse était un succès, sans rien
+ * écrire. Effacée au même instant (C13-131) : le nom et le téléphone revenaient sur la fiche rendue anonyme.
+ */
+const FICHE_PARTIE =
+  "Cette fiche vient d'être fusionnée ou effacée : rien n'a été enregistré. Recherchez le client et recommencez.";
+
 export async function updateCustomer(ctx: AccessContext, id: string, input: CustomerInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
   const { allergyConsent, ...d } = customerSchema.parse(input);
@@ -397,17 +471,14 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
   const newAllergies = !!d.allergies && d.allergies !== before.allergies;
   if (newAllergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
-  const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, id);
-  if (dup)
-    throw new CustomerError(
-      `Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`,
-    );
   return dbx.transaction(async (tx) => {
+    await assertNoDuplicate(tx, ctx.organizationId, phone, d.email, id);
     const [row] = await tx
       .update(schema.customers)
       .set({ ...d, phone, updatedAt: new Date() })
-      .where(eq(schema.customers.id, id))
+      .where(and(eq(schema.customers.id, id), isNull(schema.customers.anonymizedAt)))
       .returning();
+    if (!row) throw new CustomerError(FICHE_PARTIE, { code: "introuvable" });
     const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) =>
       k === "tags"
         ? d.tags !== undefined && d.tags.join("|") !== before.tags.join("|")
@@ -466,8 +537,9 @@ export async function setConsent(
         consentSource: any ? d.source : "retrait",
         updatedAt: now,
       })
-      .where(eq(schema.customers.id, id))
+      .where(and(eq(schema.customers.id, id), isNull(schema.customers.anonymizedAt)))
       .returning();
+    if (!row) throw new CustomerError(FICHE_PARTIE, { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -475,13 +547,31 @@ export async function setConsent(
       entityType: "customer",
       entityId: id,
       before: {
-        email: before.consentEmail,
-        sms: before.consentSms,
-        whatsapp: before.consentWhatsapp,
-        tracking: before.consentEmailTracking,
+        // « email » serait masqué comme une adresse : le journal ne disait plus si l'accord était donné ou retiré (C04-179).
+        consentEmail: before.consentEmail,
+        consentSms: before.consentSms,
+        consentWhatsapp: before.consentWhatsapp,
+        consentEmailTracking: before.consentEmailTracking,
       },
-      after: { email: d.email, sms: d.sms, whatsapp, tracking, source: any ? d.source : "retrait" },
+      after: {
+        consentEmail: d.email,
+        consentSms: d.sms,
+        consentWhatsapp: whatsapp,
+        consentEmailTracking: tracking,
+        source: any ? d.source : "retrait",
+      },
     });
+    await withdrawElsewhere(
+      tx,
+      ctx,
+      before,
+      {
+        email: before.consentEmail && !d.email,
+        sms: before.consentSms && !d.sms,
+        whatsapp: before.consentWhatsapp && !whatsapp,
+      },
+      now,
+    );
     return row!;
   });
 }
@@ -489,11 +579,169 @@ export async function setConsent(
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
+ * Condition d'envoi : aucune autre fiche à la même adresse (ou au même numéro) ne porte un refus plus récent que cet accord.
+ * Couvre les retraits faits avant qu'ils soient portés sur toutes les fiches, et une fiche ajoutée après coup (C04-176).
+ * Tables nommées en toutes lettres : dans une sélection sans jointure, Drizzle écrirait la colonne seule.
+ */
+export function notRefusedElsewhere(channel: "email" | "sms" | "whatsapp") {
+  // La base garde une seule écriture par adresse et par numéro (déclencheur altair_normalize_contacts).
+  const contact = channel === "email" ? "email" : "phone";
+  const at = `consent_${channel}_at`;
+  return sql.raw(`not exists (
+  select 1 from "customers" "refus"
+  where "refus"."organization_id" = "customers"."organization_id" and "refus"."id" <> "customers"."id"
+    and "refus"."anonymized_at" is null and "refus"."${contact}" = "customers"."${contact}"
+    and not "refus"."consent_${channel}" and "refus"."consent_${channel}_source" in ('retrait', 'desabonnement')
+    and "refus"."${at}" >= coalesce("customers"."${at}", "customers"."consent_at", '-infinity'::timestamptz))`);
+}
+
+/**
+ * Accord retiré : la même personne peut avoir une deuxième fiche à la même adresse ou au même numéro. Sans ce retrait, elle
+ * continuait de recevoir les messages par l'autre fiche (C04-171). Le lien de désabonnement faisait déjà ainsi.
+ */
+async function withdrawElsewhere(
+  tx: Tx,
+  ctx: AccessContext,
+  from: { id: string; email: string | null; phone: string | null },
+  gone: { email: boolean; sms: boolean; whatsapp: boolean },
+  now: Date,
+) {
+  const c = schema.customers;
+  const all = { consentAt: now, consentSource: "retrait" as const, updatedAt: now };
+  const withdraw = async (flag: string, same: SQL, on: SQL | undefined, set: Partial<typeof c.$inferInsert>) => {
+    const rows = await tx
+      .update(c)
+      .set({ ...set, ...all })
+      .where(
+        and(eq(c.organizationId, ctx.organizationId), sql`${c.id} <> ${from.id}`, isNull(c.anonymizedAt), on, same),
+      )
+      .returning({ id: c.id });
+    for (const r of rows)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "customer.consent",
+        entityType: "customer",
+        entityId: r.id,
+        before: { [flag]: true },
+        after: { [flag]: false, source: "retrait" },
+      });
+  };
+  if (gone.email && from.email)
+    await withdraw("consentEmail", eq(c.email, from.email), eq(c.consentEmail, true), {
+      consentEmail: false,
+      consentEmailTracking: false,
+      consentTrackingAt: now,
+      consentEmailAt: now,
+      consentEmailSource: "retrait",
+    });
+  if (gone.sms && from.phone)
+    await withdraw("consentSms", eq(c.phone, from.phone), eq(c.consentSms, true), {
+      consentSms: false,
+      consentSmsAt: now,
+      consentSmsSource: "retrait",
+    });
+  if (gone.whatsapp && from.phone)
+    await withdraw("consentWhatsapp", eq(c.phone, from.phone), eq(c.consentWhatsapp, true), {
+      consentWhatsapp: false,
+      consentWhatsappAt: now,
+      consentWhatsappSource: "retrait",
+    });
+}
+
+/**
+ * Alertes de l'équipe (cloche, historique d'envoi, e-mail) : elles gardent le jour et les couverts, sans le nom du client effacé.
+ * Seulement le nom en entier, et seulement dans les alertes de réservation et de demande de groupe en ligne.
+ */
+async function forgetNameInAlerts(tx: Tx, org: string, name: string) {
+  const N = schema.notifications,
+    D = schema.notificationDeliveries,
+    O = schema.emailOutbox;
+  const marked = ` : ${name}, `,
+    neutral = " : Client anonymisé, ",
+    erased = "Demande effacée à la demande du client.";
+  const inTitle = await tx
+    .update(N)
+    .set({ title: sql`replace(${N.title}, ${marked}, ${neutral})` })
+    .where(
+      and(
+        eq(N.organizationId, org),
+        inArray(N.kind, ["reservation_en_ligne", "reservation_annulee_client", "reservation_non_remise"]),
+        sql`position(${marked} in ${N.title}) > 0`,
+      ),
+    )
+    .returning({ id: N.id });
+  const inBody = await tx
+    .update(N)
+    .set({ body: erased })
+    .where(and(eq(N.organizationId, org), eq(N.kind, "groupe_en_ligne"), sql`starts_with(${N.body}, ${`${name} · `})`))
+    .returning({ id: N.id });
+  const ids = [...inTitle, ...inBody].map((n) => n.id);
+  const sent = await tx
+    .update(D)
+    .set({
+      title: sql`replace(${D.title}, ${marked}, ${neutral})`,
+      payload: sql`case when ${D.payload} is null then null else jsonb_set(${D.payload}, '{body}', to_jsonb(${erased}::text)) end`,
+    })
+    .where(
+      and(
+        eq(D.organizationId, org),
+        or(
+          ids.length ? inArray(D.notificationId, ids) : undefined,
+          and(sql`starts_with(${D.title}, 'Réservation ')`, sql`position(${marked} in ${D.title}) > 0`),
+        ),
+      ),
+    )
+    .returning({ mail: D.emailOutboxId });
+  const mails = sent.flatMap((d) => (d.mail ? [d.mail] : []));
+  if (mails.length) await tx.delete(O).where(and(eq(O.organizationId, org), inArray(O.id, mails)));
+}
+
+/**
  * Le reste de ce qui porte le nom ou l'adresse d'un client effacé (audit du 23/12/2026) : adresse des newsletters reçues, copies
  * d'e-mails (ceux en attente ne partent plus), demandes commerciales et devis non acceptés. Un devis accepté est une pièce
  * comptable (10 ans) : il est gardé, la règle de conservation « Devis acceptés » le traite à son terme.
  */
-async function eraseCustomerTraces(tx: Tx, org: string, id: string, email: string | null, now: Date) {
+async function eraseCustomerTraces(
+  tx: Tx,
+  org: string,
+  id: string,
+  {
+    email,
+    phone,
+    firstName,
+    lastName,
+  }: Pick<typeof schema.customers.$inferSelect, "email" | "phone" | "firstName" | "lastName">,
+  now: Date,
+) {
+  const r = schema.reservations;
+  const booked = await tx
+    .select({ id: r.id, name: r.name })
+    .from(r)
+    .where(and(eq(r.customerId, id), eq(r.organizationId, org)));
+  // Demandes sans fiche liée (formulaire de groupe, liste d'attente) : retrouvées par l'adresse ou le numéro.
+  const tel = (phone ?? "").replace(/\D/g, "").slice(-9);
+  const reachedBy = (mail: SQLWrapper, num: SQLWrapper) =>
+    or(
+      email ? sql`lower(trim(${mail})) = ${email.trim().toLowerCase()}` : undefined,
+      tel.length === 9 ? sql`right(regexp_replace(${num}, '\\D', '', 'g'), 9) = ${tel}` : undefined,
+    );
+  const L = schema.leads,
+    W = schema.reservationWaitlist;
+  const loose = reachedBy(L.email, L.phone);
+  const names = new Set([...booked.map((b) => b.name), [firstName, lastName].filter(Boolean).join(" ")]);
+  if (loose) {
+    const gone = await tx
+      .delete(L)
+      .where(and(eq(L.organizationId, org), isNull(L.customerId), loose))
+      .returning({ name: L.contactName });
+    for (const g of gone) names.add(g.name);
+  }
+  const ids = booked.map((b) => b.id);
+  const waiting = or(reachedBy(W.email, W.phone), ids.length ? inArray(W.reservationId, ids) : undefined);
+  if (waiting) await tx.delete(W).where(and(eq(W.organizationId, org), waiting));
+  for (const name of [...names].filter((n) => n.trim().length >= 2)) await forgetNameInAlerts(tx, org, name);
+  await oublierDansConversations(tx, org, names);
   const mine = <T extends { customerId: unknown; organizationId: unknown }>(t: T) =>
     and(eq(t.customerId as never, id), eq(t.organizationId as never, org));
   await tx.update(schema.campaignRecipients).set({ email: "" }).where(mine(schema.campaignRecipients));
@@ -532,8 +780,10 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
   assertPermission(ctx, "customers.manage");
   const before = await loadCustomer(ctx, id, dbx);
   if (before.anonymizedAt) throw new CustomerError("Fiche déjà anonymisée.");
-  return dbx.transaction(async (tx) => {
+  const done = await dbx.transaction(async (tx) => {
     const label = "Client anonymisé";
+    // D'abord les traces : elles se retrouvent par le nom des réservations, effacé juste après.
+    await eraseCustomerTraces(tx, ctx.organizationId, id, before, now);
     await tx
       .update(schema.customers)
       .set({
@@ -573,12 +823,11 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
         params: [],
       })
       .where(and(eq(WS.customerId, id), eq(WS.organizationId, ctx.organizationId)));
-    await eraseCustomerTraces(tx, ctx.organizationId, id, before.email, now);
     // Audit Marketing 23/12 (RGPD) : la carte de fidélité et les téléphones Wallet abonnés (cascade) sont supprimés.
     const cards = await tx
       .delete(schema.loyaltyCards)
       .where(and(eq(schema.loyaltyCards.customerId, id), eq(schema.loyaltyCards.organizationId, ctx.organizationId)))
-      .returning({ id: schema.loyaltyCards.id });
+      .returning({ id: schema.loyaltyCards.id, google: schema.loyaltyCards.googleWalletAt });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -587,22 +836,35 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
       entityId: id,
       after: { reservations: res.length, loyaltyCards: cards.length },
     });
-    return { reservations: res.length };
+    return { reservations: res.length, google: cards.filter((c) => c.google).map((c) => c.id) };
   });
+  // La copie rangée dans Google Wallet garde le prénom tant qu'elle n'est pas vidée (C21-127).
+  const wallet = await closeGoogleCards(ctx, done.google, dbx);
+  return { reservations: done.reservations, walletFailed: wallet.failed };
 }
 
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
-export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+export async function exportCustomers(
+  ctx: AccessContext,
+  today: string,
+  dbx: DB = defaultDb,
+  view: { q?: string; filter?: CustomerFilter; tag?: string } = {},
+) {
   assertPermission(ctx, "customers.manage");
   // Une seule requête, toutes les fiches (audit Marketing MK-11 : avant, 200 pages de 50 au plus, coupées sans prévenir).
-  const { rows: all } = await listCustomers(ctx, { today, all: true }, dbx);
+  const { rows: all } = await listCustomers(ctx, { ...view, today, all: true }, dbx);
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
     action: "customer.export",
     entityType: "customer",
     entityId: null,
-    after: { count: all.length },
+    after: {
+      count: all.length,
+      ...(view.filter && view.filter !== "tous" ? { filter: view.filter } : {}),
+      ...(view.tag ? { tag: view.tag } : {}),
+      ...(view.q ? { search: true } : {}),
+    },
   });
   return all;
 }
@@ -610,12 +872,23 @@ export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB
 const ACCENTS = "àâäáãéèêëíìîïóòôöõúùûüçñÀÂÄÁÃÉÈÊËÍÌÎÏÓÒÔÖÕÚÙÛÜÇÑ";
 const PLAIN = "aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN";
 
-/** Fiches qui ressemblent à celle-ci (même nom de famille, sans tenir compte des majuscules ni des accents), pour repérer les doublons. */
+/**
+ * Fiches qui sont sans doute la même personne : même téléphone, même e-mail, ou même nom de famille avec un prénom
+ * identique, absent ou réduit à l'initiale (sans tenir compte des majuscules ni des accents). Deux « Dupont » aux prénoms
+ * différents ne sont pas des doublons.
+ */
 export async function possibleDuplicates(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
   const me = await loadCustomer(ctx, id, dbx);
   if (me.anonymizedAt) return [];
   const c = schema.customers;
+  const plain = (x: SQL | typeof c.lastName | typeof c.firstName) =>
+    sql`lower(trim(translate(coalesce(${x}, ''), ${ACCENTS}, ${PLAIN})))`;
+  const mine = (v: string | null) => plain(sql`${v ?? ""}::text`);
+  // « M. », « A » : un prénom réduit à une initiale compte comme un début de prénom.
+  const theirs = sql`rtrim(${plain(c.firstName)}, '.')`,
+    own = sql`rtrim(${mine(me.firstName)}, '.')`;
+  const phone = (me.phone ?? "").replace(/\D/g, "").slice(-9);
   const rows = await dbx
     .select({ id: c.id, firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email })
     .from(c)
@@ -624,7 +897,11 @@ export async function possibleDuplicates(ctx: AccessContext, id: string, dbx: DB
         eq(c.organizationId, ctx.organizationId),
         isNull(c.anonymizedAt),
         sql`${c.id} <> ${id}`,
-        sql`lower(translate(${c.lastName}, ${ACCENTS}, ${PLAIN})) = lower(translate(${me.lastName}, ${ACCENTS}, ${PLAIN}))`,
+        or(
+          sql`${plain(c.lastName)} = ${mine(me.lastName)} AND (${theirs} = ${own} OR ${theirs} = '' OR ${own} = '' OR (length(${theirs}) = 1 AND left(${own}, 1) = ${theirs}) OR (length(${own}) = 1 AND left(${theirs}, 1) = ${own}))`,
+          me.email?.trim() ? sql`lower(trim(${c.email})) = ${me.email.trim().toLowerCase()}` : undefined,
+          phone.length === 9 ? sql`right(regexp_replace(${c.phone}, '\\D', '', 'g'), 9) = ${phone}` : undefined,
+        ),
       ),
     )
     .orderBy(asc(c.firstName))
@@ -634,8 +911,8 @@ export async function possibleDuplicates(ctx: AccessContext, id: string, dbx: DB
     try {
       await loadCustomer(ctx, r.id, dbx);
       visible.push(r);
-    } catch {
-      /* hors périmètre */
+    } catch (e) {
+      seulementRefus(e); // hors périmètre
     }
   }
   return visible;
@@ -645,21 +922,63 @@ const joinText = (a: string | null, b: string | null) =>
   a && b && a.trim() !== b.trim() ? `${a}\n${b}` : a || b || null;
 
 /**
- * Fusion de deux fiches du même client : la fiche `dropId` disparaît, ses réservations, devis, demandes commerciales et envois
- * passent sur `keepId`. Les champs vides de la fiche gardée sont complétés ; notes, allergies et préférences sont mises bout à bout
- * (une allergie n'est jamais perdue). Le consentement le plus récent l'emporte. Irréversible, tracé dans le journal.
+ * Cartes de fidélité lors d'une fusion (C12-023) : elles partaient avec la fiche retirée, et la carte du client (QR, Wallet)
+ * ne s'ouvrait plus. Elles passent sur la fiche gardée. Un restaurant n'a qu'une carte par client : si les deux fiches en
+ * avaient une, celle qui a servi en dernier reste. Rend le nombre de cartes déplacées et celles à désactiver chez Google.
+ */
+async function moveLoyaltyCards(tx: Tx, org: string, keepId: string, dropId: string) {
+  const lc = schema.loyaltyCards;
+  const rows = await tx
+    .select()
+    .from(lc)
+    .where(and(eq(lc.organizationId, org), inArray(lc.customerId, [keepId, dropId])));
+  const used = (c: (typeof rows)[number]) =>
+    Math.max(...[c.lastStampAt, c.appleWalletAt, c.googleWalletAt].map((d) => d?.getTime() ?? 0));
+  let moved = 0;
+  const google: string[] = [];
+  const gone = (c: (typeof rows)[number]) => c.googleWalletAt && google.push(c.id);
+  for (const moving of rows.filter((c) => c.customerId === dropId)) {
+    const own = rows.find((c) => c.customerId === keepId && c.establishmentId === moving.establishmentId);
+    if (own && used(own) >= used(moving)) {
+      gone(moving); // la carte la moins utilisée part avec la fiche retirée
+      continue;
+    }
+    if (own) {
+      await tx.delete(lc).where(eq(lc.id, own.id));
+      gone(own);
+    }
+    await tx.update(lc).set({ customerId: keepId }).where(eq(lc.id, moving.id));
+    moved++;
+  }
+  return { moved, google };
+}
+
+/**
+ * Fusion de deux fiches du même client : la fiche `dropId` disparaît, ses réservations, devis, demandes commerciales, cartes de
+ * fidélité, demandes RGPD et envois passent sur `keepId`. Les champs vides de la fiche gardée sont complétés ; notes, allergies et préférences sont mises bout à bout
+ * (une allergie n'est jamais perdue). Canal par canal, l'accord ou le retrait le plus récent l'emporte. Irréversible, tracé dans le journal.
  */
 export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
   if (keepId === dropId) throw new CustomerError("Choisissez deux fiches différentes.");
-  const keep = await loadCustomer(ctx, keepId, dbx);
-  const drop = await loadCustomer(ctx, dropId, dbx);
-  if (keep.anonymizedAt || drop.anonymizedAt)
-    throw new CustomerError("Une fiche anonymisée ne peut pas être fusionnée.");
-  const keepConsentNewer = (keep.consentAt?.getTime() ?? -1) >= (drop.consentAt?.getTime() ?? -1);
-  const consent = keepConsentNewer ? keep : drop;
-  const now = new Date();
-  return dbx.transaction(async (tx) => {
+  const { moved, google } = await dbx.transaction(async (tx) => {
+    // Fiches tenues, toujours dans le même ordre (C12-023) : un désabonnement ou une allergie notée au même instant n'est pas perdu.
+    if (isUuid(keepId) && isUuid(dropId))
+      await tx
+        .select({ id: schema.customers.id })
+        .from(schema.customers)
+        .where(
+          and(eq(schema.customers.organizationId, ctx.organizationId), inArray(schema.customers.id, [keepId, dropId])),
+        )
+        .orderBy(asc(schema.customers.id))
+        .for("update");
+    const keep = await loadCustomer(ctx, keepId, tx);
+    const drop = await loadCustomer(ctx, dropId, tx);
+    if (keep.anonymizedAt || drop.anonymizedAt)
+      throw new CustomerError("Une fiche anonymisée ne peut pas être fusionnée.");
+    const keepConsentNewer = (keep.consentAt?.getTime() ?? -1) >= (drop.consentAt?.getTime() ?? -1);
+    const consent = keepConsentNewer ? keep : drop;
+    const now = new Date();
     const org = ctx.organizationId;
     const moved = { reservations: 0, quotes: 0, leads: 0, campaigns: 0 };
     moved.reservations = (
@@ -688,6 +1007,11 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
       .update(schema.loyaltyEvents)
       .set({ customerId: keepId })
       .where(and(eq(schema.loyaltyEvents.organizationId, org), eq(schema.loyaltyEvents.customerId, dropId)));
+    const cards = await moveLoyaltyCards(tx, org, keepId, dropId);
+    await tx
+      .update(schema.privacyRequests)
+      .set({ customerId: keepId })
+      .where(and(eq(schema.privacyRequests.organizationId, org), eq(schema.privacyRequests.customerId, dropId)));
     await tx
       .update(schema.whatsappSends)
       .set({ customerId: keepId })
@@ -719,19 +1043,14 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
         preferences: joinText(keep.preferences, drop.preferences),
         vip: keep.vip || drop.vip,
         tags: mergeTags(keep.tags, drop.tags),
-        consentEmail: consent.consentEmail && !!(keep.email ?? drop.email),
-        consentSms: consent.consentSms && !!(keep.phone ?? drop.phone),
-        consentWhatsapp: consent.consentWhatsapp && !!(keep.phone ?? drop.phone),
-        consentEmailTracking: consent.consentEmail && consent.consentEmailTracking && !!(keep.email ?? drop.email),
-        consentTrackingAt: consent.consentTrackingAt,
+        ...mergeConsents(keep, drop, {
+          sameEmail: !keep.email || normalizeEmailLikeDb(keep.email) === normalizeEmailLikeDb(drop.email),
+          samePhone: !keep.phone || normalizePhoneLikeDb(keep.phone) === normalizePhoneLikeDb(drop.phone),
+          hasEmail: !!(keep.email ?? drop.email),
+          hasPhone: !!(keep.phone ?? drop.phone),
+        }),
         consentAt: consent.consentAt,
         consentSource: consent.consentSource,
-        consentEmailAt: consent.consentEmailAt,
-        consentEmailSource: consent.consentEmailSource,
-        consentSmsAt: consent.consentSmsAt,
-        consentSmsSource: consent.consentSmsSource,
-        consentWhatsappAt: consent.consentWhatsappAt,
-        consentWhatsappSource: consent.consentWhatsappSource,
         updatedAt: now,
       })
       .where(eq(schema.customers.id, keepId));
@@ -744,10 +1063,12 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
       action: "customer.merge",
       entityType: "customer",
       entityId: keepId,
-      after: { merged: dropId, ...moved },
+      after: { merged: dropId, ...moved, loyaltyCards: cards.moved },
     });
-    return moved;
+    return { moved, google: cards.google };
   });
+  await closeGoogleCards(ctx, google, dbx);
+  return moved;
 }
 
 /** Étiquettes utilisées dans l'organisation, avec le nombre de fiches (les plus fréquentes d'abord), pour les filtres et les suggestions. */

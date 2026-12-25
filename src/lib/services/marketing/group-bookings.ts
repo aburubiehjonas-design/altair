@@ -10,7 +10,8 @@
  */
 import { and, asc, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { organisationOuverte } from "@/lib/services/core/access";
+import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
   CLUB_PROVIDER,
@@ -33,8 +34,10 @@ import { readClubSheet, SHEET_FIELDS, type ClubSheet } from "@/lib/groups/club-p
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
 import { DomainError } from "@/lib/errors";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class GroupBookingError extends DomainError {}
 export type GroupOrigin = "compte" | "pdf";
@@ -48,7 +51,7 @@ const money4 = (v: string | null) => (v === null ? null : Money.of(v).toStorage(
 const money2 = (v: string | null) => (v === null ? null : Money.of(v).round().toFixed());
 
 /** Ligne enregistrée → format pivot (pour comparer avec une nouvelle lecture). */
-function toPivot(r: Row): ClubGroup {
+function toPivot(r: Omit<Row, "pdf">): ClubGroup {
   return clubGroupSchema.parse({
     externalRef: r.externalRef,
     day: r.day,
@@ -383,7 +386,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
   // Adresse tapée à la main (« /groupes/abc ») : « introuvable », jamais une erreur 500 (tour 8 Marketing).
   if (!UUID_RE.test(id)) throw new GroupBookingError("Groupe introuvable.", { code: "introuvable" });
   const [r] = await dbx
-    .select()
+    .select({ ...sansFichiers(G), hasPdf: sql<boolean>`${G.pdf} is not null` })
     .from(G)
     .where(and(eq(G.organizationId, ctx.organizationId), eq(G.id, id)));
   if (!r) throw new GroupBookingError("Groupe introuvable.", { code: "introuvable" });
@@ -404,7 +407,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     reading: boolean;
     pdfReason: string | null;
   } | null = null;
-  if (!r.pdf && r.source === CLUB_PROVIDER) {
+  if (!r.hasPdf && r.source === CLUB_PROVIDER) {
     const c = await connectionOf(dbx, ctx.organizationId, r.establishmentId);
     clubRead = c
       ? {
@@ -421,7 +424,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     id: r.id,
     establishmentId: r.establishmentId,
     origin: r.origin as GroupOrigin,
-    hasPdf: !!r.pdf,
+    hasPdf: r.hasPdf,
     pdfName: r.pdfName,
     clubRead,
     cancelledAt: r.cancelledAt,
@@ -537,7 +540,8 @@ export async function getClubConnection(ctx: AccessContext, establishmentId: str
 }
 
 /** Relie le compte du Club : identifiant et mot de passe saisis par le restaurant, chiffrés, puis première lecture. */
-export async function connectClub(
+export const connectClub = recommenceSiDoublon(connectClubUneFois);
+async function connectClubUneFois(
   ctx: AccessContext,
   establishmentId: string,
   creds: { login: string; password: string },
@@ -557,7 +561,9 @@ export async function connectClub(
   if (login.length > 200 || password.length > 200)
     throw new GroupBookingError("Identifiant ou mot de passe trop long.");
   if (!encryptionAvailable())
-    throw new GroupBookingError("Chiffrement indisponible sur ce serveur : rien n'a été enregistré.");
+    throw new GroupBookingError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const secretEnc = seal(JSON.stringify({ login, password }));
   const cfg = { connectedBy: ctx.userId };
   await dbx.transaction(async (tx) => {
@@ -661,6 +667,9 @@ export async function syncClub(
         },
       });
     const read = await r.read(creds);
+    // Compte retiré ou changé pendant la lecture (C12-036) : ses groupes ne sont pas ajoutés.
+    const [encore] = await dbx.select({ id: IC.id }).from(IC).where(connexionInchangee(c));
+    if (!encore) throw new GroupBookingError("Le compte du Club a été retiré ou changé pendant la lecture.");
     const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx);
     s.skipped.push(...(read.skipped ?? []));
     // Motif par groupe resté sans fiche (montré sur sa page) : remplacé à chaque lecture.
@@ -668,7 +677,7 @@ export async function syncClub(
     await dbx
       .update(IC)
       .set({ status: "connected", lastSyncAt: now, lastError: null, publicConfig })
-      .where(eq(IC.id, c.id));
+      .where(connexionInchangee(c));
     await recordSyncRun(dbx, c, {
       trigger,
       outcome: "success",
@@ -683,7 +692,7 @@ export async function syncClub(
         ? e.message
         : "Lecture du site du Club impossible pour le moment.";
     if (!(e instanceof ClubReadError)) console.error("[groupes du Club]", e instanceof Error ? e.message : e);
-    await dbx.update(IC).set({ lastError: msg }).where(eq(IC.id, c.id));
+    await dbx.update(IC).set({ lastError: msg }).where(connexionInchangee(c));
     await recordSyncRun(dbx, c, { trigger, outcome: "error", startedAt, userId: ctx.userId, errors: { lecture: msg } });
     throw new GroupBookingError(msg);
   }
@@ -695,7 +704,14 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
   const conns = await dbx
     .select()
     .from(IC)
-    .where(and(eq(IC.provider, CLUB_PROVIDER), eq(IC.status, "connected"), eq(IC.autoSync, true)));
+    .where(
+      and(
+        eq(IC.provider, CLUB_PROVIDER),
+        eq(IC.status, "connected"),
+        eq(IC.autoSync, true),
+        organisationOuverte(IC.organizationId),
+      ),
+    );
   let changed = 0,
     accounts = 0;
   for (const c of conns) {
@@ -704,7 +720,13 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
     if (retryPending(c, now)) continue;
     if (c.lastSyncAt && now.getTime() - c.lastSyncAt.getTime() < (CLUB_SYNC_MINUTES - 1) * 60_000) continue;
     const [m] = await dbx
-      .select({ id: schema.memberships.id, role: schema.memberships.role, all: schema.memberships.allEstablishments })
+      .select({
+        id: schema.memberships.id,
+        role: schema.memberships.role,
+        permissionsAdded: schema.memberships.permissionsAdded,
+        permissionsRemoved: schema.memberships.permissionsRemoved,
+        all: schema.memberships.allEstablishments,
+      })
       .from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(
@@ -714,7 +736,7 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
           sql`${schema.users.disabledAt} is null`,
         ),
       );
-    let allowed = !!m && hasPermission(m.role, "reservations.manage");
+    let allowed = !!m && hasPermission(memberSubject(m), "reservations.manage");
     if (allowed && !m!.all) {
       const [scoped] = await dbx
         .select({ id: schema.membershipEstablishments.membershipId })
@@ -735,13 +757,13 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
           lastError:
             "La personne qui a relié le compte du Club n'a plus accès aux réservations de cet établissement : reliez-le de nouveau.",
         })
-        .where(eq(IC.id, c.id));
+        .where(connexionInchangee(c));
       continue;
     }
     const ctx: AccessContext = {
       userId: by,
       organizationId: c.organizationId,
-      role: m!.role,
+      ...memberSubject(m!),
       establishmentIds: [c.establishmentId],
     };
     accounts++;

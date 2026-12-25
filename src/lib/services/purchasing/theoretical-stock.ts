@@ -5,7 +5,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, inArray, lte, max, min, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -14,6 +14,7 @@ import {
   addDays,
   consumptionGap,
   daysOfCover,
+  formatEUR,
   turnover,
   valueStock,
   valuationLabel,
@@ -22,14 +23,14 @@ import {
   type Period,
   type Reliability,
 } from "@/lib/finance";
+import { allFor } from "@/lib/db/concurrency";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { garder } from "@/lib/web/saisie-fusion";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import {
-  COMP_LOSS_REASONS,
-  stockLevels,
-  stockMovementsUnchecked,
-  type StockRow,
-} from "@/lib/services/purchasing/products";
+import { COMP_LOSS_REASONS, stockLevels, type StockRow } from "@/lib/services/purchasing/stocks-niveaux";
+import { stockMovementsUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import {
   computeTheoreticalUnchecked,
   coverageFigure,
@@ -38,6 +39,7 @@ import {
 import { consumptionBetween, lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
 import { DomainError } from "@/lib/errors";
+import { emptyOpenDays } from "@/lib/home/late-sales";
 
 export class TheoreticalStockError extends DomainError {}
 
@@ -104,6 +106,31 @@ export async function theoreticalFor(
   return { ...r, coverage: await coverageFigure(ctx, r, { from, to }, {}, dbx) };
 }
 
+/**
+ * Repas du personnel saisis depuis les fiches. Ils ne sortent pas du stock théorique (K-298 : le plat peut déjà passer en offert
+ * dans la caisse), mais l'écart « inexpliqué » le dit : sans cela, il faisait penser à du gaspillage ou à un vol.
+ */
+async function staffMealsNote(ctx: AccessContext, establishmentId: string, period: Period, dbx: DB): Promise<string[]> {
+  const M = schema.staffMeals;
+  const [r] = await dbx
+    .select({ n: sql<number>`count(*)::int`, cost: sql<string>`coalesce(sum(${M.totalCost}), 0)::text` })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        eq(M.establishmentId, establishmentId),
+        gte(M.mealDate, period.from),
+        lte(M.mealDate, period.to),
+        isNull(M.cancelledAt),
+      ),
+    );
+  if (!r?.n) return [];
+  const cost = Money.of(r.cost);
+  return [
+    `${pluriel(r.n, "repas du personnel servi", "repas du personnel servis")} sur la période${cost.isZero() ? "" : ` (${formatEUR(cost)} de coût matière)`} : non déduit${r.n > 1 ? "s" : ""}, ${r.n > 1 ? "ils expliquent" : "il explique"} une partie de l'écart si la caisse ne ${r.n > 1 ? "les" : "l'"} a pas enregistré${r.n > 1 ? "s" : ""}.`,
+  ];
+}
+
 /* ───────────── Écart théorique / réel (FIN-STOCK-006) ───────────── */
 
 export interface GapRow {
@@ -131,6 +158,8 @@ export interface GapRow {
    * transformait tout le stock non recompté en consommation (ratio matière faux de plusieurs milliers d'euros).
    */
   uncountedAtClose: boolean;
+  countedAtOpen: boolean;
+  countedAtClose: boolean;
 }
 
 /**
@@ -146,9 +175,67 @@ export function uncountedCloseWarning(n: number, closingDate: string): string[] 
     : [];
 }
 
+/**
+ * Produits absents d'un inventaire dont l'absence fausse la consommation sans l'exclure des totaux (audit 360°, C03-003) :
+ * acheté mais compté ni au début ni à la fin (tout l'achat passe en consommation), ou compté à la fin sans l'être au début
+ * alors qu'il n'a pas été acheté (stock de départ pris à 0). Le montant concerné est dit, le total n'est pas corrigé.
+ */
+export function uncountedPurchaseWarnings(
+  rows: Pick<GapRow, "opening" | "closing" | "purchased" | "actual" | "countedAtOpen" | "countedAtClose" | "values">[],
+): string[] {
+  const never = rows.filter((r) => !r.countedAtOpen && !r.countedAtClose && r.purchased.gt(0));
+  const appeared = rows.filter((r) => !r.countedAtOpen && r.countedAtClose && r.actual.lt(0));
+  const value = Money.sum(never.map((r) => r.values.actual).filter((v): v is Money => v !== null)).round();
+  return [
+    ...(never.length
+      ? [
+          `${pluriel(never.length, "produit acheté mais compté dans aucun des deux inventaires", "produits achetés mais comptés dans aucun des deux inventaires")} : tout l'achat est pris comme consommé${value.isZero() ? "" : ` (${formatEUR(value)} HT)`}. Consommation surestimée s'il en reste en stock.`,
+        ]
+      : []),
+    ...(appeared.length
+      ? [
+          `${pluriel(appeared.length, "produit compté à la fin mais pas au début, sans achat suffisant", "produits comptés à la fin mais pas au début, sans achat suffisant")} : stock de départ pris à 0, consommation sous-estimée.`,
+        ]
+      : []),
+  ];
+}
+
 /** Inventaire de fin partiel : plus de la moitié des produits comptés au début laissés vides à la fin. */
 export const isClosingIncomplete = (uncounted: number, countedAtOpening: number) =>
   countedAtOpening > 0 && uncounted * 2 > countedAtOpening;
+
+/** Lecture des jours de fermeture habituels : six semaines avant le premier inventaire. */
+const HABIT_DAYS = 42;
+/**
+ * Jours d'ouverture habituels sans aucune vente reçue entre deux inventaires (C19-127) : ce qui a été vendu ces jours-là
+ * manque au théorique et passait pour un écart inexpliqué. Dates seulement, aucun montant : le droit « stock » suffit.
+ */
+async function daysWithoutSales(ctx: AccessContext, establishmentId: string, period: Period, dbx: DB) {
+  const yesterday = addDays(today(), -1);
+  const to = period.to < yesterday ? period.to : yesterday;
+  if (to < period.from) return 0;
+  const S = schema.salesEntries;
+  const [sold, closed] = await allFor(dbx, [
+    () =>
+      dbx
+        .selectDistinct({ day: S.businessDate })
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, ctx.organizationId),
+            eq(S.establishmentId, establishmentId),
+            gte(S.businessDate, addDays(period.from, -HABIT_DAYS)),
+            lte(S.businessDate, yesterday),
+          ),
+        ),
+    () => enteredClosuresUnchecked(ctx, [establishmentId], { from: period.from, to }, dbx),
+  ]);
+  return emptyOpenDays(
+    sold.map((r) => String(r.day)),
+    { from: period.from, to },
+    new Set(closed.map((r) => r.date)),
+  ).length;
+}
 
 export async function theoreticalGap(ctx: AccessContext, openingId: string, closingId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
@@ -162,10 +249,11 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     to = b.inv.countDate;
   const period: Period = { from, to };
   const periodDays = daysBetween(a.inv.countDate, b.inv.countDate);
-  const [moves, theo, method] = await Promise.all([
-    stockMovementsUnchecked(ctx, est, a.inv.countDate, b.inv.countDate, dbx),
-    computeTheoreticalUnchecked(ctx, [est], from, to, dbx),
-    getValuationMethod(ctx, dbx),
+  const [moves, theo, method, emptyDays] = await allFor(dbx, [
+    () => stockMovementsUnchecked(ctx, est, a.inv.countDate, b.inv.countDate, dbx),
+    () => computeTheoreticalUnchecked(ctx, [est], from, to, dbx),
+    () => getValuationMethod(ctx, dbx),
+    () => daysWithoutSales(ctx, est, period, dbx),
   ]);
   const t = theo.theoretical;
   const aLines = new Map(a.lines.map((l) => [l.line.itemId, l])),
@@ -186,6 +274,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
           name: schema.purchaseItems.name,
           unit: schema.purchaseItems.unit,
           category: schema.purchaseItems.category,
+          convertedAt: schema.purchaseItems.unitConvertedAt,
         })
         .from(schema.purchaseItems)
         .where(
@@ -194,17 +283,21 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     : [];
   const missingCost = items.filter((i) => !bLines.get(i.id)?.line.unitCost).map((i) => i.id);
   const [lots, prices] = missingCost.length
-    ? await Promise.all([
-        method === "dernier_prix"
-          ? new Map()
-          : stockLotsUnchecked(ctx, est, a.inv.countDate, b.inv.countDate, missingCost, dbx),
-        lastPricesUnchecked(ctx, [est], b.inv.countDate, missingCost, dbx),
+    ? await allFor(dbx, [
+        async () =>
+          method === "dernier_prix"
+            ? new Map()
+            : stockLotsUnchecked(ctx, est, a.inv.countDate, b.inv.countDate, missingCost, dbx),
+        () => lastPricesUnchecked(ctx, [est], b.inv.countDate, missingCost, dbx),
       ])
     : [new Map(), new Map()];
 
   const coverage = await coverageFigure(ctx, theo, period, {}, dbx);
+  // Unité convertie entre les deux inventaires (fûts puis litres) : les deux comptages ne se comparent pas (C03-077).
+  const countedOn = (i: { validatedAt: Date | null; createdAt: Date }) => i.validatedAt ?? i.createdAt;
   const rows: GapRow[] = items
-    .map((item) => {
+    .map(({ convertedAt, ...item }) => {
+      const unitChanged = !!convertedAt && countedOn(a.inv) < convertedAt && countedOn(b.inv) >= convertedAt;
       const al = aLines.get(item.id),
         bl = bLines.get(item.id);
       const opening = al ? new D(al.line.quantity) : new D(0),
@@ -216,6 +309,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
       const covered = t.coveredItems.has(item.id);
       const theoretical = t.byItem === null ? null : covered ? (t.byItem.get(item.id) ?? new D(0)) : new D(0);
       const warnings: string[] = [];
+      if (unitChanged) warnings.push("Unité changée entre les deux inventaires : produit exclu des totaux.");
       if (!al) warnings.push(`Non compté le ${day(a.inv.countDate)}, compté comme 0.`);
       if (!bl)
         warnings.push(
@@ -223,7 +317,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
             ? `Non compté le ${day(b.inv.countDate)} : stock final inconnu, produit exclu des totaux.`
             : `Non compté le ${day(b.inv.countDate)}, compté comme 0.`,
         );
-      if (!covered) warnings.push("Non couvert par les fiches : théorique 0, tout l'écart reste inexpliqué.");
+      if (!covered) warnings.push("Non couvert par les fiches : consommation attendue inconnue, écart non calculé.");
       if (
         covered &&
         [...(moves.lossReasons.get(item.id) ?? [])].some((r) => (COMP_LOSS_REASONS as readonly string[]).includes(r))
@@ -262,7 +356,9 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
         daysOfStock: turn.daysOfStock,
         reliability,
         warnings,
-        uncountedAtClose: !!al && !bl,
+        uncountedAtClose: unitChanged || (!!al && !bl),
+        countedAtOpen: !!al,
+        countedAtClose: !!bl,
       };
     })
     .sort(
@@ -282,6 +378,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     };
   };
   const isDemo = await orgIsDemo(ctx, dbx);
+  const staffMeals = await staffMealsNote(ctx, est, period, dbx);
   const rel = weakest([coverage.reliability, ...rows.map((r) => r.reliability)]);
   const label = valuationLabel(method);
   const sources = [
@@ -293,9 +390,9 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   const uncounted = rows.filter((r) => r.uncountedAtClose).length;
   // Plus de la moitié des produits du début non recomptés : l'inventaire de fin est partiel, aucun total n'est fiable.
   const closingIncomplete = isClosingIncomplete(uncounted, aLines.size);
-  const uncountedWarn = uncountedCloseWarning(uncounted, b.inv.countDate);
+  const countWarnings = [...uncountedCloseWarning(uncounted, b.inv.countDate), ...uncountedPurchaseWarnings(rows)];
   const unvaluedWarn = (u: number) => [
-    ...uncountedWarn,
+    ...countWarnings,
     ...(u ? [`${pluriel(u, "ligne sans coût connu exclue", "lignes sans coût connu exclues")} du total.`] : []),
   ];
   const actualT = sum((r) => r.values.actual),
@@ -319,6 +416,15 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
           "Aucune vente de la période associée à une fiche : associer les produits vendus à leurs fiches (Menus > Ventes ↔ fiches).",
         ]
       : [];
+  // Au moins un cinquième des jours sans ventes reçues : l'écart ne dit plus rien de la cuisine, ni alerte ni « moins bon ».
+  const salesIncomplete = !unexMissing && emptyDays * 5 >= periodDays;
+  const gapRel: Reliability = !noSales && emptyDays ? weakest([rel, "low"]) : rel;
+  const emptyWarn =
+    !noSales && emptyDays
+      ? [
+          `Aucune vente reçue sur ${pluriel(emptyDays, "jour d'ouverture habituel", "jours d'ouverture habituels")} : si le restaurant était ouvert, l'écart est surestimé.`,
+        ]
+      : [];
   const figures = {
     actual: eurFigure(
       "gap.actual",
@@ -338,9 +444,9 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
       period,
       "Σ ventes × fiches (produits couverts) × coût unitaire",
       sources,
-      rel,
+      gapRel,
       isDemo,
-      [THEORETICAL_MENTION, ...(noSales ? [] : noCovWarn), ...unvaluedWarn(theoT.unvalued)],
+      [...emptyWarn, THEORETICAL_MENTION, ...(noSales ? [] : noCovWarn), ...unvaluedWarn(theoT.unvalued)],
     ),
     lost: eurFigure(
       "gap.lost",
@@ -360,11 +466,13 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
       period,
       "Σ (réel − pertes − théorique) × coût unitaire, produits couverts par les fiches",
       sources,
-      rel,
+      gapRel,
       isDemo,
       [
+        ...emptyWarn,
         ...(noSales ? ["Aucune vente importée sur la période."] : noCovWarn),
         "Positif = plus consommé qu'attendu (portions, gaspillage non déclaré, vol, ventes non importées).",
+        ...staffMeals,
         ...unvaluedWarn(unexT.unvalued),
       ],
     ),
@@ -406,7 +514,10 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     rows,
     figures,
     closingIncomplete,
+    /** Trop de jours sans ventes reçues pour juger l'écart (C19-127). */
+    salesIncomplete,
     uncountedAtClose: uncounted,
+    countWarnings,
     rotation: { ...valueTurn, figure: rotationFigure },
     theoretical: t,
   };
@@ -450,14 +561,20 @@ export async function saveRotationSettings(
   establishmentId: string,
   input: { overstockDays?: string | null; lookbackDays?: string | null },
   dbx: DB = defaultDb,
+  inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "stock.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const overstockDays = intIn(input.overstockDays, 1, 365, "Seuil de surstock");
-  const lookbackDays = intIn(input.lookbackDays, 7, 365, "Fenêtre de consommation") ?? DEFAULT_LOOKBACK_DAYS;
+  const saisie = {
+    overstockDays: intIn(input.overstockDays, 1, 365, "Trop de stock au-delà de"),
+    lookbackDays: intIn(input.lookbackDays, 7, 365, "Consommation calculée sur") ?? DEFAULT_LOOKBACK_DAYS,
+  };
   const R = schema.stockRotationSettings;
-  const before = await rotationSettingsUnchecked(ctx, establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    // Une personne à la fois : la case non touchée garde ce qu'une autre vient d'enregistrer (C07-089).
+    await unSeulGeste(tx, `rotation:${establishmentId}`);
+    const before = await rotationSettingsUnchecked(ctx, establishmentId, tx);
+    const { overstockDays, lookbackDays } = garder(saisie, before, inchanges);
     await tx
       .insert(R)
       .values({
@@ -480,8 +597,8 @@ export async function saveRotationSettings(
       before: { overstockDays: before.overstockDays, lookbackDays: before.lookbackDays },
       after: { overstockDays, lookbackDays },
     });
+    return { overstockDays, lookbackDays };
   });
-  return { overstockDays, lookbackDays };
 }
 
 /** Préavis par défaut de l'alerte de péremption (jours avant la date limite) : préférence modifiable, pas une règle sanitaire. */
@@ -600,14 +717,14 @@ export async function stockRotation(
   const staleDays = lastV2 ? daysBetween(lastV2, asOf) : null;
   if (!firstV2)
     warnings.push(
-      "Aucune vente au format v2 (produit et quantité) importée : consommation théorique « Donnée manquante ».",
+      "Aucune vente détaillée par produit n'est importée : la consommation théorique reste « Donnée manquante ».",
     );
   else {
     if (firstV2 > from) from = firstV2;
-    if (staleDays) warnings.push(`Dernières ventes v2 importées le ${day(lastV2!)} : fenêtre arrêtée à cette date.`);
+    if (staleDays) warnings.push(`Dernières ventes importées le ${day(lastV2!)} : fenêtre arrêtée à cette date.`);
     if (daysBetween(from, to) + 1 < settings.lookbackDays)
       warnings.push(
-        `Fenêtre raccourcie aux ventes importées : ${daysBetween(from, to) + 1} jours au lieu de ${settings.lookbackDays}.`,
+        `Consommation calculée sur les ventes importées seulement : ${daysBetween(from, to) + 1} jours au lieu de ${settings.lookbackDays}.`,
       );
   }
   const stale = staleDays !== null && staleDays > SALES_STALE_DAYS;

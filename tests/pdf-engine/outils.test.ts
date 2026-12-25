@@ -87,7 +87,7 @@ beforeAll(async () => {
 
 describe("catalogue", () => {
   it("chaque outil affiché a son traitement réel, et chaque traitement est dans le catalogue", () => {
-    for (const t of TOOLS) expect(TOOL_RUNNERS[t.id], t.id).toBeTypeOf("function");
+    for (const t of TOOLS.filter((x) => !x.reader)) expect(TOOL_RUNNERS[t.id], t.id).toBeTypeOf("function");
     for (const id of Object.keys(TOOL_RUNNERS))
       expect(
         TOOLS.some((t) => t.id === id),
@@ -265,7 +265,7 @@ describe("organiser", () => {
       // Toutes les lettres sont dans la police du PDF : même police, rendu identique au menu refait à la main.
       const r = await run("modifier", [f("menu.pdf", src)], { modifs: edit("Espresso Martini 12,00") });
       okish(r);
-      expect(r.notes.join(" ")).toMatch(/fond exact/);
+      expect(r.notes.join(" ")).toMatch(/a quitté le fichier/);
       expect(r.notes.join(" ")).not.toMatch(/police proche|même famille/);
       const got = await out(r);
       expect(text(got)).toContain("12,00");
@@ -425,6 +425,28 @@ describe("protéger", () => {
     expect(isEncrypted(b)).toBe(true);
     expect(text(b, "motdepasse1")).toContain("Tomates");
   });
+  it("protéger : un mot de passe qui commence par un tiret n'est pas pris pour une option", async () => {
+    const r = await run("proteger", [f("a.pdf", txt)], { ouverture: "-Tiret-é 12", proprietaire: "--print=none" });
+    okish(r);
+    const b = await out(r);
+    expect(text(b, "-Tiret-é 12")).toContain("Tomates");
+    const libre = await run("deverrouiller", [f("p.pdf", b)], { password: "--print=none" });
+    expect(isEncrypted(await out(libre))).toBe(false);
+    const limite = run("deverrouiller", [f("p.pdf", b)], { password: "-Tiret-é 12" });
+    await expect(limite).rejects.toMatchObject({ reason: "restriction" });
+  });
+  it.each([
+    ["-HL23ww9l_TEqBvRdpK6", "--proprio-1"],
+    ['mot de passe "é"', "@proprio\\ 1"],
+  ])("protéger : mot de passe avec un tiret ou un signe au début (%s)", async (ouverture, proprietaire) => {
+    const r = await run("proteger", [f("a.pdf", txt)], { ouverture, proprietaire });
+    okish(r);
+    const b = await out(r);
+    expect(isEncrypted(b)).toBe(true);
+    const lu = await run("analyser", [f("a.pdf", b)], { password: ouverture });
+    expect(lu.data).toMatchObject({ info: { locked: false } });
+    expect(isEncrypted(await out(await run("deverrouiller", [f("a.pdf", b)], { password: proprietaire })))).toBe(false);
+  });
   it("déverrouiller : refuse un mauvais mot de passe, ne cherche jamais à le retrouver", async () => {
     await expect(run("deverrouiller", [f("e.pdf", enc)], { password: "faux" })).rejects.toMatchObject({
       reason: "mot_de_passe",
@@ -544,7 +566,7 @@ describe("bureautique (LibreOffice)", () => {
   it("refuse un faux document (archive sans contenu Office)", async () => {
     const { zipSync } = await import("fflate");
     const fake = zipSync({ "a.txt": enc("bonjour") });
-    await expect(run("office-vers-pdf", [f("faux.docx", fake)])).rejects.toThrow(/format non reconnu/);
+    await expect(run("office-vers-pdf", [f("faux.docx", fake)])).rejects.toThrow(/pas un vrai document Office/);
   });
   it("PDF en Word : texte modifiable retrouvé", async () => {
     const r = await run("pdf-vers-word", [f("a.pdf", txt)]);
@@ -574,7 +596,10 @@ describe("bureautique (LibreOffice)", () => {
     okish(r);
     expect(JSON.stringify(r.files[0]!.checks)).toContain("3 diapositive");
   }, 60_000);
-  it("PDF scanné vers Word : refus expliqué (OCR d'abord)", async () => {
-    await expect(run("pdf-vers-word", [f("s.pdf", scan)])).rejects.toThrow(/scanné/);
-  });
+  it("PDF scanné vers Word : lu par OCR, sauf en cadres fixes où le refus dit quoi choisir", async () => {
+    expect((await run("pdf-vers-word", [f("s.pdf", scan)])).notes.join(" ")).toMatch(/lue par OCR/);
+    await expect(run("pdf-vers-word", [f("s.pdf", scan)], { rendu: "identique" })).rejects.toThrow(
+      /scanné.*Facile à modifier/,
+    );
+  }, 60_000);
 });

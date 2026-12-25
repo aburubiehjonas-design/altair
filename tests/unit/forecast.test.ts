@@ -28,7 +28,11 @@ describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
     expect(refs).toHaveLength(7);
     expect(refs[3]).toBe("2025-12-05");
     expect(refs.every((r) => weekdayOf(r) === weekdayOf("2026-12-04"))).toBe(true);
-    expect(historyWindow({ from: "2026-12-04", to: "2026-12-10" })).toEqual({ from: "2025-11-14", to: "2026-01-01" });
+    expect(historyWindow({ from: "2026-12-04", to: "2026-12-10" })).toEqual({
+      // 3 jours de plus de chaque côté : ils servent à reconnaître un jour de fermeture (C19-006).
+      from: "2025-11-11",
+      to: "2026-01-04",
+    });
   });
 
   it("moyenne, écart type et fourchette en décimal exact", () => {
@@ -58,6 +62,81 @@ describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
     expect(d.revenue.warnings.some((w) => w.includes("4 jours de référence"))).toBe(true);
     expect(f.total).toMatchObject({ value: "1000.00", status: "forecast" });
     expect(f.totalLow).toBe("858.58");
+  });
+
+  it("jour de fermeture habituel : zéro et total calculé ; jamais si l'historique est troué, ouvert récemment ou réservé", () => {
+    // Lundis fermés : 60 jours de ventes à 100 € sauf les lundis, autour du lundi 07/12/2026 − 364 = 08/12/2025.
+    const history = Array.from({ length: 60 }, (_, k) =>
+      new Date(Date.UTC(2025, 10, 10 + k)).toISOString().slice(0, 10),
+    )
+      .filter((d) => weekdayOf(d) !== 1)
+      .map((d) => day(d, "100"));
+    const run = (extra: Partial<Parameters<typeof computeRevenueForecast>[0]> = {}) =>
+      computeRevenueForecast({
+        period: { from: "2026-12-07", to: "2026-12-08" },
+        establishmentIds: [E],
+        history,
+        reservations: [],
+        closures: [],
+        lastSyncAt: null,
+        isDemo: false,
+        now: NOW,
+        ...extra,
+      });
+    const f = run();
+    expect(f.days[0]).toMatchObject({ closed: true, revenue: { value: "0.00" } });
+    expect(f.days[0]!.byEstablishment[0]!.closedByHabit).toBe(true);
+    expect(f.days[0]!.revenue.warnings[0]).toContain("Aucune vente le lundi");
+    expect(f.total.value).toBe("100.00");
+    // Un lundi ouvert une seule fois est exceptionnel (C19-152) ; deux lundis récents : nouveau jour d'ouverture, inconnu.
+    const opened = (...dates: string[]) => dates.map((date) => ({ establishmentId: E, date }));
+    expect(run({ recent: opened("2026-11-30") }).total.value).toBe("100.00");
+    expect(run({ recent: opened("2026-11-23", "2026-11-30") }).days[0]!.revenue.value).toBeNull();
+    // Même chose l'an dernier : un autre lundi vendu ne vaut rien ici, le lundi de la même date si.
+    expect(run({ history: [...history, day("2025-12-15", "900")] }).total.value).toBe("100.00");
+    expect(run({ history: [...history, day("2025-12-08", "900")] }).total.value).toBe("1000.00");
+    expect(
+      run({ reservations: [{ establishmentId: E, date: "2026-12-07", covers: 4, bookings: 1 }] }).total.value,
+    ).toBeNull();
+    // Une semaine entière sans vente (import manquant) : on ne conclut pas.
+    const hole = history.filter((h) => h.date < "2025-12-12" || h.date > "2025-12-18");
+    expect(run({ history: hole }).days[0]!.revenue.value).toBeNull();
+  });
+
+  it("jour de fermeture changé depuis l'an dernier : zéro ; jamais pour une fermeture de saison ni un import troué (C19-154)", () => {
+    const days = (from: number, closed: number[]) =>
+      Array.from({ length: 60 }, (_, k) => new Date(from + k * 86_400_000).toISOString().slice(0, 10))
+        .filter((d) => !closed.includes(weekdayOf(d)))
+        .map((d) => day(d, "100"));
+    // Prévision des 6 et 7 décembre 2026 (dimanche, lundi). L'an dernier : ouvert tous les jours.
+    const lastYear = days(Date.UTC(2025, 9, 8), []);
+    const history = days(Date.UTC(2025, 10, 10), []);
+    const recent = days(Date.UTC(2026, 9, 7), [0]);
+    const run = (extra: Partial<Parameters<typeof computeRevenueForecast>[0]> = {}) =>
+      computeRevenueForecast({
+        period: { from: "2026-12-06", to: "2026-12-07" },
+        establishmentIds: [E],
+        history,
+        recent,
+        recentLastYear: lastYear,
+        reservations: [],
+        closures: [],
+        lastSyncAt: null,
+        isDemo: false,
+        now: NOW,
+        ...extra,
+      });
+    const f = run();
+    expect(f.days.map((d) => d.revenue.value)).toEqual(["0.00", "100.00"]);
+    expect(f.days[0]!.byEstablishment[0]!.closedByHabit).toBe(true);
+    expect(f.days[0]!.revenue.warnings[0]).toContain("Ouvert le dimanche l'an dernier");
+    // Fermé le dimanche à cette date l'an dernier aussi (saison) : la prévision de l'an dernier reste.
+    expect(run({ recentLastYear: days(Date.UTC(2025, 9, 8), [0]) }).total.value).toBe("200.00");
+    // Une semaine récente sans vente, ou un couvert réservé : on ne conclut pas.
+    const hole = recent.filter((r) => r.date < "2026-11-16" || r.date > "2026-11-22");
+    expect(run({ recent: hole }).total.value).toBe("200.00");
+    const booked = [{ establishmentId: E, date: "2026-12-06", covers: 4, bookings: 1 }];
+    expect(run({ reservations: booked }).total.value).toBe("200.00");
   });
 
   it("sans historique : Donnée manquante, jamais zéro, total non calculé", () => {

@@ -1,5 +1,11 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import { getTableName, is } from "drizzle-orm";
+import { PgTable } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
+import { schema } from "@/lib/db/pool";
 import { classifyColumn, domainOf, previewCell, previewShowsValue, SAFE_TABLE } from "@/lib/platform/db-catalog";
+import { domainOfEntity } from "@/lib/services/platform/db-cube";
 import { auditTypesFor, whoLabel } from "@/lib/services/platform/db-explorer";
 
 /** Lot 4 Base de données (v0.491) : catalogue des colonnes, masquage de l'aperçu. */
@@ -12,6 +18,14 @@ describe("catalogue de la base", () => {
     expect(domainOf("reservations")).toBe("clients");
     expect(domainOf("pennylane_records")).toBe("finance");
     expect(domainOf("table_inconnue")).toBeNull();
+  });
+
+  it("chaque type écrit au journal a son domaine dans le cube, le même que sa table (C14-048)", () => {
+    const out = execFileSync("grep", ["-rhoE", 'entityType: "[a-z_]+"', "src"], { encoding: "utf8" });
+    const types = [...new Set([...out.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]!))];
+    expect(types.length).toBeGreaterThan(100);
+    expect(types.filter((t) => domainOfEntity(t) === "Autres")).toEqual([]);
+    expect(domainOfEntity("sales_guide")).toBe("RH et planning");
   });
 
   it("repère les données personnelles et les secrets ; un nom de chose n'est pas une personne", () => {
@@ -30,11 +44,60 @@ describe("catalogue de la base", () => {
     expect(classifyColumn("employees", "reinforced_medical", "boolean")).toBe("personnel");
   });
 
+  it("salaire, prime, motif d'absence, mutuelle et code de carte client sont masqués, même en nombre ou en code (C13-049)", () => {
+    for (const [t, c, ty] of [
+      ["employee_contracts", "hourly_rate_gross", "numeric"],
+      ["employee_contracts", "monthly_gross", "numeric"],
+      ["payroll_bonuses", "amount_gross", "numeric"],
+      ["payroll_deductions", "amount", "numeric"],
+      ["payroll_deductions", "kind", "text"],
+      ["planning_absences", "kind", "text"],
+      ["absence_requests", "kind", "text"],
+      ["employee_health_coverages", "kind", "text"],
+      ["employee_files", "category", "text"],
+      ["loyalty_cards", "code", "text"],
+      ["employees", "registry_number", "integer"],
+      ["candidates", "rating", "smallint"],
+      ["employee_skills", "level", "smallint"],
+    ] as const) {
+      expect(classifyColumn(t, c, ty), `${t}.${c}`).toBe("personnel");
+      expect(previewShowsValue(t, c, ty), `${t}.${c}`).toBe(false);
+    }
+    expect(previewShowsValue("employee_contracts", "kind", "text")).toBe(true);
+    expect(previewShowsValue("purchase_invoices", "kind", "text")).toBe(true);
+  });
+
+  it("une personne citée dans un registre ou un document est comptée comme donnée personnelle (C14-150)", () => {
+    for (const [t, c] of [
+      ["employees", "account_holder"],
+      ["accident_records", "person_name"],
+      ["accident_records", "witness"],
+      ["employee_contracts", "replaced_person"],
+      ["lab_visits", "technician_name"],
+      ["signature_requests", "signed_name"],
+      ["sales_entries", "server_name"],
+      ["reviews", "author"],
+      ["users", "username"],
+    ] as const)
+      expect(classifyColumn(t, c, "text"), `${t}.${c}`).toBe("personnel");
+    for (const [t, c] of [
+      ["trace_labels", "supplier_name"],
+      ["bank_accounts", "bank_name"],
+      ["business_documents", "file_name"],
+      ["feedback_items", "author_role"],
+      ["kitchen_labels", "product_label"],
+    ] as const)
+      expect(classifyColumn(t, c, "text"), `${t}.${c}`).toBe("normal");
+  });
+
   it("l'aperçu ne montre jamais une valeur personnelle ou secrète, coupe les textes longs", () => {
     expect(previewCell("employees", "last_name", "Durand", "text")).toBe("••••");
     expect(previewCell("employees", "iban_enc", "x", "text")).toBe("[secret]");
     expect(previewCell("suppliers", "name", "x".repeat(200), "text")).toHaveLength(80);
     expect(previewCell("x", "y", null)).toBe("—");
+    expect(previewCell("employees", "created_at", new Date("2026-12-31T23:30:00Z"), "timestamp with time zone")).toBe(
+      "01/01/2027 00:30",
+    );
   });
 
   it("aperçu en liste blanche : aucun texte libre d'un restaurant n'est lu (audit admin AA-01, v0.580)", () => {
@@ -60,7 +123,8 @@ describe("catalogue de la base", () => {
     ];
     for (const [t, c, ty] of libres) {
       expect(previewShowsValue(t, c, ty), `${t}.${c}`).toBe(false);
-      expect(previewCell(t, c, "Claire Martin", ty)).toBe("[texte]");
+      // Masqué dans tous les cas : « •••• » depuis que ces colonnes sont reconnues comme personnelles (C14-150).
+      expect(previewCell(t, c, "Claire Martin", ty)).toMatch(/^(\[texte\]|••••)$/);
     }
     expect(previewShowsValue("reviews", "source", "text")).toBe(true);
     expect(previewShowsValue("purchase_orders", "status", "text")).toBe(true);
@@ -86,5 +150,24 @@ describe("catalogue de la base", () => {
   it("relie une table à ses événements du journal", () => {
     expect(auditTypesFor("employees")).toContain("employee");
     expect(auditTypesFor("companies")).toContain("company");
+    // « period_clos » et « payslip_batche » n'existent pas : la fiche affirmait « Aucun événement » (C14-106).
+    expect(auditTypesFor("period_closes")).toContain("period_close");
+    expect(auditTypesFor("payslip_batches")).toContain("payslip_batch");
+    expect(auditTypesFor("stock_losses")).toContain("stock_loss");
+  });
+
+  it("aucun type du journal sans table, sauf ceux qui n'en ont pas", () => {
+    const known = new Set(
+      Object.values(schema).flatMap((t: unknown) => (is(t, PgTable) ? auditTypesFor(getTableName(t)) : [])),
+    );
+    const used = new Set(
+      readdirSync("src", { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.tsx?$/.test(f))
+        .flatMap((f) => [...readFileSync(`src/${f}`, "utf8").matchAll(/entityType: "([a-z_]+)"/g)].map((m) => m[1]!)),
+    );
+    expect(used.size).toBeGreaterThan(100);
+    // Gestes sans fiche : consultation de la base, export du studio, plateforme, base Achats.
+    const without = ["db_cube", "db_table", "pdf_studio", "platform", "platform_catalog"];
+    expect([...used].filter((t) => !known.has(t)).sort()).toEqual(without);
   });
 });

@@ -9,15 +9,16 @@
  * - Boîte d'envoi de la plateforme : seule une organisation de test (`is_test`, la société qui exploite ALTAIR) peut être choisie,
  *   et seulement si sa boîte Gmail est connectée et testée.
  */
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { uneLigne } from "@/lib/platform/texte";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
-import { enqueueMail, mailboxSummary, platformMail, teamMailConfig } from "@/lib/services/core/mail";
+import { SUSPENSION_KIND, enqueueMail, mailboxSummary, platformMail, teamMailConfig } from "@/lib/services/core/mail";
 import { suspensionMail } from "@/lib/mail/messages";
 import { getPlatformSettings, platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { withoutTenant } from "@/lib/db/tenant";
-import { disputedSince } from "@/lib/billing/state";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
 type Meta = { ip: string | null };
@@ -124,10 +125,10 @@ export type PlatformOrganization = {
   emailVerified: boolean | null;
   /** Un super-administrateur en est membre : la suspendre fermerait la console, c'est refusé. */
   hasPlatformAdmin: boolean;
+  /** Un propriétaire actif existe : sans lui, « Se connecter » n'a aucun compte à ouvrir. */
+  hasActiveOwner: boolean;
   /** Adresse du premier propriétaire (contact du client). */
   ownerEmail: string | null;
-  /** Offre payante : null pour un compte pas encore passé dessus. */
-  billing: { offer: "lancement" | "essai"; freeUntil: Date; status: string | null; owes: boolean } | null;
   /** Modules du client (packs). */
   modulePacks: string[];
   /** Villes des établissements, sans doublon (AD-10). */
@@ -156,7 +157,8 @@ async function listPlatformOrganizationsUnscoped(
       modulePacks: o.modulePacks,
     })
     .from(o)
-    .where(isNull(o.deletedAt))
+    // Inscription jamais confirmée puis effacée : plus personne derrière, ce n'est pas un client (C14-004).
+    .where(and(isNull(o.deletedAt), ne(o.name, PURGED_SIGNUP_NAME)))
     .orderBy(o.createdAt);
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
@@ -185,35 +187,17 @@ async function listPlatformOrganizationsUnscoped(
       active: sql<number>`count(*) filter (where ${u.disabledAt} is null)::int`,
       lastLogin: sql<string | null>`max(${u.lastLoginAt})`,
       owners: sql<number>`count(*) filter (where ${m.role} = 'owner')::int`,
+      activeOwners: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.disabledAt} is null and not ${u.platformAdmin})::int`,
       ownersPending: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.emailVerificationPending})::int`,
       admins: sql<number>`count(*) filter (where ${u.platformAdmin})::int`,
       ownerEmail: sql<
         string | null
-      >`(array_agg(${u.email} order by ${m.createdAt}) filter (where ${m.role} = 'owner'))[1]`,
+      >`(array_agg(${u.email} order by (${u.disabledAt} is not null), ${m.createdAt}) filter (where ${m.role} = 'owner'))[1]`,
     })
     .from(m)
     .innerJoin(u, eq(u.id, m.userId))
     .where(inArray(m.organizationId, ids))
     .groupBy(m.organizationId);
-  const b = schema.billingAccounts;
-  const billing = await dbx
-    .select({
-      org: b.organizationId,
-      offer: b.offer,
-      freeUntil: b.freeUntil,
-      status: b.status,
-      pastDueSince: b.pastDueSince,
-      disputes: b.disputes,
-    })
-    .from(b)
-    .where(inArray(b.organizationId, ids));
-  const billBy = new Map(
-    billing.map(({ org, pastDueSince, disputes, ...x }) => [
-      org,
-      // Paiement refusé ou contesté, pas encore réglé.
-      { ...x, owes: !!(pastDueSince ?? disputedSince(disputes)) },
-    ]),
-  );
   const estBy = new Map(est.map((x) => [x.org, x]));
   const memBy = new Map(members.map((x) => [x.org, x]));
   return orgs.map((x) => {
@@ -234,10 +218,28 @@ async function listPlatformOrganizationsUnscoped(
       lastLoginAt: mm?.lastLogin ? new Date(mm.lastLogin) : null,
       emailVerified: x.createdVia === "inscription" ? (mm ? mm.owners > 0 && mm.ownersPending === 0 : false) : null,
       hasPlatformAdmin: (mm?.admins ?? 0) > 0,
+      hasActiveOwner: (mm?.activeOwners ?? 0) > 0,
       ownerEmail: mm?.ownerEmail ?? null,
-      billing: billBy.get(x.id) ?? null,
     };
   });
+}
+
+/**
+ * Dernière ouverture ou fermeture des inscriptions, relue au journal. La date du réglage commun change aussi avec la boîte
+ * d'envoi : elle s'affichait comme celle des inscriptions (C14-074).
+ */
+export async function signupChangedOn(adminUserId: string, dbx: DB = defaultDb): Promise<Date | null> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const l = schema.auditLog;
+  const [r] = await withoutTenant(() =>
+    dbx
+      .select({ at: l.createdAt })
+      .from(l)
+      .where(inArray(l.action, ["platform.signup_open", "platform.signup_close"]))
+      .orderBy(desc(l.createdAt))
+      .limit(1),
+  );
+  return r?.at ?? null;
 }
 
 /** Ouvre ou ferme l'inscription publique de nouveaux restaurants (/inscription). */
@@ -250,6 +252,8 @@ async function setSignupOpenUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const before = await getPlatformSettings(tx);
+    // Page restée ouverte ailleurs : déjà fait. Une ligne de journal de plus changeait la date affichée (C14-090).
+    if (before.signupOpen === open) return { signupOpen: open, changed: false };
     await tx
       .insert(schema.platformSettings)
       .values({ id: 1, signupOpen: open, updatedBy: adminUserId, updatedAt: new Date() })
@@ -268,7 +272,7 @@ async function setSignupOpenUnscoped(
       after: { signupOpen: open },
       ip: meta.ip,
     });
-    return { signupOpen: open };
+    return { signupOpen: open, changed: true };
   });
 }
 
@@ -341,6 +345,9 @@ async function setPlatformMailOrganizationUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const before = await getPlatformSettings(tx);
+    // Choix déjà en place, boîte coupée comprise : rien à refaire (C14-073).
+    if (organizationId && organizationId === before.mailOrganizationId)
+      return { mailOrganizationId: organizationId, changed: false };
     let target: string | null = null;
     if (organizationId) {
       const id = idSchema.safeParse(organizationId);
@@ -363,7 +370,7 @@ async function setPlatformMailOrganizationUnscoped(
       if (org.suspendedAt) throw new PlatformActionError("Cette organisation est suspendue : réactivez-la d'abord.");
       if (!(await mailboxSummary(org.id, tx)).active)
         throw new PlatformActionError(
-          "La boîte Gmail de cette organisation n'est pas connectée et testée : connectez-la d'abord dans Équipe › E-mails et signature.",
+          "La boîte Gmail de cette organisation n'est pas connectée et testée : connectez-la d'abord dans Réglages › Connexions.",
         );
       target = org.id;
     }
@@ -424,11 +431,11 @@ async function suspendOrganizationUnscoped(
   dbx: DB = defaultDb,
 ) {
   // Motif (audit admin AA-12, v0.603) : facultatif, écrit au journal du client et repris dans l'e-mail au propriétaire.
-  const reason = (meta.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || null;
+  const reason = uneLigne(meta.reason ?? "").slice(0, 300) || null;
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadTarget(tx, organizationId);
-    if (org.suspendedAt) return { suspended: true, changed: false };
+    if (org.suspendedAt) return { suspended: true, changed: false, emailed: 0 };
     const [admin] = await tx
       .select({ id: schema.users.id })
       .from(schema.memberships)
@@ -464,7 +471,7 @@ async function suspendOrganizationUnscoped(
             tx,
             org.id,
             {
-              kind: "suspension",
+              kind: SUSPENSION_KIND,
               to: o.email,
               ...suspensionMail({ name: o.name, organization: org.name, reason, sender: cfg!.senderName }),
             },
@@ -502,7 +509,7 @@ async function suspendOrganizationUnscoped(
       reason,
       ip: meta.ip,
     });
-    return { suspended: true, changed: true };
+    return { suspended: true, changed: true, emailed };
   });
 }
 
@@ -527,6 +534,21 @@ async function reactivateOrganizationUnscoped(
         throw new PlatformActionError("Suppression prévue : annulez-la d'abord, puis réactivez le client.");
     }
     await tx.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, org.id));
+    // Annonce de suspension pas encore partie (boîte coupée) : elle serait fausse après la réactivation.
+    await tx
+      .update(schema.emailOutbox)
+      .set({
+        status: "echec",
+        nextAttemptAt: null,
+        lastError: "Compte réactivé avant l'envoi : e-mail devenu inutile.",
+      })
+      .where(
+        and(
+          eq(schema.emailOutbox.organizationId, org.id),
+          eq(schema.emailOutbox.kind, SUSPENSION_KIND),
+          eq(schema.emailOutbox.status, "en_attente"),
+        ),
+      );
     await writeAudit(tx, {
       organizationId: org.id,
       userId: adminUserId,

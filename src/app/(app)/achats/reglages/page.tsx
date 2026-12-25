@@ -5,13 +5,16 @@ import {
   CONTROL_ORIGIN_LABEL,
   DEFAULT_PRICE_RISE,
   fmtThreshold,
+  resolvePurchaseControl,
   type PurchaseControl,
   type PurchaseControlRow,
 } from "@/lib/finance";
 import { getPurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { loadScope } from "../../scope-data";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { savePurchaseControlAction } from "../actions";
 
 export const metadata: Metadata = { title: "Réglages Achats" };
@@ -26,7 +29,7 @@ function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
         </span>
       </li>
       <li>
-        Fenêtre : <span className="num font-medium">{c.riseWindowDays} jours</span>{" "}
+        Prix comparés sur : <span className="num font-medium">{c.riseWindowDays} jours</span>{" "}
         <span className="text-xs text-muted">({CONTROL_ORIGIN_LABEL[c.origin.riseWindowDays]})</span>
       </li>
       <li>
@@ -54,64 +57,108 @@ function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
   );
 }
 
-function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseControlRow | null; inherited: string }) {
+/** `base` : ce qui s'applique si le champ reste vide, écrit dans le champ (C03-161). */
+function Fields({ prefix, own, base }: { prefix: string; own: PurchaseControlRow | null; base: PurchaseControl }) {
+  const pct = (x: PurchaseControl["receptionTolerancePct"]) => `Si vide : ${x === null ? "0" : fmtThreshold(x)} %`;
   const v = (x: string | number | null | undefined) =>
     x === null || x === undefined ? "" : String(x).replace(".", ",");
+  const customerRef = own?.requireCustomerRef === true ? "oui" : own?.requireCustomerRef === false ? "non" : "";
+  const lus = champsLus({
+    riseThresholdPct: v(own?.riseThresholdPct),
+    riseWindowDays: v(own?.riseWindowDays),
+    receptionTolerancePct: v(own?.receptionTolerancePct),
+    priceTolerancePct: v(own?.priceTolerancePct),
+    requireCustomerRef: customerRef,
+  });
   return (
     <div className="grid gap-3 sm:grid-cols-3">
+      <input type="hidden" name={CHAMPS_LUS} value={lus} />
       <div>
-        <Label htmlFor={`${prefix}-riseThresholdPct`}>Seuil de hausse (%)</Label>
+        <Label
+          htmlFor={`${prefix}-riseThresholdPct`}
+          aide="ALTAIR vous prévient quand un prix monte de plus que ce pourcentage. Avec 10, une farine qui passe de 1,00 € à 1,15 € est signalée."
+        >
+          Seuil de hausse (%)
+        </Label>
         <Input
           id={`${prefix}-riseThresholdPct`}
           name="riseThresholdPct"
           inputMode="decimal"
-          placeholder={inherited}
+          placeholder={pct(base.riseThresholdPct)}
           defaultValue={v(own?.riseThresholdPct)}
         />
       </div>
       <div>
-        <Label htmlFor={`${prefix}-riseWindowDays`}>Fenêtre de mesure (jours)</Label>
+        <Label
+          htmlFor={`${prefix}-riseWindowDays`}
+          aide="ALTAIR regarde les prix payés sur ce nombre de jours pour repérer une hausse."
+        >
+          Prix comparés sur (jours)
+        </Label>
         <Input
           id={`${prefix}-riseWindowDays`}
           name="riseWindowDays"
           inputMode="numeric"
-          placeholder={inherited}
+          placeholder={`Si vide : ${base.riseWindowDays} jours`}
           defaultValue={v(own?.riseWindowDays)}
         />
       </div>
       <div>
-        <Label htmlFor={`${prefix}-receptionTolerancePct`}>Tolérance de réception (%)</Label>
+        <Label
+          htmlFor={`${prefix}-receptionTolerancePct`}
+          aide="L'écart accepté entre la quantité commandée et la quantité reçue, sans alerte. Utile pour la viande ou les légumes au poids. Vide ou 0 : tout écart est signalé."
+        >
+          Tolérance de réception (%)
+        </Label>
         <Input
           id={`${prefix}-receptionTolerancePct`}
           name="receptionTolerancePct"
           inputMode="decimal"
-          placeholder={inherited}
+          placeholder={pct(base.receptionTolerancePct)}
           defaultValue={v(own?.receptionTolerancePct)}
         />
       </div>
       <div>
-        <Label htmlFor={`${prefix}-priceTolerancePct`}>Tolérance d&apos;écart de prix (%)</Label>
+        <Label
+          htmlFor={`${prefix}-priceTolerancePct`}
+          aide="L'écart accepté entre le prix prévu et le prix facturé, sans alerte. Vide ou 0 : tout écart est signalé."
+        >
+          Tolérance d&apos;écart de prix (%)
+        </Label>
         <Input
           id={`${prefix}-priceTolerancePct`}
           name="priceTolerancePct"
           inputMode="decimal"
-          placeholder={inherited}
+          placeholder={pct(base.priceTolerancePct)}
           defaultValue={v(own?.priceTolerancePct)}
         />
       </div>
       <div className="sm:col-span-2">
         <Label htmlFor={`${prefix}-requireCustomerRef`}>Commande sans numéro client</Label>
-        <Select
-          id={`${prefix}-requireCustomerRef`}
-          name="requireCustomerRef"
-          defaultValue={own?.requireCustomerRef === true ? "oui" : own?.requireCustomerRef === false ? "non" : ""}
-        >
-          <option value="">{inherited}</option>
+        <Select id={`${prefix}-requireCustomerRef`} name="requireCustomerRef" defaultValue={customerRef}>
+          <option value="">
+            {base.requireCustomerRef ? "Non choisi : envoi bloqué" : "Non choisi : envoi possible, avec avertissement"}
+          </option>
           <option value="non">Envoyer quand même, avec un avertissement</option>
           <option value="oui">Bloquer l&apos;envoi tant que le numéro manque</option>
         </Select>
       </div>
     </div>
+  );
+}
+
+const hasOwn = (own: PurchaseControlRow | null) => !!own && Object.values(own).some((v) => v !== null);
+
+/** Plusieurs restaurants sans réglage propre : le même formulaire vide se répétait pour chacun. Il s'ouvre à la demande. */
+function Pli({ toujours, children }: { toujours: boolean; children: React.ReactNode }) {
+  if (!toujours) return <PhoneFold label="Modifier ces réglages">{children}</PhoneFold>;
+  return (
+    <details>
+      <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold text-accent">
+        Modifier ces réglages
+      </summary>
+      <div className="mt-3">{children}</div>
+    </details>
   );
 }
 
@@ -134,7 +181,6 @@ export default async function PurchaseSettingsPage({
   const shown = scope.establishments.filter((e) => scope.selection === "all" || e.id === scope.selection);
   const org = showGroup ? await getPurchaseControl(s.ctx, null) : null;
   const perEst = await Promise.all(shown.map(async (e) => ({ e, c: await getPurchaseControl(s.ctx, e.id) })));
-  const inheritedLabel = groupManager ? "valeur de tous les établissements" : "valeur par défaut";
   return (
     <>
       <PageHeader
@@ -150,13 +196,15 @@ export default async function PurchaseSettingsPage({
             </CardTitle>
             <Effective c={org.effective} testId="organisation" />
             {canManage && (
-              <ActionForm
-                action={savePurchaseControlAction}
-                submit="Enregistrer les seuils"
-                hidden={{ establishmentId: "" }}
-              >
-                <Fields prefix="pc" own={org.own} inherited="valeur par défaut" />
-              </ActionForm>
+              <PhoneFold label="Modifier ces réglages">
+                <ActionForm
+                  action={savePurchaseControlAction}
+                  submit="Enregistrer les seuils"
+                  hidden={{ establishmentId: "" }}
+                >
+                  <Fields prefix="pc" own={org.own} base={resolvePurchaseControl(null, null)} />
+                </ActionForm>
+              </PhoneFold>
             )}
           </Card>
         )}
@@ -165,13 +213,15 @@ export default async function PurchaseSettingsPage({
             <CardTitle hint="Réglages propres à cet établissement">{e.name}</CardTitle>
             <Effective c={c.effective} testId={e.id} />
             {canManage && (
-              <ActionForm
-                action={savePurchaseControlAction}
-                submit="Enregistrer pour cet établissement"
-                hidden={{ establishmentId: e.id }}
-              >
-                <Fields prefix={`pc-${e.id}`} own={c.own} inherited={inheritedLabel} />
-              </ActionForm>
+              <Pli toujours={perEst.length > 1 && !hasOwn(c.own)}>
+                <ActionForm
+                  action={savePurchaseControlAction}
+                  submit="Enregistrer pour cet établissement"
+                  hidden={{ establishmentId: e.id }}
+                >
+                  <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
+                </ActionForm>
+              </Pli>
             )}
           </Card>
         ))}

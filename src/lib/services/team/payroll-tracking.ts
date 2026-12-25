@@ -4,9 +4,10 @@
  * Lecture seule : aucune écriture, donc aucun audit. Le calcul est fait par le moteur pur `computePayrollTracking`.
  */
 import { mealValueFor } from "@/lib/team/meal-value";
-import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   computePayrollTracking,
   D,
@@ -18,10 +19,19 @@ import {
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { isActiveOn } from "@/lib/team/hr";
-import { addDays, hourlyRateWithMethod, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
+import {
+  addDays,
+  hourlyRateWithMethod,
+  mondayOf,
+  publishedForTeam,
+  weekDates,
+  workedMinutes,
+} from "@/lib/team/planning";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { groupBy } from "@/lib/cache/memo";
 
 export class PayrollTrackingError extends DomainError {}
 
@@ -30,6 +40,7 @@ const MAX_DAYS = 93;
 /**
  * Droits : « finance.view » (comme la masse salariale du résultat) ou « team.sensitive » (RH, v0.386). Le détail jour par jour, par semaine et par équipe
  * exige en plus « team.view » : sur un petit effectif, un montant journalier révélerait un salaire individuel (K-109).
+ * Le détail par poste et par équipe exige de lire la paie, comme les montants des contrats (C02-131).
  * Les totaux restent visibles avec « finance.view » (choix du porteur, K-109).
  */
 export async function getPayrollTracking(
@@ -39,6 +50,83 @@ export async function getPayrollTracking(
   today: string,
   dbx: DB = defaultDb,
 ) {
+  return trackingOf(await readPeriod(ctx, establishmentId, period, today, dbx), period);
+}
+
+/**
+ * Le suivi d'une période et celui de ses premiers jours (jusqu'à `until`), avec une seule lecture de la base : les lignes
+ * du début de période sont déjà dans celles de la période entière. Mêmes résultats que deux appels à `getPayrollTracking`.
+ */
+export async function getPayrollTrackingUntil(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  until: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  if (until < period.from || until > period.to) throw new PayrollTrackingError("Fin partielle hors de la période.");
+  const read = await readPeriod(ctx, establishmentId, period, today, dbx);
+  const part = { from: period.from, to: until };
+  return { whole: trackingOf(read, period), part: trackingOf(narrow(read, part), part) };
+}
+
+type PeriodRead = Awaited<ReturnType<typeof readPeriod>>;
+
+/** Lignes de la base utiles à une période plus courte qui commence le même jour (semaines entamées complètes). */
+function narrow(read: PeriodRead, part: Period): PeriodRead {
+  const wTo = addDays(mondayOf(part.to), 6);
+  const shifts = read.shifts.filter((x) => x.date <= wTo);
+  const events = read.events.filter((e) => e.day <= wTo);
+  const bonuses = read.bonuses.filter((x) => x.date <= part.to);
+  const ids = new Set([
+    ...shifts.map((x) => x.employeeId!),
+    ...events.map((e) => e.employeeId),
+    ...bonuses.map((x) => x.employeeId),
+  ]);
+  return {
+    ...read,
+    shifts,
+    events,
+    bonuses,
+    weeks: read.weeks.filter((x) => x.weekStart <= part.to),
+    params: read.params.filter((x) => x.effectiveFrom <= part.to),
+    sales: read.sales && read.sales.filter((x) => x.date <= part.to),
+    contracts: read.contracts.filter((x) => ids.has(x.employeeId) && x.startDate <= wTo),
+    people: read.people.filter((x) => ids.has(x.id)),
+    otherShifts: read.otherShifts.filter((x) => ids.has(x.employeeId!) && x.date <= wTo),
+    otherEvents: read.otherEvents.filter((e) => ids.has(e.employeeId) && e.day <= wTo),
+    leaveDays: read.leaveDays.filter((x) => ids.has(x.employeeId) && x.date <= wTo),
+  };
+}
+
+/** Seules colonnes utiles au calcul : une période lit des milliers de services et de pointages. */
+const shiftColumns = {
+  establishmentId: schema.shifts.establishmentId,
+  employeeId: schema.shifts.employeeId,
+  team: schema.shifts.team,
+  date: schema.shifts.date,
+  startTime: schema.shifts.startTime,
+  endTime: schema.shifts.endTime,
+  breakMinutes: schema.shifts.breakMinutes,
+  actualStart: schema.shifts.actualStart,
+  actualEnd: schema.shifts.actualEnd,
+  actualBreakMinutes: schema.shifts.actualBreakMinutes,
+  noShow: schema.shifts.noShow,
+  validatedAt: schema.shifts.validatedAt,
+  meals: schema.shifts.meals,
+};
+const eventColumns = {
+  establishmentId: schema.clockEvents.establishmentId,
+  employeeId: schema.clockEvents.employeeId,
+  day: schema.clockEvents.day,
+  at: schema.clockEvents.at,
+  kind: schema.clockEvents.kind,
+  status: schema.clockEvents.status,
+};
+
+/** Droits vérifiés, puis toutes les lignes de la base dont le suivi d'une période a besoin. */
+async function readPeriod(ctx: AccessContext, establishmentId: string, period: Period, today: string, dbx: DB) {
   // v0.386 : RH › Masse salariale ouvre aussi le suivi aux rôles qui voient les salaires (« team.sensitive », rôle RH)
   // sans accès à la Finance. Les ventes restent soumises à « sales.view » (ratios « Donnée manquante » sinon).
   if (!hasPermission(ctx, "team.sensitive")) assertPermission(ctx, "finance.view");
@@ -52,29 +140,30 @@ export async function getPayrollTracking(
     c = schema.clockEvents,
     p = schema.payrollParameters,
     se = schema.salesEntries;
-  const canSales = hasPermission(ctx.role, "sales.view");
-  const withDetail = hasPermission(ctx.role, "team.view");
+  const canSales = hasPermission(ctx, "sales.view");
+  const withDetail = hasPermission(ctx, "team.view");
+  const withGroups = canSeePayByPerson(ctx);
   // Semaines entamées complètes : la position des heures dans la semaine fixe les majorations (FIN-PAYROLL-013).
   const wFrom = mondayOf(period.from),
     wTo = addDays(mondayOf(period.to), 6);
-  const inPeriod = (d: string) => d >= period.from && d <= period.to;
 
   const b = schema.payrollBonuses;
-  const [shifts, weeks, events, params, sales, orgRow, bonuses] = await Promise.all([
+  const [shifts, weeks, events, params, sales, orgRow, bonuses, thresholds] = await Promise.all([
     dbx
-      .select()
+      .select(shiftColumns)
       .from(s)
       .where(
         and(
           eq(s.organizationId, org),
           eq(s.establishmentId, establishmentId),
           isNotNull(s.employeeId),
+          expectedShift(),
           gte(s.date, wFrom),
           lte(s.date, wTo),
         ),
       ),
     dbx
-      .select({ weekStart: w.weekStart, publishedAt: w.publishedAt })
+      .select({ weekStart: w.weekStart, publishedAt: w.publishedAt, publishedTeams: w.publishedTeams })
       .from(w)
       .where(
         and(
@@ -85,7 +174,7 @@ export async function getPayrollTracking(
         ),
       ),
     dbx
-      .select()
+      .select(eventColumns)
       .from(c)
       .where(
         and(
@@ -130,6 +219,7 @@ export async function getPayrollTracking(
           lte(b.date, period.to),
         ),
       ),
+    laborAlertThresholds(ctx, [establishmentId], today, dbx),
   ]);
   const ids = [
     ...new Set([
@@ -158,17 +248,137 @@ export async function getPayrollTracking(
       ])
     : [[], []];
 
-  const published = new Set(weeks.filter((x) => x.publishedAt).map((x) => x.weekStart));
+  // C19-074 : heures réelles des mêmes salariés dans les autres établissements de la même société, et congés payés des semaines
+  // lues : ils comptent dans le seuil des heures supplémentaires, comme dans Mon argent, Bénéfice et la feuille de paie.
+  const est = schema.establishments,
+    pa = schema.planningAbsences;
+  const sameCompany = dbx
+    .select({ id: est.id })
+    .from(est)
+    .where(
+      and(
+        eq(est.organizationId, org),
+        ne(est.id, establishmentId),
+        inArray(est.companyId, dbx.select({ id: est.companyId }).from(est).where(eq(est.id, establishmentId))),
+      ),
+    );
+  const [otherShifts, otherEvents, leaveDays] = ids.length
+    ? await Promise.all([
+        dbx
+          .select(shiftColumns)
+          .from(s)
+          .where(
+            and(
+              eq(s.organizationId, org),
+              inArray(s.establishmentId, sameCompany),
+              inArray(s.employeeId, ids),
+              expectedShift(),
+              gte(s.date, wFrom),
+              lte(s.date, wTo),
+            ),
+          ),
+        dbx
+          .select(eventColumns)
+          .from(c)
+          .where(
+            and(
+              eq(c.organizationId, org),
+              inArray(c.establishmentId, sameCompany),
+              inArray(c.employeeId, ids),
+              gte(c.day, wFrom),
+              lte(c.day, wTo),
+              inArray(c.status, ["ok", "a_valider"]),
+            ),
+          )
+          .orderBy(asc(c.at)),
+        dbx
+          .select({ employeeId: pa.employeeId, date: pa.date, part: pa.part })
+          .from(pa)
+          .where(
+            and(
+              eq(pa.organizationId, org),
+              inArray(pa.employeeId, ids),
+              eq(pa.kind, "conge_paye"),
+              gte(pa.date, wFrom),
+              lte(pa.date, wTo),
+            ),
+          ),
+      ])
+    : [[], [], []];
+  return {
+    establishmentId,
+    today,
+    canSales,
+    withDetail,
+    withGroups,
+    shifts,
+    weeks,
+    events,
+    params,
+    sales,
+    orgRow,
+    bonuses,
+    thresholds,
+    contracts,
+    people,
+    otherShifts,
+    otherEvents,
+    leaveDays,
+  };
+}
+
+/** Calcul du suivi à partir des lignes lues : aucune lecture de la base ici. */
+function trackingOf(read: PeriodRead, period: Period) {
+  const { establishmentId, today, canSales, withDetail, withGroups, shifts, weeks, events, params, sales, orgRow } =
+    read;
+  const { bonuses, thresholds, contracts, people, otherShifts, otherEvents, leaveDays } = read;
+  const inPeriod = (d: string) => d >= period.from && d <= period.to;
+  const away = new Map<string, { employeeId: string; date: string; shifts: DayShift[]; events: DayClockEvent[] }>();
+  const awayDay = (site: string, employeeId: string, date: string) => {
+    const k = `${site}|${employeeId}|${date}`;
+    const v = away.get(k) ?? { employeeId, date, shifts: [], events: [] };
+    away.set(k, v);
+    return v;
+  };
+  for (const x of otherShifts) awayDay(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
+  for (const e of otherEvents) awayDay(e.establishmentId, e.employeeId, e.day).events.push(e);
+  const elsewhere = [...away.values()].flatMap((v) => {
+    const h = chooseDayMinutes(v.shifts, v.events, { plannedFallback: "published", published: false });
+    return (h.method === "validated" || h.method === "clock") && h.minutes > 0
+      ? [{ employeeId: v.employeeId, date: v.date, minutes: h.minutes }]
+      : [];
+  });
+
+  const weekOf = new Map(weeks.map((x) => [x.weekStart, x]));
   const teamOf = new Map(people.map((x) => [x.id, x.team]));
-  const contractOn = (emp: string, day: string) =>
-    contracts.filter((x) => x.employeeId === emp && isActiveOn(x, day)).at(-1) ?? null;
-  const rateOn = (emp: string, day: string) => hourlyRateWithMethod(contractOn(emp, day))?.rate.toFixed() ?? null;
+  // Un même contrat couvre des dizaines de lignes : son taux horaire n'est calculé qu'une fois.
+  type Contract = (typeof contracts)[number];
+  const contractsOf = groupBy<Contract>(contracts, (x) => x.employeeId);
+  const contractOn = (emp: string, day: string) => contractsOf.get(emp)?.findLast((x) => isActiveOn(x, day)) ?? null;
+  const rates = new Map<Contract, string | null>();
+  const rateOn = (emp: string, day: string) => {
+    const k = contractOn(emp, day);
+    if (!k) return null;
+    const known = rates.get(k);
+    if (known !== undefined) return known;
+    const rate = hourlyRateWithMethod(k)?.rate.toFixed() ?? null;
+    rates.set(k, rate);
+    return rate;
+  };
   // Durée hebdomadaire du contrat (null : extra ou inconnue → majoré au-delà de 35 h), comme le bandeau du planning.
-  const weeklyOn = (emp: string, day: string) => {
+  const dayWeekly = (emp: string, day: string) => {
     const k = contractOn(emp, day);
     return k && k.kind !== "extra" && k.weeklyHours
       ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber()
       : null;
+  };
+  // Avenant en milieu de semaine : même seuil que la paie (C02-182).
+  const mixedWeeks = new Map<string, number | null>();
+  const weeklyOn = (emp: string, day: string) => {
+    const monday = mondayOf(day),
+      key = `${emp}|${monday}`;
+    if (!mixedWeeks.has(key)) mixedWeeks.set(key, mixedWeekMinutes(weekDates(monday).map((d) => dayWeekly(emp, d))));
+    return mixedWeeks.get(key) ?? dayWeekly(emp, day);
   };
 
   // Prévu : chaque shift planifié (publié ou non), à l'équipe du shift.
@@ -181,7 +391,7 @@ export async function getPayrollTracking(
     rate: rateOn(x.employeeId!, x.date),
     contractWeeklyMinutes: weeklyOn(x.employeeId!, x.date),
     startTime: x.startTime,
-    published: published.has(mondayOf(x.date)),
+    published: publishedForTeam(weekOf.get(mondayOf(x.date)), x.team),
     position: contractOn(x.employeeId!, x.date)?.position ?? null,
   }));
 
@@ -257,7 +467,6 @@ export async function getPayrollTracking(
     });
   }
 
-  const thresholds = await laborAlertThresholds(ctx, [establishmentId], today, dbx);
   const tracking = computePayrollTracking({
     period,
     today,
@@ -273,9 +482,14 @@ export async function getPayrollTracking(
     threshold: thresholds.get(establishmentId) ?? null,
     pendingClock,
     extras,
+    elsewhere,
+    leaveDays,
     unvaluedMeals,
     isDemo: orgRow[0]?.isDemo ?? false,
   });
-  if (!withDetail) return { ...tracking, days: [], weeks: [], teams: [], positions: [], withDetail, canSales };
-  return { ...tracking, withDetail, canSales };
+  if (!withDetail)
+    return { ...tracking, days: [], weeks: [], teams: [], positions: [], withDetail, withGroups, canSales };
+  // Un poste ou une équipe ne compte souvent qu'une personne : son montant serait son salaire (C02-131).
+  if (!withGroups) return { ...tracking, teams: [], positions: [], withDetail, withGroups, canSales };
+  return { ...tracking, withDetail, withGroups, canSales };
 }

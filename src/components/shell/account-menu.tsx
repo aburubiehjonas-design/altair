@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Avatar } from "./avatar";
 import { CircleHelp, UserRound } from "lucide-react";
+import { placerVolet } from "@/lib/web/volets-flottants";
 
 /**
  * Menu du compte (UX-29, audit UX v0.462) : la pastille aux initiales ouvre « Mon compte », « Aide » et « Se déconnecter »
@@ -11,12 +13,14 @@ import { CircleHelp, UserRound } from "lucide-react";
  */
 export function AccountMenu({
   initials,
+  photo = null,
   name,
   role,
   logout,
   pagesOpen = true,
 }: {
   initials: string;
+  photo?: string | null;
   name: string;
   role: string;
   logout: ReactNode;
@@ -55,18 +59,14 @@ export function AccountMenu({
         aria-label={`Mon compte : ${name}, ${role}`}
         title={`${name} · ${role}`}
       >
-        <span
-          aria-hidden
-          className="grid h-8 w-8 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white"
-        >
-          {initials}
-        </span>
+        <Avatar initials={initials} photo={photo} className="h-8 w-8 font-display text-xs" />
       </button>
       {open && (
         <div
+          ref={placerVolet}
           role="menu"
           aria-label="Mon compte"
-          className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-border bg-surface p-1.5 shadow-float"
+          className="absolute right-0 top-12 z-50 w-64 max-w-[calc(100vw-1rem)] rounded-2xl border border-border bg-surface p-1.5 shadow-float"
         >
           <div className="border-b border-border px-3 pb-2 pt-1.5">
             <p className="truncate text-sm font-semibold text-fg">{name}</p>
@@ -78,7 +78,12 @@ export function AccountMenu({
                 <UserRound className="h-4 w-4 text-muted" aria-hidden />
                 Mon compte
               </Link>
-              <Link prefetch={false} role="menuitem" href="/aide" className={row}>
+              <Link
+                prefetch={false}
+                role="menuitem"
+                href={path && !path.startsWith("/aide") ? `/aide?${new URLSearchParams({ depuis: path })}` : "/aide"}
+                className={row}
+              >
                 <CircleHelp className="h-4 w-4 text-muted" aria-hidden />
                 Aide
               </Link>

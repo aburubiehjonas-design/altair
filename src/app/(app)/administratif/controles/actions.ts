@@ -28,7 +28,7 @@ function fail(e: unknown): { status: "error"; message: string } {
   if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
   if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[administratif contrôles]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Donne l'accès au dossier : QR code et lien montrés une seule fois, ou envoi par e-mail au contrôleur (bouton cliqué). */
@@ -76,21 +76,22 @@ export async function revokeDossierAction(_p: FormState, f: FormData): Promise<F
     return fail(e);
   }
   revalidatePath("/administratif/controles", "layout");
-  return { status: "success", message: "Accès coupé." };
+  return { status: "success", message: "Accès coupé : le lien ne fonctionne plus." };
 }
 
 export async function saveActivityAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
-    await saveActivity(s.ctx, str(f, "establishmentId"), {
-      kind: str(f, "kind"),
-      terrace: str(f, "terrace"),
-      alcohol: str(f, "alcohol"),
-      music: str(f, "music"),
-      cameras: str(f, "cameras"),
-      fryer: str(f, "fryer"),
-    } as z.input<typeof activitySchema>);
+    // Page ouverte depuis longtemps : seules les réponses changées par la personne partent, celles d'un collègue restent.
+    const changed = ["kind", "terrace", "alcohol", "music", "cameras", "fryer"].filter(
+      (k) => !f.has(`avant_${k}`) || str(f, k) !== str(f, `avant_${k}`),
+    );
+    await saveActivity(
+      s.ctx,
+      str(f, "establishmentId"),
+      Object.fromEntries(changed.map((k) => [k, str(f, k)])) as z.input<typeof activitySchema>,
+    );
   } catch (e) {
     return fail(e);
   }

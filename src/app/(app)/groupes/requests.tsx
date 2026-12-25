@@ -1,0 +1,144 @@
+import { StagedRows } from "@/components/ui/staged-rows";
+import { Mail, Phone } from "lucide-react";
+import type { ReactNode } from "react";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { LEAD_SOURCES, LEAD_STAGES, OPEN_STAGES, type LeadStage } from "@/lib/commercial/rules";
+import { pluriel } from "@/lib/format/pluriel";
+import { eventKindLabel } from "@/lib/quotes/rules";
+import { formatPhone } from "@/lib/reservations/rules";
+import type { LeadItem } from "@/lib/services/marketing/commercial";
+import { leadStageAction } from "./actions";
+
+const small =
+  "inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:min-h-9";
+const day = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${iso}T12:00:00Z`));
+const received = (d: Date) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+
+const TONE: Record<LeadStage, "accent" | "info" | "success" | "neutral"> = {
+  nouveau: "accent",
+  contacte: "info",
+  devis: "info",
+  negociation: "info",
+  gagne: "success",
+  perdu: "neutral",
+};
+/** Suites proposées selon l'étape : une demande classée peut toujours être remise en cours. */
+const NEXT: Record<"nouveau" | "ouverte" | "classee", { stage: LeadStage; label: string }[]> = {
+  nouveau: [
+    { stage: "contacte", label: "Client recontacté" },
+    { stage: "gagne", label: "Groupe accepté" },
+    { stage: "perdu", label: "Sans suite" },
+  ],
+  ouverte: [
+    { stage: "gagne", label: "Groupe accepté" },
+    { stage: "perdu", label: "Sans suite" },
+  ],
+  classee: [{ stage: "contacte", label: "Remettre en cours" }],
+};
+const stageLabel = (s: LeadStage) =>
+  s === "gagne" ? "Accepté" : s === "perdu" ? "Sans suite" : LEAD_STAGES.find((x) => x.code === s)!.label;
+
+const ContactLink = ({ href, icon, children }: { href: string; icon: ReactNode; children: ReactNode }) => (
+  <a href={href} className="inline-flex min-h-11 items-center gap-2 break-all text-accent underline lg:min-h-9">
+    {icon}
+    {children}
+  </a>
+);
+
+/** Demandes de groupe reçues par la page de réservation : qui appeler, pour quand, combien, et le message du client. */
+export function GroupRequests({ leads, manage, focus }: { leads: LeadItem[]; manage: boolean; focus: string | null }) {
+  const fresh = leads.filter((l) => l.stage === "nouveau").length;
+  return (
+    <Card className="mb-6 !p-0" data-group-requests={leads.length}>
+      <div className="border-b border-border px-5 py-3">
+        <CardTitle hint="Rappelez le client ou écrivez-lui : ALTAIR ne lui répond pas à votre place.">
+          Demandes de clients{fresh ? ` · ${pluriel(fresh, "nouvelle")}` : ""}
+        </CardTitle>
+      </div>
+      {!leads.length ? (
+        <p className="px-5 py-4 text-sm text-muted">Aucune demande en cours.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          <StagedRows
+            first={15}
+            rows={leads.map((l) => {
+              const open = OPEN_STAGES.includes(l.stage);
+              const source = LEAD_SOURCES.find((s) => s.code === l.source)?.label;
+              return (
+                <li
+                  key={l.id}
+                  id={`demande-${l.id}`}
+                  className={`scroll-mt-24 space-y-2 px-5 py-4 text-sm ${focus === l.id ? "bg-accent-soft" : ""}`}
+                  data-lead={l.id}
+                >
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-semibold">
+                      {l.contactName}
+                      {l.company ? ` · ${l.company}` : ""}
+                    </span>
+                    <Badge tone={TONE[l.stage]}>{stageLabel(l.stage)}</Badge>
+                  </div>
+                  <p>
+                    {eventKindLabel(l.eventKind)} ·{" "}
+                    {l.guests ? pluriel(l.guests, "personne") : "nombre de personnes non précisé"} ·{" "}
+                    {l.eventDate ? day(l.eventDate) : "date non précisée"}
+                  </p>
+                  <div className="flex flex-wrap gap-x-5">
+                    {l.phone && (
+                      <ContactLink
+                        href={`tel:${l.phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`}
+                        icon={<Phone className="h-4 w-4 shrink-0" aria-hidden />}
+                      >
+                        {formatPhone(l.phone)}
+                      </ContactLink>
+                    )}
+                    {l.email && (
+                      <ContactLink href={`mailto:${l.email}`} icon={<Mail className="h-4 w-4 shrink-0" aria-hidden />}>
+                        {l.email}
+                      </ContactLink>
+                    )}
+                  </div>
+                  {l.notes && <p className="whitespace-pre-line break-words text-muted">{l.notes}</p>}
+                  <p className="text-xs text-muted">
+                    Reçue le {received(l.createdAt)}
+                    {source ? ` · ${source}` : ""}
+                  </p>
+                  {manage && (
+                    <div className="flex flex-wrap gap-2">
+                      {NEXT[l.stage === "nouveau" ? "nouveau" : open ? "ouverte" : "classee"].map((n) => (
+                        <ActionForm
+                          key={n.stage}
+                          action={leadStageAction}
+                          hidden={{ id: l.id, stage: n.stage }}
+                          submit={n.label}
+                          pending="…"
+                          buttonClass={small}
+                          className="space-y-0"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          />
+        </ul>
+      )}
+    </Card>
+  );
+}

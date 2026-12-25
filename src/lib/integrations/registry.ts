@@ -173,12 +173,12 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     category: "Google",
     priority: 2,
     phase: 6,
-    officialApi: "Calendar API (OAuth 2.0).",
+    officialApi: "Calendar API v3 (OAuth 2.0, droits calendar.events ou calendar.readonly).",
     verification: "documented_unverified",
-    verificationNote: "Non configuré.",
-    source:
-      "Aucune documentation relue : état « non configuré » constaté dans ALTAIR (aucun accès demandé, aucun appel).",
-    checkedOn: "2026-11-29",
+    verificationNote:
+      "Non configuré : aucun code dans ALTAIR. Demande l'activation de l'API et un droit de plus sur l'écran de Google, à faire approuver par Google avant ouverture à d'autres comptes (catégorie du droit à confirmer dans la console Google).",
+    source: "https://developers.google.com/calendar (lu le 23/12/2026) ; aucun accès demandé, aucun appel",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0",
     dataScope: "Événements.",
     fallback: null,
@@ -193,12 +193,13 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     category: "Google",
     priority: 2,
     phase: 6,
-    officialApi: "Drive API (OAuth 2.0).",
+    officialApi:
+      "Drive API v3 (OAuth 2.0). Droit conseillé : drive.file (fichiers créés ou choisis par la personne), non sensible. Les droits drive et drive.readonly sont restreints.",
     verification: "documented_unverified",
-    verificationNote: "Non configuré.",
-    source:
-      "Aucune documentation relue : état « non configuré » constaté dans ALTAIR (aucun accès demandé, aucun appel).",
-    checkedOn: "2026-11-29",
+    verificationNote:
+      "Non configuré : aucun code dans ALTAIR. Avec drive.file : activation de l'API seulement. Avec drive ou drive.readonly : audit de sécurité externe payant exigé par Google (CASA), à écarter.",
+    source: "https://developers.google.com/drive (lu le 23/12/2026) ; aucun accès demandé, aucun appel",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0",
     dataScope: "Fichiers autorisés.",
     fallback: null,
@@ -217,15 +218,15 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "Business Profile APIs : avis (mybusiness.googleapis.com/v4 accounts.locations.reviews list, get, updateReply), actualités (v4 accounts.locations.localPosts create, list, get, delete, v0.136), comptes (mybusinessaccountmanagement v1 accounts.list), établissements (mybusinessbusinessinformation v1 accounts.locations.list et locations.get, readMask obligatoire), chiffres de la fiche (businessprofileperformance v1 locations.fetchMultiDailyMetricsTimeSeries et searchkeywords.impressions.monthly, v0.293), modification de la fiche (mybusinessbusinessinformation v1 locations.patch : description, téléphone, site, horaires, v0.304), lien d'avis (metadata.newReviewUri, v0.303), liens de la fiche (Business Information v1 locations.getAttributes uriValues et Place Actions v1 locations.placeActionLinks.list, v0.430, pages des sites d'avis retrouvées ; bouton « Réserver une table » de la fiche : Place Actions v1 locations.placeActionLinks create et patch, placeActionType DINING_RESERVATION, isPreferred, v0.447) ; accès par le compte Google relié (connexion unique google_account, scope business.manage), aucun flux OAuth propre (ADR-142).",
     verification: "documented_unverified",
     verificationNote:
-      "Documentation officielle lue le 30/11/2026 ; accès API accordé par Google le 10/12/2026 (projet du porteur, 300 requêtes par minute). Appelés en vrai sur la fiche du porteur : bouton « Réserver une table » le 15/12/2026 (placeActionLinks, écriture) ; liste et lecture des avis, réponses publiées (`updateReply`) le 20/12/2026 (2 815 réponses corrigées, chemin v4 et renouvellement du jeton confirmés : K-222 et K-223 résolus ; 404 = avis supprimé chez Google, v0.654.3). Actualités Google appelées en vrai le 22/12/2026 (localPosts create, photo + texte, K-230 résolu). Jamais appelés en vrai à ce jour : chiffres de la fiche (API Performance, v0.293). Revu le 21/12/2026 (audit Marketing MKA-07).",
+      "Documentation officielle lue le 30/11/2026 ; accès API accordé par Google le 10/12/2026 (projet du porteur, 300 requêtes par minute). Appelés en vrai sur la fiche du porteur : bouton « Réserver une table » le 15/12/2026 (placeActionLinks, écriture) ; liste et lecture des avis, réponses publiées (`updateReply`) le 20/12/2026 (2 815 réponses corrigées, chemin v4 et renouvellement du jeton confirmés : K-222 et K-223 résolus ; 404 = avis supprimé chez Google, v0.654.3). Actualités Google appelées en vrai le 22/12/2026 (localPosts create, photo + texte, K-230 résolu). Jamais appelés en vrai à ce jour : chiffres de la fiche (API Performance, v0.293). Référence v4.9 relue le 23/12/2026 : une réponse ou une actualité peut être refusée après l'envoi (reviewReplyState, policyViolation, state) ; ALTAIR relit les publications de moins de 7 jours et signale un refus (v0.899). Codés, jamais appelés en vrai (v0.916, K-904) : photos des avis (reviewMediaItems), ajout et retrait d'une photo de la fiche (media:startUpload, media create et delete). Fermé par Google : questions et réponses (03/11/2025), statistiques par actualité (2023).",
     source:
       "https://developers.google.com/my-business/reference/placeactions/rest/v1/locations.placeActionLinks (create, patch, list, lus le 14/12/2026) (lus le 14/12/2026) ; https://developers.google.com/my-business/content/prereqs ; https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/list ; https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/updateReply ; https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews ; https://developers.google.com/my-business/reference/accountmanagement/rest/v1/accounts/list ; https://developers.google.com/my-business/reference/businessinformation/rest/v1/accounts.locations/list ; https://developers.google.com/identity/protocols/oauth2/web-server ; https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts ; https://developers.google.com/my-business/content/posts-data (actualités : non relues depuis le conteneur, 30/11/2026) ; https://developers.google.com/my-business/reference/performance/rest/v1/locations/fetchMultiDailyMetricsTimeSeries ; https://developers.google.com/my-business/reference/performance/rest/v1/locations.searchkeywords.impressions.monthly/list ; https://developers.google.com/my-business/reference/businessinformation/rest/v1/locations/get (chiffres de la fiche, lues le 08/12/2026)",
-    checkedOn: "2026-12-21",
+    checkedOn: "2026-12-23",
     auth: "Jetons du compte Google relié (google_account : OAuth 2.0 de l'application Google d'ALTAIR, une pour tous les restaurants), chiffrés AES-256-GCM, jeton d'accès renouvelé et ré-enregistré chiffré",
     dataScope:
-      "Lecture : avis (note, texte, auteur, dates, réponse existante). Écriture : réponse aux avis (updateReply), seulement si la publication automatique est activée pour la note ; actualités de la fiche (localPosts create et delete, v0.136), seulement après validation d'une personne ou publication automatique confirmée ; lien du bouton « Réserver une table » (placeActionLinks create/patch, v0.447), seulement au clic « Poser le bouton sur Google » d'une personne de la direction.",
+      "Lecture : avis (note, texte, auteur, dates, réponse existante, miniatures des photos jointes). Écriture : réponse aux avis (updateReply), après relecture et clic d'une personne, ou publication automatique activée pour la note ; photos de la fiche (media, v0.916), au clic confirmé d'une personne ; actualités de la fiche (localPosts create et delete, v0.136), seulement après validation d'une personne ou publication automatique confirmée ; lien du bouton « Réserver une table » (placeActionLinks create/patch, v0.447), seulement au clic « Poser le bouton sur Google » d'une personne de la direction.",
     fallback:
-      "Avis saisis ou importés (CSV), réponses préparées par modèle à copier ; lecture dès l'accès accordé, avec le compte Google relié (Comptes à relier)",
+      "Réponses préparées par modèle à copier sur Google tant que la fiche n'est pas reliée (Réglages › Connexions)",
     fallbackHref: "/administration/connexions",
     docsUrl: "https://developers.google.com/my-business/content/prereqs",
   },
@@ -237,12 +238,12 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     category: "Google",
     priority: 3,
     phase: 8,
-    officialApi: "GA4 Data API.",
+    officialApi: "Google Analytics Data API v1 (GA4), droit analytics.readonly.",
     verification: "documented_unverified",
-    verificationNote: "Non configuré.",
-    source:
-      "Aucune documentation relue : état « non configuré » constaté dans ALTAIR (aucun accès demandé, aucun appel).",
-    checkedOn: "2026-11-29",
+    verificationNote:
+      "Non configuré : aucun code dans ALTAIR. Demande l'activation de l'API, un droit de plus et une propriété GA4 sur le site du restaurant (catégorie du droit à confirmer dans la console Google).",
+    source: "https://developers.google.com/analytics (lu le 23/12/2026) ; aucun accès demandé, aucun appel",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0",
     dataScope: "Audiences et conversions.",
     fallback: null,
@@ -257,12 +258,12 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     category: "Google",
     priority: 3,
     phase: 8,
-    officialApi: "Search Console API.",
+    officialApi: "Search Console API (searchanalytics.query), droit webmasters.readonly.",
     verification: "documented_unverified",
-    verificationNote: "Non configuré.",
-    source:
-      "Aucune documentation relue : état « non configuré » constaté dans ALTAIR (aucun accès demandé, aucun appel).",
-    checkedOn: "2026-11-29",
+    verificationNote:
+      "Non configuré : aucun code dans ALTAIR. Demande l'activation de l'API, un droit de plus et un site validé dans Search Console (catégorie du droit à confirmer dans la console Google).",
+    source: "https://developers.google.com/webmaster-tools (lu le 23/12/2026) ; aucun accès demandé, aucun appel",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0",
     dataScope: "Performances de recherche.",
     fallback: null,
@@ -278,7 +279,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     priority: 2,
     phase: 8,
     officialApi:
-      "Graph API v25.0 : connexion Facebook Login (www.facebook.com/v25.0/dialog/oauth, GET /oauth/access_token puis fb_exchange_token, GET /me/accounts pour les jetons de page), publication Instagram (POST /{ig-user-id}/media : image JPEG, carrousel is_carousel_item puis media_type CAROUSEL, media_type STORIES ; GET status_code ; POST /media_publish), Facebook (POST /{page-id}/photos, /feed attached_media, /photo_stories), page (GET et POST /{page-id} : about, phone, website, emails, hours), statistiques (Instagram /insights views, reach, likes, comments, shares, saved ; Facebook post_total_media_view_unique). Publicité en LECTURE (v0.639) : connexion à part, autorisation ads_read seule, GET /me/adaccounts et GET /{act_id}/insights (spend, impressions, clicks, reach, time_increment=1) ; jamais ads_management. Avis de la page (v0.698) : GET /{page-id}/ratings (pages_read_user_content). Commentaires (v0.699) : GET /{ig-media-id}/comments et POST /{ig-comment-id}/replies (instagram_manage_comments), GET /{post-id}/comments et POST /{comment-id}/comments (pages_manage_engagement), réponses écrites par une personne. Comparaison (v0.699) : GET /{ig-user-id}?fields=business_discovery.username(x){followers_count,media_count,media{timestamp,like_count,comments_count}}.",
+      "Graph API v25.0 : connexion Facebook Login (www.facebook.com/v25.0/dialog/oauth, GET /oauth/access_token puis fb_exchange_token, GET /me/accounts pour les jetons de page), publication Instagram (POST /{ig-user-id}/media : image JPEG, carrousel is_carousel_item puis media_type CAROUSEL, media_type STORIES ; GET status_code ; POST /media_publish), Facebook (POST /{page-id}/photos, /feed attached_media, /photo_stories), page (GET et POST /{page-id} : about, phone, website, emails, hours), statistiques (Instagram /insights views, reach, likes, comments, shares, saved ; story : views, reach, shares seulement, 24 heures, 5 spectateurs au moins, relu le 25/12/2026 ; Facebook post_total_media_view_unique). Publicité en LECTURE (v0.639) : connexion à part, autorisation ads_read seule, GET /me/adaccounts et GET /{act_id}/insights (spend, impressions, clicks, reach, time_increment=1) ; jamais ads_management. Avis de la page (v0.698) : GET /{page-id}/ratings (pages_read_user_content). Commentaires (v0.699) : GET /{ig-media-id}/comments et POST /{ig-comment-id}/replies (instagram_manage_comments), GET /{post-id}/comments et POST /{comment-id}/comments (pages_manage_engagement), réponses écrites par une personne. Comparaison (v0.699) : GET /{ig-user-id}?fields=business_discovery.username(x){followers_count,media_count,media{timestamp,like_count,comments_count}}.",
     verification: "documented_unverified",
     verificationNote:
       "Application Meta « ALTAIR » créée par le porteur le 14/12/2026 (cas d'usage Page + Instagram, URI de retour https://altair.paris/connect/oauth/meta/retour), identifiants dans les secrets GitHub. Accès standard sans examen pour ses propres pages (mode développement) ; vérification d'entreprise faite le 17/12/2026, examen de l'accès avancé envoyé le 21/12/2026 (autres restaurants). Appelés en vrai sur les comptes du porteur : connexion et jeton de page (18-19/12/2026), publication Facebook et Instagram (19/12/2026), « À propos » et horaires de la page (POST /{page-id}, 19/12/2026), statistiques Instagram (19/12/2026) et de la page (20/12/2026). Jamais appelés en vrai : avis Facebook (ratings), commentaires et comparaison (K-696), publicité (K-207). Revu le 21/12/2026 (audit Marketing MKA-07).",
@@ -409,12 +410,11 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     officialApi: "API Stripe.",
     verification: "documented_unverified",
     verificationNote:
-      "Code prêt pour l'abonnement des membres (page de paiement, carte et prélèvement SEPA, factures, résiliation), jamais essayé sur un vrai compte : aucun compte ouvert, aucune clé, aucune dépense. Stripe n'émet pas de facture électronique conforme en France : elle passe par le Pennylane d'AJM (jeton PENNYLANE_BILLING_TOKEN, pas encore posé).",
-    source:
-      "Documentations officielles docs.stripe.com et pennylane.readme.io relues le 22/12/2026 ; réponses simulées dans les tests.",
-    checkedOn: "2026-12-22",
+      "Acomptes et empreintes des réservations : prestataire à choisir (frais). L'abonnement à ALTAIR n'en a pas besoin : prélèvement SEPA fait par l'éditeur avec sa banque.",
+    source: "Aucun prestataire choisi ni compte ouvert (aucune dépense engagée).",
+    checkedOn: "2026-12-25",
     auth: "Clés secrètes serveur",
-    dataScope: "Abonnement des membres d'ALTAIR : client, abonnement, factures. Jamais de carte ni d'IBAN.",
+    dataScope: "Paiements, acomptes, liens de paiement.",
     fallback: null,
     fallbackHref: null,
     docsUrl: "https://docs.stripe.com/api",
@@ -430,13 +430,13 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "Accès API réservé aux logiciels partenaires agréés par TheFork (à confirmer) ; aucune documentation officielle publique trouvée le 30/11/2026.",
     verification: "unknown",
     verificationNote:
-      "API non confirmée au 30/11/2026 : conditions de partenariat, coût et données accessibles à demander à TheFork. Connecteur ALTAIR prêt (Réservations › Plateformes) : il s'active quand l'accès est obtenu. Aucun appel effectué, aucune connexion simulée. Le bouton « Réserver » peut déjà mener à votre page TheFork (simple lien).",
+      "API non confirmée au 30/11/2026 : conditions de partenariat, coût et données accessibles à demander à TheFork. Connecteur ALTAIR prêt : il s'active quand l'accès est obtenu. Aucun appel effectué, aucune connexion simulée. Le bouton « Réserver » peut déjà mener à votre page TheFork (simple lien).",
     source:
       "Recherche web du 30/11/2026 : seules des fiches de tiers (apis.io, intégrateurs) mentionnent une API TheFork ; aucune documentation officielle lue.",
     checkedOn: "2026-11-30",
     auth: "Inconnue",
     dataScope: "Souhaité : réservations (création, modification, annulation), nombre de couverts, client.",
-    fallback: "Fichier CSV pivot ALTAIR (Réservations › Plateformes)",
+    fallback: "Réservations notées à la main (Marketing › Réservations)",
     fallbackHref: "/reservations-google",
     docsUrl: null,
   },
@@ -450,13 +450,13 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     officialApi: "Portail partenaires OpenTable (dev.opentable.com), accès sur demande.",
     verification: "unknown",
     verificationNote:
-      "API non confirmée au 30/11/2026 : le portail partenaires existe mais ses conditions d'accès et son coût n'ont pas été lus ni demandés. Connecteur ALTAIR prêt (Réservations › Plateformes), activé à l'obtention de l'accès. Aucun appel effectué. Le bouton « Réserver » peut déjà mener à votre page OpenTable (simple lien).",
+      "API non confirmée au 30/11/2026 : le portail partenaires existe mais ses conditions d'accès et son coût n'ont pas été lus ni demandés. Connecteur ALTAIR prêt, activé à l'obtention de l'accès. Aucun appel effectué. Le bouton « Réserver » peut déjà mener à votre page OpenTable (simple lien).",
     source:
       "Recherche web du 30/11/2026 : page « partner-portal/faqs » de dev.opentable.com trouvée, contenu non relu en détail.",
     checkedOn: "2026-11-30",
     auth: "Inconnue",
     dataScope: "Souhaité : réservations et clients.",
-    fallback: "Fichier CSV pivot ALTAIR (Réservations › Plateformes)",
+    fallback: "Réservations notées à la main (Marketing › Réservations)",
     fallbackHref: "/reservations-google",
     docsUrl: "https://dev.opentable.com",
   },
@@ -478,7 +478,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     checkedOn: "2026-11-30",
     auth: "Inconnue",
     dataScope: "Souhaité : réservations prises dans Google Maps et la recherche.",
-    fallback: "Fichier CSV pivot ALTAIR (Réservations › Plateformes)",
+    fallback: "Réservations notées à la main (Marketing › Réservations)",
     fallbackHref: "/reservations-google",
     docsUrl: "https://developers.google.com/actions-center/verticals/reservations/e2e/overview",
   },
@@ -925,8 +925,8 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     checkedOn: "2026-12-14",
     auth: "Inconnue",
     dataScope: "Souhaité : avis et notes.",
-    fallback: "Note recopiée + réponse prête à copier (Mes notes partout)",
-    fallbackHref: "/reputation/partout",
+    fallback: "Avis à lire et à répondre dans l'espace propriétaire Tripadvisor",
+    fallbackHref: "/reputation/lien",
     docsUrl: null,
   },
   {
@@ -940,10 +940,10 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "Plateforme de comptes openaccount.xiaohongshu.com (OAuth, QR code) : seul basic_info (nom, photo, région) est ouvert à toutes les applications validées ; read_notes, write_notes et user_profile sont en test fermé, sur dossier ; aucun droit sur les commentaires. Partage agora.xiaohongshu.com : nouveaux accès suspendus.",
     verification: "documented_unverified",
     verificationNote:
-      "Pages officielles lues le 22/12/2026, aucun appel réel. ALTAIR ne se connecte pas à Xiaohongshu : le lien du profil est noté par établissement, une personne publie et colle les réponses. Les comptes tenus par un robot sont fermés (annonce du 10/03/2026) : aucune automatisation par navigateur, aucune API non officielle. Demande de validation d'ALTAIR possible seulement avec l'accord du porteur ; rien ne dit si une société française est acceptée.",
+      "Pages officielles lues le 22/12/2026, droits relus le 25/12/2026 : write_notes toujours en test fermé (« 仅特定场景开放 », dossier et examen par une personne), aucun appel réel. ALTAIR ne se connecte pas à Xiaohongshu : le lien du profil est noté par établissement, une personne publie et colle les réponses. Les comptes tenus par un robot sont fermés (annonce du 10/03/2026) : aucune automatisation par navigateur, aucune API non officielle. Demande de validation d'ALTAIR possible seulement avec l'accord du porteur ; rien ne dit si une société française est acceptée.",
     source:
-      "https://openaccount.xiaohongshu.com/docs/scope et https://agora.xiaohongshu.com/doc/js (lus le 22/12/2026) ; annonce du 10/03/2026 : https://finance.sina.com.cn/tob/2026-03-10/doc-inhqpaek6193855.shtml",
-    checkedOn: "2026-12-22",
+      "https://openaccount.xiaohongshu.com/docs/scope (relu le 25/12/2026) et https://agora.xiaohongshu.com/doc/js (lu le 22/12/2026) ; annonce du 10/03/2026 : https://finance.sina.com.cn/tob/2026-03-10/doc-inhqpaek6193855.shtml",
+    checkedOn: "2026-12-25",
     auth: "Aucune aujourd'hui (OAuth par QR code possible après validation)",
     dataScope: "Aucune donnée lue. Statistiques recopiées à la main.",
     fallback: "Publications préparées en chinois, sonnerie à l'heure, réponses proposées (Marketing › Xiaohongshu).",
@@ -1017,15 +1017,15 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     phase: 8,
     officialApi:
       "Google Identity : OAuth 2.0 pour applications web (code d'autorisation + PKCE), jeton de rafraîchissement hors ligne ; droits openid, email, profile et business.manage.",
-    verification: "documented_unverified",
+    verification: "verified",
     verificationNote:
-      "Flux codé en v0.126 selon la documentation (30/11/2026). Aucun appel réel : l'application Google d'ALTAIR (identifiants OAuth) n'est pas encore créée par le porteur, le bouton reste « en attente » tant que GOOGLE_OAUTH_CLIENT_ID et GOOGLE_OAUTH_CLIENT_SECRET ne sont pas déclarés sur le serveur. Le droit business.manage n'ouvre la lecture de la fiche et des avis qu'après accord de Google sur l'accès aux Business Profile APIs (demande distincte). Seule connexion Google d'ALTAIR (ADR-142) : elle sert aussi à la Réputation (v0.132) ; elle publie seulement les réponses aux avis et les actualités Google, et uniquement après validation par une personne ou publication automatique confirmée (désactivée par défaut, v0.132 et v0.136). Rien d'autre n'est publié.",
+      "En service : compte du porteur relié en vrai le 10/12/2026, jeton renouvelé sans nouvelle connexion (2 815 réponses envoyées sur une douzaine d'heures le 20/12/2026). Application Google publiée et identité validée par Google le 17/12/2026 (nom et logo visibles). Le droit business.manage n'est pas classé sensible par Google : ni vidéo, ni audit, ni limite de 100 comptes. Seule connexion Google d'ALTAIR (ADR-142) ; rien n'est publié sans validation d'une personne ou publication automatique confirmée.",
     source:
-      "developers.google.com/identity/protocols/oauth2/web-server (non relue depuis le conteneur, réseau bloqué) ; aucun appel réel",
-    checkedOn: "2026-11-30",
+      "Appels réels depuis la production (10 au 22/12/2026) ; https://developers.google.com/identity/protocols/oauth2/web-server",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0 (Se connecter avec Google), jetons chiffrés AES-256-GCM dans ALTAIR",
     dataScope:
-      "Identité du compte (e-mail) ; fiche d'établissement et avis une fois l'accès Google accordé ; réponses aux avis et actualités Google seulement après validation ou publication automatique confirmée (v0.132, v0.136).",
+      "Identité du compte (e-mail) ; fiche d'établissement et avis une fois l'accès Google accordé ; réponses aux avis et actualités Google seulement après validation ou publication automatique confirmée.",
     fallback:
       "Aucune : les avis restent lisibles sur votre fiche Google, ALTAIR les reprend dès que le compte est relié",
     fallbackHref: "/reputation",

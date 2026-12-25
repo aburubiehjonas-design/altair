@@ -210,7 +210,7 @@ export function ModuleTiles({
             data-status={c.status}
             data-tone={tone}
             className={cn(
-              "lift relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-xs touch-manipulation",
+              "lift relative flex flex-col justify-between overflow-hidden rounded-2xl p-3 shadow-xs sm:p-4 touch-manipulation",
               large ? "min-h-40" : "min-h-32",
               st.card,
             )}

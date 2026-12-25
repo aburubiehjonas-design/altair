@@ -8,6 +8,7 @@ import {
   setPaymentNoticesEnabled,
   setSupplierPaymentNotice,
 } from "@/lib/services/purchasing/supplier-payment-notices";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import { asForm } from "@/lib/web/action-args";
 import { isMissingResource, refusalText } from "@/lib/actions/quiet";
 
@@ -17,7 +18,12 @@ const PAGE = "/finance/a-payer/fournisseurs-prevenus";
 export async function toggleNoticesAction(f: FormData): Promise<void> {
   f = asForm(f);
   const s = await requirePage("pennylane.write");
-  await setPaymentNoticesEnabled(s.ctx, f.get("enabled") === "1");
+  try {
+    await setPaymentNoticesEnabled(s.ctx, f.get("enabled") === "1");
+  } catch (e) {
+    if (!(e instanceof SharedSettingError)) throw e;
+    await noteRefusal(refusalText(e));
+  }
   revalidatePath(PAGE);
   redirect(PAGE);
 }
@@ -29,7 +35,7 @@ export async function toggleSupplierAction(f: FormData): Promise<void> {
   try {
     await setSupplierPaymentNotice(s.ctx, String(f.get("id") ?? ""), f.get("enabled") === "1");
   } catch (e) {
-    if (!(e instanceof PaymentNoticeError) && !isMissingResource(e)) throw e;
+    if (!(e instanceof PaymentNoticeError) && !(e instanceof SharedSettingError) && !isMissingResource(e)) throw e;
     await noteRefusal(refusalText(e));
   }
   revalidatePath(PAGE);

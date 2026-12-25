@@ -1,4 +1,5 @@
 "use client";
+import { sansAccent } from "@/lib/format/sans-accent";
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { ALLERGENS, allergenLabel, type AllergenCode } from "@/lib/recipes/allergens";
@@ -21,16 +22,14 @@ const PILL: Record<TeamStatus, { label: string; cls: string }> = {
   traces: { label: "Traces possibles", cls: "bg-warning text-white" },
   contient: { label: "Ne pas servir", cls: "bg-danger text-white" },
 };
-const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
 /** Grandes touches pour la tablette : on coche ce que le client ne mange pas, on lit la réponse plat par plat. */
 export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   const [avoid, setAvoid] = useState<AllergenCode[]>([]);
   const [q, setQ] = useState("");
   const toggle = (c: AllergenCode) => setAvoid((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
   const list = useMemo(() => {
-    const f = fold(q.trim());
-    return dishes.filter((d) => !f || fold(d.name).includes(f));
+    const f = sansAccent(q.trim());
+    return dishes.filter((d) => !f || sansAccent(d.name).includes(f));
   }, [dishes, q]);
   const courses = [...new Set(list.map((d) => d.courseLabel))];
   const tally = avoid.length
@@ -39,8 +38,8 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   return (
     <div className="space-y-5" data-team-allergens>
       <fieldset className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-        <legend className="px-1 text-base font-semibold">Sans :</legend>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <legend className="float-left mb-3 w-full text-base font-semibold">Sans&nbsp;:</legend>
+        <div className="clear-both grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {ALLERGENS.map((a) => {
             const on = avoid.includes(a.code);
             return (
@@ -130,10 +129,10 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
                           ? "border-warning/40"
                           : "border-border"
                         : st === "contient"
-                          ? "border-danger/40 bg-danger/[0.05]"
+                          ? "border-danger/40 bg-danger/5"
                           : st === "convient"
-                            ? "border-success/40 bg-success/[0.05]"
-                            : "border-warning/40 bg-warning/[0.05]",
+                            ? "border-success/40 bg-success/5"
+                            : "border-warning/40 bg-warning/5",
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -169,7 +168,7 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
                     <p className="mt-1.5 text-sm text-muted">
                       {d.contains.length ? (
                         <>
-                          Contient :{" "}
+                          Contient&nbsp;:{" "}
                           <span className="font-semibold text-fg">{d.contains.map(allergenLabel).join(", ")}</span>
                         </>
                       ) : d.undeclared.length ? (
@@ -179,10 +178,10 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
                       )}
                     </p>
                     {d.traces.length > 0 && (
-                      <p className="text-sm text-muted">Traces : {d.traces.map(allergenLabel).join(", ")}</p>
+                      <p className="text-sm text-muted">Traces&nbsp;: {d.traces.map(allergenLabel).join(", ")}</p>
                     )}
                     {d.undeclared.length > 0 && (
-                      <p className="mt-1 text-xs text-warning">À vérifier : {d.undeclared.join(", ")}</p>
+                      <p className="mt-1 text-xs text-warning">À vérifier&nbsp;: {d.undeclared.join(", ")}</p>
                     )}
                   </li>
                 );

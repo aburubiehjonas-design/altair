@@ -6,8 +6,12 @@ import { todayParis } from "@/lib/web/scope";
 import { getClubConnection, listGroupBookings, type GroupListItem } from "@/lib/services/marketing/group-bookings";
 import { GROUP_SOURCE_LABEL, serviceLabel, type GroupService } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
+import { Ailleurs } from "@/components/ui/ailleurs";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
+import { listLeads } from "@/lib/services/marketing/commercial";
+import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { GroupRequests } from "./requests";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -30,6 +34,8 @@ const stamp = (d: Date) =>
   }).format(d);
 const money = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 
+const INCONNU = <span className="text-sm font-normal leading-normal text-muted">Donnée manquante</span>;
+
 function StateBadge({ g }: { g: GroupListItem }) {
   if (g.state === "annulee") return <Badge tone="danger">Annulé</Badge>;
   if (g.unseen && g.lastChange === "modification") return <Badge tone="warning">Modifié</Badge>;
@@ -49,13 +55,19 @@ export default async function GroupesPage({
         Demandez à la direction le droit de voir les réservations.
       </EmptyState>
     );
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const [list, conn] = await Promise.all([
+  const canLeads = hasPermission(s.ctx, "quotes.view");
+  const [list, conn, leads, online] = await Promise.all([
     listGroupBookings(s.ctx, est.id, todayParis()),
     getClubConnection(s.ctx, est.id),
+    canLeads ? listLeads(s.ctx, est.id) : Promise.resolve([]),
+    getOnlineSettings(s.ctx, est.id),
   ]);
+  // Compte du Club non relié et aucun groupe lu : « 0 groupe, 0,00 € » serait une affirmation, on ne sait simplement pas.
+  const inconnu = !conn.connected && !list.items.length;
   const months = new Map<string, GroupListItem[]>();
   for (const g of list.items) months.set(g.day.slice(0, 7), [...(months.get(g.day.slice(0, 7)) ?? []), g]);
 
@@ -68,31 +80,52 @@ export default async function GroupesPage({
         actions={<EstablishmentPicker action="/groupes" establishments={scope.establishments} selected={est.id} />}
       />
 
+      {canLeads && (
+        <Ailleurs
+          here={est.id}
+          restaurants={scope.establishments}
+          count={async (id) => (await listLeads(s.ctx, id)).filter((l) => l.stage === "nouveau").length}
+          label={(n) => `${pluriel(n, "nouvelle demande")} de groupe`}
+          href={(id) => `/groupes?e=${id}`}
+        />
+      )}
+      {canLeads && (leads.length > 0 || (online.enabled && online.groups)) && (
+        <GroupRequests
+          leads={leads}
+          manage={hasPermission(s.ctx, "quotes.manage")}
+          focus={typeof sp.demande === "string" ? sp.demande : null}
+        />
+      )}
+
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Card>
           <p className="text-xs text-muted">Groupes à venir</p>
           <p className="num mt-2 text-h2 font-bold leading-none text-fg" data-groups-count>
-            {list.stats.groups}
+            {inconnu ? INCONNU : list.stats.groups}
           </p>
         </Card>
         <Card>
           <p className="text-xs text-muted">Personnes</p>
           <p className="num mt-2 text-h2 font-bold leading-none text-fg" data-groups-pax>
-            {list.stats.pax}
+            {inconnu ? INCONNU : list.stats.pax}
           </p>
         </Card>
         <Card>
           <p className="text-xs text-muted">À valider chez le Club</p>
-          <p className="num mt-2 text-h2 font-bold leading-none text-fg">{list.stats.toValidate}</p>
-          <p className="text-xs text-muted">sous 48 h</p>
+          <p className="num mt-2 text-h2 font-bold leading-none text-fg">{inconnu ? INCONNU : list.stats.toValidate}</p>
+          {!inconnu && <p className="text-xs text-muted">sous 48 h</p>}
         </Card>
         <Card>
           <p className="text-xs text-muted">Chiffre d&apos;affaires TTC prévu</p>
           {list.stats.total === null ? (
             <p className="mt-2 text-sm text-muted">Réservé à la direction</p>
+          ) : inconnu ? (
+            <p className="mt-2 text-h2 leading-none">{INCONNU}</p>
           ) : (
             <>
-              <p className="num mt-2 text-h3 font-bold leading-none text-fg">{formatEUR(Money.of(list.stats.total))}</p>
+              <p className="num mt-2 whitespace-nowrap text-lg font-bold leading-none text-fg sm:text-h3">
+                {formatEUR(Money.of(list.stats.total))}
+              </p>
               {!list.stats.totalComplete && <p className="text-xs text-warning">Total manquant sur certains groupes</p>}
             </>
           )}
@@ -103,7 +136,9 @@ export default async function GroupesPage({
         <div className="min-w-0 space-y-4">
           {!list.items.length ? (
             <EmptyState title="Aucun groupe à venir">
-              Dès que le compte du Club est relié, ses groupes arrivent ici.
+              {conn.connected
+                ? "Les prochains groupes du Club arriveront ici tout seuls."
+                : "Dès que le compte du Club est relié, ses groupes arrivent ici."}
             </EmptyState>
           ) : (
             [...months].map(([m, items]) => {
@@ -122,7 +157,7 @@ export default async function GroupesPage({
                       <li key={g.id} data-group={g.externalRef}>
                         <Link
                           href={`/groupes/${g.id}`}
-                          className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm hover:bg-surface-2 ${g.state === "annulee" ? "opacity-60" : ""}`}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-5 py-3 text-sm hover:bg-surface-2 sm:flex sm:items-center"
                         >
                           <span className="w-28 shrink-0">
                             <span
@@ -134,12 +169,12 @@ export default async function GroupesPage({
                               {g.time.replace(":", " h ")} · {serviceLabel(g.service as GroupService) || "—"}
                             </span>
                           </span>
-                          <span className="min-w-0 flex-1">
+                          <span className="min-w-0 max-sm:order-3 max-sm:row-start-2 sm:flex-1">
                             <span className="font-medium">{g.agency || "Agence non précisée"}</span>
                             {g.groupName && <span className="text-muted"> · {g.groupName}</span>}
                             {g.menuTitle && <span className="block truncate text-xs text-muted">{g.menuTitle}</span>}
                           </span>
-                          <span className="num text-right">
+                          <span className="num text-right max-sm:order-4 max-sm:row-start-2">
                             <b className={`text-lead ${g.state === "annulee" ? "line-through" : ""}`}>
                               {g.pax + g.childPax}
                             </b>
@@ -151,7 +186,7 @@ export default async function GroupesPage({
                             )}
                             {list.prices && <span className="block text-xs text-muted">{money(g.totalTtc)}</span>}
                           </span>
-                          <span className="flex w-24 flex-col items-end gap-1">
+                          <span className="flex items-end gap-1 max-sm:order-2 max-sm:justify-end sm:w-24 sm:flex-col">
                             <StateBadge g={g} />
                             {g.toValidate && <Badge tone="warning">À valider</Badge>}
                           </span>

@@ -11,6 +11,7 @@ import {
   thermometerKindLabel,
   type ThermoStatus,
 } from "@/lib/haccp/thermometers";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -32,10 +33,10 @@ const TONE: Record<ThermoStatus, "success" | "warning" | "danger"> = {
   non_fiable: "danger",
 };
 const CARD: Record<ThermoStatus, string> = {
-  a_jour: "border-success/35 bg-success/[0.05]",
-  bientot: "border-warning/40 bg-warning/[0.06]",
-  a_verifier: "border-danger/40 bg-danger/[0.06]",
-  non_fiable: "border-danger/50 bg-danger/[0.08]",
+  a_jour: "border-success/35 bg-success/5",
+  bientot: "border-warning/40 bg-warning/6",
+  a_verifier: "border-danger/40 bg-danger/6",
+  non_fiable: "border-danger/50 bg-danger/8",
 };
 
 /**
@@ -58,8 +59,8 @@ export default async function ThermometersPage({
   const [list, checks, preparers] = est
     ? await Promise.all([
         listThermometers(s.ctx, est.id),
-        listThermometerChecks(s.ctx, [est.id], { from, to: today }, { limit: 200 }),
-        canRecord ? labelPreparers(s.ctx, est.id, today) : [],
+        listThermometerChecks(s.ctx, [est.id], { from, to: today }, { limit: 2000 }),
+        canRecord ? labelPreparers(s.ctx, est.id, serviceDay(new Date())) : [],
       ])
     : [[], [], []];
   const me = s.tablet ? null : s.user.displayName;
@@ -92,19 +93,22 @@ export default async function ThermometersPage({
               {list.map((t) => (
                 <li
                   key={t.id}
-                  className={cn("flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs", CARD[t.status])}
+                  className={cn(
+                    "flex min-w-0 flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs",
+                    CARD[t.status],
+                  )}
                   data-thermo={t.name}
                   data-status={t.status}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-lg font-semibold leading-tight">{t.name}</p>
+                      <p className="min-w-0 wrap-anywhere text-lg font-semibold leading-tight">{t.name}</p>
                       <Badge tone={TONE[t.status]}>{THERMO_STATUS_LABEL[t.status]}</Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-muted">{thermometerKindLabel(t.kind)}</p>
                     <p className="mt-2 text-sm">
                       {t.status === "non_fiable" ? (
-                        <span className="font-semibold text-danger">Ne pas utiliser : revérifier.</span>
+                        <span className="font-semibold text-danger">Ne pas utiliser&nbsp;: revérifier.</span>
                       ) : t.last ? (
                         <>
                           Vérifié le {fmtDateTime(t.last.at)} · <strong>{fmt(t.last.measured)}</strong>
@@ -152,7 +156,7 @@ export default async function ThermometersPage({
                 {checks.map((c) => (
                   <li
                     key={c.id}
-                    className={`flex flex-wrap items-start gap-3 py-3 ${c.cancelledAt ? "opacity-50" : ""}`}
+                    className={`flex flex-wrap items-start gap-3 py-3 ${c.cancelledAt ? "ligne-annulee" : ""}`}
                   >
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-medium">
@@ -162,25 +166,31 @@ export default async function ThermometersPage({
                         </Badge>
                       </p>
                       <p className="text-xs text-muted">
-                        {fmtDateTime(c.checkedAt)} · eau glacée : <strong className="text-fg">{fmt(c.measured)}</strong>{" "}
-                        (écart {fmt(c.deviation)}) · {c.by}
+                        {fmtDateTime(c.checkedAt)} · eau glacée&nbsp;:{" "}
+                        <strong className="text-fg">{fmt(c.measured)}</strong> (écart {fmt(c.deviation)}) · {c.by}
                       </p>
                       {c.action && (
                         <p className="text-xs">
-                          Action : {thermoActionLabel(c.action)}
+                          Action&nbsp;: {thermoActionLabel(c.action)}
                           {c.comment && ` · ${c.comment}`}
                         </p>
                       )}
-                      {c.cancelledAt && <p className="text-xs text-danger">Annulée : {c.cancelReason}</p>}
+                      {c.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {c.cancelReason}</p>}
                     </div>
-                    {!c.cancelledAt && canManage && <CancelForm id={c.id} action={cancelThermometerCheckAction} />}
+                    {!c.cancelledAt && canManage && (
+                      <CancelForm
+                        id={c.id}
+                        action={cancelThermometerCheckAction}
+                        quoi={`${c.thermometer}, ${fmtDateTime(c.checkedAt)}`}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
             )}
             <p className="mt-4 text-xs text-muted">
-              Contrôle de routine, pas un étalonnage de laboratoire. Écart de plus de {THERMO_TOLERANCE} °C : inscrit
-              aux actions correctives.
+              Contrôle de routine, pas un étalonnage de laboratoire. Écart de plus de {THERMO_TOLERANCE} °C&nbsp;:
+              inscrit aux actions correctives.
             </p>
           </Card>
         </div>

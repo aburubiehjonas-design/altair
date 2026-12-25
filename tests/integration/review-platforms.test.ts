@@ -8,6 +8,7 @@ import {
   platformBoard,
   recordRating,
   resolveReviewQr,
+  reviewQrChoice,
   reviewQrUrl,
   savePlatform,
   setQrMode,
@@ -63,6 +64,7 @@ describe("mes notes partout", () => {
   it("QR équilibré : lien ALTAIR dès deux plateformes, scan vers la moins fournie, compté", async () => {
     await saveSettings(A.ctx, est, { reviewUrl: "https://g.page/r/terrasse/review" });
     expect(await reviewQrUrl(A.ctx, est, O)).toBe("https://g.page/r/terrasse/review");
+    expect(await reviewQrChoice(A.ctx, est)).toBeNull(); // une seule plateforme : aucun choix à proposer
     await recordRating(A.ctx, est, "google", { rating: "4,7", count: "800" }, "2026-12-13");
     await savePlatform(A.ctx, est, "tripadvisor", {
       pageUrl: "https://www.tripadvisor.fr/Restaurant_Review-x",
@@ -79,7 +81,13 @@ describe("mes notes partout", () => {
     const b = await platformBoard(A.ctx, est, "2026-12-13", O);
     expect(b.target?.code).toBe("tripadvisor");
     expect(b.scans30).toEqual([{ platform: "tripadvisor", scans: 1 }]);
+    expect(await reviewQrChoice(A.ctx, est)).toEqual({
+      mode: "equilibre",
+      platforms: [expect.objectContaining({ label: "Google" }), expect.objectContaining({ label: "Tripadvisor" })],
+    });
+    await expect(reviewQrChoice(B.ctx, est)).rejects.toThrow();
     await setQrMode(A.ctx, est, "google");
+    expect((await reviewQrChoice(A.ctx, est))!.mode).toBe("google");
     expect(await resolveReviewQr(token)).toEqual({ url: "https://g.page/r/terrasse/review", platform: "google" });
     expect(await reviewQrUrl(A.ctx, est, O)).toBe("https://g.page/r/terrasse/review");
     expect(await resolveReviewQr("inconnu-inconnu-inconnu")).toBeNull();

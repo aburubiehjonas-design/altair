@@ -7,6 +7,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { Img } from "@/components/ui/img";
 import { cn } from "@/components/ui/cn";
+import { showToast } from "@/components/ui/toast";
+import { reseauJoignable } from "@/lib/web/reseau-joignable";
 import { linkButton } from "../link-button";
 import { giveDossierAction, revokeDossierAction, type GiveState } from "./actions";
 
@@ -123,6 +125,12 @@ export function GivePanel({
             maxLength={200}
             autoComplete="off"
             placeholder="prenom.nom@exemple.gouv.fr"
+            // Entrée prendrait le premier bouton du formulaire : un QR code se créait et l'e-mail ne partait pas.
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              e.currentTarget.form?.querySelector<HTMLButtonElement>('button[value="email"]')?.click();
+            }}
           />
         </div>
         <button
@@ -140,7 +148,17 @@ export function GivePanel({
         </div>
       </form>
       <div className="mt-3 grid gap-2 border-t border-border pt-3">
-        <a href={`${fileQuery}&format=zip`} className={linkButton()} data-give-zip>
+        <a
+          href={`${fileQuery}&format=zip`}
+          onClick={async (e) => {
+            e.preventDefault();
+            const href = e.currentTarget.href;
+            if (await reseauJoignable()) window.location.assign(href);
+            else showToast("Pas de connexion : rien n'a été téléchargé.", "erreur");
+          }}
+          className={linkButton()}
+          data-give-zip
+        >
           <Download className="h-4 w-4" aria-hidden />
           Télécharger (ZIP)
         </a>

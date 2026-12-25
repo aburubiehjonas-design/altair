@@ -1,7 +1,9 @@
 "use client";
 import { FormPending } from "@/components/ui/form-pending";
+import { pluriel } from "@/lib/format/pluriel";
 import { useRef, useState } from "react";
 import { LogOut, X } from "lucide-react";
+import { oublierFichiers } from "@/lib/web/oublier-fichiers";
 import { unpairDeviceAction } from "@/app/tablette/actions";
 
 /**
@@ -12,6 +14,32 @@ import { unpairDeviceAction } from "@/app/tablette/actions";
  * salarié de passage ne débranche plus la borne d'un simple appui. Au clavier, l'activation reste directe.
  */
 const HOLD_MS = 2000;
+function waitingPunches(): number {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem("altair-pointeuse-file") ?? "[]");
+    return Array.isArray(v) ? v.length : 0;
+  } catch {
+    return 0;
+  }
+}
+/**
+ * Appli HACCP, tour 18 : saisies faites sans réseau encore sur l'appareil ; déconnecté, il ne les enverrait jamais. Lu ici
+ * directement : un fichier chargé à la demande manquerait justement quand le réseau est coupé.
+ */
+function waitingHaccp(): number {
+  try {
+    const liste = (cle: string): unknown[] => {
+      const v: unknown = JSON.parse(localStorage.getItem(cle) ?? "[]");
+      return Array.isArray(v) ? v : [];
+    };
+    const releves = liste("altair:haccp:releves-hors-ligne:v1") as { entries?: unknown[] }[];
+    return (
+      liste("altair:haccp:actions-hors-ligne:v1").length + releves.reduce((n, b) => n + (b?.entries?.length ?? 0), 0)
+    );
+  } catch {
+    return 0;
+  }
+}
 export function DeviceLogout({
   mode,
   deviceName,
@@ -27,6 +55,8 @@ export function DeviceLogout({
   const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holding, setHolding] = useState(false);
+  /** Pointages ou saisies HACCP pas encore envoyés, à ne pas laisser derrière soi. */
+  const [waiting, setWaiting] = useState(0);
   const stop = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -44,12 +74,16 @@ export function DeviceLogout({
     <>
       <button
         type="button"
-        onClick={() => ref.current?.showModal()}
+        onClick={() => {
+          if (mode === "pointeuse") setWaiting(waitingPunches());
+          if (mode === "haccp") setWaiting(waitingHaccp());
+          ref.current?.showModal();
+        }}
         data-device-logout
-        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted touch-manipulation hover:text-fg"
+        className="inline-flex h-10 min-w-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted touch-manipulation hover:text-fg"
       >
-        <LogOut className="h-4 w-4" aria-hidden />
-        <span>Déconnexion</span>
+        <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="truncate">Déconnexion</span>
       </button>
       <dialog
         ref={ref}
@@ -80,7 +114,27 @@ export function DeviceLogout({
           <span className="font-medium">Tablettes et téléphones</span>. Vous pourrez aussi vous connecter avec votre
           propre compte.
         </p>
-        <form ref={formRef} action={unpairDeviceAction} className="grid gap-2 p-6">
+        {waiting > 0 && (
+          <p
+            role="alert"
+            className="mx-6 mt-3 rounded-xl border border-warning/40 bg-warning/8 px-4 py-3 text-sm"
+            data-device-waiting
+          >
+            <span className="font-semibold">
+              {pluriel(
+                waiting,
+                mode === "haccp" ? "saisie HACCP" : "pointage",
+                mode === "haccp" ? "saisies HACCP" : undefined,
+              )}{" "}
+              pas encore envoyé{mode === "haccp" ? "e" : ""}
+              {waiting > 1 ? "s" : ""}.
+            </span>{" "}
+            {mode === "haccp"
+              ? "Attendez le retour du réseau avant de déconnecter : après 12 heures, elles seraient refusées et à refaire."
+              : "Attendez le retour du réseau avant de déconnecter : après 24 heures, le responsable devra les saisir à la main."}
+          </p>
+        )}
+        <form ref={formRef} action={unpairDeviceAction} onSubmit={oublierFichiers} className="grid gap-2 p-6">
           <FormPending />
           <input type="hidden" name="mode" value={mode} />
           <button

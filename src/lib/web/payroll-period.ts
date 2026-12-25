@@ -38,3 +38,9 @@ export function payrollPeriod(sp: Record<string, string | string[] | undefined>,
       : { from: month.from, to: month.to };
   return { period, presets };
 }
+
+/** Part déjà écoulée d'une période (aujourd'hui compris) ; null si elle n'a pas commencé. */
+export function periodToDate(period: { from: string; to: string }, today: string) {
+  if (period.from > today) return null;
+  return period.to > today ? { from: period.from, to: today } : period;
+}

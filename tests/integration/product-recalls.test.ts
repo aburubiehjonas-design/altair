@@ -10,11 +10,12 @@ import {
   recallOverview,
   runRecallWatch,
 } from "@/lib/services/haccp/product-recalls";
+import { printKitchenLabel } from "@/lib/services/haccp/kitchen-labels";
 import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, estB: string;
+let est: string, estB: string, coA: string;
 const now = new Date("2026-12-01T09:00:00Z");
 
 const record = (over: Record<string, unknown>) => ({
@@ -46,6 +47,7 @@ beforeAll(async () => {
   A = await makeTenant("Rappels");
   B = await makeTenant("Voisin");
   const co = await createCompany(A.ctx, { legalName: "Rappels SAS" });
+  coA = co.id;
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Comptoir" })).id;
   const coB = await createCompany(B.ctx, { legalName: "Voisin SAS" });
   estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Chez le voisin" })).id;
@@ -115,6 +117,22 @@ describe("veille RappelConso", () => {
     expect(o.state?.lastSuccessAt).toBeTruthy();
     const byCode = await recallOverview(A.ctx, est, { search: "3760001234565", days: 365 });
     expect(byCode.recent).toHaveLength(1);
+    // C01-229 : le lot de l'emballage, quelle que soit son écriture.
+    for (const search of ["Lot L-2401", "L2401", "2401"])
+      expect((await recallOverview(A.ctx, est, { search, days: 365 })).recent.map((x) => x.label)).toEqual([
+        "Comté AOP 18 mois",
+      ]);
+    expect((await recallOverview(A.ctx, est, { search: "L2402", days: 365 })).recent).toEqual([]);
+    // C01-228 : une fiche publiée il y a 60 jours se trouve par la recherche, sans entrer dans la liste des 30 jours.
+    const R = schema.productRecalls;
+    const [comte] = await db.select().from(R).where(eq(R.label, "Comté AOP 18 mois"));
+    await db
+      .update(R)
+      .set({ publishedAt: new Date(Date.now() - 60 * 86_400_000) })
+      .where(eq(R.id, comte!.id));
+    expect((await recallOverview(A.ctx, est, { search: "comté" })).recent).toHaveLength(1);
+    expect((await recallOverview(A.ctx, est)).recent.map((x) => x.label)).not.toContain("Comté AOP 18 mois");
+    await db.update(R).set({ publishedAt: comte!.publishedAt }).where(eq(R.id, comte!.id));
     const ob = await recallOverview(B.ctx, estB, { days: 365 });
     expect(ob.mine).toHaveLength(0);
     await expect(recallOverview(B.ctx, est)).rejects.toThrow();
@@ -127,6 +145,16 @@ describe("veille RappelConso", () => {
     ]);
     expect(await openRecallAlerts(B.ctx, estB)).toEqual([]);
     await expect(openRecallAlerts(B.ctx, est)).rejects.toThrow();
+  });
+  it("la réponse d'un employé se voit sur la page, le rappel reste ouvert (C01-135)", async () => {
+    const [first] = (await recallOverview(A.ctx, est, { days: 365 })).mine;
+    const id = first!.action!.id;
+    const cook = { ...A.ctx, role: "staff" as const };
+    expect(await closeCorrectiveAction(cook, id, "Stock vérifié : produit non présent")).toEqual({ closed: false });
+    const after = (await recallOverview(A.ctx, est, { days: 365 })).mine.find((x) => x.action?.id === id)!.action!;
+    expect(after).toMatchObject({ closedAt: null, proposedAction: "Stock vérifié : produit non présent" });
+    expect(after.proposedAt).toBeTruthy();
+    expect((await openRecallAlerts(A.ctx, est)).map((x) => x.actionId)).toContain(id);
   });
   it("la clôture garde l'action menée", async () => {
     const [a] = await db
@@ -142,6 +170,64 @@ describe("veille RappelConso", () => {
     const o = await recallOverview(A.ctx, est, { days: 365 });
     expect(o.mine.find((x) => x.action?.id === a!.id)?.action?.closedAt).toBeTruthy();
     expect((await openRecallAlerts(A.ctx, est)).map((x) => x.actionId)).not.toContain(a!.id);
+  });
+  it("C01-167 : le lot rappelé livré après la clôture ouvre un nouvel écart, une seule fois", async () => {
+    const [comte] = (await recallOverview(A.ctx, est, { days: 365 })).mine.filter((x) => /Comté/.test(x.label));
+    if (!comte!.action!.closedAt)
+      await closeCorrectiveAction(A.ctx, comte!.action!.id, "Stock vérifié : lot non présent");
+    expect((await checkRecallsNow(A.ctx, est, now)).opened).toBe(0);
+    const recu = (lotNumber: string) =>
+      recordTrace(
+        A.ctx,
+        {
+          establishmentId: est,
+          productLabel: "Comté 18 mois",
+          brand: "Fromagerie Dupont",
+          usage: "reception",
+          lotNumber,
+        },
+        null,
+      );
+    // Même marque, autre lot : rien à rouvrir.
+    await recu("L9999");
+    expect((await checkRecallsNow(A.ctx, est, now)).opened).toBe(0);
+    await recu("L2401");
+    expect((await checkRecallsNow(A.ctx, est, now)).opened).toBe(1);
+    expect((await checkRecallsNow(A.ctx, est, now)).opened).toBe(0);
+    const both = (await recallOverview(A.ctx, est, { days: 365 })).mine.filter((x) => x.id === comte!.id);
+    expect(both.map((x) => !!x.action!.closedAt)).toEqual([false, true]);
+    expect(both[0]!.action!.detail).toMatch(/après la clôture.*lot L2401/);
+  });
+  it("C01-214 : le lot fournisseur noté sur une étiquette de cuisine est comparé, pas le numéro attribué ici", async () => {
+    const site = (await createEstablishment(A.ctx, { companyId: coA, name: "Le Fournil" })).id;
+    const label = (supplierLot: string | null) =>
+      printKitchenLabel(
+        A.ctx,
+        { establishmentId: site, kind: "ouverture", productLabel: "Crème entamée", days: "3", supplierLot },
+        now,
+      );
+    const own = (await label(null)).lotNumber;
+    const recall = (id: number, lot: string) =>
+      runRecallWatch(new Date(now.getTime() + id * 60_000), {
+        fetchImpl: fakeFetch([
+          record({
+            id,
+            libelle: "Crème fictive",
+            marque_produit: "Laiterie Z",
+            identification_produits: ["3760009999999$" + lot + "$date limite de consommation$2026-12-20$"],
+          }),
+        ]),
+        force: true,
+      });
+    // Le rappel cite par hasard le numéro interne : ce n'est pas le lot du fournisseur.
+    await recall(50, own);
+    const mine = async () => (await recallOverview(A.ctx, site, { days: 365 })).mine.filter((x) => x.sourceId >= 50);
+    expect(await mine()).toEqual([]);
+    await label("L-70451");
+    await recall(51, "70450 70451");
+    const found = await mine();
+    expect(found.map((x) => x.sourceId)).toEqual([51]);
+    expect(found[0]!.action!.detail).toContain("lot L-70451 identique");
   });
   it("note l'erreur sans rien casser quand la source est injoignable", async () => {
     const down = (async () => new Response("", { status: 503 })) as typeof fetch;

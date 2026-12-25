@@ -93,4 +93,26 @@ describe("fiche Google entière", () => {
       mask: ["attributes/wifi"],
     });
   });
+
+  it("attributs : une ancienne valeur gardée par Google n'empêche pas d'en changer une autre", () => {
+    const defs = mapAttributeDefs({
+      attributeMetadata: [
+        { parent: "attributes/url_x", valueType: "URL", displayName: "Lien" },
+        {
+          parent: "attributes/pay",
+          valueType: "REPEATED_ENUM",
+          displayName: "Paiement",
+          valueMetadata: [{ value: "nfc" }],
+        },
+      ],
+    });
+    const cur = { "attributes/url_x": ["http://vieux.example"], "attributes/pay": ["retire"] };
+    expect(buildAttributesPatch(defs, cur, { ...cur })).toBeNull();
+    expect(buildAttributesPatch(defs, cur, { ...cur, "attributes/pay": ["nfc", "retire"] })).toEqual({
+      mask: ["attributes/pay"],
+      attributes: [{ name: "attributes/pay", repeatedEnumValue: { setValues: ["nfc", "retire"] } }],
+    });
+    // Liste vide et « non renseigné » sont la même chose.
+    expect(buildAttributesPatch(defs, {}, { "attributes/pay": [] })).toBeNull();
+  });
 });

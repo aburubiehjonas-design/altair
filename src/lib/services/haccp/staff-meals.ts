@@ -7,7 +7,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { mealValueFor } from "@/lib/team/meal-value";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -17,6 +17,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { getRecipe } from "@/lib/services/purchasing/recipes";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class StaffMealError extends DomainError {
   constructor(message: string, options?: DomainErrorOptions) {
@@ -52,8 +53,8 @@ export const staffMealSchema = z
     establishmentId: z.string().uuid("Établissement obligatoire"),
     mealDate: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-      .refine(isCalendarDay, "Date au format AAAA-MM-JJ"),
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
     service: z
       .string()
       .optional()
@@ -129,6 +130,10 @@ async function mealValueOn(ctx: AccessContext, establishmentId: string, day: str
   return mealValueFor(day, p?.v ?? null);
 }
 
+/** Salarié au planning de cet établissement ce jour-là, même s'il dépend d'un autre restaurant de la société. */
+const plannedHere = (organizationId: string, establishmentId: string, day: string) =>
+  sql`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.organization_id = ${organizationId} AND s.establishment_id = ${establishmentId} AND s.date = ${day}::date)`;
+
 /** Enregistre un repas par bénéficiaire (un salarié = une ligne). */
 export async function recordStaffMeals(
   ctx: AccessContext,
@@ -151,7 +156,20 @@ export async function recordStaffMeals(
     const found = await dbx
       .select({ id: E.id })
       .from(E)
-      .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, employeeIds)));
+      .where(
+        and(
+          eq(E.organizationId, ctx.organizationId),
+          inArray(E.id, employeeIds),
+          // Un responsable limité à ses établissements n'ajoute pas un avantage en nature à un salarié d'un autre.
+          // Exception (C01-203) : un salarié prêté, au planning ici ce jour-là, est proposé à la saisie et donc accepté.
+          ctx.establishmentIds === null
+            ? undefined
+            : or(
+                inArray(E.establishmentId, [...ctx.establishmentIds]),
+                plannedHere(ctx.organizationId, d.establishmentId, d.mealDate),
+              ),
+        ),
+      );
     if (found.length !== employeeIds.length) throw new StaffMealError("Salarié introuvable.", { code: "introuvable" });
   }
   const unitCost = recipe.cost.costPerPortion;
@@ -214,7 +232,7 @@ export async function recordStaffMeals(
 
 export async function cancelStaffMeal(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new StaffMealError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new StaffMealError("Repas introuvable.", { code: "introuvable" });
   const M = schema.staffMeals;
@@ -381,7 +399,20 @@ export async function staffMealRecap(ctx: AccessContext, establishmentId: string
   return { month, period: { from, to }, people, totals, topDishes };
 }
 
-/** Salariés proposés à la saisie : actifs de l'établissement, ceux qui ont un shift ce jour-là en premier. */
+/** Choix prêts à afficher dans le formulaire. */
+export async function mealPeople(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb) {
+  return (await mealBeneficiaryChoices(ctx, establishmentId, day, dbx)).map((p) => ({
+    id: p.id,
+    name: `${p.firstName} ${p.lastName}`,
+    team: p.team,
+    working: p.working,
+  }));
+}
+
+/**
+ * Salariés proposés à la saisie : actifs de l'établissement, plus ceux d'un autre restaurant de la société au planning ici
+ * ce jour-là (C01-165). Ceux qui ont un shift en premier.
+ */
 export async function mealBeneficiaryChoices(
   ctx: AccessContext,
   establishmentId: string,
@@ -392,15 +423,23 @@ export async function mealBeneficiaryChoices(
   await requireEstablishment(ctx, establishmentId, dbx);
   const E = schema.employees,
     S = schema.shifts;
+  const isDay = isCalendarDay(day);
   const [people, working] = await Promise.all([
     dbx
       .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, team: E.team })
       .from(E)
       .where(
-        and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)),
+        and(
+          eq(E.organizationId, ctx.organizationId),
+          or(
+            eq(E.establishmentId, establishmentId),
+            isDay ? plannedHere(ctx.organizationId, establishmentId, day) : undefined,
+          ),
+          isNull(E.archivedAt),
+        ),
       )
       .orderBy(asc(sql`lower(${E.firstName})`), asc(sql`lower(${E.lastName})`)),
-    /^\d{4}-\d{2}-\d{2}$/.test(day)
+    isDay
       ? dbx
           .selectDistinct({ id: S.employeeId })
           .from(S)

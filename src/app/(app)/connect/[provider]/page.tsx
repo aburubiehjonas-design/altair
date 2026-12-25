@@ -1,8 +1,10 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { AVAILABILITY_LABEL, VERIFICATION_LABEL, type Availability } from "@/lib/integrations/registry";
 import {
   HEALTH_HELP,
@@ -45,6 +47,8 @@ const when = (x: Date | null) =>
 const smallBase =
   "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-10 lg:text-meta";
 const small = `${smallBase} hover:border-border-strong`;
+/** Source de la vérification : le nom du site suffit, l'adresse complète est dans « Détails techniques ». */
+const sourceText = (s: string) => s.replace(/https?:\/\/([^\s/;,)]+)[^\s;)]*/g, "$1");
 const INTERVALS = [1, 3, 6, 12, 24, 48, 168];
 const num = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
 
@@ -63,17 +67,18 @@ export default async function ConnectorPage({
   const { def } = d;
   const manage = hasPermission(s.ctx, "connect.manage");
   const canSync = hasPermission(s.ctx, "bank.manage");
+  const wholeAccount = await coversAllEstablishments(s.ctx);
   const erased = sp.deconnecte === "1" ? { records: num(sp.efface) ?? 0, history: num(sp.historique) ?? 0 } : null;
 
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Connect"
+        eyebrow="Réglages"
         title={def.name}
-        meta={`${def.category} · ${VERIFICATION_LABEL[def.verification]}. Aucune connexion n'est simulée : l'état ci-dessous vient des derniers appels réels.`}
+        meta="L'état ci-dessous vient des derniers appels réels chez l'éditeur."
         actions={
-          <Link href="/connect" className={buttonClass("secondary", "sm")}>
-            ← Tous les connecteurs
+          <Link href="/administration/connexions" className={buttonClass("secondary", "sm")}>
+            ← Connexions
           </Link>
         }
       />
@@ -89,12 +94,9 @@ export default async function ConnectorPage({
 
       <div className="mb-4 flex flex-wrap gap-2" data-connector-detail={def.provider}>
         <Badge tone={AVAIL_TONE[d.availability]}>{AVAILABILITY_LABEL[d.availability]}</Badge>
-        <span className="text-xs text-muted">
-          Fiche vérifiée le {def.checkedOn.split("-").reverse().join("/")} · source : {def.source}
-        </span>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle>Connexion{d.perEstablishment ? "s par établissement" : ""}</CardTitle>
           {!d.actionable ? (
@@ -130,15 +132,15 @@ export default async function ConnectorPage({
                     </div>
                     <p className="mt-1 text-xs text-muted">
                       {c.health === "failing" && !c.autoSync
-                        ? "La dernière lecture a échoué. Vérifiez l'accès puis relancez une synchronisation."
+                        ? "La dernière lecture a échoué. Vérifiez l'accès puis relancez la lecture."
                         : HEALTH_HELP[c.health]}
                     </p>
-                    <dl className="mt-2 grid grid-cols-[150px_1fr] gap-x-3 gap-y-1 text-xs">
-                      <dt className="text-muted">Dernière synchro réussie</dt>
+                    <dl className="mt-2 grid grid-cols-[minmax(0,150px)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1 text-xs">
+                      <dt className="text-muted">Dernière lecture réussie</dt>
                       <dd>{when(c.lastSyncAt)}</dd>
                       {d.syncable && (
                         <>
-                          <dt className="text-muted">Prochaine synchro</dt>
+                          <dt className="text-muted">Prochaine lecture</dt>
                           <dd>
                             {c.autoSync
                               ? c.nextSyncAt
@@ -162,7 +164,7 @@ export default async function ConnectorPage({
                       )}
                     </dl>
                     <div className="mt-3 flex flex-wrap items-start gap-2">
-                      {!live && d.setupHref && manage && (
+                      {!live && d.setupHref && manage && (c.establishmentId || wholeAccount) && (
                         <Link
                           href={`${d.setupHref}${c.establishmentId ? `?e=${c.establishmentId}` : ""}`}
                           className={buttonClass("primary", "sm")}
@@ -182,7 +184,7 @@ export default async function ConnectorPage({
                         <ActionForm
                           action={syncNowAction}
                           hidden={hidden}
-                          submit="Synchroniser maintenant"
+                          submit="Lire maintenant"
                           pending="Lecture…"
                           className="space-y-2"
                           buttonClass={small}
@@ -198,19 +200,19 @@ export default async function ConnectorPage({
                         buttonClass={small}
                       >
                         <label className="text-xs">
-                          Synchronisation automatique
-                          <select
+                          Lecture automatique
+                          <KeptSelect
                             name="enabled"
                             defaultValue={c.autoSync ? "1" : "0"}
                             className="ml-2 h-10 rounded-btn border border-border px-3 text-sm text-fg"
                           >
                             <option value="0">Désactivée</option>
                             <option value="1">Activée</option>
-                          </select>
+                          </KeptSelect>
                         </label>
                         <label className="text-xs">
                           toutes les
-                          <select
+                          <KeptSelect
                             name="intervalHours"
                             defaultValue={String(c.syncIntervalHours)}
                             className="ml-2 h-10 rounded-btn border border-border px-3 text-sm text-fg"
@@ -222,11 +224,11 @@ export default async function ConnectorPage({
                                   {h === 168 ? "semaine" : `${h} h`}
                                 </option>
                               ))}
-                          </select>
+                          </KeptSelect>
                         </label>
                       </ActionForm>
                     )}
-                    {live && manage && (
+                    {live && manage && (c.establishmentId || wholeAccount) && (
                       <div className="mt-3 border-t border-border pt-3">
                         <ActionForm
                           action={disconnectConnectorAction}
@@ -237,7 +239,7 @@ export default async function ConnectorPage({
                           submit={
                             d.syncable ? "Déconnecter et effacer les données lues" : "Déconnecter et effacer l'accès"
                           }
-                          confirm={`Déconnecter ${def.name}${c.establishmentName ? ` pour ${c.establishmentName}` : ""} ? L'accès${d.syncable ? ", toutes les données lues et l'historique des synchronisations" : ""} seront effacés d'ALTAIR.${def.provider === "google_account" ? " Les avis lus chez Google seront retirés d'ALTAIR, les réponses prévues annulées et la publication automatique désactivée." : ""} Rien n'est supprimé chez l'éditeur.`}
+                          confirm={`Déconnecter ${def.name}${c.establishmentName ? ` pour ${c.establishmentName}` : ""} ? L'accès${d.syncable ? ", toutes les données lues et l'historique des lectures" : ""} seront effacés d'ALTAIR.${def.provider === "google_account" ? " Les avis lus chez Google seront retirés d'ALTAIR, les réponses prévues annulées et la publication automatique désactivée." : ""} Rien n'est supprimé chez l'éditeur.`}
                         />
                       </div>
                     )}
@@ -257,7 +259,7 @@ export default async function ConnectorPage({
           <Card>
             <CardTitle>Ce qu&apos;ALTAIR lit et écrit</CardTitle>
             {/* Audit Marketing MK-24 : l'essentiel en mots simples, les détails techniques repliés. */}
-            <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-xs">
+            <dl className="grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1.5 text-xs">
               <dt className="text-muted">Données</dt>
               <dd>{def.dataScope}</dd>
               <dt className="text-muted">Sans connexion</dt>
@@ -265,11 +267,16 @@ export default async function ConnectorPage({
             </dl>
             <details className="mt-3 text-xs" data-tech-details>
               <summary className="cursor-pointer text-muted">Détails techniques</summary>
-              <dl className="mt-2 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5">
+              <dl className="mt-2 grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1.5">
                 <dt className="text-muted">Service utilisé</dt>
                 <dd>{def.officialApi}</dd>
                 <dt className="text-muted">Accès</dt>
                 <dd>{def.auth}</dd>
+                <dt className="text-muted">Vérification</dt>
+                <dd>
+                  {VERIFICATION_LABEL[def.verification]} le {def.checkedOn.split("-").reverse().join("/")} ·{" "}
+                  {sourceText(def.source)}
+                </dd>
               </dl>
               {def.docsUrl && (
                 <a
@@ -299,7 +306,7 @@ export default async function ConnectorPage({
             )}
             {d.missing.length > 0 && (
               <>
-                <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Données manquantes</h3>
+                <h3 className="mt-4 text-meta font-semibold text-fg">Données manquantes</h3>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-xs" data-missing>
                   {d.missing.map((m) => (
                     <li key={m}>{m}</li>
@@ -311,27 +318,26 @@ export default async function ConnectorPage({
 
           {d.mapping.length > 0 && (
             <Card>
-              <CardTitle hint="Lecture seule : rien n'est écrit chez l'éditeur.">Correspondance des données</CardTitle>
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Champ de l&apos;éditeur</th>
-                      <th>Dans ALTAIR</th>
-                      <th>Règle</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.mapping.map((m) => (
-                      <tr key={m.from}>
-                        <td className="font-mono text-xs">{m.from}</td>
-                        <td>{m.to}</td>
-                        <td className="text-xs text-muted">{m.note ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <CardTitle
+                hint={
+                  def.provider === "google_account"
+                    ? "ALTAIR n'écrit sur Google que ce que vous avez validé, ou réglé pour partir tout seul."
+                    : "Lecture seule : rien n'est écrit chez l'éditeur."
+                }
+              >
+                Correspondance des données
+              </CardTitle>
+              <ul className="divide-y divide-border" data-mapping>
+                {d.mapping.map((m) => (
+                  <li key={m.from} className="py-3 text-sm [overflow-wrap:anywhere] first:pt-0 last:pb-0">
+                    <p>
+                      <span className="text-muted">{m.from}</span> <span aria-hidden>→</span>
+                      <span className="sr-only"> devient </span> <strong className="font-semibold">{m.to}</strong>
+                    </p>
+                    {m.note && <p className="mt-1 text-xs text-muted">{m.note}</p>}
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
         </div>
@@ -339,7 +345,7 @@ export default async function ConnectorPage({
 
       {d.syncable && (
         <Card className="mt-6">
-          <CardTitle hint="50 dernières lectures. Effacé à la déconnexion.">Historique des synchronisations</CardTitle>
+          <CardTitle hint="50 dernières lectures. Effacé à la déconnexion.">Historique des lectures</CardTitle>
           {d.history.length ? (
             <div className="overflow-x-auto">
               <table className={tableClass} data-sync-history>
@@ -377,7 +383,7 @@ export default async function ConnectorPage({
               </table>
             </div>
           ) : (
-            <p className="text-sm text-muted">Aucune synchronisation enregistrée.</p>
+            <p className="text-sm text-muted">Aucune lecture enregistrée.</p>
           )}
         </Card>
       )}

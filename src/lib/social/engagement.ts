@@ -21,16 +21,19 @@ export type Place = { name: string; place: string | null };
  */
 export function adaptCaption(caption: string, from: Place, to: Place): string {
   let out = caption;
+  // Un mot remplacé est mis de côté jusqu'à la fin : « Brasserie de Lyon », nom de la cible, n'est pas relu comme la ville.
+  const done: string[] = [];
+  const keep = (v: string) => `\u0000${done.push(v) - 1}\u0000`;
   const swap = (a: string | null, b: string | null) => {
     if (!a || !b || a.trim().toLowerCase() === b.trim().toLowerCase()) return;
-    out = out.replace(wordRe(a.trim()), (_m, pre: string) => `${pre}${b.trim()}`);
+    out = out.replace(wordRe(a.trim()), (_m, pre: string) => `${pre}${keep(b.trim())}`);
     const tagA = `#${a.replace(/[^\p{L}\p{N}]/gu, "")}`,
       tagB = `#${b.replace(/[^\p{L}\p{N}]/gu, "")}`;
-    if (tagA.length > 1 && tagB.length > 1) out = out.replace(wordRe(tagA), (_m, pre: string) => `${pre}${tagB}`);
+    if (tagA.length > 1 && tagB.length > 1) out = out.replace(wordRe(tagA), (_m, pre: string) => `${pre}${keep(tagB)}`);
   };
   swap(from.name, to.name);
   swap(from.place, to.place);
-  return out;
+  return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => done[Number(i)]!);
 }
 
 export type AccountStats = {
@@ -65,7 +68,8 @@ export function accountStats(a: DiscoveredAccount): AccountStats {
     const tenths = Math.round(((times.length - 1) * 70) / days);
     perWeek = `${Math.floor(tenths / 10)},${tenths % 10}`;
   }
-  const inter = avgLikes === null && avgComments === null ? null : (avgLikes ?? 0) + (avgComments ?? 0);
+  // Un compte peut cacher ses « j'aime » : compter zéro à la place le ferait passer pour un compte sans réaction (C04-165).
+  const inter = avgLikes === null || avgComments === null ? null : avgLikes + avgComments;
   return {
     username: a.username,
     followers: a.followers,
@@ -96,9 +100,10 @@ export function compareAccounts(own: AccountStats, others: AccountStats[]): stri
   const tenths = (s: string | null) => (s === null ? null : Number(s.replace(",", "")));
   const mine = tenths(own.perWeek);
   const faster = others.filter((o) => mine !== null && tenths(o.perWeek) !== null && tenths(o.perWeek)! > mine);
-  if (mine !== null && faster.length)
+  const top = [...faster].sort((a, b) => tenths(b.perWeek)! - tenths(a.perWeek)!)[0];
+  if (mine !== null && top)
     out.push(
-      `${faster.map((o) => `@${o.username}`).join(", ")} publie${faster.length > 1 ? "nt" : ""} plus souvent que vous (${faster[0]!.perWeek} par semaine contre ${own.perWeek}).`,
+      `${faster.map((o) => `@${o.username}`).join(", ")} publie${faster.length > 1 ? "nt" : ""} plus souvent que vous (${faster.length > 1 ? "jusqu'à " : ""}${top.perWeek} par semaine contre ${own.perWeek}).`,
     );
   const best = others
     .filter((o) => o.engagementPerThousand !== null)
@@ -117,9 +122,9 @@ export function parseUsernames(raw: string, own: string | null): { ok: string[];
   for (const t of raw.split(/[\s,;]+/)) {
     const u = t
       .trim()
-      .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
+      .replace(/^(https?:\/\/)?((www|m)\.)?instagram\.com\//i, "")
       .replace(/^@/, "")
-      .replace(/\/.*$/, "")
+      .replace(/[/?#].*$/, "")
       .toLowerCase();
     if (!u) continue;
     if (!/^[a-z0-9._]{1,30}$/.test(u)) bad.push(t.trim());

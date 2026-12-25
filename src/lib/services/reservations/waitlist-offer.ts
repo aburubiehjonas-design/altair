@@ -6,10 +6,12 @@
 import { and, eq } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { formatPhone } from "@/lib/contact";
 import { pickWaitlistMatch } from "@/lib/reservations/rules";
 import { waitlistOfferMail } from "@/lib/mail/messages";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -20,7 +22,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export async function offerFreedPlace(
   tx: Tx,
   ctx: AccessContext,
-  freed: { id: string; establishmentId: string; day: string; time: string; covers: number },
+  freed: { id: string; establishmentId: string; day: string; time: string; covers: number; startsAt: Date },
   now: Date = new Date(),
 ) {
   const [rs] = await tx
@@ -28,7 +30,11 @@ export async function offerFreedPlace(
     .from(schema.reservationSettings)
     .where(eq(schema.reservationSettings.establishmentId, freed.establishmentId));
   if (rs && !rs.auto) return null;
+  // Service d'aujourd'hui déjà passé : une annulation notée le soir ne propose plus la table de midi (C04-177).
+  if (freed.startsAt.getTime() <= now.getTime()) return null;
   const w = schema.reservationWaitlist;
+  // Deux places libérées au même moment vont à deux personnes différentes (C12-018).
+  await unSeulGeste(tx, `liste-attente:${freed.establishmentId}:${freed.day}`);
   const entries = await tx
     .select()
     .from(w)
@@ -48,7 +54,7 @@ export async function offerFreedPlace(
   const cfg = await activeMailConfig(ctx.organizationId, tx);
   if (!cfg) return null;
   const [e] = await tx
-    .select({ name: schema.establishments.name })
+    .select({ name: schema.establishments.name, phone: schema.establishments.contactPhone })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, freed.establishmentId));
   const sent = await enqueueMail(
@@ -63,7 +69,7 @@ export async function offerFreedPlace(
         day: freed.day,
         time: freed.time,
         covers: match.covers,
-        phone: null,
+        phone: formatPhone(e?.phone) || null,
         sender: cfg.senderName,
       }),
     },

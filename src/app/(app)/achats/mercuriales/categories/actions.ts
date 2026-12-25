@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import {
   FamilySettingsError,
   createFamily,
@@ -12,6 +13,7 @@ import {
   setFamilyIcon,
   setFamilyImage,
 } from "@/lib/services/purchasing/purchase-families";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm, asText, asTexts } from "@/lib/web/action-args";
 
 export type FamilyActionResult = { ok: true; message?: string } | { ok: false; message: string };
@@ -23,12 +25,14 @@ async function run(label: string, task: () => Promise<string | void>): Promise<F
     revalidatePath("/achats/catalogue");
     return { ok: true, ...(message ? { message } : {}) };
   } catch (e) {
+    if (e instanceof SharedSettingError) return { ok: false, message: e.message };
     if (e instanceof PermissionDeniedError)
-      return { ok: false, message: "Vous n'avez pas le droit de modifier les catégories." };
+      return { ok: false, message: "Votre accès ne permet pas de changer les catégories. Demandez à la direction." };
     if (e instanceof FamilySettingsError) return { ok: false, message: e.message };
-    if (e instanceof ZodError) return { ok: false, message: "Saisie invalide." };
+    if (e instanceof ZodError)
+      return { ok: false, message: "Une case n'a pas pu être lue : rechargez la page, puis recommencez." };
     console.error(`[categories] ${label}`, e);
-    return { ok: false, message: "Erreur technique : rien n'a été enregistré." };
+    return { ok: false, message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -69,7 +73,7 @@ export async function setFamilyImageAction(f: FormData): Promise<FamilyActionRes
   const s = await requirePage();
   const file = f.get("image");
   if (!(file instanceof File)) return { ok: false, message: "Choisissez une image." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = await octetsRecus(file);
   return run("image", async () => {
     await setFamilyImage(s.ctx, { family: text(f.get("family")), bytes });
   });

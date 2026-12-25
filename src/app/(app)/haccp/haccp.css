@@ -1,0 +1,230 @@
+/* Styles propres au module HACCP, chargés avec lui (sortis de globals.css : chaque autre écran les téléchargeait). */
+/* HACCP (H-03, audit v0.429) : phrase d'en-tête sur une ligne à l'ordinateur, aucune sur téléphone et tablette ;
+   pas de surtitre « ALTAIR HACCP » sur la tablette appairée. */
+/* Audit 360° C01-232 : à l'ordinateur, la phrase d'explication s'affiche en entier (elle finissait par « … » sans bouton pour lire la suite). */
+[data-haccp] [data-page-desc] { text-wrap: pretty; }
+@media (max-width: 1023px) { [data-haccp] [data-page-desc] { display: none; } }
+[data-tablet] [data-haccp] [data-page-desc], [data-tablet] [data-haccp] [data-page-eyebrow] { display: none; }
+/* Appli HACCP, tour 4 : sur la tablette, l'en-tête et la barre des prénoms cachaient le champ que le navigateur réclame. */
+@media (max-height: 480px) { [data-tablet="haccp"] { --tabbar-h: calc(3rem + env(safe-area-inset-bottom)); } }
+[data-tablet] [data-haccp] :is(button, input, select, textarea, summary) { scroll-margin-top: 5rem; }
+/* HACCP au doigt (H-19, audit v0.429) : sur écran tactile, chaque champ, bouton et lien-bouton fait au moins 44 px. */
+@media (pointer: coarse) {
+  /* Une pastille « ? » garde sa taille : sa zone de toucher déborde déjà (data-touch-halo) ; elle devenait un ovale (C01-237). */
+  [data-haccp] :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, button, a.inline-flex):not([data-touch-halo]) { min-height: 44px; }
+  [data-haccp] summary { min-height: 44px; display: flex; align-items: center; }
+  /* Appli HACCP, tour 3 : les règles à 44 px écrasaient les gros boutons prévus plus hauts (icône des onglets d'étiquettes
+     coupée en haut) ; 44 px reste un minimum, la hauteur choisie par la page l'emporte. */
+  [data-haccp] :is(button, a, summary).min-h-12:not([class*="sm:min-h"]) { min-height: 3rem !important; }
+  [data-haccp] :is(button, a, summary).min-h-14:not([class*="sm:min-h"]) { min-height: 3.5rem !important; }
+  [data-haccp] :is(button, a, summary).min-h-16:not([class*="sm:min-h"]) { min-height: 4rem !important; }
+}
+/* Appli HACCP (chantier du 23/12, tour 2) : au téléphone, chaque ligne d'un registre devient une carte. La première cellule
+   sert de titre, les autres portent le nom de leur colonne (data-label). Avant, la moitié des colonnes sortait de l'écran. */
+@media (max-width: 639.98px) {
+  table[data-cartes],
+  table[data-cartes] tbody {
+    display: block;
+    overflow: visible;
+  }
+  table[data-cartes] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table[data-cartes] tbody > tr {
+    display: block;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table[data-cartes] tbody > tr:first-child {
+    padding-top: 0.25rem;
+  }
+  table[data-cartes] tbody > tr:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  table[data-cartes] tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0.125rem 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  table[data-cartes] tbody > tr > td:first-child {
+    font-weight: 600;
+  }
+  /* « Annuler » en haut à droite de la carte, sans prendre une ligne (C01-036). */
+  table[data-cartes] tbody > tr:has(> td[data-coin]) {
+    position: relative;
+  }
+  table[data-cartes] tbody > tr > td[data-coin] {
+    position: absolute;
+    top: 0.125rem;
+    right: 0;
+  }
+  table[data-cartes] tbody > tr:first-child > td[data-coin] {
+    top: -0.375rem;
+  }
+  /* Le libellé flotte dans la marge et `flow-root` l'enferme : sur deux lignes, il recouvrait le libellé suivant (C01-242). */
+  table[data-cartes] tbody > tr > td[data-label] {
+    overflow-wrap: anywhere;
+    display: flow-root;
+    padding-left: 8.25rem;
+    line-height: 1.25rem;
+  }
+  table[data-cartes] tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    float: left;
+    width: 7.5rem;
+    margin-left: -8.25rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--color-muted);
+  }
+  /* Case sans objet (attestation d'une personne pas encore formée) : le tiret ne prend pas une ligne de la fiche. */
+  table[data-cartes] tbody > tr > td[data-vide],
+  table[data-cartes] tbody > tr > td:empty {
+    display: none;
+  }
+}
+/* Même présentation jusqu'à 1120 px pour un tableau trop large pour une tablette : couchée (1024 px), le menu de gauche
+   prend 212 px et les deux dernières colonnes sortaient du cadre (tour 73).
+   `!important` : la marge serrée des registres sur tablette (plus bas) effaçait la place des libellés, invisibles (C01-262). */
+@media (max-width: 1119.98px) {
+  table[data-cartes="tablette"],
+  table[data-cartes="tablette"] tbody {
+    display: block;
+    overflow: visible;
+  }
+  table[data-cartes="tablette"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table[data-cartes="tablette"] tbody > tr {
+    display: block;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table[data-cartes="tablette"] tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  table[data-cartes="tablette"] tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0.125rem 0 !important;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  table[data-cartes="tablette"] tbody > tr > td:first-child {
+    font-weight: 600;
+  }
+  table[data-cartes="tablette"] tbody > tr > td[data-label] {
+    display: flow-root;
+    padding-left: 8.25rem !important;
+  }
+  table[data-cartes="tablette"] tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    float: left;
+    width: 7.5rem;
+    margin-left: -8.25rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--color-muted);
+  }
+  table[data-cartes="tablette"] tbody > tr > td:empty {
+    display: none;
+  }
+}
+/* Registres très longs de l'appli HACCP : même repli sur tablette (PhoneMore tablet). Dépliées, les lignes hors de l'écran ne
+   sont dessinées qu'en arrivant dessus (« Afficher les 350 suivantes » figeait l'écran sur un téléphone modeste) ; la ligne
+   dont l'annulation est ouverte est toujours dessinée, sinon son formulaire serait coupé. */
+/* `:not(li li)` : jamais les petites listes d'une ligne (photos d'une étiquette), dont la hauteur sautait au défilement. */
+[data-phone-more][data-more-tablet] ul > li:not(li li) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 7rem;
+}
+[data-phone-more][data-more-tablet] ul > li:has(details[open]) {
+  content-visibility: visible;
+}
+@media screen and (max-width: 1199.98px) {
+  [data-phone-more="closed"][data-more-tablet] ul > li:nth-child(n + 21),
+  [data-phone-more="closed"][data-more-tablet] tbody > tr:nth-child(n + 21) {
+    display: none;
+  }
+}
+/* PhoneMore partout : registres de plus de cent lignes, repliés aussi à l'ordinateur. L'impression garde tout. */
+@media screen {
+  [data-phone-more="closed"][data-more-partout] ul > li:nth-child(n + 21),
+  [data-phone-more="closed"][data-more-partout] tbody > tr:nth-child(n + 21),
+  [data-phone-more="closed"][data-more-partout][data-step="10"] ul > li:nth-child(n + 11),
+  [data-phone-more="closed"][data-more-partout][data-step="10"] tbody > tr:nth-child(n + 11) {
+    display: none;
+  }
+}
+/* Horaires d'ouverture : deux colonnes à l'ordinateur. */
+@media (min-width: 80rem) {
+  [data-haccp] .colonnes-heures { columns: 2; gap: 1.25rem; }
+  [data-haccp] .colonnes-heures > * { margin-block: 0 1.25rem; break-inside: avoid; }
+}
+
+/* C01-244 : au téléphone, la longue liste d'un écart replié tient en trois lignes ; « Dire ce qui a été fait » la montre entière. */
+@media screen and (max-width: 639.98px) {
+  :has(> details[data-corrective-fold]:not([open])) > [data-ecart-detail] > p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+}
+/* C01-069 : une ligne annulée ou archivée reste lisible (elle compte pour l'inspecteur). À moitié transparente, son texte
+   passait sous le contraste minimal. Texte gris plein et fond léger ; boutons et liens gardent leur couleur. */
+.ligne-annulee {
+  background-color: var(--color-surface-2);
+}
+/* Fiche du téléphone : le fond gris touchait les lettres. */
+@media (max-width: 639.98px) {
+  :is(li, table[data-cartes] tbody > tr).ligne-annulee {
+    padding-inline: 0.5rem;
+  }
+}
+.ligne-annulee :not(a, button, summary, input, textarea, a *, button *, summary *) {
+  color: var(--color-muted);
+}
+/* Appli HACCP, tour 58 : entre le téléphone (fiches) et l'ordinateur, un registre tient dans la largeur de la tablette. Avant,
+   « Conformité » et « Fait par » étaient cachés à droite. Une date se coupe entre le jour et l'heure, jamais au milieu. */
+@media screen and (min-width: 640px) and (max-width: 1279.98px) {
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) :is(th, td) { min-width: 0; padding-inline: 0.375rem; overflow-wrap: break-word; }
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.whitespace-nowrap { white-space: normal; }
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.text-right { white-space: nowrap; }
+  /* Le nom du produit, avec son lot : un numéro sans espace se coupe pour laisser la place aux colonnes de droite. */
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td:nth-child(2) { overflow-wrap: anywhere; min-width: 8rem; }
+  [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.wrap-anywhere { overflow-wrap: anywhere; }
+}
+/* C01-272 : arbre de décision du plan de maîtrise sanitaire, « Résultat » visible au téléphone ; la case garde ses 44 px. */
+@media screen and (max-width: 639.98px) {
+  table[data-arbre] :is(th, td) { padding-inline: 0; font-size: 0.75rem; }
+}
+/* C01-271 : même chose sur un ordinateur portable pour un registre placé à côté d'un formulaire (« Conformité » sortait du cadre). */
+@media screen and (min-width: 1280px) and (max-width: 1535.98px) {
+  table[data-serre] :is(th, td) { min-width: 0; padding-inline: 0.375rem; font-size: 0.8125rem; }
+  table[data-serre] td.whitespace-nowrap { white-space: normal; }
+}
+/* Appli HACCP, tour 53 : registre imprimé depuis le navigateur. Le tableau débordait et la feuille perdait ses dernières
+   colonnes (« Fait par », annulation) ; il tient maintenant dans la largeur, ses titres reviennent à chaque page. */
+@media print {
+  [data-haccp] :is(.overflow-x-auto, [role="region"]):has(table) { overflow: visible; padding-bottom: 0; }
+  [data-haccp] table { display: table; width: 100%; min-width: 0; max-width: none; font-size: 10px; }
+  [data-haccp] table thead { display: table-header-group; }
+  [data-haccp] table tr { break-inside: avoid; }
+  [data-haccp] :is(th, td) { min-width: 0; padding-inline: 4px; white-space: normal; overflow-wrap: break-word; }
+  [data-haccp] :is(th, td) :not(svg, svg *) { min-width: 0; white-space: normal; }
+  [data-haccp] :is(th, td) details[data-annuler] { display: none; }
+}

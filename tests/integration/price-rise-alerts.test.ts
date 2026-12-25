@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { and, eq, isNull } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { runPriceRiseNotices } from "@/lib/services/purchasing/price-rise-notices";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
-import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { alertingPriceRises, priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -85,8 +87,39 @@ afterAll(async () => {
 });
 
 describe("Alertes de hausse de prix (lot Achats 5)", () => {
+  it("hausse payée au-delà du seuil : annoncée une fois, aux personnes des achats (C16-117)", async () => {
+    const N = schema.notifications;
+    const bell = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.kind, "hausse_prix"), isNull(N.readAt)));
+    const run = (day: string) => runPriceRiseNotices(new Date(`${day}T09:00:00Z`), { force: true });
+    expect(await runPriceRiseNotices(new Date("2026-11-28T03:00:00Z"), { hour: 4 })).toBe(0);
+    await db.update(schema.organizations).set({ modulePacks: ["haccp"] });
+    expect(await run(TODAY)).toBe(0);
+    await db.update(schema.organizations).set({ modulePacks: ["haccp", "achats"] });
+    const both = await Promise.all([run(TODAY), run(TODAY)]);
+    expect(both[0]! + both[1]!).toBe(1);
+    const list = await bell();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      organizationId: A.org.id,
+      title: "Prix en hausse : Saumon +30 %",
+      href: "/achats/prix/hausses",
+    });
+    // Même produit la semaine suivante : silence.
+    expect(await run("2026-11-29")).toBe(0);
+    expect(await run("2026-12-05")).toBe(0);
+    expect(await bell()).toHaveLength(1);
+  });
+
   it("chiffre le surcoût annuel, les plats touchés, le fournisseur moins cher et prépare un brouillon", async () => {
     const { alerts, total } = await priceRiseAlerts(A.ctx, TODAY);
+    // L'accueil ne lit que la liste : mêmes produits, même ordre (C10-056).
+    expect((await alertingPriceRises(A.ctx, TODAY)).rising.map((r) => r.item.id)).toEqual(
+      alerts.map((a) => a.row.item.id),
+    );
     expect(alerts.map((a) => a.row.item.name)).toEqual(["Saumon"]);
     const a = alerts[0]!;
     expect(a.row.impact.value).toBe("120.00"); // (26 − 20) × 20 kg
@@ -123,6 +156,33 @@ describe("Alertes de hausse de prix (lot Achats 5)", () => {
     );
     expect(a.draft.text).toContain("offre équivalente à 22,00 € HT");
     expect(a.draft.text).not.toContain("Océan"); // le concurrent n'est jamais nommé
+  });
+
+  it("autre fournisseur, plus cher : jamais accusé d'avoir augmenté son prix (C03-148)", async () => {
+    const T = await makeTenant("Changement");
+    const co = await createCompany(T.ctx, { legalName: "Changement SAS" });
+    const e = (await createEstablishment(T.ctx, { companyId: co.id, name: "Le Midi" })).id;
+    const a = (await createSupplier(T.ctx, { name: "Maraîcher Martin" })).id;
+    const b = (await createSupplier(T.ctx, { name: "Primeurs Dubois" })).id;
+    await createProduct(T.ctx, { name: "Poireau", unit: "kg", category: "food" });
+    for (const [supplierId, invoiceNumber, invoiceDate, price] of [
+      [a, "C1", "2026-11-01", "2.00"],
+      [b, "C2", "2026-11-20", "3.00"],
+    ] as const)
+      await createInvoice(T.ctx, {
+        establishmentId: e,
+        supplierId,
+        invoiceNumber,
+        invoiceDate,
+        lines: [line("Poireau", price)],
+      });
+    const [x] = (await priceRiseAlerts(T.ctx, TODAY)).alerts;
+    expect(x!.previousSupplier).toBe("Maraîcher Martin");
+    expect(x!.draft.supplierName).toBe("Primeurs Dubois");
+    expect(x!.draft.subject).toBe("Poireau : demande de proposition tarifaire");
+    expect(x!.draft.text).toContain("Votre prix pour « Poireau » est de 3,00 € HT / kg (20/11/2026).");
+    expect(x!.draft.text).toContain("Notre précédent prix d'achat était de 2,00 € HT / kg (01/11/2026).");
+    expect(x!.draft.text).not.toMatch(/hausse|est passé|ancien tarif|nous vous en achetons|Martin/i);
   });
 
   it("droits et isolation", async () => {

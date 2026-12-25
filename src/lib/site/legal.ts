@@ -5,8 +5,8 @@
  */
 
 /** Version des textes juridiques : enregistrée dans le journal d'audit à chaque inscription. */
-export const LEGAL_VERSION = "2026-12-23";
-export const LEGAL_VERSION_LABEL = "23/12/2026";
+export const LEGAL_VERSION = "2026-12-26";
+export const LEGAL_VERSION_LABEL = "26/12/2026";
 
 /**
  * Suivi des erreurs (Sentry) : nouveau prestataire, annoncé dans ALTAIR 30 jours avant (contrat de sous-traitance, § 3).
@@ -14,6 +14,12 @@ export const LEGAL_VERSION_LABEL = "23/12/2026";
  */
 export const SUIVI_ERREURS_DEBUT = new Date("2027-01-22T00:00:00+01:00");
 export const SUIVI_ERREURS_DEBUT_LABEL = "22/01/2027";
+/**
+ * L'annonce s'adresse aux restaurants déjà inscrits quand elle a paru : un compte créé après a accepté un contrat qui
+ * nomme déjà ce prestataire (tour 19 : ce bandeau était la première chose lue par un nouvel inscrit).
+ */
+export const annonceErreursUtile = (creeLe: Date, maintenant: Date): boolean =>
+  maintenant < SUIVI_ERREURS_DEBUT && creeLe < new Date("2026-12-25T00:00:00+01:00");
 /** Témoin « annonce lue » du propriétaire (bandeau de l'application). */
 export const COOKIE_ANNONCE_ERREURS = "altair_annonce_erreurs";
 
@@ -33,7 +39,7 @@ export type LegalEditor = {
 export const EDITOR: LegalEditor = {
   name: "AJM",
   form: "SAS (société par actions simplifiée)",
-  capital: "1 000 €",
+  capital: "1\u00a0000\u00a0€",
   registration: "SIREN 980 376 040, RCS Bobigny",
   vatNumber: "FR56980376040",
   address: "3 rue Jeumont, La Plaine Saint-Denis, 93210 Saint-Denis",
@@ -44,7 +50,7 @@ export const EDITOR: LegalEditor = {
 
 export const HOST = {
   name: "OVH SAS",
-  detail: "SAS au capital de 50 000 000 €, RCS Lille Métropole 424 761 419",
+  detail: "SAS au capital de 50\u00a0000\u00a0000\u00a0€, RCS Lille Métropole 424 761 419",
   address: "2 rue Kellermann, 59100 Roubaix, France",
   phone: "09 72 10 10 07",
   datacenter: null as string | null,

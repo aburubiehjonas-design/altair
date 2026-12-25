@@ -8,6 +8,8 @@
  * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
  * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
  */
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { allFor, mapLimit } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
@@ -35,11 +37,12 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
 import { DomainError } from "@/lib/errors";
 import { matchSoldProductsByName, type NameMatch } from "@/lib/finance/sales-name-match";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class SalesRecipeError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isoDate = (v: string) => isCalendarDay(v);
 
 function assertOrgWide(ctx: AccessContext) {
   assertPermission(ctx, "recipes.manage");
@@ -65,6 +68,30 @@ export async function soldQuantitiesUnchecked(
   to: string,
   dbx: DB = defaultDb,
 ) {
+  const org = ctx.organizationId,
+    read = () => soldQuantitiesUncached(ctx, establishmentIds, from, to, dbx);
+  if (dbx !== defaultDb || !establishmentIds.length || from > to) return read();
+  const B = schema.salesImportBatches;
+  return KEPT_SOLD.lire(
+    `${org}|${[...establishmentIds].sort().join()}|${from}|${to}`,
+    () =>
+      empreinteDe(dbx, [
+        { suivie: "sales_entries", org, scopes: establishmentIds, jours: { from, to } },
+        { table: B, where: and(eq(B.organizationId, org), inArray(B.establishmentId, [...establishmentIds])) },
+      ]),
+    read,
+  );
+}
+/** Relues seulement quand une vente ou un import a changé (vitesse, tour 29). */
+const KEPT_SOLD = new LectureGardee<Awaited<ReturnType<typeof soldQuantitiesUncached>>>((v) => v.sold.length, 60_000);
+
+async function soldQuantitiesUncached(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  from: string,
+  to: string,
+  dbx: DB,
+) {
   if (!establishmentIds.length || from > to)
     return {
       sold: [] as {
@@ -86,35 +113,44 @@ export async function soldQuantitiesUnchecked(
     gte(S.businessDate, from),
     lte(S.businessDate, to),
   );
-  const [rows, [tot], [sync]] = await Promise.all([
-    dbx
-      .select({
-        label: S.product,
-        code: S.productCode,
-        quantity: sql<string>`sum(${S.quantity})::text`,
-        amountHt: sql<string>`sum(${S.amountHt})::text`,
-        lines: sql<number>`count(*)::int`,
-        lastSale: sql<string>`max(${S.businessDate})::text`,
-      })
-      .from(S)
-      .where(
-        and(where, eq(S.formatVersion, 2), isNotNull(S.product), sql`btrim(${S.product}) <> ''`, isNotNull(S.quantity)),
-      )
-      .groupBy(S.product, S.productCode),
-    dbx
-      .select({ ht: sql<string>`coalesce(sum(${S.amountHt}), 0)::text`, n: sql<number>`count(*)::int` })
-      .from(S)
-      .where(where),
-    dbx
-      .select({ at: max(schema.salesImportBatches.createdAt) })
-      .from(schema.salesImportBatches)
-      .where(
-        and(
-          eq(schema.salesImportBatches.organizationId, ctx.organizationId),
-          inArray(schema.salesImportBatches.establishmentId, [...establishmentIds]),
-          eq(schema.salesImportBatches.status, "completed"),
+  const [rows, [tot], [sync]] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({
+          label: S.product,
+          code: S.productCode,
+          quantity: sql<string>`sum(${S.quantity})::text`,
+          amountHt: sql<string>`sum(${S.amountHt})::text`,
+          lines: sql<number>`count(*)::int`,
+          lastSale: sql<string>`max(${S.businessDate})::text`,
+        })
+        .from(S)
+        .where(
+          and(
+            where,
+            eq(S.formatVersion, 2),
+            isNotNull(S.product),
+            sql`btrim(${S.product}) <> ''`,
+            isNotNull(S.quantity),
+          ),
+        )
+        .groupBy(S.product, S.productCode),
+    () =>
+      dbx
+        .select({ ht: sql<string>`coalesce(sum(${S.amountHt}), 0)::text`, n: sql<number>`count(*)::int` })
+        .from(S)
+        .where(where),
+    () =>
+      dbx
+        .select({ at: max(schema.salesImportBatches.createdAt) })
+        .from(schema.salesImportBatches)
+        .where(
+          and(
+            eq(schema.salesImportBatches.organizationId, ctx.organizationId),
+            inArray(schema.salesImportBatches.establishmentId, [...establishmentIds]),
+            eq(schema.salesImportBatches.status, "completed"),
+          ),
         ),
-      ),
   ]);
   return {
     sold: rows.map((r) => ({
@@ -156,10 +192,10 @@ export async function computeTheoreticalUnchecked(
   to: string,
   dbx: DB = defaultDb,
 ) {
-  const [mappings, maps, history] = await Promise.all([
-    mappingsUnchecked(ctx, dbx),
-    recipeGraphMaps(ctx, dbx),
-    mappingHistoryUnchecked(ctx, from, dbx),
+  const [mappings, maps, history] = await allFor(dbx, [
+    () => mappingsUnchecked(ctx, dbx),
+    () => recipeGraphMaps(ctx, dbx),
+    () => mappingHistoryUnchecked(ctx, from, dbx),
   ]);
   const current = new Map<string, ProductMappingInput>(
     mappings.map((m) => [m.matchKey, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }]),
@@ -189,27 +225,25 @@ export async function computeTheoreticalUnchecked(
     from,
     to,
   );
-  const parts = await Promise.all(
-    segments.map(async (seg) => {
-      const raw = await soldQuantitiesUnchecked(ctx, establishmentIds, seg.from, seg.to, dbx);
-      // Code article (K-117) : une vente dont le code est associé suit la correspondance de ce code, même renommée en caisse.
-      const sold = raw.sold.map((x) => (x.code && byCode.has(x.code) ? { ...x, label: byCode.get(x.code)! } : x));
-      const graph = graphAsOf(maps.graph, maps.versions, seg.from);
-      return {
-        sales: { ...raw, sold },
-        theoretical: theoreticalConsumption({
-          sold,
-          totalHt: raw.totalHt,
-          lineCount: raw.lineCount,
-          mappings: mappingsAt(seg.from),
-          graph,
-          items: maps.items,
-        }),
+  const parts = await mapLimit(dbx, segments, 5, async (seg) => {
+    const raw = await soldQuantitiesUnchecked(ctx, establishmentIds, seg.from, seg.to, dbx);
+    // Code article (K-117) : une vente dont le code est associé suit la correspondance de ce code, même renommée en caisse.
+    const sold = raw.sold.map((x) => (x.code && byCode.has(x.code) ? { ...x, label: byCode.get(x.code)! } : x));
+    const graph = graphAsOf(maps.graph, maps.versions, seg.from);
+    return {
+      sales: { ...raw, sold },
+      theoretical: theoreticalConsumption({
+        sold,
+        totalHt: raw.totalHt,
+        lineCount: raw.lineCount,
+        mappings: mappingsAt(seg.from),
         graph,
-        period: seg,
-      };
-    }),
-  );
+        items: maps.items,
+      }),
+      graph,
+      period: seg,
+    };
+  });
   const theoretical = mergeTheoretical(parts.map((p) => p.theoretical));
   const sales = {
     sold: parts.flatMap((p) => p.sales.sold),
@@ -261,7 +295,7 @@ export async function coverageFigure(
     reliability: value === null ? "none" : c!.reliability,
     formula: COVERAGE_FORMULA,
     sources: [
-      "Ventes importées (format ALTAIR v2 : produit et quantité)",
+      "Ventes importées (produit et quantité)",
       "Correspondances Ventes ↔ fiches",
       "Fiches techniques (composition en vigueur le jour de la vente)",
     ],
@@ -403,7 +437,7 @@ const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Pa
 export function parseMappingScope(v: string | null | undefined): MappingScope {
   if (!v || v === "toujours") return "toujours";
   if (v === "aujourdhui") return { from: parisToday() };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+  if (isCalendarDay(v)) {
     if (v > parisToday()) throw new SalesRecipeError("La date d'effet ne peut pas être dans le futur.");
     return { from: v };
   }

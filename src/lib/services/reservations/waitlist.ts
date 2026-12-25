@@ -6,27 +6,30 @@
  * - Sinon, la page signale les créneaux où il reste des places pour appeler la personne, et un clic crée la réservation.
  * Aucune donnée supprimée : une inscription retirée garde son motif.
  */
-import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
-import { availability, createReservation, ReservationError } from "@/lib/services/reservations/reservations";
+import { availability } from "@/lib/services/reservations/reservations-agenda";
+import { createReservation } from "@/lib/services/reservations/reservations";
+import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide (HH:MM)");
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure incomplète : écrivez-la comme 14:30.");
 
 export const waitlistSchema = z
   .object({
     establishmentId: z.string().uuid("Établissement obligatoire"),
     day: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-      .refine(isCalendarDay, "Date invalide"),
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
     timeFrom: hhmm,
     timeTo: hhmm,
     covers: z.coerce.number().int().min(1, "Au moins 1 couvert").max(500, "500 couverts au plus"),
@@ -46,7 +49,10 @@ export const waitlistSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+      .refine(
+        (v) => v === null || z.string().email().safeParse(v).success,
+        "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+      ),
     note: z
       .string()
       .trim()
@@ -69,7 +75,7 @@ export async function addToWaitlist(
   await requireEstablishment(ctx, d.establishmentId, dbx);
   if (d.day < today) throw new ReservationError("Ce jour est passé.");
   const phone = normalizePhone(d.phone);
-  if (d.phone && !phone) throw new ReservationError("Numéro de téléphone invalide.");
+  if (d.phone && !phone) throw new ReservationError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.reservationWaitlist)
@@ -156,29 +162,31 @@ export async function convertWaitlist(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "reservations.manage");
-  const r = await loadEntry(ctx, id, dbx);
-  if (r.status !== "en_attente" && r.status !== "proposee")
-    throw new ReservationError("Cette inscription n'est plus en attente.");
-  const res = await createReservation(
-    ctx,
-    {
-      establishmentId: r.establishmentId,
-      day: r.day,
-      time: input.time,
-      covers: r.covers,
-      name: r.name,
-      phone: r.phone,
-      email: r.email,
-      source: "telephone",
-      status: "confirmee",
-      request: r.note,
-      internalNote: "Venue de la liste d'attente",
-      force: !!input.force,
-      sendEmail: !!input.sendEmail && !!r.email,
-    },
-    dbx,
-  );
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    // Inscription tenue jusqu'au bout (C12-018) : deux appuis, ou deux personnes, ne créent pas deux réservations.
+    await unSeulGeste(tx, `liste-attente:${id}`);
+    const r = await loadEntry(ctx, id, tx);
+    if (r.status !== "en_attente" && r.status !== "proposee")
+      throw new ReservationError("Cette inscription n'est plus en attente.");
+    const res = await createReservation(
+      ctx,
+      {
+        establishmentId: r.establishmentId,
+        day: r.day,
+        time: input.time,
+        covers: r.covers,
+        name: r.name,
+        phone: r.phone,
+        email: r.email,
+        source: "telephone",
+        status: "confirmee",
+        request: r.note,
+        internalNote: "Venue de la liste d'attente",
+        force: !!input.force,
+        sendEmail: !!input.sendEmail && !!r.email,
+      },
+      tx as unknown as DB,
+    );
     await tx
       .update(schema.reservationWaitlist)
       .set({ status: "convertie", reservationId: res.reservation.id, closedAt: now })
@@ -191,8 +199,8 @@ export async function convertWaitlist(
       entityId: id,
       after: { reservationId: res.reservation.id },
     });
+    return res;
   });
-  return res;
 }
 
 /** Retire une inscription (le client a trouvé ailleurs, ne répond pas…), avec un motif. */
@@ -209,10 +217,18 @@ export async function removeFromWaitlist(
     throw new ReservationError("Cette inscription est déjà close.");
   const why = reason.trim() || "Retirée de la liste";
   await dbx.transaction(async (tx) => {
-    await tx
+    await unSeulGeste(tx, `liste-attente:${id}`);
+    const [retiree] = await tx
       .update(schema.reservationWaitlist)
       .set({ status: "annulee", closedAt: now, closeReason: why.slice(0, 300) })
-      .where(eq(schema.reservationWaitlist.id, id));
+      .where(
+        and(
+          eq(schema.reservationWaitlist.id, id),
+          inArray(schema.reservationWaitlist.status, ["en_attente", "proposee"]),
+        ),
+      )
+      .returning({ id: schema.reservationWaitlist.id });
+    if (!retiree) throw new ReservationError("Cette inscription est déjà close.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

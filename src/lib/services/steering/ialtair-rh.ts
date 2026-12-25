@@ -1,0 +1,547 @@
+/** Réponses d'IA.LTAIR sur l'équipe : effectif, fins de contrat et titres de séjour, solde de congés. Lecture seule. */
+import { and, between, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { db, schema } from "@/lib/db/pool";
+import { assertPermission, hasPermission } from "@/lib/auth/permissions";
+import { demandeNouveaux } from "@/lib/ialtair/precision";
+import { toDecimal } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
+import { normaliser } from "@/lib/ialtair/texte";
+import type { Bloc } from "@/lib/ialtair/reponse";
+import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
+import { leaveBalancesFor } from "@/lib/services/team/leave";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
+import { rhWatch } from "@/lib/services/team/rh-overview";
+import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
+import { addDaysIso } from "@/lib/reports/period";
+import { END_REASONS } from "@/lib/services/team/team-contrats";
+import { listEmployees } from "@/lib/services/team/team-lecture";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
+import {
+  SITES_MAX,
+  blocChiffres,
+  lienSite,
+  nombreFr,
+  type Demande,
+  type Reponseur,
+} from "@/lib/services/steering/ialtair-commun";
+import { nomDe, nommees } from "@/lib/services/steering/ialtair-presence";
+
+const LIGNES = 40;
+const frDate = (d: string) => d.split("-").reverse().join("/");
+const fiches = async (d: Demande) => listEmployees(d.ctx, d.ids.slice(0, SITES_MAX));
+
+/** « Qui est le plus ancien ? » : la date d'embauche des contrats, de la plus ancienne à la plus récente. */
+export const anciennete: Reponseur = async (d) => {
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  const nouveaux = !cites.length && demandeNouveaux(d.texte);
+  // « Embauches 2026 » : celles de l'année, et non la dernière en date.
+  const dans = nouveaux ? d.periode : null;
+  const lus = tous
+    .filter((x) => x.hiredOn && x.hiredOn <= d.today && (!cites.length || cites.includes(x.employee)))
+    .filter((x) => !dans || (x.hiredOn! >= dans.entiere.from && x.hiredOn! <= dans.entiere.to))
+    .sort((a, b) => a.hiredOn!.localeCompare(b.hiredOn!));
+  if (nouveaux) lus.reverse();
+  const un = lus[0];
+  const sans = tous.filter((x) => !x.hiredOn).length;
+  return blocChiffres("equipe_jour", d, dans, {
+    titre: dans ? "Embauches" : nouveaux ? "Dernières embauches" : "Ancienneté",
+    texte: dans
+      ? `${lus.length ? pluriel(lus.length, "personne embauchée", "personnes embauchées") : "Personne n'a été embauché"} sur cette période, parmi l'équipe actuelle.`
+      : !un
+        ? "Aucune date d'embauche n'est connue."
+        : cites.length
+          ? `${nomDe(un.employee)} est dans l'équipe depuis le ${frDate(un.hiredOn!)}.`
+          : nouveaux
+            ? `La dernière personne embauchée est ${nomDe(un.employee)}, le ${frDate(un.hiredOn!)}.`
+            : `Le plus ancien contrat est celui de ${nomDe(un.employee)}, depuis le ${frDate(un.hiredOn!)}.`,
+    chiffres: [],
+    certitude: dans ? (sans || !tous.length ? "partielle" : "sure") : un ? (sans ? "partielle" : "sure") : "absente",
+    sources: ["Équipe › contrats"],
+    ...(lus.length > (dans ? 0 : 1)
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Depuis le"],
+            lignes: lus.slice(0, LIGNES).map((x) => [nomDe(x.employee), frDate(x.hiredOn!)]),
+            ...(lus.length > LIGNES ? { reste: `${lus.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    liens: [lienSite(d, "/equipe", "Voir l'équipe")],
+  });
+};
+
+/** « Mes salariés ont tous un contrat ? » : les fiches ouvertes auxquelles il manque. */
+export async function sansContrat(d: Demande): Promise<Bloc> {
+  const tous = await fiches(d);
+  const xs = tous.filter((x) => !x.contract);
+  return blocChiffres("equipe_jour", d, null, {
+    titre: "Salariés sans contrat",
+    texte: !tous.length
+      ? "Aucune fiche de salarié n'est ouverte."
+      : xs.length
+        ? `${pluriel(xs.length, "personne")} sur ${tous.length} sans contrat enregistré dans ALTAIR.`
+        : tous.length === 1
+          ? "La seule fiche ouverte a un contrat enregistré."
+          : `Chacune des ${tous.length} fiches ouvertes a un contrat enregistré.`,
+    chiffres: [],
+    certitude: tous.length ? "sure" : "absente",
+    aSavoir: tous.length
+      ? [
+          "Je lis les contrats enregistrés dans les fiches, sans vérifier leur signature. Un contrat sur papier non saisi n'y est pas.",
+        ]
+      : [],
+    sources: ["Équipe › fiches ouvertes"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Équipe"],
+            lignes: xs.slice(0, LIGNES).map((x) => [nomDe(x.employee), x.employee.team ?? "Donnée manquante"]),
+            ...(xs.length > LIGNES ? { reste: `${xs.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    liens: [lienSite(d, "/equipe", "Voir l'équipe")],
+  });
+}
+
+/** « Combien de salariés j'ai ? » : les fiches ouvertes, par type de contrat. */
+export const effectif: Reponseur = async (d) => {
+  // « Combien d'apprentis » : ce type de contrat seulement.
+  const genre = /apprenti/.test(d.texte)
+    ? /apprenti/i
+    : /stagiaire/.test(d.texte)
+      ? /stage|stagiaire/i
+      : /(?<= |^)extras?(?= |$)/.test(d.texte)
+        ? /extra/i
+        : (/(?<= |^)(cdi|cdd)(?= |$)/.exec(d.texte)?.[1] ?? null);
+  const type = genre === null ? null : new RegExp(genre, "i");
+  // « Et en cuisine ? » : l'équipe écrite sur la fiche.
+  const equipe = /(?<= |^)en (cuisine|salle)(?= |$)/.exec(d.texte)?.[1] ?? null;
+  // « Combien de temps partiels » : moins de 35 h au contrat.
+  const partiel = /(?<= |^)temps partiels?(?= |$)/.test(d.texte),
+    plein = /(?<= |^)temps pleins?(?= |$)/.test(d.texte);
+  // « Salariés à plus de 35 heures » : la durée écrite au contrat.
+  const duree =
+    /(?<= |^)(plus|moins) de (\d{1,2}(?:,\d+)?) ?(?:h|heures?)(?= |$)/.exec(d.texte) ??
+    /(?<= |^)(a) (\d{1,2}(?:,\d+)?) heures au contrat(?= |$)/.exec(d.texte);
+  const dure = (h: string | null | undefined) =>
+    !!h &&
+    !!duree &&
+    toDecimal(h)[duree[1] === "plus" ? "gt" : duree[1] === "moins" ? "lt" : "eq"](duree[2]!.replace(",", "."));
+  // « Combien d'extras ce mois-ci » : les fiches d'aujourd'hui ne disent pas qui était là un autre jour.
+  const autrefois =
+    d.periode && !(d.periode.period.from === d.today && d.periode.period.to === d.today) ? d.periode : null;
+  const trie = !!(type || equipe || partiel || plein || duree);
+  const equipiers = await fiches(d);
+  const sansDuree = duree ? equipiers.filter((x) => !x.contract?.weeklyHours).length : 0;
+  const tous = equipiers.filter(
+    ({ employee, contract: c }) =>
+      (!duree || dure(c?.weeklyHours)) &&
+      (!(partiel || plein) || (!!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
+      (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
+      (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`))),
+  );
+  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${duree ? ` à ${duree[1] === "a" ? "" : `${duree[1]} de `}${duree[2]} h par semaine au contrat` : ""}${equipe ? ` en ${equipe}` : ""}`;
+  const par = new Map<string, number>();
+  for (const { contract } of tous) {
+    const nom = contract
+      ? (CONTRACT_KINDS.find((k) => k.code === contract.kind)?.label ?? contract.kind)
+      : "Sans contrat enregistré";
+    par.set(nom, (par.get(nom) ?? 0) + 1);
+  }
+  return blocChiffres("equipe_jour", d, null, {
+    titre: "Effectif",
+    texte: tous.length
+      ? `${pluriel(tous.length, "personne")}${precision} dans votre équipe aujourd'hui.`
+      : type || equipe || partiel || plein || duree
+        ? equipe || partiel || plein || duree
+          ? `Personne n'est noté${precision} dans votre équipe.`
+          : "Personne dans votre équipe n'a ce type de contrat."
+        : "Aucune fiche de salarié n'est ouverte.",
+    chiffres: [],
+    certitude:
+      autrefois || sansDuree
+        ? "partielle"
+        : tous.length || type || equipe || partiel || plein || duree
+          ? "sure"
+          : "absente",
+    aSavoir: [
+      ...(autrefois
+        ? [`Je compte l'équipe d'aujourd'hui : je n'ai pas compté ${autrefois.dit}, où l'équipe a pu être différente.`]
+        : []),
+      ...(sansDuree
+        ? [`${pluriel(sansDuree, "personne")} sans durée de travail au contrat : je ne peux pas les classer.`]
+        : []),
+    ],
+    sources: ["Équipe › fiches ouvertes"],
+    ...(trie && tous.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Contrat", "Heures"],
+            nombres: [2],
+            lignes: tous
+              .slice(0, LIGNES)
+              .map((x) => [
+                nomDe(x.employee),
+                x.contract ? contractKindLabel(x.contract.kind) : "Sans contrat enregistré",
+                x.contract?.weeklyHours ? `${nombreFr(x.contract.weeklyHours)} h` : "Donnée manquante",
+              ]),
+            ...(tous.length > LIGNES ? { reste: `${tous.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : par.size
+        ? {
+            tableau: {
+              colonnes: ["Contrat", "Personnes"],
+              nombres: [1],
+              lignes: [...par].sort((a, b) => b[1] - a[1]).map(([nom, n]) => [nom, String(n)]),
+            },
+          }
+        : {}),
+    liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+  });
+};
+
+/** « Quand finit le contrat de Camille ? » : sa date de fin ; sans nom, les contrats qui se terminent sur la période. */
+export const finsDeContrat: Reponseur = async (d) => {
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  // « Se terminent en janvier » : le mois de janvier qui vient.
+  const lue = d.periode && (lirePeriode(d.texte, d.today, true) ?? d.periode);
+  const { from, to } = lue?.entiere ?? { from: d.today, to: addDaysIso(d.today, 365) };
+  const xs = cites.length
+    ? tous.filter((x) => cites.includes(x.employee))
+    : tous.filter((x) => x.contract?.endDate && x.contract.endDate >= from && x.contract.endDate <= to);
+  const un = cites.length === 1 ? xs[0]! : null;
+  const fin = un?.contract?.endDate;
+  const lignes = xs.sort((a, b) => (a.contract?.endDate ?? "9").localeCompare(b.contract?.endDate ?? "9"));
+  return blocChiffres("equipe_jour", d, null, {
+    titre: un ? `Fin de contrat : ${nomDe(un.employee)}` : "Contrats qui se terminent",
+    texte: un
+      ? !un.contract
+        ? `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`
+        : fin
+          ? `Le contrat de ${nomDe(un.employee)} se termine le ${frDate(fin)}.`
+          : `Le contrat de ${nomDe(un.employee)} n'a pas de date de fin.`
+      : cites.length
+        ? "Voici les contrats de ces personnes."
+        : `${xs.length ? pluriel(xs.length, "contrat se termine", "contrats se terminent") : "Aucun contrat ne se termine"} du ${frDate(from)} au ${frDate(to)}.`,
+    chiffres: [],
+    certitude: un && !un.contract ? "absente" : "sure",
+    sources: ["Équipe › contrats"],
+    ...(!un && lignes.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Fin du contrat"],
+            lignes: lignes
+              .slice(0, LIGNES)
+              .map((x) => [nomDe(x.employee), x.contract?.endDate ? frDate(x.contract.endDate) : "Sans date de fin"]),
+            ...(lignes.length > LIGNES ? { reste: `${lignes.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    liens: [
+      un ? { href: `/equipe/${un.employee.id}`, label: "Ouvrir sa fiche" } : lienSite(d, "/equipe", "Voir l'équipe"),
+    ],
+  });
+};
+
+/** « Quel est le contrat de Yanis ? » : type, durée et dates, jamais le salaire ; `null` si personne n'est nommé. */
+export async function contratDe(d: Demande): Promise<Bloc | null> {
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  const xs = tous.filter((x) => cites.includes(x.employee));
+  if (!xs.length) return null;
+  const un = xs.length === 1 ? xs[0]! : null;
+  const duree = (c: NonNullable<(typeof xs)[number]["contract"]>) =>
+    c.weeklyHours ? `${nombreFr(c.weeklyHours)} h par semaine` : "—";
+  const c = un?.contract;
+  return blocChiffres("documents", d, null, {
+    titre: un ? `Contrat : ${nomDe(un.employee)}` : "Contrats",
+    texte: !un
+      ? "Voici les contrats de ces personnes."
+      : c
+        ? `${contractKindLabel(c.kind)}, poste « ${c.position} »${c.weeklyHours ? `, ${duree(c)}` : ""}. ${c.endDate ? `Du ${frDate(c.startDate)} au ${frDate(c.endDate)}.` : `Depuis le ${frDate(c.startDate)}, sans date de fin.`}`
+        : `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`,
+    chiffres: [],
+    certitude: un && !c ? "absente" : "sure",
+    sources: ["Équipe › contrats"],
+    ...(un
+      ? {}
+      : {
+          tableau: {
+            colonnes: ["Personne", "Contrat", "Durée", "Depuis le"],
+            lignes: xs
+              .slice(0, LIGNES)
+              .map((x) => [
+                nomDe(x.employee),
+                x.contract ? contractKindLabel(x.contract.kind) : "Aucun contrat",
+                x.contract ? duree(x.contract) : "—",
+                x.contract ? frDate(x.contract.startDate) : "—",
+              ]),
+          },
+        }),
+    aSavoir: ["Le salaire ne s'affiche pas ici."],
+    liens: [
+      un ? { href: `/equipe/${un.employee.id}`, label: "Ouvrir sa fiche" } : lienSite(d, "/equipe", "Voir l'équipe"),
+    ],
+  });
+}
+
+/** « Combien de personnes ont démissionné ? » : les contrats terminés sur la période, par motif et sans nom. */
+export const departs: Reponseur = async (d) => {
+  assertPermission(d.ctx, "team.view");
+  // Sans période dite : un an jusqu'à aujourd'hui, pour ne pas oublier un départ de ce mois-ci.
+  const an = { from: addDaysIso(d.today, -364), to: d.today };
+  const p: PeriodeLue = d.periode ?? {
+    nature: "plage",
+    period: an,
+    entiere: an,
+    enCours: false,
+    dit: "les 12 derniers mois",
+    parDefaut: true,
+  };
+  const C = schema.employeeContracts,
+    E = schema.employees;
+  const fins = await db
+    .select({ motif: C.endReason, n: sql<number>`count(*)::int` })
+    .from(C)
+    .innerJoin(E, eq(E.id, C.employeeId))
+    .where(
+      and(
+        eq(C.organizationId, d.ctx.organizationId),
+        inArray(E.establishmentId, d.ids),
+        between(C.endDate, p.period.from, p.period.to),
+        // Un avenant ou une mutation dans le groupe ferme un contrat, pas l'emploi de la personne.
+        notInArray(sql`coalesce(${C.endReason}, '')`, ["avenant", "mutation_groupe"]),
+      ),
+    )
+    .groupBy(C.endReason);
+  const total = fins.reduce((n, x) => n + x.n, 0);
+  // Dans une petite équipe, « Licenciement : 1 » désigne une personne : le motif suit le même droit que sa fiche (C13-047).
+  if (!seesCivilStatus(d.ctx))
+    return blocChiffres("equipe_jour", d, p, {
+      titre: "Départs de l'équipe",
+      texte: total
+        ? `${pluriel(total, "contrat terminé", "contrats terminés")}. Les motifs sont réservés à ceux qui gèrent les dossiers de l'équipe.`
+        : "Aucun contrat ne s'est terminé sur cette période.",
+      chiffres: [],
+      certitude: "sure",
+      sources: ["Équipe › contrats"],
+      liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+    });
+  const demissions = fins.find((x) => x.motif === "demission")?.n ?? 0;
+  const sans = fins.filter((x) => !x.motif).reduce((n, x) => n + x.n, 0);
+  const vise = /demission/.test(d.texte);
+  return blocChiffres("equipe_jour", d, p, {
+    titre: vise ? "Démissions" : "Départs de l'équipe",
+    texte: vise
+      ? `${demissions ? pluriel(demissions, "démission notée", "démissions notées") : "Aucune démission notée"}${total ? `, sur ${pluriel(total, "contrat terminé", "contrats terminés")}` : ""}${sans ? `, dont ${sans} sans motif noté` : ""}.`
+      : total
+        ? `${pluriel(total, "contrat terminé", "contrats terminés")}${demissions ? `, dont ${pluriel(demissions, "démission")}` : ""}${sans ? `${demissions ? " et" : ", dont"} ${sans} sans motif noté` : ""}.`
+        : "Aucun contrat ne s'est terminé sur cette période.",
+    chiffres: [],
+    certitude: sans ? "partielle" : "sure",
+    sources: ["Équipe › contrats"],
+    ...(total
+      ? {
+          tableau: {
+            colonnes: ["Motif", "Contrats"],
+            nombres: [1],
+            lignes: fins
+              .sort((a, b) => b.n - a.n)
+              .map((x) => [
+                END_REASONS.find((r) => r.code === x.motif)?.label ?? x.motif ?? "Motif non noté",
+                String(x.n),
+              ]),
+          },
+        }
+      : {}),
+    aSavoir: ["Je compte les fins de contrat notées dans les fiches de l'équipe."],
+    liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+  });
+};
+
+/** « Quels papiers manquent pour Yanis ? » : ils se lisent dans sa fiche. `null` si personne n'est nommé. */
+export async function papiersDe(d: Demande): Promise<Bloc | null> {
+  if (!hasPermission(d.ctx, "team.view")) return null;
+  const xs = nommees(
+    (await fiches(d)).map((x) => x.employee),
+    d.ecrit,
+  );
+  if (!xs.length) return null;
+  return blocChiffres("documents", d, null, {
+    titre: `Papiers : ${xs.map(nomDe).join(", ")}`,
+    texte: `Je ne vérifie pas ici les papiers d'une seule personne : ${xs.length > 1 ? "leurs fiches montrent" : "sa fiche montre"} ceux qui sont déposés et ceux qui manquent.`,
+    chiffres: [],
+    certitude: "absente",
+    liens: xs.slice(0, 3).map((e) => ({ href: `/equipe/${e.id}`, label: `Ouvrir la fiche de ${nomDe(e)}` })),
+  });
+}
+
+/** « Quand finit l'essai de Lina ? » : la date écrite dans son contrat. `null` si personne n'est nommé. */
+export async function essaiDe(d: Demande): Promise<Bloc | null> {
+  if (!hasPermission(d.ctx, "team.view")) return null;
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  const xs = tous.filter((x) => cites.includes(x.employee)).slice(0, LIGNES);
+  if (!xs.length) return null;
+  // La vraie fin : celle du contrat d'origine, repoussée si le renouvellement est signé.
+  const tousContrats = await db
+    .select()
+    .from(schema.employeeContracts)
+    .where(
+      and(
+        eq(schema.employeeContracts.organizationId, d.ctx.organizationId),
+        inArray(
+          schema.employeeContracts.employeeId,
+          xs.map((x) => x.employee.id),
+        ),
+      ),
+    );
+  const origine = (id: string | undefined) => {
+    let c = tousContrats.find((x) => x.id === id);
+    for (let n = 0; n < 50 && c?.amendsId; n++)
+      c = tousContrats.find((x) => x.id === c!.amendsId) ?? { ...c, amendsId: null };
+    return c;
+  };
+  const renouveles = await renewedTrialEnds(d.ctx.organizationId, tousContrats);
+  const finDe = (c: (typeof xs)[number]["contract"]) => {
+    const o = origine(c?.id);
+    return (o && (renouveles.get(o.id) ?? o.trialEndDate)) ?? c?.trialEndDate ?? null;
+  };
+  const dire = ({ employee: e, contract: c }: (typeof xs)[number]) => {
+    if (!c) return `Aucun contrat n'est enregistré pour ${nomDe(e)}.`;
+    const fin = finDe(c);
+    if (!fin) return `Aucune période d'essai n'est notée dans le contrat de ${nomDe(e)}.`;
+    const renouvelee = renouveles.has(origine(c.id)?.id ?? "") ? " renouvelée" : "";
+    return `La période d'essai${renouvelee} de ${nomDe(e)} ${fin < d.today ? "s'est terminée" : "se termine"} le ${frDate(fin)}.`;
+  };
+  return blocChiffres("equipe_jour", d, null, {
+    titre: "Période d'essai",
+    texte: xs.map(dire).join(" "),
+    chiffres: [],
+    certitude: xs.every((x) => finDe(x.contract)) ? "sure" : "absente",
+    sources: ["Équipe › contrats"],
+    liens: [
+      xs.length === 1
+        ? { href: `/equipe/${xs[0]!.employee.id}`, label: "Ouvrir sa fiche" }
+        : lienSite(d, "/equipe", "Voir l'équipe"),
+    ],
+  });
+}
+
+/** Fins de contrat, périodes d'essai et titres de séjour : les mêmes alertes que la page RH. `null` sans le droit. */
+export async function echeancesRh(d: Demande): Promise<Bloc | null> {
+  if (!hasPermission(d.ctx, "team.view")) return null;
+  const sites = d.sites.slice(0, SITES_MAX);
+  const items = (await Promise.all(sites.map((s) => rhWatch(d.ctx, s.id, d.today)))).flatMap((r) => r.items);
+  const sejour = /sejour|autorisation de travail/.test(d.texte),
+    essai = /essai/.test(d.texte),
+    signature = /sign/.test(d.texte),
+    visite = /visites? medicales?|medecine du travail/.test(d.texte);
+  const cles = sejour
+    ? /^(?:sejour|autorisation)-/
+    : essai
+      ? /^(?:rupture-)?essai-/
+      : signature
+        ? /^signatures$/
+        : visite
+          ? /^visites/
+          : /^(?:cdd|(?:rupture-)?essai)-/;
+  const xs = items.filter((x) => cles.test(x.key)).sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
+  const cache = (sejour || visite) && !hasPermission(d.ctx, "team.sensitive");
+  return blocChiffres("equipe_jour", d, null, {
+    titre: sejour
+      ? "Titres de séjour à renouveler"
+      : essai
+        ? "Périodes d'essai"
+        : signature
+          ? "Documents à signer"
+          : visite
+            ? "Visites médicales"
+            : "Contrats de l'équipe",
+    texte: cache
+      ? `Votre compte ne peut pas voir les ${visite ? "visites médicales" : "titres de séjour"}.`
+      : xs.length
+        ? signature
+          ? "Des documents de l'équipe attendent une signature."
+          : visite
+            ? "Des visites médicales sont à organiser."
+            : `${pluriel(xs.length, "échéance proche", "échéances proches")} dans l'équipe.`
+        : signature
+          ? "Aucun document envoyé n'attend une signature."
+          : visite
+            ? "Aucune visite médicale en retard ni à prévoir dans les 30 jours."
+            : "Aucune échéance proche dans l'équipe.",
+    chiffres: [],
+    certitude: cache ? "absente" : "sure",
+    sources: ["RH › à surveiller"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Échéance", "Date", "Détail"],
+            lignes: xs.slice(0, LIGNES).map((x) => [x.title, x.date ? frDate(x.date) : "—", x.detail]),
+          },
+        }
+      : {}),
+    aSavoir: sejour
+      ? ["Compté : les titres qui arrivent à échéance dans les 60 jours ou déjà échus, s'ils sont notés dans la fiche."]
+      : [],
+    liens: [lienSite(d, "/rh", "Ouvrir RH")],
+  });
+}
+
+/** « Combien de jours de congés reste-t-il à Camille ? » */
+export const soldeConges: Reponseur = async (d) => {
+  const tous = (await fiches(d)).map((x) => x.employee);
+  const cites = nommees(tous, d.ecrit);
+  const qui = cites.length ? cites : tous;
+  const soldes = await leaveBalancesFor(
+    d.ctx,
+    qui.map((e) => e.id),
+  );
+  const lignes = qui.flatMap((e) => {
+    const r = soldes.get(e.id);
+    return r?.cp.eligible ? [{ e, cp: r.cp }] : [];
+  });
+  const un = lignes.length === 1 ? lignes[0]! : null;
+  return blocChiffres("absences", d, null, {
+    titre: "Congés payés restants",
+    texte: un
+      ? `${nomDe(un.e)} : ${nombreFr(un.cp.total)} jours ${un.cp.unit} restants${un.cp.upcoming === "0.00" ? "" : `, dont ${nombreFr(un.cp.upcoming)} déjà posés`}.`
+      : lignes.length
+        ? `Solde de ${pluriel(lignes.length, "personne")}.`
+        : "Aucun compteur de congés payés pour cette question.",
+    chiffres: [],
+    certitude: lignes.length ? "sure" : "absente",
+    sources: ["RH › compteurs de congés"],
+    ...(lignes.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Restants", "Déjà posés"],
+            nombres: [1, 2],
+            lignes: lignes
+              .slice(0, LIGNES)
+              .map(({ e, cp }) => [nomDe(e), `${nombreFr(cp.total)} j`, `${nombreFr(cp.upcoming)} j`]),
+            ...(lignes.length > LIGNES ? { reste: `${lignes.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: lignes.length ? ["Compteurs tenus dans ALTAIR : le bulletin de paie fait foi."] : [],
+    liens: [lienSite(d, "/rh/conges", "Voir les congés")],
+  });
+};

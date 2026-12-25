@@ -79,7 +79,7 @@ describe("Présence (v0.697)", () => {
       to: two,
       fields: ["description", "cuisines", "keywords", "phone"],
     });
-    expect(done).toEqual(["description", "cuisines", "keywords"]);
+    expect(done).toEqual({ copied: ["description", "cuisines", "keywords"], skipped: [] });
     const [row] = await db
       .select()
       .from(schema.seoProfiles)
@@ -101,6 +101,29 @@ describe("Présence (v0.697)", () => {
     expect(logs).toHaveLength(1);
   });
 
+  it("une information vide à la source n'efface jamais celle de l'autre établissement", async () => {
+    const SP = schema.seoProfiles;
+    await db
+      .update(SP)
+      .set({ menuUrl: "https://lionceau.fr/carte", links: { tiktok: "https://tiktok.com/@lionceau" } })
+      .where(eq(SP.establishmentId, two));
+    await db.update(SP).set({ links: {} }).where(eq(SP.establishmentId, one));
+    expect(await copyPresence(A.ctx, { from: one, to: two, fields: ["priceRange", "menuUrl", "links"] })).toEqual({
+      copied: ["priceRange"],
+      skipped: ["menuUrl", "links"],
+    });
+    const [row] = await db.select().from(SP).where(eq(SP.establishmentId, two));
+    expect(row).toMatchObject({
+      menuUrl: "https://lionceau.fr/carte",
+      links: { tiktok: "https://tiktok.com/@lionceau" },
+    });
+    await expect(copyPresence(A.ctx, { from: one, to: two, fields: ["menuUrl"] })).rejects.toThrow(/vides/);
+    await db
+      .update(SP)
+      .set({ links: { instagram: "https://instagram.com/lelion" } })
+      .where(eq(SP.establishmentId, one));
+  });
+
   it("refuse un lecteur, un autre restaurant, le même établissement et une liste vide", async () => {
     await expect(
       copyPresence({ ...A.ctx, role: "viewer" }, { from: one, to: two, fields: ["description"] }),
@@ -116,5 +139,34 @@ describe("Présence (v0.697)", () => {
     expect(await runPresenceAlerts(new Date("2026-12-22T10:00:00Z"))).toEqual({ notified: 0, checked: 0 });
     expect(await runPresenceAlerts(new Date("2026-12-21T06:00:00Z"))).toEqual({ notified: 0, checked: 0 });
     expect(await runPresenceAlerts(new Date("2026-12-21T09:00:00Z"))).toEqual({ notified: 0, checked: 0 });
+  });
+
+  it("alerte du lundi : tout est juste, l'établissement n'est relu qu'une fois ce jour-là, puis le lundi suivant", async () => {
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: two,
+      provider: "meta",
+      status: "connected",
+      publicConfig: {},
+    });
+    const at = async (iso: string) => (await runPresenceAlerts(new Date(iso))).checked;
+    expect(await at("2026-12-28T09:00:00Z")).toBe(1);
+    expect(await at("2026-12-28T09:15:00Z")).toBe(0);
+    expect(await at("2026-12-28T17:00:00Z")).toBe(0);
+    // C16-135 : corrigé depuis, l'alerte d'un lundi passé ne reste pas « non lue ».
+    const N = schema.notifications;
+    await db.insert(N).values(
+      [two, one].map((e) => ({
+        organizationId: A.ctx.organizationId,
+        userId: A.userId,
+        kind: "presence_a_corriger",
+        title: "2 informations à corriger en ligne",
+        href: `/referencement/presence?e=${e}`,
+        createdAt: new Date("2026-12-28T09:00:00Z"),
+      })),
+    );
+    expect(await at("2027-01-04T09:00:00Z")).toBe(1);
+    const left = (await db.select().from(N)).filter((n) => !n.readAt).map((n) => n.href);
+    expect(left).toEqual([`/referencement/presence?e=${one}`]);
   });
 });

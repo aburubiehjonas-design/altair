@@ -29,7 +29,7 @@ export default async function ImportMercurialePage({
         title="Importer une mercuriale"
         description="Excel, photo ou PDF : vous vérifiez avant d'appliquer."
         actions={
-          <Link href="/achats/mercuriales" className="text-sm text-muted hover:text-fg">
+          <Link href="/achats/mercuriales" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Mercuriales
           </Link>
         }

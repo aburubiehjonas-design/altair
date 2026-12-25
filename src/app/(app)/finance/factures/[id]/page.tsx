@@ -1,5 +1,7 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, Maximize2 } from "lucide-react";
@@ -43,6 +45,10 @@ const ACCOUNTING: Record<string, { label: string; tone: "success" | "warning" | 
 /** Résultat d'un geste (codes fixes : aucun texte venu de l'adresse n'est affiché). */
 const PL: Record<string, { ok: boolean; text: string }> = {
   deposee: { ok: true, text: "Facture déposée dans Pennylane." },
+  deposee_non_reliee: {
+    ok: false,
+    text: "Facture déposée dans Pennylane, mais pas encore reliée au paiement : reliez-la depuis Banque › Opérations.",
+  },
   modifiee: { ok: true, text: "Facture modifiée dans Pennylane." },
   payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
   a_payer: { ok: true, text: "Facture remise à payer dans Pennylane." },
@@ -52,11 +58,16 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   validee: { ok: true, text: "Comptabilité validée dans Pennylane." },
   commande_reliee: { ok: true, text: "Commande envoyée et reliée à la facture dans Pennylane." },
   deja_reliee: { ok: false, text: "Cette commande est déjà reliée dans Pennylane." },
+  deja_envoyee: { ok: false, text: "Cette commande vient déjà d'être envoyée à Pennylane : rien n'a été renvoyé." },
+  interrompu: {
+    ok: false,
+    text: "L'envoi précédent a été coupé : la commande est peut-être déjà chez Pennylane. Vérifiez là-bas avant de recommencer demain.",
+  },
   tva: { ok: false, text: "Un produit de la commande n'a pas de TVA : choisissez-la dans le produit, puis réessayez." },
   adresse: { ok: false, text: "Adresse de l'établissement incomplète : complétez-la dans Structure, puis réessayez." },
   droit: {
     ok: false,
-    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+    text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
   erreur: {
@@ -95,9 +106,11 @@ export default async function InvoicePage({
   const d = await invoiceDetail(s.ctx, id);
   if (!d) notFound();
   const r = d.record;
-  const write = hasPermission(s.ctx, "pennylane.write");
+  const canWrite = hasPermission(s.ctx, "pennylane.write");
+  const write = canWrite && !d.cancelled;
   const pay = PAY[r.paymentStatus] ?? PAY.unknown!;
-  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey]! : null;
   const file = `/finance/factures/${r.id}/fichier`;
   const hidden = <input type="hidden" name="id" value={r.id} />;
   const cats = write ? await pennylaneCategories(s.ctx, r.establishmentId).catch(logged("factures/[id]", null)) : null;
@@ -121,7 +134,12 @@ export default async function InvoicePage({
           <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      {d.cancelled && (
+        <div className="mb-4">
+          <Alert tone="warning" title="Facture annulée ou retirée dans Pennylane : elle ne compte plus à payer." />
+        </div>
+      )}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Card className="min-w-0 p-2" data-section="invoice-file">
           {d.hasFile ? (
             <>
@@ -244,7 +262,7 @@ export default async function InvoicePage({
                   <p className="truncate font-medium text-fg">{t.label ?? "Paiement"}</p>
                   <p className="text-xs text-success">Rapproché · {day(t.date)}</p>
                 </div>
-                {write && (
+                {canWrite && (
                   <ConfirmForm
                     action={unmatchAction}
                     message="Ce paiement ne sera plus rapproché de la facture dans Pennylane."
@@ -300,7 +318,7 @@ export default async function InvoicePage({
             {write && cats && cats.length > 0 && (
               <CategoryForm split={d.categories.length > 1}>
                 {hidden}
-                <select
+                <KeptSelect
                   name="category"
                   aria-label="Catégorie"
                   defaultValue={d.categories[0]?.id ?? ""}
@@ -315,7 +333,7 @@ export default async function InvoicePage({
                       {c.label}
                     </option>
                   ))}
-                </select>
+                </KeptSelect>
                 <button className={btn}>Ranger</button>
               </CategoryForm>
             )}

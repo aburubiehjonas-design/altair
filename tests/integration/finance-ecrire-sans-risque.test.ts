@@ -3,13 +3,10 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
-import {
-  categorizeInPennylane,
-  createCustomerInvoiceInPennylane,
-  importInvoiceToPennylane,
-  unmatchTransactionInPennylane,
-  updateInvoiceInPennylane,
-} from "@/lib/services/finance/pennylane-write";
+import { categorizeInPennylane, updateInvoiceInPennylane } from "@/lib/services/finance/pennylane-write";
+import { createCustomerInvoiceInPennylane } from "@/lib/services/finance/pennylane-write-ventes";
+import { importInvoiceToPennylane } from "@/lib/services/finance/pennylane-write-creation";
+import { unmatchTransactionInPennylane } from "@/lib/services/finance/pennylane-write-banque";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -56,6 +53,7 @@ const invoice = (over: Record<string, unknown> = {}) => ({
   vatRate: "0.2",
   ...over,
 });
+let recordIds = 5000;
 async function record(raw: Record<string, unknown>, categories: unknown = null, label: string | null = null) {
   const [r] = await db
     .insert(schema.pennylaneRecords)
@@ -63,7 +61,7 @@ async function record(raw: Record<string, unknown>, categories: unknown = null, 
       organizationId: A.org.id,
       establishmentId: est,
       kind: "supplier_invoice",
-      externalId: String(5000 + Math.floor(Math.random() * 1000)),
+      externalId: String(++recordIds),
       number: "F-9",
       label,
       thirdParty: "Marée",

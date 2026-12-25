@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { securityOverview } from "@/lib/services/platform/security-overview";
+import { listPlatformAdministrators } from "@/lib/services/platform/admin-journal";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { dateTimeFr } from "../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -18,7 +20,7 @@ const nf = new Intl.NumberFormat("fr-FR");
 export default async function PlatformSecurityPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const o = await securityOverview(s.user.id);
+  const [o, admins] = await Promise.all([securityOverview(s.user.id), listPlatformAdministrators(s.user.id)]);
   const watched = o.events.filter((e) => e.watch).length;
 
   const tiles: [number, string][] = [
@@ -33,9 +35,12 @@ export default async function PlatformSecurityPage() {
           <p className="mb-2 text-xs text-muted">
             Essais refusés sur la page de connexion, toutes adresses confondues.
           </p>
-          <ul className="grid grid-cols-3 gap-3">
+          <ul className="grid gap-3 sm:grid-cols-3">
             {tiles.map(([n, label]) => (
-              <li key={label} className="rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3">
+              <li
+                key={label}
+                className="flex items-baseline gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 sm:block"
+              >
                 <span className="num block text-2xl font-semibold text-fg">{nf.format(n)}</span>
                 <span className="block text-xs leading-snug text-muted">{label}</span>
               </li>
@@ -69,6 +74,34 @@ export default async function PlatformSecurityPage() {
             </ul>
           </Card>
           <div className="grid gap-6">
+            <Card data-administrateurs>
+              <CardTitle hint="Personnes qui peuvent ouvrir cette administration. Ce droit se donne seulement sur le serveur, jamais depuis un écran.">
+                Administrateurs ALTAIR
+              </CardTitle>
+              <ul className="divide-y divide-border text-sm">
+                {admins.map((a) => (
+                  <li key={a.id} className="py-2 first:pt-0 last:pb-0">
+                    <p className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium">{a.displayName}</span>
+                      {!a.active && <Badge tone="neutral">Désactivé</Badge>}
+                      {a.codeActive ? (
+                        <Badge tone="success">Code à 6 chiffres actif</Badge>
+                      ) : (
+                        <Badge tone="warning">Sans code à 6 chiffres</Badge>
+                      )}
+                    </p>
+                    <p className="break-all text-xs text-muted">{a.email}</p>
+                    <p className="text-xs text-muted">Dernière connexion : {dateTimeFr(a.lastLoginAt)}</p>
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/plateforme/journal"
+                className="mt-3 inline-flex min-h-6 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
+              >
+                Voir leurs actions
+              </Link>
+            </Card>
             <Card>
               <CardTitle hint="Chaque assistance est aussi écrite au journal du restaurant, avec son motif.">
                 Dernières assistances ALTAIR

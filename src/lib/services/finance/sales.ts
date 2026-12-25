@@ -1,20 +1,23 @@
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { cache } from "react";
-import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { parEtapes } from "@/lib/imports/par-etapes";
 import type { ImportIssue } from "@/lib/imports/sales-csv";
 import {
   SALES_SOURCE,
-  parseSalesImport,
+  etapesSalesImport,
   type SalesFormat,
   type SalesFormatChoice,
   type SalesImportParse,
 } from "@/lib/imports/sales-format";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { motifSaisi } from "@/lib/format/motif";
 
 export type ImportOutcome =
   | {
@@ -48,11 +51,13 @@ export async function importSalesFile(
 ): Promise<ImportOutcome> {
   assertPermission(ctx, "sales.import");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const parsed = parseSalesImport(input.content, {
-    today: input.today,
-    format: input.format,
-    mappedExport: input.mappedExport,
-  });
+  const parsed = await parEtapes(
+    etapesSalesImport(input.content, {
+      today: input.today,
+      format: input.format,
+      mappedExport: input.mappedExport,
+    }),
+  );
   if (parsed.errors.length) return { ok: false, errors: parsed.errors.slice(0, 200), warnings: parsed.warnings };
   return importParsedSales(
     {
@@ -129,7 +134,7 @@ export async function importParsedSales(
           ok: false,
           errors: dupLines.map((r) => ({
             line: r.line,
-            message: `vente déjà importée (ticket ${r.ticketRef} du ${r.businessDate})`,
+            message: `vente déjà importée (ticket ${r.ticketRef} du ${r.businessDate.split("-").reverse().join("/")})`,
           })),
           warnings: parsed.warnings,
         };
@@ -155,7 +160,7 @@ export async function importParsedSales(
               .slice(0, 50)
               .map((p) => ({
                 line: p.line,
-                message: `paiement déjà importé (ticket ${p.ticketRef} du ${p.businessDate})`,
+                message: `paiement déjà importé (ticket ${p.ticketRef} du ${p.businessDate.split("-").reverse().join("/")})`,
               })),
             warnings: parsed.warnings,
           };
@@ -343,6 +348,14 @@ export class SalesVolumeError extends DomainError {
   override name = "SalesVolumeError";
 }
 
+/** Sans les trois colonnes qu'aucun écran ne lit (organisation, empreinte d'import, date de création) : lecture plus légère. */
+const {
+  organizationId: _organization,
+  rowHash: _rowHash,
+  createdAt: _createdAt,
+  ...SALE_COLUMNS
+} = getTableColumns(schema.salesEntries);
+
 /**
  * Lignes de vente d'une période, pour les écrans de détail (analyse, tickets, serveurs, indicateurs).
  * Garde-fou mémoire (TEC-001) : au-delà de SALES_DETAIL_MAX_LINES, refus avec un message clair au lieu de faire tomber le
@@ -365,7 +378,7 @@ export async function listSales(ctx: AccessContext, establishmentIds: string[], 
     );
   }
   return dbx
-    .select()
+    .select(SALE_COLUMNS)
     .from(schema.salesEntries)
     .where(salesWhere(ctx, establishmentIds, period));
 }
@@ -399,8 +412,17 @@ export async function listSalesTotals(
 
 const salesTotalsMemo = cache(
   (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+    KEPT_TOTALS.lire(
+      `${ctx.organizationId}|${ests}|${from}|${to}`,
+      () =>
+        empreinteDe(defaultDb, [
+          { suivie: "sales_entries", org: ctx.organizationId, scopes: ests.split(","), jours: { from, to } },
+        ]),
+      () => salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+    ),
 );
+/** Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
+const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length, 80_000);
 
 async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
   const e = schema.salesEntries;
@@ -422,6 +444,182 @@ async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[
     .from(e)
     .where(salesWhere(ctx, establishmentIds, period))
     .groupBy(e.establishmentId, e.businessDate, e.dataStatus, e.batchId, e.channel, e.paymentMethod, coversMissing);
+}
+
+/**
+ * Ventes regroupées par article (produit et catégorie) ou par endroit (table et canal), additionnées en base : de quoi
+ * répondre « combien de vin vendu hier » sans lire chaque ligne. `quantity` est null si une ligne n'a pas de quantité.
+ */
+export async function salesGrouped(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  par: "article" | "endroit",
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const [nom, groupe] = par === "article" ? [e.product, e.category] : [e.tableLabel, e.channel];
+  return dbx
+    .select({
+      nom,
+      groupe,
+      quantity: sql<string | null>`CASE WHEN bool_and(${e.quantity} IS NOT NULL) THEN sum(${e.quantity})::text END`,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+      amountTtc: sql<string>`sum(${e.amountTtc})::text`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(nom, groupe);
+}
+
+/** Les mêmes ventes par article, un total par jour de vente : « combien de desserts par jour ». */
+export async function salesGroupedByDay(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  return dbx
+    .select({
+      jour: e.businessDate,
+      nom: e.product,
+      groupe: e.category,
+      quantity: sql<string | null>`CASE WHEN bool_and(${e.quantity} IS NOT NULL) THEN sum(${e.quantity})::text END`,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.businessDate, e.product, e.category);
+}
+
+/**
+ * Combien de tickets dépassent un montant TTC, et les plus gros d'entre eux (IA.LTAIR). Compté en base : une année entière ne
+ * charge pas ses lignes. Un ticket = un établissement, une date et un numéro, comme sur la page Tickets.
+ */
+export async function countTicketsByAmount(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  limite: { de?: string; a?: string; compris?: true },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return { total: 0, gardes: 0, premiers: [] };
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const ref = sql<string>`trim(${e.ticketRef})`;
+  const t = dbx
+    .select({ jour: e.businessDate, ref: ref.as("ref"), ttc: sql<string>`sum(${e.amountTtc})`.as("somme") })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, e.businessDate, ref)
+    .as("t");
+  const { de, a, compris } = limite;
+  const garde = and(
+    de ? (compris || a ? sql`${t.ttc} >= ${de}::numeric` : sql`${t.ttc} > ${de}::numeric`) : undefined,
+    a ? (de ? sql`${t.ttc} <= ${a}::numeric` : sql`${t.ttc} < ${a}::numeric`) : undefined,
+  );
+  const [[n], premiers] = await Promise.all([
+    dbx
+      .select({ total: sql<number>`count(*)::int`, gardes: sql<number>`(count(*) FILTER (WHERE ${garde}))::int` })
+      .from(t),
+    dbx
+      .select({ jour: t.jour, ref: t.ref, ttc: sql<string>`${t.ttc}::text`.as("montant") })
+      .from(t)
+      .where(garde)
+      .orderBy(desc(t.ttc), t.jour, t.ref)
+      .limit(10),
+  ]);
+  return { total: n?.total ?? 0, gardes: n?.gardes ?? 0, premiers };
+}
+
+/** Dernier jour de ventes reçu avant cette date, par établissement. Aucun montant. */
+export async function lastSalesDays(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<Map<string, string>> {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return new Map();
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const rows = await dbx
+    .select({ id: e.establishmentId, day: sql<string>`max(${e.businessDate})::text` })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId);
+  return new Map(rows.map((r) => [r.id, r.day]));
+}
+
+/**
+ * Ventes HT et couverts de chaque jour, par service. L'heure n'est rendue que sans service écrit : elle permet de le
+ * déduire des horaires réglés. `covers` est null si une ligne n'a pas de couverts.
+ */
+export async function salesByDayAndService(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const service = sql<string | null>`nullif(trim(${e.service}), '')`;
+  const soldTime = sql<string | null>`CASE WHEN nullif(trim(${e.service}), '') IS NULL THEN ${e.soldTime}::text END`;
+  return dbx
+    .select({
+      establishmentId: e.establishmentId,
+      businessDate: e.businessDate,
+      service,
+      soldTime,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+      amountTtc: sql<string>`sum(${e.amountTtc})::text`,
+      covers: sql<number | null>`CASE WHEN bool_and(${e.covers} IS NOT NULL) THEN sum(${e.covers})::int END`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, e.businessDate, service, soldTime);
+}
+
+/**
+ * Produits vendus par jour de la semaine (1 = lundi) et par service. Comme ci-dessus, l'heure n'est rendue que sans service
+ * écrit. Regroupé en base par jour de la semaine : une année ne charge pas une ligne par jour.
+ */
+export async function salesProductsByService(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const service = sql<string | null>`nullif(trim(${e.service}), '')`;
+  const soldTime = sql<string | null>`CASE WHEN nullif(trim(${e.service}), '') IS NULL THEN ${e.soldTime}::text END`;
+  const isoDay = sql<number>`extract(isodow from ${e.businessDate})::int`;
+  return dbx
+    .select({
+      establishmentId: e.establishmentId,
+      isoDay,
+      service,
+      soldTime,
+      product: e.product,
+      quantity: sql<string | null>`CASE WHEN bool_and(${e.quantity} IS NOT NULL) THEN sum(${e.quantity})::text END`,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, isoDay, service, soldTime, e.product);
 }
 
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
@@ -488,8 +686,9 @@ export async function revertImport(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "sales.import");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new SalesError("Indiquez le motif de l'annulation (3 caractères au moins).");
+  if (!isUuid(batchId)) throw new SalesError("Import introuvable.", { code: "introuvable" });
   const B = schema.salesImportBatches;
   const [b] = await dbx
     .select()

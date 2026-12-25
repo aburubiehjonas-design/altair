@@ -131,7 +131,7 @@ export function SubPagesList({
                 className={subRow(active)}
               >
                 {/* « Trésorerie › Trésorerie » : la page qui porte le nom de l'entrée devient « Vue d'ensemble ». */}
-                <span className="flex-1 truncate">
+                <span className="line-clamp-2 flex-1 leading-snug">
                   {!depth && i.label === parentLabel ? "Vue d'ensemble" : i.label}
                 </span>
                 {i.badge ? (

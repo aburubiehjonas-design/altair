@@ -40,6 +40,13 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
     expect(diffVariables(sent, now, false)).toEqual([]);
     expect(diffVariables(sent, now, true)).toHaveLength(1);
   });
+  it("un mois déjà envoyé n'est pas « modifié » par la précision des heures après minuit", () => {
+    const now = (feries: string) => [row("a", "Eva", { feries })];
+    const sent = now("11/11 Armistice 7,00");
+    expect(diffVariables(sent, now("11/11 Armistice 7,00 (dont 1,00 après minuit)"), true)).toEqual([]);
+    expect(diffVariables(now(""), now("01/01 Jour de l'an 2,00 (après minuit, service du 31/12)"), true)).toEqual([]);
+    expect(diffVariables(sent, now("11/11 Armistice 8,00 (dont 1,00 après minuit)"), true)).toHaveLength(1);
+  });
   it("aucune différence quand rien n'a bougé", () => {
     const r = [row("a", "Eva", { heures: "10,00" })];
     expect(diffVariables(r, r, true)).toEqual([]);
@@ -90,7 +97,7 @@ describe("fin de mois : contrôle avant l'envoi", () => {
     expect(c[0]!.severity).toBe("rouge");
     expect(c[0]!.detail).toContain("Eva (12/11, 14/11)");
     expect(c[0]!.detail).not.toContain("Léo");
-    expect(c[0]!.href).toBe("/pointeuse/emargement?e=e1");
+    expect(c[0]!.href).toBe("/pointeuse/emargement?e=e1&d=2026-11-12"); // le premier jour à corriger
   });
 });
 

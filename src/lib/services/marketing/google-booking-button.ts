@@ -25,6 +25,8 @@ import {
   orgConnection,
   safeError,
 } from "@/lib/services/marketing/google-connection";
+import { resolveTarget, type BookingTarget } from "@/lib/reservations/channels";
+import { choiceOf } from "@/lib/services/reservations/booking-channels";
 import { isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -52,7 +54,7 @@ async function context(ctx: AccessContext, establishmentId: string, dbx: DB) {
   const token = rs?.token ?? null;
   const pageOpen = token ? await isPublicBookingOpen(token, dbx) : false;
   const [bc] = await dbx
-    .select({ name: schema.bookingChannels.googleLinkName, at: schema.bookingChannels.googleLinkAt })
+    .select()
     .from(schema.bookingChannels)
     .where(
       and(
@@ -63,7 +65,15 @@ async function context(ctx: AccessContext, establishmentId: string, dbx: DB) {
   const demo = await isDemo(ctx.organizationId, dbx);
   const org = demo ? null : await orgConnection(ctx.organizationId, dbx);
   const conn = isConnected(org) ? await establishmentConnection(ctx.organizationId, establishmentId, dbx) : null;
-  return { token, pageOpen, knownName: bc?.name ?? null, placedAt: bc?.at ?? null, location: locationOf(conn), demo };
+  return {
+    token,
+    pageOpen,
+    knownName: bc?.googleLinkName ?? null,
+    placedAt: bc?.googleLinkAt ?? null,
+    leadsTo: resolveTarget(choiceOf(bc, pageOpen), "google")?.target ?? null,
+    location: locationOf(conn),
+    demo,
+  };
 }
 
 export type GoogleButtonState =
@@ -73,6 +83,8 @@ export type GoogleButtonState =
       pageOpen: boolean;
       ours: string | null;
       placed: boolean;
+      /** Où le bouton mène vraiment aujourd'hui (canal choisi, page ouverte ou non) ; null = nulle part, page fermée. */
+      leadsTo: BookingTarget | null;
       placedAt: Date | null;
       links: BookingLink[];
       error: string | null;
@@ -101,6 +113,7 @@ export async function getGoogleButton(
       pageOpen: c.pageOpen,
       ours,
       placed,
+      leadsTo: c.leadsTo,
       placedAt: placed ? c.placedAt : null,
       links,
       error: null,
@@ -111,6 +124,7 @@ export async function getGoogleButton(
       pageOpen: c.pageOpen,
       ours,
       placed: false,
+      leadsTo: c.leadsTo,
       placedAt: null,
       links: [],
       error: safeError(e),
@@ -139,35 +153,51 @@ export async function placeGoogleButton(
   const token = await accessToken(ctx.organizationId, dbx, f, now);
   const links = await listBookingLinks(token, c.location, f);
   const plan = planBookingLink(links, ours, c.knownName);
+  if (plan.kind === "locked")
+    throw new GoogleError(
+      "Votre lien est désactivé sur Google et ne peut pas être modifié d'ici : réactivez-le dans votre fiche Google.",
+    );
   const link =
     plan.kind === "ok"
       ? plan.link
       : plan.kind === "update"
         ? await updateBookingLink(token, plan.link.name, ours, f)
-        : await createBookingLink(token, c.location, ours, f);
-  await dbx
-    .insert(schema.bookingChannels)
-    .values({
-      establishmentId,
+        : await createBookingLink(token, c.location, ours, f).catch(async (e: unknown) => {
+            // Double appui : Google répond 409, le lien vient d'être créé par le premier.
+            const twin =
+              e instanceof GoogleError && e.status === 409
+                ? (await listBookingLinks(token, c.location!, f)).find((l) => l.uri === ours && !l.disabled)
+                : null;
+            if (!twin) throw e;
+            return twin;
+          });
+  // Déjà en place : « posé le… » garde sa vraie date, un nouvel appui ne la change pas (C21-128).
+  const placedAt = plan.kind === "ok" && c.placedAt && c.knownName === link.name ? c.placedAt : now;
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(schema.bookingChannels)
+      .values({
+        establishmentId,
+        organizationId: ctx.organizationId,
+        googleTarget: "altair",
+        googleLinkName: link.name,
+        googleLinkAt: placedAt,
+        updatedBy: ctx.userId,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: schema.bookingChannels.establishmentId,
+        set: { googleLinkName: link.name, googleLinkAt: placedAt, updatedBy: ctx.userId, updatedAt: now },
+        where: eq(schema.bookingChannels.organizationId, ctx.organizationId),
+      });
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
-      googleTarget: "altair",
-      googleLinkName: link.name,
-      googleLinkAt: now,
-      updatedBy: ctx.userId,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: schema.bookingChannels.establishmentId,
-      set: { googleLinkName: link.name, googleLinkAt: now, updatedBy: ctx.userId, updatedAt: now },
-      where: eq(schema.bookingChannels.organizationId, ctx.organizationId),
+      userId: ctx.userId,
+      action: "google.booking_button",
+      entityType: "establishment",
+      entityId: establishmentId,
+      after: { action: plan.kind, link: link.name, uri: ours },
     });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "google.booking_button",
-    entityType: "establishment",
-    entityId: establishmentId,
-    after: { action: plan.kind, link: link.name, uri: ours },
   });
   return { action: plan.kind, link };
 }

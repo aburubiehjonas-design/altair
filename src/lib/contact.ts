@@ -20,6 +20,37 @@ export function normalizePhoneLikeDb(v: string | null | undefined): string | nul
   return v.trim();
 }
 
+/** Numéro complet : français (10 chiffres) ou international (+ et l'indicatif). « 12 » n'appelle personne. */
+export const isPhoneComplete = (v: string) => /^\+[1-9]\d{7,14}$/.test(normalizePhoneLikeDb(v) ?? "");
+/** Code postal plausible, français ou étranger : au moins un chiffre, 3 à 10 caractères. */
+export const isPostalCodePlausible = (v: string) => /^(?=.*\d)[\dA-Za-z][\dA-Za-z -]{2,9}$/.test(v.trim());
+
+/**
+ * Coordonnées tapées par le salarié : la première erreur, ou `null`. Une ancienne valeur laissée telle quelle ne bloque pas
+ * l'enregistrement des autres champs.
+ */
+export function contactInputError(
+  v: { phone?: string | null; postalCode?: string | null; emergencyPhone?: string | null },
+  before: { phone?: string | null; postalCode?: string | null; emergencyPhone?: string | null } = {},
+): string | null {
+  const phoneWrong = (x?: string | null, old?: string | null) =>
+    !!x && normalizePhoneLikeDb(x) !== normalizePhoneLikeDb(old) && !isPhoneComplete(x);
+  if (phoneWrong(v.phone, before.phone))
+    return "Téléphone incomplet : 10 chiffres, ou le numéro étranger avec son indicatif (ex. +32…).";
+  if (v.postalCode && v.postalCode !== before.postalCode && !isPostalCodePlausible(v.postalCode))
+    return "Code postal : vérifiez-le (ex. 75011).";
+  if (phoneWrong(v.emergencyPhone, before.emergencyPhone))
+    return "Téléphone de la personne à prévenir incomplet : 10 chiffres, ou l'indicatif du pays (ex. +32…).";
+  // Le téléphone remplit parfois ce champ tout seul avec le numéro de son propriétaire.
+  if (
+    v.emergencyPhone &&
+    normalizePhoneLikeDb(v.emergencyPhone) === normalizePhoneLikeDb(v.phone ?? before.phone) &&
+    normalizePhoneLikeDb(v.emergencyPhone) !== normalizePhoneLikeDb(before.emergencyPhone)
+  )
+    return "Personne à prévenir : c'est votre propre numéro. Indiquez celui de la personne à appeler.";
+  return null;
+}
+
 export function normalizeEmailLikeDb(v: string | null | undefined): string | null {
   return v && v.trim() ? v.trim().toLowerCase() : null;
 }

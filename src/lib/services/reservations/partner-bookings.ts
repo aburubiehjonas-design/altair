@@ -11,7 +11,8 @@
  */
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { organisationOuverte } from "@/lib/services/core/access";
+import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import {
   BOOKING_PARTNERS,
   isBookingPartner,
@@ -25,15 +26,11 @@ import {
 } from "@/lib/reservations/partners";
 import { partnerAdapter, partnerUnavailableReason, partnersMock } from "@/lib/integrations/booking-partners";
 import { todayParis } from "@/lib/web/scope";
-import {
-  ReservationError,
-  createReservation,
-  setReservationStatus,
-  updateReservation,
-} from "@/lib/services/reservations/reservations";
+import { ReservationError } from "@/lib/services/reservations/reservations-commun";
+import { createReservation, setReservationStatus, updateReservation } from "@/lib/services/reservations/reservations";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
 import { DomainError } from "@/lib/errors";
 
 export class PartnerBookingError extends DomainError {}
@@ -269,7 +266,7 @@ export async function syncPartner(
   const adapter = partnerAdapter(partner);
   const reason = partnerUnavailableReason(partner);
   if (!adapter || reason) {
-    await dbx.update(IC).set({ status: "error", lastError: reason }).where(eq(IC.id, c.id));
+    await dbx.update(IC).set({ status: "error", lastError: reason }).where(connexionInchangee(c));
     throw new PartnerBookingError(reason ?? "Connecteur indisponible.");
   }
   let bookings: PartnerBookingInput[];
@@ -277,7 +274,7 @@ export async function syncPartner(
     bookings = await adapter.fetchBookings({ today: todayParis(now) });
   } catch (e) {
     const msg = `Lecture ${partnerLabel(partner)} impossible : ${(e as Error).message}`.slice(0, 300);
-    await dbx.update(IC).set({ lastError: msg }).where(eq(IC.id, c.id));
+    await dbx.update(IC).set({ lastError: msg }).where(connexionInchangee(c));
     await dbx.insert(IMP).values({
       organizationId: ctx.organizationId,
       establishmentId,
@@ -297,10 +294,13 @@ export async function syncPartner(
     });
     throw new PartnerBookingError(msg);
   }
+  // Plateforme déconnectée pendant la lecture (C12-036) : rien n'est ajouté à l'agenda.
+  const [encore] = await dbx.select({ id: IC.id }).from(IC).where(connexionInchangee(c));
+  if (!encore) throw new PartnerBookingError(`${partnerLabel(partner)} a été déconnecté pendant la lecture.`);
   // Une plateforme ne parle que de ses propres réservations.
   const own = bookings.filter((b) => b.partner === partner);
   const [s] = await ingestPartnerBookings(ctx, establishmentId, own, partnersMock() ? "demo" : "api", now, dbx);
-  await dbx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+  await dbx.update(IC).set({ lastSyncAt: now, lastError: null }).where(connexionInchangee(c));
   const res = s ?? { partner, created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: 0, notes: [] };
   await recordSyncRun(dbx, c, {
     trigger,
@@ -362,16 +362,22 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
   const conns = await dbx
     .select()
     .from(IC)
-    .where(and(inArray(IC.provider, PROVIDERS), eq(IC.status, "connected")));
+    .where(and(inArray(IC.provider, PROVIDERS), eq(IC.status, "connected"), organisationOuverte(IC.organizationId)));
   let changed = 0;
   for (const c of conns) {
     const partner = BOOKING_PARTNERS.find((p) => p.provider === c.provider)!.code;
     const by = (c.publicConfig as { connectedBy?: string }).connectedBy;
     if (!c.establishmentId || !by) continue;
-    // Après un échec : on attend le prochain essai prévu ; suspendu après 6 échecs (reprise par une lecture manuelle).
+    // Après un échec : on attend le prochain essai prévu (une fois par jour après 6 échecs).
     if (retryPending(c, now)) continue;
     const [m] = await dbx
-      .select({ id: schema.memberships.id, role: schema.memberships.role, all: schema.memberships.allEstablishments })
+      .select({
+        id: schema.memberships.id,
+        role: schema.memberships.role,
+        permissionsAdded: schema.memberships.permissionsAdded,
+        permissionsRemoved: schema.memberships.permissionsRemoved,
+        all: schema.memberships.allEstablishments,
+      })
       .from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(
@@ -381,7 +387,7 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
           sql`${schema.users.disabledAt} is null`,
         ),
       );
-    let allowed = !!m && hasPermission(m.role, "reservations.manage");
+    let allowed = !!m && hasPermission(memberSubject(m), "reservations.manage");
     if (allowed && !m!.all) {
       const [scoped] = await dbx
         .select({ id: schema.membershipEstablishments.membershipId })
@@ -402,13 +408,13 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
           lastError:
             "La personne qui a relié la plateforme n'a plus accès aux réservations de cet établissement : reliez-la de nouveau.",
         })
-        .where(eq(IC.id, c.id));
+        .where(connexionInchangee(c));
       continue;
     }
     const ctx: AccessContext = {
       userId: by,
       organizationId: c.organizationId,
-      role: m!.role,
+      ...memberSubject(m!),
       establishmentIds: [c.establishmentId],
     };
     try {

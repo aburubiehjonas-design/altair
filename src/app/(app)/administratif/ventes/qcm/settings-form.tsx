@@ -3,12 +3,13 @@ import { useActionState, useState } from "react";
 import { QUIZ_DAYS, QUIZ_SIZES, quizDaysLabel } from "@/lib/administratif/sales-steps";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, buttonClass } from "@/components/ui/primitives";
 import { saveQuizAction } from "../actions";
 
 const pill =
-  "relative inline-flex h-11 cursor-pointer items-center justify-center rounded-btn border border-border-strong bg-surface px-3.5 text-sm font-semibold hover:bg-surface-2 has-checked:border-accent has-checked:bg-accent has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-default";
+  "relative inline-flex h-11 cursor-pointer items-center justify-center rounded-btn border border-border-strong bg-surface px-3.5 text-sm font-semibold hover:bg-surface-2 has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-disabled:cursor-default";
 const cover = "absolute inset-0 h-full w-full cursor-pointer opacity-0";
 const toggle = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
@@ -37,6 +38,7 @@ export function SettingsForm({
   return (
     <form onSubmit={submit} className="space-y-5" data-quiz-settings>
       <input type="hidden" name="establishmentId" value={establishmentId} />
+      <OpenedSince />
       <fieldset disabled={!manage}>
         <legend className="mb-2 font-semibold">Combien de questions</legend>
         <div className="flex flex-wrap gap-2">

@@ -1,3 +1,6 @@
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { impossibleTemperature } from "@/lib/haccp/offline-queue";
+
 /**
  * H-12 (audit HACCP v0.429) : le nettoyage et les listes de contrôle se valident aussi sans réseau, comme les relevés de
  * température depuis v0.172. Chaque enregistrement est gardé sur l'appareil (localStorage) avec son heure réelle et un
@@ -13,6 +16,8 @@ export type OfflineChecklist = {
   kind: "liste";
   templateId: string;
   answers: { answer: "oui" | "non" | "na"; comment: string }[];
+  /** Points lus à l'écran (C01-083) ; absents d'une liste gardée avant la v0.1071. */
+  labels?: string[];
   comment: string;
 };
 /** HACCP-09 : mesure de refroidissement (point ou fin) faite sans réseau. */
@@ -40,6 +45,8 @@ export type OfflineAction = {
   at: string;
   label: string;
   payload: OfflineCleaning | OfflineChecklist | OfflineCooling | OfflineOil;
+  /** Personne choisie sur la tablette au moment de la saisie (tour 12) ; absente sur un compte. */
+  person?: string | null;
   error?: string | null;
 };
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -113,6 +120,7 @@ export function checklistFromForm(
       kind: "liste",
       templateId: String(f.get("templateId") ?? ""),
       answers,
+      ...(f.has("label") ? { labels: f.getAll("label").map(String) } : {}),
       comment: String(f.get("comment") ?? "").trim(),
     },
   };
@@ -174,6 +182,25 @@ export function oilFromForm(
       comment: String(f.get("comment") ?? "").trim(),
     },
   };
+}
+
+/**
+ * Contrôle d'huile vérifié avant l'envoi ou la mise en attente (C01-088) : sans réseau, une faute n'était dite qu'au retour,
+ * une fois l'équipe partie. Aide à la saisie : le serveur recalcule la conformité.
+ */
+export function oilProblem(f: FormData, tempMax: string, polarMax: string): string | null {
+  if (String(f.get("kind") ?? "") !== "controle") return null;
+  // « 175 °C » ou « 20 % » : l'unité tapée est acceptée, comme sur le serveur.
+  const v = (k: string) => String(f.get(k) ?? "").trim();
+  const bare = (k: string) => v(k).replace(/\s*(°\s*C?|%)$/i, "");
+  const n = (x: string) => Number(x.replace(",", "."));
+  const t = bare("temperature"),
+    p = bare("polarPct");
+  if (!t && !p) return "Contrôle : saisissez la température ou le taux de composés polaires.";
+  if (t && impossibleTemperature(t)) return "Température impossible (−60 à 300 °C) : corrigez la valeur.";
+  if (p && !(/^\d{1,3}([.,]\d{1,2})?$/.test(p) && n(p) <= 100)) return "Composés polaires : un taux entre 0 et 100 %.";
+  if ((t && n(t) > n(tempMax)) || (p && n(p) > n(polarMax))) return correctiveTextProblem(v("correctiveAction"));
+  return null;
 }
 
 export const pendingActions = (q: OfflineAction[]) => q.filter((a) => !a.error).length;

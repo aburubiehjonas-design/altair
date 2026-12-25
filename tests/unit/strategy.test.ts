@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  baseGapsText,
   borrowableCapital,
   monthlyBase,
   monthlyPayment,
@@ -40,6 +41,29 @@ describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
     expect(b.marginRate.toFixed(2)).toBe("0.69");
     expect(b.avgTicket!.toFixed(2)).toBe("30.00");
     expect(monthlyBase({ ...base, revenueHt: null, revenueStatus: "missing" })).toBeNull();
+  });
+
+  it("commissions des plateformes et redevances : variables, comme pour le seuil de rentabilité (FIN-015)", () => {
+    const b = monthlyBase({
+      ...base,
+      chargesByCategory: [
+        ...base.chargesByCategory,
+        { category: "platform_commissions", amountHt: "9000" },
+        { category: "franchise_royalties", amountHt: "4500" },
+      ],
+    })!;
+    // (27 000 + 900 + 9 000 + 4 500) ÷ 90 000 = 46 % de coûts variables.
+    expect(b.marginRate.toFixed(2)).toBe("0.54");
+    expect(b.otherFixed.toFixed(2)).toBe("5000.00");
+  });
+
+  it("embauche rentable dans un restaurant en perte : le verdict ne réclame pas un CA déjà saisi", () => {
+    const loss = { ...base, chargesByCategory: [...base.chargesByCategory, { category: "other", amountHt: "30000" }] };
+    expect(simulateHire(loss, { grossMonthly: "2000", extraRevenueHt: "5000" }).verdict).toMatch(
+      /se paie avec le CA supplémentaire attendu, mais le résultat mensuel reste négatif/,
+    );
+    const underwater = { ...base, chargesByCategory: [{ category: "food", amountHt: "95000" }] };
+    expect(simulateHire(underwater, { grossMonthly: "2000" }).verdict).toMatch(/^Non : /);
   });
 
   it("embauche : coût chargé, résultat après, CA et couverts à ajouter", () => {
@@ -103,5 +127,20 @@ describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
     expect(f.goal_payroll).toBe("50.0");
     expect(r.figures.find((x) => x.key === "goal_payroll")!.warnings.join(" ")).toMatch(/irréaliste/);
     expect(f.goal_price).toBe("16.8");
+  });
+});
+
+describe("charges absentes de la base (C19-121)", () => {
+  it("nomme ce qui manque, rien quand la base est complète", () => {
+    const full = { payroll: false, rent: false, goods: false, shortMonths: [] };
+    const name = (m: string) => m;
+    expect(baseGapsText(full, name)).toBeNull();
+    expect(baseGapsText(undefined, name)).toBeNull();
+    expect(baseGapsText({ ...full, payroll: true, rent: true }, name)).toBe(
+      "aucun salaire, aucun loyer (si vous en payez un) sur la période",
+    );
+    expect(baseGapsText({ ...full, goods: true, shortMonths: ["2026-11"] }, name)).toBe(
+      "aucun achat de marchandises sur la période ; factures d'achat sans doute incomplètes en 2026-11",
+    );
   });
 });

@@ -5,7 +5,7 @@
  * Google Business Profile, Place Actions API v1, documentation officielle relue le 14/12/2026 :
  * - liste : GET https://mybusinessplaceactions.googleapis.com/v1/locations/{id}/placeActionLinks
  * - création : POST …/v1/{parent=locations/*}/placeActionLinks, corps PlaceActionLink { uri, placeActionType, isPreferred }
- * - modification : PATCH …/v1/{placeActionLink.name}?updateMask=uri,isPreferred (champs modifiables : uri, placeActionType,
+ * - modification : PATCH …/v1/{placeActionLink.name}?updateMask=uri,isPreferred,isDisabled (champs modifiables : uri, placeActionType,
  *   isPreferred, isDisabled) ; un seul lien par (uri, type, établissement), sinon ALREADY_EXISTS.
  * providerType MERCHANT = lien du restaurant, AGGREGATOR_3P = plateforme (TheFork, partenaire « Réserver avec Google ») ;
  * isEditable dit si le lien peut être modifié par le client de l'API. Un seul lien « préféré » par type.
@@ -49,7 +49,7 @@ export function mapBookingLink(o: Record<string, unknown>): BookingLink | null {
 function explain(e: unknown): never {
   if (e instanceof GoogleError && e.code === "no_access" && e.detail === "quota")
     throw new GoogleError(
-      "Google refuse l'accès aux liens de la fiche : activez « My Business Place Actions API » dans le projet Google Cloud d'ALTAIR, puis réessayez.",
+      "Google refuse l'accès aux liens de la fiche : cela ne vient pas de votre compte. Prévenez ALTAIR depuis l'aide (code : Place Actions API).",
       403,
       false,
       "no_access",
@@ -108,8 +108,9 @@ export async function updateBookingLink(
 ): Promise<BookingLink> {
   if (!isPlaceActionLinkName(linkName)) throw new GoogleError("Lien Google invalide.");
   if (!httpsUri(uri)) throw new GoogleError("Lien de réservation invalide (https obligatoire).");
-  const o = await call(token, "PATCH", `${GBP_PLACE_ACTIONS}/${linkName}?updateMask=uri,isPreferred`, f, {
+  const o = await call(token, "PATCH", `${GBP_PLACE_ACTIONS}/${linkName}?updateMask=uri,isPreferred,isDisabled`, f, {
     uri,
+    isDisabled: false,
     placeActionType: DINING_RESERVATION,
     isPreferred: true,
   }).catch(explain);
@@ -118,13 +119,19 @@ export async function updateBookingLink(
   return m;
 }
 
-/** Ce qu'il faut faire pour que la fiche mène à `ours` : rien, modifier un lien du restaurant, ou en créer un. */
+/** Ce qu'il faut faire pour que la fiche mène à `ours` : rien, modifier un lien du restaurant, en créer un, ou le réactiver chez Google. */
 export function planBookingLink(
   links: readonly BookingLink[],
   ours: string,
   knownName: string | null,
-): { kind: "ok"; link: BookingLink } | { kind: "update"; link: BookingLink } | { kind: "create" } {
+):
+  | { kind: "ok"; link: BookingLink }
+  | { kind: "update"; link: BookingLink }
+  | { kind: "locked"; link: BookingLink }
+  | { kind: "create" } {
   const same = links.find((l) => l.uri === ours);
+  // Désactivé sur Google : « déjà posé » serait faux, il est remis en service.
+  if (same?.disabled) return { kind: same.editable ? "update" : "locked", link: same };
   if (same) return same.preferred || !same.editable ? { kind: "ok", link: same } : { kind: "update", link: same };
   const mine = knownName ? links.find((l) => l.name === knownName && l.editable) : null;
   if (mine) return { kind: "update", link: mine };

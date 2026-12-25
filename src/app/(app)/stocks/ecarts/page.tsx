@@ -1,7 +1,11 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
+import { PHONE_CARDS_TABLETTE, vide } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { formatEUR, formatQuantity, valuationLabel, type D, type Money } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
+import { formatEUR, formatUnitPrice, valuationLabel, type D, type Money } from "@/lib/finance";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { StockError } from "@/lib/services/purchasing/stock";
 import {
@@ -21,13 +25,13 @@ import { loadScope } from "../../scope-data";
 export const metadata: Metadata = { title: "Théorique / réel" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const missing = <span className="text-xs text-muted">Donnée manquante</span>;
-const q = (d: D | null, unit: string) => (d === null ? missing : `${formatQuantity(d)} ${unit}`);
+const q = (d: D | null, unit: string) => (d === null ? missing : unitCount(d, unit));
 const eur = (m: Money | null) => (m === null ? missing : formatEUR(m));
 /**
  * Lignes par page (audit Achats du 21/12/2026, ACH100-02) : 900 produits faisaient une page de 2,8 Mo et bloquaient un
  * téléphone lent 0,7 s. Les plus gros écarts restent en tête (tri par écart valorisé) ; « Tout afficher » garde la liste entière.
  */
-const GAP_PAGE = 100;
+const GAP_PAGE = 30;
 
 export default async function GapPage({
   searchParams,
@@ -42,7 +46,7 @@ export default async function GapPage({
     <PageHeader
       eyebrow="ALTAIR Stocks"
       title="Théorique / réel"
-      description="Entre deux inventaires validés : consommation réelle (comptée), pertes déclarées et consommation théorique (ventes × fiches). L'écart inexpliqué est valorisé au coût unitaire figé de l'inventaire final. Estimation de gestion, Pennylane reste la comptabilité officielle."
+      description="Entre deux inventaires, ALTAIR compare ce qui est vraiment sorti du stock avec ce que vos ventes et vos pertes expliquent. Le reste est l'écart inexpliqué, compté au prix de l'inventaire final. C'est une estimation de gestion : Pennylane reste la comptabilité officielle."
     />
   );
   if (!est)
@@ -181,7 +185,7 @@ export default async function GapPage({
       </div>
       <Card>
         <CardTitle
-          hint={`Du ${day(gap.opening.countDate)} au ${day(gap.closing.countDate)} (${gap.periodDays} jours) · valorisation : ${valuationLabel(gap.method)} · tri par écart valorisé.`}
+          hint={`Du ${day(gap.opening.countDate)} au ${day(gap.closing.countDate)} (${pluriel(gap.periodDays, "jour")}) · valorisation : ${valuationLabel(gap.method)} · tri par écart valorisé.`}
         >
           {gap.rows.length} produit{gap.rows.length > 1 ? "s" : ""}
         </CardTitle>
@@ -189,7 +193,7 @@ export default async function GapPage({
           <p className="text-sm text-muted">Aucun produit compté ni mouvement sur la période.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS_TABLETTE}`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -226,32 +230,70 @@ export default async function GapPage({
                         </ul>
                       )}
                     </td>
-                    <td className="num text-right">{q(r.opening, r.item.unit)}</td>
-                    <td className="num text-right">{q(r.purchased, r.item.unit)}</td>
-                    <td className="num text-right text-muted">
+                    <td data-label="Stock initial" className="num text-right">
+                      {q(r.opening, r.item.unit)}
+                    </td>
+                    <td data-label="Entrées" className="num text-right">
+                      {q(r.purchased, r.item.unit)}
+                    </td>
+                    <td
+                      data-label="dont transferts"
+                      className={`num text-right text-muted ${vide(r.transfers.isZero())}`}
+                    >
                       {r.transfers.isZero() ? "—" : q(r.transfers, r.item.unit)}
                     </td>
-                    <td className="num text-right">{q(r.closing, r.item.unit)}</td>
-                    <td className="num text-right">{q(r.actual, r.item.unit)}</td>
-                    <td className="num text-right">{q(r.lost, r.item.unit)}</td>
-                    <td className="num text-right">
-                      {r.covered ? (
-                        q(r.theoretical, r.item.unit)
-                      ) : (
-                        <span className="text-xs text-muted">non couvert</span>
-                      )}
+                    <td data-label="Stock final" className="num text-right">
+                      {/* Tour 87 : jamais compté à la fin = inconnu ; « 0 kg » et une consommation inventée s'affichaient. */}
+                      {r.countedAtClose || !r.countedAtOpen ? q(r.closing, r.item.unit) : missing}
                     </td>
-                    <td className="num text-right font-medium">
-                      {r.covered ? q(r.unexplained, r.item.unit) : <span className="text-xs text-muted">—</span>}
+                    <td data-label="Réel" className="num text-right">
+                      {r.uncountedAtClose ? missing : q(r.actual, r.item.unit)}
                     </td>
-                    <td className="num text-right text-muted">
-                      {r.unitCost ? `${formatQuantity(r.unitCost.toDecimalPlaces(4))} €` : missing}
+                    <td data-label="Pertes" className="num text-right">
+                      {q(r.lost, r.item.unit)}
                     </td>
-                    <td className="num text-right">
-                      {r.covered ? eur(r.values.unexplained) : <span className="text-xs text-muted">—</span>}
+                    <td data-label="Théorique" className="num text-right">
+                      <div className="min-w-0">
+                        {r.covered ? (
+                          q(r.theoretical, r.item.unit)
+                        ) : (
+                          <span className="text-xs text-muted">non couvert</span>
+                        )}
+                      </div>
                     </td>
-                    <td className="num text-right text-muted">
-                      {r.rotation
+                    <td
+                      data-label="Écart inexpliqué"
+                      className={`num text-right font-medium ${vide(!r.covered || r.uncountedAtClose)}`}
+                    >
+                      <div className="min-w-0">
+                        {r.uncountedAtClose ? (
+                          missing
+                        ) : r.covered ? (
+                          q(r.unexplained, r.item.unit)
+                        ) : (
+                          <span className="text-xs text-muted">—</span>
+                        )}
+                      </div>
+                    </td>
+                    <td data-label="Coût unitaire" className="num text-right text-muted">
+                      {r.unitCost ? formatUnitPrice(r.unitCost.toDecimalPlaces(4)) : missing}
+                    </td>
+                    <td
+                      data-label="Écart valorisé"
+                      className={`num text-right ${vide(!r.covered || r.uncountedAtClose)}`}
+                    >
+                      <div className="min-w-0">
+                        {r.uncountedAtClose ? (
+                          missing
+                        ) : r.covered ? (
+                          eur(r.values.unexplained)
+                        ) : (
+                          <span className="text-xs text-muted">—</span>
+                        )}
+                      </div>
+                    </td>
+                    <td data-label="Rotation" className="num text-right text-muted">
+                      {r.rotation && !r.uncountedAtClose
                         ? `${r.rotation.toString().replace(".", ",")} (${r.daysOfStock!.toString().replace(".", ",")} j)`
                         : missing}
                     </td>
@@ -259,6 +301,18 @@ export default async function GapPage({
                 ))}
               </tbody>
             </table>
+            <MotsDuTableau
+              mots={{
+                Réel: "Ce qui est vraiment sorti du stock : stock initial + entrées − stock final.",
+                Pertes: "Ce que vous avez déclaré jeté, cassé ou perdu.",
+                Théorique: "Ce que vos ventes auraient dû consommer, d'après vos fiches techniques.",
+                "Écart inexpliqué":
+                  "Ce qui est sorti du stock sans vente ni perte déclarée. Au-dessus de 0 : portions trop généreuses, repas du personnel, oubli, vol ou ventes pas encore importées.",
+                "Écart valorisé": "Le même écart, en euros.",
+                Rotation:
+                  "Combien de fois le stock s'est renouvelé sur la période. Entre parenthèses, le nombre de jours que dure votre stock.",
+              }}
+            />
             <Pager
               className="mt-4"
               page={page}
@@ -271,8 +325,9 @@ export default async function GapPage({
             <p className="mt-3 text-xs text-muted">
               Réel = stock initial + entrées (factures hors commande − avoirs, réceptions) − stock final. Inexpliqué =
               réel − pertes − théorique : positif, plus consommé qu&apos;attendu (portions, gaspillage non déclaré, vol,
-              ventes non importées). Produit non compté : compté 0. Théorique : composition actuelle des fiches
-              appliquée aux ventes de la période. Estimation de gestion, Pennylane reste la comptabilité officielle.
+              ventes non importées). Produit laissé vide à la fin : hors des totaux ; laissé vide au début : pris à 0.
+              Théorique : composition actuelle des fiches appliquée aux ventes de la période. Estimation de gestion,
+              Pennylane reste la comptabilité officielle.
             </p>
           </div>
         )}

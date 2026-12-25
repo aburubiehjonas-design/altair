@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createUser } from "@/lib/services/core/auth";
-import { clockEventPhoto, dayBoard, punch, punchPhoto } from "@/lib/services/team/clock";
+import { clockEventPhoto, punchPhoto } from "@/lib/services/team/clock-preuves";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
+import { punch } from "@/lib/services/team/clock";
 import { testPng } from "../fixtures/png";
 import {
   TabletError,
@@ -11,6 +13,7 @@ import {
   listTablets,
   loadTabletSession,
   chooseHaccpPerson,
+  offlineSignerContext,
   haccpPeople,
   normalizePairingCode,
   pairTablet,
@@ -334,6 +337,9 @@ describe("Tablettes de l'établissement", () => {
     expect(withTom.user.displayName).toBe("Tom F. · Tablette HACCP Cuisine A-08");
     expect(withTom.ctx.userId).not.toBe(t.ctx.userId);
     expect([...(withTom.ctx.permissions ?? [])].sort()).toEqual(["haccp.record", "haccp.view"]);
+    // Tour 14 : l'écran qui se met à jour seul ne prolonge pas le prénom ; un vrai passage, si.
+    const seul = (await loadTabletSession(token, op, at(15), undefined, false))!;
+    expect(seul.operator).toMatchObject({ employeeId: tom, until: withTom.operator!.until });
     // Même compte à chaque choix ; prolongé à l'usage, expiré sans usage.
     const again = (await loadTabletSession(token, op, at(20)))!;
     expect(again.ctx.userId).toBe(withTom.ctx.userId);
@@ -356,8 +362,58 @@ describe("Tablettes de l'établissement", () => {
       })
     ).id;
     await expect(chooseHaccpPerson(t, lyon, at(22))).rejects.toThrow(TabletError);
+    // C01-157 : prêtée ici ce jour-là, elle trouve son prénom et signe ; un autre jour, non.
+    await db.insert(schema.shifts).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: lyon,
+      date: "2026-11-24",
+      startTime: "09:00",
+      endTime: "15:00",
+      team: "Salle",
+      createdBy: A.ctx.userId,
+    });
+    expect((await haccpPeople(t, "2026-11-24")).map((p) => p.name)).toEqual(["Zoé A.", "Léa E.", "Tom F."]);
+    expect((await haccpPeople(t, "2026-11-25")).map((p) => p.name)).toEqual(["Léa E.", "Tom F."]);
+    const opZoe = (await chooseHaccpPerson(t, lyon, at(22)))!;
+    expect((await loadTabletSession(token, opZoe, at(22)))!.operator).toMatchObject({ employeeId: lyon });
+    await db.delete(schema.shifts).where(eq(schema.shifts.employeeId, lyon));
+    // Appli HACCP, tour 12 : saisie faite sans réseau par Tom, envoyée quand Léa ou personne n'est choisi : signée Tom.
+    const byTom = withTom.ctx.userId;
+    expect((await offlineSignerContext(t, t.ctx, tom)).userId).toBe(byTom);
+    const opLea = (await chooseHaccpPerson(t, lea, at(22)))!;
+    const withLea = (await loadTabletSession(token, opLea, at(22)))!;
+    const signer = await offlineSignerContext(withLea, withLea.ctx, tom);
+    expect(signer.userId).toBe(byTom);
+    expect(signer.permissions).toEqual(withLea.ctx.permissions);
+    // Salarié d'un autre établissement, identifiant abîmé, personne : la tablette signe, jamais Léa (tour 28).
+    for (const id of [lyon, "abîmé", null])
+      expect((await offlineSignerContext(withLea, withLea.ctx, id)).userId).toBe(t.ctx.userId);
+    // Saisie d'avant le tour 12 (prénom pas noté) ou compte sans tablette : la session actuelle signe.
+    expect((await offlineSignerContext(withLea, withLea.ctx, undefined)).userId).toBe(withLea.ctx.userId);
+    // Tom a quitté l'équipe avant le retour du réseau : son relevé reste signé Tom, mais il ne peut plus être choisi.
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, tom));
+    expect((await offlineSignerContext(withLea, withLea.ctx, tom)).userId).toBe(byTom);
+    await expect(chooseHaccpPerson(t, tom, at(22))).rejects.toThrow(TabletError);
+    // Parti depuis plus longtemps qu'une saisie ne se garde (72 h) : l'appareil signe, plus jamais Tom (cyber, tour 23).
+    const old = new Date(Date.now() - 73 * 3_600_000);
+    await db.update(schema.employees).set({ archivedAt: old }).where(eq(schema.employees.id, tom));
+    expect((await offlineSignerContext(withLea, withLea.ctx, tom)).userId).toBe(t.ctx.userId);
+    await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, tom));
+    expect(await offlineSignerContext(null, A.ctx, tom)).toBe(A.ctx);
     // « Personne » : plus de nom.
     await chooseHaccpPerson(t, null, at(23));
     expect((await loadTabletSession(token, op, at(24)))!.operator?.employeeId).toBeNull();
   });
+});
+
+it("C07-082 : l'appareil ajouté deux fois de suite (renvoi après une coupure) reste seul, avec le dernier code", async () => {
+  const input = { establishmentId: est, mode: "haccp" as const, name: "Renvoi" };
+  const a = await createTablet(A.ctx, input);
+  const b = await createTablet(A.ctx, input);
+  expect(b.id).toBe(a.id);
+  expect((await listTablets(A.ctx)).filter((t) => t.name === "Renvoi")).toHaveLength(1);
+  // Déjà appairé : le même nom est un second appareil voulu.
+  await pairTablet(b.code);
+  expect((await createTablet(A.ctx, input)).id).not.toBe(b.id);
 });

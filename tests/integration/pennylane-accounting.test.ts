@@ -15,7 +15,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Lot 5 « Pennylane dans ALTAIR » : la comptabilité lue, exports FEC et grand livre. Aucun réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string;
+let est: string, bare: string;
 const TOKEN = "pl_test_0123456789abcdefWXYZ";
 const seen: { method: string; url: URL; body: unknown }[] = [];
 const res = (status: number, body: unknown = ""): Awaited<ReturnType<Fetcher>> => ({
@@ -42,6 +42,15 @@ const fake: Fetcher = async (url, init) => {
         { label: "Marée", debit: "0.00", credit: "50.00", ledger_account: { number: "401MAREE" } },
       ],
     });
+  // Écriture de paie sur deux pages (plus de 100 lignes) ; un montant illisible.
+  if (path === "/ledger_entries/9502/ledger_entry_lines")
+    return new URL(url).searchParams.get("cursor")
+      ? res(200, { items: [{ label: "Net", debit: null, credit: "7.00", ledger_account: { number: "421" } }] })
+      : res(200, {
+          items: [{ label: "Brut", debit: "7.00", credit: "0.00", ledger_account: { number: "641" } }],
+          has_more: true,
+          next_cursor: "p2",
+        });
   if (path === "/exports/fecs" && init.method === "POST") return res(201, { id: 77, status: "pending" });
   if (path === "/exports/fecs/77")
     return res(200, { id: 77, status: "ready", file_url: "https://files.example.com/fec.txt" });
@@ -56,6 +65,7 @@ beforeAll(async () => {
   B = await makeTenant("Voisin");
   const co = (await createCompany(A.ctx, { legalName: "Bistrot SAS" })).id;
   est = (await createEstablishment(A.ctx, { companyId: co, name: "Bistrot" })).id;
+  bare = (await createEstablishment(A.ctx, { companyId: co, name: "Sans Pennylane" })).id;
   await savePennylaneToken(A.ctx, est, TOKEN, db, fake);
 });
 afterAll(async () => {
@@ -80,6 +90,11 @@ describe("Pennylane dans ALTAIR, lot 5 : comptabilité", () => {
       { account: "601000", label: "Poisson", debit: "50.00", credit: "0.00" },
       { account: "401MAREE", label: "Marée", debit: "0.00", credit: "50.00" },
     ]);
+    // C19-046 : toutes les pages sont lues, un montant illisible reste inconnu (jamais 0).
+    expect(await ledgerEntryLines(A.ctx, est, "9502", db, fake)).toEqual([
+      { account: "641", label: "Brut", debit: "7.00", credit: "0.00" },
+      { account: "421", label: "Net", debit: null, credit: "7.00" },
+    ]);
     await expect(listLedgerEntries(B.ctx, est, { from: "2026-12-01", to: "2026-12-17" }, db, fake)).rejects.toThrow();
   });
 
@@ -93,6 +108,11 @@ describe("Pennylane dans ALTAIR, lot 5 : comptabilité", () => {
     });
     expect(await exportStatus(A.ctx, est, "gl", "78", db, fake)).toEqual({ status: "pending", url: null });
     await expect(requestExport(A.ctx, est, "fec", "2026-12-17", "2026-01-01", db, fake)).rejects.toThrow(/Période/);
+    // C19-070 : sans Pennylane, le refus se distingue d'une panne (l'écran propose de relier).
+    await expect(requestExport(A.ctx, bare, "fec", "2026-01-01", "2026-12-17", db, fake)).rejects.toMatchObject({
+      code: "introuvable",
+    });
+    expect(await exportStatus(A.ctx, bare, "fec", "77", db, fake)).toBeNull();
     const acts = (await db.select().from(schema.auditLog)).map((a) => a.action);
     expect(acts).toContain("pennylane.export.fec");
     // Audit sécurité N-09 : un responsable ou un compte « lecture » voit la finance mais n'exporte pas toute la comptabilité.

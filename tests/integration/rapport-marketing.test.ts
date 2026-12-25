@@ -60,6 +60,8 @@ describe("rapport marketing du mois", () => {
 
   it("envoi : seulement sur demande, à la personne, un mois une fois, droit marketing.manage pour activer", async () => {
     await expect(setMonthlyReport(as("viewer"), est, true)).rejects.toThrow(PermissionDeniedError);
+    // Aucune adresse d'envoi : l'écran doit le dire, rien ne partirait.
+    expect((await setMonthlyReport(A.ctx, est, false)).mailReady).toBe(false);
     const mails = () =>
       db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.ctx.organizationId));
     await db.insert(schema.integrationConnections).values({
@@ -69,13 +71,33 @@ describe("rapport marketing du mois", () => {
       secretEnc: seal("abcdabcdabcdabcd"),
       publicConfig: { address: "comptoir@example.com", senderName: "Le Mois", appUrl: "http://localhost:3000" },
     });
+    // L'écran annonce ce qui va vraiment se passer : le mois écoulé part tout de suite, sauf le 1er avant 8 h.
+    expect(await setMonthlyReport(A.ctx, est, true, new Date("2026-12-15T10:00:00Z"))).toEqual({
+      mailReady: true,
+      sendsNow: "2026-11",
+    });
+    expect(await setMonthlyReport(A.ctx, est, true, new Date("2026-12-01T06:00:00Z"))).toMatchObject({
+      sendsNow: null,
+    });
+    await setMonthlyReport(A.ctx, est, false);
     // Pas demandé : rien ne part.
     expect(await runMonthlyMarketingReports("2026-12-01", "09:00", "http://localhost:3000")).toEqual({
       sent: 0,
       skipped: 0,
     });
     await setMonthlyReport(A.ctx, est, true);
-    expect(await monthlyReportSetting(A.ctx, est)).toMatchObject({ by: A.userId, mine: true, last: null });
+    expect(await monthlyReportSetting(A.ctx, est)).toMatchObject({
+      by: A.userId,
+      mine: true,
+      last: null,
+      receives: true,
+    });
+    // Une personne qui n'a plus accès au restaurant ne reçoit plus rien : la page ne dit pas le contraire (tour 28).
+    const M = schema.memberships;
+    const own = eq(M.userId, A.userId);
+    await db.update(M).set({ allEstablishments: false }).where(own);
+    expect((await monthlyReportSetting(A.ctx, est)).receives).toBe(false);
+    await db.update(M).set({ allEstablishments: true }).where(own);
     // Le 1er avant 8 h : pas encore.
     expect((await runMonthlyMarketingReports("2026-12-01", "07:45", null)).sent).toBe(0);
     expect((await runMonthlyMarketingReports("2026-12-01", "08:00", "http://localhost:3000")).sent).toBe(1);
@@ -99,6 +121,16 @@ describe("rapport marketing du mois", () => {
     await setMonthlyReport(A.ctx, est, false);
     expect((await monthlyReportSetting(A.ctx, est)).by).toBeNull();
     expect((await runMonthlyMarketingReports("2027-01-01", "09:00", null)).sent).toBe(0);
+  });
+
+  it("la personne n'a plus ce restaurant : rien ne part, et ce n'est pas une panne à chaque passage (tour 31)", async () => {
+    await setMonthlyReport(A.ctx, est, true);
+    const M = schema.memberships;
+    const mine = and(eq(M.organizationId, A.ctx.organizationId), eq(M.userId, A.userId));
+    await db.update(M).set({ allEstablishments: false }).where(mine);
+    expect(await runMonthlyMarketingReports("2027-01-01", "09:00", null)).toEqual({ sent: 0, skipped: 1 });
+    await db.update(M).set({ allEstablishments: true }).where(mine);
+    await setMonthlyReport(A.ctx, est, false);
   });
 
   it("organisation de démonstration : jamais d'envoi", async () => {

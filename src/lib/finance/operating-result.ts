@@ -1,6 +1,6 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
-import { Money } from "./money";
+import { Money, formatEUR } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { daysInPeriod, eachDay, prorataFactor } from "./period";
 import type { CogsByEstablishment, CogsMethod } from "./cost-of-goods";
@@ -31,6 +31,11 @@ export const EXPENSE_CATEGORIES = [
   { code: "other", label: "Autres charges d'exploitation", group: "overhead", primeCost: false },
 ] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]["code"];
+/** Nom français d'une catégorie dans une formule affichée, jamais son code (C03-171). */
+const categoryName = (code: string) =>
+  code === "prime"
+    ? "achats alimentaires, achats boissons, salaires et cotisations"
+    : (EXPENSE_CATEGORIES.find((c) => c.code === code)?.label.toLowerCase() ?? code);
 export const EXPENSE_CATEGORY_CODES = EXPENSE_CATEGORIES.map((c) => c.code) as unknown as readonly [
   ExpenseCategory,
   ...ExpenseCategory[],
@@ -52,7 +57,7 @@ export interface SaleInput {
   batchId: string;
   /** Nombre de lignes de vente représentées (ventes agrégées en base, TEC-001) ; 1 par défaut. */
   lines?: number;
-  /** Chiffre d'affaires du comptable (comptes 70 Pennylane, mois au prorata), faute de fichier de caisse : HT seulement. */
+  /** Chiffre d'affaires du comptable (comptes 70 Pennylane, mois entiers), faute de fichier de caisse : HT seulement. */
   fromBooks?: boolean;
 }
 
@@ -173,8 +178,9 @@ export const COGS_METHOD_LABEL: Record<CogsMethod | "mixed", string> = {
   mixed: "Méthode différente selon l'établissement (voir le détail)",
 };
 
+/** Part des ventes. Sans vente, ou avec plus de remboursements que de ventes, elle n'a pas de sens : une perte devenait « 382 % ». */
 function pct(num: Money, den: Money): string | null {
-  if (den.isZero()) return null;
+  if (den.isZero() || den.isNegative()) return null;
   return num.amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 }
 
@@ -196,12 +202,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   // Comptes en lignes de vente (une entrée peut regrouper plusieurs lignes agrégées en base).
   const lineCount = (rows: SaleInput[]) => rows.reduce((a, x) => a + (x.lines ?? 1), 0);
   const allLines = lineCount(s),
-    knownLines = lineCount(coversKnown);
+    knownLines = lineCount(coversKnown),
+    tillLines = lineCount(s.filter((x) => !x.fromBooks));
   const covers = coversKnown.reduce((a, x) => a + (x.covers ?? 0), 0);
   const salesStatus = s.length ? weakestStatus(s.map((x) => x.status)) : "missing";
-  // Vraies données 18/12/2026 : sans caisse, le CA du comptable (mois entiers, au prorata) ; ni TTC, ni détail par jour.
+  // Vraies données 18/12/2026 : sans caisse, le CA du comptable (mois entiers) ; ni TTC, ni détail par jour.
   const fromBooks = s.length > 0 && s.every((x) => x.fromBooks);
-  // Vue de plusieurs établissements : certains sans caisse (CA du comptable), d'autres avec (audit Finance du 18/12).
+  // Mois ou établissements sans caisse (CA du comptable), d'autres avec (audit Finance du 18/12).
   const anyBooks = s.some((x) => x.fromBooks);
   const batchIds = [...new Set(s.map((x) => x.batchId))];
 
@@ -212,7 +219,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     date,
     amountHt: (daily.get(date) ?? Money.zero()).toFixed(),
   }));
-  const salesDaysCovered = fromBooks ? periodDays : daily.size;
+  // Un mois connu par le seul comptable couvre ses jours ; un mois absent partout reste signalé comme manquant (C19-082).
+  const tillMonths = new Set([...daily.keys()].map((d) => d.slice(0, 7)));
+  const bookMonths = new Set(
+    s.flatMap((x) => (x.fromBooks && !tillMonths.has(x.businessDate.slice(0, 7)) ? [x.businessDate.slice(0, 7)] : [])),
+  );
+  const salesDaysCovered = eachDay(period).filter((d) => daily.has(d) || bookMonths.has(d.slice(0, 7))).length;
 
   // Charges proratisées
   const byCat = new Map<ExpenseCategory, { amount: Money; ids: Set<string> }>();
@@ -267,13 +279,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     );
   if (missingCategories.length)
     warnings.push(
-      `Catégories essentielles sans charge saisie : ${missingCategories.join(", ")}. Le résultat est surestimé.`,
+      `Catégories essentielles sans charge saisie : ${missingCategories.map(categoryName).join(", ")}. Le résultat est surestimé.`,
     );
   if (anyBooks)
     warnings.push(
       fromBooks
-        ? "Aucune vente de caisse : chiffre d'affaires saisi par le comptable dans Pennylane (comptes 70), mois réparti au prorata des jours."
-        : "Établissements sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), au prorata des jours.",
+        ? "Aucune vente de caisse : chiffre d'affaires saisi par le comptable dans Pennylane (comptes 70), par mois entiers."
+        : "Mois ou établissements sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), par mois entiers.",
     );
   warnings.push("Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.");
 
@@ -342,6 +354,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     return [`inventaire:${a}`, `inventaire:${b}`];
   };
   const evidenceExp = [...new Set([...usedExpenses.flatMap(evidenceOf), ...transferEvidence])];
+  const noShare = revenueHt.isZero() || revenueHt.isNegative();
+  const mkRatio = (...a: Parameters<typeof ratioOf>): Figure => {
+    const f = ratioOf(...a);
+    if (!s.length || !noShare || f.status === "missing") return f;
+    const why = "Ventes nulles ou remboursements supérieurs aux ventes : la part des ventes ne se calcule pas.";
+    return { ...f, status: "missing", reliability: "none", warnings: [why, ...f.warnings] };
+  };
   const ratioStatus: DataStatus = !s.length ? "missing" : "estimated";
 
   const isCogs = (code: ExpenseCategory | "prime") => code === "food" || code === "beverage";
@@ -352,7 +371,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ...(!byCat.has("payroll") ? ["masse salariale"] : []),
   ];
   const primeImpossible = !byCat.has("payroll") || (!byCat.has("food") && !byCat.has("beverage"));
-  const mkRatio = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure =>
+  const ratioOf = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure =>
     code === "prime" && primeImpossible
       ? {
           ...base,
@@ -387,10 +406,10 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
                     : reliability,
           formula:
             cogsDetail.length && isCogs(code)
-              ? `${label} = ${catMethod(code as ExpenseCategory)} « ${code} », proratisée, ÷ CA HT × 100`
+              ? `${label} = ${catMethod(code as ExpenseCategory)} « ${categoryName(code)} », proratisée, ÷ CA HT × 100`
               : code === "payroll" && pay
-                ? `${label} = (charges « payroll » retenues + masse salariale chargée estimée) ÷ CA HT × 100 ; ${payrollMethodLabel}`
-                : `${label} = charges HT proratisées « ${code} » ÷ CA HT × 100`,
+                ? `${label} = (charges « salaires et cotisations » retenues + masse salariale chargée estimée) ÷ CA HT × 100 ; ${payrollMethodLabel}`
+                : `${label} = charges HT proratisées « ${categoryName(code)} » ÷ CA HT × 100`,
           sources: [...salesSources, ...expenseSources],
           validation: "not_validated",
           evidence: [...evidenceSales, ...evidenceExp],
@@ -433,10 +452,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
         ? "consommation (stock initial + achats − stock final)"
         : "consommation ou achats selon l'établissement";
   };
+  // Deux restaurants dans le même cas donnent la même phrase : elle n'est écrite qu'une fois.
   const cogsWarnings = [
-    ...cogsDetail.filter((d) => d.method === "purchases").map((d) => d.reason),
-    ...cogsDetail.flatMap((d) => d.fallbackCategories.map((f) => `${f.reason}.`)),
-    ...cogsDetail.flatMap((d) => d.warnings),
+    ...new Set([
+      ...cogsDetail.filter((d) => d.method === "purchases").map((d) => d.reason),
+      ...cogsDetail.flatMap((d) => d.fallbackCategories.map((f) => `${f.reason}.`)),
+      ...cogsDetail.flatMap((d) => d.warnings),
+    ]),
   ];
   const cogsReliability: Reliability = cogsDetail.length
     ? cogsDetail.map((d) => d.reliability).reduce((a, b) => (RANK[b] < RANK[a] ? b : a))
@@ -449,7 +471,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const excludedAmount = Money.sum(excluded.map((f) => Money.of(f.amountHt)));
   const excludedWarning = excluded.length
     ? [
-        `${pluriel(excluded.length, "charge exclue")} pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`,
+        `${pluriel(excluded.length, "charge exclue")} pour double comptage probable avec les factures d'achat : ${formatEUR(excludedAmount)} HT (conservées, voir le détail).`,
       ]
     : [];
   const extra = [...(input.extraWarnings ?? [])];
@@ -507,7 +529,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       status: salesStatus,
       reliability: s.length ? "high" : "none",
       formula: fromBooks
-        ? "Chiffre d'affaires HT saisi par le comptable (comptes 70 de la balance Pennylane), mois au prorata des jours"
+        ? "Chiffre d'affaires HT saisi par le comptable (comptes 70 de la balance Pennylane), par mois entiers"
         : "Σ montant HT des ventes de la période",
       sources: salesSources,
       validation: "not_validated",
@@ -545,7 +567,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       validation: "not_validated",
       evidence: evidenceSales,
       warnings:
-        knownLines < allLines ? [`${pluriel(allLines - knownLines, "ligne")} de vente sans nombre de couverts.`] : [],
+        tillLines > knownLines ? [`${pluriel(tillLines - knownLines, "ligne")} de vente sans nombre de couverts.`] : [],
     },
     averageTicketTtc: {
       ...base,
@@ -574,7 +596,9 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       validation: "not_validated",
       evidence: evidenceExp,
       warnings: [
-        ...(missingCategories.length ? [`Catégories manquantes : ${missingCategories.join(", ")}`] : []),
+        ...(missingCategories.length
+          ? [`Catégories manquantes : ${missingCategories.map(categoryName).join(", ")}`]
+          : []),
         ...cogsWarnings,
         ...excludedWarning,
         ...payrollWarnings,
@@ -686,8 +710,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       label: "Taux de marge brute estimé",
       value: marginOk ? pct(grossMargin, revenueHt) : null,
       unit: "percent",
-      status: marginOk && !revenueHt.isZero() ? "estimated" : "missing",
-      reliability: marginOk && !revenueHt.isZero() ? marginRel : "none",
+      status: marginOk && !noShare ? "estimated" : "missing",
+      reliability: marginOk && !noShare ? marginRel : "none",
       formula: "Marge brute estimée ÷ CA HT × 100, arrondie à 0,01",
       sources: [...salesSources, ...expenseSources],
       validation: "not_validated",
@@ -715,7 +739,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
           ? `Masse salariale chargée estimée injectée : ${payrollMethodLabel}`
           : pay.hasGross
             ? COEFFICIENT_MISSING_RESULT
-            : "Aucune heure valorisable (ni shift validé, ni pointage, ni planning publié avec un taux)."
+            : "Aucune heure de travail avec un salaire horaire."
         : "Masse salariale non calculée.",
       detail: pay?.byEstablishment ?? [],
     },
@@ -738,7 +762,7 @@ const PENNYLANE_SOURCE_LABEL =
 const PAYROLL_SOURCE_LABEL =
   "Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)";
 const COEFFICIENT_MISSING_RESULT =
-  "Masse salariale chargée : Donnée manquante — coefficient de charges patronales non renseigné ; rien n'est injecté dans le résultat (catégorie « payroll » toujours manquante sans charge saisie).";
+  "Masse salariale chargée : Donnée manquante — coefficient de charges patronales non renseigné ; rien n'est injecté dans le résultat (catégorie « salaires et cotisations » toujours manquante sans charge saisie).";
 const PAYROLL_ESTIMATE_DISCLAIMER_RESULT =
   "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
 

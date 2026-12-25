@@ -1,5 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
-import { schema, type DB } from "@/lib/db/pool";
+import { ecrireJournal } from "@/lib/db/journal-differe";
+import type { DB } from "@/lib/db/pool";
 import { currentRequestMeta } from "@/lib/web/request-meta";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -44,6 +45,20 @@ const ALWAYS_MASKED = new Set([
   "totpSecretEnc",
   "pinHash",
 ]);
+/**
+ * Jetons de liens, secrets et empreintes (chantier 13, C13-009) : reconnus à leur nom, pour qu'un champ ajouté plus tard ne
+ * puisse pas entrer en clair dans un journal qui ne s'efface pas.
+ */
+const SECRET_FIELD = /(token|secret|password|apikey|privatekey|hash|enc)$/i;
+/**
+ * Empreintes d'un contenu, pas d'un secret : elles restent lisibles. `fileHash` évite de déposer deux fois le même fichier
+ * chez Pennylane (FI-18), les autres prouvent ce qui a été signé.
+ */
+const CONTENT_HASH = new Set(["fileHash", "contentHash", "hoursHash", "hash"]);
+const isSecretField = (field: string, value: unknown): boolean =>
+  typeof value === "string" && SECRET_FIELD.test(field) && !CONTENT_HASH.has(field);
+/** Textes libres écrits sur une personne : masqués pour les objets « personne ». */
+const FREE_TEXT = new Set(["notes", "internalNote", "request"]);
 /** Coordonnées : masquées pour les personnes suivies dans ALTAIR (salariés, clients, candidats, réservations). */
 const CONTACT = new Set(["email", "phone", "city", "clientEmail", "clientPhone", "personalEmail", "notificationPhone"]);
 const PEOPLE = new Set([
@@ -51,10 +66,20 @@ const PEOPLE = new Set([
   "customer",
   "candidate",
   "reservation",
-  "waitlist_entry",
+  "reservation_waitlist",
+  "lead",
   "event_quote",
+  "review",
   "privacy_request",
 ]);
+/**
+ * Clients : leur nom et ce qu'on note sur eux sont masqués aussi (C13-124). Le client peut demander son effacement, le journal
+ * ne s'efface pas : le nom se relit sur la fiche tant qu'elle existe (`entityNames`, audit-journal.ts). Un salarié garde son
+ * nom au journal.
+ */
+const CLIENTS = new Set(["customer", "reservation", "reservation_waitlist", "lead", "event_quote", "review"]);
+const CLIENT_FIELDS = new Set(["name", "contactName", "clientName", "author", "fingerprint", "note", "replyText"]);
+const DEJA_MASQUE = /^\[masqué( · [0-9a-f]{8})?\]$/;
 
 function maskKey(): Buffer | null {
   const hex = process.env.ALTAIR_ENCRYPTION_KEY ?? "";
@@ -69,16 +94,28 @@ function masked(field: string, value: unknown, key: Buffer | null): string {
     .slice(0, 8)}]`;
 }
 
-/** Copie de `v` où les champs personnels sont remplacés par « [masqué · empreinte] » (null reste null). */
+/**
+ * Copie de `v` où les champs personnels sont remplacés par « [masqué · empreinte] » (null reste null). Sert à l'écriture et à la
+ * relecture des anciennes lignes : une valeur déjà masquée garde son empreinte.
+ */
 export function maskPersonalData(entityType: string, v: unknown, key: Buffer | null = maskKey(), depth = 0): unknown {
-  if (v === null || v === undefined || depth > 6) return v ?? null;
+  if (v === null || v === undefined || depth > 8) return v ?? null;
   if (Array.isArray(v)) return v.map((x) => maskPersonalData(entityType, x, key, depth + 1));
   if (typeof v !== "object" || v instanceof Date) return v;
-  const people = PEOPLE.has(entityType);
+  const people = PEOPLE.has(entityType),
+    client = CLIENTS.has(entityType);
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-    if (x !== null && x !== undefined && x !== "" && (ALWAYS_MASKED.has(k) || (people && CONTACT.has(k))))
-      out[k] = masked(k, x, key);
+    if (
+      x !== null &&
+      x !== undefined &&
+      x !== "" &&
+      (ALWAYS_MASKED.has(k) ||
+        isSecretField(k, x) ||
+        (people && (CONTACT.has(k) || FREE_TEXT.has(k))) ||
+        (client && CLIENT_FIELDS.has(k)))
+    )
+      out[k] = typeof x === "string" && DEJA_MASQUE.test(x) ? x : masked(k, x, key);
     else out[k] = maskPersonalData(entityType, x, key, depth + 1);
   }
   return out;
@@ -136,7 +173,7 @@ export type AuditEntry = {
 
 export async function writeAudit(dbx: DB | Tx, entry: AuditEntry): Promise<void> {
   const req = currentRequestMeta();
-  await dbx.insert(schema.auditLog).values({
+  await ecrireJournal(dbx, {
     organizationId: entry.organizationId,
     userId: entry.userId,
     action: entry.action,

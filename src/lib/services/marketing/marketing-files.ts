@@ -1,26 +1,28 @@
 /**
  * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis, rangés par établissement pour être
  * retrouvés et réimprimés. Rien n'est modifiable : on dépose (PDF ou image), on renomme, on ouvre, on télécharge, on retire.
- * Droits : `marketing.view` (voir, ouvrir, télécharger), `marketing.manage` (déposer, renommer, retirer) ; établissement
- * vérifié ; chaque écriture auditée. Un fichier retiré reste en base (`archived_at`) mais n'est plus montré.
+ * Droits : `marketing.view` (voir, ouvrir, télécharger), `marketing.manage` (déposer, renommer, retirer, remettre) ;
+ * établissement vérifié ; chaque écriture auditée. Un fichier retiré reste en base (`archived_at`) et peut être remis.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { makeThumbnail } from "@/lib/files/thumb";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { MAX_FILE_BYTES, frSize, isFileKind, titleFromFileName, type FileKind } from "@/lib/fichiers/rules";
+import { PHOTO_COUPEE, photoCoupee } from "@/lib/images/photo-coupee";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class MarketingFileError extends DomainError {}
 
 const F = schema.marketingFiles;
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export type MarketingFileRow = {
   id: string;
@@ -70,7 +72,7 @@ const addSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || DATE_RE.test(v), "Date invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
 });
 
 /** Largeur maximale des miniatures de la liste (audit Marketing MK-12). */
@@ -102,10 +104,23 @@ export async function addMarketingFile(
     throw new MarketingFileError(`Le fichier fait ${frSize(input.bytes.length)} : ${frSize(MAX_FILE_BYTES)} au plus.`);
   const mime = sniffMime(input.bytes);
   if (!mime) throw new MarketingFileError("Format non pris en charge : PDF, JPEG, PNG ou WebP.");
+  if (mime !== "application/pdf" && photoCoupee(input.bytes)) throw new MarketingFileError(PHOTO_COUPEE);
   const title = v.title || titleFromFileName(v.fileName);
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   const thumb = await makeThumb(input.bytes, mime);
   return dbx.transaction(async (tx) => {
+    // Dépôt renvoyé après une coupure de réseau : le fichier déjà rangé est rendu, pas de doublon (C04-086).
+    const deja = await dejaSaisi(tx, F, `fichier-marketing:${v.establishmentId}:${sha256}`, {
+      organizationId: ctx.organizationId,
+      establishmentId: v.establishmentId,
+      kind: v.kind,
+      title,
+      sha256,
+      fileDate: v.fileDate,
+      createdBy: ctx.userId,
+      archivedAt: null,
+    });
+    if (deja) return deja.id;
     const [row] = await tx
       .insert(F)
       .values({
@@ -157,7 +172,7 @@ const editSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || DATE_RE.test(v), "Date invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
 });
 
 /** Renomme un fichier, change son type ou sa date (le fichier lui-même ne change jamais). */
@@ -205,6 +220,52 @@ export async function archiveMarketingFile(ctx: AccessContext, id: string, dbx: 
       entityType: "marketing_file",
       entityId: cur.id,
       before: { title: cur.title },
+    });
+  });
+}
+
+/** Fichiers retirés, le dernier retiré d'abord : un geste de trop se rattrape (appli MARKETING, tour 21). */
+export async function listArchivedMarketingFiles(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<{ id: string; title: string; archivedAt: Date }[]> {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await dbx
+    .select({ id: F.id, title: F.title, archivedAt: F.archivedAt })
+    .from(F)
+    .where(
+      and(eq(F.organizationId, ctx.organizationId), eq(F.establishmentId, establishmentId), isNotNull(F.archivedAt)),
+    )
+    .orderBy(desc(F.archivedAt))
+    .limit(30);
+  return rows.map((r) => ({ ...r, archivedAt: r.archivedAt! }));
+}
+
+/** Remet un fichier retiré dans la liste. */
+export async function restoreMarketingFile(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<void> {
+  assertPermission(ctx, "marketing.manage");
+  if (!isUuid(id)) throw new MarketingFileError("Fichier introuvable.", { code: "introuvable" });
+  const mine = and(eq(F.id, id), eq(F.organizationId, ctx.organizationId));
+  const [cur] = await dbx
+    .select({ establishmentId: F.establishmentId, title: F.title, archivedAt: F.archivedAt })
+    .from(F)
+    .where(mine);
+  if (!cur) throw new MarketingFileError("Fichier introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, cur.establishmentId, dbx);
+  // Déjà remis (double toucher, autre téléphone) : rien à refaire.
+  if (!cur.archivedAt) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(F).set({ archivedAt: null, updatedBy: ctx.userId, updatedAt: new Date() }).where(mine);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      establishmentId: cur.establishmentId,
+      action: "marketing_file.restore",
+      entityType: "marketing_file",
+      entityId: id,
+      after: { title: cur.title },
     });
   });
 }

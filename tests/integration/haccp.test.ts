@@ -11,6 +11,7 @@ import {
   getReceptionControl,
   readReceptionPhoto,
   haccpDashboard,
+  temperatureTotals,
   listEquipment,
   listReadings,
   listReceptionControls,
@@ -150,7 +151,7 @@ describe("relevés de température", () => {
     await setEquipmentArchived(A.ctx, congel, true);
     await expect(
       recordTemperatures(cook, { establishmentId: est, entries: [{ equipmentId: congel, temperature: "-19" }] }),
-    ).rejects.toThrow(/archivé/);
+    ).rejects.toThrow(/« Congélateur glaces » n'est plus suivi/);
     await setEquipmentArchived(A.ctx, congel, false);
   });
 });
@@ -230,8 +231,18 @@ describe("contrôles à réception", () => {
 describe("tableau de bord", () => {
   it("fraîcheur, tournée du jour et non-conformités", async () => {
     const [s] = await haccpDashboard(A.ctx, [est]);
-    expect(s!.temperatures.total).toBe(2);
+    const { rows } = await db.execute<{ last: string }>(
+      sql`select max(read_at)::text as last from temperature_readings where establishment_id = ${est} and cancelled_at is null`,
+    );
+    expect(s!.temperatures.last).toEqual(new Date(rows[0]!.last));
     expect(s!.temperatures.freshness).toBe("ok");
+    // Le Suivi affiche le nombre de relevés (la page tombait quand il manquait).
+    const { rows: n } = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from temperature_readings where establishment_id = ${est} and cancelled_at is null`,
+    );
+    expect(n[0]!.n).toBeGreaterThan(0);
+    expect((await temperatureTotals(A.ctx, [est])).get(est)).toBe(n[0]!.n);
+    await expect(temperatureTotals(B.ctx, [est])).rejects.toThrow();
     expect(s!.today.expected).toBe(3);
     expect(s!.today.equipment).toBe(2);
     expect(s!.receptions.total).toBe(1);

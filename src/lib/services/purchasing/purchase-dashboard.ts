@@ -6,8 +6,9 @@
  * gestion : Pennylane reste la comptabilité officielle. Aucune écriture.
  * Chaque fonction publique : permission, filtrage organization_id, contrôle d'établissement.
  */
-import { and, eq, gte, inArray, lte, min, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, lte, min, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { allFor } from "@/lib/db/concurrency";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure, type Period } from "@/lib/finance";
 import {
@@ -41,96 +42,130 @@ export async function purchaseDashboard(
     .from(schema.organizations)
     .where(eq(schema.organizations.id, ctx.organizationId));
   const isDemo = !!org?.isDemo;
-  if (!establishmentIds.length) return build(periods, [], [], null, Money.zero(), 0, isDemo);
+  if (!establishmentIds.length) return build(periods, [], [], [], null, null, Money.zero(), 0, isDemo);
 
   const received = and(
     eq(schema.purchaseOrders.organizationId, ctx.organizationId),
     inArray(schema.purchaseOrders.establishmentId, establishmentIds),
     eq(schema.purchaseOrders.status, "received"),
   );
-  const [first] = await dbx
-    .select({ d: min(schema.purchaseOrders.receivedDate) })
-    .from(schema.purchaseOrders)
-    .where(received);
-  const lineRows = await dbx
-    .select({
-      date: schema.purchaseOrders.receivedDate,
-      supplierId: schema.purchaseOrders.supplierId,
-      supplierName: schema.suppliers.name,
-      itemId: schema.purchaseOrderLines.itemId,
-      itemName: schema.purchaseItems.name,
-      family: schema.purchaseItems.family,
-      unit: schema.purchaseItems.unit,
-      quantity: schema.purchaseOrderLines.receivedQuantity,
-      lineHt: schema.purchaseOrderLines.receivedLineHt,
-    })
-    .from(schema.purchaseOrderLines)
-    .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
-    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
-    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
-    .where(
-      and(
-        received,
-        eq(schema.purchaseOrderLines.organizationId, ctx.organizationId),
-        gte(schema.purchaseOrders.receivedDate, periods.from),
-        lte(schema.purchaseOrders.receivedDate, today),
-        sql`${schema.purchaseOrderLines.receivedLineHt} IS NOT NULL`,
-      ),
-    );
-  const feeRows = await dbx
-    .select({
-      date: schema.purchaseOrders.receivedDate,
-      supplierId: schema.purchaseOrders.supplierId,
-      supplierName: schema.suppliers.name,
-      feeHt: schema.purchaseOrders.deliveryFeeHt,
-    })
-    .from(schema.purchaseOrders)
-    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
-    .where(
-      and(
-        received,
-        gte(schema.purchaseOrders.receivedDate, periods.from),
-        lte(schema.purchaseOrders.receivedDate, today),
-        sql`${schema.purchaseOrders.deliveryFeeHt} <> 0`,
-      ),
-    );
-  const [pending] = await dbx
-    .select({
-      total: sql<string>`COALESCE(SUM(${schema.purchaseOrders.totalHt}), 0)`,
-      count: sql<number>`COUNT(*)::int`,
-    })
-    .from(schema.purchaseOrders)
-    .where(
-      and(
-        eq(schema.purchaseOrders.organizationId, ctx.organizationId),
-        inArray(schema.purchaseOrders.establishmentId, establishmentIds),
-        inArray(schema.purchaseOrders.status, ["sent", "confirmed"]),
-      ),
-    );
-  const lines: ReceivedLine[] = lineRows.map((r) => ({
+  const lines = schema.purchaseOrderLines;
+  const receivedLines = and(received, eq(lines.organizationId, ctx.organizationId), isNotNull(lines.receivedLineHt));
+  const between = (p: Period) =>
+    and(gte(schema.purchaseOrders.receivedDate, p.from), lte(schema.purchaseOrders.receivedDate, p.to));
+  // Deux ans de réceptions, c'est des milliers de lignes : les totaux n'ont besoin que de la somme de chaque jour. Le détail
+  // (fournisseur, famille, produit) ne sert qu'au mois en cours et au même mois N-1.
+  const [firsts, dayRows, lineRows, feeRows, [pending]] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ d: min(schema.purchaseOrders.receivedDate) })
+        .from(schema.purchaseOrders)
+        .where(received)
+        .groupBy(schema.purchaseOrders.establishmentId),
+    () =>
+      dbx
+        .select({ date: schema.purchaseOrders.receivedDate, lineHt: sql<string>`SUM(${lines.receivedLineHt})::text` })
+        .from(lines)
+        .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, lines.orderId))
+        .where(and(receivedLines, between({ from: periods.from, to: today })))
+        .groupBy(schema.purchaseOrders.receivedDate),
+    () =>
+      dbx
+        .select({
+          date: schema.purchaseOrders.receivedDate,
+          supplierId: schema.purchaseOrders.supplierId,
+          supplierName: schema.suppliers.name,
+          itemId: schema.purchaseItems.id,
+          itemName: schema.purchaseItems.name,
+          family: schema.purchaseItems.family,
+          unit: schema.purchaseItems.unit,
+          quantity: lines.receivedQuantity,
+          lineHt: lines.receivedLineHt,
+        })
+        .from(lines)
+        .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, lines.orderId))
+        .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+        .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, lines.itemId))
+        .where(and(receivedLines, or(between(periods.month), between(periods.monthLastYear)))),
+    () =>
+      dbx
+        .select({
+          date: schema.purchaseOrders.receivedDate,
+          supplierId: schema.purchaseOrders.supplierId,
+          supplierName: schema.suppliers.name,
+          feeHt: schema.purchaseOrders.deliveryFeeHt,
+        })
+        .from(schema.purchaseOrders)
+        .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+        .where(
+          and(
+            received,
+            between({ from: periods.from, to: today }),
+            sql`${schema.purchaseOrders.deliveryFeeHt} <> 0`,
+            // Rien de livré : pas de frais (même règle que `orderAmountHt`).
+            sql`${schema.purchaseOrders.receivedHt} IS DISTINCT FROM 0`,
+          ),
+        ),
+    () =>
+      dbx
+        .select({
+          total: sql<string>`COALESCE(SUM(${schema.purchaseOrders.totalHt}), 0)`,
+          count: sql<number>`COUNT(*)::int`,
+        })
+        .from(schema.purchaseOrders)
+        .where(
+          and(
+            eq(schema.purchaseOrders.organizationId, ctx.organizationId),
+            inArray(schema.purchaseOrders.establishmentId, establishmentIds),
+            inArray(schema.purchaseOrders.status, ["sent", "confirmed"]),
+          ),
+        ),
+  ]);
+  // Première réception de chaque établissement : le groupe n'est comparable que depuis la dernière d'entre elles (C03-237).
+  const starts = firsts.flatMap((r) => (r.d ? [r.d] : [])).sort();
+  const days: DayTotal[] = dayRows.map((r) => ({ date: r.date!, lineHt: r.lineHt }));
+  const monthLines: ReceivedLine[] = lineRows.map((r) => ({
     ...r,
     date: r.date!,
     quantity: r.quantity ?? "0",
     lineHt: r.lineHt!,
   }));
   const fees: ReceivedFee[] = feeRows.map((r) => ({ ...r, date: r.date! }));
-  return build(periods, lines, fees, first?.d ?? null, Money.of(pending?.total ?? "0"), pending?.count ?? 0, isDemo);
+  return build(
+    periods,
+    days,
+    monthLines,
+    fees,
+    starts[0] ?? null,
+    starts.at(-1) ?? null,
+    Money.of(pending?.total ?? "0"),
+    pending?.count ?? 0,
+    isDemo,
+  );
 }
+
+/** Montant HT des lignes reçues un jour donné. */
+type DayTotal = Pick<ReceivedLine, "date" | "lineHt">;
 
 function build(
   periods: DashboardPeriods,
+  /** Totaux par jour, sur toute la profondeur lue. */
+  days: DayTotal[],
+  /** Lignes détaillées du mois en cours et du même mois N-1 seulement. */
   lines: ReceivedLine[],
   fees: ReceivedFee[],
   firstReception: string | null,
+  /** Tous les établissements reçoivent leurs commandes dans ALTAIR depuis ce jour. */
+  fullSince: string | null,
   pendingHt: Money,
   pendingCount: number,
   isDemo: boolean,
 ) {
   const computedAt = new Date().toISOString();
   const fig = (key: string, label: string, p: Period, formula: string): Figure => {
-    const covered = periodCovered(p, firstReception);
+    const covered = periodCovered(p, fullSince);
     const started = !!firstReception && firstReception <= p.to;
-    const value = started ? totalIn(lines, fees, p).toFixed() : null;
+    const value = started ? totalIn(days, fees, p).toFixed() : null;
     const warnings = !firstReception
       ? [
           "Aucune commande réceptionnée dans ALTAIR pour le moment : les achats apparaissent dès la première réception validée.",
@@ -139,9 +174,15 @@ function build(
         ? [
             `Aucune réception dans ALTAIR à cette date (première réception le ${firstReception.split("-").reverse().join("/")}).`,
           ]
-        : !covered
-          ? [`Période incomplète : première réception dans ALTAIR le ${firstReception.split("-").reverse().join("/")}.`]
-          : [];
+        : !covered && periodCovered(p, firstReception)
+          ? [
+              `Un établissement ne reçoit ses commandes dans ALTAIR que depuis le ${fullSince!.split("-").reverse().join("/")} : total incomplet avant cette date.`,
+            ]
+          : !covered
+            ? [
+                `Période incomplète : première réception dans ALTAIR le ${firstReception.split("-").reverse().join("/")}.`,
+              ]
+            : [];
     return {
       key,
       label,
@@ -169,11 +210,11 @@ function build(
     "Σ HT des lignes reçues (quantité livrée × prix livré) + frais de livraison HT des bons réceptionnés sur la période";
   // Une comparaison n'a de sens que sur une période entièrement couverte : sinon « Donnée manquante » (jamais un faux 0).
   const previous = (f: Figure) =>
-    periodCovered(f.period, firstReception)
+    periodCovered(f.period, fullSince)
       ? f
       : { ...f, value: null, status: "missing" as const, reliability: "none" as const };
   // Comparaison du mois par fournisseur, famille et produit : seulement si le même mois N-1 est entièrement couvert.
-  const n1 = periodCovered(periods.monthLastYear, firstReception);
+  const n1 = periodCovered(periods.monthLastYear, fullSince);
   return {
     periods,
     firstReception,
@@ -207,7 +248,7 @@ function build(
     ),
     months: periods.months.map((p) => ({
       period: p,
-      ht: firstReception && firstReception <= p.to ? totalIn(lines, fees, p) : null,
+      ht: firstReception && firstReception <= p.to ? totalIn(days, fees, p) : null,
     })),
   };
 }

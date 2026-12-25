@@ -1,6 +1,8 @@
+import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { D } from "./decimal";
 import { Money } from "./money";
 import { contentFromName, convertQuantity, convertToItemUnit, isMeasureUnit, type ItemContent } from "./stock";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 /**
  * Rapprochement d'un document fournisseur (bon de livraison lu sur photo, facture Pennylane) avec les lignes d'une
@@ -71,6 +73,26 @@ export function priceGapWithinTolerance(
   return priceGap.abs().lte(expectedPrice.abs().times(tol).div(100));
 }
 
+/**
+ * Écart de prix unitaire, au centime. Deux cas où l'arrondi trompait (audit 360° Achats, tour 13) :
+ * - le montant de la ligne est celui attendu, arrondi au centime près : aucun écart (3 × 1,335 € = 4,00 € imprimé) ;
+ * - produit à quelques centimes : 0,021 € devenu 0,024 € passait inaperçu, alors que 5 000 gobelets coûtent 15 € de plus. Sous
+ *   1 € l'unité, un écart d'au moins 1 % et 10 centimes sur la ligne compte, au dix-millième d'euro.
+ */
+export function unitPriceGap(price: D, expected: D, quantity: D | null, lineHt: D | null): D {
+  const zero = new D(0);
+  const real = price.minus(expected);
+  if (lineHt !== null && quantity !== null && lineHt.minus(quantity.times(expected)).abs().lte("0.005")) return zero;
+  const cents = price.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(expected.toDecimalPlaces(2, D.ROUND_HALF_UP));
+  const small =
+    expected.gt(0) &&
+    expected.lt(1) &&
+    quantity !== null &&
+    real.abs().div(expected).gte("0.01") &&
+    real.abs().times(quantity).gte("0.10");
+  return cents.isZero() && small ? real.toDecimalPlaces(4, D.ROUND_HALF_UP) : cents;
+}
+
 const STOP = new Set([
   "de",
   "du",
@@ -107,20 +129,24 @@ const STOP = new Set([
 ]);
 
 export function normalizeLabel(s: string): string {
-  return s
-    .replace(/œ/gi, "oe")
-    .replace(/æ/gi, "ae")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  return (
+    s
+      .replace(/œ/gi, "oe")
+      .replace(/æ/gi, "ae")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      // Toutes les lettres comptent : « 豆腐 » et « 面条 » ne sont pas le même libellé vide (C03-197).
+      .replace(/[^\p{L}\p{M}\p{Nd}]+|[ªº]/gu, " ")
+      .replace(/ {2,}/g, " ")
+      .trim()
+  );
 }
 function tokens(s: string): Set<string> {
   return new Set(
     normalizeLabel(s)
       .split(" ")
-      .filter((t) => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t))
+      .filter((t) => (t.length > 1 || horsAlphabetLatin(t)) && !STOP.has(t) && !/^x?\d+$/.test(t))
       .map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)),
   );
 }
@@ -137,12 +163,105 @@ export function labelSimilarity(a: string, b: string): number {
   return (common / Math.min(x.size, y.size)) * (common / Math.max(x.size, y.size)) ** 0.25;
 }
 
+/**
+ * Libellés d'une grande liste préparés une seule fois. Rend, pour un libellé cherché, le rang et la note (`labelSimilarity`) de
+ * ceux qui ont au moins `min` (> 0), dans l'ordre de la liste.
+ */
+export function labelIndex(labels: readonly string[]) {
+  const same = new Map<string, number[]>(),
+    byToken = new Map<string, number[]>();
+  const add = (m: Map<string, number[]>, k: string, i: number) => {
+    const list = m.get(k);
+    if (list) list.push(i);
+    else m.set(k, [i]);
+  };
+  const sizes = labels.map((label, i) => {
+    const words = tokens(label),
+      n = normalizeLabel(label);
+    if (n) add(same, n, i);
+    for (const t of words) add(byToken, t, i);
+    return words.size;
+  });
+  const common = new Uint32Array(labels.length);
+  return (label: string, min: number): { i: number; score: number }[] => {
+    const wanted = tokens(label),
+      twins = new Set(same.get(normalizeLabel(label))),
+      touched: number[] = [...twins].filter((i) => !sizes[i]);
+    for (const t of wanted) for (const i of byToken.get(t) ?? []) if (common[i]!++ === 0) touched.push(i);
+    const out: { i: number; score: number }[] = [];
+    for (const i of touched) {
+      const c = common[i]!,
+        size = sizes[i]!;
+      common[i] = 0;
+      const score = twins.has(i) ? 1 : (c / Math.min(wanted.size, size)) * (c / Math.max(wanted.size, size)) ** 0.25;
+      if (score >= min) out.push({ i, score });
+    }
+    return out.sort((a, b) => a.i - b.i);
+  };
+}
+
+/**
+ * Même ressemblance que `labelSimilarity`, pour comparer beaucoup de libellés à une grande liste : les mots de la liste sont
+ * préparés une fois, et seuls les libellés qui partagent un mot sont notés. À note égale, le premier de la liste l'emporte.
+ */
+export function labelMatcher<T extends { name: string }>(items: readonly T[]) {
+  const sizes = items.map((i) => tokens(i.name).size);
+  const same = new Map<string, number>(),
+    byToken = new Map<string, number[]>();
+  items.forEach((it, i) => {
+    const n = normalizeLabel(it.name);
+    if (n && !same.has(n)) same.set(n, i);
+    for (const t of tokens(it.name)) {
+      const list = byToken.get(t);
+      if (list) list.push(i);
+      else byToken.set(t, [i]);
+    }
+  });
+  return (name: string): { item: T; score: number } | null => {
+    const twin = same.get(normalizeLabel(name));
+    if (twin !== undefined) return { item: items[twin]!, score: 1 };
+    const wanted = tokens(name),
+      common = new Map<number, number>();
+    for (const t of wanted) for (const i of byToken.get(t) ?? []) common.set(i, (common.get(i) ?? 0) + 1);
+    let best = -1,
+      score = 0;
+    for (const [i, c] of common) {
+      const s = (c / Math.min(sizes[i]!, wanted.size)) * (c / Math.max(sizes[i]!, wanted.size)) ** 0.25;
+      if (s > score || (s === score && i < best)) {
+        score = s;
+        best = i;
+      }
+    }
+    return best < 0 ? null : { item: items[best]!, score };
+  };
+}
+
 export const MATCH_THRESHOLD = 0.6;
 
-function score(e: ExpectedLine, d: DocumentLine): number {
-  const ref = d.reference ? normalizeLabel(d.reference) : "";
-  if (ref && (e.references ?? []).some((r) => normalizeLabel(r) === ref)) return 1.01;
-  return Math.max(labelSimilarity(e.name, d.label), ...(e.aliases ?? []).map((a) => labelSimilarity(a, d.label)));
+/** Lignes attendues qui ressemblent à une ligne du document (rang → note) ; 1,01 pour la même référence. */
+function expectedScorer(expected: readonly ExpectedLine[]) {
+  const labels: string[] = [],
+    owner: number[] = [],
+    byRef = new Map<string, Set<number>>();
+  expected.forEach((e, i) => {
+    for (const label of new Set([e.name, ...(e.aliases ?? [])])) {
+      labels.push(label);
+      owner.push(i);
+    }
+    for (const r of e.references ?? []) {
+      const key = normalizeLabel(r);
+      byRef.set(key, (byRef.get(key) ?? new Set()).add(i));
+    }
+  });
+  const near = labelIndex(labels);
+  return (d: DocumentLine): Map<number, number> => {
+    const out = new Map<number, number>();
+    for (const { i, score } of near(d.label, MATCH_THRESHOLD))
+      out.set(owner[i]!, Math.max(score, out.get(owner[i]!) ?? 0));
+    const ref = d.reference ? normalizeLabel(d.reference) : "";
+    if (ref) for (const i of byRef.get(ref) ?? []) out.set(i, 1.01);
+    return out;
+  };
 }
 
 const UNIT_ALIASES: Record<string, string> = {
@@ -214,7 +333,7 @@ const UNIT_ALIASES: Record<string, string> = {
 const COUNT = new Set(["pièce", "bouteille", "botte"]);
 function unitOf(u: string | null | undefined): string | null {
   if (!u) return null;
-  return UNIT_ALIASES[normalizeLabel(u).replace(/ /g, "")] ?? u;
+  return valeurDe(UNIT_ALIASES, normalizeLabel(u).replace(/ /g, "")) ?? u;
 }
 
 /**
@@ -340,8 +459,7 @@ export function compareLine(
   const expQ = new D(e.quantity),
     expP = new D(e.unitPriceHt);
   const quantityGap = docQ === null ? null : docQ.minus(expQ);
-  const priceGap =
-    price === null ? null : price.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(expP.toDecimalPlaces(2, D.ROUND_HALF_UP));
+  const priceGap = price === null ? null : unitPriceGap(price, expP, docQ, lineHt);
   if (quantityGap !== null && !quantityGap.isZero()) gaps.push(docQ!.isZero() ? "manquant" : "quantite");
   const tolerated =
     priceGap !== null && !priceGap.isZero() && priceGapWithinTolerance(priceGap, expP, opts.priceTolerancePct);
@@ -367,22 +485,50 @@ export function compareLine(
   };
 }
 
+const sumOf = (a: string | null | undefined, b: string | null | undefined): string | null => {
+  const [x, y] = [dec(a), dec(b)];
+  return x === null || y === null ? null : x.plus(y).toString();
+};
+
+/**
+ * Un même produit livré en deux lignes (deux lots, deux caisses pesées) est réuni avant le rapprochement : sinon la première
+ * ligne passait pour une quantité manquante et la seconde pour un produit « en plus » (audit 360°, C03-121). Seulement si le
+ * libellé, la référence, l'unité et le prix unitaire sont identiques et les deux quantités lisibles, et si une seule ligne de la commande peut correspondre.
+ */
+function mergeSplitLines(scores: ReturnType<typeof expectedScorer>, doc: readonly DocumentLine[]): DocumentLine[] {
+  const out: DocumentLine[] = [];
+  const seen = new Map<string, number>();
+  for (const d of doc) {
+    const key = [d.label, d.reference ?? "", d.unit ?? "", dec(d.unitPriceHt)?.toString() ?? ""]
+      .map(normalizeLabel)
+      .join("|");
+    const at = seen.get(key);
+    const first = at === undefined ? null : out[at]!;
+    const quantity = first ? sumOf(first.quantity, d.quantity) : null;
+    if (first && quantity !== null && normalizeLabel(d.label) && scores(d).size === 1) {
+      out[at!] = { ...first, quantity, lineHt: sumOf(first.lineHt, d.lineHt) };
+      continue;
+    }
+    if (at === undefined) seen.set(key, out.length);
+    out.push(d);
+  }
+  return out;
+}
+
 /**
  * Rapproche les lignes du document des lignes attendues (meilleure ressemblance d'abord, une ligne au plus de chaque côté).
  * Renvoie les lignes attendues dans leur ordre, puis les lignes du document en plus.
  */
 export function matchDocument(
   expected: readonly ExpectedLine[],
-  doc: readonly DocumentLine[],
+  read: readonly DocumentLine[],
   opts: MatchOptions = {},
 ) {
+  // Produits et libellés connus préparés une fois : les relire à chaque ligne arrêtait le serveur (C13-099).
+  const scores = expectedScorer(expected);
+  const doc = mergeSplitLines(scores, read);
   const pairs: { i: number; j: number; s: number }[] = [];
-  expected.forEach((e, i) =>
-    doc.forEach((d, j) => {
-      const s = score(e, d);
-      if (s >= MATCH_THRESHOLD) pairs.push({ i, j, s });
-    }),
-  );
+  doc.forEach((d, j) => scores(d).forEach((s, i) => pairs.push({ i, j, s })));
   pairs.sort((a, b) => b.s - a.s || a.i - b.i || a.j - b.j);
   const ei = new Map<number, { j: number; s: number }>(),
     used = new Set<number>();
@@ -420,3 +566,13 @@ export const GAP_LABELS: Record<GapKind, string> = {
   en_plus: "En plus (non commandé)",
   a_verifier: "À vérifier",
 };
+
+/** Surfacturation ligne à ligne : somme des incidences positives seulement. */
+export function overchargedHt(m: DocumentMatch): Money {
+  return Money.sum(
+    // Ligne sans écart signalé (prix dans la tolérance réglée, lot 2 de l'audit du 20/12) : rien à réclamer.
+    m.lines.map((l) =>
+      l.gaps.length && l.impactHt && !l.impactHt.isNegative() && !l.impactHt.isZero() ? l.impactHt : Money.zero(),
+    ),
+  );
+}

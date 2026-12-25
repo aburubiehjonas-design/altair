@@ -3,13 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  getWeek,
-  publishedPlanningPdf,
-  saveDayNote,
-  setWeekPublished,
-} from "@/lib/services/team/planning";
+import { createShift, saveDayNote, setWeekPublished } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
+import { publishedPlanningPdf } from "@/lib/services/team/planning-impression";
 import { publishedWeek } from "@/lib/services/team/employee-space";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -111,6 +107,10 @@ describe("notes du jour", () => {
     await saveDayNote(A.ctx, est, MON, "  Livraison   Metro 9h ");
     expect((await getWeek(A.ctx, est, MON)).notes).toEqual({ [MON]: "Livraison Metro 9h" });
     await saveDayNote(A.ctx, est, MON, "Privatisation le soir");
+    // Note changée par un collègue depuis l'ouverture : prévenue, puis gardée au deuxième envoi (C02-141).
+    await expect(saveDayNote(A.ctx, est, MON, "Fermé", undefined, "Livraison Metro 9h")).rejects.toThrow(
+      /Privatisation le soir/,
+    );
     const [u] = await db
       .select()
       .from(schema.users)

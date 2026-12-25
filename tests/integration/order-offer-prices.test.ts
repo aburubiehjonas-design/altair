@@ -1,22 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { createRule, runAutomations } from "@/lib/services/steering/automations";
 import type { PurchaseOrderPayload } from "@/lib/services/steering/automation-drafts";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { archiveOffer, offerPricesFor, saveOffer } from "@/lib/services/purchasing/supplier-offers";
-import {
-  createOrder,
-  getOrder,
-  orderCatalog,
-  otherOrderableItems,
-  reorderOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder, orderCatalog, otherOrderableItems, reorderOrder } from "@/lib/services/purchasing/orders-lecture";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

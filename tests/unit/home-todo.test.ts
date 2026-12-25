@@ -1,17 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
+  fromAbsenceRequests,
+  fromDeliveries,
+  fromOpenGaps,
+  groupAcrossPlaces,
   dayMoment,
   fitInTime,
+  laterText,
+  sortedByMoment,
   formatMinutes,
   fromHaccpNow,
+  fromHygieneTraining,
+  foldTasks,
   fromWatchItem,
   parisHourOf,
   parseTimeChoice,
+  offersTimeChoice,
   rankTodos,
   totalMinutes,
   type TodoTask,
 } from "@/lib/home/todo";
-import type { NowTask } from "@/lib/haccp/now";
+import { buildNowList, controlsIn, type NowTask } from "@/lib/haccp/now";
+import { dayTiles } from "@/components/home/service-briefing";
 
 const t = (o: Partial<TodoTask> & { key: string }): TodoTask => ({
   module: "rh",
@@ -60,6 +70,22 @@ describe("accueil « À faire » : règle de priorité", () => {
     expect(fitInTime(ranked, null).shown).toHaveLength(4);
   });
 
+  it("une tâche urgente écartée par le temps choisi se dit (C08-154)", () => {
+    const list = [
+      t({ key: "a", level: "urgent", minutes: 5 }),
+      t({ key: "b", level: "urgent", minutes: 60 }),
+      t({ key: "c", level: "semaine", minutes: 40 }),
+    ];
+    expect(fitInTime(list, 15)).toMatchObject({ hidden: 2, hiddenUrgent: 1 });
+    expect(fitInTime(list, null).hiddenUrgent).toBe(0);
+    expect(laterText(13, 3)).toBe("13 autres tâches, dont 3 urgentes, quand vous aurez plus de temps");
+    expect(laterText(2, 1)).toBe("2 autres tâches, dont 1 urgente, quand vous aurez plus de temps");
+    expect(laterText(2, 2)).toBe("2 autres tâches urgentes quand vous aurez plus de temps");
+    expect(laterText(4, 0)).toBe("4 autres tâches quand vous aurez plus de temps");
+    expect(laterText(1, 0)).toBe("1 autre tâche quand vous aurez plus de temps");
+    expect(laterText(1, 1)).toBe("1 autre tâche urgente quand vous aurez plus de temps");
+  });
+
   it("si même la première tâche ne tient pas, elle est montrée seule", () => {
     const r = fitInTime([t({ key: "long", minutes: 30 })], 15);
     expect(r.shown.map((x) => x.key)).toEqual(["long"]);
@@ -75,6 +101,16 @@ describe("accueil « À faire » : règle de priorité", () => {
     expect(formatMinutes(60)).toBe("1 h");
     expect(formatMinutes(75)).toBe("1 h 15");
     expect(formatMinutes(125)).toBe("2 h 05");
+  });
+});
+
+describe("accueil « À faire » : liste longue (C08-134)", () => {
+  const list = (n: number) => Array.from({ length: n }, (_, i) => i);
+  it("cinq tâches puis la suite repliée ; l'urgent toujours entier ; jamais une seule tâche repliée", () => {
+    expect(foldTasks("semaine", list(9))).toEqual({ first: list(5), rest: [5, 6, 7, 8] });
+    expect(foldTasks("semaine", list(6)).rest).toEqual([]);
+    expect(foldTasks("temps", list(7)).rest).toHaveLength(2);
+    expect(foldTasks("urgent", list(30))).toEqual({ first: list(30), rest: [] });
   });
 });
 
@@ -104,7 +140,7 @@ describe("accueil « À faire » : sources", () => {
       href: "/equipe/2",
       action: "Fiche",
     });
-    expect(essai).toMatchObject({ level: "semaine", minutes: 10, date: "2026-12-18", action: "Fiche" });
+    expect(essai).toMatchObject({ level: "semaine", minutes: 10, date: "2026-12-18", action: "Décider" });
     const cp = fromWatchItem({
       key: "cp-n1",
       severity: "orange",
@@ -113,7 +149,26 @@ describe("accueil « À faire » : sources", () => {
       href: "/rh/conges",
       action: "Congés",
     });
-    expect(cp.minutes).toBe(10);
+    expect(cp).toMatchObject({ minutes: 10, action: "Planifier" });
+    // Sans mot de paie ni « rien n'est bloqué » dans l'urgent (C08-157).
+    const rh = (key: string, title: string, detail = "") =>
+      fromWatchItem({ key, severity: "rouge", title, detail, href: "/rh", action: "Page" });
+    expect(rh("cp-n1", "CP N-1 à solder avant le 31/05").title).toBe("Congés de l'an dernier à solder avant le 31/05");
+    expect(rh("bande", "Bande d'heures ≠ 0 au 31/12").title).toBe("Compteurs d'heures à solder au 31/12");
+    expect(
+      rh("planning-alertes", "Planning de la semaine", "2 alertes (repos, durées…) : à regarder, rien n'est bloqué"),
+    ).toMatchObject({ title: "Alertes sur le planning de la semaine", detail: "2 alertes (repos, durées…)" });
+    // Le bouton dit le geste, jamais le nom de la page (C08-135).
+    for (const [key, action] of [
+      ["planning-alertes", "Regarder"],
+      ["heures-a-confirmer", "Confirmer"],
+      ["cp-a-confirmer", "Confirmer"],
+      ["retour-arret-1", "Informer"],
+    ] as const)
+      expect(
+        fromWatchItem({ key, severity: "orange", title: "", detail: "", href: "/rh", action: "Page" }).action,
+        key,
+      ).toBe(action);
     const sig = fromWatchItem({
       key: "signatures",
       severity: "bleu",
@@ -151,6 +206,12 @@ describe("accueil « À faire » : sources", () => {
       "2026-12-14",
       { homeHref: "/haccp" },
     );
+    // Tour 29 : avant 4 h, l'heure limite dépassée est celle d'hier, sauf une heure d'après minuit.
+    const night = (due: string) =>
+      fromHaccpNow([task("Hotte", "nettoyage", "en_retard", due)], "2027-01-01", { homeHref: "/haccp", eve: true })[0]!
+        .detail;
+    expect(night("15:00")).toContain("prévu hier à 15:00");
+    expect(night("00:15")).toContain("prévu à 00:15");
     // UX-A3 (audit v0.610) : le relevé du soir apparaît aussi, en ambre (« cette semaine »), jamais en rouge avant l'heure.
     expect(out).toHaveLength(3);
     expect(out[0]).toMatchObject({
@@ -181,8 +242,19 @@ describe("accueil « À faire » : sources", () => {
     const out = fromHaccpNow(list, "2026-12-19", { homeHref: "/haccp" });
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ level: "semaine", title: "16 nettoyages", minutes: 80 });
-    expect(out[0]!.detail).toContain("avant 15:00");
+    // L'heure d'abord : la liste des noms peut être coupée au téléphone (tour 42).
+    expect(out[0]!.detail).toBe("avant 15:00 · Poste 0, Poste 1, Poste 2…");
     expect(out.some((t) => t.level === "urgent")).toBe(false);
+  });
+});
+
+describe("Accueil : « J'ai 15 min » (tour 42)", () => {
+  it("proposé seulement si tout ne tient pas dans le plus petit choix, ou si un choix est déjà fait", () => {
+    const two = [t({ key: "a" }), t({ key: "b" })];
+    expect(offersTimeChoice(two, null)).toBe(false);
+    expect(offersTimeChoice(two, 15)).toBe(true);
+    expect(offersTimeChoice([...two, t({ key: "c", minutes: 30 })], null)).toBe(true);
+    expect(offersTimeChoice([t({ key: "c", minutes: 30 })], null)).toBe(false);
   });
 });
 
@@ -211,6 +283,58 @@ describe("Accueil : une tâche regroupée pour tous les restaurants (UX-28, lot 
     ]);
     expect(out.map((x) => x.key)).toEqual(["a-groupe", "d", "e"]);
     expect(out[0]).toMatchObject({ detail: "Brasserie (2), Café", minutes: 30, date: "2027-05-20", href: "/rh?k=a" });
+  });
+});
+
+describe("Accueil : nombres justes quand des tâches se regroupent (audit 360°, tour 9)", () => {
+  const releve = (n: number, count: number): NowTask[] =>
+    Array.from({ length: n }, (_, i) => ({
+      key: `r${i}`,
+      kind: "releve" as const,
+      state: "en_retard" as const,
+      title: `Tournée ${i}`,
+      detail: null,
+      dueBy: "11:00",
+      href: "/haccp/releves",
+      count,
+      why: {} as NowTask["why"],
+    }));
+  const of = (place: string, n: number, count = 1) =>
+    fromHaccpNow(releve(n, count), "2026-12-23", { establishment: place, homeHref: "/haccp" }).map((t) => ({
+      ...t,
+      place,
+    }));
+
+  it("deux restaurants, 5 et 3 relevés en retard : « 8 relevés », pas « 5 » ni deux lignes", () => {
+    const out = groupAcrossPlaces([...of("Brasserie", 5), ...of("Café", 3)]);
+    expect(out.map((t) => [t.title, t.detail])).toEqual([["8 relevés de température en retard", "Brasserie, Café"]]);
+    expect(groupAcrossPlaces([...of("Brasserie", 1), ...of("Café", 1)])[0]!.title).toBe(
+      "2 relevés de température en retard",
+    );
+  });
+
+  it("une tournée de 12 appareils ne s'annonce pas en 2 minutes", () => {
+    expect(of("Brasserie", 1, 12)[0]!.minutes).toBe(12);
+    expect(of("Brasserie", 1, 1)[0]!.minutes).toBe(2);
+  });
+
+  it("livraisons : plus de trois du même genre tiennent sur une ligne ; date passée, une commande se reçoit", () => {
+    const row = (id: string, state: "en_retard" | "aujourdhui" | "a_venir", toTransmit = false) => ({
+      id,
+      supplierName: `Fournisseur ${id}`,
+      establishmentName: "Café",
+      state,
+      toTransmit,
+      expectedDate: "2026-12-20",
+      totalHt: "10",
+    });
+    const late = ["1", "2", "3", "4"].map((i) => row(i, "en_retard", true));
+    expect(fromDeliveries([...late, row("5", "a_venir"), row("6", "a_venir", true)], () => null)).toMatchObject([
+      { title: "Transmettre la commande à Fournisseur 6", level: "urgent", href: "/achats/commandes/6" },
+      { title: "4 livraisons en retard", minutes: 20, href: "/achats/receptions" },
+    ]);
+    const tile = dayTiles({ deliveries: { today: ["Primeur A"], late: 2, unsent: 1 } }, undefined, null)[0]!;
+    expect(tile).toMatchObject({ value: "Primeur A", detail: "1 commande à transmettre · 2 en retard", warn: true });
   });
 });
 
@@ -265,8 +389,187 @@ describe("ordre selon le moment de la journée (UX-35)", () => {
     }
   });
 
+  it("le tri du moment n'est annoncé que s'il départage deux modules du même niveau (C08-160)", () => {
+    expect(sortedByMoment([t("a", "rh"), t("b", "finance")])).toBe(true);
+    expect(sortedByMoment([t("a", "rh"), t("b", "rh")])).toBe(false);
+    expect(sortedByMoment([t("a", "rh", "urgent"), t("b", "haccp", "urgent"), t("c", "rh")])).toBe(false);
+  });
+
+  it("dans « Urgent », l'hygiène passe avant le reste à toute heure (C08-153)", () => {
+    const list = [t("planning", "rh", "urgent"), t("impayé", "finance", "urgent"), t("température", "haccp", "urgent")];
+    for (const h of [2, 8, 12, 16, 20])
+      expect(rankTodos(list, dayMoment(h)).map((x) => x.key)).toEqual(["température", "planning", "impayé"]);
+  });
+
   it("lit l'heure de Paris (hiver UTC+1, été UTC+2)", () => {
     expect(parisHourOf(new Date("2026-12-16T10:30:00Z"))).toBe(11);
     expect(parisHourOf(new Date("2026-07-01T10:30:00Z"))).toBe(12);
+  });
+});
+
+describe("tuile HACCP de l'accueil (audit 360°, chantier 08, tour 3)", () => {
+  const frigo = (id: string, todayCount: number) => ({ id, name: id, kind: "refrigerateur", perDay: 2, todayCount });
+  const left = (n: number) =>
+    controlsIn(
+      buildNowList({
+        nowHHMM: "10:00",
+        query: "",
+        readingTimes: [],
+        equipment: ["A", "B", "C"].map((id) => frigo(id, n)),
+        cleaning: [],
+        checklists: [],
+        deliveries: { expected: 2, controlled: 0 },
+      }),
+    );
+  it("compte chaque relevé et chaque livraison : le total ne change pas quand on avance", () => {
+    expect(left(0)).toBe(8);
+    // Une tournée faite : 3 relevés de plus, 3 contrôles de moins.
+    expect(3 + left(1)).toBe(8);
+  });
+  it("avant 4 h, la tuile dit qu'il s'agit du service d'hier", () => {
+    const label = (eve: boolean) => dayTiles({}, { done: 3, left: 5, late: 0, eve }, null)[0]!;
+    expect(label(true)).toMatchObject({ label: "HACCP, service d'hier", value: "3/8 faits" });
+    expect(label(false).label).toBe("HACCP");
+  });
+});
+
+describe("accueil « À faire » : rappels, écarts et demandes (tour 11)", () => {
+  const o = { establishmentId: "e1", place: null, manage: true };
+  const g = (source: string, title: string, proposed = false) => ({ source, title, proposed });
+
+  it("sépare le produit rappelé à coup sûr de celui à vérifier", () => {
+    const r = fromOpenGaps(
+      [
+        g("rappel_produit", "Rappel produit (concerné) : Comté"),
+        g("rappel_produit", "Rappel produit (probablement concerné) : Brie"),
+        g("rappel_produit", "Rappel produit (à vérifier) : Beurre"),
+      ],
+      o,
+    );
+    expect(r.map((x) => [x.title, x.level, x.detail])).toEqual([
+      ["2 produits rappelés : ne pas servir", "urgent", "Comté, Brie"],
+      ["Rappel de produit à vérifier", "urgent", "Beurre"],
+    ]);
+  });
+
+  it("le rappel passe devant une autre urgence, même plus ancienne et d'un module du moment", () => {
+    const [recall] = fromOpenGaps([g("rappel_produit", "Rappel produit (concerné) : Comté")], o);
+    const late = t({ key: "dpae", level: "urgent", date: "2026-01-01" });
+    expect(rankTodos([late, recall!], dayMoment(16)).map((x) => x.module)).toEqual(["haccp", "rh"]);
+  });
+
+  it("un froid hors plage est urgent, un relevé oublié non ; l'équipe ne revoit pas ce qui attend une validation", () => {
+    expect(fromOpenGaps([g("releves_manquants", "Relevés manquants")], o)[0]!.level).toBe("semaine");
+    const rows = [g("releve_hors_plage", "Frigo 1 à 9 °C", true), g("releves_manquants", "Relevés manquants")];
+    expect(fromOpenGaps(rows, o)[0]).toMatchObject({
+      title: "2 écarts d'hygiène à traiter",
+      level: "urgent",
+      detail: "Frigo 1 à 9 °C, Relevés manquants · dont 1 à valider",
+    });
+    expect(fromOpenGaps(rows, { ...o, manage: false })[0]).toMatchObject({
+      title: "Écart d'hygiène à traiter",
+      level: "semaine",
+    });
+    expect(fromOpenGaps([], o)).toEqual([]);
+  });
+
+  it("plusieurs demandes d'absence tiennent sur une ligne, à la date la plus proche", () => {
+    const d = (firstName: string, startDate: string) => ({
+      firstName,
+      lastName: "Test",
+      startDate,
+      endDate: startDate,
+    });
+    expect(fromAbsenceRequests([])).toEqual([]);
+    expect(fromAbsenceRequests([d("Ana", "2027-02-01")])[0]).toMatchObject({ detail: "le 01/02/2027" });
+    expect(fromAbsenceRequests([d("Ana", "2027-02-01"), d("Bob", "2027-01-10")])[0]).toMatchObject({
+      title: "2 demandes d'absence à décider",
+      detail: "Ana Test, Bob Test",
+      date: "2027-01-10",
+    });
+  });
+});
+
+describe("accueil « Aujourd'hui » : réservations", () => {
+  it("aucune réservation se dit comme les livraisons, pas « 0 couvert » (C08-159)", () => {
+    const tile = (bookings: { count: number; covers: number } | null) =>
+      dayTiles({ bookings } as never, null, "/reservations").find((t) => t.key === "bookings");
+    expect(tile({ count: 0, covers: 0 })).toMatchObject({ value: "Aucune ce jour", detail: "rien de réservé" });
+    expect(tile({ count: 2, covers: 7 })).toMatchObject({ value: "7 couverts", detail: "2 réservations" });
+    expect(tile(null)).toMatchObject({ value: "Donnée manquante", detail: null });
+  });
+});
+
+describe("accueil « À faire » : obligations", () => {
+  const o = { establishmentId: "e1", place: null };
+  const renewal = (name: string, validUntil: string, state: "rappel_depasse" | "a_renouveler") => ({
+    employeeId: name,
+    name,
+    validUntil,
+    state,
+  });
+  it("personne de formé à l'hygiène : dit dès qu'il y a une équipe, jamais pour un restaurant sans salarié (C08-162)", () => {
+    expect(fromHygieneTraining({ staff: 0, trained: 0, renewals: [] }, o)).toEqual([]);
+    expect(fromHygieneTraining({ staff: 4, trained: 1, renewals: [] }, o)).toEqual([]);
+    expect(fromHygieneTraining({ staff: 4, trained: 0, renewals: [] }, o)[0]).toMatchObject({
+      title: "Personne n'est formé à l'hygiène",
+      level: "semaine",
+      href: "/haccp/personnel?e=e1",
+    });
+  });
+  it("recyclage : à la date choisie, pas avant", () => {
+    const s = (renewals: ReturnType<typeof renewal>[]) => ({ staff: 4, trained: 2, renewals });
+    expect(fromHygieneTraining(s([renewal("Ana", "2027-02-01", "a_renouveler")]), o)).toEqual([]);
+    expect(
+      fromHygieneTraining(
+        s([renewal("Bob", "2026-12-02", "rappel_depasse"), renewal("Ana", "2026-12-01", "rappel_depasse")]),
+        o,
+      )[0],
+    ).toMatchObject({ title: "Formation à l'hygiène à renouveler", detail: "Bob, Ana", date: "2026-12-01" });
+  });
+  it("un accident à déclarer sous 48 h passe après un produit rappelé et avant les nettoyages en retard (C08-161)", () => {
+    const list = [
+      t({ key: "nettoyages", module: "haccp", level: "urgent" }),
+      t({ key: "accident", module: "administratif", level: "urgent", first: true }),
+      t({ key: "rappel", module: "haccp", level: "urgent", first: true }),
+    ];
+    for (const h of [8, 12, 16, 2])
+      expect(rankTodos(list, dayMoment(h)).map((x) => x.key)).toEqual(["rappel", "accident", "nettoyages"]);
+  });
+});
+
+describe("accueil « À faire » : un détail ne se répète pas (C08-164, C08-165)", () => {
+  const round = (dueBy: string, detail: string) =>
+    ({
+      key: `releve:${dueBy}`,
+      kind: "releve",
+      title: `Températures ${dueBy.replace(":", " h ")}`,
+      detail,
+      dueBy,
+      state: "en_retard",
+      href: "/haccp/releves",
+      count: 2,
+    }) as Parameters<typeof fromHaccpNow>[0][number];
+  const o = { establishment: "Brasserie Fictive", homeHref: "/haccp" };
+  it("une tournée de températures donne l'heure une fois et nomme les appareils", () => {
+    expect(fromHaccpNow([round("11:00", "Frigo 1, Congélateur")], "2026-12-25", o)[0]!.detail).toBe(
+      "prévu à 11:00 · Brasserie Fictive · Frigo 1, Congélateur",
+    );
+    // Deux tournées des mêmes appareils : chacun est cité une fois.
+    expect(
+      fromHaccpNow([round("11:00", "Frigo 1, Congélateur"), round("15:00", "Frigo 1")], "2026-12-25", o)[0]!.detail,
+    ).toBe("prévu à 11:00 · Brasserie Fictive · Frigo 1, Congélateur");
+  });
+  it("le même écart plusieurs jours tient en une phrase", () => {
+    const g = (title: string) => ({ source: "nettoyage_manquant", title, proposed: false });
+    const detail = (titles: string[]) =>
+      fromOpenGaps(titles.map(g), { establishmentId: "e1", place: null, manage: true })[0]!.detail;
+    const clean = "Nettoyage non enregistré le ";
+    expect(
+      detail([clean + "22/12/2026", clean + "23/12/2026", "Relevés de température incomplets le 23/12/2026"]),
+    ).toBe("Nettoyage non enregistré (2 jours), Relevés de température incomplets le 23/12/2026");
+    expect(detail([clean + "22/12/2026"])).toBe("Nettoyage non enregistré le 22/12/2026");
+    // Le même texte deux fois le même jour : rien à compter.
+    expect(detail(["Frigo 1 à 9 °C", "Frigo 1 à 9 °C"])).toBe("Frigo 1 à 9 °C");
   });
 });

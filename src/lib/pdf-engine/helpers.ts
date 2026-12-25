@@ -1,0 +1,471 @@
+/**
+ * AltairPDF : briques communes aux outils (écriture, contrôle, images, lecture OCR). Serveur seulement.
+ */
+import { randomBytes } from "node:crypto";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
+import { openPdf } from "./open-pdf";
+import { cleanJpeg, cleanPhotos } from "./photo-metadata";
+import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
+import { tooManyAnnots } from "./stream-bytes";
+import { PdfEngineError, runEngine } from "./exec";
+import { ensureSize, jpegOrientation } from "./geometry";
+import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
+import { evenLight, strokesOnly } from "./ocr-light";
+import { straighten, tiltOfImage } from "./skew";
+import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
+import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
+import { checkPdf, listFiles, type QcCheck } from "./qc";
+import { unreadableTiff } from "./tiff-header";
+import { isImageFormat, sniffFormat, type RealFormat } from "./sniff";
+
+export interface Produced {
+  name: string;
+  path: string;
+  mime: string;
+  checks: QcCheck[];
+}
+
+export interface ToolRun {
+  outputs: Produced[];
+  /** Phrases courtes montrées à côté du résultat (limites, choix du moteur, ce qui n'a pas pu être fait). */
+  notes: string[];
+  /** Données de rapport (analyse, OCR, vérification, comparaison). */
+  data?: unknown;
+  /** Moteurs réellement utilisés. */
+  engines: string[];
+}
+
+export type Opts = Record<string, string>;
+export const PDF_MIME = "application/pdf";
+export const stem = (name: string) =>
+  basename(name)
+    .replace(/\.[^.]+$/, "")
+    .slice(0, 80) || "document";
+
+export async function qpdfOk(dir: string, args: string[], what: string) {
+  const r = await runEngine("qpdf", args, { cwd: dir });
+  if (r.code !== 0 && r.code !== 3)
+    throw new PdfEngineError(
+      `${what} impossible : ce PDF est abîmé ou écrit de façon inhabituelle. Passez-le d'abord dans « Réparer », puis recommencez.`,
+    );
+}
+
+/** Petits travaux indépendants menés à plusieurs (`lanes`, trois d'ordinaire), résultats dans l'ordre. Une erreur arrête la suite et ressort une fois tout terminé. */
+export async function mapLanes<I, O>(
+  items: readonly I[],
+  work: (item: I, i: number) => Promise<O>,
+  count = 3,
+): Promise<O[]> {
+  const out: O[] = [];
+  let next = 0;
+  let failed = false;
+  const lane = async () => {
+    while (!failed && next < items.length) {
+      const i = next++;
+      try {
+        out[i] = await work(items[i]!, i);
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
+    }
+  };
+  const lanes = await Promise.allSettled(Array.from({ length: count }, lane));
+  const bad = lanes.find((l) => l.status === "rejected");
+  if (bad) throw bad.reason;
+  return out;
+}
+
+export async function pdfOut(
+  dir: string,
+  path: string,
+  name: string,
+  src: PreparedPdf | null,
+  expect: Parameters<typeof checkPdf>[2] = {},
+): Promise<Produced> {
+  const checks = await checkPdf(dir, path, {
+    sourceTextPages: src?.textPages ?? null,
+    ...expect,
+  });
+  if (src?.info.active.signatures && path !== src.path)
+    checks.push({
+      label: "Signature numérique",
+      status: "attention",
+      detail: "Le document était signé : cette copie modifiée n'est plus couverte par sa signature. Gardez l'original.",
+    });
+  return { name, path, mime: PDF_MIME, checks };
+}
+
+export async function withPdfLib(
+  dir: string,
+  p: PreparedPdf,
+  edit: (doc: PDFDocument) => Promise<void> | void,
+): Promise<string> {
+  let doc: PDFDocument;
+  const bytes = await readFile(p.path);
+  try {
+    doc = await openPdf(bytes, { updateMetadata: false });
+  } catch (e) {
+    if (e instanceof PdfEngineError)
+      throw new PdfEngineError(
+        "Ce PDF est trop lourd à ouvrir dans l'éditeur : essayez d'abord « Compresser » ou « Réparer ».",
+      );
+    throw new PdfEngineError("Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».");
+  }
+  if (tooManyAnnots(doc))
+    throw new PdfEngineError("Ce PDF contient trop de liens et de notes : découpez-le, puis traitez chaque partie.");
+  doc.getPages().forEach(ensureSize);
+  await edit(doc);
+  const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);
+  await writeFile(out, await doc.save({ useObjectStreams: true }));
+  return out;
+}
+
+/** Décode une image, déjà remise droite d'après son EXIF (tout format lu par @napi-rs/canvas) en contrôlant sa taille ; HEIC et TIFF passent d'abord par `photoPages`. */
+export async function decodeImage(bytes: Uint8Array, name: string, format: RealFormat) {
+  if (format === "heic" || format === "tiff")
+    throw new PdfEngineError(
+      `${name} : une image ${format.toUpperCase()} ne se lit pas ici. Passez-la d'abord dans « Images vers PDF ».`,
+    );
+  // En-tête lu avant décodage (audit cyber CX-05) : une image « bombe » est refusée sans être ouverte.
+  const head = readImageHeader(bytes);
+  if (!head) throw new PdfEngineError(`${name} : image illisible.`);
+  if (head.width > IMAGE_MAX_SIDE || head.height > IMAGE_MAX_SIDE || head.width * head.height > IMAGE_MAX_PIXELS)
+    throw new PdfEngineError(
+      `${name} : ${head.width} × ${head.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
+    );
+  const { loadImage } = await import("@napi-rs/canvas");
+  let img;
+  try {
+    img = await loadImage(Buffer.from(bytes));
+  } catch {
+    throw new PdfEngineError(`${name} : image illisible.`);
+  }
+  if (img.width > IMAGE_MAX_SIDE || img.height > IMAGE_MAX_SIDE || img.width * img.height > IMAGE_MAX_PIXELS)
+    throw new PdfEngineError(
+      `${name} : ${img.width} × ${img.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
+    );
+  return img;
+}
+
+const INSTALLED_LANGS = new Map<string, boolean>();
+export async function assertLang(dir: string, lang: string) {
+  if (!/^[a-z]{3}(\+[a-z]{3})*$/.test(lang)) throw new PdfEngineError("Langue inconnue.");
+  if (!INSTALLED_LANGS.size) {
+    const r = await runEngine("tesseract", ["--list-langs"], { cwd: dir });
+    for (const l of (r.stdout.toString("utf8") + r.stderr).split("\n").slice(1))
+      if (l.trim()) INSTALLED_LANGS.set(l.trim(), true);
+  }
+  const missing = lang.split("+").filter((l) => !INSTALLED_LANGS.has(l));
+  if (missing.length) throw new PdfEngineError(`Langue non installée sur le serveur : ${missing.join(", ")}.`);
+}
+
+export interface OcrWord {
+  text: string;
+  conf: number;
+  page: number;
+  line: number;
+  /** Cadre du mot en pixels de l'image lue. */
+  box: { x: number; y: number; w: number; h: number };
+}
+
+/** Sortie TSV de Tesseract → texte par lignes + mots avec confiance. Règle pure. */
+export function parseTesseractTsv(tsv: string, page: number): { text: string; words: OcrWord[] } {
+  const rows = tsv.split("\n").slice(1);
+  const lines = new Map<string, string[]>();
+  const words: OcrWord[] = [];
+  const order: string[] = [];
+  const read = rows.flatMap((r) => {
+    const c = r.split("\t");
+    const text = c.slice(11).join("\t").trim();
+    return c.length >= 12 && c[0] === "5" && text ? [{ c, text }] : [];
+  });
+  // Un trait de tableau se lit « | » ou « [ », nettement plus haut que les mots : ce n'est pas du texte.
+  const heights = read.map(({ c }) => Number(c[9])).sort((x, y) => x - y);
+  const tall = 1.3 * (heights[heights.length >> 1] ?? 0);
+  for (const { c, text } of read) {
+    if (/^[|[\]]+$/.test(text) && Number(c[9]) > tall) continue;
+    const key = `${c[2]}-${c[3]}-${c[4]}`;
+    if (!lines.has(key)) {
+      lines.set(key, []);
+      order.push(key);
+    }
+    lines.get(key)!.push(text);
+    words.push({
+      text,
+      conf: Math.round(Number(c[10])),
+      page,
+      line: order.indexOf(key) + 1,
+      box: { x: Number(c[6]), y: Number(c[7]), w: Number(c[8]), h: Number(c[9]) },
+    });
+  }
+  return { text: order.map((k) => lines.get(k)!.join(" ")).join("\n"), words };
+}
+
+/** `mode` : découpage de Tesseract, 3 = page entière par paragraphes, 11 = mots isolés où qu'ils soient. */
+export async function ocrImageFile(dir: string, img: string, lang: string, page: number, mode: "3" | "11" = "3") {
+  const r = await runEngine("tesseract", [img, "stdout", "-l", lang, "--psm", mode, "tsv"], {
+    cwd: dir,
+    maxOutputBytes: 32 * 1024 * 1024,
+  });
+  if (r.code !== 0) throw new PdfEngineError("La lecture (OCR) a échoué sur cette image.");
+  return parseTesseractTsv(r.stdout.toString("utf8"), page);
+}
+
+/**
+ * Image posée sur un canevas à fond blanc, prête à être lue ou incorporée, tournée selon `orientation` (code EXIF : 1
+ * droite, 3 demi-tour, 6 et 8 quarts de tour).
+ */
+export async function uprightCanvas(img: { width: number; height: number }, orientation: number) {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const { width: w, height: h } = img;
+  const side = orientation >= 5;
+  const c = createCanvas(side ? h : w, side ? w : h);
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, c.width, c.height);
+  const m = { 3: [-1, 0, 0, -1, w, h], 6: [0, 1, -1, 0, h, 0], 8: [0, -1, 1, 0, 0, w] }[orientation] ?? [
+    1, 0, 0, 1, 0, 0,
+  ];
+  g.setTransform(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!);
+  g.drawImage(img as never, 0, 0);
+  return c;
+}
+
+/** Image rangée dans un document : son objet et sa taille en points d'image. */
+export interface EmbeddedImage {
+  ref: PDFRef;
+  width: number;
+  height: number;
+}
+
+/**
+ * Incorpore une image dans un PDF. `turn` : quart de tour à appliquer au dessin pour la voir droite (photo de téléphone) ;
+ * le JPEG d'origine est alors gardé tel quel, sans perte. `upright` : pixels redressés, pour un placement sans rotation.
+ * `cut` : image reçue incomplète, seule sa partie lisible est posée.
+ */
+export async function embedImage(
+  doc: PDFDocument,
+  dir: string,
+  f: InputFile,
+  i: number,
+  upright = false,
+): Promise<{ image: EmbeddedImage; turn: number; cut?: boolean }> {
+  const file = await prepareFile(dir, i, f);
+  if (!isImageFormat(file.format)) throw new PdfEngineError(`${f.name} n'est pas une image.`);
+  const img = await decodeImage(f.bytes, f.name, file.format);
+  const exif = file.format === "jpeg" ? jpegOrientation(f.bytes) : 1;
+  if (file.format === "jpeg" && (exif === 1 || (!upright && [3, 6, 8].includes(exif))))
+    return { image: await doc.embedJpg(cleanJpeg(f.bytes)), turn: { 1: 0, 3: 180, 6: 270, 8: 90 }[exif]! };
+  // `decodeImage` rend déjà l'image droite.
+  if (file.format === "jpeg")
+    return { image: await doc.embedJpg(await (await uprightCanvas(img, 1)).encode("jpeg", 92)), turn: 0 };
+  // Pixels rangés tels quels : dix fois plus vite que le décodeur PNG de pdf-lib, qui tourne sans fin sur un PNG coupé.
+  const { width, height } = img;
+  const cut = file.format === "png" && !(await completePng(f.bytes));
+  return { image: { ref: await embedPixels(doc, await pixelsOf(img), width, height), width, height }, turn: 0, cut };
+}
+
+/**
+ * Pages d'une image TIFF (télécopie, scanner), chacune en PNG. Le lecteur TIFF de Tesseract tourne dans un programme
+ * limité en mémoire et en temps, à l'écart d'ALTAIR ; Poppler en ressort ensuite les images, sans perte.
+ */
+async function tiffPages(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
+  const file = await prepareFile(dir, i, f);
+  const why = unreadableTiff(f.bytes);
+  if (why)
+    throw new PdfEngineError(
+      `${f.name} : image TIFF ${why === "transparente" ? "à fond transparent" : "en gris 16 bits"}, un format que le serveur ne sait pas lire. Enregistrez-la en PNG ou en JPEG, puis recommencez.`,
+    );
+  const base = join(dir, `tiff-${i}`);
+  // Lecture « une seule ligne » : la plus rapide, son texte n'est pas utilisé.
+  const r = await runEngine("tesseract", [file.path, base, "-l", "eng", "--psm", "7", "pdf"], { cwd: dir });
+  const info = r.code === 0 ? await runEngine("pdfinfo", [`${base}.pdf`], { cwd: dir }) : null;
+  const pages = Number(/^Pages:\s+(\d+)/m.exec(info?.stdout.toString("utf8") ?? "")?.[1] ?? 0);
+  if (!pages) throw new PdfEngineError(`${f.name} : image TIFF illisible.`);
+  if (pages > TIFF_MAX_PAGES) throw new PdfEngineError(`${f.name} : ${pages} pages, ${TIFF_MAX_PAGES} au plus.`);
+  await runEngine("pdfimages", ["-q", "-png", `${base}.pdf`, `${base}-p`], { cwd: dir });
+  const files = await listFiles(dir, `tiff-${i}-p`);
+  if (files.length !== pages) throw new PdfEngineError(`${f.name} : une page de l'image TIFF n'a pas pu être lue.`);
+  const out: InputFile[] = [];
+  for (const [k, path] of files.entries())
+    out.push({ name: pages > 1 ? `${f.name} (page ${k + 1})` : f.name, bytes: await readFile(path) });
+  return out;
+}
+
+/**
+ * Photos d'un fichier HEIC (iPhone), en JPEG. libheif tourne dans un programme limité en mémoire et en temps, et remet
+ * la photo droite : la consigne d'orientation recopiée à côté, comme l'auteur et le lieu, est retirée.
+ */
+async function heicPhotos(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
+  const file = await prepareFile(dir, i, f);
+  await runEngine("heif-convert", ["-q", "92", file.path, join(dir, `heic-${i}-p.jpg`)], { cwd: dir });
+  const files = await listFiles(dir, `heic-${i}-p`);
+  if (!files.length) throw new PdfEngineError(`${f.name} : photo HEIC illisible.`);
+  if (files.length > TIFF_MAX_PAGES)
+    throw new PdfEngineError(`${f.name} : ${files.length} photos, ${TIFF_MAX_PAGES} au plus.`);
+  const out: InputFile[] = [];
+  for (const [k, path] of files.entries())
+    out.push({
+      name: files.length > 1 ? `${f.name} (photo ${k + 1})` : f.name,
+      bytes: cleanJpeg(await readFile(path)),
+    });
+  return out;
+}
+
+/** Image telle que les outils savent la poser ou la lire : TIFF et HEIC convertis, les autres laissées telles quelles. */
+export async function photoPages(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
+  const format = sniffFormat(f.bytes.subarray(0, 2048));
+  return format === "tiff" ? tiffPages(dir, i, f) : format === "heic" ? heicPhotos(dir, i, f) : [f];
+}
+
+/** Normalise une image d'entrée pour Tesseract : photo de téléphone redressée, WebP, GIF, AVIF et BMP décodés. */
+export async function imageForOcr(dir: string, f: InputFile, i: number): Promise<string> {
+  const file = await prepareFile(dir, i, f);
+  const turn = file.format === "jpeg" ? jpegOrientation(f.bytes) : 1;
+  if (file.format === "png" || (file.format === "jpeg" && turn === 1)) return file.path;
+  const c = await uprightCanvas(await decodeImage(f.bytes, f.name, file.format), 1);
+  const out = join(dir, `ocr-entree-${i}.png`);
+  await writeFile(out, await c.encode("png"));
+  return out;
+}
+
+/** Réponse de `tesseract --psm 0` : quart de tour à appliquer, seulement si la détection est sûre. Règle pure. */
+export function parseOsd(out: string): 0 | 90 | 180 | 270 {
+  const rot = Number(/^Rotate:\s*(\d+)/m.exec(out)?.[1] ?? 0);
+  const conf = Number(/^Orientation confidence:\s*([\d.]+)/m.exec(out)?.[1] ?? 0);
+  return conf >= 2 && (rot === 90 || rot === 180 || rot === 270) ? rot : 0;
+}
+
+/** Mots lus sans hésitation : départage deux lectures de la même page. */
+async function sureWords(dir: string, path: string): Promise<number> {
+  const { words } = await ocrImageFile(dir, path, "fra+eng", 1);
+  return words.filter((w) => w.conf >= 70 && /[\p{L}\d]{2}/u.test(w.text)).length;
+}
+
+export interface UprightImage {
+  path: string;
+  /** Quart de tour appliqué, sens horaire. */
+  turn: 0 | 90 | 180 | 270;
+  /** Inclinaison de la page de départ, sens horaire : l'image a d'abord été redressée d'autant, et agrandie pour ne rien couper. */
+  tilt: number;
+}
+
+/**
+ * Page scannée de travers : image remise droite pour la lecture. Photo prise avec une ombre : éclairage aplani si elle se lit
+ * mieux ainsi. Page penchée : redressée si elle se lit mieux ainsi. `added` : cette lecture s'ajoute à celle de la page telle
+ * quelle, inutile alors de les comparer.
+ */
+export async function uprightForOcr(dir: string, path: string, added = false): Promise<UprightImage> {
+  const img = await loadImageSafe(await readFile(path)).catch(() => null);
+  const tilt = img ? tiltOfImage(img) : 0;
+  if (!img || !tilt) return { ...(await quarterTurned(dir, path)), tilt: 0 };
+  const flat = path.replace(/\.[a-z]+$/i, "-redresse.png");
+  await writeFile(flat, await straighten(img, tilt).encode("png"));
+  const level = await quarterTurned(dir, flat);
+  if (added) return { ...level, tilt };
+  const plain = await quarterTurned(dir, path);
+  // Penchée, une page donne des mots coupés en deux, qui comptent double : à peu près à égalité, la page droite est la bonne.
+  const better = (await sureWords(dir, level.path)) > 0.7 * (await sureWords(dir, plain.path));
+  return better ? { ...level, tilt } : { ...plain, tilt: 0 };
+}
+
+async function quarterTurned(dir: string, path: string): Promise<Omit<UprightImage, "tilt">> {
+  const even = await evenLight(path);
+  const osd = [even[0] ?? path, "stdout", "--psm", "0", "-l", "osd"];
+  const r = await runEngine("tesseract", osd, { cwd: dir }).catch(() => null);
+  const turn = r ? parseOsd(r.stdout.toString("utf8") + r.stderr) : 0;
+  const plain = await turned(path, turn);
+  if (!even.length) return plain;
+  let best = { ...plain, sure: await sureWords(dir, plain.path) };
+  const strokes = await strokesOnly(path);
+  for (const e of strokes ? [...even, strokes] : even) {
+    const clear = await turned(e, turn);
+    const sure = clear.turn === plain.turn ? await sureWords(dir, clear.path) : 0;
+    if (sure > best.sure) best = { ...clear, sure };
+  }
+  return { path: best.path, turn: best.turn };
+}
+
+async function turned(path: string, turn: 0 | 90 | 180 | 270): Promise<{ path: string; turn: 0 | 90 | 180 | 270 }> {
+  if (!turn) return { path, turn: 0 };
+  const img = await loadImageSafe(await readFile(path)).catch(() => null);
+  if (!img) return { path, turn: 0 };
+  const c = await uprightCanvas(img, { 90: 6, 180: 3, 270: 8 }[turn]);
+  const out = path.replace(/\.[a-z]+$/i, "-droit.png");
+  await writeFile(out, await c.encode("png"));
+  return { path: out, turn };
+}
+
+/** Définition la plus fine, jusqu'à `want`, dont l'image reste sous les plafonds. Taille de page en points. Règle pure. */
+export function cappedDpi(width: number, height: number, want: number): number {
+  const bySide = (RENDER_MAX_SIDE * 72) / Math.max(width, height);
+  const byArea = 72 * Math.sqrt(RENDER_MAX_PIXELS / (width * height));
+  return Math.max(10, Math.floor(Math.min(want, bySide, byArea)));
+}
+
+/** Définition de rendu d'une page : `want` points par pouce, moins pour une très grande page (affiche, plan). */
+export async function renderDpi(dir: string, path: string, page: number, want: number): Promise<number> {
+  const r = await runEngine("pdfinfo", ["-f", String(page), "-l", String(page), path], { cwd: dir });
+  const m = /^Page\s+\d+\s+size:\s+([\d.]+)\s+x\s+([\d.]+)/m.exec(r.stdout.toString("utf8"));
+  return m ? cappedDpi(Number(m[1]), Number(m[2]), want) : want;
+}
+
+/** Page d'un PDF en image à 300 ppp (moins si elle est immense), telle qu'affichée. */
+export async function pageImage(dir: string, p: PreparedPdf, page: number): Promise<string> {
+  const dpi = await renderDpi(dir, p.viewPath, page, 300);
+  const image = await renderPage(dir, p.viewPath, page, dpi, true);
+  if (!image) throw new PdfEngineError(`La page ${page} n'a pas pu être lue.`);
+  const path = join(dir, `ocr-${page}.png`);
+  await writeWorkPng(path, image, dpi);
+  return path;
+}
+
+/**
+ * Images de travail `<nom>.png` et `<nom>-….png` effacées dès qu'elles sont lues : le dossier de travail est en mémoire,
+ * et un scan de 60 pages y laissait plus d'un gigaoctet.
+ */
+export async function eraseImages(dir: string, name: string): Promise<void> {
+  for (const f of await readdir(dir))
+    if (f.endsWith(".png") && (f === `${name}.png` || f.startsWith(`${name}-`)))
+      await rm(join(dir, f), { force: true });
+}
+
+/** Même image, remise droite si la page est scannée de travers. */
+export const pageForOcr = async (dir: string, p: PreparedPdf, page: number) =>
+  uprightForOcr(dir, await pageImage(dir, p, page));
+
+export function stripMetadata(doc: PDFDocument): void {
+  doc.catalog.delete(PDFName.of("Metadata"));
+  doc.catalog.delete(PDFName.of("PieceInfo"));
+  // Pages, mais aussi photos, polices et dessins : une image garde souvent l'auteur et le logiciel de sa retouche.
+  for (const [, o] of doc.context.enumerateIndirectObjects()) {
+    const d = o instanceof PDFStream ? o.dict : o instanceof PDFDict ? o : null;
+    if (!d) continue;
+    d.delete(PDFName.of("PieceInfo"));
+    if (doc.context.lookup(d.get(PDFName.of("Metadata"))) instanceof PDFStream) d.delete(PDFName.of("Metadata"));
+  }
+  cleanPhotos(doc);
+  // Notes et surlignages : le nom de leur auteur et leurs dates. Le « T » d'un champ de formulaire est son nom à lui.
+  for (const page of doc.getPages()) {
+    const annots = doc.context.lookup(page.node.get(PDFName.of("Annots")));
+    for (const raw of annots instanceof PDFArray ? annots.asArray() : []) {
+      const a = doc.context.lookup(raw);
+      if (!(a instanceof PDFDict) || doc.context.lookup(a.get(PDFName.of("Subtype"))) === PDFName.of("Widget"))
+        continue;
+      for (const k of ["T", "CreationDate", "M"]) a.delete(PDFName.of(k));
+    }
+  }
+  // Dictionnaire Info (auteur, logiciel, dates…) vidé ; la réécriture par qpdf retire ensuite les objets orphelins.
+  const info = (doc as unknown as { getInfoDict(): PDFDict }).getInfoDict();
+  for (const k of info.keys()) info.delete(k);
+}
+
+/** Réécriture par qpdf : seuls les objets encore utilisés sont gardés (scripts ou métadonnées détachés disparus). */
+export async function rewriteClean(dir: string, src: string): Promise<string> {
+  const out = join(dir, `propre-${randomBytes(6).toString("hex")}.pdf`);
+  await qpdfOk(dir, [src, "--object-streams=generate", "--remove-unreferenced-resources=yes", out], "Nettoyage");
+  return out;
+}

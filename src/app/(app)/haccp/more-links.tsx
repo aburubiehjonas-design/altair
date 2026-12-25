@@ -62,7 +62,7 @@ function Row({ l, large }: { l: MoreLink; large: boolean }) {
       className={cn(
         "flex min-h-14 items-center gap-3 border px-3 py-3 shadow-xs touch-manipulation hover:bg-surface-2",
         large ? "rounded-2xl px-4" : "rounded-xl",
-        l.alert ? "border-danger/40 bg-danger/[0.06]" : "border-border bg-surface",
+        l.alert ? "border-danger/40 bg-danger/6" : "border-border bg-surface",
       )}
     >
       <l.icon
@@ -71,7 +71,9 @@ function Row({ l, large }: { l: MoreLink; large: boolean }) {
       />
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{l.title}</span>
-        <span className={cn("block truncate text-xs", l.alert ? "font-semibold text-danger" : "text-muted")}>
+        <span
+          className={cn("line-clamp-2 wrap-anywhere text-xs", l.alert ? "font-semibold text-danger" : "text-muted")}
+        >
           {l.hint}
         </span>
       </span>

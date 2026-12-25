@@ -89,10 +89,11 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
           aria-haspopup="true"
           onClick={() => setOpen((v) => !v)}
           style={current ? toneStyle(current.code) : undefined}
-          className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-lg bg-surface pl-2 pr-3 text-body font-semibold text-fg ring-1 ring-border"
+          className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-lg bg-surface pl-2 pr-3 max-[359px]:gap-1 max-[359px]:px-2 text-body font-semibold text-fg ring-1 ring-border"
         >
           <span
-            className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${current ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "bg-surface-2 text-fg"}`}
+            // Téléphone de 320 px : le nom du module (« M. ») passe avant son pictogramme.
+            className={`grid h-7 w-7 shrink-0 place-items-center rounded-full max-[359px]:hidden ${current ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "bg-surface-2 text-fg"}`}
           >
             {current ? (
               <NavIcon name={current.icon} className="h-4 w-4" />

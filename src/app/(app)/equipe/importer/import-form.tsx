@@ -1,6 +1,7 @@
 "use client";
-import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
-import { Alert, Badge, Input, Label, tableClass } from "@/components/ui/primitives";
+import { PhoneTable } from "@/components/ui/phone-table";
+import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
+import { Alert, Badge, Input, Label, fileInputClass, tableClass } from "@/components/ui/primitives";
 import type { ImportReport } from "@/lib/services/account/setup-autofill";
 import { pluriel } from "@/lib/format/pluriel";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -25,13 +26,17 @@ export function SetupImportForm({
   hint: ReactNode;
 }) {
   const [s, dispatch, pending] = useActionState(sansCoupure(action), IDLE);
+  // Fichier ou établissement changé après l'aperçu : l'aperçu montré n'est plus celui de ce qui serait importé (C02-137).
+  // On retient la réponse devenue périmée : la suivante, arrivée avec le nouvel aperçu, s'affiche normalement.
+  const [staleOf, setStaleOf] = useState<ImportState | null>(null);
+  const stale = staleOf === s;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
     const fd = submitter ? new FormData(e.currentTarget, submitter) : new FormData(e.currentTarget);
     startTransition(() => dispatch(fd));
   };
-  const r = s.report;
+  const r = stale ? null : s.report;
   const counts = r
     ? {
         new: r.lines.filter((l) => l.status === "new").length,
@@ -40,7 +45,7 @@ export function SetupImportForm({
       }
     : null;
   return (
-    <form onSubmit={submit} className="space-y-3" data-setup-import>
+    <form onSubmit={submit} onChange={() => setStaleOf(s)} className="space-y-3" data-setup-import>
       {children}
       <div>
         <Label htmlFor="setup-file" required>
@@ -52,7 +57,8 @@ export function SetupImportForm({
           type="file"
           required
           accept=".csv,.txt,.xlsx,text/csv"
-          className="py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg"
+          disabled={pending}
+          className={fileInputClass}
         />
         <p className="mt-1 text-xs text-muted">{hint}</p>
       </div>
@@ -77,7 +83,10 @@ export function SetupImportForm({
         </button>
       </div>
       <div aria-live="polite" className="space-y-3">
-        {s.message && (
+        {stale && s.report?.dryRun && (
+          <Alert tone="info" title="Votre choix a changé : regardez de nouveau l'aperçu avant d'importer." />
+        )}
+        {!stale && s.message && (
           <Alert
             tone={s.status === "success" ? "success" : s.status === "error" ? "danger" : "info"}
             title={s.message}
@@ -92,8 +101,8 @@ export function SetupImportForm({
                 .join(", ")}
               .
             </p>
-            <div className="max-h-96 overflow-auto rounded-xl border border-border">
-              <table className={tableClass}>
+            <div className="max-h-96 overflow-auto rounded-xl border border-border px-3">
+              <PhoneTable className={tableClass}>
                 <thead>
                   <tr>
                     <th>Ligne</th>
@@ -105,18 +114,21 @@ export function SetupImportForm({
                 <tbody>
                   {r.lines.map((l) => (
                     <tr key={l.line} data-import-line={l.status}>
-                      <td className="num">{l.line}</td>
+                      <td className="num">
+                        <span className="sm:hidden">Ligne </span>
+                        {l.line}
+                      </td>
                       <td>{l.label}</td>
                       <td>
                         <Badge tone={TONE[l.status]}>
                           {l.status === "new" && !r.dryRun ? "créé" : LABEL[l.status]}
                         </Badge>
                       </td>
-                      <td className="text-xs text-muted">{l.message ?? ""}</td>
+                      <td className="col-span-full text-xs text-muted">{l.message ?? ""}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </>
         )}

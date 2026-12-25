@@ -3,14 +3,9 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
-import {
-  assignTables,
-  createDefaultServices,
-  createReservation,
-  liveFloor,
-  seatWalkIn,
-  setReservationStatus,
-} from "@/lib/services/reservations/reservations";
+import { assignTables, liveFloor, seatWalkIn } from "@/lib/services/reservations/reservations-salle";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import {
   anonymizeCustomer,
   createCustomer,
@@ -175,6 +170,10 @@ describe("fiches clients", () => {
     });
     await setReservationStatus(A.ctx, r.reservation.id, "no_show");
     const list = await listCustomers(A.ctx, { today: DAY });
+    // Page au-delà de la dernière (adresse gardée) : la dernière page, jamais une liste vide (C04-108).
+    const far = await listCustomers(A.ctx, { today: DAY, page: 999 });
+    expect(far.page).toBe(list.pages);
+    expect(far.rows.length).toBeGreaterThan(0);
     const lem = list.rows.find((c) => c.lastName === "Lemoine")!;
     expect(lem).toMatchObject({ bookings: 2, visits: 1, noShows: 1, lastVisit: DAY });
     expect((await listCustomers(A.ctx, { today: DAY, q: "06 11" })).rows.map((c) => c.lastName)).toEqual(["Lemoine"]);
@@ -200,6 +199,10 @@ describe("fiches clients", () => {
     });
     await expect(createCustomer(A.ctx, { lastName: "Autre", phone: "+33611111111" })).rejects.toThrow(
       /déjà sur la fiche de Anne Lemoine/,
+    );
+    // Un jour qui n'existe pas : message clair, jamais une erreur de base.
+    await expect(createCustomer(A.ctx, { lastName: "Impossible", birthday: "1980-02-31" })).rejects.toThrow(
+      /anniversaire incomplète/,
     );
     await expect(setConsent(A.ctx, id, { email: true, sms: false, source: null })).rejects.toThrow(
       /comment le client a donné son accord/,
@@ -260,7 +263,17 @@ describe("fiches clients", () => {
       name: "Gerard",
       email: "anne.gerard@example.com",
     });
-    expect((await possibleDuplicates(A.ctx, a.id)).map((d) => d.id)).toContain(b.id);
+    // Audit 360° (C04-014) : même nom mais autre prénom = une autre personne ; même téléphone écrit autrement = doublon.
+    const other = await createCustomer(A.ctx, { lastName: "Gérard", firstName: "Paul" });
+    const initial = await createCustomer(A.ctx, { lastName: "Gerard", firstName: "A." });
+    // Fiche plus ancienne que le contrôle à la création : numéro écrit autrement.
+    const [samePhone] = await db
+      .insert(schema.customers)
+      .values({ organizationId: A.org.id, lastName: "Durand", phone: "+33 6 77 77 77 71" })
+      .returning({ id: schema.customers.id });
+    const twins = (await possibleDuplicates(A.ctx, a.id)).map((d) => d.id);
+    expect(twins).toEqual(expect.arrayContaining([b.id, initial.id, samePhone!.id]));
+    expect(twins).not.toContain(other.id);
     await expect(mergeCustomers(A.ctx, a.id, a.id)).rejects.toThrow(/différentes/);
     await expect(mergeCustomers(B.ctx, a.id, b.id)).rejects.toThrow(/introuvable/);
     const moved = await mergeCustomers(A.ctx, a.id, b.id);

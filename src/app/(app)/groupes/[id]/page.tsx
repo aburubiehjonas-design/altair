@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/group-bookings";
 import { paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
@@ -40,12 +40,17 @@ const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
 
 export default async function GroupePage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.view");
-  if (!hasPermission(s.ctx, "reservations.view")) return <EmptyState title="Accès aux réservations non accordé" />;
+  if (!hasPermission(s.ctx, "reservations.view"))
+    return (
+      <EmptyState title="Accès aux réservations non accordé">
+        Demandez à la direction le droit de voir les réservations.
+      </EmptyState>
+    );
   let d;
   try {
     d = await getGroupBooking(s.ctx, (await params).id);
   } catch (e) {
-    if (e instanceof GroupBookingError)
+    if (e instanceof GroupBookingError || e instanceof PermissionDeniedError)
       return (
         <EmptyState
           title={e.message}
@@ -65,14 +70,14 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
     <>
       <PageHeader
         eyebrow="Marketing › Groupes"
-        title={[g.agency, g.groupName].filter(Boolean).join(" · ") || "Groupe"}
+        title={[g.agency, g.groupName].filter(Boolean).join(" · ") || "Groupe"}
         description={
           <span className="first-letter:uppercase">
             {longDay(g.day)} · {g.time.replace(":", " h ")} {serviceLabel(g.service)}
           </span>
         }
         actions={
-          <Link href="/groupes" className="text-sm text-accent underline">
+          <Link href={`/groupes?e=${d.establishmentId}`} className="text-sm text-accent underline max-sm:hidden">
             Tous les groupes
           </Link>
         }
@@ -208,7 +213,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
                       ? `ALTAIR la redemande à chaque lecture du compte du Club (toutes les 15 minutes)${
                           d.clubRead.lastSyncAt ? `, dernière lecture le ${stamp(d.clubRead.lastSyncAt)}` : ""
                         }.`
-                      : "La lecture automatique du compte du Club est arrêtée pour cet établissement : reliez-le de nouveau dans Groupes."}
+                      : "La lecture automatique du compte du Club est arrêtée pour cet établissement : reliez-le de nouveau dans Réglages › Connexions."}
                   </p>
                 </div>
               )}

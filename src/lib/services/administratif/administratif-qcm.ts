@@ -20,6 +20,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { drawFor, loadGuide, quizAudience, quizNotes } from "@/lib/services/administratif/administratif-ventes";
 import { parisDate, parisHHMM, serviceDay, stateAfter, type ClockKind } from "@/lib/team/clock";
+import { publishedForTeam } from "@/lib/team/planning";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { DomainError } from "@/lib/errors";
 
 export class QuizError extends DomainError {}
@@ -59,21 +61,26 @@ async function onDuty(
     W = schema.planningWeeks;
   const d = new Date(`${day}T00:00:00Z`);
   const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
-  const [week] = await dbx
-    .select({ publishedAt: W.publishedAt })
-    .from(W)
-    .where(
-      and(eq(W.organizationId, me.organizationId), eq(W.establishmentId, me.establishmentId), eq(W.weekStart, monday)),
-    );
-  if (!week?.publishedAt) return false;
+  // Semaine du restaurant du service (un salarié prêté suit celle de son hôte), sans le service d'un jour d'absence (C02-111).
   const shifts = await dbx
-    .select({ start: S.startTime, end: S.endTime })
+    .select({
+      start: S.startTime,
+      end: S.endTime,
+      team: S.team,
+      publishedAt: W.publishedAt,
+      publishedTeams: W.publishedTeams,
+    })
     .from(S)
-    .where(and(eq(S.organizationId, me.organizationId), eq(S.employeeId, me.id), eq(S.date, day)));
+    .innerJoin(
+      W,
+      and(eq(W.organizationId, S.organizationId), eq(W.establishmentId, S.establishmentId), eq(W.weekStart, monday)),
+    )
+    .where(and(eq(S.organizationId, me.organizationId), eq(S.employeeId, me.id), eq(S.date, day), expectedShift()));
   // Après minuit, l'heure continue sur la même journée de service (00:30 → 24:30), comme la fin d'un shift du soir.
   const t = parisHHMM(now);
   const at = parisDate(now) === day ? t : `${String(Number(t.slice(0, 2)) + 24)}${t.slice(2)}`;
   return shifts.some((s) => {
+    if (!publishedForTeam(s, s.team)) return false;
     const end = s.end > s.start ? s.end : `${String(Number(s.end.slice(0, 2)) + 24)}${s.end.slice(2)}`;
     return s.start <= at && at < end;
   });
@@ -107,9 +114,11 @@ async function mine(ctx: AccessContext, now: Date, create: boolean, dbx: DB) {
   if (!me || me.archivedAt) return null;
   const g = await loadGuide(ctx.organizationId, me.establishmentId, dbx);
   if (!g.enabled) return null;
-  const day = currentQuizDay(g.days, parisDate(now), g.since);
+  // Journée de service : un QCM ouvert avant minuit reste celui du soir jusqu'à la fin du service.
+  const today = serviceDay(now);
+  const day = currentQuizDay(g.days, today, g.since);
   if (!day) return null;
-  if (!(await quizAudience(ctx, me.establishmentId, g, parisDate(now), dbx)).some((p) => p.id === me.id)) return null;
+  if (!(await quizAudience(ctx, me.establishmentId, g, today, dbx)).some((p) => p.id === me.id)) return null;
   const [notes, duty] = await Promise.all([quizNotes(ctx.organizationId, [me.id], dbx), onDuty(me, now, dbx)]);
   const signed = notes.get(me.id) === "signee";
   const quiz = await openQuiz(me, g, day, create && signed && duty, dbx);
@@ -131,6 +140,8 @@ export async function myQuizStatus(ctx: AccessContext, now: Date = new Date(), d
   const size = m.quiz?.questions.length ?? m.g.size;
   // Note pas encore envoyée par la direction : le salarié n'a rien à faire, on ne lui montre rien.
   if (m.note === "a_envoyer") return null;
+  // Plus assez de questions pour en faire un : « QCM à faire » menait à « Pas de QCM pour le moment ».
+  if (!m.quiz && !(await drawFor(m.me.organizationId, m.me.establishmentId, m.g, m.day, dbx)).length) return null;
   const state = m.note === "envoyee" ? ("note" as const) : m.duty ? ("ouvert" as const) : ("attente" as const);
   return { state, mark: null, size, day: m.day };
 }
@@ -169,6 +180,8 @@ export async function myQuiz(ctx: AccessContext, now: Date = new Date(), dbx: DB
       }),
     };
   }
+  // Note jamais envoyée, ou expirée : « Ouvrir mes documents » menait à une page sans rien à signer (C05-098).
+  if (m.note === "a_envoyer") return { ...base, state: "sans_note" as const };
   if (m.note !== "signee") return { ...base, state: "note" as const };
   if (!m.duty) return { ...base, state: "attente" as const };
   if (!m.quiz) return null;

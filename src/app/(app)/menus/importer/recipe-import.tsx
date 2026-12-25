@@ -23,6 +23,7 @@ export function RecipeImport() {
   const [state, setState] = useState<RecipeImportState>({ status: "idle" });
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();
+  const [importing, setImporting] = useState(false);
   const form = (f: File, missing: boolean) => {
     const fd = new FormData();
     fd.append("file", f);
@@ -36,6 +37,7 @@ export function RecipeImport() {
       setState({ status: "idle" });
       return;
     }
+    setImporting(false);
     const refus = envoiRefuse([f]);
     if (refus) return setState({ status: "error", message: refus });
     start(async () =>
@@ -49,6 +51,7 @@ export function RecipeImport() {
   };
   const doImport = () => {
     if (!file || state.status !== "preview") return;
+    setImporting(true);
     const fd = form(file, createMissing);
     for (const r of state.plan.recipes) if (r.status === "ready" && !skip.has(r.name)) fd.append("only", r.name);
     start(async () =>
@@ -100,6 +103,10 @@ export function RecipeImport() {
   }
 
   const plan = state.status === "preview" ? state.plan : null;
+  // Ce qui bloque d'abord : dans un fichier de 100 fiches, la seule à corriger se perdait au milieu des autres.
+  const recipes = plan
+    ? [...plan.recipes].sort((x, y) => Number(y.status === "blocked") - Number(x.status === "blocked"))
+    : [];
   const ready = plan ? plan.recipes.filter((r) => r.status === "ready" && !skip.has(r.name)).length : 0;
   return (
     <div className="space-y-5">
@@ -156,7 +163,7 @@ export function RecipeImport() {
       </label>
       {pending && (
         <p className="text-sm text-muted" aria-live="polite">
-          Lecture du fichier…
+          {importing ? "Création des fiches…" : "Lecture du fichier…"}
         </p>
       )}
       {state.status === "error" && <Alert tone="danger" title={state.message} />}
@@ -175,8 +182,12 @@ export function RecipeImport() {
               </>
             )}
           </p>
+          <p className="text-xs text-muted">
+            TVA à la création : 20 % pour les boissons alcoolisées reconnues, 10 % pour le reste. Vérifiez-la sur chaque
+            fiche.
+          </p>
           <ul className="divide-y divide-border rounded-xl border border-border">
-            {plan.recipes.map((r) => (
+            {recipes.map((r) => (
               <li key={r.name} className="p-3">
                 <details>
                   <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
@@ -252,6 +263,13 @@ export function RecipeImport() {
               </li>
             ))}
           </ul>
+          {!ready && (
+            <p className="text-meta text-muted" data-why-off>
+              {plan.recipes.some((r) => r.status === "ready")
+                ? "Cochez au moins une fiche prête."
+                : "Aucune fiche prête : corrigez les lignes signalées dans votre fichier, puis relisez-le."}
+            </p>
+          )}
           <Button type="button" onClick={doImport} disabled={pending || !ready}>
             <CheckCircle2 className="h-4 w-4" /> Importer {ready} fiche{ready > 1 ? "s" : ""}
           </Button>

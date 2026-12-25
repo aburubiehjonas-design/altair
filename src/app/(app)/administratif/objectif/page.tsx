@@ -1,7 +1,10 @@
+import { LienOuTexte } from "@/components/ui/lien-ou-texte";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   SLOTS,
@@ -99,19 +102,25 @@ function Slots({ o }: { o: ObjectiveMonth }) {
   );
 }
 
-function Hours({ o, estId, plan }: { o: ObjectiveMonth; estId: string; plan: boolean }) {
+function Hours({ o, estId, plan, team }: { o: ObjectiveMonth; estId: string; plan: boolean; team: boolean }) {
   const monday = o.week[0]!.date;
   return (
-    <section className="mt-5 overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface" data-hours>
+    <section
+      className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface sm:mt-5"
+      data-hours
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <h3 className="text-lead font-semibold">Heures de planning à ne pas dépasser</h3>
           <p className="mt-0.5 text-sm text-muted">
             {percent(o.maxPct)} des ventes hors taxes
             {o.hourly ? `, à ${cents(o.hourly)} de l'heure chargée` : ""}. Réglé dans{" "}
-            <Link href={`/rh/objectifs?e=${estId}`} className="font-semibold text-accent hover:underline">
+            <LienOuTexte
+              href={team ? `/rh/objectifs?e=${estId}` : null}
+              className="font-semibold text-accent hover:underline"
+            >
               RH › Objectifs du planning
-            </Link>
+            </LienOuTexte>
             .
           </p>
         </div>
@@ -124,7 +133,12 @@ function Hours({ o, estId, plan }: { o: ObjectiveMonth; estId: string; plan: boo
           />
         )}
       </div>
-      <table className={cn(tableClass, "border-t border-border max-sm:table! max-sm:[&_td]:min-w-0!")}>
+      <table
+        className={cn(
+          tableClass,
+          "border-t border-border max-sm:table! max-sm:[&_td]:min-w-0! max-[359px]:[&_td]:px-1.5! max-[359px]:[&_th]:px-1.5! max-[359px]:[&_th]:whitespace-normal!",
+        )}
+      >
         <caption className="sr-only">Semaine {weekLabel(monday, o.week[6]!.date)}</caption>
         <thead>
           <tr>
@@ -166,9 +180,12 @@ function Hours({ o, estId, plan }: { o: ObjectiveMonth; estId: string; plan: boo
       {o.goal && o.monthHours?.hours == null && (
         <p className="border-t border-border px-4 py-3 text-sm text-muted sm:px-5">
           Heures max : donnée manquante. Il faut un contrat avec salaire et le taux de{" "}
-          <Link href={`/rh/masse-salariale?e=${estId}`} className="font-semibold text-accent hover:underline">
+          <LienOuTexte
+            href={team ? `/rh/masse-salariale?e=${estId}` : null}
+            className="font-semibold text-accent hover:underline"
+          >
             charges patronales
-          </Link>
+          </LienOuTexte>
           .
         </p>
       )}
@@ -293,7 +310,7 @@ export default async function ObjectifPage({
               suivra vos vrais jours forts dès que les ventes seront là.
             </p>
           )}
-          <div className="mt-5 grid items-stretch gap-5 xl:grid-cols-2">
+          <div className={cn("mt-5 grid items-stretch gap-5", o.slots && "xl:grid-cols-2")}>
             <Card>
               <CardTitle>Objectif par jour, semaine {weekLabel(o.week[0]!.date, o.week[6]!.date)}</CardTitle>
               <BarList
@@ -372,55 +389,64 @@ export default async function ObjectifPage({
             </ul>
           </section>
           {hasPermission(s.ctx, "finance.view") && o.maxPct && (
-            <Hours o={o} estId={est.id} plan={hasPermission(s.ctx, "team.manage")} />
+            <PhoneFold label="Heures de planning à ne pas dépasser" className="max-sm:mt-5">
+              <Hours
+                o={o}
+                estId={est.id}
+                plan={hasPermission(s.ctx, "team.manage") && !pathHidden("/planning", viewOf(s.org!))}
+                team={hasPermission(s.ctx, "team.view") && !pathHidden("/rh/objectifs", viewOf(s.org!))}
+              />
+            </PhoneFold>
           )}
-          <div className="mt-5 grid items-stretch gap-5 lg:grid-cols-2">
-            <Card>
-              <CardTitle>Deux leviers</CardTitle>
-              <div className="space-y-2 text-sm leading-relaxed">
-                <p>
-                  <strong>Plus de couverts :</strong>{" "}
-                  {g.covers === null || !o.openDays
-                    ? "donnée manquante, la caisse ne donne pas les couverts."
-                    : `${whole(Math.ceil(g.covers / o.openDays))} par jour ouvert.`}{" "}
-                  Carte visible dehors, accueil en 30 secondes.
-                </p>
-                <p>
-                  <strong>Un meilleur couvert moyen :</strong>{" "}
-                  {g.covers === null
-                    ? "un café gourmand ou un verre conseillé suffit."
-                    : `+1 € par client, c'est ${euros(String(g.covers))} de plus sur le mois. Un café gourmand ou un verre conseillé suffit.`}
-                </p>
-              </div>
-              <Link
-                href={`/administratif/ventes?e=${est.id}`}
-                className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
-              >
-                Voir les phrases dans Étapes de vente
-              </Link>
-            </Card>
-            <Card>
-              <CardTitle>Plan d&apos;action</CardTitle>
-              <ol className="space-y-2.5">
-                {actionPlan(quiz.quizDays).map((t, i) => (
-                  <li key={t} className="flex items-center gap-3 text-sm">
-                    <span
-                      aria-hidden
-                      className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--mod-administratif-soft)] font-bold text-[var(--mod-administratif)]"
-                    >
-                      {i + 1}
-                    </span>
-                    {t}
-                  </li>
-                ))}
-              </ol>
-            </Card>
-          </div>
+          <PhoneFold label="Leviers et plan d'action" className="max-sm:mt-3">
+            <div className="grid items-stretch gap-5 sm:mt-5 lg:grid-cols-2">
+              <Card>
+                <CardTitle>Deux leviers</CardTitle>
+                <div className="space-y-2 text-sm leading-relaxed">
+                  <p>
+                    <strong>Plus de couverts :</strong>{" "}
+                    {g.covers === null || !o.openDays
+                      ? "donnée manquante, la caisse ne donne pas les couverts."
+                      : `${whole(Math.ceil(g.covers / o.openDays))} par jour ouvert.`}{" "}
+                    Carte visible dehors, accueil en 30 secondes.
+                  </p>
+                  <p>
+                    <strong>Un meilleur couvert moyen :</strong>{" "}
+                    {g.covers === null
+                      ? "un café gourmand ou un verre conseillé suffit."
+                      : `+1 € par client, c'est ${euros(String(g.covers))} de plus sur le mois. Un café gourmand ou un verre conseillé suffit.`}
+                  </p>
+                </div>
+                <Link
+                  href={`/administratif/ventes?e=${est.id}`}
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+                >
+                  Voir les phrases dans Étapes de vente
+                </Link>
+              </Card>
+              <Card>
+                <CardTitle>Plan d&apos;action</CardTitle>
+                <ol className="space-y-2.5">
+                  {actionPlan(quiz.quizDays).map((t, i) => (
+                    <li key={t} className="flex items-center gap-3 text-sm">
+                      <span
+                        aria-hidden
+                        className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--mod-administratif-soft)] font-bold text-[var(--mod-administratif)]"
+                      >
+                        {i + 1}
+                      </span>
+                      {t}
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            </div>
+          </PhoneFold>
         </>
       )}
       <Provenance source={o.source}>
-        L&apos;objectif est réparti d&apos;après les ventes des 8 semaines avant le mois, les fermetures et les
-        événements saisis.
+        L&apos;objectif est réparti d&apos;après les ventes des 8 semaines avant le mois (ou des 8 dernières, pour un
+        mois préparé à l&apos;avance), les fermetures et les événements saisis.
       </Provenance>
     </ObjectifShell>
   );

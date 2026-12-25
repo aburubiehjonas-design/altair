@@ -6,8 +6,9 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { DbExplorerError, dbTable } from "@/lib/services/platform/db-explorer";
 import { domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
-import { dateTimeFr } from "../../tabs";
-import { READ_ONLY_NOTE, bytes, num } from "../format";
+import { DbEventList } from "../event-list";
+import { READ_ONLY_NOTE, bytes, num, shortCell, typeFr } from "../format";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -21,6 +22,20 @@ const ON_DELETE: Record<string, string> = {
   a: "bloque la suppression",
   d: "valeur par défaut",
 };
+
+/** Tables dépendantes montrées d'abord : `organizations` en a près de 300. */
+const LINKS_SHOWN = 15;
+const inLink = (l: { src: string; col: string }) => (
+  <li key={`${l.src}.${l.col}`}>
+    <Link
+      className="inline-flex min-h-6 max-w-full items-center text-accent underline underline-offset-2 wrap-anywhere"
+      href={`/plateforme/base-de-donnees/${l.src}`}
+    >
+      {l.src}
+    </Link>{" "}
+    <span className="text-muted">par {l.col}</span>
+  </li>
+);
 
 /** Fiche d'une table (lot 4 Base de données, v0.491) : colonnes, liens, index, contrôles, aperçu masqué. Ouverture journalisée. */
 export default async function DatabaseTablePage({ params }: { params: Promise<{ table: string }> }) {
@@ -49,136 +64,48 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
       <div className="grid gap-6" data-db-table={t.name}>
         <Card>
           <CardTitle
-            hint={`${domainLabel(t.domain)} · ${t.columns.length} colonnes · ${t.indexes.length} index · ${t.checks.length} contrôles · ${pluriel(t.inLinks.length, "lien entrant")}`}
+            hint={`${domainLabel(t.domain)} · ${t.indexes.length} index · ${t.checks.length} contrôles · ${pluriel(t.inLinks.length, "lien entrant")}`}
+            wrap
             action={
               t.tenant ? (
                 t.rls ? (
-                  <Badge tone="success">Cloisonnée par restaurant</Badge>
+                  <Badge tone="success" className="max-w-full whitespace-normal!">
+                    Cloisonnée par restaurant
+                  </Badge>
                 ) : (
-                  <Badge tone="warning">Partagée, filtrée par les services</Badge>
+                  <Badge tone="warning" className="max-w-full whitespace-normal!">
+                    Partagée, filtrée par les services
+                  </Badge>
                 )
               ) : (
-                <Badge tone="neutral">Commune à la plateforme</Badge>
+                <Badge tone="neutral" className="max-w-full whitespace-normal!">
+                  Commune à la plateforme
+                </Badge>
               )
             }
           >
             {t.name}
           </CardTitle>
-          <p className="text-sm text-muted">
-            ≈ {num(t.rows)} lignes · {bytes(t.bytes)} · {num(t.writes)} écritures depuis le dernier redémarrage de la
-            base · {pluriel(personal, "colonne personnelle")}
-            {t.triggers.length ? ` · déclencheurs : ${t.triggers.join(", ")}` : ""}
-          </p>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-db-table-stats>
+            {[
+              ["Lignes", `≈ ${num(t.rows)}`],
+              ["Taille", bytes(t.bytes)],
+              ["Écritures depuis le redémarrage", num(t.writes)],
+              ["Colonnes", num(t.columns.length)],
+              ["Colonnes personnelles", num(personal)],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-lg bg-surface-2 p-3">
+                <dt className="text-meta text-muted">{k}</dt>
+                <dd className="text-xl font-semibold tabular-nums text-fg">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {t.triggers.length ? (
+            <p className="mt-3 text-sm text-muted wrap-anywhere">
+              Déclencheurs : <span className="font-mono text-xs">{t.triggers.join(", ")}</span>
+            </p>
+          ) : null}
         </Card>
-
-        <Card>
-          <CardTitle>Colonnes</CardTitle>
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <caption className="sr-only">Colonnes de {t.name}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Colonne</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Obligatoire</th>
-                  <th scope="col">Lien</th>
-                  <th scope="col">Remarque</th>
-                </tr>
-              </thead>
-              <tbody>
-                {t.columns.map((c) => (
-                  <tr key={c.name}>
-                    <td className="font-mono text-xs">{c.name}</td>
-                    <td className="font-mono text-xs text-muted">{c.type}</td>
-                    <td>{c.required ? "Oui" : <span className="text-muted">Non</span>}</td>
-                    <td>
-                      {c.link ? (
-                        <Link
-                          className="inline-flex min-h-6 items-center text-accent hover:underline"
-                          href={`/plateforme/base-de-donnees/${c.link}`}
-                        >
-                          {c.link}
-                        </Link>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    <td>
-                      {c.cls === "personnel" ? (
-                        <Badge tone="info">Donnée personnelle</Badge>
-                      ) : c.cls === "secret" ? (
-                        <Badge tone="neutral">Secret, jamais lu</Badge>
-                      ) : c.hasDefault ? (
-                        <span className="text-muted">valeur par défaut</span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardTitle hint="Tables qui pointent vers celle-ci.">Tables qui en dépendent</CardTitle>
-            {t.inLinks.length ? (
-              <ul className="grid gap-1 text-sm">
-                {t.inLinks.map((l) => (
-                  <li key={`${l.src}.${l.col}`}>
-                    <Link
-                      className="inline-flex min-h-6 items-center text-accent hover:underline"
-                      href={`/plateforme/base-de-donnees/${l.src}`}
-                    >
-                      {l.src}
-                    </Link>{" "}
-                    <span className="text-muted">par {l.col}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">Aucune.</p>
-            )}
-            {t.outLinks.length ? (
-              <>
-                <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Liens vers d&apos;autres tables</h3>
-                <ul className="grid gap-1 text-sm">
-                  {t.outLinks.map((l) => (
-                    <li key={l.col}>
-                      <span className="font-mono text-xs">{l.col}</span> →{" "}
-                      <Link
-                        className="inline-flex min-h-6 items-center text-accent hover:underline"
-                        href={`/plateforme/base-de-donnees/${l.dst}`}
-                      >
-                        {l.dst}
-                      </Link>{" "}
-                      <span className="text-muted">({ON_DELETE[l.rule] ?? "rien"})</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-          </Card>
-          <Card>
-            <CardTitle hint="Index (lecture rapide) et contrôles imposés par la base.">Index et contrôles</CardTitle>
-            <ul className="grid gap-1.5 text-xs">
-              {t.indexes.map((i) => (
-                <li key={i.name}>
-                  <span className="font-mono font-semibold">{i.name}</span>{" "}
-                  <span className="font-mono text-muted">
-                    {i.def.replace(/^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING /, "$1")}
-                  </span>
-                </li>
-              ))}
-              {t.checks.map((c) => (
-                <li key={c.name}>
-                  <span className="font-mono font-semibold">{c.name}</span>{" "}
-                  <span className="font-mono text-muted">{c.def}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </div>
 
         <Card>
           <CardTitle hint="Les 20 lignes les plus récentes. Seuls les nombres, dates, codes et noms de choses sont lus ; textes libres « [texte] », données personnelles « •••• », secrets « [secret] » : pour eux, la base ne renvoie que « rempli ou vide ».">
@@ -201,8 +128,12 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                   {t.preview.map((r, i) => (
                     <tr key={i}>
                       {r.map((v, j) => (
-                        <td key={j} className="whitespace-nowrap font-mono text-xs">
-                          {v}
+                        <td
+                          key={j}
+                          className="whitespace-nowrap font-mono text-xs"
+                          title={shortCell(v) === v ? undefined : v}
+                        >
+                          {shortCell(v)}
                         </td>
                       ))}
                     </tr>
@@ -215,36 +146,109 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
           )}
         </Card>
 
+        <div className="grid items-start gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardTitle hint="Le type en clair, puis son nom dans PostgreSQL.">Colonnes</CardTitle>
+            <PhoneFold label={`Voir les ${t.columns.length} colonnes`}>
+              <ul className="divide-y divide-border" data-db-columns>
+                {t.columns.map((c) => (
+                  <li key={c.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                    <span className="w-full font-mono text-xs font-semibold text-fg wrap-anywhere sm:w-56">
+                      {c.name}
+                    </span>
+                    <span className="min-w-0 flex-1 text-sm text-fg">
+                      {typeFr(c.type)} <span className="font-mono text-xs text-muted">{c.type}</span>
+                    </span>
+                    <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted">
+                      {c.link ? (
+                        <Link
+                          className="inline-flex min-h-6 items-center text-sm text-accent hover:underline"
+                          href={`/plateforme/base-de-donnees/${c.link}`}
+                        >
+                          → {c.link}
+                        </Link>
+                      ) : null}
+                      {c.cls === "personnel" ? (
+                        <Badge tone="info">Donnée personnelle</Badge>
+                      ) : c.cls === "secret" ? (
+                        <Badge tone="neutral">Secret, jamais lu</Badge>
+                      ) : c.hasDefault ? (
+                        <span>valeur par défaut</span>
+                      ) : null}
+                      <span>{c.required ? "Obligatoire" : "Facultative"}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </PhoneFold>
+          </Card>
+
+          <div className="grid gap-6">
+            <Card>
+              <CardTitle hint="Tables qui pointent vers celle-ci.">Tables qui en dépendent</CardTitle>
+              {t.inLinks.length ? (
+                <>
+                  <ul className="grid gap-1 text-sm">{t.inLinks.slice(0, LINKS_SHOWN).map(inLink)}</ul>
+                  {t.inLinks.length > LINKS_SHOWN && (
+                    <details className="mt-2 text-sm">
+                      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
+                        Voir les {t.inLinks.length - LINKS_SHOWN} autres
+                      </summary>
+                      <ul className="grid gap-1">{t.inLinks.slice(LINKS_SHOWN).map(inLink)}</ul>
+                    </details>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-muted">Aucune.</p>
+              )}
+              {t.outLinks.length ? (
+                <>
+                  <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Liens vers d&apos;autres tables</h3>
+                  <ul className="grid gap-1 text-sm">
+                    {t.outLinks.map((l) => (
+                      <li key={l.col}>
+                        <span className="font-mono text-xs">{l.col}</span> →{" "}
+                        <Link
+                          className="inline-flex min-h-6 max-w-full items-center text-accent underline underline-offset-2 wrap-anywhere"
+                          href={`/plateforme/base-de-donnees/${l.dst}`}
+                        >
+                          {l.dst}
+                        </Link>{" "}
+                        <span className="text-muted">({ON_DELETE[l.rule] ?? "rien"})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </Card>
+            <Card>
+              <CardTitle hint="Index (lecture rapide) et contrôles imposés par la base.">Index et contrôles</CardTitle>
+              <ul className="grid gap-1.5 text-xs wrap-anywhere">
+                {t.indexes.map((i) => (
+                  <li key={i.name}>
+                    <span className="font-mono font-semibold">{i.name}</span>{" "}
+                    <span className="font-mono text-muted">
+                      {i.def.replace(/^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING /, "$1")}
+                    </span>
+                  </li>
+                ))}
+                {t.checks.map((c) => (
+                  <li key={c.name}>
+                    <span className="font-mono font-semibold">{c.name}</span>{" "}
+                    <span className="font-mono text-muted">{c.def}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+        </div>
+
         <Card>
           <CardTitle hint="Derniers événements du journal pour ce type de fiche, toutes organisations.">
             Qui a fait quoi sur cette table
           </CardTitle>
           {t.events.length ? (
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <caption className="sr-only">Derniers événements</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Quand</th>
-                    <th scope="col">Rôle</th>
-                    <th scope="col">Client</th>
-                    <th scope="col">Action</th>
-                    <th scope="col">Canal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {t.events.map((e, i) => (
-                    <tr key={i}>
-                      <td className="whitespace-nowrap">{dateTimeFr(new Date(e.at))}</td>
-                      <td>{e.who ?? "Système"}</td>
-                      <td>{e.org ?? "Plateforme"}</td>
-                      <td className="font-mono text-xs">{e.action}</td>
-                      <td className="text-muted">{e.source ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DbEventList events={t.events} />
           ) : (
             <p className="text-sm text-muted">Aucun événement au journal pour ce type de fiche.</p>
           )}

@@ -1,15 +1,21 @@
 import { routeSession } from "@/lib/auth/session";
-import { readMedia } from "@/lib/services/marketing/media";
+import { readMedia, readMediaThumb } from "@/lib/services/marketing/media";
 import { photoHeaders } from "@/lib/services/haccp/photo-proof";
+import { fileFailure } from "@/lib/http/file-failure";
 
-/** Photo de la médiathèque : servie seulement aux personnes qui voient le Studio ou les fiches techniques, et l'établissement. */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+/**
+ * Photo de la médiathèque : servie seulement aux personnes qui voient le Studio ou les fiches techniques, et l'établissement.
+ * `?vignette=1` : miniature légère pour les grilles (la photo entière si elle ne peut pas être réduite).
+ */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   try {
-    const { data, mime } = await readMedia(s.ctx, (await params).id);
+    const { id } = await params;
+    const thumb = new URL(req.url).searchParams.get("vignette") === "1" ? await readMediaThumb(s.ctx, id) : null;
+    const { data, mime } = thumb ?? (await readMedia(s.ctx, id));
     return new Response(new Uint8Array(data), { headers: photoHeaders(mime) });
-  } catch {
-    return new Response("Photo introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "media", "Photo introuvable");
   }
 }

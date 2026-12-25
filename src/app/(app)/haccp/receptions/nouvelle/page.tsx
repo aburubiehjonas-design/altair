@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { moduleVisible, viewOf } from "@/lib/modules/packs";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { HaccpError, getReceptionControl, receptionChoices } from "@/lib/services/haccp/haccp";
 import { RECEPTION_CATEGORIES, RECEPTION_GOODS, type ReceptionGoods } from "@/lib/haccp/rules";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -20,7 +21,7 @@ export default async function NewReceptionPage({
   const s = await requirePage("haccp.record");
   const sp = await searchParams;
   const choices = await receptionChoices(s.ctx);
-  const canManageSuppliers = hasPermission(s.ctx, "purchases.manage");
+  const canManageSuppliers = hasPermission(s.ctx, "purchases.manage") && moduleVisible("fournisseurs", viewOf(s.org));
 
   // Correction historisée d'une réception validée : formulaire prérempli, l'original reste visible avec le motif.
   const fix = typeof sp.corrige === "string" ? sp.corrige : null;
@@ -29,7 +30,7 @@ export default async function NewReceptionPage({
     try {
       r = await getReceptionControl(s.ctx, fix);
     } catch (e) {
-      if (e instanceof HaccpError) notFound();
+      if (e instanceof HaccpError || e instanceof PermissionDeniedError) notFound();
       throw e;
     }
     const c = r.control;

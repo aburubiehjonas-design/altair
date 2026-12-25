@@ -18,6 +18,7 @@ import {
   signVisit,
   nextVisitDue,
 } from "@/lib/services/haccp/pest-control";
+import { testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -25,15 +26,7 @@ let est: string, estB: string, contractId: string;
 const now = new Date("2026-12-01T09:00:00Z");
 
 /** En-tête PNG minimal 200 × 80 (seul l'en-tête est vérifié). */
-function pngDataUrl() {
-  const b = Buffer.alloc(33);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-  b.writeUInt32BE(13, 8);
-  b.write("IHDR", 12, "ascii");
-  b.writeUInt32BE(200, 16);
-  b.writeUInt32BE(80, 20);
-  return `data:image/png;base64,${b.toString("base64")}`;
-}
+const pngDataUrl = () => testPngDataUrl(200, 80);
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -120,12 +113,28 @@ describe("nuisibles", () => {
       now,
     );
     await expect(
-      signVisit(token!, { technicianName: "Paul Tech", activity: "aucune", signature: pngDataUrl() }, {}, now),
+      signVisit(token!, { technicianName: "Paul Tek", activity: "aucune", signature: pngDataUrl() }, {}, now),
     ).rejects.toThrow(/plus valable/);
     expect(await publicVisitForSigning(token!, now)).toBeNull();
+    // Réponse perdue après l'écriture : la même signature renvoyée est confirmée, sans rien réécrire ; plus après 15 minutes.
+    const meme = {
+      technicianName: "Paul Tech",
+      activity: "faible" as const,
+      pests: ["rongeurs" as const],
+      findings: "Traces dans la réserve",
+      signature: pngDataUrl(),
+    };
+    expect((await signVisit(token!, meme, {}, now)).establishmentName).toBeTruthy();
+    await expect(signVisit(token!, { ...meme, technicianName: "Autre Tech" }, {}, now)).rejects.toThrow(/plus valable/);
+    await expect(signVisit(token!, meme, {}, new Date(now.getTime() + 16 * 60_000))).rejects.toThrow(/plus valable/);
+    const signatures = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "pest_visit.sign"), eq(schema.auditLog.entityId, visit.id)));
+    expect(signatures).toHaveLength(1);
     const [v] = await db.select().from(schema.pestControlVisits).where(eq(schema.pestControlVisits.id, visit.id));
     expect(v!.signedAt).not.toBeNull();
-    expect(v!.signTokenHash).toBeNull();
+    expect(v!.signTokenExpiresAt).toBeNull();
     expect(v!.correctiveActionId).not.toBeNull();
     const acts = await db
       .select()
@@ -146,6 +155,35 @@ describe("nuisibles", () => {
     expect(await readVisitSignature(B.ctx, visit.id)).toBeNull();
   });
 
+  it("C01-084 : activité faible notée par l'équipe, forte constatée par le technicien : écart et alerte de plus", async () => {
+    const CA = schema.haccpCorrectiveActions,
+      N = schema.notifications;
+    const forEst = () => db.select().from(N).where(eq(N.kind, "nuisibles_activite"));
+    const { visit, token } = await recordVisit(
+      A.ctx,
+      { establishmentId: est, visitOn: "2026-11-29", kind: "curatif", activity: "faible", pests: ["rongeurs"] },
+      { withSignLink: true, now },
+    );
+    const before = (await forEst()).length;
+    await signVisit(
+      token!,
+      { technicianName: "Paul Tech", activity: "forte", pests: ["rongeurs"], signature: pngDataUrl() },
+      {},
+      now,
+    );
+    const acts = await db.select().from(CA).where(eq(CA.sourceId, visit.id));
+    expect(acts.map((a) => a.title).sort()).toEqual([
+      "Nuisibles : activité faible constatée le 29/11/2026",
+      "Nuisibles : activité forte constatée le 29/11/2026",
+    ]);
+    const notes = await forEst();
+    expect(notes.length).toBeGreaterThan(before);
+    expect(notes.some((n) => /activité forte confirmée/.test(n.title))).toBe(true);
+    // Passage annulé : ses deux écarts se ferment, et les tests suivants repartent sans lui.
+    await cancelVisit(A.ctx, visit.id, "Passage de test");
+    expect((await db.select().from(CA).where(eq(CA.sourceId, visit.id))).every((a) => a.closedAt)).toBe(true);
+  });
+
   it("lien expiré, renouvelé, puis annulation du passage", async () => {
     const { visit, token } = await recordVisit(
       A.ctx,
@@ -160,6 +198,7 @@ describe("nuisibles", () => {
     await cancelVisit(A.ctx, visit.id, "Saisi en double");
     expect(await publicVisitForSigning(fresh, now)).toBeNull();
     await expect(recordVisit(A.ctx, { establishmentId: est, visitOn: "2027-01-01" }, { now })).rejects.toThrow(/futur/);
+    await expect(recordVisit(A.ctx, { establishmentId: est, visitOn: "2016-11-29" }, { now })).rejects.toThrow(/année/);
   });
 
   it("vue d'ensemble : prochain passage, statistiques ; isolée par organisation", async () => {
@@ -183,6 +222,15 @@ describe("nuisibles", () => {
       startsOn: "2025-01-01",
       endsOn: "2026-06-30",
     });
+    // C01-055 : prévenu dans les 30 jours avant la fin du contrat, ni avant ni une fois échu.
+    const at = async (d: string) => {
+      const o = await pestOverview(B.ctx, estB, new Date(`${d}T10:00:00Z`));
+      return [o.contractEndsSoon, o.contractExpired];
+    };
+    expect(await at("2026-05-30")).toEqual([false, false]);
+    expect(await at("2026-05-31")).toEqual([true, false]);
+    expect(await at("2026-06-30")).toEqual([true, false]);
+    expect(await at("2026-07-01")).toEqual([false, true]);
     const r = await runPestReminders(now);
     expect(r.opened).toBe(2);
     expect((await runPestReminders(new Date(now.getTime() + 86_400_000))).opened).toBe(0);
@@ -196,6 +244,81 @@ describe("nuisibles", () => {
         ),
       );
     expect(acts).toHaveLength(2);
+  });
+});
+
+describe("tour 17 : changement de prestataire, constat, relances", () => {
+  const at = new Date("2026-12-10T09:00:00Z");
+  const site = async (name: string) => {
+    const co = await createCompany(A.ctx, { legalName: `${name} SAS` });
+    return (await createEstablishment(A.ctx, { companyId: co.id, name })).id;
+  };
+
+  it("C01-158 : l'ancien passage garde son prestataire, l'ancien contrat reste consultable et ne se modifie plus", async () => {
+    const e = await site("Change");
+    const old = await saveContract(A.ctx, null, { establishmentId: e, providerName: "Premier", visitsPerYear: "4" });
+    await addPestDocuments(A.ctx, "contrat", old.id, [
+      { bytes: new TextEncoder().encode("%PDF-1.4 a"), name: "a.pdf" },
+    ]);
+    const { visit } = await recordVisit(A.ctx, { establishmentId: e, visitOn: "2026-10-01" }, { now: at });
+    await saveContract(A.ctx, null, { establishmentId: e, providerName: "Second", visitsPerYear: "4" });
+    const [row] = await db
+      .select({ name: schema.pestControlContracts.providerName })
+      .from(schema.pestControlVisits)
+      .innerJoin(schema.pestControlContracts, eq(schema.pestControlContracts.id, schema.pestControlVisits.contractId))
+      .where(eq(schema.pestControlVisits.id, visit.id));
+    expect(row!.name).toBe("Premier");
+    const o = await pestOverview(A.ctx, e, at);
+    expect(o.contract?.providerName).toBe("Second");
+    expect(o.formerContracts.map((x) => [x.providerName, x.documents.length, x.hasPlan])).toEqual([
+      ["Premier", 1, false],
+    ]);
+    await expect(
+      saveContract(A.ctx, old.id, { establishmentId: e, providerName: "Écran resté ouvert" }),
+    ).rejects.toThrow(/remplacé/);
+  });
+
+  it("C01-160 : un retard encore ouvert n'en ouvre pas un deuxième le mois suivant ; clos sans passage, il revient", async () => {
+    const e = await site("Relances");
+    await saveContract(A.ctx, null, {
+      establishmentId: e,
+      providerName: "Lent",
+      visitsPerYear: "12",
+      startsOn: "2026-01-01",
+    });
+    const CA = schema.haccpCorrectiveActions;
+    const gaps = () => db.select().from(CA).where(eq(CA.establishmentId, e));
+    await runPestReminders(at);
+    expect(await gaps()).toHaveLength(1);
+    await runPestReminders(new Date("2027-01-05T09:00:00Z"));
+    expect(await gaps()).toHaveLength(1);
+    await db
+      .update(CA)
+      .set({ closedAt: at, closedBy: A.ctx.userId, actionTaken: "Prestataire appelé" })
+      .where(eq(CA.establishmentId, e));
+    await runPestReminders(new Date("2027-01-06T09:00:00Z"));
+    expect(await gaps()).toHaveLength(2);
+  });
+
+  it("C01-161 : des nuisibles cochés demandent une activité, sauf si le technicien la remplit sur son lien", async () => {
+    const e = await site("Constat");
+    const v = { establishmentId: e, visitOn: "2026-12-01", pests: ["rongeurs"] };
+    await expect(recordVisit(A.ctx, v, { now: at })).rejects.toThrow(/faible ou forte/);
+    await expect(recordVisit(A.ctx, { ...v, activity: "aucune" }, { now: at })).rejects.toThrow(/corrigez/);
+    expect((await recordVisit(A.ctx, v, { now: at, withSignLink: true })).token).toBeTruthy();
+    expect((await recordVisit(A.ctx, { ...v, activity: "faible" }, { now: at })).visit.id).toBeTruthy();
+  });
+
+  it("C01-162 : un nouveau contrat qui n'a pas commencé n'est pas en retard ; C01-163 : passages du contrat à part", async () => {
+    expect(nextVisitDue("2026-01-10", "2026-12-01", 4)).toBe("2027-03-02");
+    // C01-025 : le passage fait sous l'ancien contrat compte encore quand l'échéance tombe après le renouvellement.
+    expect(nextVisitDue("2026-11-01", "2026-12-01", 4)).toBe("2027-01-31");
+    expect(nextVisitDue(null, null, 4)).toBeNull();
+    const e = await site("Compte");
+    await recordVisit(A.ctx, { establishmentId: e, visitOn: "2026-12-01", kind: "curatif" }, { now: at });
+    await recordVisit(A.ctx, { establishmentId: e, visitOn: "2026-12-02", kind: "contrat" }, { now: at });
+    const o = await pestOverview(A.ctx, e, at);
+    expect([o.last12, o.last12Contract]).toEqual([2, 1]);
   });
 });
 
@@ -236,5 +359,32 @@ describe("documents nuisibles (v0.249)", () => {
     ).rejects.toThrow();
     await cancelVisit(A.ctx, visit.id, "Erreur de saisie");
     await expect(addPestDocuments(A.ctx, "bon_passage", visit.id, [{ bytes: jpeg }])).rejects.toThrow(/annulé/);
+  });
+
+  it("C01-221 : passage signé ou annulé pendant qu'un autre écran agit, le refus est clair et rien n'est écrasé", async () => {
+    const V = schema.pestControlVisits;
+    const nouveau = () =>
+      recordVisit(A.ctx, { establishmentId: est, visitOn: "2026-11-30", kind: "curatif" }, { withSignLink: true, now });
+    /** Garde la ligne prise par un autre écran pendant que `action` démarre, puis valide. */
+    const pendant = async (id: string, set: Partial<typeof V.$inferInsert>, action: () => Promise<unknown>) => {
+      let result: Promise<unknown>;
+      await db.transaction(async (tx) => {
+        await tx.update(V).set(set).where(eq(V.id, id));
+        result = action().then(
+          () => "accepté",
+          (e: Error) => e.message,
+        );
+        await new Promise((r) => setTimeout(r, 300));
+      });
+      return result!;
+    };
+    const a = await nouveau();
+    const signe = { signedAt: now, signerName: "Paul Tek", signature: Buffer.from("x"), activity: "aucune" };
+    expect(await pendant(a.visit.id, signe, () => renewSignLink(A.ctx, a.visit.id, now))).toMatch(/signé ou annulé/);
+    const b = await nouveau();
+    const annule = { cancelledAt: now, cancelledBy: A.ctx.userId, cancelReason: "Erreur de saisie" };
+    const signer = () =>
+      signVisit(b.token!, { technicianName: "Paul Tek", activity: "aucune", signature: pngDataUrl() }, {}, now);
+    expect(await pendant(b.visit.id, annule, signer)).toMatch(/signé ou annulé/);
   });
 });

@@ -1,4 +1,5 @@
 "use client";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -65,6 +66,7 @@ export function PackageImport() {
       <div className="space-y-4" data-package-done>
         <Alert tone="success" title="Fournisseurs importés">
           {plural(r.suppliersCreated, "fournisseur créé", "fournisseurs créés")}
+          {r.suppliersRestored ? `, ${plural(r.suppliersRestored, "fiche réactivée", "fiches réactivées")}` : ""}
           {r.suppliersCompleted
             ? `, ${plural(r.suppliersCompleted, "fiche complétée", "fiches complétées")}`
             : ""}, {plural(r.logos, "logo")}, {plural(r.productsCreated, "produit créé", "produits créés")},{" "}
@@ -188,8 +190,8 @@ export function PackageImport() {
                   Tout décocher
                 </button>
               </div>
-              <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-                <table className="w-full min-w-[640px] text-sm">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-surface px-3 lg:px-0">
+                <PhoneTable className="w-full min-w-[640px] text-sm" roomy>
                   <thead className="text-left text-xs text-muted">
                     <tr>
                       <th className="w-10 px-3 py-2" />
@@ -201,7 +203,7 @@ export function PackageImport() {
                   </thead>
                   <tbody>
                     {p.suppliers.map((s) => (
-                      <tr key={s.key} className="border-t border-border" data-package-row={s.name}>
+                      <tr key={s.key} className="border-b border-border last:border-b-0" data-package-row={s.name}>
                         <td className="px-3 py-2">
                           <input
                             type="checkbox"
@@ -223,7 +225,7 @@ export function PackageImport() {
                           {s.family && <span className="ml-2 text-xs text-muted">{s.family}</span>}
                           {s.existingId && (
                             <Badge tone="neutral" className="ml-2">
-                              Déjà présent
+                              {s.archived ? "Archivé, sera réactivé" : "Déjà présent"}
                             </Badge>
                           )}
                         </td>
@@ -258,7 +260,7 @@ export function PackageImport() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               <p className="text-xs text-muted">
                 Le numéro client est celui de ce restaurant chez le fournisseur (imprimé sur ses bons de commande).

@@ -11,11 +11,14 @@
  *  - hausses de prix (résumé) : `priceRises`, au seuil de chaque établissement.
  * Lecture seule pour la page (aucun journal d'audit) ; l'envoi du lundi est réservé une fois par organisation et par semaine.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, type Figure, type Period } from "@/lib/finance";
+import { Money, formatEUR, type Figure, type Period } from "@/lib/finance";
+import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
+import { addDaysIso } from "@/lib/social/rules";
 import { eurFigure, missingFigure } from "@/lib/reports/closing";
 import { lastWeek, previousPeriod } from "@/lib/reports/period";
 import {
@@ -30,6 +33,8 @@ import {
 } from "@/lib/purchasing/establishment-ranking";
 import { todayParis } from "@/lib/web/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { withSideRatios } from "@/lib/services/team/my-money";
+import { lateSalesOn } from "@/lib/services/finance/forecast";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
@@ -53,6 +58,14 @@ async function orgIsDemo(ctx: AccessContext, dbx: DB) {
   return !!o?.d;
 }
 
+/** Au-dessous de cette part des livraisons reçues, les factures sont dites en retard. */
+const INVOICED_SHARE = "0.75";
+interface Purchases {
+  figure: Figure;
+  /** Valeur HT des livraisons reçues quand les factures en couvrent moins des trois quarts (C03-166), sinon null. */
+  receivedAhead: Money | null;
+}
+
 /**
  * Achats de marchandises HT par établissement : factures nettes des avoirs (datées de la facture) ; un établissement sans
  * facture sur la période prend la valeur reçue de ses commandes (réceptions). Interne : droits vérifiés par l'appelant.
@@ -63,8 +76,8 @@ async function purchasesByEstablishment(
   period: Period,
   isDemo: boolean,
   dbx: DB,
-): Promise<Map<string, Figure>> {
-  const out = new Map<string, Figure>();
+): Promise<Map<string, Purchases>> {
+  const out = new Map<string, Purchases>();
   if (!ids.length) return out;
   const lines = await queryPurchaseLines(ctx, ids, period, dbx);
   const O = schema.purchaseOrders;
@@ -88,52 +101,77 @@ async function purchasesByEstablishment(
     .groupBy(O.establishmentId);
   for (const id of ids) {
     const mine = lines.filter((l) => l.establishmentId === id && GOODS.has(l.category));
+    const r = received.find((x) => x.establishmentId === id);
     if (mine.length) {
-      out.set(
-        id,
-        eurFigure("compare.purchases", "Achats de marchandises HT", Money.sum(mine.map((l) => Money.of(l.amountHt))), {
-          period,
-          status: "real_unvalidated",
-          reliability: "high",
-          isDemo,
-          formula:
-            "Σ lignes « nourriture » et « boissons » des factures d'achat − avoirs, datées du jour de la facture",
-          sources: ["Factures d'achat (saisies, lues ou Pennylane)"],
-          evidence: [...new Set(mine.map((l) => l.invoiceId))],
-        }),
-      );
+      const invoiced = Money.sum(mine.map((l) => Money.of(l.amountHt)));
+      // Une seule facture suffisait à cacher toutes les livraisons du mois, avec une fiabilité « élevée ».
+      const delivered = Money.of(r?.total ?? "0");
+      const late = invoiced.amount.lt(delivered.mul(INVOICED_SHARE).amount);
+      const figure = eurFigure("compare.purchases", "Achats de marchandises HT", invoiced, {
+        period,
+        status: late ? "estimated" : "real_unvalidated",
+        reliability: late ? "low" : "high",
+        isDemo,
+        formula: "Σ lignes « nourriture » et « boissons » des factures d'achat − avoirs, datées du jour de la facture",
+        sources: ["Factures d'achat (saisies, lues ou Pennylane)"],
+        evidence: [...new Set(mine.map((l) => l.invoiceId))],
+        warnings: late
+          ? [`Livraisons reçues sur la période : ${formatEUR(delivered)} HT. Des factures manquent encore.`]
+          : [],
+      });
+      out.set(id, { figure, receivedAhead: late ? delivered : null });
       continue;
     }
-    const r = received.find((x) => x.establishmentId === id);
-    out.set(
-      id,
-      r && r.n > 0
-        ? eurFigure("compare.purchases", "Achats de marchandises HT", r.total, {
-            period,
-            status: "estimated",
-            reliability: "medium",
-            isDemo,
-            formula: "Σ valeur reçue des commandes réceptionnées sur la période (aucune facture d'achat saisie)",
-            sources: ["Réceptions des commandes ALTAIR"],
-            warnings: [
-              "Sans facture : valeur des réceptions (prix commandés ou corrigés à la réception), frais de livraison inclus.",
-            ],
-          })
-        : missingFigure(
-            "compare.purchases",
-            "Achats de marchandises HT",
-            "EUR",
-            "Aucune facture ni réception sur la période.",
-            {
+    out.set(id, {
+      receivedAhead: null,
+      figure:
+        r && r.n > 0
+          ? eurFigure("compare.purchases", "Achats de marchandises HT", r.total, {
               period,
-              formula: "Σ factures d'achat − avoirs, à défaut Σ réceptions",
-              sources: ["Factures d'achat", "Réceptions"],
+              status: "estimated",
+              reliability: "medium",
               isDemo,
-            },
-          ),
-    );
+              formula: "Σ valeur reçue des commandes réceptionnées sur la période (aucune facture d'achat saisie)",
+              sources: ["Réceptions des commandes ALTAIR"],
+              warnings: [
+                "Sans facture : valeur des réceptions (prix commandés ou corrigés à la réception), frais de livraison inclus.",
+              ],
+            })
+          : missingFigure(
+              "compare.purchases",
+              "Achats de marchandises HT",
+              "EUR",
+              "Aucune facture ni réception sur la période.",
+              {
+                period,
+                formula: "Σ factures d'achat − avoirs, à défaut Σ réceptions",
+                sources: ["Factures d'achat", "Réceptions"],
+                isDemo,
+              },
+            ),
+    });
   }
   return out;
+}
+
+/**
+ * Sans facture détaillée ni réception, les achats de marchandises lus dans Pennylane ou saisis en charges (C19-129) : le ratio
+ * matière les comptait déjà pendant que la colonne « Achats HT » disait « Donnée manquante ». Une consommation entre deux
+ * inventaires n'est pas un achat : elle ne remplace rien.
+ */
+function purchasesOr(known: Figure, op: Awaited<ReturnType<typeof getOperatingResult>> | null): Figure {
+  if (known.value !== null || !op || op.cogsMethod.method !== "purchases") return known;
+  const amount = goodsHt(op.chargesByCategory);
+  if (amount === null) return known;
+  return eurFigure("compare.purchases", "Achats de marchandises HT", amount, {
+    period: known.period,
+    status: "estimated",
+    reliability: "medium",
+    isDemo: known.isDemo,
+    formula: "Charges « nourriture » et « boissons » de la période, comme dans Résultat",
+    sources: ["Charges lues dans Pennylane ou saisies"],
+    warnings: ["Aucune facture détaillée ni réception sur la période : montant des charges."],
+  });
 }
 
 /** Pertes déclarées valorisées par établissement (hors retours au fournisseur). Interne : droit « stock.view » vérifié. */
@@ -213,7 +251,7 @@ async function lastStockGap(
   asOf: string,
   isDemo: boolean,
   dbx: DB,
-): Promise<{ figure: Figure; period: Period | null }> {
+): Promise<{ figure: Figure; period: Period | null; salesIncomplete: boolean }> {
   const invs = (await validatedInventories(ctx, establishmentId, dbx)).filter((i) => i.countDate <= asOf);
   const missing = (reason: string) => ({
     figure: missingFigure("compare.stock_gap", "Écart de stock inexpliqué", "EUR", reason, {
@@ -223,6 +261,7 @@ async function lastStockGap(
       isDemo,
     }),
     period: null,
+    salesIncomplete: false,
   });
   if (invs.length < 2) return missing("Deux inventaires validés sont nécessaires pour mesurer l'écart de stock.");
   const [closing, opening] = invs as [(typeof invs)[number], (typeof invs)[number]];
@@ -230,8 +269,50 @@ async function lastStockGap(
   return {
     figure: { ...g.figures.unexplained, key: "compare.stock_gap", label: "Écart de stock inexpliqué" },
     period: { from: opening.countDate, to: closing.countDate },
+    salesIncomplete: g.salesIncomplete,
   };
 }
+
+/** Période habituelle de référence : les 90 jours qui précèdent. */
+const USUAL_DAYS = 90;
+const INCOMPLETE_WARNING = "Factures d'achat sans doute pas toutes arrivées : ratio trop bas, non classé.";
+
+/**
+ * Factures d'achat sans doute incomplètes (même règle que l'accueil et « Mon argent », C-02) : coût nourriture sous la moitié
+ * de la part habituelle, soit à la même période l'an dernier, soit sur les 90 jours précédents (restaurant de moins d'un an).
+ */
+async function foodInvoicesIncomplete(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  ratio: string | null,
+  dbx: DB,
+): Promise<boolean> {
+  if (ratio === null) return false;
+  const lastYear = (d: string) => addDaysIso(d, -364);
+  const refs = await Promise.all(
+    [
+      { from: lastYear(period.from), to: lastYear(period.to) },
+      { from: addDaysIso(period.from, -USUAL_DAYS), to: addDaysIso(period.from, -1) },
+    ].map((p) => getOperatingResult(ctx, [establishmentId], p, dbx)),
+  );
+  // Un ratio est déjà une part du CA : comparé tel quel, sur 100 € de ventes.
+  const share = (v: string | null) => ({ purchasesHt: v, revenueHt: "100" });
+  return refs.some((r) => purchasesGap(share(ratio), share(r.foodCostRatio.value)) !== null);
+}
+
+/**
+ * Dernière vente reçue des restaurants à qui il manque au moins un cinquième des jours clos de la période (C19-124) : leurs
+ * achats face à une partie des ventes donnaient le « moins bon » ratio matière à tort.
+ */
+async function salesLateSince(ctx: AccessContext, ids: string[], period: Period, today: string, dbx: DB) {
+  const end = [period.to, addDaysIso(today, -1)].sort()[0]!;
+  const length = (Date.parse(end) - Date.parse(period.from)) / 86_400_000 + 1;
+  const late = await lateSalesOn(ctx, ids, period, today, dbx);
+  return new Map(late.filter((l) => l.missing * 5 >= length).map((l) => [l.id, l.until] as const));
+}
+const lateWarning = (until: string) =>
+  `Ventes reçues jusqu'au ${until.split("-").reverse().join("/")} seulement : ratio trop haut, non classé.`;
 
 /**
  * Comparatif des établissements accessibles sur une période. Droit « purchases.view » ; chaque bloc selon le droit de son
@@ -255,54 +336,73 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
   const asOf = period.to < today ? period.to : today;
   // Audit performance PERF-07 (v0.642) : écarts fournisseurs et avoirs lus une fois pour tous les établissements,
   // résultats et écarts de stock de chaque établissement lus en parallèle (771 requêtes en série auparavant).
-  const [purchases, losses, allGaps, allCredits, perEst] = await Promise.all([
+  const [purchases, losses, allGaps, allCredits, lateSince, perEst] = await Promise.all([
     purchasesByEstablishment(ctx, ids, period, isDemo, dbx),
     canStock ? lossesByEstablishment(ctx, ids, period, isDemo, dbx) : Promise.resolve(new Map<string, Figure>()),
     supplierGaps(ctx, ids, asOf, dbx, COMPARISON_GAP_DAYS),
     listCreditRequests(ctx, ids, { status: "ouvertes" }, dbx),
+    canFinance ? salesLateSince(ctx, ids, period, today, dbx) : new Map<string, string>(),
     Promise.all(
       ests.map(async (e) => {
         const [op, gap] = await Promise.all([
           canFinance ? getOperatingResult(ctx, [e.id], period, dbx) : null,
           canStock ? lastStockGap(ctx, e.id, asOf, isDemo, dbx) : null,
         ]);
-        return { op, gap };
+        const shown = op ? await withSideRatios(ctx, [e.id], period, op, dbx) : null;
+        const incomplete = op ? await foodInvoicesIncomplete(ctx, e.id, period, op.foodCostRatio.value, dbx) : false;
+        return { op, gap, incomplete, foodCost: shown?.foodCostRatio ?? null };
       }),
     ),
   ]);
   const rows: ComparisonRow[] = [];
   for (const [i, e] of ests.entries()) {
-    const op = perEst[i]!.op;
+    const { op, incomplete, foodCost: ratio } = perEst[i]!;
+    // Chiffre d'affaires repris au comptable (mois entier) : la caisse arrêtée ne manque pas.
+    const until = op?.revenueFromBooks === "all" ? null : (lateSince.get(e.id) ?? null);
     const revenue = op ? op.revenueHt : noRight("compare.revenue", "Chiffre d'affaires HT", "EUR", "Finance");
-    const foodCost = op
-      ? { ...op.foodCostRatio, key: "compare.food_cost", label: "Ratio matière (coût nourriture)" }
+    // Même pourcentage que Mon argent, Budget et Résultat (C19-099) ; l'alerte « incomplet » garde la part du CA total.
+    const foodCost = ratio
+      ? {
+          ...ratio,
+          key: "compare.food_cost",
+          label: "Ratio matière (coût nourriture)",
+          warnings: [
+            ...(until && ratio.value !== null ? [lateWarning(until)] : []),
+            ...(incomplete ? [INCOMPLETE_WARNING] : []),
+            ...ratio.warnings,
+          ],
+          reliability: ratio.value !== null && (incomplete || until) ? ("low" as const) : ratio.reliability,
+        }
       : noRight("compare.food_cost", "Ratio matière (coût nourriture)", "percent", "Finance");
     const loss = canStock ? losses.get(e.id)! : noRight("compare.losses", "Pertes déclarées", "EUR", "Stocks");
     const gap = perEst[i]!.gap ?? {
       figure: noRight("compare.stock_gap", "Écart de stock inexpliqué", "EUR", "Stocks"),
       period: null,
+      salesIncomplete: false,
     };
     const sg = allGaps.filter((g) => g.establishmentId === e.id);
     const credits = allCredits.filter((c) => c.req.establishmentId === e.id);
     const gapPeriod = { from: period.from, to: asOf };
     const figures: Record<ComparisonKpi, Figure> = {
       foodCost,
-      purchases: purchases.get(e.id)!,
+      purchases: purchasesOr(purchases.get(e.id)!.figure, op),
       losses: loss,
       lossRate: shareOfRevenue("compare.loss_rate", "Pertes / CA HT", loss, revenue),
       stockGap: gap.figure,
       supplierGaps: eurFigure(
         "compare.supplier_gaps",
-        "Écarts de livraison non traités (HT)",
-        Money.sum(sg.map((g) => g.impactHt)),
+        "Écarts de livraison à réclamer (HT)",
+        Money.sum(sg.map((g) => g.overchargedHt)),
         {
           period: { from: gapPeriod.to, to: gapPeriod.to },
           status: "estimated",
           reliability: "medium",
           isDemo,
-          formula: `Σ impact HT des écarts bon de livraison ou facture ↔ commande non traités, ${COMPARISON_GAP_DAYS} derniers jours`,
+          formula: `Σ montants facturés en trop, non traités, sur les ${COMPARISON_GAP_DAYS} derniers jours (la facture, sinon le bon de livraison)`,
           sources: ["Bons de livraison lus", "Factures Pennylane rapprochées"],
-          warnings: sg.length ? [`${pluriel(sg.length, "commande concernée")}.`] : [],
+          warnings: sg.length
+            ? [`${pluriel(new Set(sg.map((g) => g.orderId)).size, "commande")} avec un écart à traiter.`]
+            : [],
         },
       ),
       pendingCredits: eurFigure("compare.pending_credits", "Avoirs en attente (HT)", pendingTotal(credits), {
@@ -315,7 +415,17 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
         warnings: credits.length ? [`${pluriel(credits.length, "demande")} en cours.`] : [],
       }),
     };
-    rows.push({ establishmentId: e.id, name: e.name, revenue, figures, stockGapPeriod: gap.period });
+    rows.push({
+      establishmentId: e.id,
+      name: e.name,
+      revenue,
+      figures,
+      purchasesIncomplete: incomplete,
+      receivedAhead: purchases.get(e.id)!.receivedAhead,
+      salesLateSince: until,
+      stockGapPeriod: gap.period,
+      stockSalesIncomplete: gap.salesIncomplete,
+    });
   }
   const ranked = rankEstablishments(rows);
   return {
@@ -351,13 +461,14 @@ export async function weeklyDigestFor(
   const isDemo = await orgIsDemo(ctx, dbx);
   const canFinance = hasPermission(ctx, "finance.view"),
     canStock = hasPermission(ctx, "stock.view");
-  const [cur, prev, losses, gaps, credits, rises] = await Promise.all([
+  const [cur, prev, losses, gaps, credits, rises, lateSince] = await Promise.all([
     purchasesByEstablishment(ctx, ids, week, isDemo, dbx),
     purchasesByEstablishment(ctx, ids, previousPeriod(week), isDemo, dbx),
     canStock ? lossesByEstablishment(ctx, ids, week, isDemo, dbx) : Promise.resolve(null),
     supplierGaps(ctx, ids, week.to, dbx, 7),
     listCreditRequests(ctx, ids, { status: "ouvertes" }, dbx),
     priceRises(ctx, ids, today, dbx),
+    canFinance ? salesLateSince(ctx, ids, week, today, dbx) : new Map<string, string>(),
   ]);
   const establishments: DigestEstablishment[] = [];
   for (const e of ests) {
@@ -367,12 +478,16 @@ export async function weeklyDigestFor(
     const fresh = gap?.period && gap.period.to >= week.from ? gap : null;
     establishments.push({
       name: e.name,
-      purchases: cur.get(e.id)!,
-      previousPurchases: prev.get(e.id)!,
-      foodCost: op ? op.foodCostRatio : null,
+      purchases: purchasesOr(cur.get(e.id)!.figure, op),
+      receivedAhead: cur.get(e.id)!.receivedAhead,
+      previousPurchases: prev.get(e.id)!.figure,
+      foodCost: op ? (await withSideRatios(ctx, [e.id], week, op, dbx)).foodCostRatio : null,
+      purchasesIncomplete: op ? await foodInvoicesIncomplete(ctx, e.id, week, op.foodCostRatio.value, dbx) : false,
+      salesLateSince: op?.revenueFromBooks === "all" ? null : (lateSince.get(e.id) ?? null),
       losses: losses?.get(e.id) ?? null,
       stockGap: fresh?.figure ?? null,
       stockGapPeriod: fresh?.period ?? null,
+      stockSalesIncomplete: fresh?.salesIncomplete ?? false,
     });
   }
   const alerts = rises.rows
@@ -388,7 +503,7 @@ export async function weeklyDigestFor(
         establishmentName: g.establishmentName,
         supplierName: g.supplierName,
         summary: g.summary,
-        impactHt: g.impactHt.toFixed(),
+        overchargedHt: g.overchargedHt.toFixed(),
       })),
       priceRises: alerts.map((r) => ({
         establishmentName: name.get(r.establishmentId) ?? "",
@@ -450,6 +565,7 @@ export async function runWeeklyPurchasingDigest(
     .where(and(eq(schema.organizations.isDemo, false), isNull(W.id)));
   let organizations = 0,
     recipients = 0;
+  const suite = chacun("résumé achats du lundi");
   for (const o of orgs) {
     try {
       const users = await digestSubscribers(dbx, o.id);
@@ -472,7 +588,7 @@ export async function runWeeklyPurchasingDigest(
             ),
           });
         } catch (e) {
-          console.error("[résumé achats] préparation", o.id, u, e);
+          suite.rater(`préparation, organisation ${o.id}`, e);
         }
       }
       if (!prepared.length) continue;
@@ -497,9 +613,10 @@ export async function runWeeklyPurchasingDigest(
         recipients += prepared.length;
       });
     } catch (e) {
-      console.error("[résumé achats]", o.id, e);
+      suite.rater(`organisation ${o.id}`, e);
     }
   }
+  suite.conclure();
   return { organizations, recipients };
 }
 

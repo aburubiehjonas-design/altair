@@ -5,7 +5,7 @@
  * Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond, et `fetch` lève une erreur s'il était utilisé.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { seal } from "@/lib/auth/secret-box";
@@ -22,26 +22,28 @@ import {
 } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
 import { previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
+import { AWAITING_API, AWAITING_GOOGLE, SETTINGS_RHYTHM_CHANGED } from "@/lib/services/marketing/google-posts-commun";
 import {
-  AWAITING_API,
-  AWAITING_GOOGLE,
-  SETTINGS_RHYTHM_CHANGED,
   approveGooglePost,
   cancelGooglePost,
   createGooglePost,
-  expireGoogleDrafts,
-  generateGooglePostDrafts,
-  getGooglePostSettings,
   listGooglePosts,
-  publishDueGooglePosts,
   publishGooglePostNow,
-  readPublicGooglePostImage,
-  regenerateSuggestion,
   retryGooglePost,
-  saveGooglePostSettings,
-  setGooglePostAutopublish,
   updateGooglePost,
 } from "@/lib/services/marketing/google-posts";
+import {
+  expireGoogleDrafts,
+  generateGooglePostDrafts,
+  regenerateSuggestion,
+} from "@/lib/services/marketing/google-posts-brouillons";
+import {
+  getGooglePostSettings,
+  saveGooglePostSettings,
+  setGooglePostAutopublish,
+} from "@/lib/services/marketing/google-posts-reglages";
+import { publishDueGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
+import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -192,9 +194,9 @@ beforeAll(async () => {
     throw new Error("Appel réseau réel interdit dans les tests");
   });
   await resetTestDatabase();
-  A = await makeTenant("Actus");
-  B = await makeTenant("Autre");
-  D = await makeTenant("Demo");
+  A = await makeTenant("Actus", "owner", ["marketing"]);
+  B = await makeTenant("Autre", "owner", ["marketing"]);
+  D = await makeTenant("Demo", "owner", ["marketing"]);
   await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, D.ctx.organizationId));
   const co = await createCompany(A.ctx, { legalName: "Actus SAS" });
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot", city: "Lyon" })).id;
@@ -363,6 +365,8 @@ describe("préparation des brouillons", () => {
       .where(eq(G.id, p!.id));
     expect((await regenerateSuggestion(A.ctx, p!.id, T)).generator).toBe("modele");
     expect((await postOf(p!.id)).rationale).toMatch(/plafond/);
+    // Réécrite par un collègue depuis l'affichage : son texte n'est pas effacé (tour 56).
+    await expect(regenerateSuggestion(A.ctx, p!.id, T, db, "ancienne")).rejects.toThrow(/changé entre-temps/);
     await expect(regenerateSuggestion(B.ctx, p!.id, T)).rejects.toThrow(/introuvable/);
   });
 
@@ -546,7 +550,8 @@ describe("validation et publication", () => {
     store.set(LOC2, [
       {
         name: `${LOC2}/localPosts/x1`,
-        summary: "Actualité interrompue retrouvée chez Google.",
+        // Espaces changés par Google : la même actualité quand même, jamais envoyée une seconde fois (appli MARKETING, tour 42).
+        summary: "Actualité interrompue\u00a0retrouvée  chez Google.",
         createTime: new Date(claimed.getTime() + 1000).toISOString(),
       },
     ]);
@@ -614,6 +619,48 @@ describe("validation et publication", () => {
     await setGooglePostAutopublish(A.ctx, est1, false, null, day);
     expect(await postOf(p!.id)).toMatchObject({ status: "brouillon", nextAttemptAt: null });
     await setGooglePostAutopublish(A.ctx, est1, true, "PUBLIER AUTOMATIQUEMENT", day);
+    // Annonce d'une fermeture retirée du calendrier depuis : retenue avec sa raison, jamais envoyée seule (C04-211).
+    await db
+      .update(G)
+      .set({
+        status: "planifie",
+        nextAttemptAt: day,
+        source: "horaires",
+        sourceKey: "00000000-0000-4000-8000-000000000211",
+        facts: { source: "horaires", day: "2026-12-10", until: null },
+      })
+      .where(eq(G.id, p!.id));
+    expect((await publishDueGooglePosts(later(1, day), null, db, throwing)).published).toBe(0);
+    expect(await postOf(p!.id)).toMatchObject({
+      status: "brouillon",
+      lastError: expect.stringMatching(/n'est plus dans le calendrier/),
+    });
+    // Photo retirée de la photothèque depuis : retenue aussi (C04-216).
+    const [gone] = await db
+      .insert(schema.mediaAssets)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est1,
+        title: "Photo retirée",
+        source: "upload",
+        mime: "image/jpeg",
+        data: Buffer.from("x"),
+        size: 1,
+        sha256: "c04-216",
+        archivedAt: day,
+      })
+      .returning({ id: schema.mediaAssets.id });
+    const kept = { source: p!.source, sourceKey: p!.sourceKey, facts: p!.facts };
+    await db
+      .update(G)
+      .set({ ...kept, status: "planifie", nextAttemptAt: day, photoMediaId: gone!.id })
+      .where(eq(G.id, p!.id));
+    expect((await publishDueGooglePosts(later(1, day), null, db, throwing)).published).toBe(0);
+    expect(await postOf(p!.id)).toMatchObject({
+      status: "brouillon",
+      lastError: expect.stringMatching(/photo a été retirée/),
+    });
+    await db.update(G).set({ photoMediaId: null }).where(eq(G.id, p!.id));
     await publishGooglePostNow(A.ctx, p!.id, day);
     const pub = await publishDueGooglePosts(later(1, day), null, db, fake);
     expect(pub.published).toBe(1);
@@ -646,8 +693,18 @@ describe("validation et publication", () => {
 
 describe("fin de l'accès Google et isolation", () => {
   it("changement de fiche : actualités ouvertes de l'établissement annulées, publication automatique coupée", async () => {
-    const open1 = await createGooglePost(A.ctx, est1, MANUAL("2026-12-10T10:00"), T);
-    const open2 = await createGooglePost(A.ctx, est2, MANUAL("2026-12-10T10:00"), T);
+    const open1 = await createGooglePost(
+      A.ctx,
+      est1,
+      MANUAL("2026-12-10T10:00", "Soirée jazz jeudi soir, sur réservation."),
+      T,
+    );
+    const open2 = await createGooglePost(
+      A.ctx,
+      est2,
+      MANUAL("2026-12-10T10:00", "Soirée jazz jeudi soir, sur réservation."),
+      T,
+    );
     await setEstablishmentLocation(A.ctx, est1, null, T, db, throwing);
     expect(await postOf(open1)).toMatchObject({ status: "annule", lastError: "Établissement Google changé." });
     expect((await postOf(open2)).status).toBe("planifie");
@@ -733,7 +790,7 @@ describe("garde-fous : rythme, désactivation, annulation pendant l'envoi, retar
         p.scheduledFor < new Date(new Date(`${day}T00:00:00+01:00`).getTime() + 86_400_000),
     );
   beforeAll(async () => {
-    C = await makeTenant("Garde-fous");
+    C = await makeTenant("Garde-fous", "owner", ["marketing"]);
     estC = (
       await createEstablishment(C.ctx, {
         companyId: (await createCompany(C.ctx, { legalName: "C SAS" })).id,
@@ -849,6 +906,34 @@ describe("garde-fous : rythme, désactivation, annulation pendant l'envoi, retar
     expect(a.after).toMatchObject({ cancelledDuringSend: true });
   });
 
+  it.each([
+    ["panne 500", 500, "{}"],
+    ["réponse illisible", 200, "<html>"],
+  ])(
+    "%s alors que l'actualité est créée : retrouvée chez Google, jamais envoyée deux fois",
+    async (nom, status, corps) => {
+      const at = new Date("2026-12-03T13:05:00Z");
+      const id = await createGooglePost(
+        C.ctx,
+        estC,
+        { ...MANUAL("2026-12-03T14:00", `Soirée jazz en salle, réservation conseillée (${nom}).`), ctaType: "CALL" },
+        T,
+      );
+      let sends = 0;
+      const lost: GoogleFetcher = async (url, init) => {
+        const r = await fake(url, init);
+        if (init.method !== "POST" || !url.endsWith("/localPosts")) return r;
+        sends++;
+        return { ...r, status, text: async () => corps };
+      };
+      await publishDueGooglePosts(at, null, db, lost);
+      expect((await postOf(id)).status).toBe("publishing");
+      await publishDueGooglePosts(later(40, at), null, db, lost);
+      expect(await postOf(id)).toMatchObject({ status: "publie", googleName: expect.stringContaining("/localPosts/") });
+      expect(sends).toBe(1);
+    },
+  );
+
   it("jamais de contenu périmé : 24 h de retard ou jour passé (menu du jour) : expirée ; 403 droits insuffisants : échec et alerte", async () => {
     const late = await createGooglePost(
       C.ctx,
@@ -918,5 +1003,185 @@ describe("double clic (tour 6 Marketing)", () => {
       .from(schema.googlePosts)
       .where(and(eq(schema.googlePosts.establishmentId, est1), eq(schema.googlePosts.summary, input.summary)));
     expect(n.map((r) => r.id)).toEqual([first]);
+    // Partie entre-temps, réponse perdue par le réseau (appli MARKETING, tour 28) : pas de seconde actualité en ligne.
+    await db.update(schema.googlePosts).set({ status: "publie" }).where(eq(schema.googlePosts.id, first));
+    await expect(createGooglePost(A.ctx, est1, input, T)).rejects.toThrow(/déjà partie/);
+  });
+});
+
+describe("audit 360°, lot 8 : dates et suggestions", () => {
+  let E: Awaited<ReturnType<typeof makeTenant>>, est: string;
+  const X = schema.reservationExceptions;
+  const NOW = new Date("2027-03-01T08:00:00Z");
+  beforeAll(async () => {
+    E = await makeTenant("Lot 8", "owner", ["marketing"]);
+    const co = await createCompany(E.ctx, { legalName: "E SAS" });
+    est = (await createEstablishment(E.ctx, { companyId: co.id, name: "La Table" })).id;
+    await connectGoogle(E.ctx.organizationId, E.userId, [[est, "accounts/1/locations/88"]]);
+  });
+  const close = (day: string, more = {}) =>
+    db.insert(X).values({
+      organizationId: E.ctx.organizationId,
+      establishmentId: est,
+      day,
+      closed: true,
+      note: "dégât des eaux",
+      createdBy: E.userId,
+      ...more,
+    });
+
+  it("date impossible et événement déjà terminé : refusés à l'enregistrement", async () => {
+    await expect(createGooglePost(E.ctx, est, MANUAL("2027-04-31T10:00"), NOW)).rejects.toThrow(/date/i);
+    const ev = {
+      ...MANUAL("2027-03-20T10:00"),
+      topicType: "EVENT",
+      eventTitle: "Soirée jazz",
+      eventStartDate: "2027-03-12",
+      eventEndDate: "2027-03-12",
+    };
+    await expect(createGooglePost(E.ctx, est, ev, NOW)).rejects.toThrow(/sera terminé avant la publication/);
+    await expect(createGooglePost(E.ctx, est, { ...ev, scheduledFor: "2027-03-10T10:00" }, NOW)).resolves.toBeTruthy();
+  });
+
+  it("fermeture de plusieurs jours : une seule actualité, sans la raison ; avis importé ancien ignoré", async () => {
+    for (const d of ["2027-03-09", "2027-03-10", "2027-03-11"]) await close(d);
+    await db.insert(schema.reviews).values({
+      organizationId: E.ctx.organizationId,
+      establishmentId: est,
+      source: "google",
+      reviewedOn: "2023-05-01",
+      rating: 5,
+      author: "Léa",
+      text: "Un accueil formidable et une cuisine délicieuse, bravo à toute l'équipe !",
+      fingerprint: "f-lot8",
+      createdBy: E.userId,
+      createdAt: NOW,
+    });
+    await saveGooglePostSettings(
+      E.ctx,
+      est,
+      {
+        ...SETTINGS,
+        srcMenu: false,
+        srcEvents: false,
+        srcSeasonal: false,
+        weekdays: [1, 2, 3, 4, 5, 6, 7],
+        leadHours: 72,
+      },
+      NOW,
+    );
+    await generateGooglePostDrafts(NOW);
+    await generateGooglePostDrafts(new Date("2027-03-02T08:00:00Z"));
+    const rows = await db
+      .select()
+      .from(G)
+      .where(and(eq(G.establishmentId, est), ne(G.source, "manuel")));
+    expect(rows.map((r) => r.source)).toEqual(["horaires"]);
+    expect(rows[0]!.summary).toMatch(/fermé du mardi 9 mars au jeudi 11 mars/);
+    expect(rows[0]!.summary).not.toMatch(/dégât/i);
+  });
+
+  it("suggestion déplacée après le jour annoncé : texte à revoir, puis libérée de cette limite", async () => {
+    const [p] = await db
+      .select()
+      .from(G)
+      .where(and(eq(G.establishmentId, est), eq(G.source, "horaires")));
+    const same = MANUAL("2027-03-15T10:00", p!.summary);
+    await expect(updateGooglePost(E.ctx, p!.id, same, NOW)).rejects.toThrow(/modifiez aussi le texte/);
+    await updateGooglePost(
+      E.ctx,
+      p!.id,
+      MANUAL("2027-03-15T10:00", "Nous sommes de retour, à très vite à table !"),
+      NOW,
+    );
+    expect((await postOf(p!.id)).facts).toBeNull();
+    await expireGoogleDrafts(new Date("2027-03-14T10:00:00Z"));
+    expect((await postOf(p!.id)).status).not.toBe("expire");
+  });
+
+  it("en ligne chez Google mais non enregistrée : jamais renvoyée, retrouvée ensuite ; les autres partent quand même", async () => {
+    await db
+      .update(schema.googlePostSettings)
+      .set({ enabled: false })
+      .where(eq(schema.googlePostSettings.establishmentId, est));
+    await db.delete(G).where(eq(G.establishmentId, est));
+    const real = Date.now();
+    const a = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:00", "Première actualité de la semaine."), NOW);
+    const b = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:05", "Deuxième actualité de la semaine."), NOW);
+    let sent = 0;
+    // PostgreSQL refuse le caractère nul : l'enregistrement échoue après l'envoi réussi.
+    const broken: GoogleFetcher = async (url, init) => {
+      const r = await fake(url, init);
+      if (init.method !== "POST" || ++sent > 1) return r;
+      const body = JSON.parse(await r.text()) as object;
+      return res(200, { ...body, searchUrl: "https://g.test/\u0000" });
+    };
+    const out = await publishDueGooglePosts(new Date("2027-03-01T09:10:00Z"), null, db, broken);
+    expect(out).toMatchObject({ published: 1, failed: 1 });
+    expect((await postOf(a)).status).toBe("publishing");
+    expect((await postOf(b)).status).toBe("publie");
+    await db
+      .update(G)
+      .set({ updatedAt: new Date(real - 3_600_000) })
+      .where(eq(G.id, a));
+    const again = await publishDueGooglePosts(new Date("2027-03-01T09:50:00Z"), null, db, fake);
+    expect(again).toMatchObject({ reconciled: 1 });
+    expect(await postOf(a)).toMatchObject({ status: "publie", lastError: null });
+    const online = (store.get("accounts/1/locations/88") ?? []).map((x) => x.summary);
+    expect(online.filter((x) => x === "Première actualité de la semaine.")).toHaveLength(1);
+  });
+});
+
+describe("audit 360°, tour 14 : une actualité rendue à une personne peut encore être corrigée", () => {
+  let F: Awaited<ReturnType<typeof makeTenant>>, est: string;
+  const DAY = new Date("2026-02-03T08:00:00Z"); // mardi, 9 h à Paris
+  const after = (min: number) => new Date(Date.parse("2026-02-03T10:00:00Z") + min * 60_000); // créneau : 11 h à Paris
+  const bell = async (title: RegExp) =>
+    (
+      await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, F.ctx.organizationId))
+    ).filter((n) => title.test(n.title));
+  beforeAll(async () => {
+    F = await makeTenant("Tour 14", "owner", ["marketing"]);
+    const co = await createCompany(F.ctx, { legalName: "F SAS" });
+    est = (await createEstablishment(F.ctx, { companyId: co.id, name: "Le Zinc" })).id;
+    await connectGoogle(F.ctx.organizationId, F.userId, [[est, "accounts/1/locations/99"]]);
+  });
+
+  it("bloquée à l'heure de l'envoi : encore corrigeable au passage suivant, expirée après 24 h sans accuser Google", async () => {
+    const id = await createGooglePost(F.ctx, est, MANUAL("2026-02-03T11:00", "Notre soupe à l'oignon est là."), DAY);
+    await saveReputationPolicy(F.ctx, { establishmentId: null, forbiddenWords: ["oignon"] });
+    expect((await publishDueGooglePosts(after(1), null, db, fake)).blocked).toBe(1);
+    await saveReputationPolicy(F.ctx, { establishmentId: null, forbiddenWords: [] });
+    await expireGoogleDrafts(after(15));
+    expect((await postOf(id)).status).toBe("bloque");
+    await expireGoogleDrafts(after(25 * 60));
+    expect((await postOf(id)).status).toBe("expire");
+    expect(await bell(/à temps/)).toHaveLength(0);
+  });
+
+  it("validée par une personne partie : l'équipe est prévenue et l'actualité reste à valider", async () => {
+    const id = await createGooglePost(F.ctx, est, MANUAL("2026-02-03T11:00", "Le plat du jour vous attend."), DAY);
+    const n = posts();
+    // La personne n'a plus accès aux avis.
+    const other = await makeTenant("Tour 14 bis", "owner", ["marketing"]);
+    await db.update(G).set({ approvedBy: other.userId }).where(eq(G.id, id));
+    await publishDueGooglePosts(after(1), null, db, fake);
+    expect(posts()).toBe(n);
+    expect(await postOf(id)).toMatchObject({ status: "brouillon", approvedBy: null });
+    expect(await bell(/à valider de nouveau/)).toHaveLength(1);
+    await expireGoogleDrafts(after(15));
+    expect((await postOf(id)).status).toBe("brouillon");
+  });
+
+  it("réglages enregistrés par une personne partie : une seule alerte, et la page le dit", async () => {
+    await saveGooglePostSettings(F.ctx, est, { ...SETTINGS, weekdays: [1, 2, 3, 4, 5, 6, 7] }, DAY);
+    expect((await getGooglePostSettings(F.ctx, est)).preparationStopped).toBe(false);
+    const other = await makeTenant("Tour 14 ter", "owner", ["marketing"]);
+    const S = schema.googlePostSettings;
+    await db.update(S).set({ updatedBy: other.userId }).where(eq(S.establishmentId, est));
+    expect((await getGooglePostSettings(F.ctx, est)).preparationStopped).toBe(true);
+    await generateGooglePostDrafts(new Date("2026-02-04T08:00:00Z"));
+    await generateGooglePostDrafts(new Date("2026-02-05T08:00:00Z"));
+    expect(await bell(/plus rien ne se prépare/)).toHaveLength(1);
   });
 });

@@ -18,7 +18,7 @@ import {
   updateMember,
 } from "@/lib/services/account/members";
 import { hasPermission, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -85,6 +85,17 @@ describe("rôles et accès personnalisés", () => {
     expect((await listMembers(adm.ctx)).every((x) => !x.customizable)).toBe(true);
     const self = (await listMembers(A.ctx)).find((x) => x.self)!;
     await expect(setMemberPermissions(A.ctx, self.id, [])).rejects.toThrow(/propre accès/);
+  });
+
+  // C11-075 : « Voir les stocks » décoché avec « Gérer les stocks » laissé coché fermait l'accueil d'Achats.
+  it("un geste sans son « Voir » n'est pas gardé, le reste de l'accès ne bouge pas", async () => {
+    const m = await member("resp3@test.local", "manager");
+    const r = await setMemberPermissions(
+      A.ctx,
+      m.id,
+      ROLE_PERMISSIONS.manager.filter((p) => p !== "stock.view"),
+    );
+    expect(r).toEqual({ added: [], removed: ["stock.manage", "stock.view"] });
   });
 
   it("un droit retiré est refusé côté serveur", async () => {

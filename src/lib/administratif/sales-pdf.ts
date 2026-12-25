@@ -1,4 +1,6 @@
 /** Affiche A4 des étapes de vente et feuille de résultats du QCM (v0.804). */
+import { drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import "@/lib/documents/pdf-rapide";
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
@@ -31,17 +33,27 @@ export async function salesPosterPdf(o: {
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold),
     ital = await doc.embedFont(StandardFonts.HelveticaOblique);
+  await pdfPen(doc, o, reg, bold, ital);
   const clean = cleaner(reg);
   const x = M + 48,
     w = W - M - x;
   /** Lignes d'une étape à une échelle donnée ; `h` : hauteur occupée. */
   const lay = (s: SalesStep, k: number) => {
     const t = clean(s.timing).replaceAll("\n", " ");
-    const tw = t ? bold.widthOfTextAtSize(t, 11 * k) + 16 : 0;
-    const title = wrap(clean(s.title), bold, 17 * k, w - tw),
+    const tw = t ? textWidth(bold, t, 11 * k) + 16 : 0;
+    // Délai trop long pour tenir à droite du titre : il passe sur sa propre ligne, dessous.
+    const under = tw > w * 0.4 ? wrap(t, bold, 11 * k, w) : [];
+    const title = wrap(clean(s.title), bold, 17 * k, under.length ? w : w - tw),
       instruction = wrap(clean(s.instruction), reg, 12.5 * k, w),
       phrase = s.phrase ? wrap(`« ${clean(s.phrase)} »`, ital, 13 * k, w) : [];
-    return { t, title, instruction, phrase, h: (title.length * 21 + instruction.length * 16 + phrase.length * 17) * k };
+    return {
+      t: under.length ? "" : t,
+      under,
+      title,
+      instruction,
+      phrase,
+      h: (title.length * 21 + under.length * 15 + instruction.length * 16 + phrase.length * 17) * k,
+    };
   };
   const room = H - HEAD - FOOT - 24;
   // Tout tient sur une page tant que le texte reste lisible à un mètre ; sinon la suite passe sur une deuxième page.
@@ -52,13 +64,14 @@ export async function salesPosterPdf(o: {
   let page = doc.addPage([W, H]);
   let y = 0;
   const text = (t: string, tx: number, ty: number, size: number, font: PDFFont = reg, color = INK) =>
-    page.drawText(t.replaceAll("\n", " "), { x: tx, y: ty, size, font, color });
+    drawText(page, t.replaceAll("\n", " "), { x: tx, y: ty, size, font, color });
   const frame = () => {
     page.drawRectangle({ x: 0, y: H - HEAD, width: W, height: HEAD, color: NAVY });
     text("Nos étapes de vente", M, H - 48, 28, bold, WHITE);
-    text(clean(o.establishment), M, H - 72, 13, reg, WHITE);
+    const name = clean(o.establishment).replaceAll("\n", " ");
+    text(name, M, H - 72, Math.max(7, Math.min(13, (13 * (W - 2 * M)) / textWidth(reg, name, 13))), reg, WHITE);
     const foot = `Version ${o.version}${o.updatedOn ? ` · ${fr(o.updatedOn)}` : ""}`;
-    text(foot, W - M - reg.widthOfTextAtSize(foot, 9), 26, 9, reg, GREY);
+    text(foot, W - M - textWidth(reg, foot, 9), 26, 9, reg, GREY);
     y = H - HEAD - 24;
   };
   frame();
@@ -70,11 +83,15 @@ export async function salesPosterPdf(o: {
     }
     const n = String(i + 1);
     page.drawCircle({ x: M + 16, y: y - 13 * k, size: 15, color: NAVY });
-    text(n, M + 16 - bold.widthOfTextAtSize(n, 15) / 2, y - 13 * k - 5, 15, bold, WHITE);
-    if (l.t) text(l.t, W - M - bold.widthOfTextAtSize(l.t, 11 * k), y - 16 * k, 11 * k, bold, GREY);
+    text(n, M + 16 - textWidth(bold, n, 15) / 2, y - 13 * k - 5, 15, bold, WHITE);
+    if (l.t) text(l.t, W - M - textWidth(bold, l.t, 11 * k), y - 16 * k, 11 * k, bold, GREY);
     for (const t of l.title) {
       text(t, x, y - 17 * k, 17 * k, bold);
       y -= 21 * k;
+    }
+    for (const t of l.under) {
+      text(t, x, y - 11 * k, 11 * k, bold, GREY);
+      y -= 15 * k;
     }
     for (const t of l.instruction) {
       text(t, x, y - 12 * k, 12.5 * k);

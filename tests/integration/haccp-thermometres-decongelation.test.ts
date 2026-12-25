@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
@@ -191,6 +191,25 @@ describe("vérification mensuelle des thermomètres", () => {
       );
     expect(n).toHaveLength(1);
     expect(n[0]!.title).toMatch(/Sonde cuisine/);
+    expect(n[0]!.readAt).toBeNull();
+    // Un deuxième thermomètre à vérifier trois jours après : un seul rappel non lu, qui nomme les deux (C16-141).
+    const T = schema.haccpThermometers;
+    const { id } = await addThermometer(A.ctx, { establishmentId: est, name: "Sonde bar" });
+    await db
+      .update(T)
+      .set({ createdAt: day("2026-10-01") })
+      .where(eq(T.id, id));
+    expect(await runThermometerReminders(new Date(NOW.getTime() + 3 * 86_400_000))).toBe(1);
+    const unread = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.kind, "thermometre_a_verifier"), isNull(schema.notifications.readAt)));
+    expect(unread).toHaveLength(1);
+    expect(unread[0]!.body).toMatch(/Sonde bar .*Sonde cuisine |Sonde cuisine .*Sonde bar /);
+    await db.delete(schema.notifications).where(eq(schema.notifications.id, unread[0]!.id));
+    await db.delete(T).where(eq(T.id, id));
+    await db.update(T).set({ lastReminderAt: NOW }).where(eq(T.id, sonde));
+    await db.update(schema.notifications).set({ readAt: null }).where(eq(schema.notifications.id, n[0]!.id));
   });
 
   it("conforme : à jour un mois ; hors tolérance sans action refusé", async () => {
@@ -209,6 +228,13 @@ describe("vérification mensuelle des thermomètres", () => {
     const [t] = await listThermometers(cook, est, NOW);
     expect(t).toMatchObject({ status: "a_jour", dueOn: "2027-01-12" });
     expect(t!.last!.by).toBe("Léa M.");
+    // C16-130 : vérifié depuis, le rappel n'est plus « non lu ».
+    expect(await runThermometerReminders(NOW)).toBe(0);
+    const [n] = await db
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "thermometre_a_verifier"));
+    expect(n!.readAt).not.toBeNull();
   });
 
   it("hors tolérance + remplacé : action corrective close, ancien retiré, neuf à vérifier", async () => {
@@ -230,6 +256,29 @@ describe("vérification mensuelle des thermomètres", () => {
     expect(list).toHaveLength(1);
     expect(list[0]!.id).toBe(r.replacementId);
     expect(list[0]!.status).toBe("a_verifier");
+  });
+
+  it("C01-085, 086 : responsable prévenu d'un thermomètre non fiable ; vérification annulée, le thermomètre revient", async () => {
+    const H = schema.haccpThermometers;
+    const t = await addThermometer(A.ctx, { establishmentId: est, name: "Sonde bar", kind: "sonde" });
+    const when = new Date("2026-11-20T10:00:00Z");
+    // Un autre compte que le responsable : la personne qui saisit n'est pas prévenue de sa propre saisie.
+    const team = { ...cook, userId: B.userId };
+    const r = await recordThermometerCheck(team, { thermometerId: t.id, measured: "3", action: "remplace" }, when);
+    const notes = await db
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.organizationId, A.ctx.organizationId));
+    expect(notes.filter((n) => /Sonde bar » non fiable/.test(n.title)).map((n) => n.userId)).toEqual([A.userId]);
+    expect((await db.select().from(H).where(eq(H.id, t.id)))[0]!.archivedAt).not.toBeNull();
+    await cancelThermometerCheck(A.ctx, r.id, "Lu sur le mauvais thermomètre");
+    expect((await db.select().from(H).where(eq(H.id, t.id)))[0]!.archivedAt).toBeNull();
+    expect((await db.select().from(H).where(eq(H.id, r.replacementId!)))[0]!.archivedAt).not.toBeNull();
+    // Retiré exprès ensuite : une annulation plus tardive ne le remet pas en service.
+    const r2 = await recordThermometerCheck(cook, { thermometerId: t.id, measured: "3", action: "recale" }, when);
+    await db.update(H).set({ archivedAt: new Date() }).where(eq(H.id, t.id));
+    await cancelThermometerCheck(A.ctx, r2.id, "Saisi en double");
+    expect((await db.select().from(H).where(eq(H.id, t.id)))[0]!.archivedAt).not.toBeNull();
   });
 
   it("registre : annulation avec motif seulement, jamais réécrit ni supprimé ; présent au dossier PDF", async () => {

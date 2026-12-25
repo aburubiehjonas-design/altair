@@ -7,6 +7,7 @@
  * - en attente : l'éditeur n'a pas encore ouvert l'accès (registre des intégrations), le mode de secours est proposé ;
  * - secours actif : en attendant l'accès, les données arrivent déjà par le mode de secours (fichier exporté, lien).
  */
+import { pathRemoved } from "@/lib/modules/removed";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -200,7 +201,7 @@ export async function accountsToConnect(
     state: g.state ?? (gcfg.ok ? "ready" : "waiting"),
     detail:
       g.state === "connected"
-        ? `Compte ${gAccount ?? "Google"} relié. Choisissez la fiche de chaque établissement dans Réputation › Google (lecture des avis dès que Google aura ouvert l'accès aux API de fiche).`
+        ? `Compte ${gAccount ?? "Google"} relié. Choisissez la fiche de chaque établissement dans Réglages › Connexions : ses avis et ses chiffres arrivent ensuite tout seuls.`
         : g.state === "failing"
           ? (g.row?.lastError ?? "Dernier test en échec.")
           : gcfg.ok
@@ -252,26 +253,31 @@ export async function accountsToConnect(
   );
   const boxOk = boxes.filter((b) => b.status === "connected"),
     boxBad = boxes.filter((b) => b.status !== "connected");
-  items.push({
-    key: "boite_mail",
-    provider: "gmail_inbox",
-    name: "Boîte mail (factures reçues)",
-    how: "Un clic sur « Se connecter avec Google » pour chaque boîte Gmail : ALTAIR lit les e-mails reçus, en lecture seule.",
-    fills: [
-      "Boîte de réception commune",
-      "Factures et attestations reçues",
-      "Factures retrouvées dans Pennylane",
-      "Factures des pannes",
-    ],
-    state: boxOk.length && !boxBad.length ? "connected" : boxes.length ? "failing" : gcfg.ok ? "ready" : "waiting",
-    detail: boxes.length
-      ? `${pluriel(boxOk.length, "boîte reliée")}${boxBad.length ? `, ${boxBad.length} en échec : ${boxBad[0]!.lastError ?? "à relier à nouveau"}` : ""}.`
-      : gcfg.ok
-        ? "Lecture Gmail en attente de validation par Google : en mode test, adresses testeuses seulement."
-        : gcfg.reason,
-    action: { label: boxes.length ? "Voir les boîtes" : "Relier une boîte Gmail", href: "/boite-mail/boites" },
-    fallback: { label: "Déposer une facture en PDF", href: "/documents" },
-  });
+  // Module Boîte mail retiré (v0.747) : on ne propose plus d'en relier une, « Relier » ouvrait l'accueil (C07-054).
+  const boitesOuvertes = !pathRemoved("/boite-mail/boites");
+  if (boitesOuvertes || boxes.length)
+    items.push({
+      key: "boite_mail",
+      provider: "gmail_inbox",
+      name: "Boîte mail (factures reçues)",
+      how: "Un clic sur « Se connecter avec Google » pour chaque boîte Gmail : ALTAIR lit les e-mails reçus, en lecture seule.",
+      fills: [
+        "Boîte de réception commune",
+        "Factures et attestations reçues",
+        "Factures retrouvées dans Pennylane",
+        "Factures des pannes",
+      ],
+      state: boxOk.length && !boxBad.length ? "connected" : boxes.length ? "failing" : gcfg.ok ? "ready" : "waiting",
+      detail: boxes.length
+        ? `${pluriel(boxOk.length, "boîte reliée")}${boxBad.length ? `, ${boxBad.length} en échec : ${boxBad[0]!.lastError ?? "à relier à nouveau"}` : ""}.`
+        : gcfg.ok
+          ? "Lecture Gmail en attente de validation par Google : en mode test, adresses testeuses seulement."
+          : gcfg.reason,
+      action: boitesOuvertes
+        ? { label: boxes.length ? "Voir les boîtes" : "Relier une boîte Gmail", href: "/boite-mail/boites" }
+        : null,
+      fallback: { label: "Déposer une facture en PDF", href: "/administratif/documents" },
+    });
 
   const meta = connState(by("meta"));
   items.push({
@@ -292,14 +298,14 @@ export async function accountsToConnect(
     key: "reservations",
     provider: "thefork",
     name: "Réservations : TheFork, OpenTable, Zenchef",
-    how: "Accès partenaire à obtenir auprès de chaque plateforme. En attendant, collez le lien de votre page : le bouton « Réserver » d'Instagram, Google et du site y mène.",
+    how: "Accès partenaire à obtenir auprès de chaque plateforme. En attendant, notez vos réservations dans Marketing › Réservations.",
     fills: ["Bouton « Réserver »", "Statistiques de clics par origine"],
     state: booking.length ? "fallback" : "waiting",
     detail: booking.length
       ? "Lien de votre page de plateforme enregistré."
       : "Accès partenaire non obtenu : aucune réservation n'est lue chez les plateformes.",
     action: null,
-    fallback: { label: "Régler le bouton « Réserver »", href: "/reservations/horaires" },
+    fallback: { label: "Noter mes réservations", href: "/reservations-google" },
   });
 
   const linked = items.filter((i) => i.state === "connected" || i.state === "fallback").length;

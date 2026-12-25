@@ -10,13 +10,15 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PdfEngineError, qpdfArgFile, runEngine } from "./exec";
 import {
-  parseCheckOutput,
   parsePdfFonts,
+  imageShares,
+  nativeTextPages,
   scanActiveContent,
   splitPages,
   type ActiveContent,
   type FontInfo,
 } from "./parse";
+import { checkStructure } from "./structure";
 
 export type PasswordKind = "aucun" | "ouverture" | "restrictions";
 
@@ -96,7 +98,8 @@ export async function requiresPassword(dir: string, file: string): Promise<boole
 export async function inspectPdf(
   dir: string,
   file: string,
-  opts: { password?: string | null; size: number },
+  /** `onText` : reçoit le texte page par page, pour ne pas le relire ensuite. */
+  opts: { password?: string | null; size: number; onText?: (pages: string[]) => void },
 ): Promise<PdfInspection> {
   const needs = await requiresPassword(dir, file);
   const pw = await passwordArgs(dir, opts.password);
@@ -160,8 +163,7 @@ export async function inspectPdf(
     accessibility: caps.accessibility !== false,
   };
   const objectsText = meta.stdout.toString("utf8");
-  const check = await runEngine("qpdf", [...pw, "--check", file], { cwd: dir, maxOutputBytes: 8 * 1024 * 1024 });
-  const structure = parseCheckOutput(check.code, check.stdout.toString("utf8") + "\n" + check.stderr);
+  const structure = await checkStructure(dir, file, pw);
 
   // Texte natif par page (Poppler) ; un fichier chiffré passe par une copie déchiffrée temporaire.
   let textSource = file;
@@ -175,7 +177,16 @@ export async function inspectPdf(
   });
   const pagesCount = json.pages?.length ?? 0;
   const pageTexts = splitPages(txt.stdout.toString("utf8"), pagesCount);
+  opts.onText?.(pageTexts);
   const textChars = pageTexts.map((t) => t.replace(/\s+/g, "").length);
+  // Peu de texte : c'est la place prise par les images qui dit si la page est un scan.
+  let shares: number[] = [];
+  if (textChars.some((n) => n > 0 && n < 100)) {
+    const quiet = { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 };
+    const list = await runEngine("pdfimages", ["-list", textSource], quiet);
+    const sizes = await runEngine("pdfinfo", ["-f", "1", "-l", String(pagesCount), textSource], quiet);
+    shares = imageShares(list.stdout.toString("utf8"), sizes.stdout.toString("utf8"), pagesCount);
+  }
   const fontsOut = await runEngine("pdffonts", ["-q", textSource], { cwd: dir });
 
   return {
@@ -188,7 +199,7 @@ export async function inspectPdf(
       : null,
     permissions,
     textChars,
-    textPages: textChars.flatMap((n, i) => (n >= 20 ? [i + 1] : [])),
+    textPages: nativeTextPages(textChars, shares),
     fonts: parsePdfFonts(fontsOut.stdout.toString("utf8")),
     imagesCount: (json.pages ?? []).reduce((s, p) => s + (p.images?.length ?? 0), 0),
     attachments: Object.values(json.attachments ?? {}).map((a) => a.preferredname ?? a.filespec ?? "pièce jointe"),

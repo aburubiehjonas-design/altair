@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
@@ -35,6 +35,7 @@ import {
   uploadEmployeeFileDetailed,
   listEmployeeFilesDetailed,
 } from "@/lib/services/team/employee-space";
+import { CONTACT_FIELDS, readShownContact, shownContact, type ContactValues } from "@/lib/team/contact-shown";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { inviteMember, removeMember } from "@/lib/services/account/members";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -47,6 +48,8 @@ const META = { ip: "203.0.113.9", userAgent: "vitest" };
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a]);
 const future = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+
+const selfInput = (v: ContactValues) => Object.fromEntries(CONTACT_FIELDS.map((k) => [k, v[k] ?? ""]));
 
 async function activate(employeeId: string, password: string) {
   const r = await grantEmployeeAccess(A.ctx, employeeId);
@@ -117,25 +120,33 @@ describe("Accès salarié", () => {
     const r2 = await grantEmployeeAccess(A.ctx, cook);
     expect(await inviteInfo(r.token!)).toMatchObject({ email: "ines@test.local" });
     expect(await inviteLinkStatus("jeton-inconnu")).toEqual({ status: "invalid" });
+    // C07-069 : une invitation dépassée garde sa date, la fiche dit de la renvoyer au lieu de « Pas encore connecté ».
+    const open = and(eq(schema.accountInvites.organizationId, A.org.id), isNull(schema.accountInvites.usedAt));
+    const until = ((await employeeAccess(A.ctx, cook)) as { inviteUntil: Date }).inviteUntil;
+    expect(until.getTime()).toBeGreaterThan(Date.now());
+    const past = new Date(Date.now() - 3_600_000);
+    await db.update(schema.accountInvites).set({ expiresAt: past }).where(open);
+    expect(await employeeAccess(A.ctx, cook)).toMatchObject({ inviteUntil: past, lastLoginAt: null });
+    await db.update(schema.accountInvites).set({ expiresAt: until }).where(open);
     await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/12 caractères/);
-    const s = await acceptInvite(r.token!, "MotDePasseInes-2026", META);
+    const s = await acceptInvite(r.token!, "Marmite-Cuisine-26", META);
     expect(s.ok).toBe(true);
     // Accès créé : chaque lien de ce compte mène désormais à la connexion, aucun ne refixe le mot de passe.
-    await expect(acceptInvite(r.token!, "MotDePasseInes-2026", META)).rejects.toThrow(SpaceError);
+    await expect(acceptInvite(r.token!, "Marmite-Cuisine-26", META)).rejects.toThrow(SpaceError);
     await expect(acceptInvite(r2.token!, "AutreMotDePasse-2026", META)).rejects.toThrow(SpaceError);
     expect(await inviteLinkStatus(r.token!)).toEqual({ status: "active" });
     expect(await inviteLinkStatus(r2.token!)).toEqual({ status: "active" });
     cookCtx = (await loadAccessContext(s.userId, A.org.id))!;
     expect(cookCtx.role).toBe("staff");
     expect(cookCtx.establishmentIds).toEqual([est]);
-    expect((await login("ines@test.local", "MotDePasseInes-2026", META)).ok).toBe(true);
+    expect((await login("ines@test.local", "Marmite-Cuisine-26", META)).ok).toBe(true);
     // Compte déjà utilisé : plus jamais de lien (pas de prise de contrôle).
     expect(await grantEmployeeAccess(A.ctx, cook)).toMatchObject({ token: null, reason: "existing" });
     expect(await employeeAccess(A.ctx, cook)).toMatchObject({
       linked: true,
       role: "staff",
       active: true,
-      pendingInviteUntil: null,
+      inviteUntil: null,
     });
   });
 
@@ -190,7 +201,7 @@ describe("Accès salarié", () => {
     expect((await grantEmployeeAccess(B.ctx, danB)).token).toBeNull();
     expect(await employeeAccess(B.ctx, danB)).toMatchObject({
       linked: true,
-      pendingInviteUntil: null,
+      inviteUntil: null,
       shared: true,
       lastLoginAt: null,
     });
@@ -269,6 +280,9 @@ describe("Planning publié et annuaire", () => {
     expect(d[1]).toMatchObject({ position: "Serveuse", team: "Salle", userId: null });
     expect(Object.keys(d[0]!)).not.toContain("phone");
     expect((await directory(A.ctx, "zoé")).map((p) => p.firstName)).toEqual(["Zoé"]);
+    // Tour 46 : nom puis prénom, comme sur les listes de paie.
+    const zoe = d.find((p) => p.firstName === "Zoé") ?? (await directory(A.ctx, "zoé"))[0]!;
+    expect((await directory(A.ctx, `${zoe.lastName} zoe`)).map((p) => p.firstName)).toEqual(["Zoé"]);
   });
 });
 
@@ -289,6 +303,9 @@ describe("Profil, fichiers, attestation", () => {
     expect(p!.employee).not.toHaveProperty("notes");
     expect(p!.current?.position).toBe("Commis");
     await updateMyContact(cookCtx, { phone: "06 00 00 00 00", city: "Paris", emergencyContact: "Contact fictif" });
+    // Tour 8 de l'appli Planning : un numéro ou un code postal impossible n'est plus enregistré.
+    await expect(updateMyContact(cookCtx, { phone: "12" })).rejects.toThrow("Téléphone incomplet");
+    await expect(updateMyContact(cookCtx, { postalCode: "abc" })).rejects.toThrow("Code postal");
     expect((await myProfile(cookCtx))!.employee.phone).toBe("+33600000000"); // rangé par la base (v0.461), affiché 06 00 00 00 00
     const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "employee.self_update"));
     expect(logs).toHaveLength(1);
@@ -306,6 +323,44 @@ describe("Profil, fichiers, attestation", () => {
     expect(JSON.stringify(cor[0]!.after)).not.toContain("apporte");
     await expect(requestProfileCorrection(cookCtx, { field: "salaire" })).rejects.toThrow();
     expect(await requestProfileCorrection(B.ctx, { field: "nom" }).catch((e) => e)).toBeInstanceOf(Error);
+  });
+
+  it("avenant à venir : le contrat du salarié n'affiche pas de fin (C02-189)", async () => {
+    const C = schema.employeeContracts;
+    const now = (await myProfile(cookCtx))!.current!;
+    await db.update(C).set({ endDate: "2099-01-31", endReason: "avenant" }).where(eq(C.id, now.id));
+    const { id: _id, ...fields } = now;
+    const [av] = await db
+      .insert(C)
+      .values({ ...fields, amendsId: now.id, startDate: "2099-02-01", endDate: null, endReason: null })
+      .returning();
+    const p = (await myProfile(cookCtx))!;
+    expect(p.current?.id).toBe(now.id);
+    expect(p.currentEnd).toBeNull();
+    expect(p.nextAmendment?.startDate).toBe("2099-02-01");
+    await db.delete(C).where(eq(C.id, av!.id));
+    await db.update(C).set({ endDate: now.endDate, endReason: now.endReason }).where(eq(C.id, now.id));
+  });
+
+  it("coordonnées ouvertes sur deux écrans : seuls les champs changés sont enregistrés (appli Planning, tour 44)", async () => {
+    const e = (await myProfile(cookCtx))!.employee;
+    const seen = { ...e, phone: "06 00 00 00 00" };
+    const shown = readShownContact(shownContact(seen));
+    // Le responsable change le téléphone et la rue pendant que le salarié a la page ouverte.
+    await db
+      .update(schema.employees)
+      .set({ phone: "0611111111", addressLine: "1 rue Neuve" })
+      .where(eq(schema.employees.id, cook));
+    await updateMyContact(cookCtx, { ...selfInput(seen), emergencyContact: "Autre contact" }, db, shown);
+    let now = (await myProfile(cookCtx))!.employee;
+    expect(now).toMatchObject({ phone: "+33611111111", addressLine: "1 rue Neuve", emergencyContact: "Autre contact" });
+    // L'adresse va d'un bloc.
+    await updateMyContact(cookCtx, { ...selfInput(seen), city: "Lyon", postalCode: "69001" }, db, shown);
+    now = (await myProfile(cookCtx))!.employee;
+    expect(now).toMatchObject({ city: "Lyon", postalCode: "69001", addressLine: seen.addressLine });
+    expect(now.phone).toBe("+33611111111");
+    expect(readShownContact("[1,2]")).toBeNull();
+    expect(readShownContact("abîmé")).toBeNull();
   });
 
   it("fichiers : format contrôlé, visibles par le salarié concerné uniquement", async () => {
@@ -478,12 +533,22 @@ describe("Demandes d'absence", () => {
     const r3 = await requestAbsence(cookCtx, { kind: "recuperation", startDate: future(30) });
     expect(await pendingRequestCount(A.ctx)).toBe(3);
     expect(await pendingRequestCount(cookCtx)).toBe(0);
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "absence_demande"), isNull(schema.notifications.readAt)))
+      ).length;
+    const before = await unread();
     await cancelAbsenceRequest(cookCtx, r3);
     await expect(cancelAbsenceRequest(cookCtx, r3)).rejects.toThrow(/en attente/);
     await expect(cancelAbsenceRequest(waiterCtx, r1)).rejects.toThrow(SpaceError);
     await decideAbsenceRequest(A.ctx, r1, true);
     await expect(decideAbsenceRequest(A.ctx, r1, false)).rejects.toThrow(/déjà/);
     await decideAbsenceRequest(A.ctx, r2, false, "Service complet ce jour-là");
+    // Demandes annulée, acceptée et refusée : plus « non lues » chez les deux responsables.
+    expect([before, await unread()]).toEqual([6, 0]);
     // Annulée pendant que le responsable décide : la demande est verrouillée par l'annulation en cours, la décision lit encore
     // « en attente », puis l'annulation est validée. La décision doit être refusée et rien ne doit être posé au planning.
     const r4 = await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(40) });
@@ -608,5 +673,36 @@ describe("Compte invité puis retiré, jamais connecté", () => {
     ).id;
     const r = await grantEmployeeAccess(B.ctx, eveB);
     expect(r.token).not.toBeNull();
+  });
+
+  it("une demande en attente reste en tête après des dizaines de demandes traitées (appli Planning, tour 34)", async () => {
+    const [old] = await db
+      .insert(schema.absenceRequests)
+      .values({
+        organizationId: A.org.id,
+        employeeId: cook,
+        kind: "conge_paye",
+        startDate: future(300),
+        endDate: future(301),
+        createdBy: cookCtx.userId,
+        createdAt: new Date("2020-01-01T10:00:00Z"),
+      })
+      .returning();
+    await db.insert(schema.absenceRequests).values(
+      Array.from({ length: 40 }, (_, i) => ({
+        organizationId: A.org.id,
+        employeeId: cook,
+        kind: "repos_hebdo" as const,
+        startDate: future(100 + i),
+        endDate: future(100 + i),
+        status: "acceptee" as const,
+        createdBy: cookCtx.userId,
+      })),
+    );
+    const mine = await myAbsenceRequests(cookCtx);
+    const pending = mine.findIndex((m) => m.id === old!.id);
+    expect(pending).toBeGreaterThanOrEqual(0);
+    expect(mine.slice(0, pending).every((m) => m.status === "en_attente")).toBe(true);
+    expect(mine.length).toBeGreaterThan(40);
   });
 });

@@ -1,0 +1,78 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { holidaysInLeave, leaveDaysText, leaveHalfDays, leaveRequestAdvice } from "@/lib/team/leave-holidays";
+import { pluriel } from "@/lib/format/pluriel";
+
+type Leave = { kind: string; part: string; startDate: string; endDate: string };
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Avant d'envoyer : combien de jours de congés la demande décompte, fériés compris (audit 360°, C02-012). */
+export function LeaveCount({
+  unit,
+  department,
+  left,
+}: {
+  unit: "ouvrables" | "ouvres";
+  department: string | null;
+  left: { half: number; text: string } | null;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [v, setV] = useState<Leave | null>(null);
+  useEffect(() => {
+    const form = ref.current?.closest("form");
+    if (!form) return;
+    const read = () => {
+      const f = new FormData(form);
+      const get = (k: string) => String(f.get(k) ?? "");
+      setV({
+        kind: get("kind"),
+        part: get("part"),
+        startDate: get("startDate"),
+        endDate: get("endDate") || get("startDate"),
+      });
+    };
+    // Après un envoi réussi, le formulaire se vide : la lecture attend que les champs le soient.
+    const later = () => setTimeout(read, 0);
+    read();
+    form.addEventListener("input", read);
+    form.addEventListener("change", read);
+    form.addEventListener("reset", later);
+    return () => {
+      form.removeEventListener("input", read);
+      form.removeEventListener("change", read);
+      form.removeEventListener("reset", later);
+    };
+  }, []);
+  const ready =
+    v && v.kind === "conge_paye" && ISO.test(v.startDate) && ISO.test(v.endDate) && v.endDate >= v.startDate;
+  const half = v && v.part !== "journee" && v.endDate !== v.startDate;
+  const advice = ready && !half ? leaveRequestAdvice(v, unit, left) : null;
+  const holidays = ready ? holidaysInLeave(v, unit, department) : [];
+  return (
+    <div ref={ref} role="status">
+      {ready && (
+        <div className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-leave-count>
+          {half ? (
+            <p>Une demi-journée porte sur un seul jour : gardez la même date, ou choisissez « Toute la journée ».</p>
+          ) : (
+            <p>
+              <strong>{leaveDaysText(leaveHalfDays(v, unit))}</strong>
+              {unit === "ouvrables" ? ", samedi compris, sans le dimanche." : ", sans le samedi ni le dimanche."}
+            </p>
+          )}
+          {advice && (
+            <p className="mt-1 font-medium text-warning" data-leave-advice>
+              {advice}
+            </p>
+          )}
+          {holidays.length > 0 && (
+            <p className="mt-1 text-xs text-muted">
+              Dont {pluriel(holidays.length, "jour férié", "jours fériés")} ({holidays.map((h) => h.label).join(", ")})
+              : non {holidays.length > 1 ? "décomptés" : "décompté"} si le restaurant est fermé.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -26,7 +26,7 @@ function fail(e: unknown): FormState {
   )
     return { status: "error", message: e.message };
   console.error("[masse-salariale]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Enregistre une version des paramètres de masse salariale (droit « budget.manage », audit côté service). */
@@ -77,7 +77,7 @@ export async function createPayrollBonusAction(_p: FormState, f: FormData): Prom
     });
     revalidatePath("/finance/masse-salariale");
     revalidatePath("/rh/masse-salariale");
-    return { status: "success", message: "Prime ajoutée." };
+    return { status: "success", message: "Prime ajoutée : elle compte dans la masse salariale de ce mois." };
   } catch (e) {
     return fail(e);
   }
@@ -91,7 +91,7 @@ export async function deletePayrollBonusAction(_p: FormState, f: FormData): Prom
     await deletePayrollBonus(s.ctx, { id: str(f, "id"), reason: str(f, "reason") });
     revalidatePath("/finance/masse-salariale");
     revalidatePath("/rh/masse-salariale");
-    return { status: "success", message: "Prime supprimée." };
+    return { status: "success", message: "Prime supprimée : elle ne compte plus dans la masse salariale." };
   } catch (e) {
     return fail(e);
   }

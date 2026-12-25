@@ -1,9 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { unzipSync, strFromU8 } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { cubeCatalog, domainOfEntity, exportCube, formatMeasure, runCube } from "@/lib/services/platform/db-cube";
+import {
+  CUBE_CHANNEL,
+  cubeCatalog,
+  domainOfEntity,
+  exportCube,
+  formatMeasure,
+  runCube,
+} from "@/lib/services/platform/db-cube";
+import { writeAudit } from "@/lib/services/core/audit";
+import { CHANNEL } from "@/app/(app)/plateforme/base-de-donnees/format";
 import { DbExplorerError } from "@/lib/services/platform/db-explorer";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -27,6 +36,12 @@ afterAll(async () => {
   await pool.end();
 });
 
+describe("canaux du journal", () => {
+  it("le cube nomme tous les canaux que les autres pages nomment (C14-110)", () => {
+    expect(Object.keys(CUBE_CHANNEL).sort()).toEqual(Object.keys(CHANNEL).sort());
+  });
+});
+
 describe("cube de données", () => {
   it("réservé au super-administrateur", async () => {
     await expect(runCube(client.userId, {})).rejects.toBeInstanceOf(DbExplorerError);
@@ -40,6 +55,54 @@ describe("cube de données", () => {
       expect(c.subject.key).toBe("activite");
       expect(c.measure.kind).toBe("nombre");
     }
+  });
+
+  it("chaque type du journal a son domaine, lignes de la plateforme comprises (C12-110)", async () => {
+    const noter = (organizationId: string | null, entityType: string) =>
+      writeAudit(db, { organizationId, userId: admin.userId, action: `${entityType}.update`, entityType });
+    await noter(null, "aaa_premier");
+    await noter(null, "expense");
+    await noter(client.org.id, "zzz_dernier");
+    await noter(admin.org.id, "recipe");
+    const types = await db
+      .select({ t: schema.auditLog.entityType, n: count() })
+      .from(schema.auditLog)
+      .groupBy(schema.auditLog.entityType);
+    const attendu = new Map<string, number>();
+    for (const { t, n } of types) attendu.set(domainOfEntity(t), (attendu.get(domainOfEntity(t)) ?? 0) + n);
+    const c = await runCube(admin.userId, { lignes: "domaine" }, db, now);
+    expect(new Map(c.rows.map((r) => [r.key, Number(r.total)]))).toEqual(attendu);
+  });
+
+  it("deux clients ou deux restaurants du même nom restent sur deux lignes (C14-092)", async () => {
+    const twins = [await makeTenant("Jumeau"), await makeTenant("Jumeau")];
+    for (const t of twins) {
+      const est = await createEstablishment(t.ctx, {
+        companyId: (await createCompany(t.ctx, { legalName: "Jumeau SAS" })).id,
+        name: "Jumeau Centre",
+      });
+      await writeAudit(db, {
+        organizationId: t.org.id,
+        establishmentId: est!.id,
+        userId: t.userId,
+        action: "expense.update",
+        entityType: "expense",
+      });
+    }
+    for (const [lignes, name] of [
+      ["client", "Jumeau"],
+      ["etablissement", "Jumeau Centre"],
+    ] as const) {
+      const rows = (await runCube(admin.userId, { lignes, colonnes: "mois", mois: 1 })).rows.filter((r) =>
+        r.label.startsWith(`${name} (`),
+      );
+      expect(rows).toHaveLength(2);
+      expect(new Set(rows.map((r) => r.label)).size).toBe(2);
+    }
+    // Un nom unique reste affiché seul.
+    expect((await runCube(admin.userId, { lignes: "client", mois: 1 })).rows.map((r) => r.label)).toContain(
+      "Brasserie",
+    );
   });
 
   it("activité du journal : domaine, filtre par client, dimensions et mesure inconnues remplacées", async () => {
@@ -73,6 +136,32 @@ describe("cube de données", () => {
     }
   });
 
+  it("les totaux sont ceux du journal, écritures et personnes, après réunion des lignes semblables (C12-043)", async () => {
+    const l = schema.auditLog;
+    for (const userId of [client.userId, client.userId, admin.userId])
+      await writeAudit(db, { organizationId: client.org.id, userId, action: "expense.update", entityType: "expense" });
+    const lines = await db
+      .select({ type: l.entityType, who: l.userId })
+      .from(l)
+      .where(eq(l.organizationId, client.org.id));
+    expect(lines.length).toBeGreaterThan(3);
+    const q = { lignes: "type", colonnes: "mois", mois: 1, org: client.org.id };
+    const events = await runCube(admin.userId, q, db, now);
+    const people = await runCube(admin.userId, { ...q, mesure: "personnes" }, db, now);
+    expect(Number(events.total)).toBe(lines.length);
+    expect(Number(people.total)).toBe(new Set(lines.map((x) => x.who).filter(Boolean)).size);
+    for (const type of new Set(lines.map((x) => x.type))) {
+      const same = lines.filter((x) => x.type === type);
+      expect(Number(events.rows.find((r) => r.key === type)!.total)).toBe(same.length);
+      expect(Number(people.rows.find((r) => r.key === type)!.total)).toBe(
+        new Set(same.map((x) => x.who).filter(Boolean)).size,
+      );
+    }
+    // Aucune écriture : zéro, pas une case vide.
+    const none = await runCube(admin.userId, { ...q, org: "00000000-0000-4000-8000-000000000000" }, db, now);
+    expect(none.total).toBe("0");
+  });
+
   it("export Excel : tout le cube avec la ligne Total, export inscrit au journal", async () => {
     const { file, name } = await exportCube(
       admin.userId,
@@ -97,5 +186,13 @@ describe("cube de données", () => {
     expect(domainOfEntity("auth")).toBe("Comptes et sécurité");
     expect(domainOfEntity("expense")).toBe("Finance et ventes");
     expect(domainOfEntity("zzz")).toBe("Autres");
+  });
+
+  it("la période commence au 1er du mois à minuit, heure de Paris", async () => {
+    const since = async (at: string, mois: number) =>
+      (await runCube(admin.userId, { mois }, db, new Date(at))).since.toISOString();
+    // 1er janvier 2027, 0 h 30 à Paris : encore décembre à l'heure universelle.
+    expect(await since("2026-12-31T23:30:00Z", 1)).toBe("2026-12-31T23:00:00.000Z");
+    expect(await since("2026-12-15T12:00:00Z", 6)).toBe("2026-06-30T22:00:00.000Z");
   });
 });

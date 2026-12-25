@@ -18,7 +18,7 @@ export async function lookupSiretAction(raw: string): Promise<SiretLookupResult>
   } catch (e) {
     if (e instanceof DirectoryError) return { ok: false, error: e.message };
     if (e instanceof PermissionDeniedError)
-      return { ok: false, error: "Vous n'avez pas le droit de modifier cette fiche." };
+      return { ok: false, error: "Votre accès ne permet pas de changer cette fiche. Demandez à la direction." };
     console.error("[siret]", e);
     return {
       ok: false,

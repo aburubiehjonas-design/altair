@@ -1,13 +1,19 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
+import Link from "next/link";
+import { Camera, Check, OctagonX, TriangleAlert, Wrench } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { CHOICE_MANY, equipmentChoices } from "@/lib/maintenance/choice";
 import {
   addQuoteAction,
   attachInvoiceAction,
+  correctIssueAction,
   decideQuoteAction,
   detachInvoiceAction,
   recordInterventionAction,
+  releaseQuoteAction,
+  withdrawQuoteAction,
   reportIssueAction,
   setIssueStatusAction,
 } from "./actions";
@@ -15,6 +21,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 
 const idle: FormState = { status: "idle", message: null };
 const big = "h-12 text-base";
@@ -25,19 +32,70 @@ const Msg = ({ s }: { s: FormState }) => (
   </div>
 );
 
-/** Signaler une panne au téléphone : équipement, gravité, ce qui ne va pas, photo. */
-export function IssueForm({
+/** Choix de l'équipement : tous à l'écran quand il y en a peu, sinon les premiers et une recherche par nom ou emplacement. */
+function EquipmentPicker({
   equipment,
-  severities,
-  selected,
+  value,
+  onPick,
 }: {
   equipment: { id: string; name: string; location: string | null }[];
-  severities: readonly Opt[];
-  selected?: string;
+  value: string;
+  onPick: (id: string) => void;
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(reportIssueAction), idle);
-  const [eq, setEq] = useState(selected ?? "");
-  const [sev, setSev] = useState("genant");
+  const [q, setQ] = useState("");
+  const [all, setAll] = useState(false);
+  const many = equipment.length > CHOICE_MANY;
+  const { shown, cut } = equipmentChoices(equipment, { query: q, showAll: all, chosen: value });
+  return (
+    <>
+      {many && (
+        <Input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          aria-label="Chercher un équipement"
+          placeholder={`Chercher parmi ${equipment.length} équipements`}
+          className={`mb-2 ${big}`}
+        />
+      )}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2" data-equipment-choice>
+        {shown.map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            aria-pressed={value === e.id}
+            onClick={() => onPick(e.id)}
+            className={`flex min-h-14 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm ${value === e.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
+          >
+            <span className="min-w-0 break-words">
+              <span className="block font-semibold text-fg">{e.name}</span>
+              {e.location && <span className="block text-xs text-muted">{e.location}</span>}
+            </span>
+            {value === e.id && <Check className="h-4 w-4 shrink-0 text-accent" aria-hidden />}
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className="text-sm text-muted">
+        {!shown.length && <span className="block pt-2">Aucun équipement à ce nom. Essayez un mot plus court.</span>}
+      </p>
+      {cut && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="mt-1 min-h-11 text-sm font-semibold text-accent hover:underline"
+        >
+          Voir les {equipment.length} équipements
+        </button>
+      )}
+    </>
+  );
+}
+
+const SEVERITY_ICON: Record<string, typeof Wrench> = { bloquant: OctagonX, genant: TriangleAlert, mineur: Wrench };
+
+/** Photo réduite avant l'envoi, avec son aperçu. */
+function usePhoto() {
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const onFile = async (f?: File) => {
@@ -49,110 +107,283 @@ export function IssueForm({
       return URL.createObjectURL(b);
     });
   };
-  const submit = (fd: FormData) => {
+  const into = (fd: FormData) => {
     fd.delete("photoInput");
     if (photo) fd.set("photo", photo, "panne.jpg");
+  };
+  return { preview, onFile, into };
+}
+
+function PhotoField({
+  id,
+  photo: { preview, onFile },
+  label = "Ajouter une photo (facultatif)",
+}: {
+  id: string;
+  photo: ReturnType<typeof usePhoto>;
+  label?: string;
+}) {
+  return (
+    <>
+      <input
+        id={id}
+        name="photoInput"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="peer sr-only"
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+      {preview ? (
+        <div className="flex items-center gap-3">
+          <Img
+            src={preview}
+            alt="Photo de la panne"
+            className="h-20 w-20 rounded-xl border border-border object-cover"
+          />
+          <label htmlFor={id} className="inline-flex min-h-11 cursor-pointer items-center text-sm text-accent">
+            Reprendre la photo
+          </label>
+        </div>
+      ) : (
+        <label
+          htmlFor={id}
+          className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg peer-focus-visible:border-accent peer-focus-visible:text-fg peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 touch-manipulation"
+        >
+          <Camera className="h-4 w-4" aria-hidden />
+          {label}
+        </label>
+      )}
+    </>
+  );
+}
+
+/** Signaler une panne au téléphone : équipement, gravité, ce qui ne va pas, photo. */
+export function IssueForm({
+  equipment,
+  severities,
+  selected,
+  subject,
+  known,
+  establishmentId,
+}: {
+  equipment: { id: string; name: string; location: string | null }[];
+  /** Pannes déjà en cours : montrées avant d'en signaler une deuxième pour le même équipement. */
+  known: { id: string; equipmentId: string; title: string; reported: string }[];
+  severities: readonly Opt[];
+  selected?: string;
+  /** Établissement montré : les locaux n'ont pas encore de ligne à eux. */
+  establishmentId: string;
+  /** Texte proposé quand la panne vient d'ailleurs (écart de température), modifiable. */
+  subject?: string;
+}) {
+  const [s, dispatch, pending] = useActionState(sansCoupure(reportIssueAction), idle);
+  const [eq, setEq] = useState(selected ?? "");
+  const [sev, setSev] = useState("genant");
+  const photo = usePhoto();
+  const already = known.filter((k) => k.equipmentId === eq);
+  const submit = (fd: FormData) => {
+    photo.into(fd);
     dispatch(fd);
   };
+  const onSubmit = useKeptSubmit(s, submit);
   return (
-    <form action={submit} className="space-y-4">
+    <form
+      action={submit}
+      onSubmit={onSubmit}
+      className="grid grid-cols-1 items-start gap-x-8 gap-y-4 lg:grid-cols-2"
+      data-report-issue
+    >
       <input type="hidden" name="equipmentId" value={eq} />
+      <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="severity" value={sev} />
-      <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-meta font-medium text-fg">Équipement</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {equipment.map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              aria-pressed={eq === e.id}
-              onClick={() => setEq(e.id)}
-              className={`min-h-12 rounded-xl border px-3 text-left text-sm ${eq === e.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
-            >
-              <span className="block font-semibold text-fg">{e.name}</span>
-              {e.location && <span className="block text-xs text-muted">{e.location}</span>}
-            </button>
-          ))}
+      <div className="min-w-0 space-y-4">
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-meta font-medium text-fg">Équipement ou locaux</legend>
+          <EquipmentPicker equipment={equipment} value={eq} onPick={setEq} />
+        </fieldset>
+        <div aria-live="polite">
+          {already.length > 0 && (
+            <Alert tone="info" title="Déjà signalé pour cet équipement">
+              <ul data-known-issues>
+                {already.slice(0, 3).map((k) => (
+                  <li key={k.id}>
+                    <Link
+                      href={`/maintenance/pannes/${k.id}`}
+                      className="inline-flex min-h-11 items-center break-words text-accent hover:underline lg:min-h-8"
+                    >
+                      {k.title}, le {k.reported}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              Continuez seulement si c&apos;est une autre panne.
+            </Alert>
+          )}
         </div>
-      </fieldset>
-      <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-meta font-medium text-fg">Gravité</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {severities.map((x) => (
-            <button
-              key={x.code}
-              type="button"
-              aria-pressed={sev === x.code}
-              onClick={() => setSev(x.code)}
-              className={`min-h-12 rounded-xl border px-3 py-2 text-xs font-semibold leading-tight ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2"}`}
-            >
-              {x.label}
-            </button>
-          ))}
+      </div>
+      <div className="min-w-0 space-y-4">
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-meta font-medium text-fg">Gravité</legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {severities.map((x) => {
+              const Icon = SEVERITY_ICON[x.code] ?? Wrench;
+              return (
+                <button
+                  key={x.code}
+                  type="button"
+                  aria-pressed={sev === x.code}
+                  onClick={() => setSev(x.code)}
+                  className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold leading-tight ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2"}`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                  {x.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div>
+          <Label htmlFor="is-t" required>
+            Ce qui ne va pas
+          </Label>
+          <Input
+            id="is-t"
+            name="title"
+            required
+            minLength={3}
+            maxLength={160}
+            defaultValue={subject}
+            className={big}
+            placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal"
+          />
         </div>
-      </fieldset>
+        <div>
+          <Label htmlFor="is-d">Détails</Label>
+          <textarea
+            id="is-d"
+            name="description"
+            maxLength={2000}
+            rows={3}
+            className="w-full rounded-btn border border-border px-3 py-2 text-base text-fg shadow-xs"
+          />
+        </div>
+        <div>
+          <PhotoField id="is-photo" photo={photo} />
+        </div>
+        <Msg s={s} />
+        <button
+          type="submit"
+          disabled={pending || !eq}
+          className="h-14 w-full rounded-btn bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+        >
+          {pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Mauvais équipement, gravité ou texte : le signalement se corrige sans marquer la panne « réparée ». */
+export function CorrectIssueForm({
+  issue,
+  equipment,
+  severities,
+}: {
+  issue: {
+    id: string;
+    equipmentId: string;
+    title: string;
+    description: string | null;
+    severity: string;
+    hasPhoto: boolean;
+  };
+  /** Vide : la panne a déjà un devis, une facture ou une intervention, son équipement ne change plus. */
+  equipment: { id: string; name: string }[];
+  severities: readonly Opt[];
+}) {
+  const [s, action, pending] = useActionState(sansCoupure(correctIssueAction), idle);
+  const [open, setOpen] = useState(false);
+  const loadedAt = useLoadedAt(issue);
+  const photo = usePhoto();
+  const submit = (fd: FormData) => {
+    photo.into(fd);
+    action(fd);
+  };
+  const actionSubmit = useKeptSubmit(s, submit);
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 text-xs font-medium text-muted hover:text-fg lg:min-h-8"
+      >
+        Corriger le signalement
+      </button>
+    );
+  return (
+    <form action={submit} onSubmit={actionSubmit} className="space-y-3" data-correct-issue>
+      <OpenedSince loadedAt={loadedAt} />
+      <input type="hidden" name="id" value={issue.id} />
+      {equipment.length > 1 ? (
+        <div>
+          <Label htmlFor="ci-e">Équipement</Label>
+          <Select id="ci-e" name="equipmentId" defaultValue={issue.equipmentId}>
+            {equipment.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : (
+        <input type="hidden" name="equipmentId" value={issue.equipmentId} />
+      )}
       <div>
-        <Label htmlFor="is-t" required>
-          Ce qui ne va pas
-        </Label>
-        <Input
-          id="is-t"
-          name="title"
-          required
-          minLength={3}
-          maxLength={160}
-          className={big}
-          placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal"
-        />
+        <Label htmlFor="ci-s">Gravité</Label>
+        <Select id="ci-s" name="severity" defaultValue={issue.severity}>
+          {severities.map((x) => (
+            <option key={x.code} value={x.code}>
+              {x.label}
+            </option>
+          ))}
+        </Select>
       </div>
       <div>
-        <Label htmlFor="is-d">Détails</Label>
+        <Label htmlFor="ci-t" required>
+          Ce qui ne va pas
+        </Label>
+        <Input id="ci-t" name="title" required minLength={3} maxLength={160} defaultValue={issue.title} />
+      </div>
+      <div>
+        <Label htmlFor="ci-d">Détails</Label>
         <textarea
-          id="is-d"
+          id="ci-d"
           name="description"
           maxLength={2000}
           rows={3}
+          defaultValue={issue.description ?? ""}
           className="w-full rounded-btn border border-border px-3 py-2 text-base text-fg shadow-xs"
         />
       </div>
-      <div>
-        <input
-          id="is-photo"
-          name="photoInput"
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="sr-only"
-          onChange={(e) => onFile(e.target.files?.[0])}
-        />
-        {preview ? (
-          <div className="flex items-center gap-3">
-            <Img
-              src={preview}
-              alt="Photo de la panne"
-              className="h-20 w-20 rounded-xl border border-border object-cover"
-            />
-            <label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">
-              Reprendre la photo
-            </label>
-          </div>
-        ) : (
-          <label
-            htmlFor="is-photo"
-            className="flex h-14 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation"
-          >
-            Ajouter une photo (facultatif)
+      <div className="space-y-2">
+        <PhotoField id="ci-photo" photo={photo} label={issue.hasPhoto ? "Remplacer la photo" : undefined} />
+        {issue.hasPhoto && !photo.preview && (
+          <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-8">
+            <input type="checkbox" name="removePhoto" value="oui" className="h-4 w-4" />
+            Retirer la photo pour de bon
           </label>
         )}
       </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={pending}>
+          Enregistrer la correction
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Fermer
+        </Button>
+      </div>
       <Msg s={s} />
-      <button
-        type="submit"
-        disabled={pending || !eq}
-        className="h-14 w-full rounded-btn bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
-      >
-        {pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}
-      </button>
     </form>
   );
 }
@@ -187,8 +418,8 @@ export function IssueStatusForm({ id, status }: { id: string; status: string }) 
         <form action={action} onSubmit={actionSubmit}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="status" value="ouvert" />
-          <button type="submit" disabled={pending} className="text-xs text-muted hover:text-danger">
-            Réouvrir la panne
+          <button type="submit" disabled={pending} className="min-h-11 text-xs text-muted hover:text-danger lg:min-h-8">
+            Rouvrir la panne
           </button>
         </form>
       )}
@@ -201,18 +432,36 @@ export function InterventionForm({
   equipment,
   kinds,
   issueId,
+  repaired = false,
   today,
   defaultKind = "preventive",
+  defaultProvider,
+  known = [],
+  registerTopics = [],
 }: {
-  equipment: { id: string; name: string }[];
+  equipment: { id: string; name: string; kind?: string }[];
+  /** Pannes en cours : une réparation notée depuis la liste ou la fiche dit laquelle elle clôt. */
+  known?: { id: string; equipmentId: string; title: string }[];
+  /** Contrôles du registre de sécurité, pour qui le tient : vide, rien n'est proposé. */
+  registerTopics?: readonly Opt[];
   kinds: readonly Opt[];
   issueId?: string;
+  /** Panne déjà réparée : la visite lui reste reliée, sinon son coût compte en plus de la facture (C06-118). */
+  repaired?: boolean;
   today: string;
   defaultKind?: string;
+  defaultProvider?: string | null;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(recordInterventionAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
+  const [eq, setEq] = useState(equipment[0]?.id ?? "");
+  const [picked, setIssue] = useState("");
+  const kind = equipment.find((e) => e.id === eq)?.kind;
+  const open = issueId ? [] : known.filter((k) => k.equipmentId === eq);
+  // Une panne réparée quitte la liste : elle n'est plus choisie.
+  const issue = open.some((k) => k.id === picked) ? picked : "";
+  const topics = kind === "hotte" || kind === "securite" ? registerTopics : [];
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
   }, [s]);
@@ -226,7 +475,16 @@ export function InterventionForm({
           <Label htmlFor="in-eq" required>
             Équipement
           </Label>
-          <Select id="in-eq" name="equipmentId" required>
+          <Select
+            id="in-eq"
+            name="equipmentId"
+            required
+            value={eq}
+            onChange={(e) => {
+              setEq(e.target.value);
+              setIssue("");
+            }}
+          >
             {equipment.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
@@ -271,7 +529,7 @@ export function InterventionForm({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="in-p">Prestataire</Label>
-          <Input id="in-p" name="provider" maxLength={120} />
+          <Input id="in-p" name="provider" maxLength={120} defaultValue={defaultProvider ?? ""} />
         </div>
         <div>
           <Label htmlFor="in-c">Coût HT (€)</Label>
@@ -289,8 +547,34 @@ export function InterventionForm({
       <p className="text-xs text-muted">
         Sans date de prochain entretien, ALTAIR la calcule avec la périodicité de la fiche (sauf pour une réparation).
       </p>
-      {issueId && (
-        <label className="flex items-center gap-2 text-sm">
+      {open.length > 0 && (
+        <div data-intervention-issue>
+          <Label htmlFor="in-i">Panne en cours concernée</Label>
+          <Select id="in-i" name="issueId" value={issue} onChange={(e) => setIssue(e.target.value)}>
+            <option value="">Aucune</option>
+            {open.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.title}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {topics.length > 0 && (
+        <div data-intervention-register>
+          <Label htmlFor="in-t">Noter aussi au registre de sécurité</Label>
+          <Select id="in-t" name="registerTopic" key={eq} defaultValue="">
+            <option value="">Non</option>
+            {topics.map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {((issueId && !repaired) || issue) && (
+        <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-8">
           <input type="checkbox" name="resolveIssue" defaultChecked />
           La panne est réparée
         </label>
@@ -317,12 +601,13 @@ export function QuoteForm({
   defaultRepairer?: string | null;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(addQuoteAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
   }, [s]);
   return (
-    <form ref={ref} action={action} className="space-y-3" data-quote-form>
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3" data-quote-form>
       <input type="hidden" name="issueId" value={issueId} />
       <div>
         <Label htmlFor="qf-doc">Devis (PDF ou photo)</Label>
@@ -374,12 +659,13 @@ export function QuoteForm({
 /** Valider ou refuser un devis (direction). */
 export function DecideQuoteForm({ id }: { id: string }) {
   const [s, action, pending] = useActionState(sansCoupure(decideQuoteAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [refusing, setRefusing] = useState(false);
   return (
     <div className="space-y-2" data-decide-quote>
       {!refusing ? (
         <div className="flex flex-wrap gap-2">
-          <form action={action}>
+          <form action={action} onSubmit={actionSubmit}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="decision" value="valide" />
             <Button type="submit" disabled={pending}>
@@ -391,7 +677,7 @@ export function DecideQuoteForm({ id }: { id: string }) {
           </Button>
         </div>
       ) : (
-        <form action={action} className="space-y-2">
+        <form action={action} onSubmit={actionSubmit} className="space-y-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="decision" value="refuse" />
           <Label htmlFor={`dq-${id}`} required>
@@ -417,6 +703,53 @@ export function DecideQuoteForm({ id }: { id: string }) {
       )}
       <Msg s={s} />
     </div>
+  );
+}
+
+/**
+ * Devis validé par erreur, réparateur qui renonce, ou aucune facture à attendre (direction). `withdraw` : devis mal saisi, pas
+ * encore décidé, retiré par qui suit la panne.
+ */
+export function ReleaseQuoteForm({ id, repaired, withdraw }: { id: string; repaired?: boolean; withdraw?: boolean }) {
+  const [s, action, pending] = useActionState(sansCoupure(withdraw ? withdrawQuoteAction : releaseQuoteAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 text-xs font-medium text-muted hover:text-danger lg:min-h-8"
+      >
+        {withdraw ? "Retirer ce devis" : repaired ? "Aucune facture à attendre" : "Ce devis ne tient plus"}
+      </button>
+    );
+  return (
+    <form action={action} onSubmit={actionSubmit} className="mt-2 space-y-2" data-release-quote>
+      <input type="hidden" name="id" value={id} />
+      <Label htmlFor={`rq-${id}`} required>
+        Pourquoi ?
+      </Label>
+      <Input
+        id={`rq-${id}`}
+        name="reason"
+        required
+        minLength={3}
+        maxLength={500}
+        placeholder={
+          withdraw ? "Ex. mauvais montant" : repaired ? "Ex. pris sous garantie" : "Ex. le réparateur ne vient plus"
+        }
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="danger" disabled={pending}>
+          {withdraw ? "Retirer ce devis" : "Abandonner ce devis"}
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Annuler
+        </Button>
+      </div>
+      <Msg s={s} />
+    </form>
   );
 }
 
@@ -456,12 +789,13 @@ export function InvoiceForm({
   withKind?: boolean;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(attachInvoiceAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
   }, [s]);
   return (
-    <form ref={ref} action={action} className="space-y-3" data-invoice-form>
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3" data-invoice-form>
       {issueId && <input type="hidden" name="issueId" value={issueId} />}
       {equipmentId && <input type="hidden" name="equipmentId" value={equipmentId} />}
       <div>
@@ -520,15 +854,20 @@ export function InvoiceForm({
 
 export function DetachInvoiceForm({ id }: { id: string }) {
   const [s, action, pending] = useActionState(sansCoupure(detachInvoiceAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs text-muted hover:text-danger">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 text-xs text-muted hover:text-danger lg:min-h-8"
+      >
         Ce n&apos;est pas la bonne facture
       </button>
     );
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <form action={action} onSubmit={actionSubmit} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="id" value={id} />
       <div className="min-w-0 flex-1">
         <Label htmlFor={`di-${id}`} required>

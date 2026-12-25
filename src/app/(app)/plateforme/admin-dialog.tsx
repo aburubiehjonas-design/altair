@@ -1,11 +1,12 @@
 "use client";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 /**
  * Bouton qui ouvre une petite fenêtre de l'administration (refonte v0.660) : « Se connecter » avec son motif, « Suspendre »,
  * « Renommer », « Ajouter au groupe ». Remplace les menus déroulants qui sortaient de l'écran sur téléphone et le champ
- * « Motif » répété sur chaque ligne de la liste. Le formulaire (avec ses contrôles) est rendu par la page.
+ * « Motif » répété sur chaque ligne de la liste. Le contenu n'est monté qu'à la première ouverture (C14-003) : une liste de
+ * 25 clients n'embarque plus 50 formulaires cachés.
  */
 export function AdminDialog({
   trigger,
@@ -24,11 +25,15 @@ export function AdminDialog({
   id?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [opened, setOpened] = useState(false);
   return (
     <>
       <button
         type="button"
-        onClick={() => ref.current?.showModal()}
+        onClick={() => {
+          setOpened(true);
+          ref.current?.showModal();
+        }}
         className={triggerClass}
         aria-label={triggerLabel}
         aria-haspopup="dialog"
@@ -56,7 +61,7 @@ export function AdminDialog({
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
-        <div className="max-h-[75vh] overflow-y-auto px-5 py-4 text-sm">{children}</div>
+        <div className="max-h-[75vh] overflow-y-auto px-5 py-4 text-sm">{opened ? children : null}</div>
       </dialog>
     </>
   );

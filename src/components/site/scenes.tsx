@@ -1,13 +1,13 @@
 import { SiteLink as Link } from "@/components/site/link";
 import { ChevronDown } from "lucide-react";
-import { AltairMark } from "@/components/brand/logo";
-import { COMING_SOON, MODULES } from "@/lib/site/catalog";
+import { Img } from "@/components/ui/img";
+import { MODULES } from "@/lib/site/catalog";
 import { SiteIcon } from "./icons";
-import { delay } from "./parts";
+import { frShown } from "@/lib/site/typo";
 
 /** Scènes du site public : grandes compositions animées, rendues côté serveur (le mouvement est en CSS). */
 
-/** Les modules en orbite autour du cœur ALTAIR : en service (couleur) et « Bientôt » (estompés). */
+/** Les modules en service, sous l'accroche de l'accueil. Les « Bientôt » sont plus bas, avec leur explication. */
 export function EcosystemOrbit() {
   const live = MODULES.map((m) => ({
     name: m.name,
@@ -33,19 +33,13 @@ export function EcosystemOrbit() {
           </Link>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2" data-reveal="fade" style={delay(300)}>
-        {COMING_SOON.slice(0, 6).map((c) => (
-          <span key={c.name} className="rounded-full border border-white/12 px-3 py-1 text-xs text-white/55">
-            {c.name} · bientôt
-          </span>
-        ))}
-      </div>
     </div>
   );
 }
 
 /** Centre de contrôle : des établissements (fictifs) reliés au cœur ALTAIR. Aucun nombre annoncé. */
 export function ControlCenter() {
+  // Noms posés du côté opposé au centre : un trait ne traverse jamais un mot.
   const nodes = [
     { x: 120, y: 90, n: "Brasserie", s: "HACCP du jour fait" },
     { x: 500, y: 52, n: "Bistrot", s: "Planning publié" },
@@ -54,12 +48,12 @@ export function ControlCenter() {
     { x: 920, y: 300, n: "Trattoria", s: "2 relevés à faire" },
     { x: 150, y: 500, n: "Rooftop", s: "Livraison contrôlée" },
     { x: 500, y: 548, n: "Table d'hôtes", s: "Équipe au complet" },
-    { x: 850, y: 500, n: "Cantine", s: "Carte mise à jour" },
+    { x: 850, y: 500, n: "Cantine", s: "Avis traités" },
   ];
   return (
     <div className="relative mx-auto max-w-5xl" data-reveal="scale">
       <svg
-        viewBox="0 0 1000 600"
+        viewBox="0 -6 1000 624"
         className="hidden h-auto w-full sm:block"
         role="img"
         aria-label="Schéma : plusieurs établissements reliés à ALTAIR, chacun avec l'état de ses modules"
@@ -69,7 +63,8 @@ export function ControlCenter() {
             <stop offset="0%" stopColor="#3a70d6" stopOpacity="0.9" />
             <stop offset="100%" stopColor="#3a70d6" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="cc-line" x1="0" y1="0" x2="1" y2="0">
+          {/* Repère du dessin, pas de la ligne : un dégradé calé sur une ligne droite n'est pas dessiné (4 liens sur 8 manquaient). */}
+          <linearGradient id="cc-line" gradientUnits="userSpaceOnUse" x1="80" y1="0" x2="920" y2="0">
             <stop offset="0%" stopColor="#ff8f8a" />
             <stop offset="100%" stopColor="#9cc8ff" />
           </linearGradient>
@@ -109,14 +104,20 @@ export function ControlCenter() {
             />
             <text
               x={n.x}
-              y={n.y - 22}
+              y={n.y + (n.y < 300 ? -42 : n.y > 300 ? 36 : -22)}
               textAnchor="middle"
               fill="#f8f5ec"
               style={{ font: "600 19px var(--font-display)" }}
             >
               {n.n}
             </text>
-            <text x={n.x} y={n.y + 34} textAnchor="middle" fill="#b9c3d8" style={{ font: "400 14px var(--font-sans)" }}>
+            <text
+              x={n.x}
+              y={n.y + (n.y < 300 ? -20 : n.y > 300 ? 58 : 34)}
+              textAnchor="middle"
+              fill="#b9c3d8"
+              style={{ font: "400 14px var(--font-sans)" }}
+            >
               {n.s}
             </text>
           </g>
@@ -124,9 +125,12 @@ export function ControlCenter() {
       </svg>
       {/* Téléphone : le même schéma, en liste lisible. */}
       <div className="sm:hidden">
-        <div className="relative mx-auto grid h-24 w-24 place-items-center rounded-full border border-white/30 bg-accent">
+        <div
+          className="relative mx-auto grid h-24 w-24 place-items-center rounded-full border border-white/30"
+          style={{ background: "var(--mod-pilotage)" }}
+        >
           <span aria-hidden className="st-pulse absolute inset-0 rounded-full border border-sky-light" />
-          <AltairMark className="h-12 w-12" title="ALTAIR" />
+          <Img src="/brand/altair-mark.svg" alt="ALTAIR" width={58} height={55} />
         </div>
         <div aria-hidden className="mx-auto h-8 w-px bg-gradient-to-b from-sky-light to-transparent" />
         <ul className="grid grid-cols-2 gap-2.5 text-left">
@@ -166,7 +170,7 @@ export function FaqList({ items }: { items: { q: string; a: string }[] }) {
               aria-hidden
             />
           </summary>
-          <p className="pb-6 text-body leading-relaxed text-muted">{f.a}</p>
+          <p className="pb-6 text-body leading-relaxed text-muted">{frShown(f.a)}</p>
         </details>
       ))}
     </div>

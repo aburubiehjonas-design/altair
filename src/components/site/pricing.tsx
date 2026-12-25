@@ -2,15 +2,12 @@ import { ArrowRight, Check } from "lucide-react";
 import { SiteLink as Link } from "@/components/site/link";
 import { delay } from "@/components/site/parts";
 import {
-  ALL_MODULES_PRICE_CENTS,
   GROUP_DISCOUNT_PERCENT,
   LAUNCH_MONTHS,
   LAUNCH_PLACES,
-  MODULE_PRICE_CENTS,
   TRIAL_MONTHS,
-  groupPriceCents,
-  priceCents,
-  ttcCents,
+  monthQuote,
+  priceLabel,
 } from "@/lib/billing/pricing";
 import { PACKS } from "@/lib/modules/packs";
 
@@ -59,84 +56,97 @@ export function LaunchPlaces({ places }: { places: number | null }) {
   );
 }
 
-const card = "st-card flex flex-col p-7 sm:p-8";
+const INCLUDED = [
+  "Toute l'équipe, sans limite de comptes",
+  "Tablettes, téléphones et applications",
+  "Mises à jour et nouveautés",
+  "Assistance par l'équipe ALTAIR",
+];
+const STEPS = [
+  { t: "Vous essayez", d: "Tous les modules, sans donner votre compte bancaire." },
+  { t: "Vous signez en ligne", d: "Votre IBAN, une case, un bouton. Aucun papier à renvoyer." },
+  { t: "Tout est automatique", d: "Facture par e-mail, puis prélèvement chaque mois." },
+];
 
-/** Les deux formules et le tarif groupe. Prix hors taxes, avec le montant TTC juste en dessous. */
+const Tick = ({ children }: { children: string }) => (
+  <li className="flex items-start gap-2">
+    <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden />
+    <span>{children}</span>
+  </li>
+);
+
+/** La formule unique et le tarif groupe. Prix hors taxes, avec le montant TTC juste en dessous. */
 export function PriceCards({ signupOpen }: { signupOpen: boolean }) {
   const start = signupOpen
     ? { href: "/inscription", label: "Créer mon compte" }
     : { href: "/login", label: "Se connecter" };
-  const plans = [
-    {
-      title: "Un module",
-      cents: MODULE_PRICE_CENTS,
-      text: "Prenez seulement ce qu'il vous faut, ajoutez ou retirez un module quand vous voulez.",
-      points: PACKS.map((p) => p.label),
-      pointsTitle: "Au choix",
-      main: false,
-    },
-    {
-      title: "Tous les modules",
-      cents: ALL_MODULES_PRICE_CENTS,
-      text: "Hygiène, équipe, achats, marketing et finances reliés entre eux. Plus avantageux dès quatre modules.",
-      points: PACKS.map((p) => p.label),
-      pointsTitle: "Compris",
-      main: true,
-    },
-  ];
+  const [one, group] = [monthQuote(), monthQuote(true)];
   return (
     <>
-      <ul className="mx-auto grid max-w-4xl gap-4 md:grid-cols-2">
-        {plans.map((p, i) => (
-          <li
-            key={p.title}
-            className={`${card} ${p.main ? "border-2 border-accent" : ""}`}
-            data-reveal
-            style={delay(i * 100)}
-          >
-            <h3 className="font-display text-xl font-bold tracking-[-0.02em]">{p.title}</h3>
-            <p className="mt-4 flex flex-wrap items-baseline gap-x-2">
-              <span className="num font-display text-5xl font-extrabold tracking-[-0.04em]">{priceCents(p.cents)}</span>
-              <span className="text-sm font-medium text-muted">HT par mois</span>
-            </p>
-            <p className="mt-1 text-meta text-muted">
-              {priceCents(ttcCents(p.cents))} TTC, par établissement, sans engagement
-            </p>
-            <p className="mt-4 text-body leading-relaxed">{p.text}</p>
-            <p className="mt-5 text-meta font-semibold text-muted">{p.pointsTitle}</p>
-            <ul className="mb-7 mt-2 space-y-1.5 text-sm">
-              {p.points.map((x) => (
-                <li key={x} className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-success" aria-hidden />
-                  {x}
-                </li>
+      <div
+        className="st-card mx-auto grid max-w-4xl gap-8 border-2 border-accent p-7 sm:p-10 md:grid-cols-2"
+        data-reveal
+        data-formule
+      >
+        <div className="flex flex-col">
+          <h2 className="font-display text-xl font-bold tracking-[-0.02em]">ALTAIR, tous les modules</h2>
+          <p className="mt-4 flex flex-wrap items-baseline gap-x-2">
+            <span className="num font-display text-6xl font-extrabold tracking-[-0.04em]">{priceLabel(one.ht)}</span>
+            <span className="text-sm font-medium text-muted">HT par mois et par restaurant</span>
+          </p>
+          <p className="mt-2 text-meta text-muted">Soit {priceLabel(one.ttc)} TTC. Engagement d&apos;un an.</p>
+          <p className="mb-7 mt-5 text-body leading-relaxed">
+            Un seul prix, quel que soit le nombre de salariés. Il commence après votre période gratuite.
+          </p>
+          <Link href={start.href} className="st-btn st-btn-red mt-auto">
+            {start.label}
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+        <div className="grid content-start gap-6 text-sm">
+          <div>
+            <p className="text-meta font-semibold text-muted">Les modules</p>
+            <ul className="mt-2 space-y-1.5">
+              {PACKS.map((p) => (
+                <Tick key={p.code}>{p.label}</Tick>
               ))}
             </ul>
-            <Link href={start.href} className={`st-btn mt-auto ${p.main ? "st-btn-red" : "st-btn-navy"}`}>
-              {start.label}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
+          </div>
+          <div>
+            <p className="text-meta font-semibold text-muted">Toujours compris</p>
+            <ul className="mt-2 space-y-1.5">
+              {INCLUDED.map((x) => (
+                <Tick key={x}>{x}</Tick>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
       <div className="st-card mx-auto mt-4 max-w-4xl p-7 sm:p-8" data-reveal data-tarif-groupe>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 flex-1 basis-72">
-            <h3 className="font-display text-xl font-bold tracking-[-0.02em]">
-              Groupe : −{GROUP_DISCOUNT_PERCENT} % dès deux établissements
-            </h3>
+            <h2 className="font-display text-xl font-bold tracking-[-0.02em]">
+              Groupe : −{GROUP_DISCOUNT_PERCENT} % dès deux restaurants
+            </h2>
             <p className="mt-2 text-body leading-relaxed text-muted">
-              Remise automatique, sans engagement. Chaque établissement a sa propre facture, au nom de sa société.
+              La remise s&apos;applique toute seule. Chaque restaurant a sa propre facture, au nom de sa société.
             </p>
           </div>
-          <p className="num text-body font-semibold">
-            {priceCents(groupPriceCents(MODULE_PRICE_CENTS))} HT le module
-            <br />
-            {priceCents(groupPriceCents(ALL_MODULES_PRICE_CENTS))} HT tous les modules
-            <span className="block text-meta font-normal text-muted">par établissement et par mois</span>
+          <p className="num text-2xl font-bold">
+            {priceLabel(group.ht)} HT
+            <span className="block text-meta font-normal text-muted">par mois et par restaurant</span>
           </p>
         </div>
       </div>
+      <ol className="mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-3">
+        {STEPS.map((s, i) => (
+          <li key={s.t} className="st-card p-6" data-reveal style={delay(i * 100)}>
+            <p className="num font-display text-2xl font-extrabold text-accent">{i + 1}</p>
+            <h3 className="mt-2 font-display text-lead font-bold">{s.t}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{s.d}</p>
+          </li>
+        ))}
+      </ol>
     </>
   );
 }

@@ -6,6 +6,7 @@
  * La table `haccp_access_codes` (code d'établissement, v0.193) a été supprimée en v0.461 (migration 0238).
  * v0.462 : la création du compte technique et son changement de nom sont inscrits au journal d'audit (« qui a fait quoi »).
  */
+import { tabletDeviceEmail } from "@/lib/services/account/tablet-people";
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { insertUser } from "@/lib/services/core/auth";
@@ -18,41 +19,46 @@ export async function ensureDeviceUser(
   dbx: DB | Tx = defaultDb,
 ): Promise<string> {
   const displayName = device.label ?? `Tablette HACCP · ${device.name}`;
-  if (device.serviceUserId) {
+  const userId = device.serviceUserId;
+  if (userId) {
     const [before] = await dbx
       .select({ displayName: schema.users.displayName })
       .from(schema.users)
-      .where(eq(schema.users.id, device.serviceUserId));
+      .where(eq(schema.users.id, userId));
     if (before && before.displayName !== displayName) {
-      await dbx.update(schema.users).set({ displayName }).where(eq(schema.users.id, device.serviceUserId));
-      await writeAudit(dbx, {
-        organizationId: device.organizationId,
-        userId: null,
-        action: "tablet.service_user_rename",
-        entityType: "tablet_device",
-        entityId: device.id,
-        before: { displayName: before.displayName },
-        after: { displayName },
-        source: "systeme",
+      await dbx.transaction(async (tx) => {
+        await tx.update(schema.users).set({ displayName }).where(eq(schema.users.id, userId));
+        await writeAudit(tx, {
+          organizationId: device.organizationId,
+          userId: null,
+          action: "tablet.service_user_rename",
+          entityType: "tablet_device",
+          entityId: device.id,
+          before: { displayName: before.displayName },
+          after: { displayName },
+          source: "systeme",
+        });
       });
     }
-    return device.serviceUserId;
+    return userId;
   }
-  const u = await insertUser(dbx, {
-    email: `appareil-${device.id}@tablettes.altair.invalid`,
-    displayName,
-    disabled: true,
-    createdByOrganizationId: device.organizationId,
+  return await dbx.transaction(async (tx) => {
+    const u = await insertUser(tx, {
+      email: tabletDeviceEmail(device.id),
+      displayName,
+      disabled: true,
+      createdByOrganizationId: device.organizationId,
+    });
+    await tx.update(schema.tabletDevices).set({ serviceUserId: u!.id }).where(eq(schema.tabletDevices.id, device.id));
+    await writeAudit(tx, {
+      organizationId: device.organizationId,
+      userId: null,
+      action: "tablet.service_user_create",
+      entityType: "tablet_device",
+      entityId: device.id,
+      after: { serviceUserId: u!.id, displayName },
+      source: "systeme",
+    });
+    return u!.id;
   });
-  await dbx.update(schema.tabletDevices).set({ serviceUserId: u!.id }).where(eq(schema.tabletDevices.id, device.id));
-  await writeAudit(dbx, {
-    organizationId: device.organizationId,
-    userId: null,
-    action: "tablet.service_user_create",
-    entityType: "tablet_device",
-    entityId: device.id,
-    after: { serviceUserId: u!.id, displayName },
-    source: "systeme",
-  });
-  return u!.id;
 }

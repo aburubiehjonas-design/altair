@@ -1,4 +1,6 @@
 import { pluriel } from "@/lib/format/pluriel";
+import { nonConformLink } from "@/lib/haccp/non-conform";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
@@ -6,11 +8,11 @@ import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { taskStats } from "@/lib/services/steering/tasks";
 import { maintenanceStats } from "@/lib/services/compliance/maintenance";
 import { pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
-import { dueDocuments, noticeToSignal } from "@/lib/services/finance/business-docs";
+import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { registersSummary } from "@/lib/services/compliance/registers";
 import { adminCalendar } from "@/lib/services/finance/admin-calendar";
 import { addDays as addDaysIso } from "@/lib/finance/recurrence";
-import { docCategoryLabel, dueLabel, noticeLabel } from "@/lib/business-docs/rules";
+import { docCategoryLabel, dueLabel, noticeLabel, noticeToSignal } from "@/lib/business-docs/rules";
 import { immediateReviewAlerts, lateNegativeReviews } from "@/lib/services/marketing/reputation";
 import { sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { mapLimit } from "@/lib/db/concurrency";
@@ -19,6 +21,7 @@ import type { AlertItem, AlertScope } from "./alerts-common";
 /** Alertes d'exploitation : HACCP, tâches et maintenance, registres, documents, avis clients. Code déplacé de alerts.ts (ARC-03, v0.621), une fonction par famille. */
 export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void> {
   const { ctx, establishmentIds, dbx } = a;
+  const today = serviceDay(new Date());
   // Établissements traités 4 à la fois (TEC-005), l'ordre des alertes est conservé.
   const perEst = await mapLimit(dbx, await haccpDashboard(ctx, establishmentIds, new Date(), dbx), 4, async (h) => {
     const out: AlertItem[] = [];
@@ -28,7 +31,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
         severity: "danger",
         title: `${h.name} : ${pluriel(h.nonConform7d, "non-conformité")} HACCP`,
         detail: "Relevés hors plage ou livraisons non conformes sur les 7 derniers jours.",
-        href: `/haccp/temperatures?e=${h.establishmentId}&nc=1`,
+        href: nonConformLink(h.nonConform, h.establishmentId, today)!.href,
         date: null,
       });
     const r = await routineStats(ctx, h.establishmentId, new Date(), dbx);
@@ -38,7 +41,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
         severity: "danger",
         title: `${h.name} : ${pluriel(r.nonConform7d, "liste")} de contrôle avec « Non » ou huile non conforme`,
         detail: "Sur les 7 derniers jours.",
-        href: `/haccp?e=${h.establishmentId}`,
+        href: nonConformLink(r.nonConform, h.establishmentId, today)!.href,
         date: null,
       });
     const t = await traceStats(ctx, h.establishmentId, new Date(), dbx);
@@ -48,7 +51,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
         severity: "danger",
         title: `${h.name} : ${pluriel(t.nonConform7d, "température produit non conforme", "températures produit non conformes")}`,
         detail: "Refroidissement, remise en température ou contrôle à cœur, sur les 7 derniers jours.",
-        href: `/haccp/temperatures-produit?e=${h.establishmentId}`,
+        href: nonConformLink(t.nonConform, h.establishmentId, today)!.href,
         date: null,
       });
     if (t.cooling.late > 0)
@@ -114,7 +117,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
         href: `/haccp/nettoyage?e=${h.establishmentId}`,
         date: null,
       });
-    if (h.today.missing.length)
+    if (r.open && h.today.missing.length)
       out.push({
         kind: "haccp",
         severity: "warning",
@@ -171,7 +174,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
             severity: "danger",
             title: `${name} : ${pluriel(m.blockingIssues, "panne bloquante")}`,
             detail: "Équipement à l'arrêt signalé par l'équipe.",
-            href: `/maintenance?e=${id}`,
+            href: `/administratif/pannes?e=${id}`,
             date: null,
           });
         else if (m.openIssues > 0)
@@ -180,7 +183,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
             severity: "warning",
             title: `${name} : ${pluriel(m.openIssues, "panne")} en cours`,
             detail: "Signalées par l'équipe, pas encore réparées.",
-            href: `/maintenance?e=${id}`,
+            href: `/administratif/pannes?e=${id}`,
             date: null,
           });
         if (m.overdue.length)
@@ -189,7 +192,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
             severity: "warning",
             title: `${name} : entretien en retard`,
             detail: m.overdue.join(", "),
-            href: `/maintenance?e=${id}`,
+            href: `/administratif/pannes?e=${id}`,
             date: null,
           });
         if (can("maintenance.approve")) {
@@ -203,7 +206,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
                 .slice(0, 3)
                 .map((x) => `${x.equipmentName} (${x.repairer})`)
                 .join(", "),
-              href: pq.length === 1 ? `/maintenance/pannes/${pq[0]!.issueId}` : `/maintenance?e=${id}`,
+              href: pq.length === 1 ? `/maintenance/pannes/${pq[0]!.issueId}` : `/administratif/pannes?e=${id}`,
               date: null,
             });
         }
@@ -279,7 +282,7 @@ export async function documentAlerts(a: AlertScope, out: AlertItem[]): Promise<v
         severity: d.due.state === "expired" ? "danger" : "warning",
         title: `${d.title} : ${dueLabel(d.due.state, d.due.days).toLowerCase()}`,
         detail: `${docCategoryLabel(d.category)}${d.party ? ` · ${d.party}` : ""} · ${d.establishment}`,
-        href: `/documents/${d.id}`,
+        href: `/administratif/documents?e=${d.establishmentId}&doc=${d.id}`,
         date: d.expiresOn,
       });
     // Préavis : date SAISIE dans le document (ALTAIR ne calcule aucun délai de préavis et ne sait pas s'il a été envoyé).
@@ -289,7 +292,7 @@ export async function documentAlerts(a: AlertScope, out: AlertItem[]): Promise<v
         severity: "warning",
         title: `${d.title} : ${d.notice.state === "passed" ? "date de préavis passée" : noticeLabel(d.notice.state, d.notice.days).replace(/^P/, "p")}`,
         detail: `Date de préavis saisie dans le document ; vérifiez les clauses du contrat · ${docCategoryLabel(d.category)} · ${d.establishment}`,
-        href: `/documents/${d.id}`,
+        href: `/administratif/documents?e=${d.establishmentId}&doc=${d.id}`,
         date: d.noticeOn,
       });
   }

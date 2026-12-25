@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { X } from "lucide-react";
 import { DAY_LABELS, absenceLabel, shortDate } from "@/lib/team/planning";
-import { Card, CardTitle } from "@/components/ui/primitives";
+import { Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { AbsenceEditor, BulkDeleteForm, ShiftEditor, ValidationForm } from "./editors";
 import { PART } from "./format";
+import type { LeaveRule } from "./holiday-hint";
 
 import type { PlanningShift, PlanningTemplates, PlanningWeek } from "./types";
 
@@ -27,7 +29,7 @@ export function planningPanel({
   bulk: boolean;
   canManage: boolean;
   closeHref: string;
-  c: { establishmentId: string; vue: "jour" | "semaine" | "heures" };
+  c: { leaveRule: LeaveRule; establishmentId: string; vue: "jour" | "semaine" | "heures" | "mois" };
   w: PlanningWeek;
   shownTeams: string[];
   editShift: PlanningShift | undefined;
@@ -43,7 +45,14 @@ export function planningPanel({
       className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-fg/15 p-4 pt-[8vh]"
       data-planning-modal
     >
-      <Card className={cn("w-full", wide ? "max-w-4xl" : "max-w-2xl")}>
+      {/* Annoncée comme une fenêtre, Échap la ferme et Tab y reste : le clavier partait dans la grille cachée derrière. */}
+      <Card
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={cn("w-full", wide ? "max-w-4xl" : "max-w-2xl")}
+      >
+        <DialogKeyboard />
         <CardTitle
           action={
             <Link
@@ -96,6 +105,15 @@ export function planningPanel({
             />
           ) : (
             <>
+              {c.vue === "mois" && addFor && !addFor.startsWith("equipe:") && (
+                <Link
+                  href={`${closeHref}&absence=${addFor}&date=${editDate}`}
+                  scroll={false}
+                  className={buttonClass("secondary", "sm") + " mb-3"}
+                >
+                  Poser un repos ou une absence
+                </Link>
+              )}
               {editShift?.validatedAt && (
                 <p className="mb-3 text-sm text-muted" data-testid="shift-validated">
                   Shift validé : vous pouvez le modifier ou le supprimer directement. Les nouveaux horaires remplacent

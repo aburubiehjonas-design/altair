@@ -16,7 +16,7 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
 GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""; OFF_END=""; OFF_BUCKET=""; OFF_KEY=""; OFF_SECRET=""; DPAE_SIRET=""; DPAE_NOM=""; DPAE_PRENOM=""; DPAE_MDP=""; DPAE_MODE=""
-AW_PASS=""; AW_TEAM=""; AW_P12=""; AW_PWD=""; AW_WWDR=""; GW_ISSUER=""; GW_SA=""; SENTRY=""; STRIPE_KEY=""; STRIPE_WH=""; PL_TOKEN=""
+AW_PASS=""; AW_TEAM=""; AW_P12=""; AW_PWD=""; AW_WWDR=""; GW_ISSUER=""; GW_SA=""; SENTRY=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
@@ -51,11 +51,6 @@ if [ ! -t 0 ]; then
   GW_SA=$(printf '%s\n' "$STDIN_DATA" | sed -n 28p)
   # Suivi des erreurs (v0.806, facultatif) : adresse d'envoi du projet Sentry d'ALTAIR.
   SENTRY=$(printf '%s\n' "$STDIN_DATA" | sed -n 29p)
-  # Abonnement des membres (Stripe, facultatif) : clé secrète puis secret de signature des événements.
-  STRIPE_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 30p)
-  STRIPE_WH=$(printf '%s\n' "$STDIN_DATA" | sed -n 31p)
-  # Facture électronique des abonnements (facultatif) : jeton du Pennylane d'AJM.
-  PL_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 32p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -156,17 +151,6 @@ elif [ -n "$GW_ISSUER$GW_SA" ]; then
   else echo "Google Wallet : identifiants ignorés (GOOGLE_WALLET_SERVICE_ACCOUNT vide ou illisible, ${#GW_SA} caractères reçus)" >&2; fi
 fi
 unset AW_PASS AW_TEAM AW_P12 AW_PWD AW_WWDR GW_ISSUER GW_SA
-
-# Abonnement des membres (Stripe, ADR-390) : clé réelle seulement (sk_live_ ou rk_live_). Une clé de test est refusée ici : elle
-# ouvrirait la coupure des accès avec de faux paiements. Sans les deux valeurs, le paiement reste fermé.
-if [[ "$STRIPE_KEY" =~ ^(sk|rk)_live_[A-Za-z0-9]+$ ]] && [[ "$STRIPE_WH" =~ ^whsec_[A-Za-z0-9+/=]+$ ]]; then
-  set_var STRIPE_SECRET_KEY "$STRIPE_KEY"; set_var STRIPE_WEBHOOK_SECRET "$STRIPE_WH"; echo "Stripe : clés à jour dans .env"
-elif [ -n "$STRIPE_KEY$STRIPE_WH" ]; then echo "Stripe : clés ignorées (deux clés réelles attendues, jamais une clé de test)" >&2; fi
-unset STRIPE_KEY STRIPE_WH
-if [[ "$PL_TOKEN" =~ ^[A-Za-z0-9._~+/=-]{20,2000}$ ]]; then
-  set_var PENNYLANE_BILLING_TOKEN "$PL_TOKEN"; echo "Facture électronique : jeton Pennylane à jour dans .env"
-elif [ -n "$PL_TOKEN" ]; then echo "Facture électronique : jeton Pennylane ignoré (forme inattendue)" >&2; fi
-unset PL_TOKEN
 
 # Surveillance extérieure (TECH-003, ADR-281) : clé de ping du projet Healthchecks.io (secret GitHub HEALTHCHECKS_PING_KEY).
 # Les 3 signaux de vie du serveur (planificateur, sauvegarde quotidienne, test de restauration) en sont déduits et écrits dans
@@ -307,9 +291,12 @@ for i in $(seq 1 30); do
       echo "Tâches planifiées : worker non démarré, planificateur remis dans l'application" >&2
       sed -i '/^ALTAIR_APP_SCHEDULER=/d' .env; $COMPOSE up -d app || true
     fi
+    # Antivirus des fichiers reçus : seulement avec ALTAIR_ANTIVIRUS=on. Un échec ne défait pas la mise en ligne : les fichiers
+    # sont alors acceptés sans analyse et la supervision le dit.
+    if [ -x ./antivirus.sh ] && ! ./antivirus.sh; then echo "Antivirus : ne répond pas (voir docker compose logs antivirus)" >&2; fi
     # PERF-24 (audit performance du 19/12) : les pages principales sont ouvertes une fois tout de suite (code chargé à
     # la demande), pour que le premier vrai utilisateur ne paie pas 1 à 1,4 s d'attente. Sans effet sur le résultat.
-    timeout 90 docker exec -i -e RENDER_CHECK_MAX=1 -e RENDER_CHECK_PAGES="${WARM_PAGES:-/,/haccp,/planning,/achats/catalogue,/rh,/moi}" \
+    timeout 90 docker exec -i -e RENDER_CHECK_WARM=1 -e RENDER_CHECK_MAX=1 -e RENDER_CHECK_PAGES="${WARM_PAGES:-/,/haccp,/planning,/achats/catalogue,/rh,/moi,/finance/benefice,/finance/mon-argent}" \
       "$($COMPOSE ps -q app | head -1)" node - < render-check.js >/dev/null 2>&1 || true
     echo "Déploiement réussi : $APP_IMAGE"; ./prune-images.sh 5 || true; ensure_cron || true; exit 0
   fi

@@ -3,67 +3,110 @@ erDiagram
     uuid organization_id PK
     text offer
     timestamptz free_until
-    text status
-    jsonb packs
-    integer establishments
-    timestamptz current_period_end
-    jsonb paid_packs
-    integer unit_cents
-    timestamptz cancel_at
-    timestamptz past_due_since
     timestamptz missing_since
-    jsonb disputes
-    boolean collection_paused
-    timestamptz checked_at
     text alert
     jsonb reminders
     timestamptz created_at
     timestamptz updated_at
   }
-  billing_einvoices {
-    text stripe_invoice_id PK
-    uuid organization_id FK
-    text stripe_customer_id
-    text number
-    timestamptz issued_at
-    bigint pennylane_customer_id
-    bigint pennylane_id
-    text platform_status
-    text reason
-    timestamptz sent_at
-    timestamptz undone_at
-    integer attempts
-    text error
-    timestamptz next_try_at
+  billing_batches {
+    uuid id PK
+    text reference
+    date collect_on
+    integer count
+    bigint total_cents
+    timestamptz confirmed_at
+    timestamptz cancelled_at
+    uuid created_by
     timestamptz created_at
-    timestamptz updated_at
   }
-  billing_payers {
+  billing_counters {
+    integer year PK
+    integer last
+  }
+  billing_invoices {
+    uuid id PK
+    uuid organization_id FK
+    uuid account_ref
+    uuid subscription_id
+    uuid mandate_id
+    text number
+    text kind
+    uuid cancels_id
+    text place
+    jsonb buyer
+    jsonb lines
+    date issued_on
+    date due_on
+    date period_start
+    date period_end
+    integer ht_cents
+    integer vat_cents
+    integer ttc_cents
+    text status
+    uuid batch_id FK
+    timestamptz blocks_from
+    text refusal
+    timestamptz declared_at
+    timestamptz paid_at
+    text paid_by
+    timestamptz mailed_at
+    bigint pennylane_id
+    text einvoice_status
+    timestamptz einvoice_sent_at
+    text einvoice_error
+    integer einvoice_attempts
+    timestamptz einvoice_next_at
+    timestamptz created_at
+  }
+  billing_mandates {
     uuid id PK
     uuid organization_id FK
     uuid company_id
-    text name
-    text stripe_customer_id
-    text checkout_session_id
-    jsonb method
+    text rum
+    text debtor_name
+    text siren
+    text address
+    text postal_code
+    text city
+    text email
+    text iban_enc
+    text iban_last4
+    text creditor_id
+    timestamptz signed_at
+    text signer_name
+    uuid signer_user_id
+    text ip
+    text user_agent
+    text signed_text_enc
+    text signed_hash
+    integer refusals
+    timestamptz mailed_at
+    timestamptz ended_at
     timestamptz created_at
   }
-  billing_subscriptions {
-    text stripe_subscription_id PK
-    uuid organization_id FK
-    uuid payer_id FK
-    uuid establishment_id
-    text status
-    jsonb packs
-    jsonb paid_packs
-    timestamptz chosen_at
-    integer unit_cents
-    boolean discounted
-    timestamptz current_period_end
-    timestamptz cancel_at
-    boolean resigned
-    boolean paused
+  billing_settings {
+    integer id PK
+    text creditor_id
+    text iban_enc
+    text iban_last4
+    text file_version
+    text pennylane_token_enc
     timestamptz updated_at
+  }
+  billing_subscriptions {
+    uuid id PK
+    uuid organization_id FK
+    uuid company_id
+    uuid establishment_id
+    text place
+    integer price_cents
+    date starts_on
+    date engaged_until
+    date invoiced_until
+    date ends_on
+    timestamptz ended_at
+    timestamptz created_at
   }
   billing_trials {
     text key_hash PK
@@ -71,6 +114,15 @@ erDiagram
     timestamptz free_until
     jsonb debts
     timestamptz debt_at
+    timestamptz created_at
+  }
+  change_marks {
+    bigint id PK
+    uuid organization_id
+    text source
+    uuid scope
+    date day_from
+    date day_to
     timestamptz created_at
   }
   client_measures {
@@ -292,6 +344,27 @@ erDiagram
     uuid closure_requested_by
     timestamptz service_stopped_at
   }
+  platform_costs {
+    uuid id PK
+    text label
+    text category
+    numeric_19_4_ amount
+    text period
+    date started_on
+    date ended_on
+    uuid created_by FK
+    timestamptz created_at
+  }
+  platform_incidents {
+    uuid id PK
+    text code
+    text label
+    text status
+    text detail
+    timestamptz started_at
+    timestamptz ended_at
+    timestamptz notified_at
+  }
   platform_settings {
     integer id PK
     boolean signup_open
@@ -302,24 +375,29 @@ erDiagram
     text vapid_private_enc
     jsonb promotion
   }
-  billing_payers ||--o{ billing_subscriptions : "payer_id"
+  billing_batches ||--o{ billing_invoices : "batch_id"
   companies ||--o{ company_holdings : "child_company_id"
   companies ||--o{ company_holdings : "parent_company_id"
   companies ||--o{ establishments : "company_id"
   companies ||--o{ establishments : "organization_id, company_id"
   email_outbox ||--o{ notification_deliveries : "email_outbox_id"
+  email_outbox ||--o{ notification_deliveries : "organization_id, email_outbox_id"
   establishment_groups ||--o{ establishment_group_establishments : "group_id"
   establishment_groups ||--o{ establishment_group_managers : "group_id"
   establishments ||--o{ establishment_contract_trames : "establishment_id"
+  establishments ||--o{ establishment_contract_trames : "organization_id, establishment_id"
   establishments ||--o{ establishment_fee_rules : "establishment_id"
+  establishments ||--o{ establishment_fee_rules : "organization_id, establishment_id"
   establishments ||--o{ establishment_group_establishments : "establishment_id"
   establishments ||--o{ establishment_regulatory_profiles : "establishment_id"
+  establishments ||--o{ establishment_regulatory_profiles : "organization_id, establishment_id"
   establishments ||--o{ membership_establishments : "establishment_id"
   memberships ||--o{ membership_establishments : "membership_id"
   notifications ||--o{ notification_deliveries : "notification_id"
+  notifications ||--o{ notification_deliveries : "organization_id, notification_id"
   organizations ||--o{ billing_accounts : "organization_id"
-  organizations ||--o{ billing_einvoices : "organization_id"
-  organizations ||--o{ billing_payers : "organization_id"
+  organizations ||--o{ billing_invoices : "organization_id"
+  organizations ||--o{ billing_mandates : "organization_id"
   organizations ||--o{ billing_subscriptions : "organization_id"
   organizations ||--o{ companies : "organization_id"
   organizations ||--o{ company_holdings : "organization_id"
@@ -334,6 +412,7 @@ erDiagram
   organizations ||--o{ notification_templates : "organization_id"
   organizations ||--o{ notifications : "organization_id"
   organizations ||--o{ platform_settings : "mail_organization_id"
+  push_subscriptions ||--o{ notification_deliveries : "organization_id, push_subscription_id"
   push_subscriptions ||--o{ notification_deliveries : "push_subscription_id"
   users ||--o{ dashboard_layouts : "user_id"
   users ||--o{ establishment_contract_trames : "uploaded_by"
@@ -346,4 +425,5 @@ erDiagram
   users ||--o{ notification_preferences : "user_id"
   users ||--o{ notification_templates : "updated_by"
   users ||--o{ notifications : "user_id"
+  users ||--o{ platform_costs : "created_by"
   users ||--o{ platform_settings : "updated_by"

@@ -5,15 +5,19 @@ import {
   CalendarDays,
   Camera,
   Clock,
+  FileText,
   Megaphone,
   MessageSquareReply,
   Newspaper,
   Percent,
+  Receipt,
   ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
   TabletSmartphone,
+  Tags,
   Thermometer,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -32,6 +36,8 @@ const MODULE_ICON: Record<string, LucideIcon> = {
   planning: CalendarDays,
   pointeuse: Clock,
   reputation: Megaphone,
+  rh: Users,
+  ventes: Receipt,
 };
 
 /** Icône de chaque réglage ; les tablettes partagent la même. */
@@ -42,6 +48,8 @@ const LINK_ICON: Record<string, LucideIcon> = {
   "/achats/reglages": Percent,
   "/planning/modeles": CalendarDays,
   "/pointeuse/reglages": Camera,
+  "/rh/trames": FileText,
+  "/ventes/reglages": Tags,
   "/reputation/reponses": MessageSquareReply,
   "/reputation/actualites/reglages": Newspaper,
 };
@@ -63,7 +71,10 @@ export default async function ModuleSettingsPage() {
     <>
       <PageHeader eyebrow="Réglages" title="Modules" description="Les réglages de chaque module, au même endroit." />
       {cards.length === 0 ? (
-        <EmptyState title="Aucun réglage de module pour votre accès" />
+        <EmptyState title="Aucun réglage de module pour votre accès">
+          Vos modules n&apos;ont rien à régler ici, ou votre accès ne permet pas de les régler. La direction peut
+          l&apos;ouvrir dans Réglages › Équipe et accès.
+        </EmptyState>
       ) : (
         <SettingsPage data-module-settings>
           {cards.map((c) => (

@@ -3,6 +3,7 @@ import {
   buildNowList,
   dueLabel,
   normalizeTimes,
+  openSlots,
   readingSlots,
   taskState,
   tasksToAlert,
@@ -28,6 +29,9 @@ describe("À faire maintenant (v0.383)", () => {
     expect(readingSlots(["08:30", "12:00", "15:00", "18:00"], 1)).toEqual(["08:30"]);
     expect(readingSlots(["08:30"], 3)).toEqual(["09:00", "14:00", "19:00"]);
     expect(normalizeTimes(["18:00", "08:30", "18:00", "25:00", "x", ""])).toEqual(["08:30", "18:00"]);
+    // C01-101 : la tournée de fermeture à 1 h vient après celle de 11 h, elle n'est pas la première du jour.
+    expect(normalizeTimes(["01:00", "11:00"])).toEqual(["11:00", "01:00"]);
+    expect(readingSlots(["01:00", "11:00", "18:00"], 1)).toEqual(["11:00"]);
   });
 
   it("état : en retard passé l'heure, maintenant dans l'heure ou sans heure, plus tard sinon", () => {
@@ -51,6 +55,21 @@ describe("À faire maintenant (v0.383)", () => {
     ]);
     expect(list[0]!.why).toBe(whyFor("releve", ["refrigerateur"]));
     expect(list[1]!.why.why).toMatch(/−18 °C/);
+  });
+
+  it("C01-212 : la tournée du matin oubliée, le relevé du soir couvre bien celle du soir", () => {
+    const deux = ["11:00", "19:00"];
+    expect(openSlots(deux, 1, ["19:05"])).toEqual(["11:00"]);
+    expect(openSlots(deux, 1, ["18:10"])).toEqual(["11:00"]);
+    // Rattrapée à 15 h ou faite en avance à 8 h : c'est celle de 11 h, le soir reste à faire.
+    expect(openSlots(deux, 1, ["15:00"])).toEqual(["19:00"]);
+    expect(openSlots(deux, 1, ["08:00"])).toEqual(["19:00"]);
+    expect(openSlots(deux, 2, ["19:10", "19:05"])).toEqual([]);
+    expect(openSlots(deux, 3, ["09:00", "12:00", "19:00"])).toEqual([]);
+    expect(openSlots(["11:00", "23:30"], 1, ["24:30"])).toEqual(["11:00"]);
+    const frigo = { id: "a", name: "Frigo 1", kind: "refrigerateur", perDay: 2, todayCount: 1, readTimes: ["19:05"] };
+    const list = buildNowList({ ...base, nowHHMM: "19:40", equipment: [frigo] });
+    expect(list.map((t) => [t.key, t.state])).toEqual([["releve:11:00", "en_retard"]]);
   });
 
   it("ordre : en retard d'abord, puis maintenant, puis plus tard ; listes faites et livraisons contrôlées retirées", () => {

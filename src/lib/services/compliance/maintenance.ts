@@ -4,16 +4,17 @@
  * Coûts en Decimal (jamais de flottant) ; une intervention ne se modifie pas, elle s'annule avec un motif.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError as MaintenanceError } from "@/lib/haccp/errors";
 import {
   INTERVENTION_KINDS,
   ISSUE_SEVERITIES,
   ISSUE_STATUSES,
   addMonths,
+  nextServiceOn,
   repairVerdict,
   serviceDue,
   type InterventionKind,
@@ -23,9 +24,14 @@ import {
 import { toDecimal } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
+import { isSafetyTopic } from "@/lib/admin/safety";
+import { addRegisterEntry } from "./registers";
 
 export { MaintenanceError };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -43,7 +49,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 const minusDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 const MAX_PHOTO = 5 * 1024 * 1024;
@@ -101,7 +107,46 @@ export const detailsSchema = z.object({
       return n;
     }),
   purchasePriceHt: cost,
+  /** Absents : nom et emplacement gardés. */
+  name: z.string().trim().min(1, "Nom de l'équipement obligatoire").max(80, "Nom : 80 caractères au plus").optional(),
+  location: z
+    .string()
+    .trim()
+    .max(80, "Emplacement : 80 caractères au plus")
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v || null)),
 });
+
+/**
+ * Périodicité changée : le contrôle noté au registre avec le dernier passage avait une date calculée avec l'ancienne, elle suit
+ * la nouvelle (C06-077). Une date choisie à la main ne correspond pas au calcul : elle est gardée.
+ */
+async function replanRegister(tx: Tx, ctx: AccessContext, id: string, before: number | null, after: number | null) {
+  if (!before || !after || before === after) return [];
+  const i = schema.maintenanceInterventions,
+    G = schema.registerEntries;
+  const rows = await tx
+    .select({ id: G.id, performedOn: G.performedOn, nextDueOn: G.nextDueOn })
+    .from(G)
+    .innerJoin(i, eq(G.sourceRef, sql`'intervention:' || ${i.id}::text`))
+    .where(
+      and(
+        eq(G.organizationId, ctx.organizationId),
+        eq(i.equipmentId, id),
+        ne(i.kind, "curative"),
+        isNull(i.nextDueOn),
+        isNull(G.cancelledAt),
+      ),
+    );
+  const moved: { id: string; before: string; after: string }[] = [];
+  for (const x of rows) {
+    if (!x.nextDueOn || x.nextDueOn !== addMonths(x.performedOn, before)) continue;
+    const nextDueOn = addMonths(x.performedOn, after);
+    await tx.update(G).set({ nextDueOn }).where(eq(G.id, x.id));
+    moved.push({ id: x.id, before: x.nextDueOn, after: nextDueOn });
+  }
+  return moved;
+}
 
 export async function saveEquipmentDetails(
   ctx: AccessContext,
@@ -112,8 +157,11 @@ export async function saveEquipmentDetails(
   assertPermission(ctx, "maintenance.manage");
   const before = await loadEquipment(ctx, id, dbx);
   const d = detailsSchema.parse(input);
+  if (d.installedOn && d.warrantyUntil && d.warrantyUntil < d.installedOn)
+    throw new MaintenanceError("La garantie ne peut pas finir avant la mise en service.");
   return dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.equipment).set(d).where(eq(schema.equipment.id, id)).returning();
+    const replanned = await replanRegister(tx, ctx, id, before.serviceEveryMonths, row!.serviceEveryMonths);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -121,11 +169,32 @@ export async function saveEquipmentDetails(
       entityType: "equipment",
       entityId: id,
       before,
-      after: row,
+      after: replanned.length ? { ...row, replanned } : row,
     });
     return row!;
   });
 }
+
+/**
+ * Visite chiffrée dont la facture est déjà comptée (la facture fait foi). Panne : dès qu'elle a sa facture. Entretien : la
+ * facture déposée sur l'équipement avec le même numéro, ou le même montant HT de 7 jours avant à 60 jours après. Une facture
+ * ne remplace qu'une visite, la plus proche : deux passages au même prix restent deux dépenses (C06-095).
+ */
+export const billedVisit = (iv: SQL) => sql`(
+  (${iv}.issue_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${iv}.issue_id AND mi.cancelled_at IS NULL))
+  OR (${iv}.issue_id IS NULL AND EXISTS (
+    SELECT 1 FROM maintenance_invoices mi
+    WHERE mi.equipment_id = ${iv}.equipment_id AND mi.issue_id IS NULL AND mi.cancelled_at IS NULL
+      AND ${iv}.id = (
+        SELECT v.id FROM maintenance_interventions v
+        WHERE v.equipment_id = mi.equipment_id AND v.issue_id IS NULL AND v.cancelled_at IS NULL AND v.cost_ht IS NOT NULL
+          AND (lower(trim(v.invoice_ref)) = lower(trim(mi.invoice_number))
+            OR (v.cost_ht = mi.amount_ht AND mi.invoice_date BETWEEN v.performed_on - 7 AND v.performed_on + 60))
+        ORDER BY (lower(trim(v.invoice_ref)) = lower(trim(mi.invoice_number))) IS TRUE DESC,
+          abs(mi.invoice_date - v.performed_on), v.created_at
+        LIMIT 1)))
+)`;
 
 /** Registre : équipements avec pannes ouvertes, dernière intervention et prochaine échéance d'entretien. */
 export async function equipmentRegister(
@@ -133,6 +202,8 @@ export async function equipmentRegister(
   establishmentId: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Équipement retiré à montrer quand même (sa fiche). */
+  retiredId: string | null = null,
 ) {
   assertPermission(ctx, "maintenance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -144,7 +215,7 @@ export async function equipmentRegister(
       and(
         eq(schema.equipment.organizationId, ctx.organizationId),
         eq(schema.equipment.establishmentId, establishmentId),
-        isNull(schema.equipment.archivedAt),
+        retiredId ? eq(schema.equipment.id, retiredId) : isNull(schema.equipment.archivedAt),
       ),
     )
     .orderBy(asc(schema.equipment.position), asc(schema.equipment.name));
@@ -153,18 +224,12 @@ export async function equipmentRegister(
   const i = schema.maintenanceInterventions,
     p = schema.maintenanceIssues;
   const from = minusDays(today, 364);
-  const [last, open, spent] = await Promise.all([
+  const [done, open, spent] = await Promise.all([
     dbx
-      .select({
-        equipmentId: i.equipmentId,
-        lastOn: sql<string | null>`max(${i.performedOn})::text`,
-        nextDue: sql<
-          string | null
-        >`(array_agg(${i.nextDueOn}::text ORDER BY ${i.performedOn} DESC, ${i.createdAt} DESC) FILTER (WHERE ${i.nextDueOn} IS NOT NULL))[1]`,
-      })
+      .select({ equipmentId: i.equipmentId, kind: i.kind, performedOn: i.performedOn, nextDueOn: i.nextDueOn })
       .from(i)
       .where(and(inArray(i.equipmentId, ids), isNull(i.cancelledAt)))
-      .groupBy(i.equipmentId),
+      .orderBy(desc(i.performedOn), desc(i.createdAt)),
     dbx
       .select({
         equipmentId: p.equipmentId,
@@ -184,7 +249,7 @@ export async function equipmentRegister(
           ids.map((x) => sql`${x}::uuid`),
           sql`, `,
         )}) AND cancelled_at IS NULL AND performed_on BETWEEN ${from}::date AND ${today}::date
-          AND (issue_id IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = iv.issue_id AND mi.cancelled_at IS NULL))
+          AND NOT ${billedVisit(sql`iv`)}
         UNION ALL
         SELECT equipment_id, amount_ht AS cost, kind = 'reparation' AS repair FROM maintenance_invoices
         WHERE equipment_id IN (${sql.join(
@@ -203,17 +268,20 @@ export async function equipmentRegister(
         })),
       ),
   ]);
-  const L = new Map(last.map((x) => [x.equipmentId, x])),
-    O = new Map(open.map((x) => [x.equipmentId, x])),
+  const D = new Map<string, typeof done>();
+  for (const x of done) {
+    const l = D.get(x.equipmentId);
+    if (l) l.push(x);
+    else D.set(x.equipmentId, [x]);
+  }
+  const O = new Map(open.map((x) => [x.equipmentId, x])),
     S = new Map(spent.map((x) => [x.equipmentId, x]));
   return eqs.map((e) => {
-    const l = L.get(e.id);
-    // Échéance : celle de la dernière intervention, sinon dernière intervention (ou mise en service) + périodicité.
-    const base = l?.lastOn ?? e.installedOn;
-    const nextDue = l?.nextDue ?? (e.serviceEveryMonths && base ? addMonths(base, e.serviceEveryMonths) : null);
+    const passages = D.get(e.id) ?? [];
+    const nextDue = nextServiceOn(passages, e);
     return {
       equipment: e,
-      lastServiceOn: l?.lastOn ?? null,
+      lastServiceOn: passages[0]?.performedOn ?? null,
       nextDue,
       due: serviceDue(nextDue, today),
       openIssues: Number(O.get(e.id)?.n ?? 0),
@@ -222,6 +290,82 @@ export async function equipmentRegister(
       ...costSummary(S.get(e.id), e.purchasePriceHt),
     };
   });
+}
+
+/**
+ * Entretiens dont la date est passée, ou prévue dans les `within` jours (`late` faux) : le plus ancien d'abord. Rappels de
+ * l'accueil et de la cloche. L'appelant a vérifié les droits.
+ */
+export async function servicesToPlan(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  within: number,
+  dbx: DB,
+) {
+  const horizon = minusDays(today, -within);
+  const e = schema.equipment,
+    i = schema.maintenanceInterventions;
+  const eqs = await dbx
+    .select({
+      id: e.id,
+      name: e.name,
+      serviceEveryMonths: e.serviceEveryMonths,
+      installedOn: e.installedOn,
+    })
+    .from(e)
+    .where(and(eq(e.organizationId, organizationId), eq(e.establishmentId, establishmentId), isNull(e.archivedAt)));
+  if (!eqs.length) return [];
+  const done = await dbx
+    .select({ equipmentId: i.equipmentId, kind: i.kind, performedOn: i.performedOn, nextDueOn: i.nextDueOn })
+    .from(i)
+    .where(
+      and(
+        eq(i.organizationId, organizationId),
+        inArray(
+          i.equipmentId,
+          eqs.map((x) => x.id),
+        ),
+        isNull(i.cancelledAt),
+      ),
+    )
+    .orderBy(desc(i.performedOn), desc(i.createdAt));
+  const byEquipment = new Map<string, typeof done>();
+  for (const x of done) byEquipment.set(x.equipmentId, [...(byEquipment.get(x.equipmentId) ?? []), x]);
+  return eqs
+    .flatMap((x) => {
+      const dueOn = nextServiceOn(byEquipment.get(x.id) ?? [], x);
+      return dueOn && dueOn <= horizon ? [{ id: x.id, name: x.name, dueOn, late: dueOn < today }] : [];
+    })
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+}
+
+/** Équipements retirés : leur fiche et leur historique restent consultables, le plus récent d'abord (C06-079). */
+export async function retiredEquipment(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const e = schema.equipment;
+  return dbx
+    .select({ id: e.id, name: e.name, archivedAt: e.archivedAt })
+    .from(e)
+    .where(
+      and(eq(e.organizationId, ctx.organizationId), eq(e.establishmentId, establishmentId), isNotNull(e.archivedAt)),
+    )
+    .orderBy(desc(e.archivedAt))
+    .limit(100);
+}
+
+/** Fiche d'un équipement, retiré compris : son état dans le registre et toutes ses interventions, annulées comprises. */
+export async function equipmentSheet(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.view");
+  const e = await loadEquipment(ctx, id, dbx);
+  const [register, interventions] = await Promise.all([
+    equipmentRegister(ctx, e.establishmentId, now, dbx, e.id),
+    listInterventions(ctx, e.establishmentId, { equipmentId: e.id }, dbx),
+  ]);
+  const row = register.find((r) => r.equipment.id === e.id);
+  if (!row) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
+  return { ...row, interventions };
 }
 
 /** Coût des 12 derniers mois d'un équipement et avis « à remplacer ? » (règle pure repairVerdict). */
@@ -242,13 +386,68 @@ function costSummary(
 /* ──────────────── Pannes ──────────────── */
 
 export const issueSchema = z.object({
-  equipmentId: z.string().uuid("Choisissez l'équipement"),
+  equipmentId: z.string().refine((v) => v === PREMISES || isUuid(v), "Choisissez l'équipement"),
+  /** Seulement pour les locaux : un équipement connaît déjà son établissement. */
+  establishmentId: z.string().uuid("Établissement invalide").optional(),
   title: z.string().trim().min(3, "Décrivez la panne en quelques mots").max(160),
   description: optText(2000),
   severity: z.enum(ISSUE_SEVERITIES.map((x) => x.code) as [IssueSeverity, ...IssueSeverity[]], {
     message: "Gravité invalide",
   }),
 });
+
+/** Ligne « Locaux » de l'établissement, ajoutée au premier signalement : signaler n'attend pas la direction. */
+async function premisesOf(ctx: AccessContext, establishmentId: string, tx: Tx) {
+  const E = schema.equipment;
+  await unSeulGeste(tx, `locaux:${establishmentId}`);
+  const [known] = await tx
+    .select()
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, ctx.organizationId),
+        eq(E.establishmentId, establishmentId),
+        eq(E.kind, "autre"),
+        eq(E.name, PREMISES_NAME),
+        isNull(E.archivedAt),
+      ),
+    )
+    .limit(1);
+  if (known) return known;
+  const [last] = await tx
+    .select({ position: sql<number>`coalesce(max(${E.position}), 0)::int` })
+    .from(E)
+    .where(eq(E.establishmentId, establishmentId));
+  const [row] = await tx
+    .insert(E)
+    .values({
+      organizationId: ctx.organizationId,
+      establishmentId,
+      name: PREMISES_NAME,
+      kind: "autre",
+      tempTracked: false,
+      position: last!.position + 1,
+      createdBy: ctx.userId,
+    })
+    .returning();
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "equipment.create",
+    entityType: "equipment",
+    entityId: row!.id,
+    after: row,
+  });
+  return row!;
+}
+
+function photoMime(photo: Uint8Array): string {
+  if (photo.length > MAX_PHOTO) throw new MaintenanceError("Photo trop lourde : 5 Mo au maximum.");
+  const mime = sniffMime(photo);
+  if (!mime || !mime.startsWith("image/"))
+    throw new MaintenanceError("La photo doit être une image JPEG, PNG ou WebP.");
+  return mime;
+}
 
 export async function reportIssue(
   ctx: AccessContext,
@@ -257,30 +456,34 @@ export async function reportIssue(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "maintenance.report");
-  const d = issueSchema.parse(input);
-  const e = await loadEquipment(ctx, d.equipmentId, dbx);
-  if (e.archivedAt) throw new MaintenanceError("Cet équipement est archivé.");
-  let mime: string | null = null;
-  if (photo && photo.length) {
-    if (photo.length > MAX_PHOTO) throw new MaintenanceError("Photo trop lourde : 5 Mo au maximum.");
-    mime = sniffMime(photo);
-    if (!mime || !mime.startsWith("image/"))
-      throw new MaintenanceError("La photo doit être une image JPEG, PNG ou WebP.");
+  const { establishmentId, ...d } = issueSchema.parse(input);
+  const known = d.equipmentId === PREMISES ? null : await loadEquipment(ctx, d.equipmentId, dbx);
+  if (known?.archivedAt) throw new MaintenanceError("Cet équipement est archivé.");
+  if (!known) {
+    if (!establishmentId) throw new MaintenanceError("Choisissez l'établissement.");
+    await requireEstablishment(ctx, establishmentId, dbx);
   }
+  const mime = photo?.length ? photoMime(photo) : null;
   return dbx.transaction(async (tx) => {
+    const e = known ?? (await premisesOf(ctx, establishmentId!, tx));
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: e.establishmentId,
+      equipmentId: e.id,
+      title: d.title,
+      description: d.description,
+      severity: d.severity,
+      photoMime: mime,
+      // L'image compte aussi (C12-034) : deux photos différentes sont deux signalements.
+      photo: mime ? Buffer.from(photo!) : null,
+      reportedBy: ctx.userId,
+    };
+    // Panne envoyée deux fois : une seule fiche, l'équipe n'est prévenue qu'une fois.
+    const deja = await dejaSaisi(tx, schema.maintenanceIssues, `panne:${e.id}`, saisie);
+    if (deja) return { id: deja.id };
     const [row] = await tx
       .insert(schema.maintenanceIssues)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: e.establishmentId,
-        equipmentId: e.id,
-        title: d.title,
-        description: d.description,
-        severity: d.severity,
-        photo: mime ? Buffer.from(photo!) : null,
-        photoMime: mime,
-        reportedBy: ctx.userId,
-      })
+      .values(saisie)
       .returning({ id: schema.maintenanceIssues.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -288,30 +491,151 @@ export async function reportIssue(
       action: "maintenance_issue.report",
       entityType: "maintenance_issue",
       entityId: row!.id,
-      after: { ...d, photo: !!mime },
+      after: { ...d, equipmentId: e.id, photo: !!mime },
     });
-    // Direction et responsables maintenance de l'établissement prévenus aussitôt (cloche, e-mail, téléphone selon leurs choix).
-    const to = [
-      ...new Set([
-        ...(await membersWith(tx, ctx.organizationId, "maintenance.manage", e.establishmentId, ctx.userId)),
-        ...(await membersWith(tx, ctx.organizationId, "maintenance.approve", e.establishmentId, ctx.userId)),
-      ]),
-    ];
-    if (to.length) {
-      const [me] = await tx
-        .select({ name: schema.users.displayName })
-        .from(schema.users)
-        .where(eq(schema.users.id, ctx.userId));
-      const sev = d.severity === "bloquant" ? "Panne bloquante" : d.severity === "genant" ? "Panne" : "Petite panne";
-      await dispatchNotification(tx, ctx.organizationId, to, {
-        category: "maintenance",
-        kind: "panne_signalee",
-        title: `${sev} : ${e.name}`,
-        body: `${d.title}${me ? ` · signalée par ${me.name}` : ""}`,
-        href: `/maintenance/pannes/${row!.id}`,
-      });
-    }
+    await tellIssue(tx, ctx, { ...d, id: row!.id }, e, "signalée");
     return row!;
+  });
+}
+
+/** Direction et responsables maintenance de l'établissement prévenus aussitôt (cloche, e-mail, téléphone selon leurs choix). */
+async function tellIssue(
+  tx: Tx,
+  ctx: AccessContext,
+  issue: { id: string; title: string; severity: IssueSeverity },
+  equipment: { name: string; establishmentId: string },
+  how: "signalée" | "corrigée" | "rouverte",
+  /** Personne déjà prévenue autrement (l'auteur du signalement, quand la panne est rouverte). */
+  told?: string,
+) {
+  const to = [
+    ...new Set([
+      ...(await membersWith(tx, ctx.organizationId, "maintenance.manage", equipment.establishmentId, ctx.userId)),
+      ...(await membersWith(tx, ctx.organizationId, "maintenance.approve", equipment.establishmentId, ctx.userId)),
+    ]),
+  ].filter((u) => u !== told);
+  if (!to.length) return;
+  const [me] = await tx
+    .select({ name: schema.users.displayName })
+    .from(schema.users)
+    .where(eq(schema.users.id, ctx.userId));
+  const sev =
+    issue.severity === "bloquant" ? "Panne bloquante" : issue.severity === "genant" ? "Panne" : "Petite panne";
+  await dispatchNotification(tx, ctx.organizationId, to, {
+    category: "maintenance",
+    // Une ampoule grillée ne réveille personne et n'est pas « urgente » ; une panne bloquante ou gênante, si.
+    kind: issue.severity === "mineur" ? "petite_panne" : "panne_signalee",
+    title: `${sev} : ${equipment.name}`,
+    body: `${issue.title}${me ? ` · ${how} par ${me.name}` : ""}`,
+    establishmentId: equipment.establishmentId,
+    href: `/maintenance/pannes/${issue.id}`,
+  });
+}
+
+/** Corriger un signalement : la gestion tant que la panne n'est pas réparée, son auteur tant que personne ne l'a prise en charge. */
+export const canCorrectIssue = (ctx: AccessContext, issue: { status: string; reportedBy: string }) =>
+  issue.status !== "resolu" &&
+  (hasPermission(ctx, "maintenance.manage") ||
+    (issue.status === "ouvert" && issue.reportedBy === ctx.userId && hasPermission(ctx, "maintenance.report")));
+
+/** Devis, facture ou intervention déjà notés : la panne ne peut plus passer sur un autre équipement. */
+async function issueHasPapers(dbx: DB | Tx, issueId: string) {
+  const [r] = await dbx
+    .select({
+      any: sql<boolean>`exists (select 1 from maintenance_quotes where issue_id = ${issueId}::uuid) or exists (select 1 from maintenance_invoices where issue_id = ${issueId}::uuid) or exists (select 1 from maintenance_interventions where issue_id = ${issueId}::uuid)`,
+    })
+    .from(schema.maintenanceIssues)
+    .where(eq(schema.maintenanceIssues.id, issueId));
+  return !!r?.any;
+}
+
+/** Équipements proposés pour corriger une panne ; vide quand elle a déjà un devis, une facture ou une intervention. */
+export async function equipmentForCorrection(ctx: AccessContext, issueId: string, dbx: DB = defaultDb) {
+  const issue = await getIssue(ctx, issueId, dbx);
+  if (!canCorrectIssue(ctx, issue) || (await issueHasPapers(dbx, issue.id))) return [];
+  const e = schema.equipment;
+  return dbx
+    .select({ id: e.id, name: e.name })
+    .from(e)
+    .where(
+      and(
+        eq(e.organizationId, ctx.organizationId),
+        eq(e.establishmentId, issue.establishmentId),
+        or(isNull(e.archivedAt), eq(e.id, issue.equipmentId)),
+      ),
+    )
+    .orderBy(asc(e.position), asc(e.name));
+}
+
+/**
+ * Signalement corrigé (mauvais équipement, gravité ou texte). La direction n'est prévenue de nouveau que si la panne devient
+ * plus grave ou change d'équipement : son ancienne alerte, devenue fausse, s'éteint.
+ */
+export async function correctIssue(
+  ctx: AccessContext,
+  id: string,
+  input: z.input<typeof issueSchema>,
+  dbx: DB = defaultDb,
+  /** Nouvelle photo ; `null` la retire pour de bon (mauvaise photo, visage) ; absent : elle ne change pas. */
+  photo?: Uint8Array | null,
+) {
+  const d = issueSchema.parse(input);
+  const mime = photo?.length ? photoMime(photo) : null;
+  const before = await getIssue(ctx, id, dbx);
+  if (before.status === "resolu") throw new MaintenanceError("Cette panne est réparée : rouvrez-la pour la corriger.");
+  if (!canCorrectIssue(ctx, before)) {
+    if (before.reportedBy === ctx.userId)
+      throw new MaintenanceError("Cette panne est déjà prise en charge : demandez la correction à un responsable.");
+    throw new PermissionDeniedError("maintenance.manage");
+  }
+  const e = await loadEquipment(ctx, d.equipmentId, dbx);
+  const moved = e.id !== before.equipmentId;
+  if (e.establishmentId !== before.establishmentId)
+    throw new MaintenanceError("Choisissez un équipement du même établissement.");
+  if (moved && e.archivedAt) throw new MaintenanceError("Cet équipement est archivé.");
+  return dbx.transaction(async (tx) => {
+    const p = schema.maintenanceIssues;
+    await tx.select({ id: p.id }).from(p).where(eq(p.id, before.id)).for("no key update");
+    if (moved && (await issueHasPapers(tx, before.id)))
+      throw new MaintenanceError(
+        "Cette panne a déjà un devis, une facture ou une intervention : elle reste sur son équipement.",
+      );
+    const [row] = await tx
+      .update(p)
+      .set({
+        equipmentId: e.id,
+        title: d.title,
+        description: d.description,
+        severity: d.severity,
+        ...(photo !== undefined && { photo: mime ? Buffer.from(photo!) : null, photoMime: mime }),
+      })
+      .where(and(eq(p.id, before.id), eq(p.status, before.status)))
+      .returning({ id: p.id });
+    if (!row) throw new MaintenanceError("Le suivi de cette panne vient de changer : rechargez la page.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "maintenance_issue.correct",
+      entityType: "maintenance_issue",
+      entityId: before.id,
+      before: {
+        equipmentId: before.equipmentId,
+        title: before.title,
+        description: before.description,
+        severity: before.severity,
+        photo: before.hasPhoto,
+      },
+      after: { ...d, photo: photo === undefined ? before.hasPhoto : !!mime, photoChanged: photo !== undefined },
+    });
+    const rank = (s: string) => ISSUE_SEVERITIES.findIndex((x) => x.code === s);
+    if (moved || rank(d.severity) < rank(before.severity)) {
+      await settleNotifications(tx, ctx.organizationId, {
+        kinds: ["panne_signalee", "petite_panne"],
+        href: `/maintenance/pannes/${before.id}`,
+      });
+      await tellIssue(tx, ctx, { ...d, id: before.id }, e, "corrigée");
+    }
+    return row;
   });
 }
 
@@ -327,6 +651,8 @@ const issueCols = {
   resolvedAt: schema.maintenanceIssues.resolvedAt,
   resolution: schema.maintenanceIssues.resolution,
   hasPhoto: sql<boolean>`${schema.maintenanceIssues.photo} IS NOT NULL`,
+  /** Équipement retiré : sa panne n'est plus à suivre, elle reste dans l'historique. */
+  retired: sql<boolean>`${schema.equipment.archivedAt} IS NOT NULL`,
 };
 
 export async function listIssues(
@@ -347,7 +673,7 @@ export async function listIssues(
       and(
         eq(p.organizationId, ctx.organizationId),
         eq(p.establishmentId, establishmentId),
-        opts.openOnly ? sql`${p.status} <> 'resolu'` : undefined,
+        opts.openOnly ? sql`${p.status} <> 'resolu' AND ${schema.equipment.archivedAt} IS NULL` : undefined,
         opts.equipmentId && isUuid(opts.equipmentId) ? eq(p.equipmentId, opts.equipmentId) : undefined,
       ),
     )
@@ -364,7 +690,16 @@ export async function getIssue(ctx: AccessContext, id: string, dbx: DB = default
   if (!isUuid(id)) throw new MaintenanceError("Panne introuvable.", { code: "introuvable" });
   const p = schema.maintenanceIssues;
   const [r] = await dbx
-    .select({ ...issueCols, equipmentName: schema.equipment.name, by: schema.users.displayName })
+    .select({
+      ...issueCols,
+      reportedBy: p.reportedBy,
+      warrantyUntil: schema.equipment.warrantyUntil,
+      servicePartner: schema.equipment.servicePartner,
+      servicePhone: schema.equipment.servicePhone,
+      equipmentName: schema.equipment.name,
+      equipmentKind: schema.equipment.kind,
+      by: schema.users.displayName,
+    })
     .from(p)
     .innerJoin(schema.equipment, eq(schema.equipment.id, p.equipmentId))
     .innerJoin(schema.users, eq(schema.users.id, p.reportedBy))
@@ -390,6 +725,147 @@ export async function readIssuePhoto(ctx: AccessContext, id: string, dbx: DB = d
   return { data: r.photo, mime: r.mime };
 }
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Panne réparée, depuis le suivi ou depuis une intervention : même effet, et la personne qui l'a signalée est prévenue.
+ * Déjà réparée (double appui, deux personnes à la fois) : la première réparation notée reste, personne n'est prévenu deux fois.
+ */
+async function markRepaired(
+  tx: Tx,
+  ctx: AccessContext,
+  issue: { id: string; status: string; equipmentName: string },
+  resolution: string,
+  visit?: { id: string; performedOn: string },
+) {
+  const p = schema.maintenanceIssues;
+  // Visite notée après coup : la panne est réparée le jour de la visite, pas le jour de la saisie (C06-089).
+  const now = new Date();
+  const day = visit && visit.performedOn < parisDay(now) ? new Date(`${visit.performedOn}T12:00:00Z`) : now;
+  const [row] = await tx
+    .update(p)
+    .set({
+      status: "resolu",
+      resolution,
+      // Jamais avant le signalement : une panne peut être saisie après la visite.
+      resolvedAt: sql`greatest(${day.toISOString()}::timestamptz, ${p.reportedAt})`,
+      resolvedBy: ctx.userId,
+    })
+    .where(and(eq(p.id, issue.id), ne(p.status, "resolu")))
+    .returning({ by: p.reportedBy, establishmentId: p.establishmentId });
+  if (!row) return false;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issue.id,
+    before: { status: issue.status },
+    after: { status: "resolu", resolution, ...(visit ? { interventionId: visit.id } : {}) },
+  });
+  await settleNotifications(tx, ctx.organizationId, {
+    kinds: ["panne_signalee", "petite_panne", "devis_a_valider", "panne_rouverte"],
+    href: `/maintenance/pannes/${issue.id}`,
+  });
+  if (row.by !== ctx.userId)
+    await dispatchNotification(tx, ctx.organizationId, [row.by], {
+      category: "maintenance",
+      kind: "panne_reparee",
+      title: `Panne réparée : ${issue.equipmentName}`,
+      body: resolution,
+      establishmentId: row.establishmentId,
+      stillAt: row.establishmentId,
+      href: `/maintenance/pannes/${issue.id}`,
+    });
+  return true;
+}
+
+/** La personne qui a signalé avait reçu « Panne réparée » : elle apprend aussi que la panne est revenue (C06-044). */
+async function tellReopened(
+  tx: Tx,
+  ctx: AccessContext,
+  issue: { id: string; equipmentName: string; reportedBy: string; establishmentId: string },
+  body: string,
+) {
+  // « Panne réparée » n'est plus vrai (C16-110).
+  await settleNotifications(tx, ctx.organizationId, {
+    kinds: ["panne_reparee"],
+    href: `/maintenance/pannes/${issue.id}`,
+  });
+  if (issue.reportedBy === ctx.userId) return;
+  await dispatchNotification(tx, ctx.organizationId, [issue.reportedBy], {
+    category: "maintenance",
+    kind: "panne_rouverte",
+    title: `Panne rouverte : ${issue.equipmentName}`,
+    body,
+    establishmentId: issue.establishmentId,
+    stillAt: issue.establishmentId,
+    href: `/maintenance/pannes/${issue.id}`,
+  });
+}
+
+/**
+ * Réparation saisie par erreur puis annulée : la panne qu'elle avait close repasse « prise en charge ». Elle reste réparée si
+ * la réparation vient d'ailleurs (suivi, autre intervention) ou si une autre intervention a été notée après elle (doublon).
+ * Une visite notée avant n'avait pas réparé la panne : elle ne la garde pas close (C06-088).
+ */
+async function reopenIfRepairedBy(
+  tx: Tx,
+  ctx: AccessContext,
+  { id: interventionId, createdAt }: { id: string; createdAt: Date },
+  issueId: string,
+  why: string,
+) {
+  const p = schema.maintenanceIssues,
+    i = schema.maintenanceInterventions,
+    J = schema.auditLog;
+  const [last] = await tx
+    .select({ after: J.after })
+    .from(J)
+    .where(
+      and(
+        eq(J.organizationId, ctx.organizationId),
+        eq(J.entityType, "maintenance_issue"),
+        eq(J.entityId, issueId),
+        eq(J.action, "maintenance_issue.status"),
+      ),
+    )
+    .orderBy(desc(J.createdAt))
+    .limit(1);
+  if ((last?.after as { interventionId?: string } | null)?.interventionId !== interventionId) return false;
+  const [other] = await tx
+    .select({ id: i.id })
+    .from(i)
+    .where(
+      and(
+        eq(i.issueId, issueId),
+        eq(i.organizationId, ctx.organizationId),
+        isNull(i.cancelledAt),
+        gte(i.createdAt, createdAt),
+      ),
+    )
+    .limit(1);
+  if (other) return false;
+  const [row] = await tx
+    .update(p)
+    .set({ status: "en_cours", resolution: null, resolvedAt: null, resolvedBy: null })
+    .where(and(eq(p.id, issueId), eq(p.organizationId, ctx.organizationId), eq(p.status, "resolu")))
+    .returning({ id: p.id, reportedBy: p.reportedBy, equipmentId: p.equipmentId, establishmentId: p.establishmentId });
+  if (!row) return false;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issueId,
+    before: { status: "resolu" },
+    after: { status: "en_cours", resolution: null, cancelledInterventionId: interventionId },
+  });
+  const e = await loadEquipment(ctx, row.equipmentId, tx);
+  await tellReopened(tx, ctx, { ...row, equipmentName: e.name }, `La réparation notée a été annulée : ${why}`);
+  return true;
+}
+
 /** Suivi d'une panne : prise en charge, réparée (avec ce qui a été fait), ou réouverte. */
 export async function setIssueStatus(
   ctx: AccessContext,
@@ -404,15 +880,27 @@ export async function setIssueStatus(
   const resolution = input.resolution?.trim().slice(0, 2000) || null;
   if (status === "resolu" && !resolution) throw new MaintenanceError("Indiquez ce qui a été fait pour réparer.");
   return dbx.transaction(async (tx) => {
+    if (status === "resolu") {
+      if (await markRepaired(tx, ctx, before, resolution!)) return { id: before.id, status };
+      // Une autre personne l'a close entre-temps : son texte reste, et celui qui vient d'être écrit n'est pas dit « enregistré ».
+      const { resolution: kept } = await getIssue(ctx, before.id, tx as unknown as DB);
+      return { id: before.id, status, ...(kept === resolution ? {} : { kept }) };
+    }
+    // Page restée ouverte : « Prendre en charge » ne rouvre pas une panne réparée entre-temps, « Rouvrir » n'annule pas une prise en charge.
+    const p = schema.maintenanceIssues;
     const [row] = await tx
-      .update(schema.maintenanceIssues)
-      .set(
-        status === "resolu"
-          ? { status, resolution, resolvedAt: new Date(), resolvedBy: ctx.userId }
-          : { status, resolution: null, resolvedAt: null, resolvedBy: null },
-      )
-      .where(eq(schema.maintenanceIssues.id, before.id))
-      .returning({ id: schema.maintenanceIssues.id, status: schema.maintenanceIssues.status });
+      .update(p)
+      .set({ status, resolution: null, resolvedAt: null, resolvedBy: null })
+      .where(and(eq(p.id, before.id), eq(p.status, status === "en_cours" ? "ouvert" : "resolu")))
+      .returning({ id: p.id, status: p.status });
+    if (!row) {
+      const { status: current } = await getIssue(ctx, before.id, tx as unknown as DB);
+      if (status === "en_cours" && current === "resolu")
+        throw new MaintenanceError(
+          "Cette panne vient d'être marquée réparée. Rechargez la page pour voir ce qui a été fait.",
+        );
+      return { id: before.id, status: current };
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -420,21 +908,19 @@ export async function setIssueStatus(
       entityType: "maintenance_issue",
       entityId: before.id,
       before: { status: before.status },
-      after: { status, resolution },
+      after: { status, resolution: null },
     });
-    if (status === "resolu" && before.status !== "resolu") {
-      const [rep] = await tx
-        .select({ by: schema.maintenanceIssues.reportedBy })
-        .from(schema.maintenanceIssues)
-        .where(eq(schema.maintenanceIssues.id, before.id));
-      if (rep && rep.by !== ctx.userId)
-        await dispatchNotification(tx, ctx.organizationId, [rep.by], {
-          category: "maintenance",
-          kind: "panne_reparee",
-          title: `Panne réparée : ${before.equipmentName}`,
-          body: resolution ?? "",
-          href: `/maintenance/pannes/${before.id}`,
-        });
+    if (status === "ouvert") {
+      await tellReopened(tx, ctx, before, before.title);
+      // Leur alerte s'était éteinte avec la réparation : les autres responsables apprennent que la panne est revenue (C06-090).
+      await tellIssue(
+        tx,
+        ctx,
+        { id: before.id, title: before.title, severity: before.severity as IssueSeverity },
+        { name: before.equipmentName, establishmentId: before.establishmentId },
+        "rouverte",
+        before.reportedBy,
+      );
     }
     return row!;
   });
@@ -463,6 +949,8 @@ export const interventionSchema = z.object({
   invoiceRef: optText(80),
   nextDueOn: optDate,
   resolveIssue: z.boolean().default(false),
+  /** Contrôle du registre de sécurité à noter en même temps (nettoyage de la hotte, extincteurs…) ; vide : aucun. */
+  registerTopic: optText(40).refine((v) => v === null || (isSafetyTopic(v) && v !== "autre"), "Contrôle inconnu"),
 });
 
 export async function recordIntervention(
@@ -473,59 +961,171 @@ export async function recordIntervention(
 ) {
   assertPermission(ctx, "maintenance.manage");
   const d = interventionSchema.parse(input);
+  if (d.registerTopic) assertPermission(ctx, "compliance.manage");
   const e = await loadEquipment(ctx, d.equipmentId, dbx);
   const today = parisDay(now);
   if (d.performedOn > today) throw new MaintenanceError("L'intervention ne peut pas être datée dans le futur.");
   if (d.nextDueOn && d.nextDueOn <= d.performedOn)
     throw new MaintenanceError("La prochaine échéance doit être après l'intervention.");
+  // La date calculée n'est pas écrite sur l'intervention, qui ne se modifie plus : elle suit la périodicité de la fiche.
   const nextDueOn =
     d.nextDueOn ??
     (e.serviceEveryMonths && d.kind !== "curative" ? addMonths(d.performedOn, e.serviceEveryMonths) : null);
-  if (d.issueId) {
-    const iss = await getIssue(ctx, d.issueId, dbx);
-    if (iss.equipmentId !== e.id) throw new MaintenanceError("Cette panne concerne un autre équipement.");
+  const issue = d.issueId ? await getIssue(ctx, d.issueId, dbx) : null;
+  if (issue) {
+    if (issue.equipmentId !== e.id) throw new MaintenanceError("Cette panne concerne un autre équipement.");
   }
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.maintenanceInterventions)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: e.establishmentId,
-        equipmentId: e.id,
-        issueId: d.issueId,
-        performedOn: d.performedOn,
-        kind: d.kind,
-        provider: d.provider,
-        description: d.description,
-        costHt: d.costHt,
-        invoiceRef: d.invoiceRef,
-        nextDueOn,
-        recordedBy: ctx.userId,
-      })
-      .returning();
-    await writeAudit(tx, {
+    const saisie = {
       organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "maintenance_intervention.create",
-      entityType: "maintenance_intervention",
-      entityId: row!.id,
-      after: row,
-    });
-    if (d.issueId && d.resolveIssue) {
-      await tx
-        .update(schema.maintenanceIssues)
-        .set({ status: "resolu", resolution: d.description, resolvedAt: new Date(), resolvedBy: ctx.userId })
-        .where(eq(schema.maintenanceIssues.id, d.issueId));
+      establishmentId: e.establishmentId,
+      equipmentId: e.id,
+      issueId: d.issueId,
+      performedOn: d.performedOn,
+      kind: d.kind,
+      provider: d.provider,
+      description: d.description,
+      costHt: d.costHt,
+      invoiceRef: d.invoiceRef,
+      nextDueOn: d.nextDueOn,
+      recordedBy: ctx.userId,
+      cancelledAt: null,
+    };
+    const deja = await dejaSaisi(tx, schema.maintenanceInterventions, `intervention:${e.id}`, saisie);
+    const [row] = deja ? [deja] : await tx.insert(schema.maintenanceInterventions).values(saisie).returning();
+    if (!deja)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
-        action: "maintenance_issue.status",
-        entityType: "maintenance_issue",
-        entityId: d.issueId,
-        after: { status: "resolu", interventionId: row!.id },
+        action: "maintenance_intervention.create",
+        entityType: "maintenance_intervention",
+        entityId: row!.id,
+        after: row,
       });
-    }
-    return row!;
+    // Renvoyée en cochant « panne réparée » ou un contrôle (C12-034) : la visite existe, ce qui manque est ajouté.
+    if (issue && d.resolveIssue) await markRepaired(tx, ctx, issue, d.description, row!);
+    else if (issue) await takeCharge(tx, ctx, issue.id, row!.id);
+    const observations = `${e.name} : ${d.description}`.slice(0, 2000);
+    if (d.registerTopic && !(deja && (await auRegistre(tx, ctx, row!, d.registerTopic, observations))))
+      await addRegisterEntry(
+        ctx,
+        {
+          establishmentId: e.establishmentId,
+          kind: "controle",
+          topic: d.registerTopic,
+          organism: d.provider,
+          performedOn: d.performedOn,
+          nextDueOn,
+          observations,
+        },
+        today,
+        tx,
+        interventionRef(row!.id),
+      );
+    // Date annoncée à la personne, calculée ou choisie.
+    return { ...row!, nextDueOn };
+  });
+}
+
+/** Lien entre une ligne du registre de sécurité et l'intervention qui l'a écrite. */
+export const interventionRef = (id: string) => `intervention:${id}`;
+
+/** Contrôle déjà noté pour cette visite : sa propre ligne, ou celle du rapport qu'elle a complétée. */
+async function auRegistre(
+  tx: Tx,
+  ctx: AccessContext,
+  visite: { id: string; establishmentId: string; performedOn: string },
+  topic: string,
+  observations: string,
+) {
+  const r = schema.registerEntries;
+  const [ligne] = await tx
+    .select({ id: r.id })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        isNull(r.cancelledAt),
+        or(
+          eq(r.sourceRef, interventionRef(visite.id)),
+          and(
+            eq(r.establishmentId, visite.establishmentId),
+            eq(r.topic, topic),
+            eq(r.performedOn, visite.performedOn),
+            sql`position(${observations} in coalesce(${r.observations}, '')) > 0`,
+          ),
+        ),
+      ),
+    )
+    .limit(1);
+  return !!ligne;
+}
+
+/** Le réparateur est passé sans finir (pièce à commander) : la panne n'est plus « à prendre en charge » (C06-056). */
+async function takeCharge(tx: Tx, ctx: AccessContext, issueId: string, interventionId: string) {
+  const p = schema.maintenanceIssues;
+  const [row] = await tx
+    .update(p)
+    .set({ status: "en_cours" })
+    .where(and(eq(p.id, issueId), eq(p.status, "ouvert")))
+    .returning({ id: p.id });
+  if (!row) return;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issueId,
+    before: { status: "ouvert" },
+    after: { status: "en_cours", visitId: interventionId },
+  });
+}
+
+/** Intervention saisie par erreur : elle reste visible avec le motif, mais ne compte plus (coût, prochain entretien). */
+export async function cancelIntervention(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.manage");
+  const why = motifSaisi(reason).slice(0, 300);
+  if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi l'intervention est annulée.");
+  if (!isUuid(id)) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
+  const i = schema.maintenanceInterventions;
+  const [r] = await dbx
+    .select({ id: i.id, createdAt: i.createdAt, establishmentId: i.establishmentId, issueId: i.issueId })
+    .from(i)
+    .where(and(eq(i.id, id), eq(i.organizationId, ctx.organizationId)));
+  if (!r) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .update(i)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why })
+      .where(and(eq(i.id, id), isNull(i.cancelledAt)))
+      .returning({ id: i.id });
+    if (!row) throw new MaintenanceError("Cette intervention est déjà annulée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "maintenance_intervention.cancel",
+      entityType: "maintenance_intervention",
+      entityId: id,
+      after: { reason: why },
+    });
+    const G = schema.registerEntries;
+    const lines = await tx
+      .update(G)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: `Intervention annulée : ${why}` })
+      .where(and(eq(G.organizationId, ctx.organizationId), eq(G.sourceRef, interventionRef(id)), isNull(G.cancelledAt)))
+      .returning({ id: G.id });
+    for (const x of lines)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "register.cancel",
+        entityType: "register_entry",
+        entityId: x.id,
+        before: { cancelledAt: null },
+        after: { reason: why, interventionId: id },
+      });
+    return { reopened: r.issueId ? await reopenIfRepairedBy(tx, ctx, r, r.issueId, why) : false };
   });
 }
 

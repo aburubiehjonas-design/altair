@@ -18,11 +18,12 @@ import { requirePage } from "@/lib/auth/session";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
-import { listFryers, routineStats } from "@/lib/services/haccp/haccp-routines";
+import { listFryers } from "@/lib/services/haccp/haccp-huiles";
+import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { dayTasks } from "@/lib/services/steering/tasks";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ModuleTiles, lateModules, unusedTiles } from "./module-tiles";
@@ -33,12 +34,16 @@ import { NowCard } from "./now-card";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { personnelHint } from "@/lib/haccp/personnel";
-import { RecallBanner } from "./recall-banner";
+import { RecallBanner, SanitaryAlertBanner } from "./recall-banner";
+import { openSanitaryAlerts } from "@/lib/services/haccp/haccp-alerts";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
 import { starterNeeded } from "@/lib/haccp/starter";
 import { StarterCard } from "./starter-card";
 import { MoreLinks } from "./more-links";
+import { OpenedCard } from "./opened-card";
+import { nonConformLink } from "@/lib/haccp/non-conform";
+import { serviceDay } from "@/lib/haccp/service-time";
 
 export const metadata: Metadata = { title: "HACCP" };
 
@@ -68,7 +73,7 @@ export default async function HaccpPage({
    * s'il demande une action (rappel, refroidissement en cours, produit entamé à DLC, hors plage). Le tableau d'état de
    * chaque établissement est dans « Suivi par jour ».
    */
-  const [board, tr, tasksToday, [opened, grid, recalls, now, th, fryers], staff, starter, official, rt] = cur
+  const [board, tr, tasksToday, [opened, grid, recalls, now, th, fryers, sanitary], staff, starter, official, rt] = cur
     ? await Promise.all([
         haccpDashboard(s.ctx, [cur.id]),
         traceStats(s.ctx, cur.id),
@@ -80,6 +85,7 @@ export default async function HaccpPage({
           haccpNow(s.ctx, cur.id),
           thermometersDue(s.ctx, cur.id),
           listFryers(s.ctx, cur.id),
+          openSanitaryAlerts(s.ctx, cur.id),
         ]),
         personnelBoard(s.ctx, cur.id).then((b) => b.status),
         haccpStarterFacts(s.ctx, cur.id),
@@ -89,7 +95,7 @@ export default async function HaccpPage({
         // Chantier HACCP 23/12 : lu en même temps que le reste (était attendu après, un aller-retour de plus).
         routineStats(s.ctx, cur.id),
       ])
-    : ([null, null, null, [[], null, [], null, null, []] as const, null, null, null, null] as const);
+    : ([null, null, null, [[], null, [], null, null, [], []] as const, null, null, null, null] as const);
   if (!cur || !grid || !tr || !now || !th || !board || !staff || !starter || !rt) {
     return (
       <>
@@ -100,7 +106,11 @@ export default async function HaccpPage({
   }
   const showStarter = starterNeeded(starter);
   const q = `?e=${cur.id}`;
-  const nc = (board[0]?.nonConform7d ?? 0) + rt.nonConform7d + tr.nonConform7d;
+  const nc = nonConformLink(
+    { ...board[0]?.nonConform, ...rt.nonConform, ...tr.nonConform },
+    cur.id,
+    serviceDay(new Date()),
+  );
   const hide = unusedTiles(grid, fryers.length);
   return (
     <>
@@ -110,6 +120,7 @@ export default async function HaccpPage({
         actions={<EstablishmentPicker action="/haccp" establishments={scope.establishments} selected={cur.id} />}
       />
       <div className="space-y-5">
+        <SanitaryAlertBanner alerts={sanitary} query={q} />
         <RecallBanner alerts={recalls} query={q} />
         {showStarter ? (
           <StarterCard facts={starter} query={q} canManage={canManage} />
@@ -164,12 +175,12 @@ export default async function HaccpPage({
               : []),
             { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Réponse par plat", icon: Wheat, alert: false },
             // Visibles seulement quand ils demandent quelque chose (H-02).
-            ...(nc > 0
+            ...(nc
               ? [
                   {
-                    href: `/haccp/temperatures${q}&nc=1`,
-                    title: "Hors plage",
-                    hint: `${nc} sur 7 jours`,
+                    href: nc.href,
+                    title: `Non conformes : ${nc.total} sur 7 jours`,
+                    hint: nc.hint,
                     icon: ShieldAlert,
                     alert: true,
                   },
@@ -240,33 +251,7 @@ export default async function HaccpPage({
             },
           ]}
         />
-        {opened.length > 0 && (
-          <Card id="entames">
-            <CardTitle>{`Entamés et préparations à DLC (${opened.length})`}</CardTitle>
-            <ul className="divide-y divide-border/60 text-sm">
-              {opened.map((o) => (
-                <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span>
-                    <span className="font-medium">{o.productionName ?? o.productLabel}</span>
-                    <span className="ml-2 text-xs text-muted">
-                      {o.usage === "production" ? "préparation" : o.usage === "decongelation" ? "décongelé" : "entamé"}{" "}
-                      · DLC {o.dlc.split("-").reverse().join("/")}
-                    </span>
-                  </span>
-                  <span
-                    className={`text-xs font-semibold ${o.status === "demain" ? "text-muted" : o.status === "aujourdhui" ? "text-warning" : "text-danger"}`}
-                  >
-                    {o.status === "depassee"
-                      ? "DLC dépassée"
-                      : o.status === "aujourdhui"
-                        ? "DLC aujourd'hui"
-                        : "DLC demain"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
+        <OpenedCard opened={opened} query={q} />
       </div>
     </>
   );

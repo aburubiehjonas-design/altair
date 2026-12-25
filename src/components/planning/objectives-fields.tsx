@@ -1,28 +1,13 @@
 "use client";
 import { useState } from "react";
-import { objectivesFromTarget, parseObjectiveInput } from "@/lib/finance/planning-objectives";
+import {
+  objectifAffiche as num,
+  objectifsAffiches,
+  objectivesFromTarget,
+  parseObjectiveInput,
+  type CaseObjectif as Key,
+} from "@/lib/finance/planning-objectives";
 import { Input, Label } from "@/components/ui/primitives";
-
-type Key =
-  | "maxCostPct"
-  | "targetWeeklySalesHt"
-  | "maxWeeklyCost"
-  | "maxWeeklyHours"
-  | "targetMonthlySalesHt"
-  | "maxMonthlyCost"
-  | "maxMonthlyHours"
-  | "minProductivityHt";
-const KEYS: readonly Key[] = [
-  "maxCostPct",
-  "targetWeeklySalesHt",
-  "maxWeeklyCost",
-  "maxWeeklyHours",
-  "targetMonthlySalesHt",
-  "maxMonthlyCost",
-  "maxMonthlyHours",
-  "minProductivityHt",
-];
-const num = (v: string | null) => (v ? v.replace(/\.00$/, "").replace(".", ",") : "");
 
 /**
  * Cases des objectifs du planning (v0.408) : le CA HT visé et la masse salariale max en % remplissent tout seuls le coût max,
@@ -37,9 +22,7 @@ export function ObjectivesFields({
   loadedRate: string | null;
   disabled: boolean;
 }) {
-  const [v, setV] = useState<Record<Key, string>>(
-    () => Object.fromEntries(KEYS.map((k) => [k, num(initial[k])])) as Record<Key, string>,
-  );
+  const [v, setV] = useState<Record<Key, string>>(() => objectifsAffiches(initial));
   const recompute = (next: Record<Key, string>, changed: Key) => {
     const pct = parseObjectiveInput(next.maxCostPct);
     const out = { ...next };
@@ -95,18 +78,18 @@ export function ObjectivesFields({
   );
   return (
     <div className="space-y-3" data-objectives-fields>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
         {field("maxCostPct", "Masse salariale max", "%", "25")}
         {field("minProductivityHt", "Productivité min.", "€/h", "60", true)}
       </div>
       <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Semaine</p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {field("targetWeeklySalesHt", "CA HT visé", "€", "15000")}
         {field("maxWeeklyCost", "Coût max", "€", "3750", true)}
         {field("maxWeeklyHours", "Heures max", "h", "200", true)}
       </div>
       <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Mois</p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {field("targetMonthlySalesHt", "CA HT visé", "€", "100000")}
         {field("maxMonthlyCost", "Coût max", "€", "25000", true)}
         {field("maxMonthlyHours", "Heures max", "h", "1350", true)}

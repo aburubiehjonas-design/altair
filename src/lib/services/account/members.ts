@@ -4,7 +4,9 @@
  * Garde-fous : jamais sur soi-même ; le rôle Propriétaire ne se donne ni ne se retire ici ; un administrateur ne gère pas un autre administrateur.
  * Le lien d'invitation (7 jours, une seule utilisation) mène à /bienvenue, comme pour l'espace salarié.
  */
-import { randomBytes } from "node:crypto";
+import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
+import { createHash, randomBytes } from "node:crypto";
+import { closeInvites } from "@/lib/services/account/close-invites";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -24,6 +26,7 @@ import {
 } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { findProfile, profilePermissions } from "@/lib/auth/job-profiles";
+import { withoutOrphans } from "@/lib/auth/permission-catalog";
 import {
   MODULE_ROLES,
   describeModuleRoles,
@@ -32,7 +35,9 @@ import {
   permissionsForModuleRoles,
 } from "@/lib/auth/module-roles";
 import { memberInvitationMail } from "@/lib/mail/messages";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashToken, insertUser } from "@/lib/services/core/auth";
@@ -44,7 +49,10 @@ import {
   createResetToken,
   hasMembershipOutside,
 } from "@/lib/services/account/password-reset";
+import { takeOverDevices } from "@/lib/services/account/tablets";
 import { DomainError } from "@/lib/errors";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 export class MemberError extends DomainError {}
 
@@ -94,7 +102,13 @@ const moduleGrants = (d: { role: string; moduleRoles?: Record<string, string> })
 export const inviteSchema = z
   .object({
     name: z.string().trim().min(2, "Nom obligatoire").max(120),
-    email: z.string().trim().toLowerCase().email("E-mail invalide").max(200),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
+      .max(200)
+      .refine((v) => !estAdresseReservee(v), ADRESSE_RESERVEE),
   })
   .and(memberSchema);
 
@@ -133,6 +147,24 @@ export const grantableModuleLevelsFor = (ctx: AccessContext): Record<string, ("l
 /** Droits que donne le rôle choisi dans le formulaire (rôle complet ou rôles par module). */
 const grantedBy = (d: { role: Role | "module"; moduleRoles?: Record<string, string> }): readonly string[] =>
   d.role === "module" ? moduleGrants(d) : ROLE_PERMISSIONS[d.role];
+
+/** Accès de direction : administrateur, directeur, ou toute personne qui peut ouvrir d'autres accès. */
+const opensAccess = (role: string, added: readonly string[] | null, removed: readonly string[] | null) =>
+  role === "admin" ||
+  role === "director" ||
+  effectivePermissions(role as Role, added ?? [], removed ?? []).has("members.manage");
+
+/**
+ * Accès de direction donné (C13-076) : une session laissée ouverte suffit pour s'en créer un second, qui survit au changement
+ * de mot de passe. Le propriétaire l'apprend aussitôt.
+ */
+const noticeDirectionAccess = (tx: Parameters<typeof noticeOwners>[0], ctx: AccessContext, name: string) =>
+  noticeOwners(tx, ctx.organizationId, {
+    kind: "acces_direction",
+    title: `Accès de direction donné à ${name}`,
+    body: "Cette personne a maintenant des droits étendus sur votre compte. Si ce n'était pas voulu, retirez cet accès dans Réglages › Équipe et accès, puis changez votre mot de passe.",
+    href: "/administration/membres",
+  });
 
 /** Un administrateur limité à certains établissements ne donne pas « tous les établissements » et reste dans son périmètre. */
 async function checkScope(ctx: AccessContext, d: z.infer<typeof memberSchema>, dbx: DB) {
@@ -229,6 +261,7 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
         .where(inArray(schema.membershipEstablishments.membershipId, ids))
     : [];
   const userIds = rows.map((r) => r.userId);
+  // Invitation jamais ouverte, encore valable ou non : l'écran dit « expirée, à renvoyer » (C07-064).
   const invites = userIds.length
     ? await dbx
         .select({ userId: schema.accountInvites.userId, expiresAt: sql<Date>`max(${schema.accountInvites.expiresAt})` })
@@ -238,7 +271,6 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
             inArray(schema.accountInvites.userId, userIds),
             eq(schema.accountInvites.organizationId, ctx.organizationId),
             isNull(schema.accountInvites.usedAt),
-            sql`${schema.accountInvites.expiresAt} > now()`,
           ),
         )
         .groupBy(schema.accountInvites.userId)
@@ -254,6 +286,11 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
         ).map((r) => r.userId),
       )
     : new Set<string>();
+  // `max()` rend un texte : remis en date pour l'écran.
+  const inviteUntil = (userId: string) => {
+    const at = invites.find((i) => i.userId === userId)?.expiresAt;
+    return at ? new Date(at) : null;
+  };
   return rows.map(({ createdBy, ...r }) => {
     const establishments = scopes.filter((s) => s.membershipId === r.id).map((s) => ({ id: s.id, name: s.name }));
     // Compte partagé créé ailleurs : sa dernière connexion et sa double authentification ne regardent pas cette organisation.
@@ -265,7 +302,7 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
       lastLoginAt: hidden ? null : r.lastLoginAt,
       disabledAt: hidden ? null : r.disabledAt,
       mfaAt: hidden ? null : r.mfaAt,
-      pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null,
+      inviteUntil: inviteUntil(r.userId),
       self: r.userId === ctx.userId,
       mfa: !hidden && !!r.mfaAt,
       hidden,
@@ -374,76 +411,96 @@ export async function inviteMember(
   assertCanHandle(ctx, d.role);
   assertWithinOwnRights(ctx, grantedBy(d));
   const ests = await checkScope(ctx, d, dbx);
-  return dbx.transaction(async (tx) => {
-    // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
-    let [u] = await tx
-      .select(userColumns)
-      .from(schema.users)
-      .where(sql`lower(${schema.users.email}) = ${d.email}`)
-      .limit(1)
-      .for("no key update");
-    if (u) {
-      const [m] = await tx
-        .select({ id: schema.memberships.id })
-        .from(schema.memberships)
-        .where(and(eq(schema.memberships.userId, u.id), eq(schema.memberships.organizationId, ctx.organizationId)));
-      if (m) throw new MemberError("Cette personne est déjà membre : modifiez son rôle dans la liste.");
-      if (u.disabledAt) throw new MemberError("Ce compte est désactivé.");
-      // Compte d'une autre organisation : refusé. Compte jamais utilisé : l'organisation le reprend.
-      if (await assertAttachable(tx, u, ctx.organizationId, (msg) => new MemberError(msg))) {
-        await tx
-          .update(schema.users)
-          .set({ createdByOrganizationId: ctx.organizationId })
-          .where(eq(schema.users.id, u.id));
+  return dbx
+    .transaction(async (tx) => {
+      // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
+      let [u] = await tx
+        .select(userColumns)
+        .from(schema.users)
+        .where(sql`lower(${schema.users.email}) = ${d.email}`)
+        .limit(1)
+        .for("no key update");
+      if (u) {
+        const [m] = await tx
+          .select({ id: schema.memberships.id })
+          .from(schema.memberships)
+          .where(and(eq(schema.memberships.userId, u.id), eq(schema.memberships.organizationId, ctx.organizationId)));
+        if (m) throw new MemberError("Cette personne est déjà membre : modifiez son rôle dans la liste.");
+        if (u.disabledAt) throw new MemberError("Ce compte est désactivé.");
+        // Compte d'une autre organisation : refusé. Compte jamais utilisé : l'organisation le reprend.
+        if (await assertAttachable(tx, u, ctx.organizationId, (msg) => new MemberError(msg))) {
+          await tx
+            .update(schema.users)
+            .set({ createdByOrganizationId: ctx.organizationId })
+            .where(eq(schema.users.id, u.id));
+        }
       }
-    }
-    const created = !u;
-    if (!u)
-      u = await insertUser(tx, { email: d.email, displayName: d.name, createdByOrganizationId: ctx.organizationId });
-    const user = u!;
-    const [nm] = await tx
-      .insert(schema.memberships)
-      .values({
-        userId: user.id,
+      const created = !u;
+      if (!u)
+        u = await insertUser(tx, { email: d.email, displayName: d.name, createdByOrganizationId: ctx.organizationId });
+      const user = u!;
+      const [nm] = await tx
+        .insert(schema.memberships)
+        .values({
+          userId: user.id,
+          organizationId: ctx.organizationId,
+          role: d.role,
+          allEstablishments: d.allEstablishments,
+          permissionsAdded: moduleGrants(d),
+        })
+        .returning({ id: schema.memberships.id });
+      if (ests.length)
+        await tx
+          .insert(schema.membershipEstablishments)
+          .values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
+      const invite: InviteResult =
+        created || !user.lastLoginAt
+          ? { ...(await newInvite(tx, ctx, user)), reason: null }
+          : { token: null, expiresAt: null, emailed: false, reason: "existing" };
+      await writeAudit(tx, {
         organizationId: ctx.organizationId,
-        role: d.role,
-        allEstablishments: d.allEstablishments,
-        permissionsAdded: moduleGrants(d),
-      })
-      .returning({ id: schema.memberships.id });
-    if (ests.length)
-      await tx
-        .insert(schema.membershipEstablishments)
-        .values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
-    const invite: InviteResult =
-      created || !user.lastLoginAt
-        ? { ...(await newInvite(tx, ctx, user)), reason: null }
-        : { token: null, expiresAt: null, emailed: false, reason: "existing" };
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "member.invite",
-      entityType: "membership",
-      entityId: nm!.id,
-      after: {
-        userId: user.id,
-        role: d.role,
-        ...(d.role === "module" ? { permissions: moduleGrants(d) } : {}),
-        allEstablishments: d.allEstablishments,
-        establishments: ests,
-        created,
-        invite: !!invite.token,
-        emailed: invite.emailed,
-        reason: invite.reason,
-      },
+        userId: ctx.userId,
+        action: "member.invite",
+        entityType: "membership",
+        entityId: nm!.id,
+        after: {
+          userId: user.id,
+          role: d.role,
+          ...(d.role === "module" ? { permissions: moduleGrants(d) } : {}),
+          allEstablishments: d.allEstablishments,
+          establishments: ests,
+          created,
+          invite: !!invite.token,
+          emailed: invite.emailed,
+          reason: invite.reason,
+        },
+      });
+      // Compte déjà utilisé : aucun lien ne part, la personne ne savait pas qu'elle venait d'être ajoutée.
+      if (invite.reason === "existing")
+        await noticeAccess(
+          tx,
+          ctx,
+          user.id,
+          "Un accès vous est ouvert",
+          d.role as Role,
+          ests,
+          " Connectez-vous avec votre mot de passe habituel.",
+        );
+      if (opensAccess(d.role, moduleGrants(d), [])) await noticeDirectionAccess(tx, ctx, user.displayName);
+      return invite;
+    })
+    .catch((e: unknown) => {
+      // Deux responsables invitent la même personne au même instant : le second l'apprend, rien n'est créé en double.
+      if (((e as { cause?: { code?: string } }).cause ?? (e as { code?: string })).code === "23505")
+        throw new MemberError("Cette personne vient d'être ajoutée : rechargez la page.");
+      throw e;
     });
-    return invite;
-  });
 }
 
-async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
+/** `lock` (dans une transaction) : personne d'autre ne change ni ne retire cet accès avant la fin (C07-023). */
+async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB, lock = false) {
   if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.", { code: "introuvable" });
-  const [m] = await dbx
+  const query = dbx
     .select({
       m: schema.memberships,
       lastLoginAt: schema.users.lastLoginAt,
@@ -453,6 +510,7 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)));
+  const [m] = await (lock ? query.for("no key update", { of: schema.memberships }) : query);
   if (!m) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   if (m.m.userId === ctx.userId) throw new MemberError("Vous ne pouvez pas modifier votre propre accès.");
   if (m.m.viaGroup)
@@ -482,24 +540,96 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
   return m;
 }
 
+/**
+ * Accès tel qu'il était affiché (C07-059). Une page restée ouverte renvoie tout l'accès : si quelqu'un l'a changé entre-temps,
+ * l'enregistrer rendrait le rôle ou le restaurant qui vient d'être retiré.
+ */
+export const accessFingerprint = (a: {
+  role: string;
+  all: boolean;
+  establishmentIds: readonly string[];
+  added: readonly string[] | null;
+  removed: readonly string[] | null;
+}): string =>
+  createHash("sha256")
+    .update(
+      JSON.stringify([a.role, a.all, ...[a.establishmentIds, a.added, a.removed].map((l) => [...(l ?? [])].sort())]),
+    )
+    .digest("hex")
+    .slice(0, 16);
+
+/** Refuse une page qui montre un accès changé depuis ; rend les établissements du membre. */
+async function assertAccessShown(tx: DB, m: typeof schema.memberships.$inferSelect, shown?: string) {
+  const prev = await tx
+    .select({ id: schema.membershipEstablishments.establishmentId })
+    .from(schema.membershipEstablishments)
+    .where(eq(schema.membershipEstablishments.membershipId, m.id));
+  const now = accessFingerprint({
+    role: m.role,
+    all: m.allEstablishments,
+    establishmentIds: prev.map((p) => p.id),
+    added: m.permissionsAdded,
+    removed: m.permissionsRemoved,
+  });
+  if (shown && shown !== now) throw new MemberError(STALE_ACCESS);
+  return prev;
+}
+
+const STALE_ACCESS =
+  "L'accès de cette personne vient de changer : rechargez la page avant de l'enregistrer. Rien n'a été modifié.";
+
+/** Prévient la personne : elle était déconnectée, ou ajoutée, sans savoir ce qui avait changé (C07-060). */
+async function noticeAccess(
+  tx: Tx,
+  ctx: AccessContext,
+  userId: string,
+  title: string,
+  role: Role,
+  establishmentIds: readonly string[],
+  after = "",
+) {
+  const E = schema.establishments;
+  const names = establishmentIds.length
+    ? (
+        await tx
+          .select({ name: E.name })
+          .from(E)
+          .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [...establishmentIds])))
+          .orderBy(asc(E.name))
+      ).map((e) => e.name)
+    : [];
+  const where = names.length
+    ? names.length > 3
+      ? `${names.slice(0, 3).join(", ")} et ${names.length - 3} de plus`
+      : names.join(", ")
+    : "tous les restaurants";
+  await dispatchNotification(tx, ctx.organizationId, [userId], {
+    category: "securite",
+    kind: "acces_change",
+    title,
+    body: `${role === "module" ? "Accès par module" : `Rôle : ${ROLE_LABEL[role]}`}, pour ${where}.${after}`,
+    href: "/profil",
+  });
+}
+
+/** Change le rôle et les restaurants d'un membre, puis ferme ses sessions. Faux si rien n'a changé. */
 export async function updateMember(
   ctx: AccessContext,
   membershipId: string,
   input: z.input<typeof memberSchema>,
   dbx: DB = defaultDb,
-) {
+  /** `accessFingerprint` de l'accès affiché. Absent (page chargée avant cette version) : pas de contrôle. */
+  shown?: string,
+): Promise<boolean> {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
-  const before = await loadMember(ctx, membershipId, dbx);
   const d = memberSchema.parse(input);
   assertCanHandle(ctx, d.role);
   assertWithinOwnRights(ctx, grantedBy(d));
   const ests = await checkScope(ctx, d, dbx);
-  await dbx.transaction(async (tx) => {
-    const prev = await tx
-      .select({ id: schema.membershipEstablishments.establishmentId })
-      .from(schema.membershipEstablishments)
-      .where(eq(schema.membershipEstablishments.membershipId, membershipId));
+  return dbx.transaction(async (tx) => {
+    const before = await loadMember(ctx, membershipId, tx, true);
+    const prev = await assertAccessShown(tx, before.m, shown);
     // Les accès personnalisés restent, ramenés au nouveau rôle (un ajout déjà compris dans le rôle disparaît).
     // Rôles par module : les droits sont exactement ceux des modules choisis ; en quittant ce rôle, ils ne suivent pas.
     const custom =
@@ -508,6 +638,20 @@ export async function updateMember(
         : before.m.role === "module"
           ? { added: [] as Permission[], removed: [] as Permission[] }
           : normalizeCustom(d.role, before.m.permissionsAdded, before.m.permissionsRemoved);
+    // Rien n'a changé : la personne n'est pas déconnectée pour rien (C07-018).
+    const sameSet = (a: readonly string[] | null, b: readonly string[] | null) =>
+      [...(a ?? [])].sort().join() === [...(b ?? [])].sort().join();
+    if (
+      d.role === before.m.role &&
+      d.allEstablishments === before.m.allEstablishments &&
+      sameSet(
+        ests,
+        prev.map((p) => p.id),
+      ) &&
+      sameSet(custom.added, before.m.permissionsAdded) &&
+      sameSet(custom.removed, before.m.permissionsRemoved)
+    )
+      return false;
     await tx
       .update(schema.memberships)
       .set({
@@ -537,30 +681,40 @@ export async function updateMember(
       before: {
         role: before.m.role,
         permissionsAdded: before.m.permissionsAdded,
+        permissionsRemoved: before.m.permissionsRemoved,
         allEstablishments: before.m.allEstablishments,
         establishments: prev.map((p) => p.id),
       },
       after: {
         role: d.role,
         permissionsAdded: custom.added,
+        permissionsRemoved: custom.removed,
         allEstablishments: d.allEstablishments,
         establishments: ests,
       },
     });
+    await noticeAccess(tx, ctx, before.m.userId, "Vos accès ont changé", d.role as Role, ests);
+    if (
+      opensAccess(d.role, custom.added, custom.removed) &&
+      !opensAccess(before.m.role, before.m.permissionsAdded, before.m.permissionsRemoved)
+    )
+      await noticeDirectionAccess(tx, ctx, before.displayName);
+    return true;
   });
 }
 
-/** Nouveau lien pour un membre qui ne s'est encore jamais connecté (l'ancien lien cesse de fonctionner). */
+/** Nouveau lien pour un membre qui ne s'est encore jamais connecté (l'ancien reste bon jusqu'à sa date de fin, v0.530). */
 export async function resendInvite(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
-  const m = await loadMember(ctx, membershipId, dbx);
-  if (m.lastLoginAt)
-    throw new MemberError(
-      "Cette personne s'est déjà connectée : elle utilise son mot de passe (« mot de passe oublié » sinon).",
-    );
-  if (await hasMembershipOutside(dbx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
   return dbx.transaction(async (tx) => {
+    // Accès verrouillé : retiré ou transmis au même instant, aucun lien ne part (C13-130).
+    const m = await loadMember(ctx, membershipId, tx, true);
+    if (m.lastLoginAt)
+      throw new MemberError(
+        "Cette personne s'est déjà connectée : elle utilise son mot de passe (« mot de passe oublié » sinon).",
+      );
+    if (await hasMembershipOutside(tx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
     const r = await newInvite(tx, ctx, { id: m.m.userId, email: m.email, displayName: m.displayName });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -581,15 +735,15 @@ export async function resendInvite(ctx: AccessContext, membershipId: string, dbx
 export async function memberResetLink(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
-  const m = await loadMember(ctx, membershipId, dbx);
-  // Compte partagé d'abord : lui conseiller un lien d'invitation serait faux (resendInvite le refuse aussi).
-  if (await hasMembershipOutside(dbx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
-  if (!m.lastLoginAt)
-    throw new MemberError(
-      "Cette personne ne s'est jamais connectée : envoyez-lui plutôt un nouveau lien d'invitation.",
-    );
   return dbx.transaction(async (tx) => {
+    // Accès verrouillé : retiré ou devenu propriétaire au même instant, aucun lien n'est donné (C13-130).
+    const m = await loadMember(ctx, membershipId, tx, true);
+    // Compte partagé d'abord : lui conseiller un lien d'invitation serait faux (resendInvite le refuse aussi).
     if (await hasMembershipOutside(tx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
+    if (!m.lastLoginAt)
+      throw new MemberError(
+        "Cette personne ne s'est jamais connectée : envoyez-lui plutôt un nouveau lien d'invitation.",
+      );
     const r = await createResetToken(tx, ctx.organizationId, m.m.userId, ctx.userId, RESET_ADMIN_HOURS * 3_600_000);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -603,23 +757,21 @@ export async function memberResetLink(ctx: AccessContext, membershipId: string, 
 }
 
 /** Retire l'accès à l'organisation : appartenance supprimée, liens d'invitation annulés, sessions fermées. Le compte et l'historique restent. */
-export async function removeMember(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+export async function removeMember(
+  ctx: AccessContext,
+  membershipId: string,
+  dbx: DB = defaultDb,
+  /** Garder en service, à son propre nom, les tablettes ajoutées par ce membre (sinon elles s'arrêtent). */
+  opts: { keepDevices?: boolean } = {},
+) {
   // Audit rôles RO-05 : comme inviter ou modifier, supprimer un membre n'est pas un geste d'assistance de l'équipe ALTAIR.
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
-  const m = await loadMember(ctx, membershipId, dbx);
   await dbx.transaction(async (tx) => {
+    const m = await loadMember(ctx, membershipId, tx, true);
+    if (opts.keepDevices) await takeOverDevices(ctx, m.m.userId, tx);
     await tx.delete(schema.memberships).where(eq(schema.memberships.id, membershipId));
-    await tx
-      .update(schema.accountInvites)
-      .set({ usedAt: new Date() })
-      .where(
-        and(
-          eq(schema.accountInvites.userId, m.m.userId),
-          eq(schema.accountInvites.organizationId, ctx.organizationId),
-          isNull(schema.accountInvites.usedAt),
-        ),
-      );
+    await closeInvites(tx, m.m.userId, ctx.organizationId);
     await tx
       .delete(schema.sessions)
       .where(and(eq(schema.sessions.userId, m.m.userId), eq(schema.sessions.organizationId, ctx.organizationId)));
@@ -656,7 +808,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       .from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)))
-      .for("update");
+      .for("no key update");
     if (!t) throw new MemberError("Membre introuvable.", { code: "introuvable" });
     if (t.m.userId === ctx.userId) throw new MemberError("Vous êtes déjà le propriétaire.");
     if (t.disabledAt || !t.lastLoginAt)
@@ -665,7 +817,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       .select()
       .from(schema.memberships)
       .where(and(eq(schema.memberships.userId, ctx.userId), eq(schema.memberships.organizationId, ctx.organizationId)))
-      .for("update");
+      .for("no key update");
     if (!me || me.role !== "owner") throw new MemberError("Seul le propriétaire transfère la direction.");
     await tx
       .update(schema.memberships)
@@ -693,6 +845,17 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       before: { owner: ctx.userId, role: t.m.role },
       after: { owner: t.m.userId, previousOwnerRole: "admin" },
     });
+    await noticeOwners(
+      tx,
+      ctx.organizationId,
+      {
+        kind: "direction_transferee",
+        title: `Direction transférée à ${t.name}`,
+        body: "Le nouveau propriétaire a tous les droits, l'ancien devient administrateur. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.",
+        href: "/administration/membres",
+      },
+      [ctx.userId],
+    );
     return { name: t.name };
   });
 }
@@ -735,7 +898,7 @@ export async function setRequireMfa(ctx: AccessContext, requireMfa: boolean, dbx
       .from(schema.users)
       .where(eq(schema.users.id, ctx.userId));
     if (!me?.at)
-      throw new MemberError("Activez d'abord la double authentification sur votre propre compte (Mon profil).");
+      throw new MemberError("Activez d'abord la double authentification sur votre propre compte (Mon compte).");
   }
   await dbx.transaction(async (tx) => {
     await tx.update(schema.organizations).set({ requireMfa }).where(eq(schema.organizations.id, ctx.organizationId));
@@ -790,20 +953,28 @@ export async function setMemberPermissions(
   granted: readonly string[],
   dbx: DB = defaultDb,
   profile?: { code: string; label: string },
+  expectedRole?: string,
+  /** `accessFingerprint` de l'accès affiché : une page restée ouverte rendrait les droits retirés entre-temps (C07-070). */
+  shown?: string,
 ) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
-  const before = await loadMember(ctx, membershipId, dbx);
-  const role = before.m.role as Role;
-  const want = new Set(granted.filter((p) => KNOWN.has(p)));
-  const base = ROLE_PERMISSIONS[role];
-  const custom = normalizeCustom(
-    role,
-    [...want],
-    base.filter((p) => !want.has(p)),
-  );
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    const before = await loadMember(ctx, membershipId, tx, true);
+    const role = before.m.role as Role;
+    // Page ouverte avant un changement de rôle : ses cases décrivent l'ancien rôle et rendraient les droits retirés.
+    if (expectedRole && expectedRole !== role)
+      throw new MemberError(
+        "Le rôle de cette personne vient de changer : rechargez la page avant de régler ses accès.",
+      );
+    await assertAccessShown(tx, before.m, shown);
+    const want = withoutOrphans(granted.filter((p) => KNOWN.has(p)));
+    const custom = normalizeCustom(
+      role,
+      [...want],
+      ROLE_PERMISSIONS[role].filter((p) => !want.has(p)),
+    );
     await tx
       .update(schema.memberships)
       .set({ permissionsAdded: custom.added, permissionsRemoved: custom.removed })
@@ -818,8 +989,13 @@ export async function setMemberPermissions(
       before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved },
       after: profile ? { ...custom, profile } : custom,
     });
+    if (
+      opensAccess(role, custom.added, custom.removed) &&
+      !opensAccess(role, before.m.permissionsAdded, before.m.permissionsRemoved)
+    )
+      await noticeDirectionAccess(tx, ctx, before.displayName);
+    return custom;
   });
-  return custom;
 }
 
 /** Applique un profil métier (MET-011) au membre : ses accès deviennent ceux du profil, modifiables ensuite case par case. */
@@ -832,12 +1008,12 @@ export async function applyJobProfile(ctx: AccessContext, membershipId: string, 
     throw new MemberError(
       `Ce profil s'applique au rôle « ${ROLE_LABEL[p.role]} ». Changez d'abord le rôle de la personne.`,
     );
-  return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx, { code: p.code, label: p.label });
+  return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx, { code: p.code, label: p.label }, m.role);
 }
 
 /** Revenir aux droits du rôle, sans accès personnalisé. */
 export async function resetMemberPermissions(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new MemberError(m));
   const m = await getMemberAccess(ctx, membershipId, dbx);
-  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx);
+  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx, undefined, m.role);
 }

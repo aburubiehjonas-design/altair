@@ -1,6 +1,7 @@
+import { souffleur } from "@/lib/web/souffleur";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { consentSourceLabel, exportCustomers } from "@/lib/services/reservations/customers";
+import { consentSourceLabel, customerView, exportCustomers } from "@/lib/services/reservations/customers";
 import { formatPhone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { csvCell as cell } from "@/lib/web/csv";
@@ -8,16 +9,23 @@ import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
-const stamp = (d: Date | null) =>
-  d ? new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" }).format(d) : "";
+/** Un seul formateur pour tout le fichier : en créer un par date prenait les deux tiers de l'export (6 000 fiches). */
+const SHORT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" });
+const stamp = (d: Date | null) => (d ? SHORT.format(d) : "");
 
-/** Export des fiches clients (CSV, séparateur « ; », ouvrable dans Excel). L'export est tracé dans le journal. */
+/** Export des fiches clients (CSV, séparateur « ; », ouvrable dans Excel). Mêmes recherche et filtres que la liste. L'export est tracé dans le journal. */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "customers.manage")) return new Response("Accès refusé", { status: 403 });
   const today = todayParis();
-  const rows = await exportCustomers(s.ctx, today);
+  const params = new URL(req.url).searchParams;
+  const rows = await exportCustomers(
+    s.ctx,
+    today,
+    undefined,
+    customerView((k) => params.get(k)),
+  );
   const head = [
     "Nom",
     "Prénom",
@@ -47,37 +55,43 @@ export async function GET(req: Request) {
     "Origine accord WhatsApp",
     "Fiche créée le",
   ];
-  const lines = rows.map((c) =>
-    [
-      cell(c.lastName),
-      cell(c.firstName),
-      cell(formatPhone(c.phone)),
-      cell(c.email),
-      c.vip ? "Oui" : "Non",
-      cell(c.tags.join(", ")),
-      day(c.birthday),
-      cell(c.allergies),
-      cell(c.preferences),
-      c.bookings,
-      c.visits,
-      c.noShows,
-      day(c.lastVisit),
-      day(c.nextBooking),
-      c.consentEmail ? "Oui" : "Non",
-      c.consentSms ? "Oui" : "Non",
-      c.consentWhatsapp ? "Oui" : "Non",
-      c.consentEmailTracking ? "Oui" : "Non",
-      stamp(c.consentAt),
-      cell(consentSourceLabel(c.consentSource)),
-      stamp(c.consentEmailAt),
-      cell(consentSourceLabel(c.consentEmailSource)),
-      stamp(c.consentSmsAt),
-      cell(consentSourceLabel(c.consentSmsSource)),
-      stamp(c.consentWhatsappAt),
-      cell(consentSourceLabel(c.consentWhatsappSource)),
-      stamp(c.createdAt),
-    ].join(";"),
-  );
+  // Des milliers de fiches : le fichier se fabrique sans bloquer les autres personnes (C12-115).
+  const souffle = souffleur();
+  const lines: string[] = [];
+  for (const c of rows) {
+    await souffle();
+    lines.push(
+      [
+        cell(c.lastName),
+        cell(c.firstName),
+        cell(formatPhone(c.phone)),
+        cell(c.email),
+        c.vip ? "Oui" : "Non",
+        cell(c.tags.join(", ")),
+        day(c.birthday),
+        cell(c.allergies),
+        cell(c.preferences),
+        c.bookings,
+        c.visits,
+        c.noShows,
+        day(c.lastVisit),
+        day(c.nextBooking),
+        c.consentEmail ? "Oui" : "Non",
+        c.consentSms ? "Oui" : "Non",
+        c.consentWhatsapp ? "Oui" : "Non",
+        c.consentEmailTracking ? "Oui" : "Non",
+        stamp(c.consentAt),
+        cell(consentSourceLabel(c.consentSource)),
+        stamp(c.consentEmailAt),
+        cell(consentSourceLabel(c.consentEmailSource)),
+        stamp(c.consentSmsAt),
+        cell(consentSourceLabel(c.consentSmsSource)),
+        stamp(c.consentWhatsappAt),
+        cell(consentSourceLabel(c.consentWhatsappSource)),
+        stamp(c.createdAt),
+      ].join(";"),
+    );
+  }
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
   const fileName = `altair-clients-${today}.csv`;
   // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier.

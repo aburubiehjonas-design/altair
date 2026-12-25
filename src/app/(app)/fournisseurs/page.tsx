@@ -106,10 +106,10 @@ export default async function SuppliersPage({
   const byFamily = groupByFamily(searched);
   const famille = view === "panel" && sp.famille && byFamily.some((g) => g.family === sp.famille) ? sp.famille : null;
   const suppliers = famille ? searched.filter((x) => (x.family?.trim() || NO_FAMILY) === famille) : searched;
-  const famHref = (f: string | null) => {
+  const famHref = (f: string | null, archives = showArchived) => {
     const u = new URLSearchParams();
     if (sp.q) u.set("q", sp.q);
-    if (showArchived) u.set("archives", "1");
+    if (archives) u.set("archives", "1");
     if (f) u.set("famille", f);
     const qs = u.toString();
     return qs ? `/fournisseurs?${qs}` : "/fournisseurs";
@@ -184,7 +184,7 @@ export default async function SuppliersPage({
       {view === "panel" && (
         <form
           method="get"
-          className="mb-5 flex flex-wrap items-center gap-3"
+          className="flex flex-wrap items-center gap-x-3 sm:mb-5"
           role="search"
           aria-label="Rechercher un fournisseur"
         >
@@ -201,10 +201,8 @@ export default async function SuppliersPage({
             />
           </label>
           {famille && <input type="hidden" name="famille" value={famille} />}
-          <Link
-            href={showArchived ? "/fournisseurs" : "/fournisseurs?archives=1"}
-            className="text-xs text-muted hover:text-fg"
-          >
+          {showArchived && <input type="hidden" name="archives" value="1" />}
+          <Link href={famHref(famille, !showArchived)} className="text-xs text-muted hover:text-fg">
             {showArchived ? "Masquer les archivés" : "Afficher les archivés"}
           </Link>
         </form>
@@ -377,7 +375,7 @@ export default async function SuppliersPage({
                     return (
                       <li key={x.id}>
                         <Link
-                          href={`/fournisseurs/${x.id}${canManage ? "#modifier" : ""}`}
+                          href={`/fournisseurs/${x.id}${canManage ? "?modifier=1#modifier" : ""}`}
                           className="flex min-h-14 items-center gap-3 px-4 py-3 touch-manipulation hover:bg-surface-2"
                           data-planning-card={x.name}
                         >

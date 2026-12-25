@@ -4,6 +4,8 @@ import {
   isLotImage,
   matchPhotoLot,
   nameWords,
+  autreFormatDImage,
+  sortLotFiles,
   type LotItem,
 } from "@/lib/services/purchasing/product-photo-lot-rules";
 
@@ -94,5 +96,36 @@ describe("photos de produits en lot : rapprochement (v0.353)", () => {
       [item("1", "Sac sous vide 200x300"), item("2", "Sac sous vide 300x400")],
     );
     expect(r.map((m) => m.status === "place" && m.itemId)).toEqual(["1", "2"]);
+  });
+});
+
+describe("photos de produits en lot : images écartées (C03-067)", () => {
+  it("chaque image écartée est nommée avec sa raison ; dossiers et copies de macOS restent muets", () => {
+    const mo = 1024 * 1024;
+    const r = sortLotFiles([
+      { path: "lot/", size: 0 },
+      { path: "lot/carotte.webp", size: 5 * mo },
+      { path: "lot/navet.jpg", size: 6.25 * mo },
+      { path: "lot/IMG_1.HEIC", size: mo },
+      { path: "__MACOSX/lot/._carotte.webp", size: 9 * mo },
+      { path: "__MACOSX/lot/._IMG_1.HEIC", size: 1 },
+      { path: "lot/liste.txt", size: 1 },
+    ]);
+    expect(r.keep).toEqual(["lot/carotte.webp"]);
+    expect(r.aside).toEqual([
+      { file: "lot/navet.jpg", reason: "trop lourde, 6,3 Mo pour 5 Mo au plus" },
+      { file: "lot/IMG_1.HEIC", reason: "format non pris en charge, enregistrez-la en JPEG, PNG ou WebP" },
+    ]);
+  });
+
+  it("au-delà de 2 000 images, les suivantes sont nommées au lieu de disparaître", () => {
+    const r = sortLotFiles(Array.from({ length: 2002 }, (_, i) => ({ path: `p${i}.png`, size: 10 })));
+    expect([r.keep.length, r.aside.map((x) => x.file)]).toEqual([2000, ["p2000.png", "p2001.png"]]);
+  });
+
+  it("photo d'iPhone citée, copie du Mac et autre document non (C14-121)", () => {
+    expect(
+      ["lot/IMG_1.HEIC", "logo.svg", "a.webp", "__MACOSX/lot/._IMG_1.HEIC", "liste.txt"].map(autreFormatDImage),
+    ).toEqual([true, true, false, false, false]);
   });
 });

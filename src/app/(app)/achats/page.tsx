@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
@@ -72,7 +73,7 @@ export default async function PurchasesPage({
     <>
       <PageHeader
         eyebrow="ALTAIR Achats"
-        title="Achats"
+        title="Factures et avoirs"
         description="Factures et avoirs fournisseurs saisis dans ALTAIR. Ils alimentent le coût nourriture et le coût boissons du résultat estimé. Pennylane reste la comptabilité officielle."
         actions={
           <div className="flex flex-wrap items-end gap-2">
@@ -101,8 +102,9 @@ export default async function PurchasesPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <FigureCard
+          compact
           emphasis
           figure={fig(
             "purchases_ht",
@@ -112,6 +114,7 @@ export default async function PurchasesPage({
           )}
         />
         <FigureCard
+          compact
           figure={fig(
             "purchases_food",
             "Achats alimentaires HT",
@@ -120,6 +123,7 @@ export default async function PurchasesPage({
           )}
         />
         <FigureCard
+          compact
           figure={fig(
             "purchases_beverage",
             "Achats boissons HT",
@@ -128,6 +132,7 @@ export default async function PurchasesPage({
           )}
         />
         <FigureCard
+          compact
           figure={{
             ...fig("purchases_count", "Pièces saisies", null, "Nombre de factures et avoirs non annulés"),
             value: has ? String(summary.invoiceCount) : null,
@@ -139,7 +144,9 @@ export default async function PurchasesPage({
         <Card>
           <CardTitle hint="HT, factures moins avoirs">Par fournisseur</CardTitle>
           {!summary.bySupplier.length ? (
-            <EmptyState title="Aucun achat sur la période" />
+            <EmptyState title="Aucun achat sur la période">
+              Les factures datées de ces jours s&apos;ajoutent ici. Essayez une période plus longue.
+            </EmptyState>
           ) : (
             <table className={tableClass}>
               <thead>
@@ -197,7 +204,7 @@ export default async function PurchasesPage({
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} ${PHONE_CARDS}`}>
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -212,7 +219,9 @@ export default async function PurchasesPage({
                     const sign = inv.kind === "credit_note" ? -1 : 1;
                     return (
                       <tr key={inv.id}>
-                        <td className="num whitespace-nowrap">{day(inv.invoiceDate)}</td>
+                        <td data-label="Date" className="num whitespace-nowrap">
+                          {day(inv.invoiceDate)}
+                        </td>
                         <td>
                           <Link href={`/achats/factures/${inv.id}`} className="font-medium hover:text-accent">
                             {supplierName}
@@ -227,11 +236,13 @@ export default async function PurchasesPage({
                             {scope.selection === "all" ? ` · ${establishmentName}` : ""}
                           </p>
                         </td>
-                        <td className="num whitespace-nowrap text-xs">{inv.dueDate ? day(inv.dueDate) : "—"}</td>
-                        <td className="num text-right">
+                        <td data-label="Échéance" className="num whitespace-nowrap text-xs">
+                          {inv.dueDate ? day(inv.dueDate) : "—"}
+                        </td>
+                        <td data-label="HT" className="num text-right">
                           {formatEUR(sign < 0 ? Money.of(inv.totalHt).negate() : Money.of(inv.totalHt))}
                         </td>
-                        <td className="num text-right text-muted">
+                        <td data-label="TTC" className="num text-right text-muted">
                           {formatEUR(sign < 0 ? Money.of(inv.totalTtc).negate() : Money.of(inv.totalTtc))}
                         </td>
                       </tr>

@@ -1,4 +1,25 @@
 erDiagram
+  accident_records {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    integer record_no
+    uuid employee_id FK
+    text person_name
+    date occurred_on
+    text occurred_time
+    text place
+    text circumstances
+    text injury
+    text care
+    text caregiver
+    text witness
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+  }
   alimconfiance_inspections {
     text inspection_number PK
     text siret
@@ -368,6 +389,20 @@ erDiagram
     timestamptz validated_at
     timestamptz created_at
   }
+  haccp_sealed_archives {
+    uuid id PK
+    uuid organization_id FK
+    uuid source_establishment_id
+    text establishment_name
+    text kind
+    date period_from
+    date period_to
+    text verify_token
+    text sha256
+    integer bytes
+    timestamptz sealed_at
+    timestamptz created_at
+  }
   haccp_sealed_exports {
     uuid id PK
     uuid organization_id FK
@@ -695,6 +730,7 @@ erDiagram
     uuid updated_by FK
     timestamptz created_at
     timestamptz updated_at
+    text posted_digest
   }
   product_recalls {
     uuid id PK
@@ -866,6 +902,18 @@ erDiagram
     timestamptz updated_at
     timestamptz created_at
   }
+  safety_devices {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text location
+    text detail
+    date installed_on
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz archived_at
+  }
   task_completions {
     uuid id PK
     uuid organization_id FK
@@ -995,19 +1043,31 @@ erDiagram
     timestamptz created_at
   }
   business_documents ||--o{ compliance_items : "document_id"
+  business_documents ||--o{ compliance_items : "organization_id, document_id"
   business_documents ||--o{ register_entries : "document_id"
+  business_documents ||--o{ register_entries : "organization_id, document_id"
+  checklist_runs ||--o{ checklist_run_photos : "organization_id, run_id"
   checklist_runs ||--o{ checklist_run_photos : "run_id"
+  checklist_templates ||--o{ checklist_runs : "organization_id, template_id"
   checklist_templates ||--o{ checklist_runs : "template_id"
+  cleaning_records ||--o{ cleaning_record_photos : "organization_id, record_id"
   cleaning_records ||--o{ cleaning_record_photos : "record_id"
+  cleaning_tasks ||--o{ cleaning_records : "organization_id, task_id"
   cleaning_tasks ||--o{ cleaning_records : "task_id"
+  cleaning_zones ||--o{ cleaning_tasks : "organization_id, zone_id"
   cleaning_zones ||--o{ cleaning_tasks : "zone_id"
   cooling_methods ||--o{ product_temperatures : "cooling_method_id"
+  cooling_methods ||--o{ product_temperatures : "organization_id, cooling_method_id"
+  duerp_units ||--o{ duerp_risks : "organization_id, unit_id"
   duerp_units ||--o{ duerp_risks : "unit_id"
+  employees ||--o{ accident_records : "employee_id"
+  employees ||--o{ accident_records : "organization_id, employee_id"
   employees ||--o{ register_entries : "employee_id"
   employees ||--o{ register_entries : "organization_id, employee_id"
   equipment ||--o{ cooling_methods : "equipment_id"
   equipment ||--o{ cooling_methods : "organization_id, equipment_id"
   equipment ||--o{ equipment_threshold_changes : "equipment_id"
+  equipment ||--o{ equipment_threshold_changes : "organization_id, equipment_id"
   equipment ||--o{ maintenance_interventions : "equipment_id"
   equipment ||--o{ maintenance_interventions : "organization_id, equipment_id"
   equipment ||--o{ maintenance_invoices : "equipment_id"
@@ -1020,65 +1080,129 @@ erDiagram
   equipment ||--o{ temperature_readings : "organization_id, equipment_id"
   equipment ||--o{ temperature_sensors : "equipment_id"
   equipment ||--o{ temperature_sensors : "organization_id, equipment_id"
+  establishments ||--o{ accident_records : "establishment_id"
+  establishments ||--o{ accident_records : "organization_id, establishment_id"
   establishments ||--o{ allergen_pages : "establishment_id"
+  establishments ||--o{ allergen_pages : "organization_id, establishment_id"
   establishments ||--o{ checklist_run_photos : "establishment_id"
+  establishments ||--o{ checklist_run_photos : "organization_id, establishment_id"
   establishments ||--o{ checklist_runs : "establishment_id"
+  establishments ||--o{ checklist_runs : "organization_id, establishment_id"
   establishments ||--o{ checklist_templates : "establishment_id"
+  establishments ||--o{ checklist_templates : "organization_id, establishment_id"
   establishments ||--o{ cleaning_records : "establishment_id"
+  establishments ||--o{ cleaning_records : "organization_id, establishment_id"
   establishments ||--o{ cleaning_zones : "establishment_id"
+  establishments ||--o{ cleaning_zones : "organization_id, establishment_id"
   establishments ||--o{ compliance_items : "establishment_id"
+  establishments ||--o{ compliance_items : "organization_id, establishment_id"
   establishments ||--o{ cooling_methods : "establishment_id"
+  establishments ||--o{ cooling_methods : "organization_id, establishment_id"
   establishments ||--o{ dish_quality_checks : "establishment_id"
+  establishments ||--o{ dish_quality_checks : "organization_id, establishment_id"
   establishments ||--o{ duerp_risks : "establishment_id"
+  establishments ||--o{ duerp_risks : "organization_id, establishment_id"
   establishments ||--o{ duerp_units : "establishment_id"
+  establishments ||--o{ duerp_units : "organization_id, establishment_id"
   establishments ||--o{ duerp_versions : "establishment_id"
+  establishments ||--o{ duerp_versions : "organization_id, establishment_id"
   establishments ||--o{ equipment : "establishment_id"
+  establishments ||--o{ equipment : "organization_id, establishment_id"
   establishments ||--o{ equipment_threshold_changes : "establishment_id"
+  establishments ||--o{ equipment_threshold_changes : "organization_id, establishment_id"
   establishments ||--o{ haccp_corrective_actions : "establishment_id"
+  establishments ||--o{ haccp_corrective_actions : "organization_id, establishment_id"
   establishments ||--o{ haccp_day_settings : "establishment_id"
+  establishments ||--o{ haccp_day_settings : "organization_id, establishment_id"
   establishments ||--o{ haccp_import_batches : "establishment_id"
+  establishments ||--o{ haccp_import_batches : "organization_id, establishment_id"
   establishments ||--o{ haccp_imported_records : "establishment_id"
+  establishments ||--o{ haccp_imported_records : "organization_id, establishment_id"
   establishments ||--o{ haccp_late_alerts : "establishment_id"
+  establishments ||--o{ haccp_late_alerts : "organization_id, establishment_id"
   establishments ||--o{ haccp_pms_profiles : "establishment_id"
+  establishments ||--o{ haccp_pms_profiles : "organization_id, establishment_id"
   establishments ||--o{ haccp_pms_versions : "establishment_id"
+  establishments ||--o{ haccp_pms_versions : "organization_id, establishment_id"
   establishments ||--o{ haccp_sealed_exports : "establishment_id"
+  establishments ||--o{ haccp_sealed_exports : "organization_id, establishment_id"
   establishments ||--o{ haccp_thermometers : "establishment_id"
+  establishments ||--o{ haccp_thermometers : "organization_id, establishment_id"
   establishments ||--o{ incidents : "establishment_id"
+  establishments ||--o{ incidents : "organization_id, establishment_id"
   establishments ||--o{ inspection_shares : "establishment_id"
+  establishments ||--o{ inspection_shares : "organization_id, establishment_id"
   establishments ||--o{ kitchen_labels : "establishment_id"
+  establishments ||--o{ kitchen_labels : "organization_id, establishment_id"
   establishments ||--o{ lab_contracts : "establishment_id"
+  establishments ||--o{ lab_contracts : "organization_id, establishment_id"
   establishments ||--o{ lab_documents : "establishment_id"
+  establishments ||--o{ lab_documents : "organization_id, establishment_id"
   establishments ||--o{ lab_visits : "establishment_id"
+  establishments ||--o{ lab_visits : "organization_id, establishment_id"
   establishments ||--o{ maintenance_interventions : "establishment_id"
+  establishments ||--o{ maintenance_interventions : "organization_id, establishment_id"
   establishments ||--o{ maintenance_invoices : "establishment_id"
+  establishments ||--o{ maintenance_invoices : "organization_id, establishment_id"
   establishments ||--o{ maintenance_issues : "establishment_id"
+  establishments ||--o{ maintenance_issues : "organization_id, establishment_id"
   establishments ||--o{ maintenance_quotes : "establishment_id"
+  establishments ||--o{ maintenance_quotes : "organization_id, establishment_id"
   establishments ||--o{ oil_checks : "establishment_id"
+  establishments ||--o{ oil_checks : "organization_id, establishment_id"
   establishments ||--o{ pest_control_contracts : "establishment_id"
+  establishments ||--o{ pest_control_contracts : "organization_id, establishment_id"
   establishments ||--o{ pest_control_documents : "establishment_id"
+  establishments ||--o{ pest_control_documents : "organization_id, establishment_id"
   establishments ||--o{ pest_control_visits : "establishment_id"
+  establishments ||--o{ pest_control_visits : "organization_id, establishment_id"
   establishments ||--o{ posting_records : "establishment_id"
+  establishments ||--o{ posting_records : "organization_id, establishment_id"
   establishments ||--o{ product_temperature_points : "establishment_id"
+  establishments ||--o{ product_temperature_points : "organization_id, establishment_id"
   establishments ||--o{ product_temperatures : "establishment_id"
+  establishments ||--o{ product_temperatures : "organization_id, establishment_id"
   establishments ||--o{ reception_controls : "establishment_id"
+  establishments ||--o{ reception_controls : "organization_id, establishment_id"
   establishments ||--o{ register_entries : "establishment_id"
+  establishments ||--o{ register_entries : "organization_id, establishment_id"
+  establishments ||--o{ safety_devices : "establishment_id"
+  establishments ||--o{ safety_devices : "organization_id, establishment_id"
   establishments ||--o{ task_completions : "establishment_id"
+  establishments ||--o{ task_completions : "organization_id, establishment_id"
   establishments ||--o{ task_definitions : "establishment_id"
+  establishments ||--o{ task_definitions : "organization_id, establishment_id"
   establishments ||--o{ temperature_readings : "establishment_id"
+  establishments ||--o{ temperature_readings : "organization_id, establishment_id"
   establishments ||--o{ temperature_sensors : "establishment_id"
+  establishments ||--o{ temperature_sensors : "organization_id, establishment_id"
   establishments ||--o{ thermometer_checks : "establishment_id"
+  establishments ||--o{ thermometer_checks : "organization_id, establishment_id"
   establishments ||--o{ trace_label_photos : "establishment_id"
+  establishments ||--o{ trace_label_photos : "organization_id, establishment_id"
   establishments ||--o{ trace_labels : "establishment_id"
+  establishments ||--o{ trace_labels : "organization_id, establishment_id"
   haccp_corrective_actions ||--o{ pest_control_visits : "corrective_action_id"
+  haccp_corrective_actions ||--o{ pest_control_visits : "organization_id, corrective_action_id"
   haccp_import_batches ||--o{ haccp_imported_records : "batch_id"
+  haccp_import_batches ||--o{ haccp_imported_records : "organization_id, batch_id"
+  haccp_thermometers ||--o{ thermometer_checks : "organization_id, thermometer_id"
   haccp_thermometers ||--o{ thermometer_checks : "thermometer_id"
   lab_contracts ||--o{ lab_documents : "contract_id"
+  lab_contracts ||--o{ lab_documents : "organization_id, contract_id"
   lab_contracts ||--o{ lab_visits : "contract_id"
+  lab_contracts ||--o{ lab_visits : "organization_id, contract_id"
+  lab_visits ||--o{ lab_documents : "organization_id, visit_id"
   lab_visits ||--o{ lab_documents : "visit_id"
   maintenance_issues ||--o{ maintenance_interventions : "issue_id"
+  maintenance_issues ||--o{ maintenance_interventions : "organization_id, issue_id"
   maintenance_issues ||--o{ maintenance_invoices : "issue_id"
+  maintenance_issues ||--o{ maintenance_invoices : "organization_id, issue_id"
   maintenance_issues ||--o{ maintenance_quotes : "issue_id"
+  maintenance_issues ||--o{ maintenance_quotes : "organization_id, issue_id"
+  maintenance_quotes ||--o{ maintenance_invoices : "organization_id, quote_id"
   maintenance_quotes ||--o{ maintenance_invoices : "quote_id"
+  organizations ||--o{ accident_records : "organization_id"
   organizations ||--o{ allergen_pages : "organization_id"
   organizations ||--o{ checklist_run_photos : "organization_id"
   organizations ||--o{ checklist_runs : "organization_id"
@@ -1103,6 +1227,7 @@ erDiagram
   organizations ||--o{ haccp_late_alerts : "organization_id"
   organizations ||--o{ haccp_pms_profiles : "organization_id"
   organizations ||--o{ haccp_pms_versions : "organization_id"
+  organizations ||--o{ haccp_sealed_archives : "organization_id"
   organizations ||--o{ haccp_sealed_exports : "organization_id"
   organizations ||--o{ haccp_thermometers : "organization_id"
   organizations ||--o{ incidents : "organization_id"
@@ -1126,6 +1251,7 @@ erDiagram
   organizations ||--o{ reception_control_photos : "organization_id"
   organizations ||--o{ reception_controls : "organization_id"
   organizations ||--o{ register_entries : "organization_id"
+  organizations ||--o{ safety_devices : "organization_id"
   organizations ||--o{ task_completions : "organization_id"
   organizations ||--o{ task_definitions : "organization_id"
   organizations ||--o{ temperature_readings : "organization_id"
@@ -1133,10 +1259,15 @@ erDiagram
   organizations ||--o{ thermometer_checks : "organization_id"
   organizations ||--o{ trace_label_photos : "organization_id"
   organizations ||--o{ trace_labels : "organization_id"
+  pennylane_records ||--o{ maintenance_invoices : "organization_id, pennylane_record_id"
   pennylane_records ||--o{ maintenance_invoices : "pennylane_record_id"
   pest_control_contracts ||--o{ pest_control_documents : "contract_id"
+  pest_control_contracts ||--o{ pest_control_documents : "organization_id, contract_id"
   pest_control_contracts ||--o{ pest_control_visits : "contract_id"
+  pest_control_contracts ||--o{ pest_control_visits : "organization_id, contract_id"
+  pest_control_visits ||--o{ pest_control_documents : "organization_id, visit_id"
   pest_control_visits ||--o{ pest_control_documents : "visit_id"
+  product_temperatures ||--o{ product_temperature_points : "organization_id, product_temperature_id"
   product_temperatures ||--o{ product_temperature_points : "product_temperature_id"
   purchase_items ||--o{ kitchen_labels : "item_id"
   purchase_items ||--o{ kitchen_labels : "organization_id, item_id"
@@ -1146,23 +1277,33 @@ erDiagram
   purchase_items ||--o{ trace_labels : "organization_id, item_id"
   purchase_orders ||--o{ reception_controls : "organization_id, purchase_order_id"
   purchase_orders ||--o{ reception_controls : "purchase_order_id"
+  reception_controls |o--o{ reception_controls : "organization_id, replaces_id"
   reception_controls |o--o{ reception_controls : "replaces_id"
   reception_controls ||--o{ reception_control_lines : "control_id"
+  reception_controls ||--o{ reception_control_lines : "organization_id, control_id"
   reception_controls ||--o{ reception_control_photos : "control_id"
+  reception_controls ||--o{ reception_control_photos : "organization_id, control_id"
   recipes ||--o{ dish_quality_checks : "organization_id, recipe_id"
   recipes ||--o{ dish_quality_checks : "recipe_id"
   recipes ||--o{ kitchen_labels : "organization_id, recipe_id"
   recipes ||--o{ kitchen_labels : "recipe_id"
   regulatory_obligations ||--o{ compliance_items : "obligation_id"
+  stock_expiry_lots ||--o{ reception_control_lines : "organization_id, stock_lot_id"
   stock_expiry_lots ||--o{ reception_control_lines : "stock_lot_id"
   suppliers ||--o{ reception_controls : "organization_id, supplier_id"
   suppliers ||--o{ reception_controls : "supplier_id"
   suppliers ||--o{ register_entries : "organization_id, supplier_id"
   suppliers ||--o{ register_entries : "supplier_id"
+  task_definitions ||--o{ task_completions : "organization_id, task_id"
   task_definitions ||--o{ task_completions : "task_id"
+  temperature_sensors ||--o{ temperature_readings : "organization_id, sensor_id"
   temperature_sensors ||--o{ temperature_readings : "sensor_id"
+  trace_labels ||--o{ kitchen_labels : "organization_id, trace_label_id"
   trace_labels ||--o{ kitchen_labels : "trace_label_id"
+  trace_labels ||--o{ trace_label_photos : "organization_id, trace_label_id"
   trace_labels ||--o{ trace_label_photos : "trace_label_id"
+  users ||--o{ accident_records : "cancelled_by"
+  users ||--o{ accident_records : "created_by"
   users ||--o{ allergen_pages : "created_by"
   users ||--o{ checklist_runs : "cancelled_by"
   users ||--o{ checklist_runs : "recorded_by"
@@ -1222,6 +1363,7 @@ erDiagram
   users ||--o{ reception_controls : "recorded_by"
   users ||--o{ register_entries : "cancelled_by"
   users ||--o{ register_entries : "created_by"
+  users ||--o{ safety_devices : "created_by"
   users ||--o{ task_completions : "cancelled_by"
   users ||--o{ task_completions : "done_by"
   users ||--o{ task_definitions : "assignee_user_id"

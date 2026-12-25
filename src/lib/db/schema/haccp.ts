@@ -20,6 +20,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { EQUIPMENT_KIND_CODES, sqlInList } from "../value-lists";
+import { sealedText } from "../sealed-text";
 import { bytea, createdAt, money } from "./colonnes";
 import { businessDocuments, establishments, organizations, users } from "./socle";
 import { purchaseItems, purchaseOrders, recipes, stockExpiryLots, suppliers } from "./achats";
@@ -114,6 +115,10 @@ export const temperatureReadings = pgTable(
     index("temperature_readings_est_idx").on(t.organizationId, t.establishmentId, t.readAt),
     index("temperature_readings_eq_idx").on(t.equipmentId, t.readAt),
     index("temperature_readings_sensor_idx").on(t.sensorId, t.readAt),
+    // Peu de lignes : dit si un relevé suit un relevé hors plage (`countsAsRound`) sans relire l'historique de l'équipement.
+    index("temperature_readings_hors_plage_idx")
+      .on(t.equipmentId, t.readAt)
+      .where(sql`NOT ${t.conform} AND ${t.sensorId} IS NULL AND ${t.cancelledAt} IS NULL`),
     uniqueIndex("temperature_readings_client_ref_uq")
       .on(t.organizationId, t.clientRef)
       .where(sql`${t.clientRef} IS NOT NULL`),
@@ -210,7 +215,7 @@ export const haccpCorrectiveActions = pgTable(
       .where(sql`${t.closedAt} IS NULL`),
     check(
       "haccp_corrective_actions_source_ck",
-      sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac', 'huile', 'temperature_produit', 'refroidissement')`,
+      sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac', 'huile', 'temperature_produit', 'refroidissement', 'liste_controle')`,
     ),
     check(
       "haccp_corrective_actions_proposal_ck",
@@ -545,6 +550,35 @@ export const haccpSealedExports = pgTable(
     uniqueIndex("haccp_sealed_exports_token_uq").on(t.verifyToken),
     index("haccp_sealed_exports_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
     check("haccp_sealed_exports_kind_ck", sql`${t.kind} IN ('dossier', 'pms')`),
+  ],
+);
+
+/**
+ * C01-265 : empreintes des dossiers scellés d'un établissement supprimé (ajout seul). Un contrôleur garde le PDF remis :
+ * son numéro doit rester vérifiable après la suppression du restaurant. Aucune clé vers l'établissement, qui disparaît.
+ */
+export const haccpSealedArchives = pgTable(
+  "haccp_sealed_archives",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sourceEstablishmentId: uuid("source_establishment_id").notNull(),
+    establishmentName: text("establishment_name").notNull(),
+    kind: text("kind").notNull(),
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    verifyToken: text("verify_token").notNull(),
+    sha256: text("sha256").notNull(),
+    bytes: integer("bytes"),
+    /** Date d'édition du PDF (et non de la suppression du restaurant). */
+    sealedAt: timestamp("sealed_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("haccp_sealed_archives_token_uq").on(t.verifyToken),
+    index("haccp_sealed_archives_org_idx").on(t.organizationId),
   ],
 );
 
@@ -1916,6 +1950,8 @@ export const postingRecords = pgTable(
     values: jsonb("values").$type<Record<string, string>>().notNull().default({}),
     location: text("location"),
     installedOn: date("installed_on", { mode: "string" }),
+    /** Empreinte du texte affiché au mur (C05-067) : si le texte change ensuite, l'affiche est « À réimprimer ». */
+    postedDigest: text("posted_digest"),
     photoMime: text("photo_mime"),
     photoSize: integer("photo_size"),
     photo: bytea("photo"),
@@ -2118,6 +2154,82 @@ export const registerEntries = pgTable(
   ],
 );
 
+/** Moyens de secours du restaurant (registre de sécurité) : extincteurs, alarme, éclairage de sécurité… Archivés, jamais supprimés. */
+export const safetyDevices = pgTable(
+  "safety_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    /** Code de DEVICE_KINDS (src/lib/admin/safety.ts). */
+    kind: text("kind").notNull(),
+    location: text("location").notNull(),
+    detail: text("detail"),
+    installedOn: date("installed_on", { mode: "string" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("safety_devices_est_idx").on(t.organizationId, t.establishmentId, t.kind),
+    index("safety_devices_establishment_fkx").on(t.establishmentId),
+    index("safety_devices_created_by_fkx").on(t.createdBy),
+  ],
+);
+
+/**
+ * Registre des accidents du travail bénins : une ligne par accident, numérotée par restaurant, jamais modifiée (annulée avec
+ * un motif). Les récits touchent à la santé : colonnes chiffrées (`sealedText`), page réservée à la gestion de la conformité.
+ */
+export const accidentRecords = pgTable(
+  "accident_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    recordNo: integer("record_no").notNull(),
+    employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "set null" }),
+    /** Nom au moment de l'accident : reste lisible si la fiche du salarié est effacée. */
+    personName: sealedText("person_name").notNull(),
+    occurredOn: date("occurred_on", { mode: "string" }).notNull(),
+    occurredTime: text("occurred_time").notNull(),
+    place: text("place").notNull(),
+    circumstances: sealedText("circumstances").notNull(),
+    injury: sealedText("injury").notNull(),
+    care: sealedText("care"),
+    caregiver: text("caregiver"),
+    witness: text("witness"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id),
+    cancelReason: sealedText("cancel_reason"),
+  },
+  (t) => [
+    uniqueIndex("accident_records_no_uq").on(t.establishmentId, t.recordNo),
+    index("accident_records_est_idx").on(t.organizationId, t.establishmentId, t.occurredOn),
+    index("accident_records_employee_idx").on(t.employeeId),
+    index("accident_records_created_by_fkx").on(t.createdBy),
+    index("accident_records_cancelled_by_fkx").on(t.cancelledBy),
+    check(
+      "accident_records_cancel_ck",
+      sql`${t.cancelledAt} IS NULL OR (${t.cancelledBy} IS NOT NULL AND ${t.cancelReason} IS NOT NULL)`,
+    ),
+  ],
+);
+
 /** Contrôle qualité d'un plat au passe (v0.162) : grammage pesé, dressage, photo. Jamais modifié ni supprimé. */
 export const dishQualityChecks = pgTable(
   "dish_quality_checks",
@@ -2159,7 +2271,13 @@ export const dishQualityChecks = pgTable(
 );
 
 /** Ingrédient imprimé sur une étiquette (liste INCO) : allergènes « contient » de l'ingrédient, sous-ingrédients d'une préparation. */
-export type KitchenLabelIngredient = { name: string; allergens: string[]; parts?: KitchenLabelIngredient[] };
+export type KitchenLabelIngredient = {
+  name: string;
+  allergens: string[];
+  parts?: KitchenLabelIngredient[];
+  /** Allergènes jamais vérifiés sur l'emballage le jour de l'impression : la liste de l'étiquette peut être incomplète. */
+  toCheck?: true;
+};
 
 /**
  * Étiquette cuisine imprimée : préparation maison (DLC + liste INCO), produit entamé (DLC secondaire) ou plat témoin.

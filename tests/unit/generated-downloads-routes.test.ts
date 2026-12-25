@@ -8,6 +8,7 @@ const ROUTES: [string, string][] = [
   ["pointeuse/paie/export/route.ts", "data_export"],
   ["equipe/registre/route.ts", "data_export"],
   ["clients/export/route.ts", "data_export"],
+  ["finance/mon-argent/export/route.ts", "data_export"],
 ];
 
 describe("routes de fichiers générés journalisées", () => {

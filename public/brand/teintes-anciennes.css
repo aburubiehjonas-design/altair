@@ -1,0 +1,81 @@
+/*
+ * Teintes pâles sur les appareils restés sous iOS 15 (audit du 23/12, tour 23). Leur Safari ne connaît pas `color-mix` :
+ * Tailwind y remplace « bg-accent/8 » par la couleur pleine, et le texte bleu disparaissait sur un fond bleu. Mêmes
+ * teintes, écrites en clair (couleurs de :root dans globals.css), sauf danger, warning, success et info, déjà calculées à
+ * la construction. `tests/unit/vieux-navigateur.test.ts` vérifie qu'aucune teinte utilisée dans les écrans ne
+ * manque ici. Fichier demandé seulement par ces appareils
+ * (`vieillesTeintesScript`, theme-toggle.tsx) : changer `?v=` là-bas à chaque modification.
+ */
+@supports not (color: color-mix(in lab, red, red)) {
+  [class~="bg-accent/5"] {
+    background-color: rgb(12 57 116 / 5%);
+  }
+  [class~="bg-accent/8"] {
+    background-color: rgb(12 57 116 / 8%);
+  }
+  [class~="bg-accent/10"],
+  :checked ~ [class~="peer-checked:bg-accent/10"] {
+    background-color: rgb(12 57 116 / 10%);
+  }
+  [class~="bg-accent/15"],
+  [class~="hover:bg-accent/15"]:hover {
+    background-color: rgb(12 57 116 / 15%);
+  }
+  [class~="bg-accent/40"] {
+    background-color: rgb(12 57 116 / 40%);
+  }
+  [class~="bg-accent/45"] {
+    background-color: rgb(12 57 116 / 45%);
+  }
+  [class~="bg-accent/70"] {
+    background-color: rgb(12 57 116 / 70%);
+  }
+  [class~="bg-accent/80"] {
+    background-color: rgb(12 57 116 / 80%);
+  }
+  [class~="bg-coal/45"] {
+    background-color: rgb(29 26 27 / 45%);
+  }
+  [class~="bg-demo/8"] {
+    background-color: rgb(116 41 201 / 8%);
+  }
+  [class~="bg-demo/10"] {
+    background-color: rgb(116 41 201 / 10%);
+  }
+  [class~="bg-demo/12"] {
+    background-color: rgb(116 41 201 / 12%);
+  }
+  [class~="bg-fg/10"] {
+    background-color: rgb(15 28 54 / 10%);
+  }
+  [class~="bg-fg/15"] {
+    background-color: rgb(15 28 54 / 15%);
+  }
+  [class~="hover:bg-fg/25"]:hover {
+    background-color: rgb(15 28 54 / 25%);
+  }
+  [class~="bg-fg/30"] {
+    background-color: rgb(15 28 54 / 30%);
+  }
+  [class~="backdrop:bg-fg/30"]::backdrop {
+    background-color: rgb(15 28 54 / 30%);
+  }
+  [class~="bg-fg/40"] {
+    background-color: rgb(15 28 54 / 40%);
+  }
+  [class~="bg-fg/70"] {
+    background-color: rgb(15 28 54 / 70%);
+  }
+  [class~="bg-fg/80"] {
+    background-color: rgb(15 28 54 / 80%);
+  }
+  [class~="bg-muted/5"] {
+    background-color: rgb(90 99 119 / 5%);
+  }
+  [class~="hover:bg-muted/10"]:hover {
+    background-color: rgb(90 99 119 / 10%);
+  }
+  [class~="hover:bg-fg/2"]:hover {
+    background-color: rgb(15 28 54 / 2%);
+  }
+}

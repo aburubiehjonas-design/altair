@@ -199,7 +199,13 @@ export async function setSupplierCustomerRefs(
   const [sup] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, supplierId),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!sup) throw new CustomerRefError("Fournisseur introuvable.", { code: "introuvable" });
   for (const r of refs) await requireEstablishment(ctx, r.establishmentId, dbx);
   return saveRefs(

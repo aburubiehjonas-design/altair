@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CTA_LABELS, CTA_TYPES, spreadWeekdays } from "@/lib/google-posts/rules";
-import { AUTOPUBLISH_CONFIRMATION, getGooglePostSettings } from "@/lib/services/marketing/google-posts";
+import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
+import { getGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
+import { PREPARER_GONE } from "@/lib/services/marketing/google-posts-commun";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { ActionForm } from "@/components/ui/action-form";
 import {
   Alert,
@@ -18,6 +22,7 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { saveGooglePostSettingsAction, setGooglePostAutopublishAction } from "../../actualites-actions";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Rythme des actualités Google" };
 export const dynamic = "force-dynamic";
@@ -37,30 +42,19 @@ export default async function GooglePostSettingsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const st = await getGooglePostSettings(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "reviews.manage");
-  const tab = (on: boolean) =>
-    `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
+  const box = (on: boolean) => (on ? "on" : "");
+  // En pause : plus rien ne part seul, et l'écran propose de reprendre.
+  const running = st.autopublish && !st.pausedReason;
   const canAuto = st.readiness.ready || (st.state.googleConnected && !!st.state.location && !st.state.isDemo);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Actualités Google · ${est.name}`}
         title="Rythme et publication"
         description="Choisissez quand publier (jours précis ou un nombre par semaine) et à partir de quoi ALTAIR prépare les actualités. Rien n'est inventé : une source sans donnée est simplement ignorée."
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {scope.establishments.map((e) => (
-            <Link
-              key={e.id}
-              href={`/reputation/actualites/reglages?e=${e.id}`}
-              aria-current={e.id === est.id ? "page" : undefined}
-              className={tab(e.id === est.id)}
-            >
-              {e.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/reputation/actualites/reglages" establishments={scope.establishments} selected={est.id} />
       <div className="mb-4">
         <Alert
           tone={st.readiness.ready ? "success" : st.readiness.code === "demo" ? "demo" : "warning"}
@@ -73,28 +67,53 @@ export default async function GooglePostSettingsPage({
           )}
         </Alert>
       </div>
+      {st.preparationStopped && (
+        <div className="mb-4">
+          <Alert tone="warning" title={PREPARER_GONE} />
+        </div>
+      )}
       <p className="mb-4 text-sm text-muted" data-ai-state>
         {st.state.aiReady
           ? "Textes proposés par l'IA (clé Anthropic de l'organisation, plafond mensuel commun à l'assistant). En cas de souci ou de plafond atteint, ALTAIR utilise ses modèles."
-          : "IA non activée : les textes sont préparés par les modèles d'ALTAIR. Ajoutez une clé dans Intelligence › Réglages pour des textes proposés par l'IA."}
+          : "Textes préparés par les modèles d'ALTAIR."}
       </p>
 
       {manage ? (
         <ActionForm
           action={saveGooglePostSettingsAction}
-          hidden={{ establishmentId: est.id }}
+          hidden={{
+            establishmentId: est.id,
+            [CHAMPS_LUS]: champsLus({
+              enabled: box(st.enabled),
+              scheduleMode: st.scheduleMode,
+              jours: [...st.weekdays].sort().join(","),
+              perWeek: String(st.perWeek),
+              postTime: st.postTime,
+              leadHours: String(st.leadHours),
+              srcHours: box(st.srcHours),
+              srcBestSellers: box(st.srcBestSellers),
+              srcSeasonal: box(st.srcSeasonal),
+              srcReviews: box(st.srcReviews),
+              srcPhotos: box(st.srcPhotos),
+              reviewMinRating: String(st.reviewMinRating),
+              defaultCtaType: st.defaultCtaType,
+              defaultCtaUrl: st.defaultCtaUrl,
+              language: st.language,
+            }),
+          }}
           submit="Enregistrer le rythme et les sources"
           buttonClass={primary}
         >
           <Card>
-            <CardTitle hint="ALTAIR prépare chaque actualité au moins le nombre d'heures choisi avant son créneau (une passe par jour, vers 6 h). Changer le rythme annule les actualités automatiques non validées qui n'en font plus partie. Une seule actualité par jour ; elle attend votre validation, sauf si la publication automatique est activée plus bas.">
+            <CardTitle hint="ALTAIR prépare chaque actualité vers 6 h du matin, au moins le nombre d'heures choisi avant sa sortie. Il y en a une par jour au plus, et elle attend votre accord, sauf si la publication automatique est activée plus bas. Changer le rythme annule les actualités prévues que vous n'avez pas encore validées et qui n'en font plus partie.">
               Rythme
             </CardTitle>
             <label className={check}>
               <input type="checkbox" name="enabled" defaultChecked={st.enabled} className="h-5 w-5" /> Préparer
               automatiquement les actualités de {est.name}
             </label>
-            <fieldset className="mt-3 min-w-0 space-y-2">
+            {/* Seuls les réglages du choix coché sont montrés ; l'autre garde ses valeurs. */}
+            <fieldset className="group/quand mt-3 min-w-0 space-y-2">
               <legend className="mb-1 text-sm font-medium">Quand publier</legend>
               <label className={check}>
                 <input
@@ -104,9 +123,9 @@ export default async function GooglePostSettingsPage({
                   defaultChecked={st.scheduleMode === "weekdays"}
                   className="h-5 w-5"
                 />{" "}
-                Des jours précis :
+                Des jours précis
               </label>
-              <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 pl-7">
+              <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 pl-7 group-has-[[value=weekdays]:not(:checked)]/quand:hidden">
                 {DAYS.map((d, i) => (
                   <label key={d} className={check}>
                     <input
@@ -128,9 +147,9 @@ export default async function GooglePostSettingsPage({
                   defaultChecked={st.scheduleMode === "per_week"}
                   className="h-5 w-5"
                 />{" "}
-                Un nombre par semaine (jours répartis par ALTAIR) :
+                Un nombre par semaine (jours répartis par ALTAIR)
               </label>
-              <div className="min-w-0 pl-7">
+              <div className="min-w-0 pl-7 group-has-[[value=weekdays]:checked]/quand:hidden">
                 <Select
                   name="perWeek"
                   defaultValue={String(st.perWeek)}
@@ -151,8 +170,8 @@ export default async function GooglePostSettingsPage({
             </fieldset>
             <div className="mt-3 grid gap-3 lg:grid-cols-2">
               <div>
-                <Label htmlFor="postTime">Heure de publication (Paris)</Label>
-                <Input id="postTime" name="postTime" type="time" defaultValue={st.postTime} />
+                <Label htmlFor="postTime">Heure de publication (Paris, de 8 h à 22 h)</Label>
+                <Input id="postTime" name="postTime" type="time" min="08:00" max="21:59" defaultValue={st.postTime} />
               </div>
               <div>
                 <Label htmlFor="leadHours">Préparer combien d&apos;heures avant</Label>
@@ -258,8 +277,13 @@ export default async function GooglePostSettingsPage({
             Publication automatique sur Google
           </CardTitle>
           <div className="mb-3 flex items-center gap-2">
-            {st.autopublish ? <Badge tone="warning">Activée</Badge> : <Badge>Désactivée</Badge>}
-            {st.pausedReason && <Badge tone="danger">En pause</Badge>}
+            {running ? (
+              <Badge tone="warning">Activée</Badge>
+            ) : st.pausedReason ? (
+              <Badge tone="danger">En pause</Badge>
+            ) : (
+              <Badge>Désactivée</Badge>
+            )}
           </div>
           {st.pausedReason && (
             <div className="mb-3">
@@ -270,11 +294,11 @@ export default async function GooglePostSettingsPage({
             <Alert tone="demo" title="Organisation de démonstration : aucune publication sur Google." />
           ) : !manage ? (
             <p className="text-sm">
-              {st.autopublish
+              {running
                 ? "Les actualités préparées partent sans validation."
                 : "Chaque actualité préparée attend la validation d'une personne."}
             </p>
-          ) : st.autopublish ? (
+          ) : running ? (
             <ActionForm
               action={setGooglePostAutopublishAction}
               hidden={{ establishmentId: est.id, on: "0" }}
@@ -282,8 +306,8 @@ export default async function GooglePostSettingsPage({
               buttonClass={primary}
             >
               <p className="text-sm">
-                Les actualités préparées par ALTAIR partent à leur heure sans validation. Désactiver : celles déjà
-                planifiées sans validation repassent « à valider ».
+                Les actualités préparées par ALTAIR partent à leur heure sans validation, sauf si elles parlent
+                d&apos;alcool. Désactiver : celles déjà planifiées sans validation repassent « à valider ».
               </p>
             </ActionForm>
           ) : !canAuto ? (
@@ -297,7 +321,7 @@ export default async function GooglePostSettingsPage({
             <ActionForm
               action={setGooglePostAutopublishAction}
               hidden={{ establishmentId: est.id, on: "1" }}
-              submit="Activer la publication automatique"
+              submit={st.pausedReason ? "Reprendre la publication automatique" : "Activer la publication automatique"}
               buttonClass={primary}
             >
               <p className="text-sm">
@@ -314,8 +338,17 @@ export default async function GooglePostSettingsPage({
               </div>
             </ActionForm>
           )}
+          {manage && st.pausedReason && !st.state.isDemo && (
+            <ActionForm
+              action={setGooglePostAutopublishAction}
+              hidden={{ establishmentId: est.id, on: "0" }}
+              submit="Ne pas reprendre"
+              className="mt-3"
+              buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:bg-surface-2 disabled:opacity-50 lg:h-10"
+            />
+          )}
         </Card>
       </div>
-    </>
+    </Fragment>
   );
 }

@@ -1,13 +1,15 @@
 "use client";
-import { useState, useTransition } from "react";
+import { StagedRows } from "@/components/ui/staged-rows";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Check } from "lucide-react";
 import { Alert, Button, Card, CardTitle, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { Img } from "@/components/ui/img";
 import { showToast } from "@/components/ui/toast";
 import { cn } from "@/components/ui/cn";
 import { addDaysIso, isHHMM, parisInstant } from "@/lib/social/rules";
-import { dishKey } from "@/lib/xiaohongshu/dishes";
+import { dishKey, photosDuSujet } from "@/lib/xiaohongshu/dishes";
 import {
   AUTO_TIME,
   BODY_MAX,
@@ -27,14 +29,16 @@ import {
   type XhsFacts,
   type XhsKind,
 } from "@/lib/xiaohongshu/rules";
+import { cleBrouillon, ecrireBrouillon, lireBrouillon, type XhsBrouillon } from "@/lib/xiaohongshu/brouillon";
 import { saveXhsPostAction } from "@/app/(app)/xiaohongshu/actions";
-import { estCoupureReseau, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, MESSAGE_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
 
 type Dish = { id: string; name: string; price: string | null; zh: string | null };
 type Menu = { id: string; subject: Extract<Subject, { kind: "menu" }> };
 type Photo = { id: string; title: string | null; recipeId: string | null; used: boolean };
 export type Initial = {
   id: string;
+  vue: string;
   kind: string;
   label: string;
   title: string;
@@ -63,6 +67,7 @@ export function XhsComposer({
   dishes,
   menus,
   photos,
+  photosTotal,
   nowIso,
   today,
   initial,
@@ -72,12 +77,16 @@ export function XhsComposer({
   dishes: Dish[];
   menus: Menu[];
   photos: Photo[];
+  /** Photos en tout, au-delà de celles proposées ici. */
+  photosTotal: number;
   nowIso: string;
   today: string;
   initial: Initial | null;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
+  // Figée à l'ouverture, comme la saisie : la page peut se mettre à jour derrière.
+  const [vue, setVue] = useState(initial?.vue);
   const [error, setError] = useState<string | null>(null);
   const tomorrow = addDaysIso(today, 1);
   const nextClosure = facts.closedDays.find((d) => d > today) ?? addDaysIso(today, 7);
@@ -148,19 +157,85 @@ export function XhsComposer({
   const [day, setDay] = useState(initial?.day ?? tomorrow);
   const [time, setTime] = useState(initial?.time ?? AUTO_TIME);
 
+  // Publication rouverte : la date de sa soirée n'est pas connue tant qu'un sujet n'a pas été choisi de nouveau.
+  const [sujetConnu, setSujetConnu] = useState(!initial);
   const load = (o: Parameters<typeof subjectFor>[0], photo?: Photo) => {
     const p = propose(subjectFor(o), facts);
+    setSujetConnu(true);
     setProposal(p);
     setTitle(p.title);
     setBody(p.body);
     setTags(p.selected);
-    if (photo) setMedia([photo.id]);
+    setMedia((cur) => photosDuSujet(cur, kind === "plat" ? dishPhoto(dish)?.id : undefined, photo?.id));
     setError(null);
   };
+
+  // Publication commencée puis page quittée ou fermée par le téléphone : elle revient à la réouverture.
+  const cle = cleBrouillon(establishmentId, initial?.id ?? null);
+  const etat = JSON.stringify({
+    kind,
+    dishId,
+    ownZh,
+    menuId,
+    event,
+    closure,
+    title,
+    body,
+    tags,
+    media,
+    day,
+    time,
+    vue,
+  } satisfies XhsBrouillon);
+  const depart = useRef<string | null>(null);
+  const reprendre = useRef((b: XhsBrouillon) => {
+    const d = dishes.find((x) => x.id === b.dishId);
+    if ((b.kind === "plat" && !d) || (b.kind === "menu" && !menus.some((m) => m.id === b.menuId))) return;
+    const { kind: k, menuId: m, event: ev, closure: cl } = b;
+    if (!initial)
+      setProposal(propose(subjectFor({ kind: k, dish: d, zh: b.ownZh, menuId: m, event: ev, closure: cl }), facts));
+    setKind(k);
+    setDishId(b.dishId);
+    setOwnZh(b.ownZh);
+    setMenuId(m);
+    setEvent(ev);
+    setClosure(cl);
+    setTitle(b.title);
+    setBody(b.body);
+    setTags(b.tags);
+    setMedia(b.media);
+    setDay(b.day);
+    setTime(b.time);
+    // Le texte retrouvé part de l'ancienne version : le serveur le voit et ne remplace pas celle d'un collègue (tour 54).
+    if (b.vue) setVue(b.vue);
+    showToast("Votre publication commencée est revenue. Vérifiez-la, puis programmez.");
+  });
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const b = lireBrouillon(sessionStorage.getItem(cle), Date.now(), today);
+        if (b) reprendre.current(b);
+      } catch {
+        // stockage refusé par le navigateur
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [cle, today]);
+  useEffect(() => {
+    if (depart.current === null) depart.current = etat;
+    if (depart.current === etat) return;
+    try {
+      sessionStorage.setItem(cle, ecrireBrouillon(JSON.parse(etat) as XhsBrouillon, Date.now()));
+    } catch {
+      // stockage plein ou refusé : comme avant, la publication commencée est perdue
+    }
+  }, [cle, etat]);
 
   const edited = title !== proposal.title || body !== proposal.body;
   const french = edited ? "" : proposal.fr;
   const at = /^\d{4}-\d{2}-\d{2}$/.test(day) && isHHMM(time) ? parisInstant(day, time) : null;
+  const sujet = sujetConnu ? subjectFor({ kind }) : null;
+  const eventDay = sujet?.kind === "soiree" ? sujet.day : null;
   const checks = checkPost({
     kind,
     title,
@@ -170,8 +245,13 @@ export function XhsComposer({
     at,
     now: new Date(nowIso),
     closedDays: facts.closedDays,
+    eventDay,
+    lastDay: eventDay ?? (sujet?.kind === "fermeture" || sujet?.kind === "menu" ? sujet.to : null),
   });
   const blocked = firstBlocking(checks);
+  // Ce qui reste à faire d'abord, le reste ensuite : huit lignes au même poids cachaient la seule à corriger.
+  const aReprendre = checks.filter((c) => c.state !== "bon");
+  const bons = checks.filter((c) => c.state === "bon");
   const unknownDish = kind === "plat" && !!dish && !dish.zh;
   const known = new Set(photos.map((p) => p.id));
   const shownPhotos = [
@@ -179,6 +259,13 @@ export function XhsComposer({
     ...photos,
   ];
 
+  const oublier = () => {
+    try {
+      sessionStorage.removeItem(cle);
+    } catch {
+      // stockage refusé par le navigateur
+    }
+  };
   const save = () =>
     start(async () => {
       const zh = ownZh.trim();
@@ -186,6 +273,7 @@ export function XhsComposer({
       try {
         r = await saveXhsPostAction({
           id: initial?.id ?? null,
+          vue: vue ?? null,
           establishmentId,
           kind,
           label: edited && !initial ? `${proposal.label} (texte modifié)` : proposal.label,
@@ -200,13 +288,16 @@ export function XhsComposer({
         });
       } catch (e) {
         // Coupure de réseau : le texte reste à l'écran (audit Marketing 23/12).
-        if (estCoupureReseau(e)) return setError(MESSAGE_COUPURE);
+        if (estCoupureReseau(e)) return setError(selonPanne(e, MESSAGE_COUPURE));
         throw e;
       }
       if (r.status === "error") {
         setError(r.message);
+        // Réécrite par un collègue : la page rechargée montre sa version, pas le texte refusé.
+        if (r.conflit) oublier();
         return;
       }
+      oublier();
       showToast(`Programmée le ${frDate(day)} à ${time.replace(":", " h ")}.`);
       router.push(`/xiaohongshu?e=${establishmentId}`);
       router.refresh();
@@ -268,7 +359,7 @@ export function XhsComposer({
                     aria-describedby="xhs-zh-help"
                     onChange={(e) => {
                       setOwnZh(e.target.value);
-                      load({ kind: "plat", zh: e.target.value });
+                      load({ kind: "plat", zh: e.target.value }, dishPhoto(dish));
                     }}
                   />
                   <p id="xhs-zh-help" className="mt-1 text-xs text-muted">
@@ -365,38 +456,51 @@ export function XhsComposer({
           </CardTitle>
           {shownPhotos.length ? (
             <div className="grid max-h-96 grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2 overflow-y-auto p-0.5">
-              {shownPhotos.map((p, i) => {
-                const rank = media.indexOf(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={rank >= 0}
-                    aria-label={`${p.title ?? `Photo ${i + 1}`}${p.used ? ", déjà utilisée" : ""}`}
-                    title={p.title ?? undefined}
-                    disabled={rank < 0 && media.length >= PHOTOS_MAX}
-                    onClick={() => setMedia(rank >= 0 ? media.filter((x) => x !== p.id) : [...media, p.id])}
-                    className={cn(
-                      "relative aspect-3/4 overflow-hidden rounded-lg border-2 bg-surface-3 disabled:opacity-50",
-                      rank >= 0 ? "border-accent" : "border-transparent hover:border-border-strong",
-                    )}
-                  >
-                    <Img src={`/media/${p.id}`} alt="" loading="lazy" className="h-full w-full object-cover" />
-                    {rank >= 0 && (
-                      <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">
-                        {rank + 1}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              <StagedRows
+                first={40}
+                rows={shownPhotos.map((p, i) => {
+                  const rank = media.indexOf(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={rank >= 0}
+                      aria-label={`${p.title ?? `Photo ${i + 1}`}${p.used ? ", déjà utilisée" : ""}`}
+                      title={p.title ?? undefined}
+                      disabled={rank < 0 && media.length >= PHOTOS_MAX}
+                      onClick={() => setMedia(rank >= 0 ? media.filter((x) => x !== p.id) : [...media, p.id])}
+                      className={cn(
+                        "relative aspect-3/4 overflow-hidden rounded-lg border-2 bg-surface-3 disabled:opacity-50",
+                        rank >= 0 ? "border-accent" : "border-transparent hover:border-border-strong",
+                      )}
+                    >
+                      <Img
+                        src={`/media/${p.id}?vignette=1`}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                      {rank >= 0 && (
+                        <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">
+                          {rank + 1}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              />
             </div>
           ) : (
             <p className="text-sm">
               Aucune photo pour l&apos;instant.{" "}
-              <Link href="/instagram/photos" className="text-accent underline">
+              <Link href={`/instagram/photos?e=${establishmentId}`} className="text-accent underline">
                 Ajouter dans Mes photos
               </Link>
+            </p>
+          )}
+          {photosTotal > photos.length && (
+            <p className="mt-3 text-sm text-muted">
+              {photos.length} photos proposées : les plus récentes et celles de vos plats.
             </p>
           )}
           <p className="mt-3 text-sm text-muted">
@@ -427,24 +531,27 @@ export function XhsComposer({
             Titre ({len(title)} sur {TITLE_MAX})
           </Label>
           <Input id="xhs-title" lang="zh" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <div className="mt-3">
-            <Label htmlFor="xhs-body">
-              Texte ({len(fullText(body, tags))} sur {BODY_MAX}, hashtags compris)
-            </Label>
-            <textarea
-              id="xhs-body"
-              lang="zh"
-              rows={9}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              className={area}
-            />
-          </div>
-          <div className="mt-3 rounded-lg bg-surface-2 px-4 py-3 text-sm" data-xhs-french>
-            <p className="font-semibold">{french ? "Ce que dit le texte, en français" : "Texte chinois modifié"}</p>
-            <p className="mt-1 whitespace-pre-line leading-relaxed">
-              {french || "La traduction ne suit plus. Faites relire votre version, ou choisissez de nouveau un sujet."}
-            </p>
+          <div className="mt-3 grid gap-3 xl:grid-cols-2">
+            <div>
+              <Label htmlFor="xhs-body">
+                Texte ({len(fullText(body, tags))} sur {BODY_MAX}, hashtags compris)
+              </Label>
+              <textarea
+                id="xhs-body"
+                lang="zh"
+                rows={9}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                className={area}
+              />
+            </div>
+            <div className="rounded-lg bg-surface-2 px-4 py-3 text-sm xl:mt-6" data-xhs-french>
+              <p className="font-semibold">{french ? "Ce que dit le texte, en français" : "Texte chinois modifié"}</p>
+              <p className="mt-1 whitespace-pre-line leading-relaxed">
+                {french ||
+                  "La traduction ne suit plus. Faites relire votre version, ou choisissez de nouveau un sujet."}
+              </p>
+            </div>
           </div>
         </Card>
 
@@ -490,7 +597,7 @@ export function XhsComposer({
         </Card>
       </div>
 
-      <aside className="grid min-w-0 gap-4 lg:sticky lg:top-4">
+      <div className="grid min-w-0 gap-4 lg:sticky lg:top-20">
         <Card aria-label="Aperçu">
           <CardTitle>Aperçu</CardTitle>
           <div className="mx-auto flex aspect-3/4 max-h-96 max-w-full items-center justify-center overflow-hidden rounded-lg bg-surface-3">
@@ -508,21 +615,34 @@ export function XhsComposer({
         </Card>
         <Card>
           <CardTitle>Contrôle avant publication</CardTitle>
-          <ul className="space-y-2 text-sm" data-xhs-checks>
-            {checks.map((c) => (
-              <li key={c.code} className="flex gap-3">
-                <strong
-                  className={cn(
-                    "w-15 shrink-0",
-                    c.state === "bon" ? "text-success" : c.state === "voir" ? "text-warning" : "text-danger",
-                  )}
-                >
-                  {c.state === "bon" ? "Bon" : c.state === "voir" ? "À voir" : "Corriger"}
-                </strong>
-                <span>{c.label}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="text-sm" data-xhs-checks>
+            {aReprendre.length > 0 && (
+              <ul className="mb-3 space-y-2">
+                {aReprendre.map((c) => (
+                  <li
+                    key={c.code}
+                    className={cn(
+                      "rounded-lg border px-3 py-2",
+                      c.state === "voir" ? "border-warning/40 bg-warning/5" : "border-danger/40 bg-danger/5",
+                    )}
+                  >
+                    <strong className={c.state === "voir" ? "text-warning" : "text-danger"}>
+                      {c.state === "voir" ? "À voir" : "Corriger"}
+                    </strong>{" "}
+                    {c.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ul className="space-y-1.5 text-muted">
+              {bons.map((c) => (
+                <li key={c.code} className="flex gap-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-label="Bon" />
+                  <span>{c.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
           <Button type="button" className="mt-4 w-full" disabled={!!blocked || busy} onClick={save}>
             {busy ? "Enregistrement…" : "Programmer"}
           </Button>
@@ -530,7 +650,7 @@ export function XhsComposer({
             {error && <Alert tone="danger" title={error} />}
           </div>
         </Card>
-      </aside>
+      </div>
     </div>
   );
 }

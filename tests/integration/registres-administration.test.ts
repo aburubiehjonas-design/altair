@@ -31,11 +31,8 @@ import { Money } from "@/lib/finance";
 import { adminCalendar, saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
 import { saveCashSettings } from "@/lib/services/finance/cash-position";
 import { dishStats, listDishChecks, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
-import {
-  createDefaultServices,
-  createReservation,
-  setReservationStatus,
-} from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import {
   addToWaitlist,
   convertWaitlist,
@@ -345,7 +342,7 @@ describe("immobilisations et crédit-bail", () => {
   it("factures proposées : 500 € HT et plus, sans denrées, pas encore inscrites ; Pennylane par catégorie", async () => {
     const oven = await invoice(supplierBig, "2026-04-01", "6000", { category: "cleaning_maintenance" });
     await invoice(supplierBig, "2026-04-02", "450", { category: "other" });
-    await db.insert(schema.pennylaneRecords).values({
+    const till = {
       organizationId: A.ctx.organizationId,
       establishmentId: est,
       kind: "supplier_invoice",
@@ -355,12 +352,24 @@ describe("immobilisations et crédit-bail", () => {
       thirdParty: "Caisse Exemple",
       date: "2026-05-01",
       amount: "1200",
-      tax: "200",
+      tax: "200" as string | null,
       categories: [{ id: "1", label: "Immobilisations corporelles", weight: "1", groupId: null }],
-    });
+    };
+    // C19-112 : TVA inconnue = HT inconnu, jamais le TTC ; ni avoir, ni facture archivée.
+    await db
+      .insert(schema.pennylaneRecords)
+      .values([
+        till,
+        { ...till, externalId: "pl-2", date: "2026-04-30", tax: null },
+        { ...till, externalId: "pl-3", amount: "-1200", tax: "-200" },
+        { ...till, externalId: "pl-4", raw: { archived_at: "2026-05-02T10:00:00Z" } },
+      ]);
     const sug = await assetSuggestions(A.ctx, est, today);
     expect(sug.purchases.map((p) => p.id)).toEqual([oven]);
-    expect(sug.pennylane.map((p) => p.totalHt)).toEqual(["1000.00"]);
+    expect(sug.pennylane.map((p) => [p.totalHt, p.amount])).toEqual([
+      ["1000.00", "1200.0000"],
+      [null, "1200.0000"],
+    ]);
     // FIN-008 : avant inscription, le four est une charge d'avril ; après, sa dotation est répartie sur sa durée d'usage.
     const april = { from: "2026-04-01", to: "2026-04-30" };
     const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) =>
@@ -518,7 +527,7 @@ describe("immobilisations et crédit-bail", () => {
     expect(cat(after, "rent")).toBe("2400.00");
     expect(cat(await getOperatingResult(A.ctx, [est], year), "rent")).toBe(rentYear);
     expect(after.chargesHt.warnings.join(" ")).toMatch(
-      /1 bien du registre des immobilisations sans pièce d'achat liée \(Trancheuse\), mais amorti\. Si la facture est aussi saisie en charge .* comptée deux fois : liez-la/,
+      /1 bien du registre des immobilisations sans pièce d'achat liée \(Trancheuse\), mais amorti\. Si la facture est aussi saisie en charge .* comptée deux fois\.(?! *Conformité)/,
     );
   });
 
@@ -877,6 +886,28 @@ describe("calendrier fiscal et social", () => {
   });
 });
 
+describe("exercice et impôt de la société (audit 360° C07-053)", () => {
+  it("deux personnes : chacune garde ce qu'elle a changé, un champ non touché ne revient pas en arrière", async () => {
+    const lire = async () =>
+      (
+        await db
+          .select({ s: schema.companies.calendarSettings })
+          .from(schema.companies)
+          .where(eq(schema.companies.id, company))
+      )[0]!.s;
+    const vide = { companyId: company, fiscalYearEndMonth: "", corporateTax: "", dsnDay: "" } as const;
+    await saveCalendarSettings(A.ctx, vide);
+    await Promise.all([
+      saveCalendarSettings(A.ctx, { ...vide, fiscalYearEndMonth: "6" }, db, new Set(["corporateTax", "dsnDay"])),
+      saveCalendarSettings(A.ctx, { ...vide, corporateTax: "non" }, db, new Set(["fiscalYearEndMonth", "dsnDay"])),
+    ]);
+    expect(await lire()).toEqual({ fiscalYearEndMonth: 6, corporateTax: false, dsnDay: null });
+    // Vider un champ reste possible quand la personne l'a touché.
+    await saveCalendarSettings(A.ctx, vide, db, new Set(["corporateTax", "dsnDay"]));
+    expect(await lire()).toEqual({ fiscalYearEndMonth: null, corporateTax: false, dsnDay: null });
+  });
+});
+
 describe("contrôle qualité par plat", () => {
   it("cible par plat (recipes.manage), contrôle au passe par un cuisinier, verdict et statistiques", async () => {
     await expect(setDishTarget(cook(), { recipeId: recipe, portionWeightG: "320" })).rejects.toThrow(
@@ -902,6 +933,10 @@ describe("contrôle qualité par plat", () => {
       new Date("2026-12-01T12:20:00Z"),
     );
     expect(ko).toMatchObject({ conform: false, verdict: "trop_leger" });
+    // C01-210 : « 320.5 » répondait « Un choix n'est plus possible : rechargez la page ».
+    await expect(
+      recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, platingOk: "oui", weightG: "320.5" }),
+    ).rejects.toThrow(/Poids entre 1 et 20 000 g, sans virgule/);
     await expect(recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, platingOk: "non" })).rejects.toThrow(
       /dressage/i,
     );

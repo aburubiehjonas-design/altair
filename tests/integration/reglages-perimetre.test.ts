@@ -8,7 +8,8 @@ import {
   updateCompany,
 } from "@/lib/services/account/structure";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { createEmployee, teamNames } from "@/lib/services/team/team";
+import { createEmployee } from "@/lib/services/team/team";
+import { teamNames } from "@/lib/services/team/team-lecture";
 import { signatureLog } from "@/lib/services/team/planning-signatures";
 import { suggestionsFromInvoice, suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -78,6 +79,15 @@ describe("Données d'un autre établissement", () => {
     );
     expect(await signatureLog(A.ctx, other.id)).toHaveLength(1);
     expect(await signatureLog(limited(), other.id)).toEqual([]);
+    expect((await signatureLog(A.ctx, other.id))[0]).toMatchObject({ ip: "203.0.113.7" });
+    // Chef et contrôleur : la date et l'empreinte, pas l'adresse de connexion ni l'appareil personnel (C02-133).
+    for (const role of ["chef", "controller"] as const)
+      expect((await signatureLog({ ...A.ctx, role }, other.id))[0]).toMatchObject({
+        ip: null,
+        userAgent: null,
+        account: null,
+        hash: "x",
+      });
   });
 
   it("demande d'avoir depuis une commande ou une facture d'un autre établissement : introuvable, sans page d'erreur", async () => {

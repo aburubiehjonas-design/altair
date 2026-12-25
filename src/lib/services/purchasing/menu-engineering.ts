@@ -3,6 +3,7 @@
  * Marge au prix d'achat actuel, composition des fiches en vigueur le jour de chaque vente (K-115) : estimation de gestion, pas un résultat comptable.
  * Droits : « recipes.view » ET « sales.view » (les prix moyens et marges révèlent le CA), chaque établissement contrôlé.
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { eq } from "drizzle-orm";
@@ -57,17 +58,18 @@ export async function menuEngineering(
   assertPermission(ctx, "recipes.view");
   assertPermission(ctx, "sales.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(period.from) || !/^\d{4}-\d{2}-\d{2}$/.test(period.to) || period.from > period.to)
+  if (!isCalendarDay(period.from) || !isCalendarDay(period.to) || period.from > period.to)
     throw new MenuEngineeringError("Période invalide.");
-  const [theo, recipes, costItems, [org]] = await Promise.all([
+  const [theo, costItems, [org]] = await Promise.all([
     computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx),
-    listRecipes(ctx, { includeArchived: true }, dbx),
     recipeCostItemsUnchecked(ctx, dbx),
     dbx
       .select({ isDemo: schema.organizations.isDemo })
       .from(schema.organizations)
       .where(eq(schema.organizations.id, ctx.organizationId)),
   ]);
+  const mapped = [...new Set(theo.mappings.flatMap((m) => (m.recipeId ? [m.recipeId] : [])))];
+  const recipes = await listRecipes(ctx, { includeArchived: true, ids: mapped }, dbx);
   const costs = new Map(recipes.map((r) => [r.recipe.id, r]));
   // Coût des portions vendues avec la version de fiche en vigueur sur chaque tranche (K-115) : Σ coût d'une portion × portions.
   // Prix à la date de vente (FIN-014) : chaque mois de vente est chiffré au dernier prix connu à la fin de ce mois.
@@ -88,7 +90,11 @@ export async function menuEngineering(
     const priced = await recipeCostItemsAtUnchecked(ctx, chunk.to < today ? chunk.to : today, costItems, dbx);
     for (const id of priced.fallback) fallbackItems.add(id);
     for (const seg of t.segments) {
-      const segCosts = costRecipeGraph([...seg.graph.values()], priced.items);
+      const segCosts = costRecipeGraph(
+        [...seg.graph.values()],
+        priced.items,
+        seg.mapped.map((m) => m.recipeId),
+      );
       for (const m of seg.mapped) {
         const c = segCosts.get(m.recipeId)?.costPerPortion ?? null;
         const cur = soldCost.get(m.key) ?? { cost: Money.zero(), known: true, quantity: new D(0) };
@@ -162,7 +168,7 @@ export async function menuEngineering(
     reliability: value === null ? "none" : coverage.reliability,
     formula,
     sources: [
-      "Ventes importées (format v2)",
+      "Ventes importées, détaillées par produit",
       "Correspondances Ventes ↔ fiches",
       "Fiches techniques (version en vigueur à la date de vente, prix d'achat du mois de la vente)",
     ],

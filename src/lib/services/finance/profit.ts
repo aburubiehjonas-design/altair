@@ -5,11 +5,13 @@
  * pointages et contrats, charges) : aucune saisie dans cette vue, sauf les paramètres de l'impôt (repli à valider par
  * l'expert-comptable). Ce n'est ni le résultat comptable (Pennylane) ni l'impôt déclaré.
  */
+import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
   DEFAULT_CORPORATE_TAX,
@@ -38,18 +40,22 @@ import {
   type ProfitLine,
   type ProfitRow,
 } from "@/lib/finance";
+import { addDays, addMonthsClamped } from "@/lib/finance/recurrence";
 import { listSales } from "@/lib/services/finance/sales";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import {
   loadOperatingInputs,
+  booksSales,
   operatingResultFromInputs,
   type OperatingInputs,
 } from "@/lib/services/steering/reporting";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
+import { souffleur } from "@/lib/web/souffleur";
 import { TtlCache } from "@/lib/cache/ttl";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import { DomainError } from "@/lib/errors";
+import { garder } from "@/lib/web/saisie-fusion";
+import { DomainError, seulementRefus } from "@/lib/errors";
 
 export class ProfitError extends DomainError {}
 
@@ -118,6 +124,8 @@ export async function saveCorporateTaxSettings(
   ctx: AccessContext,
   input: z.input<typeof corporateTaxSchema>,
   dbx: DB = defaultDb,
+  /** Champs non touchés à l'écran : ils gardent la valeur enregistrée entre-temps par quelqu'un d'autre (C07-057). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "budget.manage");
   const data = corporateTaxSchema.parse(input);
@@ -143,20 +151,20 @@ export async function saveCorporateTaxSettings(
       await requireEstablishment(ctx, e.id, dbx);
       allowed = true;
       break;
-    } catch {
-      /* hors périmètre */
+    } catch (e) {
+      seulementRefus(e); // hors périmètre
     }
   }
   if (!allowed) throw new ProfitError("Société hors de votre périmètre.");
-  const tax = {
-    reducedRateEligible: data.reducedRateEligible,
-    reducedRatePct: data.reducedRatePct,
-    reducedThreshold: data.reducedThreshold,
-    normalRatePct: data.normalRatePct,
-    sourceNote: data.sourceNote,
-    updatedAt: new Date().toISOString(),
-  };
-  await dbx.transaction(async (tx) => {
+  await requireWholeCompany(ctx, data.companyId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ tax: c.taxSettings })
+      .from(c)
+      .where(and(eq(c.id, data.companyId), eq(c.organizationId, ctx.organizationId)))
+      .for("no key update");
+    const { companyId: _c, ...saisie } = data;
+    const tax = { ...garder(saisie, row?.tax, untouched), updatedAt: new Date().toISOString() };
     await tx
       .update(c)
       .set({ taxSettings: tax })
@@ -170,8 +178,8 @@ export async function saveCorporateTaxSettings(
       before: before.tax ?? null,
       after: tax,
     });
+    return tax;
   });
-  return tax;
 }
 
 /** Revient aux valeurs par défaut (audit `company.tax_settings.reset`). */
@@ -197,11 +205,12 @@ export async function resetCorporateTaxSettings(ctx: AccessContext, companyId: s
       await requireEstablishment(ctx, e.id, dbx);
       allowed = true;
       break;
-    } catch {
-      /* hors périmètre */
+    } catch (e) {
+      seulementRefus(e); // hors périmètre
     }
   }
   if (!allowed) throw new ProfitError("Société hors de votre périmètre.");
+  await requireWholeCompany(ctx, companyId, dbx);
   await dbx.transaction(async (tx) => {
     await tx
       .update(c)
@@ -225,6 +234,8 @@ export interface CompanyTax {
   companyId: string;
   companyName: string;
   establishmentIds: string[];
+  /** Droit de changer les paramètres : la personne voit tous les établissements de la société (C13-022). */
+  canEdit: boolean;
   current: EffectiveTaxRate;
   previous: EffectiveTaxRate | null;
 }
@@ -245,7 +256,8 @@ export interface ProfitBreakdown {
   total: ProfitRow;
   taxes: CompanyTax[];
   hourly: HourlyView | null;
-  canEditTax: boolean;
+  /** Tout le chiffre d'affaires vient du comptable : aucune vente de caisse n'est attendue (C19-138). */
+  revenueFromBooks: boolean;
 }
 
 /** Taux d'impôt des exercices déjà passés (comparaison N-1), 10 minutes (v0.572). */
@@ -341,7 +353,7 @@ export async function getProfitBreakdown(
   const compWindow = comparePeriod ? envelope([comparePeriod, ...bucketComps.filter((p): p is Period => !!p)]) : null;
 
   const groups = await companyGroups(ctx, establishmentIds, dbx);
-  const withDetail = hasPermission(ctx, "team.view");
+  const withDetail = canSeePayByPerson(ctx);
 
   // Taux effectif par société sur l'exercice en cours jusqu'à la fin de la période affichée (FIN-010) : le même jour
   // donne le même taux qu'on regarde le jour, la semaine ou le mois. Les entrées de l'exercice sont lues une fois.
@@ -376,10 +388,13 @@ export async function getProfitBreakdown(
     // FIN-010 : seuls les jours couverts par ALTAIR (depuis la première vente de l'exercice) sont annualisés ; avant, ALTAIR
     // ne sait rien et compter ces jours comme nuls ferait baisser le taux. Aucune vente sur l'exercice : taux manquant.
     const ests = new Set(g.establishmentIds);
-    const first = w
-      .inputs!.sales.filter((s) => ests.has(s.establishmentId) && s.businessDate >= p.from && s.businessDate <= p.to)
-      .map((s) => s.businessDate)
-      .sort()[0];
+    const till = w.inputs!.sales.filter((s) => ests.has(s.establishmentId));
+    // C19-084 : sans caisse, l'exercice est couvert par les mois entiers du comptable (sinon le bénéfice avant impôt
+    // s'affiche mais l'impôt reste manquant). Les jours après son dernier mois n'ont pas de chiffre d'affaires : non comptés.
+    const books = booksSales(w.inputs!.books, ests, p, todayParis(), till).sales.map((s) => s.businessDate);
+    const tillDays = till.map((s) => s.businessDate).filter((d) => d >= p.from && d <= p.to);
+    const first = [...tillDays, ...books].sort()[0];
+    const to = tillDays.length || !books.length ? p.to : addDays(addMonthsClamped(books.sort().at(-1)!, 1), -1);
     if (!first) return missingTaxRate(g.settings, p);
     // NEW-004 : un début d'exercice sans ventes est une FERMETURE (jours comptés, exercice complet) quand ALTAIR avait des
     // ventes dans les 60 jours précédant l'exercice et que le trou dure au plus 92 jours. Sinon (données arrivées en cours
@@ -389,8 +404,9 @@ export async function getProfitBreakdown(
       const before = await lastSaleBefore(g.establishmentIds, p.from);
       if (before && dayDiff(before, p.from) <= 60) from = p.from;
     }
-    const covered: Period = { from, to: p.to };
-    const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail);
+    const covered: Period = { from, to };
+    await auTourSuivant();
+    const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail, { amountOnly: true });
     if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
     return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);
   };
@@ -416,10 +432,13 @@ export async function getProfitBreakdown(
     ratesFor(viewPeriod.to),
     compWindow && comparePeriod ? ratesFor(comparePeriod.to) : null,
   ]);
+  const mayTax = hasPermission(ctx, "budget.manage");
+  const editable = await Promise.all(groups.map(async (g) => mayTax && (await coversCompany(ctx, g.companyId, dbx))));
   const taxes: CompanyTax[] = groups.map((g, i) => ({
     companyId: g.companyId,
     companyName: g.companyName,
     establishmentIds: g.establishmentIds,
+    canEdit: editable[i]!,
     current: curRates[i]!,
     previous: prevRates ? prevRates[i]! : null,
   }));
@@ -441,12 +460,21 @@ export async function getProfitBreakdown(
     );
   };
 
-  const rows: ProfitRow[] = buckets.map((b, i) => ({
-    ...b,
-    line: lineFor(cur, b.period, "current"),
-    compare:
-      prev && bucketComps[i] ? { period: bucketComps[i]!, line: lineFor(prev, bucketComps[i]!, "previous") } : null,
-  }));
+  // Une année de tranches se calcule d'un trait : entre deux, le serveur répond aux autres personnes (C12-115).
+  const souffle = souffleur();
+  const rows: ProfitRow[] = [];
+  for (const [i, b] of buckets.entries()) {
+    await souffle();
+    const line = lineFor(cur, b.period, "current");
+    await souffle();
+    rows.push({
+      ...b,
+      line,
+      compare:
+        prev && bucketComps[i] ? { period: bucketComps[i]!, line: lineFor(prev, bucketComps[i]!, "previous") } : null,
+    });
+  }
+  await souffle();
   const total: ProfitRow =
     granularity === "hour"
       ? rows[0]!
@@ -490,7 +518,9 @@ export async function getProfitBreakdown(
     total,
     taxes,
     hourly,
-    canEditTax: hasPermission(ctx, "budget.manage"),
+    revenueFromBooks:
+      operatingResultFromInputs(cur, viewPeriod, establishmentIds, false, { amountOnly: true }).revenueFromBooks ===
+      "all",
   };
 }
 
@@ -518,7 +548,13 @@ async function hourlyFor(
       })
       .from(s)
       .where(
-        and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), eq(s.date, date)),
+        and(
+          eq(s.organizationId, ctx.organizationId),
+          inArray(s.establishmentId, establishmentIds),
+          eq(s.date, date),
+          // Salarié absent : son service reste au planning, mais sa paie n'est pas dans la journée (C19-105).
+          expectedShift(),
+        ),
       ),
   ]);
   const byHour: Money[] = Array.from({ length: 24 }, () => Money.zero());

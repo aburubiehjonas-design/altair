@@ -20,25 +20,51 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
-  "stripe-objects.ts": "client et tarifs chez Stripe, appelé par subscription.ts qui vérifie le propriétaire",
-  "einvoices.ts": "factures d'AJM transmises par le planificateur, sans personne connectée",
-  "subscription-sync.ts":
-    "état relu chez Stripe (événement signé, planificateur) ou action déjà gardée par subscription.ts",
+  "invoices.ts":
+    "factures de l'abonnement, émises par le planificateur ou par subscription.ts et collections.ts, déjà gardés",
+  "einvoices.ts": "factures de l'éditeur transmises par le planificateur, sans personne connectée",
   "trials.ts": "empreinte de la période gratuite, écrite à l'attribution de l'offre (offer.ts, planificateur)",
+  "offer.ts": "offre attribuée à l'inscription, dans la transaction de la confirmation, sans personne connectée",
+  "google-posts-envoi.ts":
+    "passe du planificateur ; « publier maintenant » passe par publishGooglePostNow (google-posts), qui vérifie marketing.manage",
+  "social-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une légende",
+  "pennylane-write.ts": "droit pennylane.write vérifié par target (pennylane-write-commun)",
+  "pennylane-write-commandes.ts": "droit pennylane.write vérifié par target (pennylane-write-commun)",
+  "pennylane-write-creation.ts": "droit pennylane.write vérifié par establishmentTarget (pennylane-write-commun)",
+  "catalogue-copie.ts":
+    "interne : copie chez un restaurant dans la transaction des services de la base Achats, qui vérifient assertCatalogManager ou assertAdmin",
+  "catalogue-report.ts":
+    "interne : report d'une modification dans la transaction des services de la base Achats, qui vérifient assertCatalogManager",
+  "avis-auto-programmation.ts":
+    "appelé dans la transaction de syncGoogleReviews, qui vérifie le droit (google-business.ts)",
+  "template-packs.ts":
+    "interne : suite d'un changement de colis, updateProduct et la base Achats ALTAIR ont déjà vérifié le droit",
+  "recipe-doses.ts":
+    "interne : suite d'un changement d'unité, updateProduct et convertItemToContentUnit ont déjà vérifié stock.manage",
+  "notification-waiting.ts": "envois en attente arrêtés, appelée par le centre de notifications et le planificateur",
+  "mail-retours.ts": "avis de non-remise de la boîte d'ALTAIR, lus par le planificateur sans utilisateur",
+  "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",
+  "ialtair-oubli.ts": "effacement d'une personne : droit vérifié par l'appelant (fiche client, durées de conservation)",
+  "tablet-people.ts":
+    "nom effacé dans la transaction d\'un appelant qui a vérifié le droit et écrit le journal (client supprimé, fin de conservation)",
   "account-erasure.ts":
     "appelé dans la transaction d'un service déjà gardé (suppression d'un client par ALTAIR) ou du planificateur (fin de conservation)",
+  "connexions-coupees.ts":
+    "passe du planificateur, sans personne connectée : un message aux responsables des connexions, un repère sur la connexion",
+  "preuves-pointage.ts":
+    "rangement technique des preuves de pointage, appelé par clock.ts (droit vérifié) et par le planificateur (C12-010)",
   "file-encryption.ts":
     "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
-  "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
   "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",
   "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
+  "google-moderation.ts":
+    "relecture des publications chez Google par le planificateur, sans personne connectée ; la publication relue était déjà gardée",
   "google-review-cleanup.ts":
     "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",
+  "visits.ts": "sous-requêtes de comptage (tampons, visites) ; droit et établissement vérifiés par l'appelant",
   "waitlist-offer.ts":
     "appelée seulement dans la transaction d'une annulation déjà gardée (reservations.ts, ou lien client à jeton de reservation-self-service.ts)",
-  "offer.ts":
-    "offre donnée par ALTAIR à la confirmation de l'adresse (compte pas encore connecté) ou par la passe du fondateur, déjà gardée",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
   "ape-refresh.ts":
     "tâche planifiée du serveur (nouveau code APE relu dans l'annuaire public), aucune personne derrière",
@@ -47,6 +73,7 @@ const NO_PERMISSION: Record<string, string> = {
   "pennylane-changes.ts":
     "tâche planifiée du serveur (changements Pennylane toutes les 5 minutes), aucune personne derrière",
   "planning-notices.ts": "tâche planifiée et suite d'une publication déjà gardée dans planning.ts",
+  "public-sources.ts": "état de lecture des sources publiques communes à tous, aucune donnée d'un restaurant",
   "product-photo-store.ts": "photothèque publique partagée (photos libres), aucune donnée d'un restaurant",
   "product-photos.ts": "cache en mémoire des photos publiques",
   "reservation-self-service.ts": "page publique du client, protégée par un jeton secret à usage limité",
@@ -56,13 +83,13 @@ const NO_PERMISSION: Record<string, string> = {
   "edit-conflict.ts":
     "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",
   "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
+  "close-invites.ts":
+    "annule les liens d'invitation d'un compte, appelé dans la transaction d'un retrait d'accès ou d'un mot de passe fixé (services gardés), ou du départ d'un salarié",
   "client-measures.ts":
     "mesures de vitesse anonymes envoyées par les navigateurs (/api/mesures, limitées par IP) et purge planifiée ; le rapport est lu par une page réservée à l'administrateur de la plateforme",
 };
 
 const NO_ORGANIZATION: Record<string, string> = {
-  "account-erasure.ts":
-    "compte de personne, sans organisation : l'appelant vérifie avant qu'il n'appartient plus à aucune société",
   "file-encryption.ts":
     "planificateur : rechiffre les pièces de toutes les organisations, sans en lire ni changer le sens",
   "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",

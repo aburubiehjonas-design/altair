@@ -1,13 +1,16 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
+import { DomainError } from "@/lib/errors";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import {
   TalentError,
   cancelReview,
+  fileSignedReview,
   planReview,
   saveReviewSheet,
   signReviewSheet,
@@ -42,7 +45,7 @@ async function run(
     )
       return { status: "error", message: e.message };
     console.error("[rh entretiens]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   for (const p of paths) revalidatePath(p);
   return { status: "success", message };
@@ -81,9 +84,9 @@ export async function startInterviewAction(f: FormData) {
   try {
     id = await startReviewNow(s.ctx, str(f, "employeeId"), kindOf(f));
   } catch (e) {
-    if (!(e instanceof TalentError)) console.error("[rh entretiens] début", e);
+    if (!(e instanceof DomainError)) console.error("[rh entretiens] début", e);
     redirect(
-      `/rh/entretiens?${est ? `e=${est}&` : ""}erreur=${encodeURIComponent(e instanceof TalentError ? e.message : "Erreur technique : réessayez.")}`,
+      `/rh/entretiens?${est ? `e=${est}&` : ""}erreur=${encodeURIComponent(e instanceof DomainError ? e.message : "Erreur technique : réessayez.")}`,
     );
   }
   revalidatePath("/rh/entretiens");
@@ -113,6 +116,12 @@ export async function interviewSheetAction(_p: FormState, f: FormData): Promise<
   const id = str(f, "id");
   return run(
     async (ctx) => {
+      const autre = await changedByOther(
+        ctx,
+        { entityType: "employee_review", entityId: id, action: "review.sheet.save" },
+        f,
+      );
+      if (autre) throw new TalentError(autre);
       if (str(f, "intent") !== "sign") {
         await saveReviewSheet(ctx, id, sheetOf(f));
         return "Fiche enregistrée (pas encore signée).";
@@ -123,6 +132,19 @@ export async function interviewSheetAction(_p: FormState, f: FormData): Promise<
       };
       await signReviewSheet(ctx, id, sheetOf(f), sig, reviewReportPdf);
       return "Fiche signée et rangée dans le dossier du salarié (Documents).";
+    },
+    [...PATHS, `/rh/entretiens/${id}`],
+  );
+}
+
+/** Fiche signée restée sans son PDF : le fabriquer et le ranger. */
+export async function fileInterviewPdfAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const id = str(f, "id");
+  return run(
+    async (ctx) => {
+      await fileSignedReview(ctx, id, reviewReportPdf);
+      return "PDF signé rangé dans le dossier du salarié (Documents).";
     },
     [...PATHS, `/rh/entretiens/${id}`],
   );

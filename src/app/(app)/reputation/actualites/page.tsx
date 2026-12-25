@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { versionActualite } from "@/lib/marketing/version-vue";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { Plus, Settings } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
 import { TOPIC_LABELS, sourceLabel, statusInfo } from "@/lib/google-posts/rules";
-import { accessState, googlePostQueue, listGooglePosts, publishReadiness } from "@/lib/services/marketing/google-posts";
+import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { googlePostQueue, isStoppedGooglePost, listGooglePosts } from "@/lib/services/marketing/google-posts";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -19,7 +22,20 @@ const small =
 
 type Post = Awaited<ReturnType<typeof listGooglePosts>>[number];
 
-function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; showEst: boolean; today: string }) {
+function PostCard({
+  p,
+  manage,
+  showEst,
+  today,
+  inDay = false,
+}: {
+  p: Post;
+  manage: boolean;
+  showEst: boolean;
+  today: string;
+  /** Dans le calendrier : le jour est déjà le titre de la case. */
+  inDay?: boolean;
+}) {
   const st = statusInfo(p.status);
   return (
     <div
@@ -29,10 +45,10 @@ function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; sho
     >
       <Link href={`/reputation/actualites/${p.id}`} className="block hover:text-accent">
         <span className="block text-xs font-semibold">
-          {frLongDay(p.day, today)} · {p.time}
+          {inDay ? p.time : `${frLongDay(p.day, today)} · ${p.time}`}
           {showEst ? ` · ${p.establishmentName}` : ""}
         </span>
-        <span className="mt-0.5 line-clamp-3 block text-sm leading-snug">{p.summary}</span>
+        <span className="mt-0.5 line-clamp-3 text-sm leading-snug">{p.summary}</span>
         <span className="block text-xs text-muted">
           {TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}
         </span>
@@ -62,7 +78,7 @@ function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; sho
         <div className="mt-2 flex flex-wrap gap-2">
           <ActionForm
             action={approveGooglePostAction}
-            hidden={{ id: p.id }}
+            hidden={{ id: p.id, vue: versionActualite(p) }}
             submit="Valider"
             pending="…"
             buttonClass={small}
@@ -73,7 +89,7 @@ function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; sho
             hidden={{ id: p.id }}
             submit="Écarter"
             pending="…"
-            confirm="Écarter cette actualité ?"
+            confirm="Écarter cette actualité ? Elle ne sera pas publiée sur Google."
             buttonClass={`${small} text-danger`}
             className="space-y-0"
           />
@@ -82,6 +98,10 @@ function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; sho
     </div>
   );
 }
+
+/** « dim. 27 » : les jours libres tiennent sur une ligne ou deux. */
+const shortDay = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" });
 
 export default async function GooglePostsPage({
   searchParams,
@@ -94,6 +114,8 @@ export default async function GooglePostsPage({
   if (!scope.establishments.length) return <EmptyState title="Aucun établissement accessible" />;
   const manage = hasPermission(s.ctx, "reviews.manage");
   const today = todayParis();
+  // Restaurant choisi gardé d'une page à l'autre.
+  const q = scope.selection === "all" ? "" : `?e=${scope.selection}`;
   const days = Array.from({ length: 14 }, (_, i) => addDaysIso(today, i));
   const [posts, queue, states] = await Promise.all([
     listGooglePosts(s.ctx, scope.establishmentIds, today, days[13]!),
@@ -107,32 +129,36 @@ export default async function GooglePostsPage({
     ),
   ]);
   const showEst = scope.establishmentIds.length > 1;
-  const blocking = states.filter((x) => !x.r.ready);
+  const blocking = groupBlocked(states);
   const published = (
     await listGooglePosts(s.ctx, scope.establishmentIds, addDaysIso(today, -30), addDaysIso(today, -1))
   )
     .filter((p) => p.status === "publie")
     .reverse();
   const toApprove = queue.filter((p) => p.status === "brouillon");
-  const problems = queue.filter((p) => p.status !== "brouillon");
+  const problems = queue.filter(isStoppedGooglePost);
+  // Échec passager : ALTAIR réessaie seul, rien à corriger.
+  const retrying = queue.filter((p) => p.status === "echec" && p.nextAttemptAt);
+  const freeDays = days.filter((d) => !posts.some((p) => p.day === d));
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         eyebrow="Marketing · Google"
         title="Actualités Google"
-        description="Des actualités publiées sur votre fiche Google aux jours choisis : ALTAIR les prépare à partir de vos vraies données (menu du jour, événements, fermetures, plats les plus vendus, moments de l'année, beaux avis), vous relisez et validez, ou vous laissez partir automatiquement."
+        description="Préparées avec vos vraies données. Vous validez, ou elles partent seules."
         actions={
           manage ? (
             <div className="flex flex-wrap gap-2">
               <Link
-                href="/reputation/actualites/nouvelle"
+                href={`/reputation/actualites/nouvelle${q}`}
                 className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"
               >
                 <Plus className="h-4 w-4" aria-hidden />
                 Écrire une actualité
               </Link>
               <Link
-                href="/reputation/actualites/reglages"
+                href={`/reputation/actualites/reglages${q}`}
                 className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10"
               >
                 <Settings className="h-4 w-4" aria-hidden />
@@ -146,19 +172,15 @@ export default async function GooglePostsPage({
         {blocking.length === 0 ? (
           <Alert tone="success" title={states[0]?.r.text ?? "Google relié."} />
         ) : (
-          blocking.map((x) => (
+          blocking.map(({ first, who }) => (
             <Alert
-              key={x.id}
-              tone={x.r.code === "demo" ? "demo" : "warning"}
-              title={`${showEst ? `${x.name} : ` : ""}${x.r.text}`}
+              key={first.id}
+              tone={first.r.code === "demo" ? "demo" : "warning"}
+              title={`${who ? `${who} : ` : ""}${first.r.text}`}
             >
-              {x.r.href && (
-                <Link href={x.r.href} className="underline">
-                  {x.r.code === "account"
-                    ? "Comptes à relier"
-                    : x.r.code === "stop"
-                      ? "Automatisations"
-                      : "Réglages › Connexions"}
+              {first.r.href && (
+                <Link href={first.r.href} className="underline">
+                  {first.r.code === "stop" ? "Automatisations" : "Réglages › Connexions"}
                 </Link>
               )}
             </Alert>
@@ -178,12 +200,24 @@ export default async function GooglePostsPage({
         </Card>
       )}
       {problems.length > 0 && (
-        <Card className="mb-4" data-gpost-problems>
+        <Card id="en-echec" className="mb-4 scroll-mt-20" data-gpost-problems>
           <CardTitle hint="Rien n'est publié tant qu'elles ne sont pas corrigées ou relancées.">
             En échec ou bloquées ({problems.length})
           </CardTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {problems.map((p) => (
+              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+            ))}
+          </div>
+        </Card>
+      )}
+      {retrying.length > 0 && (
+        <Card className="mb-4" data-gpost-retrying>
+          <CardTitle hint="Google n'a pas pu les prendre : ALTAIR réessaie tout seul.">
+            Nouvel essai prévu ({retrying.length})
+          </CardTitle>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {retrying.map((p) => (
               <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
             ))}
           </div>
@@ -195,7 +229,7 @@ export default async function GooglePostsPage({
           title="Aucune actualité prévue"
           action={
             manage ? (
-              <Link href="/reputation/actualites/reglages" className="text-sm text-accent hover:underline">
+              <Link href={`/reputation/actualites/reglages${q}`} className="text-sm text-accent hover:underline">
                 Choisir le rythme des actualités
               </Link>
             ) : undefined
@@ -205,32 +239,38 @@ export default async function GooglePostsPage({
           l&apos;IA si elle est activée, sinon avec ses modèles.
         </EmptyState>
       ) : (
-        <div
-          className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
-          data-gpost-calendar
-        >
-          {days.map((d) => {
-            const list = posts.filter((p) => p.day === d);
-            return (
-              <section
-                key={d}
-                className={`min-w-0 rounded-2xl border bg-surface-2/60 p-3 ${d === today ? "border-accent" : "border-border"}`}
-                aria-label={frLongDay(d, today)}
-              >
-                <h3 className="mb-2 text-xs font-semibold capitalize text-muted">{frLongDay(d, today)}</h3>
-                {list.length ? (
+        <>
+          <div
+            className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+            data-gpost-calendar
+          >
+            {days
+              .filter((d) => posts.some((p) => p.day === d))
+              .map((d) => (
+                <section
+                  key={d}
+                  className={`min-w-0 rounded-2xl border bg-surface-2/60 p-3 ${d === today ? "border-accent" : "border-border"}`}
+                  aria-label={frLongDay(d, today)}
+                >
+                  <h3 className="mb-2 text-xs font-semibold text-muted first-letter:uppercase">
+                    {frLongDay(d, today)}
+                  </h3>
                   <div className="space-y-2">
-                    {list.map((p) => (
-                      <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
-                    ))}
+                    {posts
+                      .filter((p) => p.day === d)
+                      .map((p) => (
+                        <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} inDay />
+                      ))}
                   </div>
-                ) : (
-                  <p className="text-xs text-muted">—</p>
-                )}
-              </section>
-            );
-          })}
-        </div>
+                </section>
+              ))}
+          </div>
+          {freeDays.length > 0 && (
+            <p className="mt-3 text-sm text-muted" data-gpost-free-days>
+              Rien de prévu : {freeDays.map(shortDay).join(", ")}.
+            </p>
+          )}
+        </>
       )}
       {published.length > 0 && (
         <Card className="mt-6">

@@ -1,10 +1,13 @@
 import { FormPending } from "@/components/ui/form-pending";
 import { chooseHaccpPersonAction } from "./actions";
+import { HautDePage } from "@/components/haccp/haut-de-page";
 import { cn } from "@/components/ui/cn";
 
 /**
  * « Qui enregistre ? » (audit 60 métiers A-08) : bandeau des prénoms sous l'en-tête de la tablette HACCP. Un appui suffit,
  * sans code ; la personne signe les relevés 30 minutes (prolongées à chaque page). Les personnes prévues aujourd'hui d'abord.
+ * L'en-tête défile avec la page : le bandeau se colle tout en haut, sous l'encoche (tour 7 : il laissait un vide de 64 px où
+ * la page défilait). Téléphone couché : il défile aussi, l'écran n'a que 390 px de haut.
  */
 export function HaccpWhoBar({
   people,
@@ -16,11 +19,12 @@ export function HaccpWhoBar({
   back: string;
 }) {
   if (!people.length) return null;
-  const chip = "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold";
+  const chip =
+    "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-semibold";
   return (
     <nav
       aria-label="Qui enregistre ?"
-      className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 border-b border-border bg-surface/95 px-4 py-2 backdrop-blur lg:px-8"
+      className="sticky top-[env(safe-area-inset-top)] z-10 border-b border-border bg-surface px-4 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-surface lg:px-8 [@media(max-height:480px)]:static"
       data-haccp-who
     >
       <div className="flex items-center gap-2 overflow-x-auto">
@@ -35,6 +39,8 @@ export function HaccpWhoBar({
             <button
               type="submit"
               aria-pressed={current === p.id}
+              data-person={p.id}
+              translate="no"
               className={cn(
                 chip,
                 current === p.id
@@ -71,9 +77,12 @@ export function HaccpWhoBar({
 export function HaccpWhoGate({
   people,
   back,
+  late = 0,
 }: {
   people: { id: string; name: string; today: boolean }[];
   back: string;
+  /** Tâches HACCP en retard à cet instant. */
+  late?: number;
 }) {
   return (
     <section
@@ -81,9 +90,15 @@ export function HaccpWhoGate({
       className="mx-auto max-w-2xl space-y-5 py-6 text-center"
       data-haccp-gate
     >
+      <HautDePage />
       <h1 id="haccp-gate-title" className="text-2xl font-bold">
         Qui êtes-vous ?
       </h1>
+      {late > 0 && (
+        <p className="rounded-2xl bg-danger px-4 py-3 font-semibold text-white" data-haccp-gate-late>
+          {late === 1 ? "1 tâche en retard" : `${late} tâches en retard`}
+        </p>
+      )}
       <p className="text-muted">Touchez votre prénom. Vos relevés seront signés à votre nom.</p>
       {/* Tour 6 HACCP (v0.863) : les prénoms en couleur sont au planning du jour ; sans cette phrase, les autres
           semblaient désactivés alors qu'ils se touchent aussi. */}
@@ -101,6 +116,7 @@ export function HaccpWhoGate({
             <button
               type="submit"
               data-haccp-gate-person
+              translate="no"
               className={cn(
                 "inline-flex min-h-16 w-full items-center justify-center rounded-2xl border px-4 text-lg font-semibold touch-manipulation",
                 p.today ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted",

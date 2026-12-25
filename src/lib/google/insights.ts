@@ -12,16 +12,8 @@
  * - Business Information v1 : GET /v1/locations/{id}?readMask=…
  * Les mêmes accès que les avis (demande d'accès Business Profile) sont nécessaires ; sans eux, Google répond quota 0.
  */
-import {
-  GBP_INFO,
-  GoogleError,
-  classifyError,
-  defaultFetcher,
-  httpsUri,
-  isLocationName,
-  type GoogleFetcher,
-} from "./business";
-import { fromGoogleHours, type WeekHours } from "./fiche-edit";
+import { GBP_INFO, GoogleError, call, defaultFetcher, httpsUri, isLocationName, type GoogleFetcher } from "./business";
+import { fromGoogleHours, fromGoogleSpecialHours, type SpecialDay, type WeekHours } from "./fiche-edit";
 import { logged } from "@/lib/fallback";
 
 export const GBP_PERF = "https://businessprofileperformance.googleapis.com/v1";
@@ -68,6 +60,8 @@ export interface FicheInfo {
   hours: string | null;
   openStatus: string | null;
   hasSpecialHours: boolean;
+  /** Jours exceptionnels à venir (tour 30) : montrés par la page publique du restaurant ; absents des relevés d'avant. */
+  specialDays?: SpecialDay[];
   /** Lien « laisser un avis » et lien Google Maps de la fiche (metadata, v0.303). */
   reviewUri?: string | null;
   mapsUri?: string | null;
@@ -78,7 +72,9 @@ export interface FicheInfo {
 }
 export interface GoogleInsights {
   fetchedAt: string;
-  /** Jour par jour sur 28 jours glissants (fin = veille) et les 28 jours d'avant, pour l'évolution. */
+  /** Dernier jour que Google avait déjà compté (2 à 3 jours de retard) ; absent des relevés d'avant la v0.1023. */
+  through?: string;
+  /** Jour par jour sur 28 jours glissants (fin = `through`) et les 28 jours d'avant, pour l'évolution. */
   last28: PerfTotals;
   prev28: PerfTotals;
   months: MonthPerf[];
@@ -98,22 +94,8 @@ const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[])
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
-/** Même transport et mêmes messages d'erreur que les avis (classifyError). */
-async function get(token: string, url: string, f: GoogleFetcher) {
-  let res;
-  try {
-    res = await f(url, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
-  } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
-  }
-  const text = await res.text();
-  if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
-  try {
-    return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
-  } catch {
-    throw new GoogleError("Réponse illisible de Google.");
-  }
-}
+/** Même transport et mêmes messages d'erreur que les avis. */
+const get = (token: string, url: string, f: GoogleFetcher) => call(token, "GET", url, f);
 
 /** « accounts/1/locations/2 » → « locations/2 » (les API Performance et Information n'ont pas le compte dans le chemin). */
 export const locationId = (locationName: string) => {
@@ -151,6 +133,13 @@ function addMetric(t: PerfTotals, metric: string, v: number) {
   t.interactions = t.calls + t.directions + t.website + t.bookings + t.menu;
 }
 
+/** Date de Google ({year, month, day}) en AAAA-MM-JJ, ou null si incomplète. */
+function isoDate(v: unknown): string | null {
+  const d = obj(v);
+  if (!d.year || !d.month || !d.day) return null;
+  return `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
+}
+
 /** Valeurs jour par jour (date ISO → métrique → valeur) entre deux jours inclus. */
 export async function fetchDailyMetrics(
   token: string,
@@ -175,13 +164,8 @@ export async function fetchDailyMetrics(
     for (const s of arr(multi.dailyMetricTimeSeries)) {
       const metric = String(s.dailyMetric ?? "");
       for (const dv of arr(obj(s.timeSeries).datedValues)) {
-        const d = obj(dv.date);
-        if (!d.year || !d.month || !d.day) continue;
-        out.push({
-          date: `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`,
-          metric,
-          value: num(dv.value),
-        });
+        const date = isoDate(dv.date);
+        if (date) out.push({ date, metric, value: num(dv.value) });
       }
     }
   return out;
@@ -213,7 +197,7 @@ export async function fetchSearchKeywords(
         below: v.threshold !== undefined ? num(v.threshold) : null,
       };
     })
-    .filter((k) => k.keyword)
+    .filter((k) => k.keyword && (k.count !== null || k.below !== null))
     .sort((p, q2) => (q2.count ?? q2.below ?? 0) - (p.count ?? p.below ?? 0))
     .slice(0, limit);
 }
@@ -239,6 +223,8 @@ export async function fetchFicheInfo(
   token: string,
   locationName: string,
   f: GoogleFetcher = defaultFetcher(),
+  /** Jour de Paris : un horaire exceptionnel déjà passé ne compte plus comme « rempli ». */
+  today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()),
 ): Promise<FicheInfo> {
   const o = await get(token, `${GBP_INFO}/${locationId(locationName)}?readMask=${READ_MASK}`, f);
   const addr = obj(o.storefrontAddress);
@@ -278,7 +264,12 @@ export async function fetchFicheInfo(
     description: str(obj(o.profile).description),
     hours,
     openStatus: str(obj(o.openInfo).status),
-    hasSpecialHours: arr(obj(o.specialHours).specialHourPeriods).length > 0,
+    hasSpecialHours: arr(obj(o.specialHours).specialHourPeriods).some(
+      (p) => (isoDate(p.endDate) ?? isoDate(p.startDate) ?? "") >= today,
+    ),
+    specialDays: fromGoogleSpecialHours(o.specialHours)
+      .filter((d) => d.date.length === 10 && d.date >= today)
+      .slice(0, 100),
     reviewUri: httpsUri(obj(o.metadata).newReviewUri),
     mapsUri: httpsUri(obj(o.metadata).mapsUri),
     week: open.length ? fromGoogleHours(o.regularHours) : null,
@@ -287,9 +278,10 @@ export async function fetchFicheInfo(
 
 /**
  * Instantané complet pour l'onglet Ma fiche : 28 derniers jours (et les 28 d'avant), 6 derniers mois complets + mois en
- * cours, recherches du dernier mois complet, infos de la fiche. `today` : jour de Paris (les données de Google ont 2 à 3
- * jours de retard ; la période se termine la veille).
+ * cours, recherches du dernier mois publié, infos de la fiche. `today` : jour de Paris. Les données de Google ont 2 à 3 jours
+ * de retard : la période se termine au dernier jour compté, sinon ces jours vides feraient croire à une baisse.
  */
+const MAX_LAG_DAYS = 7;
 export async function fetchInsights(
   token: string,
   locationName: string,
@@ -300,12 +292,15 @@ export async function fetchInsights(
 ): Promise<GoogleInsights> {
   const end = addDays(today, -1);
   const first = `${addMonths(today.slice(0, 7), -6)}-01`;
-  const start = [first, addDays(end, -55)].sort()[0]!;
+  const start = [first, addDays(end, -55 - MAX_LAG_DAYS)].sort()[0]!;
   const daily = await fetchDailyMetrics(token, locationName, start, end, f);
   const last28 = emptyTotals(),
     prev28 = emptyTotals();
-  const l28 = addDays(end, -27),
-    p28 = addDays(end, -55);
+  // Google ne distingue pas « zéro » et « pas encore compté » : après une semaine sans rien, ce sont de vrais zéros.
+  const lastSeen = daily.reduce((m, d) => (d.value > 0 && d.date > m && d.date <= end ? d.date : m), "");
+  const through = lastSeen >= addDays(end, -MAX_LAG_DAYS) ? lastSeen : end;
+  const l28 = addDays(through, -27),
+    p28 = addDays(through, -55);
   const byMonth = new Map<string, MonthPerf>();
   for (const d of daily) {
     if (d.date >= l28) addMetric(last28, d.metric, d.value);
@@ -321,21 +316,25 @@ export async function fetchInsights(
     }
   }
   const months: MonthPerf[] = [];
-  for (let m = first.slice(0, 7); m <= today.slice(0, 7); m = addMonths(m, 1))
+  for (let m = first.slice(0, 7); m <= through.slice(0, 7); m = addMonths(m, 1))
     months.push(byMonth.get(m) ?? { month: m, ...emptyTotals() });
   const kwMonth = addMonths(today.slice(0, 7), -1);
   const keywordHistory = await keywordHistoryFor(token, locationName, kwMonth, prev, f);
-  const latest = keywordHistory.find((m) => m.month === kwMonth);
+  // Les premiers jours du mois, Google n'a pas encore publié le mois fini : le mois d'avant reste affiché, avec son nom.
+  const latest = keywordHistory.filter((m) => m.keywords.length).at(-1);
   const keywords = (latest?.keywords ?? []).slice(0, 10);
-  const info = await fetchFicheInfo(token, locationName, f).catch(logged("insights", null));
-  if (info) info.links = await fetchProfileLinks(token, locationName, f).catch(logged("insights", []));
+  const read = await fetchFicheInfo(token, locationName, f, today).catch(logged("insights", null));
+  // Une coupure passagère n'efface pas la fiche déjà lue (horaires de la page publique, coordonnées).
+  const info = read ?? prev?.info ?? null;
+  if (read) read.links = await fetchProfileLinks(token, locationName, f, prev?.info?.links ?? []);
   return {
     fetchedAt: now.toISOString(),
+    through,
     last28,
     prev28,
     months,
     keywords,
-    keywordsMonth: keywords.length ? kwMonth : null,
+    keywordsMonth: latest?.month ?? null,
     keywordHistory,
     info,
   };
@@ -343,7 +342,7 @@ export async function fetchInsights(
 
 /**
  * Recherches mois par mois (v0.677) : les mois plus anciens déjà relus dans l'instantané précédent sont repris tels quels, les autres
- * sont demandés à Google (6 appels la première fois, puis 1 seul : le dernier mois). Une erreur sur un mois le laisse absent : il sera
+ * sont demandés à Google (6 appels la première fois, puis 1 seul : le dernier mois). Une erreur sur un mois jamais lu le laisse absent : il sera
  * redemandé à la prochaine lecture, sans bloquer les autres.
  */
 async function keywordHistoryFor(
@@ -359,11 +358,13 @@ async function keywordHistoryFor(
     const month = addMonths(lastMonth, -n);
     const have = known.get(month);
     // Le dernier mois est relu à chaque fois : Google le complète encore quelques jours après sa fin.
-    if (have && month !== lastMonth) {
+    // Un mois resté vide a pu être lu avant sa publication : il est redemandé.
+    if (have?.length && month !== lastMonth) {
       out.push({ month, keywords: have });
       continue;
     }
-    const got = await fetchSearchKeywords(token, locationName, month, f, 30).catch(() => null);
+    // Une coupure n'efface pas ce qui était déjà lu pour ce mois.
+    const got = await fetchSearchKeywords(token, locationName, month, f, 30).catch(() => have ?? null);
     if (got) out.push({ month, keywords: got });
   }
   return out;
@@ -377,28 +378,39 @@ export const GBP_PLACE_ACTIONS = "https://mybusinessplaceactions.googleapis.com/
  * - Place Actions v1 : GET https://mybusinessplaceactions.googleapis.com/v1/locations/{id}/placeActionLinks → placeActionLinks[].uri
  *   (réservation, commande ; liens du restaurant ou de partenaires comme TheFork). API à activer dans le projet Google ;
  *   refusée ou absente : simplement moins de pages retrouvées.
- * Chaque lecture est indépendante : une erreur ne bloque pas l'autre.
+ * Chaque lecture est indépendante : une erreur ne bloque pas l'autre. Après une coupure passagère, les liens déjà connus
+ * (`known`) sont gardés jusqu'à la prochaine lecture complète.
  */
 export async function fetchProfileLinks(
   token: string,
   locationName: string,
   f: GoogleFetcher = defaultFetcher(),
+  known: string[] = [],
 ): Promise<string[]> {
   const id = locationId(locationName);
+  let cut = false;
+  const none = (e: unknown) => {
+    if (!(e instanceof GoogleError) || e.retryable) cut = true;
+    return {} as Record<string, unknown>;
+  };
   const [attrs, actions] = await Promise.all([
-    get(token, `${GBP_INFO}/${id}/attributes`, f).catch(() => ({}) as Record<string, unknown>),
-    get(token, `${GBP_PLACE_ACTIONS}/${id}/placeActionLinks?pageSize=100`, f).catch(
-      () => ({}) as Record<string, unknown>,
-    ),
+    get(token, `${GBP_INFO}/${id}/attributes`, f).catch(none),
+    get(token, `${GBP_PLACE_ACTIONS}/${id}/placeActionLinks?pageSize=100`, f).catch(none),
   ]);
   const uris = [
     ...arr(attrs.attributes).flatMap((a) => arr(a.uriValues).map((v) => v.uri)),
     ...arr(actions.placeActionLinks).map((l) => l.uri),
+    ...(cut ? known : []),
   ]
     .map(httpsUri)
     .filter((u): u is string => !!u);
   return [...new Set(uris)].slice(0, 50);
 }
+
+/** Dernier jour compté dans les chiffres d'un relevé (à défaut, la veille du relevé). */
+export const insightsEnd = (i: Pick<GoogleInsights, "through" | "fetchedAt">) =>
+  i.through ??
+  addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(i.fetchedAt)), -1);
 
 export function addMonths(month: string, n: number): string {
   const [y, m] = month.split("-").map(Number);

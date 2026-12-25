@@ -131,41 +131,35 @@ export async function purgeOldTrials(dbx: DB, now: Date): Promise<void> {
 
 /* ------------------------------------------------ Dette d'un ancien compte ------------------------------------------------ */
 
-export type Debts = Record<string, "facture" | "litige">;
-
-/** Note ce que doit ce compte (`owed`) sur son SIREN et son adresse e-mail ; une dette réglée est effacée partout. */
-export async function noteDebts(
+/** Note que ce compte doit une facture, sur son SIREN et son adresse e-mail ; une dette réglée est effacée partout. */
+export async function noteDebt(
   tx: Tx,
-  account: { organizationId: string; freeUntil: Date },
-  customers: string[],
-  owed: Debts,
+  accountRef: string,
+  freeUntil: Date | null,
+  owes: boolean,
   now: Date,
 ): Promise<void> {
-  if (!customers.length) return;
-  const mine = sql`${T.debts} - ARRAY[${sql.join(
-    customers.map((c) => sql`${c}`),
-    sql`, `,
-  )}]::text[]`;
-  await tx
-    .update(T)
-    .set({ debts: mine, debtAt: sql`CASE WHEN ${mine} = '{}'::jsonb THEN NULL ELSE ${T.debtAt} END` })
-    .where(sql`${mine} <> ${T.debts}`);
-  if (!Object.keys(owed).length) return;
-  await rememberTrial(tx, account.organizationId, account.freeUntil);
-  const keys = await accountKeys(tx, account.organizationId, true);
+  const mine = sql`${T.debts} - ${accountRef}::text`;
+  if (!owes) {
+    await tx
+      .update(T)
+      .set({ debts: mine, debtAt: sql`CASE WHEN ${mine} = '{}'::jsonb THEN NULL ELSE ${T.debtAt} END` })
+      .where(sql`${mine} <> ${T.debts}`);
+    return;
+  }
+  if (freeUntil) await rememberTrial(tx, accountRef, freeUntil);
+  const keys = await accountKeys(tx, accountRef, true);
   if (keys.length)
     await tx
       .update(T)
-      .set({ debts: sql`${T.debts} || ${JSON.stringify(owed)}::jsonb`, debtAt: now })
+      .set({ debts: sql`${T.debts} || ${JSON.stringify({ [accountRef]: true })}::jsonb`, debtAt: now })
       .where(inArray(T.keyHash, keys));
 }
 
-/** Ce que la même entreprise doit avec d'autres comptes, même supprimés. */
-export async function formerDebts(tx: Tx, organizationId: string, ownCustomers: string[]): Promise<Debts> {
+/** Autres comptes de la même entreprise, même supprimés, qui doivent encore une facture. */
+export async function formerDebts(tx: Tx | DB, organizationId: string): Promise<string[]> {
   const keys = await accountKeys(tx, organizationId, true);
-  if (!keys.length) return {};
+  if (!keys.length) return [];
   const rows = await tx.select({ debts: T.debts }).from(T).where(inArray(T.keyHash, keys));
-  return Object.fromEntries(
-    rows.flatMap((r) => Object.entries(r.debts)).filter(([customer]) => !ownCustomers.includes(customer)),
-  );
+  return [...new Set(rows.flatMap((r) => Object.keys(r.debts)))].filter((ref) => ref !== organizationId);
 }

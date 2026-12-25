@@ -1,19 +1,24 @@
-import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin, listPlatformMailboxes, platformMailState } from "@/lib/services/platform/platform";
-import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
-import { overall, systemChecks, type Check, type CheckStatus } from "@/lib/services/platform/supervision";
-import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
-import { LAUNCH_MONTHS, LAUNCH_PLACES, TRIAL_MONTHS, placesLeft } from "@/lib/billing/pricing";
-import { paymentReady } from "@/lib/billing/stripe-client";
-import { countRealAccounts } from "@/lib/services/billing/offer";
-import { membersWithoutOffer } from "@/lib/services/billing/billing-run";
-import { stripeReadiness } from "@/lib/services/billing/readiness";
 import { pluriel } from "@/lib/format/pluriel";
-import { openOfferAction, setPlatformMailAction, setSignupOpenAction } from "../actions";
+import { param } from "@/lib/web/params";
+import { requirePage } from "@/lib/auth/session";
+import {
+  isPlatformAdmin,
+  listPlatformMailboxes,
+  platformMailState,
+  signupChangedOn,
+} from "@/lib/services/platform/platform";
+import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
+import { listIncidents } from "@/lib/services/platform/platform-incidents";
+import { incidentDuration } from "@/lib/platform/incidents";
+import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform/supervision";
+import { ActionForm } from "@/components/ui/action-form";
+import { Pager } from "@/components/ui/pager";
+import { Alert, Badge, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
+import { setPlatformMailAction, setSignupOpenAction } from "../actions";
 import { dateTimeFr as dateTime } from "../tabs";
+import { AdminCodeField } from "../admin-code-field";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Site");
@@ -39,68 +44,128 @@ const CHECK_LABEL: Record<CheckStatus, string> = {
   inconnu: "Non mesuré",
 };
 
-/** Contrôles du plus grave au plus simple (ordre d'origine gardé à gravité égale). */
-function CheckList({ checks }: { checks: readonly Check[] }) {
-  return (
-    <ul className="divide-y divide-border">
-      {[...checks]
-        .sort((x, y) => RANK[x.status] - RANK[y.status])
-        .map((c) => (
-          <li key={c.code} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
-            <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[c.status]}`} aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span className="text-sm font-medium text-fg">{c.label}</span>
-                <Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge>
-              </span>
-              <span className="block break-words text-xs text-muted">{c.detail}</span>
-            </span>
-          </li>
-        ))}
-    </ul>
-  );
-}
-
-/** Compte Stripe relu en direct : affiché à part, pour ne pas retarder la page si Stripe tarde. */
-async function StripeChecks({ adminUserId }: { adminUserId: string }) {
-  const checks = await stripeReadiness(adminUserId);
-  return checks.length ? (
-    <div className="mb-3" data-stripe-pret={overall(checks)}>
-      <CheckList checks={checks} />
-    </div>
-  ) : null;
-}
-
 /** Réglages du site : supervision, inscriptions, boîte d'envoi (administrateur ALTAIR seulement, relu en base). */
-export default async function PlatformSitePage() {
+export default async function PlatformSitePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ incidents?: string | string[] }>;
+}) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const [settings, boxes, mail, checks, accounts, waiting] = await Promise.all([
+  const now = new Date();
+  const [settings, boxes, mail, checks, incidents, signupChangedAt] = await Promise.all([
     getPlatformSettings(),
     listPlatformMailboxes(s.user.id),
     platformMailState(s.user.id),
     systemChecks(s.user.id),
-    countRealAccounts(),
-    membersWithoutOffer(s.user.id),
+    listIncidents(s.user.id, Number(param((await searchParams).incidents) ?? 1), now),
+    signupChangedOn(s.user.id),
   ]);
   const health = overall(checks);
-  const selectable = boxes.filter((b) => b.active);
+  // La boîte choisie reste dans la liste même coupée : sinon « Aucune » s'affichait et l'enregistrer retirait le choix (C14-073).
+  const selectable = boxes.filter((b) => b.active || b.organizationId === settings.mailOrganizationId);
   return (
     <>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Card data-supervision>
-          <CardTitle
-            hint="Contrôles techniques d'ALTAIR, relus à chaque affichage."
-            action={<Badge tone={CHECK_TONE[health]}>{CHECK_LABEL[health]}</Badge>}
-          >
-            Santé du site
-          </CardTitle>
-          <CheckList checks={checks} />
-        </Card>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="grid gap-6">
+          <Card data-supervision>
+            <CardTitle
+              hint="Contrôles techniques d'ALTAIR, relus à chaque affichage."
+              action={<Badge tone={CHECK_TONE[health]}>{CHECK_LABEL[health]}</Badge>}
+            >
+              Santé du site
+            </CardTitle>
+            <ul className="divide-y divide-border">
+              {/* À regarder d'abord : pannes, puis points à surveiller, puis le reste (ordre d'origine gardé). */}
+              {[...checks]
+                .sort((x, y) => RANK[x.status] - RANK[y.status])
+                .map((c) => (
+                  <li key={c.code} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[c.status]}`} aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <span className="text-sm font-medium text-fg">{c.label}</span>
+                        <Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge>
+                      </span>
+                      <span className="block text-xs text-muted">{c.detail}</span>
+                      {!!c.items?.length && (
+                        <ul className="mt-1.5 space-y-1" data-supervision-details={c.code}>
+                          {c.items.map((x, i) => (
+                            <li key={i} className="text-xs text-muted">
+                              <Link
+                                href={`/plateforme/${x.organizationId}`}
+                                className="inline-flex min-h-6 items-center font-medium text-accent hover:underline"
+                              >
+                                {x.label}
+                              </Link>{" "}
+                              : {x.detail}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </li>
+                ))}
+            </ul>
+          </Card>
+          <Card id="incidents" data-incidents>
+            <CardTitle
+              hint="Relevés toutes les 15 minutes, du premier défaut au retour à la normale. Vous êtes prévenu dans la cloche en cas de panne, ou si le disque, la mémoire ou une tâche automatique (deux passes de suite) demande votre attention."
+              action={
+                incidents.open ? (
+                  <Badge tone="warning">{incidents.open} en cours</Badge>
+                ) : (
+                  <Badge tone="success">Aucun en cours</Badge>
+                )
+              }
+            >
+              Incidents
+            </CardTitle>
+            {incidents.total === 0 ? (
+              <p className="text-sm text-muted">Aucun incident relevé pour l&apos;instant.</p>
+            ) : (
+              <>
+                <p className="mb-2 text-xs text-muted">
+                  {pluriel(incidents.last30, "incident")} sur les 30 derniers jours.
+                </p>
+                <ul className="divide-y divide-border">
+                  {incidents.items.map((i) => (
+                    <li key={i.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0" data-incident>
+                      <span
+                        className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[i.endedAt ? "ok" : i.status]}`}
+                        aria-hidden
+                      />
+                      <div className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                          <span className="text-sm font-medium text-fg">{i.label}</span>
+                          <Badge tone={i.endedAt ? "neutral" : CHECK_TONE[i.status]}>
+                            {i.endedAt ? "Terminé" : `${CHECK_LABEL[i.status]}, en cours`}
+                          </Badge>
+                        </span>
+                        <span className="block break-words text-xs text-muted">{i.detail}</span>
+                        <span className="block text-xs text-muted">
+                          Le {dateTime(i.startedAt)}, {i.endedAt ? "pendant" : "depuis"}{" "}
+                          {incidentDuration(i.startedAt, i.endedAt ?? now)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <Pager
+                  page={incidents.page}
+                  pages={incidents.pages}
+                  href={(n) => `/plateforme/site${n > 1 ? `?incidents=${n}` : ""}#incidents`}
+                  label="Pages des incidents"
+                  className="mt-4"
+                />
+              </>
+            )}
+          </Card>
+        </div>
         <div className="grid gap-6">
           <Card>
             <CardTitle
-              hint={settings.updatedAt ? `Dernière modification : ${dateTime(settings.updatedAt)}` : undefined}
+              hint={signupChangedAt ? `Dernière modification : ${dateTime(signupChangedAt)}` : undefined}
               action={
                 settings.signupOpen ? <Badge tone="success">Ouvertes</Badge> : <Badge tone="warning">Fermées</Badge>
               }
@@ -127,46 +192,9 @@ export default async function PlatformSitePage() {
                   ? "Fermer les inscriptions de nouveaux restaurants ?"
                   : "Ouvrir les inscriptions à tous les restaurants ?"
               }
-            />
-          </Card>
-          <Card data-offre-payante>
-            <CardTitle
-              hint={`${pluriel(accounts, "compte")} aujourd'hui. Le site affiche ce nombre de places, jamais un autre.`}
-              action={
-                <Badge tone="accent">
-                  {placesLeft(accounts)} place{placesLeft(accounts) > 1 ? "s" : ""} sur {LAUNCH_PLACES}
-                </Badge>
-              }
             >
-              Offre payante
-            </CardTitle>
-            <p className="mb-3 text-sm text-muted">
-              {paymentReady()
-                ? "Paiement ouvert : un compte sans abonnement à la fin de sa période gratuite perd l'accès."
-                : "Paiement pas encore branché (clés Stripe absentes du serveur) : personne n'est coupé et aucun rappel ne part."}
-            </p>
-            <Suspense fallback={<p className="mb-3 text-sm text-muted">Vérification du compte Stripe…</p>}>
-              <StripeChecks adminUserId={s.user.id} />
-            </Suspense>
-            {waiting.length > 0 ? (
-              <>
-                <p className="mb-3 text-sm">
-                  {pluriel(waiting.length, "membre")} déjà inscrit{waiting.length > 1 ? "s" : ""} avant l&apos;offre :{" "}
-                  {waiting.map((w) => w.name).join(", ")}.
-                </p>
-                <ActionForm
-                  action={openOfferAction}
-                  submit="Leur donner l'offre de lancement"
-                  pending="Enregistrement…"
-                  confirm={`Donner ${LAUNCH_MONTHS} mois gratuits à partir d'aujourd'hui à ${pluriel(waiting.length, "membre")} et leur envoyer un e-mail d'information ?`}
-                />
-              </>
-            ) : (
-              <p className="text-sm text-muted">
-                Tous les membres ont leur offre. Après les {LAUNCH_PLACES} premiers, un nouveau membre a {TRIAL_MONTHS}{" "}
-                mois d&apos;essai.
-              </p>
-            )}
+              <AdminCodeField id="pf-signup-code" />
+            </ActionForm>
           </Card>
           <Card>
             <CardTitle hint="E-mails envoyés par ALTAIR (mot de passe oublié…).">Boîte d&apos;envoi</CardTitle>
@@ -177,7 +205,7 @@ export default async function PlatformSitePage() {
                 <Alert tone="warning" title={`${mail.name ?? "Boîte choisie"} : pas une organisation de test`} />
               ) : (
                 <Alert tone="danger" title="Aucune boîte utilisable">
-                  Connectez le Gmail de votre société de test (Équipe › E-mails et signature), puis choisissez-la ici.
+                  Connectez le Gmail de votre société de test (Réglages › Connexions), puis choisissez-la ici.
                 </Alert>
               )}
             </div>
@@ -224,9 +252,16 @@ export default async function PlatformSitePage() {
                     {selectable.map((b) => (
                       <option key={b.organizationId} value={b.organizationId}>
                         {b.name} · {b.address}
+                        {b.active ? "" : " (non connectée)"}
                       </option>
                     ))}
                   </Select>
+                  <p className="text-xs text-muted">
+                    {mail.source === "variable"
+                      ? `Sans choix ici, ALTAIR utilise la boîte prévue par la configuration du serveur : ${mail.name ?? "introuvable"}.`
+                      : "Sans aucune boîte, les nouveaux restaurants ne peuvent plus s'inscrire."}
+                  </p>
+                  <AdminCodeField id="pf-mail-code" />
                 </ActionForm>
               </>
             )}

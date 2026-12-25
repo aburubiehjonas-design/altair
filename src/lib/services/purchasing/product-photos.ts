@@ -1,3 +1,5 @@
+import { appelExterne } from "@/lib/http/appel-externe";
+import { cacheOubliable, oublierPartout } from "@/lib/cache/oubli-partage";
 import { isPhotoWord, photoQuery } from "@/lib/purchasing/product-images";
 import { logged } from "@/lib/fallback";
 
@@ -136,7 +138,7 @@ async function fetchFromWikipedia(word: string, fetcher: Fetcher): Promise<Produ
 
 export async function findProductPhoto(
   word: string,
-  fetcher: Fetcher = fetch,
+  fetcher: Fetcher = appelExterne,
   now = Date.now(),
   store: PhotoStore | null = null,
 ): Promise<ProductPhoto | null> {
@@ -175,9 +177,10 @@ export function photoCredits(): { word: string; credit: PhotoCredit }[] {
     .sort((a, b) => a.word.localeCompare(b.word, "fr"));
 }
 
-/** Photo modifiée en base (détourage, v0.239) : relue au prochain affichage. */
+cacheOubliable("photos-produits", (word) => (word === null ? cache.clear() : void cache.delete(word)));
+/** Photo modifiée en base (détourage, v0.239) : relue au prochain affichage, par toutes les copies du serveur. */
 export function forgetProductPhoto(word: string) {
-  cache.delete(word);
+  oublierPartout("photos-produits", word);
 }
 
 /** Pour les tests. */

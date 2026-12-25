@@ -1,11 +1,15 @@
 /** Fiche urgences A4 (v0.801) : numéros nationaux, adresse à donner aux secours et dépanneurs du restaurant, à coller près du téléphone. */
+import { drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import "@/lib/documents/pdf-rapide";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
-import { NATIONAL_EMERGENCY, tradeOf } from "./directory";
+import { NATIONAL_EMERGENCY, formatPhone, tradeOf } from "./directory";
 
 export interface EmergencySheet {
   establishment: string;
   address: string | null;
+  /** Parties absentes de l'adresse, laissées à remplir à la main. */
+  missing: readonly string[];
   contacts: { name: string; trade: string; phone: string | null; note: string | null }[];
 }
 
@@ -26,11 +30,12 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
   doc.setProducer("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, [s, updatedOn], reg, bold);
   const clean = cleaner(reg);
   const w = W - 2 * M;
   let page: PDFPage = doc.addPage([W, H]);
   const text = (t: string, x: number, y: number, size: number, font: PDFFont = reg, color = INK) =>
-    page.drawText(clean(t).replaceAll("\n", " "), { x, y, size, font, color });
+    drawText(page, clean(t).replaceAll("\n", " "), { x, y, size, font, color });
   const foot = () =>
     text(`Mis à jour le ${updatedOn.split("-").reverse().join("/")} · ${s.establishment}`, M, 28, 9, reg, GREY);
 
@@ -42,8 +47,8 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
   NATIONAL_EMERGENCY.forEach((n, i) => {
     const x = M + i * (box + 12);
     page.drawRectangle({ x, y: y - 74, width: box, height: 74, borderColor: RED, borderWidth: 1.6 });
-    text(n.phone, x + (box - bold.widthOfTextAtSize(n.phone, 32)) / 2, y - 40, 32, bold, RED);
-    text(n.label, x + (box - reg.widthOfTextAtSize(clean(n.label), 11)) / 2, y - 60, 11);
+    text(n.phone, x + (box - textWidth(bold, n.phone, 32)) / 2, y - 40, 32, bold, RED);
+    text(n.label, x + (box - textWidth(reg, clean(n.label), 11)) / 2, y - 60, 11);
   });
   y -= 102;
   text("Notre adresse, à donner aux secours", M, y, 11, reg, GREY);
@@ -52,9 +57,12 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
     text(l, M, y, 15, bold);
     y -= 20;
   }
-  if (!s.address) {
-    text("Adresse : donnée manquante (fiche de l'établissement).", M, y, 11, reg, RED);
-    y -= 18;
+  for (const part of s.missing) {
+    const label = `${part} : à compléter à la main`;
+    text(label, M, y - 4, 11, reg, RED);
+    const x = M + textWidth(reg, clean(label), 11) + 10;
+    page.drawLine({ start: { x, y: y - 6 }, end: { x: W - M, y: y - 6 }, thickness: 0.8, color: INK });
+    y -= 26;
   }
   y -= 14;
   text("Nos dépanneurs", M, y, 17, bold);
@@ -63,19 +71,29 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
     text("Donnée manquante : aucun contact n'est marqué « En urgence » dans l'annuaire.", M, y - 16, 11, reg, RED);
   }
   for (const c of s.contacts) {
-    if (y - 54 < 50) {
+    const phone = c.phone ?? "Donnée manquante";
+    const pw = textWidth(bold, clean(phone).replaceAll("\n", " "), 21);
+    const left = w - pw - 16;
+    // Note entière : elle porte souvent le numéro de contrat ou le code de la porte.
+    const lines = wrap(
+      clean(
+        [c.phone && !formatPhone(c.phone) ? "Numéro à vérifier" : null, c.name, c.note].filter(Boolean).join(" · "),
+      ),
+      reg,
+      11,
+      left,
+    );
+    const h = 54 + (lines.length - 1) * 14;
+    if (y - h < 50) {
       foot();
       page = doc.addPage([W, H]);
       y = H - 60;
     }
     page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: LINE });
-    const phone = c.phone ?? "Donnée manquante";
-    const pw = bold.widthOfTextAtSize(clean(phone).replaceAll("\n", " "), 21);
-    const left = w - pw - 16;
     text(wrap(clean(tradeOf(c.trade).label), bold, 14, left)[0]!, M, y - 22, 14, bold);
-    text(wrap(clean([c.name, c.note].filter(Boolean).join(" · ")), reg, 11, left)[0]!, M, y - 40, 11, reg, GREY);
+    lines.forEach((l, i) => text(l, M, y - 40 - i * 14, 11, reg, GREY));
     text(phone, W - M - pw, y - 34, 21, bold);
-    y -= 54;
+    y -= h;
   }
   foot();
   return doc.save();

@@ -51,10 +51,10 @@ export default async function OfficialInspectionsPage({
       <div className="space-y-5">
         {!h.siret ? (
           <Card>
-            <CardTitle>SIRET de l&apos;établissement : Donnée manquante</CardTitle>
+            <CardTitle>SIRET de l&apos;établissement&nbsp;: Donnée manquante</CardTitle>
             <p className="text-sm text-muted">
-              Alim&apos;confiance publie les résultats par SIRET. Ajoutez le SIRET de {cur.name} sur sa fiche : ALTAIR
-              lira ensuite les contrôles tout seul.
+              Alim&apos;confiance publie les résultats par SIRET. Une fois le SIRET de {cur.name} sur sa fiche, ALTAIR
+              lit les contrôles tout seul.
             </p>
             {hasPermission(s.ctx, "structure.manage") ? (
               <Link
@@ -69,10 +69,11 @@ export default async function OfficialInspectionsPage({
           </Card>
         ) : !h.checkedAt ? (
           <Card data-alimconfiance="attente">
+            {/* Jamais le message technique (« fetch failed ») à l'écran : même règle que « Rappels de produits ». */}
             <CardTitle>Première lecture en attente</CardTitle>
             <p className="text-sm text-muted">
               {h.lastError
-                ? `La source n'a pas répondu (${h.lastError}). Nouvel essai automatique dans quelques heures.`
+                ? "Alim'confiance n'a pas répondu. Nouvel essai automatique dans quelques heures."
                 : "ALTAIR lit les résultats publiés pour ce SIRET à la prochaine passe automatique (au plus quelques heures)."}
             </p>
           </Card>
@@ -123,12 +124,12 @@ export default async function OfficialInspectionsPage({
           </Card>
         )}
         <p className="text-xs text-muted">
-          Source : {ALIMCONFIANCE_CREDIT}.{" "}
+          Source&nbsp;: {ALIMCONFIANCE_CREDIT}.{" "}
           <a href={ALIMCONFIANCE_PAGE} className="underline" target="_blank" rel="noopener noreferrer">
             alim-confiance.gouv.fr
           </a>
-          . Les quatre niveaux : très satisfaisant, satisfaisant, à améliorer, à corriger de manière urgente. ALTAIR
-          n&apos;ajoute ni ne modifie rien : c&apos;est le résultat officiel.
+          . Les quatre niveaux&nbsp;: très satisfaisant, satisfaisant, à améliorer, à corriger de manière urgente.
+          ALTAIR n&apos;ajoute ni ne modifie rien&nbsp;: c&apos;est le résultat officiel.
         </p>
       </div>
     </>

@@ -1,7 +1,6 @@
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
-import { Suspense } from "react";
 import { PurchasingGroupTabsClient, type PurchasingGroup } from "./group-tabs-client";
 import { ReservedNotice } from "./reserved-notice";
 
@@ -42,16 +41,16 @@ export async function PurchasingGroupTabs() {
         { href: "/achats/avoirs", label: "Avoirs" },
         { href: "/achats/prix/hausses", label: "Hausses de prix" },
         ...(can("purchases.approve") || can("budget.manage") ? [{ href: "/achats/budgets", label: "Budgets" }] : []),
-        { href: "/achats/etablissements", label: "Établissements" },
+        // La page compare aussi les pertes et les écarts de stock (C08-081).
+        ...(can("stock.view") ? [{ href: "/achats/etablissements", label: "Établissements" }] : []),
       ],
     },
   ];
   return (
     <>
       <PurchasingGroupTabsClient groups={groups} />
-      <Suspense fallback={null}>
-        <ReservedNotice />
-      </Suspense>
+      {/* Sans Suspense : l'explication arrivait après la page et la poussait de 130 px vers le bas (C10-034). */}
+      <ReservedNotice />
     </>
   );
 }

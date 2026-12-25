@@ -6,17 +6,16 @@ import { useChanged } from "@/lib/react/use-changed";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import type { SiteModule } from "@/lib/site/catalog";
-import { GUIDE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav-links";
+import { CONTACT, GUIDE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav-links";
 import { SiteIcon } from "./icons";
 
 /** Ce que le menu montre d'un module : le catalogue complet reste sur le serveur (il pesait 40 Ko dans chaque page). */
 export type HeaderModule = Pick<SiteModule, "slug" | "name" | "color" | "icon" | "tagline">;
 
-type MenuId = "ecosysteme" | "solutions" | "comparer";
+type MenuId = "ecosysteme" | "solutions";
 const MENUS: { id: MenuId; label: string }[] = [
   { id: "ecosysteme", label: "Écosystème" },
   { id: "solutions", label: "Solutions" },
-  { id: "comparer", label: "Essayer" },
 ];
 
 /**
@@ -50,6 +49,9 @@ export function SiteHeader({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Le focus était dans le menu : il revient sur le bouton qui l'a ouvert, pas en haut de la page.
+        const panel = document.activeElement?.closest("[data-site-menu]");
+        if (panel) document.querySelector<HTMLElement>(`[aria-controls="${panel.id}"]`)?.focus();
         setOpen(null);
         setDrawer(false);
       }
@@ -89,6 +91,14 @@ export function SiteHeader({
     if (closeTimer.current) clearTimeout(closeTimer.current);
     setOpen(id);
   };
+  // Au survol seulement avec une souris : un doigt envoie aussi un « survol » juste avant l'appui, qui refermait le menu.
+  const pointer = useRef<string | null>(null);
+  const press = (id: MenuId) => {
+    const byMouse = pointer.current === "mouse";
+    pointer.current = null;
+    // Souris : le survol a déjà ouvert le menu, le clic le garde ouvert. Clavier et doigt : ouvrir ou refermer.
+    setOpen(!byMouse && open === id ? null : id);
+  };
   const hoverClose = () => {
     closeTimer.current = setTimeout(() => setOpen(null), 160);
   };
@@ -96,11 +106,22 @@ export function SiteHeader({
   const solid = scrolled || open !== null || drawer;
 
   return (
-    <header className="st-head ink fixed inset-x-0 top-0 z-50" onMouseLeave={hoverClose}>
+    <header
+      className="st-head ink fixed inset-x-0 top-0 z-50"
+      onPointerLeave={(e) => e.pointerType === "mouse" && hoverClose()}
+      onBlur={(e) => {
+        // Au clavier, sortir de l'en-tête referme le menu (il restait ouvert par-dessus la page).
+        // Même règle pour le tiroir du téléphone : le focus partait sur la page cachée dessous.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) {
+          setOpen(null);
+          setDrawer(false);
+        }
+      }}
+    >
       {/* Le flou est porté par un calque à part : posé sur l'en-tête, il enfermerait le tiroir « fixed » dans ses 64 px. */}
       <div
         aria-hidden
-        className={`pointer-events-none absolute inset-0 border-b transition-[background-color,box-shadow,border-color,opacity] duration-300 ${solid ? "border-white/10 bg-night/85 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-xl" : "border-transparent"}`}
+        className={`pointer-events-none absolute inset-0 border-b transition-[background-color,box-shadow,border-color,opacity] duration-300 ${drawer ? "border-white/10 bg-night" : solid ? "border-white/10 bg-night/85 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-xl" : "border-transparent"}`}
       />
       <div className="st-wrap relative flex h-16 items-center gap-4">
         <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="flex min-h-11 shrink-0 items-center">
@@ -118,9 +139,11 @@ export function SiteHeader({
               type="button"
               aria-expanded={open === m.id}
               aria-controls={`menu-${m.id}`}
-              onMouseEnter={() => hoverOpen(m.id)}
-              onFocus={() => hoverOpen(m.id)}
-              onClick={() => setOpen(open === m.id ? null : m.id)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && hoverOpen(m.id)}
+              onPointerDown={(e) => {
+                pointer.current = e.pointerType;
+              }}
+              onClick={() => press(m.id)}
               className={`inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors ${open === m.id ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}
             >
               {m.label}
@@ -136,7 +159,7 @@ export function SiteHeader({
             <Link
               key={p.href}
               href={p.href}
-              onMouseEnter={hoverClose}
+              onPointerEnter={(e) => e.pointerType === "mouse" && hoverClose()}
               aria-current={pathname === p.href ? "page" : undefined}
               className="inline-flex h-10 shrink-0 items-center rounded-full px-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white"
             >
@@ -174,8 +197,9 @@ export function SiteHeader({
       {open && (
         <div
           id={`menu-${open}`}
+          data-site-menu
           className="st-menu-in absolute inset-x-0 top-full hidden border-b border-white/10 bg-night xl:block"
-          onMouseEnter={() => hoverOpen(open)}
+          onPointerEnter={(e) => e.pointerType === "mouse" && hoverOpen(open)}
         >
           <div className="st-wrap py-8">
             {open === "ecosysteme" && (
@@ -213,7 +237,7 @@ export function SiteHeader({
                     </li>
                   </ul>
                 </div>
-                <div className="rounded-3xl border border-white/10 bg-white/4 p-6">
+                <div className="self-start rounded-3xl border border-white/10 bg-white/4 p-6">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/50">Bientôt</p>
                   <ul className="mt-4 flex flex-wrap gap-2">
                     {COMING_SOON.map((c) => (
@@ -226,16 +250,17 @@ export function SiteHeader({
                     ))}
                   </ul>
                   <p className="mt-5 text-meta leading-relaxed text-white/55">
-                    ALTAIR est mis à jour chaque semaine. Chaque nouveauté arrive dans votre compte, sans rien
-                    réinstaller.
+                    ALTAIR est mis à jour chaque semaine. Chaque nouveau module arrive dans le compte des membres, sans
+                    rien réinstaller.
                   </p>
                 </div>
               </div>
             )}
             {open === "solutions" && (
-              <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.conseils, PAGES.pourquoi]} />
+              <MenuCards
+                items={[...GUIDE_LINKS, PAGES.ialtair, PAGES.metiers, PAGES.groupes, PAGES.conseils, PAGES.pourquoi]}
+              />
             )}
-            {open === "comparer" && <MenuCards items={[PAGES.demonstration]} />}
           </div>
         </div>
       )}
@@ -250,12 +275,15 @@ export function SiteHeader({
               title="Écosystème"
               links={[
                 ...MODULES.map((m) => ({ href: `/decouvrir/modules/${m.slug}`, label: m.name })),
+                PAGES.ialtair,
                 PAGES.ecosysteme,
               ]}
             />
             <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
-            <DrawerGroup title="Essayer" links={[PAGES.demonstration, PAGES.tarifs]} />
-            <DrawerGroup title="En savoir plus" links={[PAGES.conseils, PAGES.securite, PAGES.faq]} />
+            <DrawerGroup
+              title="En savoir plus"
+              links={[PAGES.demonstration, PAGES.tarifs, PAGES.conseils, PAGES.securite, PAGES.faq, CONTACT]}
+            />
             <div className="grid gap-3 pb-10 pt-2">
               <Link href={cta.href} className="st-btn st-btn-red">
                 {cta.label}

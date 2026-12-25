@@ -4,7 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createExpense } from "@/lib/services/finance/expenses";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { moneyLinks, myMoney } from "@/lib/services/team/my-money";
+import { establishmentsMoney, moneyLinks, myMoney } from "@/lib/services/team/my-money";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -121,6 +121,22 @@ describe("Finance › Mon argent", () => {
     const noSales = { ...director, permissions: new Set(["finance.view", "expenses.view"] as const) };
     await expect(myMoney(noSales, [est], DEC, { granularity: "month" })).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(myMoney(B.ctx, [est], DEC, { granularity: "month" })).rejects.toThrow();
+  });
+
+  it("restaurant par restaurant : mêmes chiffres que les cartes de chacun, un restaurant vide reste sans donnée (C19-014)", async () => {
+    const co = (await createCompany(A.ctx, { legalName: "Argent Deux SAS" })).id;
+    const empty = (await createEstablishment(A.ctx, { companyId: co, name: "Argent Lyon" })).id;
+    const rows = await establishmentsMoney(A.ctx, [est, empty], DEC);
+    expect(rows.map((r) => r.id)).toEqual([est, empty]);
+    const value = (cards: (typeof rows)[number]["current"], k: string) => cards.find((c) => c.key === k)!.amount.value;
+    expect([value(rows[0]!.current, "revenue"), value(rows[0]!.current, "profit")]).toEqual(["1000.00", "290.00"]);
+    expect(rows[0]!.current.find((c) => c.key === "purchases")!.share!.value).toBe("35.0");
+    expect(value(rows[0]!.previous, "revenue")).toBe("800.00");
+    expect([value(rows[1]!.current, "revenue"), value(rows[1]!.current, "profit")]).toEqual([null, null]);
+    // Droits et isolation : ni sans « Ventes », ni depuis une autre organisation.
+    const noSales = { ...A.ctx, role: "director" as const, permissions: new Set(["finance.view"] as const) };
+    await expect(establishmentsMoney(noSales, [est], DEC)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(establishmentsMoney(B.ctx, [est], DEC)).rejects.toThrow();
   });
 
   it("lot 5 : pertes par motif, marketing face au CA et aux tickets, plats à revoir", async () => {

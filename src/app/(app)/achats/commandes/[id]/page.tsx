@@ -1,10 +1,13 @@
+import { todayParis } from "@/lib/web/scope";
+import { HolidayDelivery } from "../holiday-delivery";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
-import { Mail } from "lucide-react";
+import { FileImage, Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { ORDER_STATUS_LABELS, getOrder } from "@/lib/services/purchasing/orders";
+import { ORDER_STATUS_LABELS } from "@/lib/services/purchasing/orders-commun";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { Badge, Card, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { SupplierControlCard } from "./supplier-control-card";
 import { OrderPdfButton } from "./pdf-button";
@@ -25,17 +28,17 @@ export default async function OrderPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; mail?: string; haccp?: string }>;
+  searchParams: Promise<{ ok?: string; mail?: string; haccp?: string; compte?: string; retires?: string }>;
 }) {
   const s = await requirePage("purchases.view");
   const { id } = await params;
-  const { ok, mail: mailResult, haccp: haccpResult } = await searchParams;
+  const { ok, mail: mailResult, haccp: haccpResult, compte, retires } = await searchParams;
   const data = await unlessOtherEstablishment(getOrder(s.ctx, id));
   if (data === OTHER)
     return <OtherEstablishment what="bon de commande" back="/achats/commandes" backLabel="Mes commandes" />;
   if (!data) notFound();
   const v = await loadOrderView(s, id, ok, mailResult, haccpResult, data);
-  const { status, canManage, mailto, mailState, toTransmit, bl, pl, receiving, o, supplier } = v;
+  const { status, canManage, mailto, mailState, toTransmit, bl, notePages, pl, receiving, o, supplier } = v;
   return (
     <>
       <PageHeader
@@ -84,6 +87,12 @@ export default async function OrderPage({
                 })}
               />
             )}
+            {/* Le bon est tout en bas d'une commande reçue : un geste depuis le haut (demande de Jonas, 25/12). */}
+            {notePages.length > 0 && (
+              <a href="#bon-de-livraison" className={buttonClass("secondary", "sm")}>
+                <FileImage className="h-4 w-4" aria-hidden /> Bon de livraison
+              </a>
+            )}
             {mailto && (status === "sent" || status === "confirmed") && (
               <a href={mailto} className={buttonClass("secondary", "sm")}>
                 <Mail className="h-4 w-4" /> E-mail au fournisseur
@@ -96,7 +105,12 @@ export default async function OrderPage({
           </div>
         }
       />
-      <OrderNotices v={v} />
+      <OrderNotices v={v} countedOn={compte} skipped={retires} />
+      {(status === "sent" || status === "confirmed") && o.expectedDate >= todayParis() && (
+        <div className="mb-4">
+          <HolidayDelivery date={o.expectedDate} />
+        </div>
+      )}
       <OrderDraftActions v={v} />
       <OrderDetails v={v} />
       {bl && !receiving && (
@@ -106,8 +120,9 @@ export default async function OrderPage({
             canManage={canManage}
             canScan={canManage}
             bl={bl}
+            notePages={notePages}
             pl={pl}
-            ackAt={o.supplierGapsAckAt}
+            order={o}
             connectLink={!s.tablet}
           />
         </Card>

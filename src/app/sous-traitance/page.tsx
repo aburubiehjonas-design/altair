@@ -12,7 +12,15 @@ export const metadata: Metadata = {
 /** Contrat de sous-traitance (RGPD art. 28.3) accepté à l'inscription (v0.412, audit REG-002). */
 export default function SousTraitancePage() {
   return (
-    <LegalPage title="Contrat de sous-traitance des données personnelles">
+    <LegalPage
+      title="Contrat de sous-traitance des données personnelles"
+      essentials={[
+        "Les données de votre restaurant ne sont traitées que sur votre instruction, pour faire fonctionner ALTAIR.",
+        "Le site et la base sont hébergés en France. Chaque société qui intervient est nommée à l'article 3.",
+        "Une violation de données vous est signalée au plus tard dans les 48 heures.",
+        "En fin de contrat, vous téléchargez vos données, puis elles sont supprimées dans les 30 jours, sauf obligation légale.",
+      ]}
+    >
       <section>
         <h2>1. Parties et objet</h2>
         <p>
@@ -37,7 +45,8 @@ export default function SousTraitancePage() {
           </li>
           <li>
             <strong>Données</strong> : identité, coordonnées, données de contrat et de temps de travail, numéro de
-            sécurité sociale et IBAN (chiffrés), signatures et photos de pointage si activées, avis clients.
+            sécurité sociale et IBAN (chiffrés), signatures et photos de pointage si activées, distance au restaurant
+            lors d&apos;un pointage au téléphone si une zone est fixée, avis clients.
           </li>
           <li>
             <strong>Durée</strong> : celle de l&apos;utilisation d&apos;ALTAIR, puis 30 jours.
@@ -64,19 +73,32 @@ export default function SousTraitancePage() {
             journal des actions, sauvegardes, droits par rôle.
           </li>
           <li>
-            Sous-traitants ultérieurs autorisés : {HOST.name} (hébergement, France) ; Google (envoi des e-mails) ;
-            Backblaze (copie de secours hors serveur, Union européenne, chiffrée avant l&apos;envoi : Backblaze ne peut
-            pas la lire) ; Google Firebase et Apple (acheminement des notifications des applications sur les téléphones)
-            ; Google Wallet (cartes de fidélité, seulement si le client y ajoute sa carte). Un service de surveillance
-            reçoit seulement l&apos;état de marche du serveur, sans aucune donnée personnelle. Un service de suivi des
-            erreurs (Sentry, à partir du {SUIVI_ERREURS_DEBUT_LABEL}, données gardées en Allemagne, 30 jours) reçoit le
-            détail technique des pannes : type d&apos;erreur, endroit du code, écran, version. ALTAIR n&apos;y joint ni
-            compte, ni restaurant, ni adresse IP, ni contenu saisi, et masque avant l&apos;envoi les e-mails, numéros et
-            textes cités dans le message. Tout ajout ou remplacement est annoncé dans ALTAIR 30 jours avant ; le
-            restaurant peut s&apos;y opposer en fermant son compte. L&apos;assistant d&apos;IA n&apos;est utilisé que si
-            le restaurant l&apos;active avec sa propre clé : les questions et les données nécessaires à la réponse
-            (planning compris, sans motif d&apos;absence) partent alors chez le fournisseur choisi, sous le contrat que
-            le restaurant a passé avec lui.
+            Sous-traitants ultérieurs autorisés :
+            <ul data-dpa-subprocessors>
+              <li>{HOST.name} : hébergement, en France ;</li>
+              <li>Google : envoi des e-mails ;</li>
+              <li>
+                Backblaze : copie de secours hors serveur, dans l&apos;Union européenne, chiffrée avant l&apos;envoi
+                (Backblaze ne peut pas la lire) ;
+              </li>
+              <li>Google Firebase et Apple : acheminement des notifications des applications sur les téléphones ;</li>
+              <li>Google Wallet : cartes de fidélité, seulement si le client y ajoute sa carte.</li>
+            </ul>
+          </li>
+          <li>
+            Un service de surveillance reçoit seulement l&apos;état de marche du serveur, sans aucune donnée
+            personnelle. Un service de suivi des erreurs (Sentry, à partir du {SUIVI_ERREURS_DEBUT_LABEL}, données
+            gardées en Allemagne, 30 jours) reçoit le détail technique des pannes : type d&apos;erreur, endroit du code,
+            écran, version. ALTAIR n&apos;y joint ni compte, ni restaurant, ni adresse IP, ni contenu saisi, et masque
+            avant l&apos;envoi les e-mails, numéros et textes cités dans le message.
+          </li>
+          <li>
+            Tout ajout ou remplacement d&apos;un sous-traitant est annoncé dans ALTAIR 30 jours avant ; le restaurant
+            peut s&apos;y opposer en fermant son compte.
+          </li>
+          <li>
+            Les réponses d&apos;IA.LTAIR sont calculées sur nos serveurs : aucun fournisseur d&apos;intelligence
+            artificielle ne reçoit de données.
           </li>
           <li>
             Aider le restaurant à répondre aux demandes des personnes (accès, correction, suppression…) : la plupart se

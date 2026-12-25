@@ -1,3 +1,5 @@
+import { OpenedSince } from "@/components/ui/opened-since";
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -85,7 +87,12 @@ function RuleFields({
         </div>
       </div>
       <div>
-        <Label htmlFor={`fr-pay-${id}`}>Moyen de paiement contenant</Label>
+        <Label
+          htmlFor={`fr-pay-${id}`}
+          aide="Un mot du moyen de paiement tel qu'il sort de votre caisse. Avec « uber », toutes les ventes payées par « Uber Eats » comptent."
+        >
+          Moyen de paiement contenant
+        </Label>
         <Input
           id={`fr-pay-${id}`}
           name="matchPayment"
@@ -106,7 +113,12 @@ function RuleFields({
         </Select>
       </div>
       <div>
-        <Label htmlFor={`fr-fixed-${id}`}>Forfait mensuel HT</Label>
+        <Label
+          htmlFor={`fr-fixed-${id}`}
+          aide="Un montant fixe demandé chaque mois en plus du pourcentage, sans la TVA. Vide s'il n'y en a pas."
+        >
+          Forfait mensuel HT
+        </Label>
         <Input
           id={`fr-fixed-${id}`}
           name="fixedMonthlyHt"
@@ -168,7 +180,7 @@ export default async function CommissionsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Commissions et redevances"
-        description="Commissions des plateformes (Uber Eats, Deliveroo, TheFork…) et redevances de franchise calculées seules à partir de vos ventes : vous réglez le taux du contrat une fois, ALTAIR ajoute chaque jour la charge au résultat, au bénéfice et au pré-bilan. Dès qu'une facture réelle du même poste arrive (Pennylane, Achats, Charges), elle remplace l'estimation : jamais de double comptage."
+        description="Uber Eats, Deliveroo, TheFork ou une franchise prennent une part de vos ventes. Indiquez le taux de votre contrat une fois : ALTAIR compte cette charge chaque jour. Quand la vraie facture arrive, elle remplace l'estimation. Rien n'est compté deux fois."
         actions={
           <ScopeFilter
             action="/finance/commissions"
@@ -205,7 +217,7 @@ export default async function CommissionsPage({
                         basis: "ttc",
                         matchPayment: d.matchPayment ?? "",
                         matchChannel: d.matchChannel ?? "",
-                        validFrom: `${today.slice(0, 4)}-01-01`,
+                        validFrom: d.validFrom,
                       }}
                     >
                       <div>
@@ -224,25 +236,31 @@ export default async function CommissionsPage({
               ))}
             </ul>
             <p className="mt-2 text-xs">
-              Taux proposé : valeur courante du marché, à remplacer par celui de votre contrat. La date de début
-              proposée est le 1er janvier.
+              Taux proposé : valeur courante du marché, à remplacer par celui de votre contrat. La règle commence le 1er
+              janvier, ou après votre dernier mois clôturé.
             </p>
           </Alert>
         </div>
       )}
       <Card className="mb-6" data-section="fee-rules">
         <CardTitle
-          hint={`Du ${frDay(scope.period.from)} au ${frDay(scope.period.to)} : ${formatEUR(total.round())} HT estimés avant remplacement par les factures réelles`}
+          hint={
+            rules.length
+              ? `Du ${frDay(scope.period.from)} au ${frDay(scope.period.to)} : ${formatEUR(total.round())} HT estimés avant remplacement par les factures réelles`
+              : undefined
+          }
         >
           Règles en vigueur
         </CardTitle>
         {!rules.length ? (
           <EmptyState title="Aucune commission ni redevance réglée">
-            Ajoutez une plateforme repérée ci-dessus ou une règle ci-dessous.
+            {overview.detected.length
+              ? "Ajoutez une plateforme repérée ci-dessus ou une règle ci-dessous."
+              : "Ajoutez une règle ci-dessous."}
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th>Règle</th>
@@ -293,8 +311,9 @@ export default async function CommissionsPage({
                         <td className="text-right">
                           <details>
                             <summary className="cursor-pointer text-xs text-accent">Modifier</summary>
-                            <div className="mt-2 min-w-[40rem] text-left">
+                            <div className="mt-2 text-left sm:min-w-160">
                               <ActionForm action={saveFeeRuleAction} hidden={{ id: r.id }} submit="Enregistrer">
+                                <OpenedSince />
                                 <RuleFields
                                   establishments={ests}
                                   d={{
@@ -327,14 +346,20 @@ export default async function CommissionsPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
-        <p className="mt-3 text-xs text-muted">
-          Formule : charge du jour = ventes concernées du jour × taux + forfait mensuel ÷ jours du mois. Statut : donnée
-          estimée. Une facture ou une charge réelle du même poste (même établissement) remplace l&apos;estimation des
-          jours qu&apos;elle couvre ; une facture d&apos;achat couvre son mois.
-        </p>
+        <details className="mt-3 text-xs text-muted">
+          <summary className="cursor-pointer py-1 font-semibold">Comment c&apos;est calculé</summary>
+          <p className="mt-2">
+            Charge du jour = ventes concernées du jour × taux + forfait mensuel ÷ jours du mois. Statut : donnée
+            estimée. Une facture ou une charge réelle du même poste (même établissement) remplace l&apos;estimation des
+            jours qu&apos;elle couvre ; si elle nomme une plateforme (« Uber »), seule la règle de cette plateforme est
+            remplacée. Une facture d&apos;achat couvre son mois. Une vente ne paie qu&apos;une commission de plateforme
+            : la règle la plus précise compte (« paiement uber » avant « Livraison »). Un mois clôturé ne change plus :
+            pour un nouveau taux, donnez une date de fin à l&apos;ancienne règle et ajoutez-en une nouvelle.
+          </p>
+        </details>
       </Card>
       {canEdit && ests.length > 0 && (
         <Card className="mb-6">

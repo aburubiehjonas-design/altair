@@ -1,10 +1,12 @@
 /** v0.322 : envoi automatique du planning à signer (chaque semaine ou chaque mois) et colonnes fixes de l'export du mois. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, monthPlanningData, setAbsence } from "@/lib/services/team/planning";
+import { transferEmployee } from "@/lib/services/team/employee-transfer";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import {
   duePeriodStart,
@@ -13,6 +15,8 @@ import {
   signatureAutoSetting,
   weekSignatures,
 } from "@/lib/services/team/planning-signatures";
+import { parisDate } from "@/lib/team/clock";
+import { addDays, mondayOf } from "@/lib/team/planning";
 import { ALWAYS_COUNTED, gridSummary, gridStyle } from "@/lib/team/planning-month-pdf";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -45,7 +49,7 @@ beforeAll(async () => {
     })
   ).id;
   const g = await grantEmployeeAccess(A.ctx, lina);
-  await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.9", userAgent: "vitest" });
   await createShift(A.ctx, {
     establishmentId: est,
     employeeId: lina,
@@ -85,6 +89,8 @@ describe("envoi automatique du planning à signer", () => {
 
   it("le lundi à 9 h, envoie la semaine passée une seule fois", async () => {
     expect((await runPlanningSignatureAuto(new Date("2026-12-14T06:00:00Z"))).sent).toBe(0); // 7 h à Paris : trop tôt
+    // C07-094 : « Enregistrer » sans rien changer avant 9 h ne fait pas sauter l'envoi du jour.
+    await setSignatureAuto(A.ctx, est, "semaine", "2026-12-14");
     expect(await runPlanningSignatureAuto(MONDAY_10H)).toEqual({ sent: 1, establishments: 1 });
     expect((await weekSignatures(A.ctx, est, "2026-12-07")).get(lina)!.status).toBe("envoye");
     expect(await runPlanningSignatureAuto(new Date("2026-12-14T15:00:00Z"))).toEqual({ sent: 0, establishments: 0 });
@@ -93,6 +99,66 @@ describe("envoi automatique du planning à signer", () => {
       .from(schema.planningSignatureRequests)
       .where(eq(schema.planningSignatureRequests.employeeId, lina));
     expect(reqs.map((r) => [r.period, r.periodStart, r.sends])).toEqual([["semaine", "2026-12-07", 1]]);
+  });
+
+  it("C02-066 : une erreur dans un restaurant n'arrête pas les suivants, et la tâche est dite en échec", async () => {
+    const [here] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, est));
+    const add = async (name: string) => (await createEstablishment(A.ctx, { companyId: here!.companyId, name })).id;
+    const others = [await add("Signe Lyon"), await add("Signe Lille")];
+    for (const id of others) await setSignatureAuto(A.ctx, id, "semaine", "2026-12-16");
+    // Panne simulée sur l'un des trois : son passage ne peut plus être enregistré.
+    await db.execute(
+      sql.raw(`CREATE FUNCTION panne_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.id = '${others[0]}' THEN RAISE EXCEPTION 'panne simulée'; END IF; RETURN NEW; END $$`),
+    );
+    await db.execute(
+      sql`CREATE TRIGGER panne_test BEFORE UPDATE ON establishments FOR EACH ROW EXECUTE FUNCTION panne_test()`,
+    );
+    try {
+      await expect(runPlanningSignatureAuto(new Date("2026-12-21T10:00:00Z"))).rejects.toThrow(/1 sur 3 en échec/);
+    } finally {
+      await db.execute(sql`DROP TRIGGER panne_test ON establishments`);
+      await db.execute(sql`DROP FUNCTION panne_test()`);
+    }
+    const rows = await db
+      .select()
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, A.org.id));
+    const last = new Map(rows.map((r) => [r.id, r.planningSignatureAutoLast]));
+    expect([last.get(est), last.get(others[0]!), last.get(others[1]!)]).toEqual([
+      "2026-12-14",
+      "2026-12-07",
+      "2026-12-14",
+    ]);
+    for (const id of others) await setSignatureAuto(A.ctx, id, "aucun", "2026-12-21");
+  });
+
+  it("passage en 2027 : décembre part le 1er janvier, la semaine à cheval le lundi 4, une seule fois chacun", async () => {
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: lina,
+      date: "2026-12-30",
+      startTime: "11:00",
+      endTime: "15:00",
+    });
+    const demandes = async (start: string) =>
+      (
+        await db
+          .select()
+          .from(schema.planningSignatureRequests)
+          .where(eq(schema.planningSignatureRequests.employeeId, lina))
+      ).filter((r) => r.periodStart === start).length;
+    await setSignatureAuto(A.ctx, est, "semaine", "2026-12-29");
+    // Dimanche 03/01 : la semaine du 28/12 n'est pas finie.
+    expect((await runPlanningSignatureAuto(new Date("2027-01-03T10:00:00Z"))).sent).toBe(0);
+    expect((await runPlanningSignatureAuto(new Date("2027-01-04T09:00:00Z"))).sent).toBe(1);
+    expect((await runPlanningSignatureAuto(new Date("2027-01-05T09:00:00Z"))).sent).toBe(0);
+    expect(await demandes("2026-12-28")).toBe(1);
+    await setSignatureAuto(A.ctx, est, "mois", "2026-12-31");
+    expect((await runPlanningSignatureAuto(new Date("2026-12-31T10:00:00Z"))).sent).toBe(0);
+    expect((await runPlanningSignatureAuto(new Date("2027-01-01T09:00:00Z"))).sent).toBe(1);
+    expect((await runPlanningSignatureAuto(new Date("2027-01-02T09:00:00Z"))).sent).toBe(0);
+    expect(await demandes("2026-12-01")).toBe(1);
   });
 
   it("arrêté : plus rien ne part", async () => {
@@ -115,5 +181,22 @@ describe("export du mois : colonnes d'absences fixes à droite", () => {
     // Règles de paie : seulement les codes présents dans le mois (pas de ligne vide pour MAT).
     expect(s.rules.some((r) => r.code === "AT")).toBe(true);
     expect(s.rules.some((r) => r.code === "MAT")).toBe(false);
+  });
+
+  it("C02-110 : après un transfert, l'absence d'avant reste à signer dans l'ancien restaurant", async () => {
+    // La mutation prend effet le jour même : dates relatives à aujourd'hui.
+    const today = parisDate(new Date()),
+      past = addDays(today, -21);
+    const co = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id));
+    const other = (await createEstablishment(A.ctx, { companyId: co[0]!.id, name: "Signe Lyon" })).id;
+    const [group] = await db.insert(schema.establishmentGroups).values({ name: "Signe" }).returning();
+    await db
+      .insert(schema.establishmentGroupEstablishments)
+      .values([est, other].map((establishmentId) => ({ groupId: group!.id, establishmentId })));
+    await setAbsence(A.ctx, { employeeId: lina, date: past, kind: "maladie" });
+    expect((await weekSignatures(A.ctx, est, mondayOf(past))).has(lina)).toBe(true);
+    await transferEmployee(A.ctx, lina, { targetEstablishmentId: other, date: today });
+    expect((await weekSignatures(A.ctx, est, mondayOf(past))).has(lina)).toBe(true);
+    expect((await weekSignatures(A.ctx, other, mondayOf(past))).has(lina)).toBe(false);
   });
 });

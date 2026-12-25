@@ -3,6 +3,9 @@ import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { PurchasingGroupTabs } from "@/components/purchasing/group-tabs";
+import { FreshPurchases } from "@/components/purchasing/fresh-purchases";
+import { KeptSends } from "@/components/purchasing/kept-sends";
+import { KeptLosses } from "@/components/purchasing/kept-losses";
 
 export default async function StocksLayout({ children }: { children: ReactNode }) {
   const s = await requirePage();
@@ -11,6 +14,9 @@ export default async function StocksLayout({ children }: { children: ReactNode }
     return (
       <>
         <PurchasingGroupTabs />
+        <FreshPurchases />
+        <KeptSends />
+        <KeptLosses />
         {children}
       </>
     );
@@ -29,6 +35,9 @@ export default async function StocksLayout({ children }: { children: ReactNode }
           { href: "/stocks/rotation", label: "Rotation" },
         ]}
       />
+      <FreshPurchases />
+      <KeptSends />
+      <KeptLosses />
       {children}
     </>
   );

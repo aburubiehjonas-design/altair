@@ -18,7 +18,6 @@ import {
   Label,
   PageHeader,
   Select,
-  tableClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { archiveSensorAction, createSensorAction, rotateSensorAction, simulateSensorAction } from "../auto-actions";
@@ -42,7 +41,7 @@ const PROMESSES = [
   {
     icon: Plug,
     title: "Matériel à vérifier",
-    text: "Aucun modèle de sonde n'a encore été testé avec ALTAIR. Avant d'acheter, vérifiez avec le fabricant que la sonde sait envoyer ses mesures (voir l'encadré plus bas).",
+    text: "Aucun modèle de sonde n'a encore été testé avec ALTAIR. Avant d'acheter, vérifiez avec le fabricant que la sonde sait envoyer ses mesures (voir « Connecteur prêt »).",
   },
   {
     icon: BellRing,
@@ -64,17 +63,23 @@ function Promesses() {
           Capteurs connectés
         </h2>
         <p className="mt-1 text-sm text-muted">
-          La rigueur sur les huiles + les capteurs sur les frigos = un dossier HACCP solide.
+          Les sondes remplissent seules le registre des températures. Nettoyage, réceptions et huiles se notent toujours
+          à la main.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         {PROMESSES.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+          <div
+            key={title}
+            className="flex gap-3 rounded-2xl border border-border bg-surface p-3 shadow-xs sm:block sm:p-5"
+          >
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
               <Icon className="h-5 w-5" aria-hidden />
             </span>
-            <h3 className="mt-4 text-base font-semibold text-fg">{title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted">{text}</p>
+            <div>
+              <h3 className="text-base sm:mt-4 font-semibold text-fg">{title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted max-sm:mt-0.5 max-sm:leading-snug">{text}</p>
+            </div>
           </div>
         ))}
       </div>
@@ -100,7 +105,7 @@ export default async function SensorsPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Sondes de température"
-        description="Une sonde connectée transmet elle-même la température d'un frigo ou d'un congélateur : chaque mesure devient un relevé HACCP signé par la sonde, et une mesure hors plage ouvre automatiquement une action corrective. Les relevés à la main restent possibles à tout moment."
+        description="Une sonde envoie toute seule la température d'un frigo ou d'un congélateur. Chaque mesure devient un relevé HACCP. Trop chaud ou trop froid ? Une action corrective s'ouvre. Vous pouvez toujours relever à la main."
         actions={
           <EstablishmentPicker action="/haccp/sondes" establishments={scope.establishments} selected={est?.id ?? ""} />
         }
@@ -109,7 +114,7 @@ export default async function SensorsPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="space-y-6">
-          <Promesses />
+          {!sensors.length && <Promesses />}
           <div className="flex flex-wrap gap-2">
             <a
               href={`/haccp/temperatures/export?e=${est.id}`}
@@ -135,8 +140,8 @@ export default async function SensorsPage({
             </Link>
           </div>
           <Alert tone="info" title="Connecteur prêt, aucun fabricant vérifié">
-            ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la
-            sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête : à vérifier sur la
+            ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec la clé de la sonde).
+            Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête&nbsp;: à vérifier sur la
             documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h
             ouvre une action corrective.
           </Alert>
@@ -150,90 +155,103 @@ export default async function SensorsPage({
                   Sans sonde, l&apos;équipe fait les relevés sur téléphone (HACCP › Aujourd&apos;hui).
                 </EmptyState>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className={tableClass}>
-                    <thead>
-                      <tr>
-                        <th>Sonde</th>
-                        <th>Équipement</th>
-                        <th>Dernière mesure</th>
-                        <th>État</th>
-                        {canManage && <th></th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sensors.map(({ sensor: x, equipmentName, range, silent, lastConform }) => (
-                        <tr key={x.id} className={x.archivedAt ? "opacity-50" : undefined}>
-                          <td className="font-medium">
-                            {x.name}
-                            <p className="text-xs font-normal text-muted">
-                              jeton …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min
-                            </p>
-                          </td>
-                          <td className="text-sm">
-                            {equipmentName}
-                            <p className="text-xs text-muted">{range}</p>
-                          </td>
-                          <td className="text-sm">
-                            {x.lastSeenAt ? (
-                              <>
+                <ul className="divide-y divide-border" data-sondes>
+                  {sensors.map(({ sensor: x, equipmentName, range, refused, silent, lastConform }) => (
+                    <li
+                      key={x.id}
+                      className={`py-4 first:pt-0 last:pb-0 ${x.archivedAt ? "ligne-annulee rounded-btn px-3" : ""}`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <h3 className="min-w-0 break-words text-body font-semibold text-fg">{x.name}</h3>
+                        {x.archivedAt ? (
+                          <Badge>Archivée</Badge>
+                        ) : refused ? (
+                          <Badge tone="warning" className="whitespace-normal!">
+                            Équipement plus suivi, mesures refusées
+                          </Badge>
+                        ) : silent ? (
+                          <Badge tone="danger">Muette</Badge>
+                        ) : lastConform === false ? (
+                          <Badge tone="danger">Hors plage</Badge>
+                        ) : !x.lastSeenAt ? (
+                          <Badge tone="warning">En attente de mesure</Badge>
+                        ) : (
+                          <Badge tone="success">Active</Badge>
+                        )}
+                      </div>
+                      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted">Dernière mesure</dt>
+                          {x.lastSeenAt ? (
+                            <dd className="text-fg">
+                              <strong className="text-lead font-semibold">
                                 {x.lastTemperature?.replace(".", ",")} °C
-                                <p className="text-xs text-muted">{fmtDateTime(new Date(x.lastSeenAt))}</p>
-                              </>
-                            ) : (
-                              <span className="text-muted">jamais reçue</span>
-                            )}
-                          </td>
-                          <td>
-                            {x.archivedAt ? (
-                              <Badge>archivée</Badge>
-                            ) : silent ? (
-                              <Badge tone="danger">muette</Badge>
-                            ) : lastConform === false ? (
-                              <Badge tone="danger">hors plage</Badge>
-                            ) : (
-                              <Badge tone="success">active</Badge>
-                            )}
-                          </td>
-                          {canManage && (
-                            <td className="space-y-2 text-right">
-                              {!x.archivedAt && demo && (
-                                <ActionForm
-                                  action={simulateSensorAction}
-                                  hidden={{ id: x.id }}
-                                  submit="Envoyer une mesure de démonstration"
-                                  buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                                >
-                                  <Input
-                                    name="temperature"
-                                    aria-label="Température de démonstration"
-                                    placeholder="ex. 3,5"
-                                    className="h-11 w-24 text-sm"
-                                  />
-                                </ActionForm>
-                              )}
-                              {!x.archivedAt && (
-                                <ActionForm
-                                  action={rotateSensorAction}
-                                  hidden={{ id: x.id }}
-                                  submit="Nouveau jeton"
-                                  confirm="L'ancien jeton cessera de fonctionner. Continuer ?"
-                                  buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                                />
-                              )}
-                              <ActionForm
-                                action={archiveSensorAction}
-                                hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }}
-                                submit={x.archivedAt ? "Réactiver" : "Archiver"}
-                                buttonClass="min-h-11 rounded-btn px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
-                              />
-                            </td>
+                              </strong>{" "}
+                              <span className="text-xs text-muted">{fmtDateTime(new Date(x.lastSeenAt))}</span>
+                            </dd>
+                          ) : (
+                            <dd className="text-muted">jamais reçue</dd>
                           )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted">Équipement</dt>
+                          <dd className="break-words text-fg">
+                            {equipmentName} <span className="whitespace-nowrap text-xs text-muted">({range})</span>
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted">Réglage</dt>
+                          <dd className="text-fg">
+                            1 relevé conforme gardé / {x.keepEveryMinutes} min{" "}
+                            <span className="whitespace-nowrap text-xs text-muted">(clé …{x.tokenHint})</span>
+                          </dd>
+                        </div>
+                      </dl>
+                      {canManage && (
+                        <div className="mt-3 flex flex-wrap items-start gap-2">
+                          {!x.archivedAt && (
+                            <ActionForm
+                              action={rotateSensorAction}
+                              hidden={{ id: x.id }}
+                              submit="Nouvelle clé"
+                              quoi={x.name}
+                              confirm="Créer une nouvelle clé ? L'ancienne cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que la nouvelle n'y sera pas réglée."
+                              buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                            />
+                          )}
+                          <ActionForm
+                            action={archiveSensorAction}
+                            hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }}
+                            submit={x.archivedAt ? "Réactiver" : "Archiver"}
+                            quoi={x.name}
+                            confirm={
+                              x.archivedAt
+                                ? undefined
+                                : "Archiver cette sonde ? Ses températures ne seront plus enregistrées. Les relevés déjà faits sont gardés et vous pourrez la réactiver."
+                            }
+                            buttonClass="min-h-11 rounded-btn px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+                          />
+                          {!x.archivedAt && demo && (
+                            <ActionForm
+                              action={simulateSensorAction}
+                              hidden={{ id: x.id }}
+                              submit="Envoyer une mesure de démonstration"
+                              className="flex flex-wrap items-center gap-2 space-y-0"
+                              buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                            >
+                              <Input
+                                name="temperature"
+                                aria-label="Température de démonstration"
+                                placeholder="Ex. 3,5"
+                                className="h-11 w-24 text-sm"
+                              />
+                            </ActionForm>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
             </Card>
             {canManage && (
@@ -245,7 +263,7 @@ export default async function SensorsPage({
                       Ajoutez d&apos;abord vos frigos et congélateurs dans HACCP › Équipements.
                     </EmptyState>
                   ) : (
-                    <ActionForm action={createSensorAction} submit="Créer la sonde et son jeton" reset>
+                    <ActionForm action={createSensorAction} submit="Créer la sonde et sa clé" reset>
                       <div>
                         <Label htmlFor="sn-eq" required>
                           Équipement surveillé
@@ -269,7 +287,7 @@ export default async function SensorsPage({
                         <Input id="sn-keep" name="keepEveryMinutes" inputMode="numeric" defaultValue="15" />
                       </div>
                       <p className="text-xs text-muted">
-                        Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle :{" "}
+                        Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle&nbsp;:{" "}
                         <code>/api/haccp/sondes</code> (POST, JSON {'{ "temperature": "3.4" }'}).
                       </p>
                     </ActionForm>
@@ -278,6 +296,7 @@ export default async function SensorsPage({
               </PhoneFold>
             )}
           </div>
+          {sensors.length > 0 && <Promesses />}
         </div>
       )}
     </>

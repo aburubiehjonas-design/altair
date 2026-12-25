@@ -1,0 +1,48 @@
+/* Styles de la grille du planning, à part de globals.css (v0.907) : les autres écrans ne les portent plus. */
+@reference "../../globals.css";
+
+/* ── Planning : cartes de shift, poignées et bouton « + » des cases (audit performance PERF-12, v0.642) ──── */
+/* Une classe courte au lieu des mêmes longues listes répétées sur les ~200 shifts et ~160 cases d'une semaine
+   (page et données envoyées au navigateur). Couche « components » : un utilitaire posé à côté garde la priorité. */
+@layer components {
+  .pl-card { @apply block rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight; }
+  .pl-card-head { @apply flex items-center justify-between gap-1; }
+  .pl-card-name { @apply truncate font-semibold; }
+  .pl-card-time { display: block; }
+  .pl-cell { @apply border-l border-border/60 px-1; }
+  .pl-drag { cursor: grab; }
+  .pl-drag:active { cursor: grabbing; }
+  .pl-hover:hover { @apply ring-1 ring-accent/60; }
+  /* pan-y : un doigt posé sur le bord fait défiler la page de haut en bas ; seul un geste de côté étire le shift. */
+  .pl-edge { @apply absolute inset-y-0 w-2 cursor-ew-resize touch-pan-y opacity-0 transition-opacity hover:bg-fg/20; }
+  .pl-edge::after { content: ""; @apply absolute inset-y-1.5 w-0.5 rounded bg-fg/40; }
+  .pl-edge-s { @apply left-0 rounded-l-md; }
+  .pl-edge-s::after { @apply left-0.5; }
+  .pl-edge-e { @apply right-0 rounded-r-md; }
+  .pl-edge-e::after { @apply right-0.5; }
+  [data-shift-id]:hover > .pl-edge { opacity: 1; }
+  @media (pointer: coarse) { .pl-edge { opacity: 1; } }
+  .pl-add { @apply mt-auto self-start rounded px-1 text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg; }
+  /* Sélection en cours : ni « + » ni « Coller » dans les cases, une case à cocher à gauche de chaque shift. */
+  main:has([data-selection-bar]) :is(.pl-add, [data-paste]) { display: none; }
+  .pl-pick { cursor: pointer; padding-left: 26px; }
+  /* Au doigt, la case à cocher fait 24 px (globals.css). */
+  @media (pointer: coarse) { .pl-pick { padding-left: 34px; } }
+  td:hover .pl-add, .pl-add:focus { opacity: 1; }
+  .pl-add::before {
+    content: "";
+    display: block;
+    @apply h-3.5 w-3.5;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
+/* Planning sur tablette paysage (v0.431, audit R-07) : le menu passe en rail d'icônes pour que les 7 jours tiennent sans glisser. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root:has([data-planning-grid]) { --nav-w: 72px; }
+  :root:has([data-planning-grid]) .nav-label, :root:has([data-planning-grid]) .nav-group-title, :root:has([data-planning-grid]) .nav-extra { display: none; }
+  :root:has([data-planning-grid]) .page-subnav { display: block; }
+  :root:has([data-planning-grid]) .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+}
+/* Planning (audit 360°, C02-004) : la grille prend toute la largeur des grands écrans. */
+main:has([data-planning-toolbar]) { max-width: none; }

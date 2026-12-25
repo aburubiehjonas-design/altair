@@ -1,0 +1,334 @@
+/** Réponses d'IA.LTAIR tirées des registres d'hygiène : dernier nettoyage d'un poste, températures relevées. */
+import { todayParis } from "@/lib/web/scope";
+import { toDecimal } from "@/lib/finance";
+import { frDate, fmtTime } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
+import { addDaysIso } from "@/lib/reports/period";
+import { OIL_POLAR_MAX } from "@/lib/haccp/rules";
+import { serviceDay } from "@/lib/haccp/service-time";
+import { correspond, motsPropres } from "@/lib/ialtair/precision";
+import { lirePeriode, nomJour } from "@/lib/ialtair/periode";
+import type { Bloc } from "@/lib/ialtair/reponse";
+import { readingsByEquipment, todayRound } from "@/lib/services/haccp/haccp";
+import { pestOverview } from "@/lib/services/haccp/pest-control";
+import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-huiles";
+import {
+  LIGNES_MAX,
+  SITES_MAX,
+  avecSite,
+  blocChiffres,
+  lienSite,
+  type Demande,
+} from "@/lib/services/steering/ialtair-commun";
+
+const lus = (d: Demande) => d.sites.slice(0, SITES_MAX);
+const nonLus = (d: Demande) =>
+  d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : [];
+const le = (at: Date) => `le ${nomJour(todayParis(at))} ${frDate(at)} à ${fmtTime(at)}`;
+const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`;
+/** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
+const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
+const objet = (phrase: string) => {
+  // « Trop chauds » décrit l'appareil, il ne le nomme pas ; « 4,5 degrés » est la limite et « 2026 » la période.
+  const texte = phrase
+    .replace(/(?<= |^)\d+(?:,\d+)? ?(?:degres?|c)(?= |$)|(?<= |^)\d+,\d+(?= |$)|(?<= |^)20\d\d(?= |$)/g, "")
+    .replace(/(?<=(?:depasse\w*|au dessus de|plus de) )\d+(?= |$)/g, "")
+    .replace(
+      /(?<= |^)(?:(?:trop|assez) (?:chaude?s?|froide?s?)|(?:bien )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|anorma(?:les?|l|ux)|normales?)(?= |$)/g,
+      "",
+    )
+    .trim();
+  const propres = new Set(motsPropres(texte));
+  return texte
+    .split(" ")
+    .filter(
+      (w) =>
+        (propres.has(w) || APPAREIL.test(w)) &&
+        !/^(?:nettoy\w*|lave\w*|laver|degraiss\w*|desinfect\w*|menage|quand|temperatures?|releve\w*|monte\w*|fois|degres?|appareils?|equipements?|fait|ete|week|end|derniere?)$/.test(
+          w,
+        ),
+    )
+    .join(" ");
+};
+
+/** « Quand passe le dératiseur ? » : dernier et prochain passage du contrat, lus dans le registre des nuisibles. */
+export async function nuisibles(d: Demande): Promise<Bloc> {
+  const vus = await Promise.all(lus(d).map(async (s) => ({ s, r: await pestOverview(d.ctx, s.id, d.now) })));
+  const jour = (iso: string) => iso.split("-").reverse().join("/");
+  const connus = vus.filter((x) => x.r.contract || x.r.visits.length);
+  return blocChiffres("haccp", d, null, {
+    titre: "Nuisibles",
+    texte: connus.length
+      ? connus
+          .map(({ s, r }) => {
+            const dernier = r.visits.find((v) => !v.cancelledAt);
+            const suite = !r.contract
+              ? "aucun contrat enregistré"
+              : r.nextDue
+                ? `prochain passage ${r.late ? "en retard, il était attendu le" : "attendu vers le"} ${jour(r.nextDue)}`
+                : "prochain passage inconnu";
+            return `${avecSite(d, s.name, suite)}${dernier ? `, dernier passage le ${jour(dernier.visitOn)}` : ", aucun passage noté"}.`;
+          })
+          .join(" ")
+      : "Aucun contrat ni passage contre les nuisibles n'est enregistré dans ALTAIR.",
+    chiffres: [],
+    certitude: connus.length ? "sure" : "absente",
+    sources: ["HACCP › nuisibles"],
+    aSavoir: [
+      ...(connus.some((x) => x.r.nextDue)
+        ? [
+            "La date attendue est calculée avec le nombre de passages par an du contrat : votre prestataire fixe le jour exact.",
+          ]
+        : []),
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/haccp/nuisibles", "Voir le registre")],
+  });
+}
+
+/** « Quand a été nettoyée la hotte ? » : le dernier passage noté, sans le nom de la personne dans la conversation gardée. */
+export async function dernierNettoyage(d: Demande): Promise<Bloc> {
+  const mot = objet(d.texte);
+  const plans = await Promise.all(
+    lus(d).map(async (s) => ({ s, zones: await cleaningPlan(d.ctx, s.id, { now: d.now }) })),
+  );
+  const tous = plans.flatMap(({ s, zones }) => zones.flatMap((z) => z.tasks.map((t) => ({ s, zone: z.zone.name, t }))));
+  const postes = mot ? tous.filter((x) => correspond(x.t.name, mot) || correspond(x.zone, mot)) : tous;
+  const faits = postes
+    .filter((x) => x.t.lastDoneAt)
+    .sort((a, b) => b.t.lastDoneAt!.getTime() - a.t.lastDoneAt!.getTime());
+  const dernier = faits[0];
+  return blocChiffres("haccp", d, null, {
+    titre: mot ? `Dernier nettoyage : ${mot}` : "Derniers nettoyages",
+    texte: !tous.length
+      ? "Aucun plan de nettoyage n'est créé dans ALTAIR."
+      : !postes.length
+        ? `Aucun poste du plan de nettoyage ne porte le nom « ${mot} ».`
+        : dernier
+          ? `${avecSite(d, dernier.s.name, dernier.t.name)} : dernier nettoyage noté ${le(dernier.t.lastDoneAt!)}.`
+          : `Aucun nettoyage n'est noté pour ${postes.length > 1 ? "ces postes" : `« ${postes[0]!.t.name} »`}.`,
+    chiffres: [],
+    certitude: dernier ? "sure" : "absente",
+    sources: ["HACCP › plan de nettoyage"],
+    ...(postes.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Poste", "Dernier nettoyage", "Aujourd'hui"],
+            lignes: [...faits, ...postes.filter((x) => !x.t.lastDoneAt)]
+              .slice(0, LIGNES_MAX)
+              .map(({ s, t }) => [
+                avecSite(d, s.name, t.name),
+                t.lastDoneAt ? `${frDate(t.lastDoneAt)} ${fmtTime(t.lastDoneAt)}` : "Jamais noté",
+                t.due ? (t.late ? "En retard" : "À faire") : "À jour",
+              ]),
+            ...(postes.length > LIGNES_MAX ? { reste: `${postes.length - LIGNES_MAX} autres postes.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Je lis ce qui a été noté dans HACCP. Un nettoyage fait sans être noté n'y est pas.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/nettoyage", "Voir le nettoyage")],
+  });
+}
+
+/** « Quand changer l'huile de friteuse ? » : le dernier changement et le dernier contrôle de chaque friteuse. */
+export async function huiles(d: Demande): Promise<Bloc> {
+  const sites = lus(d);
+  const friteuses = (
+    await Promise.all(sites.map(async (s) => (await listFryers(d.ctx, s.id)).map((f) => ({ s, f }))))
+  ).flat();
+  const controles = (
+    await listOilChecks(
+      d.ctx,
+      sites.map((s) => s.id),
+      { from: addDaysIso(d.today, -180), to: d.today },
+    )
+  ).filter((x) => !x.check.cancelledAt);
+  const lignes = friteuses.map(({ s, f }) => {
+    const siens = controles.filter((x) => x.check.equipmentId === f.id);
+    return { s, f, change: siens.find((x) => x.check.kind === "changement"), dernier: siens[0] };
+  });
+  const refus = lignes.filter((x) => x.dernier && !x.dernier.check.conform);
+  const connus = lignes.filter((x) => x.dernier);
+  const une = lignes.length === 1 ? lignes[0]! : null;
+  return blocChiffres("haccp", d, null, {
+    titre: "Huile de friture",
+    texte: !friteuses.length
+      ? "Aucune friteuse n'est créée dans HACCP : je ne peux pas suivre l'huile."
+      : !connus.length
+        ? "Aucun contrôle d'huile n'est noté depuis 6 mois."
+        : refus.length
+          ? `L'huile est à changer : dernier contrôle non conforme pour ${refus.map((x) => avecSite(d, x.s.name, x.f.name)).join(", ")}.`
+          : une
+            ? une.change
+              ? `Dernier changement d'huile noté ${le(new Date(une.change.check.checkedAt))}. Dernier contrôle conforme.`
+              : "Dernier contrôle conforme. Aucun changement d'huile n'est noté depuis 6 mois."
+            : "Les derniers contrôles d'huile notés sont conformes.",
+    points: [
+      `L'huile se change dès que les composés polaires dépassent ${OIL_POLAR_MAX} %, limite fixée par la réglementation.`,
+    ],
+    chiffres: [],
+    certitude: connus.length ? (connus.length === lignes.length ? "sure" : "partielle") : "absente",
+    sources: ["HACCP › huiles de friture"],
+    ...(lignes.length
+      ? {
+          tableau: {
+            colonnes: ["Friteuse", "Dernier changement", "Dernier contrôle", "Résultat"],
+            lignes: lignes
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                avecSite(d, x.s.name, x.f.name),
+                x.change ? frDate(x.change.check.checkedAt) : "Jamais noté",
+                x.dernier ? frDate(x.dernier.check.checkedAt) : "Jamais noté",
+                x.dernier ? (x.dernier.check.conform ? "Conforme" : "À changer") : "—",
+              ]),
+            ...(lignes.length > LIGNES_MAX ? { reste: `${lignes.length - LIGNES_MAX} autres friteuses.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Je lis les 6 derniers mois.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/huiles", "Voir les huiles")],
+  });
+}
+
+/** « Des produits rappelés ? » : les rappels officiels qui ressemblent à vos achats et ne sont pas encore traités. */
+export async function rappels(d: Demande): Promise<Bloc> {
+  const xs = (
+    await Promise.all(lus(d).map(async (s) => (await openRecallAlerts(d.ctx, s.id)).map((x) => ({ s, ...x }))))
+  ).flat();
+  const FORCE = { certain: "Certain", probable: "Probable", a_verifier: "À vérifier" } as const;
+  return blocChiffres("haccp", d, null, {
+    titre: "Rappels de produits",
+    texte: xs.length
+      ? `${pluriel(xs.length, "rappel officiel ressemble", "rappels officiels ressemblent")} à vos produits et ${xs.length > 1 ? "attendent" : "attend"} une vérification.`
+      : "Aucun rappel officiel non traité ne correspond à vos produits.",
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › rappels officiels (RappelConso)"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Produit rappelé", "Marque", "Publié le", "Lien avec vos achats"],
+            lignes: xs
+              .slice(0, LIGNES_MAX)
+              .map((x) => [avecSite(d, x.s.name, x.label), x.brand ?? "—", frDate(x.publishedAt), FORCE[x.strength]]),
+            ...(xs.length > LIGNES_MAX ? { reste: `${xs.length - LIGNES_MAX} autres rappels.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "Je compare les rappels publiés aux produits connus d'ALTAIR : un achat jamais saisi n'est pas vu.",
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/haccp/rappels", "Voir les rappels")],
+  });
+}
+
+/** « Quelle température dans la chambre froide ? » : le dernier relevé de chaque appareil, ou les extrêmes d'une période passée. */
+export async function temperatures(d0: Demande): Promise<Bloc> {
+  // « Combien de fois la chambre froide a dépassé 4 degrés » : une limite dite, sur une période passée.
+  const seuil = /(?<= |^)(?:depasse\w*|au dessus|plus de) (?:\w+ ){0,2}(\d+(?:,\d+)?)(?= |$)/.exec(d0.texte)?.[1];
+  const compte = seuil || /(?<= |^)depasse\w*(?= |$)/.test(d0.texte);
+  const d = compte && !d0.periode ? { ...d0, periode: lirePeriode("30 derniers jours", d0.today) } : d0;
+  const lue = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  // « Cette semaine » va jusqu'à maintenant : un frigo trop chaud ce matin compte (CA15-28).
+  const passee =
+    lue && lue.nature !== "jour" && lue.period.to === addDaysIso(d.today, -1)
+      ? { ...lue, period: { from: lue.period.from, to: d.today }, enCours: false }
+      : lue;
+  const mot = objet(d.texte);
+  const vise = (nom: string) => !mot || correspond(nom, mot);
+  const base = {
+    titre: mot ? `Températures : ${mot}` : "Températures relevées",
+    chiffres: [],
+    sources: ["HACCP › relevés de température"],
+    liens: [lienSite(d, "/haccp/temperatures", "Voir les températures")],
+  };
+  if (passee) {
+    const tous = await readingsByEquipment(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      passee.period,
+      { seuil: seuil?.replace(",", ".") },
+    );
+    const par = tous.filter((x) => vise(x.equipmentName));
+    // Aucun appareil de ce nom : tous sont donnés, et la réponse le dit.
+    const au = par.reduce((n, x) => n + x.above, 0);
+    const plusHaut = [...par].sort((a, b) => toDecimal(b.max).comparedTo(toDecimal(a.max)))[0];
+    const hors = par.reduce((n, x) => n + x.nonConform, 0);
+    const total = par.reduce((n, x) => n + x.n, 0);
+    const pire = par.filter((x) => x.lastBadAt).sort((a, b) => Date.parse(b.lastBadAt!) - Date.parse(a.lastBadAt!))[0];
+    return blocChiffres("haccp", d, passee, {
+      ...base,
+      texte:
+        total && seuil
+          ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${total}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
+          : total
+            ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.`
+            : tous.length && mot
+              ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
+              : "Aucune température n'a été relevée sur cette période.",
+      certitude: total ? "sure" : "absente",
+      ...(total
+        ? {
+            tableau: {
+              colonnes: ["Appareil", "Relevés", "Plus basse", "Plus haute", "Hors limites"],
+              nombres: [1, 2, 3, 4],
+              lignes: par
+                .slice(0, LIGNES_MAX)
+                .map((x) => [
+                  avecSite(d, x.establishmentName, x.equipmentName),
+                  String(x.n),
+                  degres(x.min),
+                  degres(x.max),
+                  String(x.nonConform),
+                ]),
+              ...(par.length > LIGNES_MAX ? { reste: `${par.length - LIGNES_MAX} autres appareils.` } : {}),
+            },
+          }
+        : {}),
+      aSavoir: nonLus(d),
+    });
+  }
+  const tournees = (
+    await Promise.all(lus(d).map(async (s) => (await todayRound(d.ctx, s.id, d.now)).map((x) => ({ s, ...x }))))
+  ).flat();
+  const appareils = tournees.filter((x) => vise(x.equipment.name));
+  const releves = appareils.filter((x) => x.last);
+  const jour = serviceDay(d.now);
+  const frais = releves.filter((x) => serviceDay(new Date(x.last!.readAt)) === jour);
+  const hors = releves.filter((x) => !x.last!.conform);
+  const seul = appareils.length === 1 ? appareils[0]! : null;
+  return blocChiffres("haccp", d, null, {
+    ...base,
+    texte: !tournees.length
+      ? "Aucun appareil n'est suivi en température dans ALTAIR."
+      : !appareils.length
+        ? `Aucun appareil suivi ne porte le nom « ${mot} ».`
+        : !releves.length
+          ? "Aucune température n'a encore été relevée."
+          : seul
+            ? `${avecSite(d, seul.s.name, seul.equipment.name)} : ${degres(seul.last!.temperature)}, relevé ${le(new Date(seul.last!.readAt))}. ${seul.last!.conform ? "C'est dans les limites." : "C'est hors limites."}`
+            : `${frais.length ? `${pluriel(frais.length, "appareil relevé", "appareils relevés")} aujourd'hui sur ${appareils.length}` : "Aucun relevé aujourd'hui"}. Derniers relevés : ${hors.length ? `${hors.length} hors limites` : "tous dans les limites"}.`,
+    certitude: releves.length ? "sure" : "absente",
+    ...(releves.length && !seul
+      ? {
+          tableau: {
+            colonnes: ["Appareil", "Dernier relevé", "Quand", "État"],
+            nombres: [1],
+            lignes: [...hors, ...appareils.filter((x) => !hors.includes(x as (typeof hors)[number]))]
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                avecSite(d, x.s.name, x.equipment.name),
+                x.last ? degres(x.last.temperature) : "Donnée manquante",
+                x.last ? `${frDate(new Date(x.last.readAt))} ${fmtTime(x.last.readAt)}` : "—",
+                x.last ? (x.last.conform ? "Dans les limites" : "Hors limites") : "Jamais relevé",
+              ]),
+            ...(appareils.length > LIGNES_MAX ? { reste: `${appareils.length - LIGNES_MAX} autres appareils.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Ce sont les relevés notés ou envoyés par une sonde, pas la température en direct.", ...nonLus(d)],
+  });
+}

@@ -4,6 +4,7 @@
  * moments de l'année (calendrier fixe), extrait d'avis anonymisé, lecture prudente d'une suggestion de l'IA.
  * Aucune valeur inventée : une source sans donnée est simplement ignorée.
  */
+import { ALCOHOL_WARNING } from "@/lib/marketing/alcohol";
 import {
   LOCAL_POST_ACTIONS,
   LOCAL_POST_SUMMARY_MAX,
@@ -11,6 +12,11 @@ import {
   type LocalPostAction,
   type LocalPostTopic,
 } from "@/lib/google/business";
+import { splitTranslation } from "@/lib/google/moderation";
+import { reviewFeel } from "@/lib/reputation/personal-touch";
+import { checkAutoReply, reviewLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { isForeign } from "@/lib/reputation/replies-foreign";
+import { isOtherLanguage } from "@/lib/reputation/review-language";
 import { addDaysIso, frLongDay, isHHMM, parisInstant } from "@/lib/social/rules";
 
 export const SUMMARY_MAX = LOCAL_POST_SUMMARY_MAX;
@@ -122,8 +128,12 @@ export interface PostDraft {
   offerUrl?: string | null;
   offerTerms?: string | null;
 }
-const isDay = (v: unknown): v is string =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+export const isDay = (v: unknown): v is string =>
+  // « 31 février » : JavaScript le lit comme le 3 mars, Google le refuse.
+  typeof v === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+  !Number.isNaN(Date.parse(`${v}T12:00:00Z`)) &&
+  addDaysIso(v, 0) === v;
 export const isHttpsUrl = (v: unknown): v is string => {
   if (typeof v !== "string" || v.length > 2000) return false;
   try {
@@ -153,8 +163,9 @@ export function postProblems(p: PostDraft): string[] {
     if (!isDay(p.eventStartDate) || !isDay(p.eventEndDate))
       out.push(`Dates de début et de fin de ${what} obligatoires.`);
     else {
-      if (p.eventStartTime && !isHHMM(p.eventStartTime)) out.push("Heure de début invalide (HH:MM).");
-      if (p.eventEndTime && !isHHMM(p.eventEndTime)) out.push("Heure de fin invalide (HH:MM).");
+      if (p.eventStartTime && !isHHMM(p.eventStartTime))
+        out.push("Heure de début incomplète : écrivez-la comme 14:30.");
+      if (p.eventEndTime && !isHHMM(p.eventEndTime)) out.push("Heure de fin incomplète : écrivez-la comme 14:30.");
       const start = `${p.eventStartDate}T${p.eventStartTime || "00:00"}`,
         end = `${p.eventEndDate}T${p.eventEndTime || "23:59"}`;
       if (end <= start) out.push("La fin doit être après le début.");
@@ -186,7 +197,18 @@ export type PostFacts =
       description: string | null;
       visualId: string | null;
     }
-  | { source: "horaires"; key: string; day: string; closed: boolean; note: string | null }
+  | {
+      source: "horaires";
+      key: string;
+      day: string;
+      /** Dernier jour d'une fermeture de plusieurs jours ; absent = un seul jour. */
+      until?: string | null;
+      /** Toute la journée fermée ; false = un seul service (voir `service`). */
+      closed: boolean;
+      service?: string | null;
+      /** Raison saisie dans les réservations (actualités d'avant ce lot) : interne, jamais publiée. */
+      note?: string | null;
+    }
   | { source: "meilleures_ventes"; key: string; items: string[] }
   | { source: "saison"; key: string; moment: SeasonalMoment }
   | { source: "avis"; key: string; rating: number; excerpt: string }
@@ -196,6 +218,8 @@ export interface EstablishmentInfo {
   name: string;
   city: string | null;
   today: string;
+  /** Jour où l'actualité paraîtra (« approche » ou « c'est aujourd'hui ») ; absent = aujourd'hui. */
+  publishDay?: string;
   /** Code postal (arrondissement), style choisi dans Affichage, recherches Google qui ont fait apparaître la fiche (v0.374). */
   postalCode?: string | null;
   style?: string | null;
@@ -210,6 +234,36 @@ export interface GeneratedDraft {
 const list = (a: string[]) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} et ${a[a.length - 1]}`);
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const clip = (s: string, n = SUMMARY_MAX) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…`);
+
+/** « le jeudi 24 décembre », « du … au … », ou « jusqu'au … » quand la fermeture a commencé. */
+export const closedWhen = (f: { day: string; until?: string | null }, today: string) =>
+  !f.until || f.until === f.day
+    ? `le ${frLongDay(f.day, today)}`
+    : f.day < today
+      ? `jusqu'au ${frLongDay(f.until, today)}`
+      : `du ${frLongDay(f.day, today)} au ${frLongDay(f.until, today)}`;
+
+export interface ClosedRow {
+  id: string;
+  day: string;
+  serviceId: string | null;
+  service: string | null;
+}
+/**
+ * Fermetures à annoncer : des jours fermés qui se suivent (congés d'août) font une seule annonce, pas une par jour. Une
+ * fermeture dont un jour a déjà été annoncé (`used` : identifiants) n'est pas annoncée de nouveau.
+ */
+export function closuresToAnnounce(rows: readonly ClosedRow[], used: ReadonlySet<string>) {
+  const groups: { ids: string[]; from: string; to: string; serviceId: string | null; service: string | null }[] = [];
+  for (const r of [...rows].sort((a, b) => a.day.localeCompare(b.day))) {
+    const g = groups.find((x) => x.serviceId === r.serviceId && (x.to === r.day || addDaysIso(x.to, 1) === r.day));
+    if (g) {
+      g.ids.push(r.id);
+      g.to = r.day;
+    } else groups.push({ ids: [r.id], from: r.day, to: r.day, serviceId: r.serviceId, service: r.service });
+  }
+  return groups.filter((g) => !g.ids.some((id) => used.has(id)));
+}
 
 /** Faits lisibles (envoyés à l'IA, montrés comme « pourquoi » de la suggestion). Jamais de nom de client. */
 export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
@@ -228,9 +282,10 @@ export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
     case "horaires":
       return [
         f.closed
-          ? `Fermeture exceptionnelle le ${frLongDay(f.day, e.today)}`
-          : `Horaires modifiés le ${frLongDay(f.day, e.today)}`,
-        ...(f.note ? [`Précision : ${f.note}`] : []),
+          ? `Fermeture exceptionnelle ${closedWhen(f, e.today)}`
+          : f.service
+            ? `Service « ${f.service} » fermé ${closedWhen(f, e.today)}`
+            : `Horaires modifiés ${closedWhen(f, e.today)}`,
       ];
     case "meilleures_ventes":
       return [`Plats les plus vendus ces 4 dernières semaines : ${list(f.items)}`];
@@ -350,38 +405,77 @@ export function cleanKeywords(raw: readonly string[] | null | undefined, name: s
 
 /** Émoji qui correspond à un plat ou à un mot (premier trouvé) ; null si rien ne correspond. */
 const FOOD_EMOJIS: [RegExp, string][] = [
-  [/pizza/, "🍕"],
-  [/burger|hamburger/, "🍔"],
-  [/p[aâ]tes|spaghetti|tagliatelle|linguine|penne|lasagne|ravioli|carbonara|bolognaise|pasta/, "🍝"],
-  [/sushi|maki|sashimi/, "🍣"],
-  [/salade/, "🥗"],
-  [/soupe|velout[eé]|potage|bouillon/, "🍲"],
-  [/poulet|volaille/, "🍗"],
-  [/steak|b[oœ]uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veau/, "🥩"],
-  [/frites/, "🍟"],
-  [/poisson|saumon|cabillaud|dorade|bar |thon|truite/, "🐟"],
-  [/crevette|gambas|homard|langouste/, "🦐"],
-  [/hu[iî]tre|moule|fruits de mer/, "🦪"],
-  [/fromage|burrata|camembert|raclette|fondue/, "🧀"],
-  [/cr[eê]pe|galette|pancake/, "🥞"],
-  [/croissant|viennoiserie|brunch|petit[- ]d[eé]j/, "🥐"],
-  [/glace|sorbet/, "🍨"],
-  [/chocolat|fondant|brownie/, "🍫"],
-  [/g[aâ]teau|tarte|tiramisu|dessert|cheesecake|mousse|cr[eè]me br[uû]l[eé]e|profiterole|baba/, "🍰"],
-  [/caf[eé]|cappuccino|espresso/, "☕"],
-  [/th[eé]\b|tea time/, "🫖"],
-  [/vin|beaujolais|champagne|ap[eé]ro/, "🍷"],
-  [/bi[eè]re|pression/, "🍺"],
-  [/cocktail|mojito|spritz/, "🍸"],
-  [/œuf|oeuf|omelette/, "🍳"],
-  [/l[eé]gume|v[eé]g[eé]/, "🥦"],
-  [/sandwich|croque/, "🥪"],
+  [/galette des rois/u, "👑"],
+  [/pizza/u, "🍕"],
+  [/(?:ham|cheese|fish|chicken )?burger/u, "🍔"],
+  [/p[aâ]tes|spaghetti|tagliatelle|linguine|penne|lasagne|ravioli|carbonara|bolognaise|pasta/u, "🍝"],
+  [/sushi|maki|sashimi/u, "🍣"],
+  [/salade/u, "🥗"],
+  [/soupe|velout[eé]|potage|bouillon/u, "🍲"],
+  [/poulet|volaille/u, "🍗"],
+  [/steak|b(?:œ|oe)uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veaux?(?!\p{L})/u, "🥩"],
+  [/frites/u, "🍟"],
+  [
+    /poisson|saumon|cabillaud|dorade|thon(?!\p{L})|truite|(?:filet|dos|pav[eé]) de bar(?!\p{L})|bar (?:de ligne|sauvage|grill|r[oô]ti|entier|en cro|po[eê]l|[aà] la plancha)/u,
+    "🐟",
+  ],
+  [/crevette|gambas|homard|langouste/u, "🦐"],
+  [/hu[iî]tre|moules?(?!\p{L})|fruits de mer/u, "🦪"],
+  [/fromage|burrata|camembert|raclette|fondue/u, "🧀"],
+  [/cr[eê]pe|galette|pancake/u, "🥞"],
+  [/croissant|viennoiserie|brunch|petit[- ]d[eé]j/u, "🥐"],
+  [/glaces?(?!\p{L})|sorbet/u, "🍨"],
+  [/chocolat|fondant|brownie/u, "🍫"],
+  [/g[aâ]teau|tarte|tiramisu|dessert|cheesecake|mousses?(?!\p{L})|cr[eè]me br[uû]l[eé]e|profiterole|baba/u, "🍰"],
+  [/caf[eé]|cappuccino|espresso/u, "☕"],
+  [/(?<!\p{L})(?:thés?(?!\p{L})|the (?:vert|noir|glac[eé]|[aà] la menthe))|tea time/u, "🫖"],
+  [/(?<!\p{L})vins?(?!\p{L})|beaujolais|champagne|ap[eé]ro/u, "🍷"],
+  [/bi[eè]res?(?!\p{L})|pression(?!\p{L})/u, "🍺"],
+  [/cocktail|mojito|spritz/u, "🍸"],
+  [/œuf|oeuf|omelette/u, "🍳"],
+  [/l[eé]gume|v[eé]g[eé]/u, "🥦"],
+  [/sandwich|croque/u, "🥪"],
 ];
+/** Toujours au début d'un mot : « nouveau » contient « veau », « marathon » contient « thon ». */
+const FOOD_WORDS = FOOD_EMOJIS.map(([re, e]) => [new RegExp(`(?<!\\p{L})(?:${re.source})`, "u"), e] as const);
 export function foodEmoji(text: string): string | null {
-  const t = ` ${text.toLowerCase()} `;
-  for (const [re, e] of FOOD_EMOJIS) if (re.test(t)) return e;
+  const t = ` ${text.normalize("NFC").toLowerCase()} `;
+  for (const [re, e] of FOOD_WORDS) if (re.test(t)) return e;
   return null;
 }
+const GENERIC_WORDS = new Set(
+  `restaurant restaurants resto restos brasserie brasseries bistrot bistrots bistro bistros cafe cafes bar bars pizzeria pizzerias creperie creperies
+  trattoria izakaya traiteur rotisserie grill salon glacier
+  gastronomique bistronomique traditionnel traditionnelle familial familiale romantique chic cosy pas cher bon bons bonne meilleur meilleurs meilleure
+  francais francaise italien italienne japonais japonaise chinois chinoise indien indienne libanais libanaise marocain marocaine thai thailandais
+  vietnamien vietnamienne coreen coreenne grec grecque espagnol espagnole mexicain mexicaine portugais portugaise turc turque africain africaine
+  americain americaine mediterraneen mediterraneenne corse breton bretonne alsacien alsacienne asiatique oriental provencal basque
+  vegetarien vegetarienne vegetariens vegan vegane halal casher bio maison sans gluten
+  cuisine manger diner dejeuner brunch gouter midi soir samedi dimanche lundi ouvert tard terrasse vue jardin groupe anniversaire mariage enfants
+  emporter livraison reservation centre ville quartier gare arrondissement proche autour ou et a au aux de des du d en l la le les un une pour avec sur`.split(
+    /\s+/,
+  ),
+);
+/**
+ * Recherche Google faite seulement de mots courants (« brasserie paris 11 », « brunch terrasse ») : la seule reprise dans un
+ * texte public. Google rapporte aussi des recherches sur le nom d'un autre restaurant ou d'une personne : jamais publiées.
+ */
+export function isGenericSearch(search: string, city: string | null | undefined): boolean {
+  const words = (x: string) =>
+    x
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+  const here = new Set(words(city ?? ""));
+  const all = words(search);
+  return (
+    all.length > 0 &&
+    all.every((w) => GENERIC_WORDS.has(w) || here.has(w) || /^\d{1,2}(?:e|er|eme)?$/.test(w) || !!foodEmoji(w))
+  );
+}
+
 const MOMENT_EMOJIS: Record<string, string> = {
   epiphanie: "👑",
   chandeleur: "🥞",
@@ -444,22 +538,22 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       summary = end(
         `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} chez ${where} :\n${lines}${f.offers.length ? `\n\n💶 Formules : ${list(f.offers)}.` : ""}\n\n${variant(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
       );
-      rationale = "Menu du jour enregistré dans le Studio.";
+      rationale = "Menu du jour enregistré dans ALTAIR.";
       break;
     }
     case "evenement":
       summary = end(
-        `🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant, les places partent vite !", "Pensez à réserver votre table pour l'occasion !"])}`,
+        `🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant !", "Pensez à réserver votre table pour l'occasion !"])}`,
       );
-      rationale = "Nouvel événement créé dans le Studio.";
+      rationale = "Nouvel événement créé dans ALTAIR.";
       break;
     case "horaires":
       summary = f.closed
         ? end(
-            `📢 Information : ${name} sera exceptionnellement fermé le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`,
+            `📢 Information : ${name} sera exceptionnellement fermé ${closedWhen(f, e.today)}.\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`,
           )
         : end(
-            `⏰ Information : nos horaires changent le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\n📞 Pensez à réserver votre table chez ${where}.`,
+            `⏰ Information : ${f.service ? `le service « ${f.service} » sera exceptionnellement fermé` : "nos horaires changent"} ${closedWhen(f, e.today)}.\n\n📞 Pensez à réserver votre table chez ${where}.`,
           );
       rationale = "Fermeture ou service modifié dans le calendrier des réservations.";
       break;
@@ -475,11 +569,15 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       const emoji = MOMENT_EMOJIS[f.moment.code.replace(/-\d{4}$/, "")] ?? "✨";
       const arrive = f.moment.code.startsWith("ete-")
         ? "est là"
-        : /^les\s/i.test(f.moment.label)
-          ? "approchent"
-          : "approche";
+        : f.moment.code.startsWith("fetes-") && f.moment.day === (e.publishDay ?? e.today)
+          ? "sont là"
+          : f.moment.day === (e.publishDay ?? e.today)
+            ? "c'est aujourd'hui"
+            : /^les\s/i.test(f.moment.label)
+              ? "approchent"
+              : "approche";
       summary = end(
-        `${emoji} ${cap(f.moment.label)} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
+        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
       );
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
@@ -516,11 +614,33 @@ const tidy = (s: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-/** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, 200 caractères au plus. */
-export function anonymizeReviewExcerpt(text: string, author: string | null): string {
-  let t = text.replace(/\s+/g, " ").trim();
-  t = t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "").replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, "");
-  for (const w of (author ?? "").split(/[\s.,'-]+/).filter((x) => x.length >= 2)) {
+/**
+ * Avis qu'on peut montrer dans une actualité publique : une bonne note ne suffit pas (« 5 ★, très bon mais une souris dans
+ * la salle »). Écarté s'il contient un reproche, un sujet grave ou un fait qu'une personne devrait lire, traduction de Google
+ * comprise ; écarté aussi s'il n'est ni en français ni en anglais : une citation en suédois ne dit rien aux clients d'ici.
+ */
+export const isShowableReview = (r: { rating: number; text: string }) => {
+  const { original, translation } = splitTranslation(r.text);
+  const lang = reviewLanguage(original);
+  return (
+    !sensitiveTopics(r.text).length &&
+    !reviewFeel(original, r.rating).regretted.length &&
+    (lang === null ? !isOtherLanguage(original) : !isForeign(lang)) &&
+    !checkAutoReply({ rating: r.rating, text: original, translation }, "").hold.length
+  );
+};
+
+/** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, `max` caractères au plus. */
+export function anonymizeReviewExcerpt(text: string, author: string | null, max = 200): string {
+  // Avis traduit par Google : les mots du client seulement, jamais « (Translated by Google) » (C04-141).
+  let t = (splitTranslation(text).original ?? text).replace(/\s+/g, " ").trim();
+  t = t
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "")
+    .replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, "");
+  // Les particules d'un nom (« Marie de la Tour ») ne désignent personne : les retirer mangerait tous les « de », « la ».
+  const PARTICLES = /^(?:de|du|des|la|le|les|el|al|van|von|den|der|da|di|dos|et|and|the|en|au|un|une)$/i;
+  for (const w of (author ?? "").split(/[\s.,'’-]+/).filter((x) => x.length >= 2 && !PARTICLES.test(x))) {
     t = t.replace(new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "giu"), "");
   }
   t = t
@@ -528,7 +648,7 @@ export function anonymizeReviewExcerpt(text: string, author: string | null): str
     .replace(/(\p{L})([!?;:])/gu, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
-  return clip(t, 200);
+  return clip(t, max);
 }
 
 /** Rotation des sources : une information pratique (fermeture) d'abord, puis un événement, puis la source la moins récente. */
@@ -553,6 +673,7 @@ export function pickSource(candidates: PostFacts[], recentSources: string[]): Po
  */
 export function photoSubject(title: string | null | undefined): string | null {
   const t = (title ?? "")
+    .slice(0, 300)
     .replace(/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i, "")
     .replace(/[_]+/g, " ")
     .replace(/\s*[(\[]\d+[)\]]\s*$/, "")
@@ -608,7 +729,16 @@ function nthWeekday(year: number, month: number, wd: number, n: number): string 
   return n < 0 ? days[days.length - 1]! : days[n - 1]!;
 }
 
-/** Moments annoncés pendant les jours qui précèdent (fenêtre en jours) ; le jour même compris. */
+/** Fête des mères : dernier dimanche de mai, ou premier dimanche de juin si c'est la Pentecôte (code de l'action sociale, D215-1). */
+function mothersDay(year: number): string {
+  const last = nthWeekday(year, 5, 7, -1);
+  return last === addDaysIso(easterDay(year), 49) ? addDaysIso(last, 7) : last;
+}
+
+/**
+ * Moments annoncés pendant les jours qui précèdent (fenêtre en jours) ; le jour même compris.
+ * Le texte part tout seul : il n'affirme jamais que le restaurant sert une galette, des crêpes ou du beaujolais (C21-147).
+ */
 export function seasonalMoments(day: string): SeasonalMoment[] {
   const y = Number(day.slice(0, 4));
   const fixed = (md: string, yy = y) => `${yy}-${md}`;
@@ -619,14 +749,14 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         code: `epiphanie-${yy}`,
         label: "l'Épiphanie",
         day: fixed("01-06", yy),
-        hint: "La galette des rois est de retour.",
+        hint: "L'occasion de se retrouver autour d'une bonne table.",
         window: 7,
       },
       {
         code: `chandeleur-${yy}`,
         label: "la Chandeleur",
         day: fixed("02-02", yy),
-        hint: "Place aux crêpes.",
+        hint: "Et si on se retrouvait autour d'une bonne table ?",
         window: 7,
       },
       {
@@ -646,7 +776,7 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
       {
         code: `fete-des-meres-${yy}`,
         label: "la fête des mères",
-        day: nthWeekday(yy, 5, 7, -1),
+        day: mothersDay(yy),
         hint: "Faites plaisir à votre maman autour d'une bonne table.",
         window: 10,
       },
@@ -661,7 +791,7 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         code: `fete-musique-${yy}`,
         label: "la fête de la musique",
         day: fixed("06-21", yy),
-        hint: "Une soirée festive en perspective.",
+        hint: "Une belle occasion de sortir dîner.",
         window: 7,
       },
       {
@@ -682,7 +812,7 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         code: `beaujolais-${yy}`,
         label: "le beaujolais nouveau",
         day: nthWeekday(yy, 11, 4, 3),
-        hint: "Le beaujolais nouveau arrive.",
+        hint: `À partager entre amis ou entre collègues. ${ALCOHOL_WARNING}`,
         window: 7,
       },
       {

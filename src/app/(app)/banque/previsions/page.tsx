@@ -1,9 +1,10 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { BANK_CATEGORIES, RECURRENCES, bankCategoryLabel } from "@/lib/bank/rules";
-import { listPlanItems } from "@/lib/services/finance/bank";
+import { listPlanItems } from "@/lib/services/finance/bank-tresorerie";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
@@ -13,6 +14,12 @@ import { archivePlanAction, planAction } from "../actions";
 
 export const metadata: Metadata = { title: "Flux prévus" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
+/** Sorties d'abord : ce sont presque toujours elles que l'on prévoit. */
+const PLAN_GROUPS: { label: string; dirs: string[] }[] = [
+  { label: "Sorties", dirs: ["out"] },
+  { label: "Entrées", dirs: ["in"] },
+  { label: "Sortie ou entrée", dirs: ["any"] },
+];
 const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10";
 
 export default async function PlanPage({
@@ -41,32 +48,36 @@ export default async function PlanPage({
         <Card className="min-w-0 p-0">
           {items.length ? (
             <ul className="divide-y divide-border">
-              {items.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-                  <span className="min-w-0 grow basis-full sm:basis-0">
-                    <span className="font-medium">{p.label}</span>
-                    <span className="block text-xs text-muted">
-                      {bankCategoryLabel(p.category)} · {RECURRENCES.find((r) => r.code === p.recurrence)?.label} à
-                      partir du {day(p.startDate)}
-                      {p.endDate ? ` jusqu'au ${day(p.endDate)}` : ""}
+              <StagedRows
+                first={30}
+                rows={items.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
+                    <span className="min-w-0 grow basis-full sm:basis-0">
+                      <span className="font-medium">{p.label}</span>
+                      <span className="block text-xs text-muted">
+                        {bankCategoryLabel(p.category)} · {RECURRENCES.find((r) => r.code === p.recurrence)?.label} à
+                        partir du {day(p.startDate)}
+                        {p.endDate ? ` jusqu'au ${day(p.endDate)}` : ""}
+                      </span>
                     </span>
-                  </span>
-                  <span
-                    className={`num font-semibold max-sm:grow ${Money.of(p.amount).isNegative() ? "" : "text-success"}`}
-                  >
-                    {formatEUR(Money.of(p.amount))}
-                  </span>
-                  {manage && (
-                    <ActionForm
-                      action={archivePlanAction}
-                      hidden={{ id: p.id }}
-                      submit="Retirer"
-                      className="space-y-1 [&>button]:mb-0 [&>div:not(:empty)]:mt-2"
-                      buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs"
-                    />
-                  )}
-                </li>
-              ))}
+                    <span
+                      className={`num font-semibold max-sm:grow ${Money.of(p.amount).isNegative() ? "" : "text-success"}`}
+                    >
+                      {formatEUR(Money.of(p.amount))}
+                    </span>
+                    {manage && (
+                      <ActionForm
+                        action={archivePlanAction}
+                        hidden={{ id: p.id }}
+                        submit="Retirer"
+                        confirm="Retirer cette ligne ? Elle ne compte plus dans la prévision de trésorerie. Pour la remettre, il faudra la saisir à nouveau."
+                        className="space-y-1 [&>button]:mb-0 [&>div:not(:empty)]:mt-2"
+                        buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs"
+                      />
+                    )}
+                  </li>
+                ))}
+              />
             </ul>
           ) : (
             <p className="p-4 text-sm text-muted">Aucun flux prévu.</p>
@@ -109,11 +120,18 @@ export default async function PlanPage({
                 <Label htmlFor="p-cat" required>
                   Catégorie
                 </Label>
-                <select id="p-cat" name="category" required className={sel}>
-                  {BANK_CATEGORIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
+                <select id="p-cat" name="category" required defaultValue="" className={sel}>
+                  <option value="" disabled>
+                    Choisir…
+                  </option>
+                  {PLAN_GROUPS.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {BANK_CATEGORIES.filter((c) => g.dirs.includes(c.dir)).map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>

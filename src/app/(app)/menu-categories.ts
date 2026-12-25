@@ -2,9 +2,10 @@ import "server-only";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { requirePage } from "@/lib/auth/session";
 import { MODULES, isModuleStarted } from "@/lib/modules/registry";
-import { viewOf } from "@/lib/modules/packs";
+import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { categoriesFor, type NavCategory } from "@/lib/shell/categories";
+import { settingsFor, type SettingEntry } from "@/lib/shell/settings-index";
 import { navigationFor } from "@/lib/shell/navigation";
 
 /**
@@ -31,11 +32,25 @@ export function menuCategories(s: Awaited<ReturnType<typeof requirePage>>): NavC
       centralPurchasing: central,
       platformConsole,
       purchasingManage: hasPermission(s.ctx, "purchases.manage"),
+      maintenance: hasPermission(s.ctx, "maintenance.view"),
       reglages: {
         members: hasPermission(s.ctx, "members.manage"),
         journal: hasPermission(s.ctx, "audit.view"),
         console: platformConsole,
       },
+    },
+  );
+}
+
+/** Réglages ouverts à ce compte, pour la recherche (audit 360° C07-001). */
+export function settingEntries(s: Awaited<ReturnType<typeof requirePage>>): SettingEntry[] {
+  const view = viewOf(s.org);
+  return settingsFor(
+    (slug) => moduleVisible(slug, view),
+    (p) => hasPermission(s.ctx, p),
+    {
+      console: s.org.isTest && s.user.platformAdmin,
+      owner: s.ctx.role === "owner" && s.ctx.establishmentIds === null,
     },
   );
 }

@@ -28,6 +28,7 @@
  * DPAE_URSSAF_PRENOM, DPAE_URSSAF_MOTDEPASSE), jamais dans le dépôt ni dans la base, jamais demandés en conversation.
  * Aucun appel n'a encore été fait : la forme exacte de l'AEE DPAE (balise de l'identifiant du flux) sera confirmée au premier test.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { gzipSync } from "node:zlib";
 
 export const DPAE_API = {
@@ -124,7 +125,8 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
  * connexion et dépôt ensemble doivent finir avant, sinon une DPAE partie ne serait pas notée comme envoyée.
  */
 const URSSAF_TIMEOUT_MS = 25_000;
-const urssafFetch: Fetch = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(URSSAF_TIMEOUT_MS) });
+const urssafFetch: Fetch = (url, init) =>
+  appelExterne(url, { ...init, signal: AbortSignal.timeout(URSSAF_TIMEOUT_MS) });
 /** Coupure ou délai dépassé : message clair au lieu d'une erreur technique. */
 async function reach<T>(message: string, run: () => Promise<T>): Promise<T> {
   try {

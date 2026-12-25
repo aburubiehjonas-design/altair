@@ -7,9 +7,13 @@ import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
+import { NeverReadAlert } from "@/components/finance/never-read";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { saleAction } from "./actions";
-import { saleState, SALE_STATES } from "./state";
+import { pluriel } from "@/lib/format/pluriel";
+import { ownKey } from "@/lib/web/params";
+import { SALE_STATES, saleState, toCollect } from "./state";
 import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Factures client" };
@@ -26,7 +30,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   pas_pret: { ok: false, text: "Pennylane prépare encore le PDF : réessayez dans quelques minutes." },
   droit: {
     ok: false,
-    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+    text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement." },
   erreur: {
@@ -57,16 +61,21 @@ export default async function SalesInvoicesPage({
     const cid = ((r.raw as Record<string, unknown>).customer as { id?: unknown } | null)?.id;
     return r.thirdParty ?? (cid != null ? names.get(`${r.establishmentId}:${String(cid)}`) : undefined) ?? "Client";
   };
-  const due = rows
-    .filter((r) => r.paymentStatus === "unpaid" || r.paymentStatus === "partial")
-    .reduce((a, r) => a.add(Money.of(r.remaining ?? r.amount ?? "0")), Money.zero());
-  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const due = toCollect(rows);
+  const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);
+  const unknown = neverRead.length > 0 && neverRead.length === scope.establishmentIds.length;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey]! : null;
   return (
     <>
       <PageHeader
         eyebrow="Finance"
         title="Factures client"
-        meta={`À encaisser : ${formatEUR(due)}`}
+        meta={
+          unknown
+            ? undefined
+            : `À encaisser : ${formatEUR(due.total)}${due.unknown ? ` + ${pluriel(due.unknown, "facture")} au reste inconnu` : ""}`
+        }
         actions={
           write && (
             <Link
@@ -83,6 +92,12 @@ export default async function SalesInvoicesPage({
           <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
         </div>
       )}
+      <NeverReadAlert
+        names={neverRead.map((id) => scope.establishments.find((e) => e.id === id)?.name ?? "")}
+        all={unknown}
+        what="les factures"
+        canConnect={hasPermission(s.ctx, "bank.view")}
+      />
       {rows.length ? (
         <Card className="p-0">
           <ul className="divide-y divide-border/70">
@@ -97,6 +112,9 @@ export default async function SalesInvoicesPage({
                     <p className="truncate text-xs text-muted">
                       {r.number ? `${r.number} · ` : ""}
                       {day(r.date)}
+                      {r.paymentStatus === "partial"
+                        ? ` · ${r.remaining ? `reste ${formatEUR(Money.of(r.remaining))}` : "payée en partie, reste inconnu"}`
+                        : ""}
                       {r.label ? ` · ${r.label}` : ""}
                     </p>
                   </div>
@@ -118,6 +136,7 @@ export default async function SalesInvoicesPage({
                     )}
                     {write &&
                       saleState(r) !== "brouillon" &&
+                      saleState(r) !== "annulee" &&
                       raw.email_status !== "sent" &&
                       raw.email_status !== "opened" && (
                         <ConfirmForm
@@ -147,8 +166,10 @@ export default async function SalesInvoicesPage({
             })}
           </ul>
         </Card>
-      ) : (
-        <EmptyState title="Aucune facture client" />
+      ) : unknown ? null : (
+        <EmptyState title="Aucune facture client">
+          Les factures que vous faites à vos clients dans Pennylane s&apos;affichent ici à la prochaine lecture.
+        </EmptyState>
       )}
     </>
   );

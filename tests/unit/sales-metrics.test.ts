@@ -94,9 +94,9 @@ describe("Indicateurs de ventes (FIN-SALES-001)", () => {
     expect(r.paymentSplit).toEqual([]);
   });
 
-  it("données v1 : champs du format enrichi non calculés, motif « format ALTAIR v2 »", () => {
+  it("données v1 : champs du format enrichi non calculés, motif « il faut la colonne »", () => {
     expect(m.unavailable.map((u) => u.key)).toEqual(["hour", "service", "channel", "server", "discounts", "comps"]);
-    for (const u of m.unavailable) expect(u.reason).toMatch(/format ALTAIR v2/);
+    for (const u of m.unavailable) expect(u.reason).toMatch(/il faut la colonne/);
     for (const b of [m.byHour, m.byService, m.byChannel, m.byServer, m.topProducts, m.byFamily]) {
       expect(b.rows).toEqual([]);
       expect(b.coverage).toMatchObject({ value: null, status: "missing" });
@@ -260,7 +260,9 @@ describe("Indicateurs de ventes enrichis (FIN-SALES-002 à 005)", () => {
   it("remises : couverture partielle (lignes v1) → fiabilité faible et total sous-estimé", () => {
     const r = runWith([v2({ discountTtc: "1.00", compTtc: "0.00" }), line({})]);
     expect(r.discountsTtc).toMatchObject({ value: "1.00", reliability: "low" });
-    expect(r.discountsTtc.warnings.join(" ")).toMatch(/1 ligne \(format v1 ou colonne absente\).*sous-estimé/);
+    expect(r.discountsTtc.warnings.join(" ")).toMatch(
+      /1 ligne sans la colonne « remise_ttc » dans le fichier importé.*sous-estimé/,
+    );
     expect(r.discountRatePct.reliability).toBe("low");
   });
 

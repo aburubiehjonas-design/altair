@@ -3,8 +3,11 @@
  * partout, balisage schema.org pour les moteurs et les assistants IA, contrôle de complétude.
  * Aucune promesse de position : ALTAIR ne lit aucun classement (Search Console et Google Business Profile non reliés).
  */
+import { slotLabel, slotLd, specialDaysLd, type ClosedStatus, type PublicSpecialDay } from "./opening-ld";
 import { createHash } from "node:crypto";
 import { DIRECTORY_CATALOG } from "./directories";
+import { textCovers } from "./words";
+import { aLieu } from "@/lib/format/lieu";
 
 /** Catalogue complet des sites (v0.153) : voir directories.ts. */
 export const DIRECTORIES = DIRECTORY_CATALOG;
@@ -72,7 +75,7 @@ export function openingHours(services: readonly ServiceHours[]) {
 export const hoursText = (h: ReturnType<typeof openingHours>) =>
   DAYS_FR.map((label, i) => {
     const d = h.filter((x) => x.day === i + 1);
-    return `${label} : ${d.length ? d.map((x) => `${x.opens.replace(":", " h ")} – ${x.closes.replace(":", " h ")}`).join(", ") : "fermé"}`;
+    return `${label} : ${d.length ? d.map((x) => slotLabel({ open: x.opens, close: x.closes })).join(", ") : "fermé"}`;
   });
 
 export interface SeoInput extends Nap {
@@ -85,6 +88,9 @@ export interface SeoInput extends Nap {
   keywords: readonly string[];
   hours: ReturnType<typeof openingHours>;
   bookingUrl: string | null;
+  /** Jours particuliers et fermeture de la fiche Google reliée (tour 30). */
+  specialDays?: readonly PublicSpecialDay[];
+  closed?: ClosedStatus;
 }
 
 /** Balisage schema.org « Restaurant » (JSON-LD) à placer sur le site ; aucune note d'avis (interdit de s'auto-attribuer des avis). */
@@ -110,13 +116,13 @@ export function restaurantJsonLd(i: SeoInput): Record<string, unknown> {
     ld.acceptsReservations = true;
     ld.potentialAction = { "@type": "ReserveAction", target: i.bookingUrl };
   }
-  if (i.hours.length)
+  if (i.hours.length && !i.closed)
     ld.openingHoursSpecification = i.hours.map((h) => ({
-      "@type": "OpeningHoursSpecification",
+      ...slotLd({ open: h.opens, close: h.closes }),
       dayOfWeek: `https://schema.org/${DAYS[h.day - 1]}`,
-      opens: h.opens,
-      closes: h.closes,
     }));
+  if (i.hours.length && !i.closed && i.specialDays?.length)
+    ld.specialOpeningHoursSpecification = specialDaysLd(i.specialDays);
   if (sameAs.length) ld.sameAs = sameAs;
   return ld;
 }
@@ -150,35 +156,78 @@ export function plainProfile(i: SeoInput): string {
     .trim();
 }
 
-/** Mots-clés proposés à partir de la ville et des cuisines (recherches locales typiques), sans doublon. */
-export function suggestKeywords(city: string | null, cuisines: readonly string[]): string[] {
+/** Cuisine saisie « Restaurant italien » : « italien », pour ne pas proposer « restaurant restaurant italien ». */
+export const cuisineWord = (cuisine: string) =>
+  cuisine
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("fr-FR")
+    .replace(/^restaurant( |$)/, "");
+
+const MASCULINE: Record<string, string> = {
+  espagnole: "espagnol",
+  grecque: "grec",
+  turque: "turc",
+  argentine: "argentin",
+  latine: "latin",
+  orientale: "oriental",
+  provençale: "provençal",
+  régionale: "régional",
+  familiale: "familial",
+  traditionnelle: "traditionnel",
+  bretonne: "breton",
+  bourguignonne: "bourguignon",
+};
+/** « italienne » (la cuisine) → « italien » (le restaurant) : les cuisines se saisissent presque toujours au féminin. */
+export const restaurantWord = (cuisine: string) =>
+  cuisineWord(cuisine)
+    .split(" ")
+    .map((w) => MASCULINE[w] ?? (w.length >= 7 ? w.replace(/(en)ne$/, "$1").replace(/([ao]is|ain)e$/, "$1") : w))
+    .join(" ");
+/** Recherches tirées d'une cuisine : « restaurant italien paris », « cuisine italienne paris » ou « pizza paris ». */
+export function cuisineKeywords(cuisine: string): { restaurant: string; dish: string } | null {
+  const x = cuisineWord(cuisine);
+  if (!x) return null;
+  const r = restaurantWord(cuisine);
+  return { restaurant: `restaurant ${r}`, dish: r === x ? x : `cuisine ${x.replace(/^cuisine /, "")}` };
+}
+
+/**
+ * Mots-clés proposés à partir de la ville et des cuisines (recherches locales typiques), sans doublon.
+ * `closedSunday` : horaires connus, sans le dimanche ; « ouvert dimanche » n'est alors pas proposé.
+ */
+export function suggestKeywords(city: string | null, cuisines: readonly string[], closedSunday = false): string[] {
   const c = city?.trim();
   const out = new Set<string>();
   if (c) {
     out.add(`restaurant ${c}`);
-    out.add(`où manger à ${c}`);
-    out.add(`restaurant ouvert dimanche ${c}`);
+    out.add(`où manger ${aLieu(c)}`);
+    if (!closedSunday) out.add(`restaurant ouvert dimanche ${c}`);
     out.add(`restaurant groupe ${c}`);
   }
   for (const k of cuisines.slice(0, 5)) {
-    const x = k.trim().toLocaleLowerCase("fr-FR");
+    const x = cuisineKeywords(k);
     if (!x) continue;
-    out.add(c ? `restaurant ${x} ${c}` : `restaurant ${x}`);
-    out.add(c ? `${x} ${c}` : x);
+    out.add(c ? `${x.restaurant} ${c}` : x.restaurant);
+    out.add(c ? `${x.dish} ${c}` : x.dish);
   }
   return [...out].slice(0, 15);
 }
 
-/** Description proposée à partir des données de la fiche (à relire et personnaliser). */
+/**
+ * Description proposée à partir des seules données de la fiche (à relire et personnaliser) : jamais « fait maison »,
+ * « produits frais », téléphone ou privatisation si la fiche ne le dit pas.
+ */
 export function draftDescription(
   i: Pick<SeoInput, "name" | "city" | "cuisines" | "priceRange" | "bookingUrl">,
 ): string {
-  const cuisine = i.cuisines.length ? `cuisine ${i.cuisines.slice(0, 3).join(", ")}` : "cuisine maison";
+  const cuisine = i.cuisines.length ? `cuisine ${i.cuisines.slice(0, 3).join(", ")}` : null;
   const where = i.city ? ` à ${i.city}` : "";
   return (
-    `${i.name} est un restaurant${where} qui propose une ${cuisine}, préparée avec des produits frais. ` +
-    "Une adresse pour déjeuner, dîner entre amis, en famille ou fêter un événement ; groupes et privatisations sur demande. " +
-    (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes." : "Réservez votre table par téléphone.")
+    `${i.name} est un restaurant${where}${cuisine ? ` qui propose une ${cuisine}` : ""}. ` +
+    "Une adresse pour déjeuner ou dîner, entre amis, en famille ou entre collègues. " +
+    (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes. " : "") +
+    "Toute l'équipe sera ravie de vous accueillir."
   );
 }
 
@@ -212,13 +261,15 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
   const desc = (i.description?.trim() || g?.description?.trim()) ?? "";
   const online = a.listings.filter((l) => l.status === "en_ligne");
   const lc = desc.toLocaleLowerCase("fr-FR");
+  // Sans accents ni pluriel, comme la page Mots-clés : « Crêperie » cite bien « creperie ».
+  const cites = (w: string) => lc.includes(w.toLocaleLowerCase("fr-FR")) || textCovers(desc, w);
   return [
     {
       code: "nap",
       label: "Nom et adresse complets",
       ok: !!(i.addressLine && i.postalCode && i.city),
       weight: 3,
-      advice: "Complétez l'adresse de l'établissement (Administration › Établissements).",
+      advice: "Complétez l'adresse de l'établissement (Réglages › Mes restaurants).",
       href: a.establishmentId ? `/administration/etablissements/${a.establishmentId}` : "/administration",
     },
     {
@@ -245,11 +296,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
     {
       code: "local_words",
       label: "La description cite la ville et la cuisine",
-      ok:
-        !!desc &&
-        !!i.city &&
-        lc.includes(i.city.toLocaleLowerCase("fr-FR")) &&
-        i.cuisines.some((c) => lc.includes(c.toLocaleLowerCase("fr-FR"))),
+      ok: !!desc && !!i.city && cites(i.city) && i.cuisines.some(cites),
       weight: 2,
       advice: "Les recherches sont locales (« restaurant italien Lyon ») : citez la ville et le type de cuisine.",
     },
@@ -280,7 +327,8 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
     {
       code: "social",
       label: "Au moins un réseau social relié",
-      ok: Object.values(i.links).some(Boolean),
+      // Un lien Google Maps, Tripadvisor ou TheFork n'est pas un réseau social.
+      ok: ["instagram", "facebook", "tiktok"].some((k) => i.links[k]),
       weight: 1,
       advice: "Ajoutez vos liens Instagram, Facebook ou TikTok.",
     },
@@ -289,7 +337,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Lien « laisser un avis »",
       ok: !!a.reviewUrl,
       weight: 1,
-      advice: "Renseignez le lien d'avis Google dans Réputation.",
+      advice: "Renseignez le lien d'avis Google dans Google › Avis.",
       href: "/reputation",
     },
     {
@@ -305,7 +353,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Réponse à au moins 80 % des avis récents",
       ok: a.recentReviews > 0 && a.repliedRecentReviews * 5 >= a.recentReviews * 4,
       weight: 2,
-      advice: "Répondez aux avis : les réponses préparées sont dans Réputation.",
+      advice: "Répondez aux avis : les réponses préparées sont dans Google › Avis.",
       href: "/reputation",
     },
     {
@@ -327,7 +375,9 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Annuaires à jour",
       ok: online.length > 0 && !online.some((l) => l.stale),
       weight: 3,
-      advice: "Une information a changé depuis la vérification : corrigez les annuaires signalés.",
+      advice: online.length
+        ? "Une information a changé depuis la vérification : corrigez les annuaires signalés."
+        : "Aucun annuaire vérifié pour l'instant : cochez ci-dessous ceux où votre fiche est à jour.",
     },
   ];
 }

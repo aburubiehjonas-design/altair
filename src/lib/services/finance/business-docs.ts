@@ -22,9 +22,11 @@ import {
   isDocCategory,
   mustLogDownload,
   noticeState,
+  noticeToSignal,
   readableLevels,
 } from "@/lib/business-docs/rules";
-import { checklistSlot } from "@/lib/business-docs/checklist";
+import { stillCurrent } from "@/lib/administratif/echeances";
+import { SERIES_PREFIX, checklistSlot } from "@/lib/business-docs/checklist";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { csvTable } from "@/lib/web/csv";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -33,14 +35,16 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 export class DocError extends DomainError {}
 export const MAX_DOC_BYTES = Math.floor(4.5 * 1024 * 1024);
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const optDate = isoDate
   .optional()
   .nullable()
@@ -123,7 +127,7 @@ function checkFile(f: DocFile | null) {
     mime,
     size: f.bytes.length,
     data: Buffer.from(f.bytes),
-    sha256: createHash("sha256").update(f.bytes).digest("hex"),
+    sha256: fileSha256(f.bytes),
   };
 }
 
@@ -131,7 +135,7 @@ function checkFile(f: DocFile | null) {
 async function load(ctx: AccessContext, id: string, dbx: Q) {
   if (!isUuid(id)) throw new DocError("Document introuvable.", { code: "introuvable" });
   const [d] = await dbx
-    .select()
+    .select(sansFichiers(schema.businessDocuments))
     .from(schema.businessDocuments)
     .where(and(eq(schema.businessDocuments.id, id), eq(schema.businessDocuments.organizationId, ctx.organizationId)));
   if (!d) throw new DocError("Document introuvable.", { code: "introuvable" });
@@ -165,6 +169,9 @@ function assertCanWriteLevel(ctx: AccessContext, level: string) {
       "Document à accès restreint (banque, impôts…) : seuls la direction et le comptable peuvent l'ajouter ou le modifier.",
     );
 }
+
+/** Empreinte d'un fichier, celle que compare `findDuplicate`. */
+export const fileSha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 /**
  * Doublon exact : même empreinte SHA-256 dans la même organisation (fichier en cours ou fichier remplacé). Le titre n'est donné que
@@ -469,16 +476,37 @@ export async function setDocumentArchived(ctx: AccessContext, id: string, archiv
   assertPermission(ctx, "documents.manage");
   const d = await load(ctx, id, dbx);
   if (!archived && d.replacedById) throw new DocError("Ce document a été remplacé par une version plus récente.");
-  await dbx
-    .update(schema.businessDocuments)
-    .set({ archivedAt: archived ? new Date() : null })
-    .where(eq(schema.businessDocuments.id, id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: archived ? "document.archive" : "document.restore",
-    entityType: "document",
-    entityId: id,
+  const B = schema.businessDocuments;
+  await dbx.transaction(async (tx) => {
+    // Remise en place : si un autre document tient déjà la pièce, celui-ci revient à côté (une seule ligne par pièce en base).
+    let checklistCode = d.checklistCode;
+    if (!archived && checklistCode && !checklistCode.startsWith(SERIES_PREFIX)) {
+      const [taken] = await tx
+        .select({ id: B.id })
+        .from(B)
+        .where(
+          and(
+            eq(B.organizationId, ctx.organizationId),
+            eq(B.establishmentId, d.establishmentId),
+            eq(B.checklistCode, checklistCode),
+            isNull(B.archivedAt),
+            ne(B.id, id),
+          ),
+        );
+      if (taken) checklistCode = `${SERIES_PREFIX}${checklistCode}`;
+    }
+    await tx
+      .update(B)
+      .set({ archivedAt: archived ? new Date() : null, checklistCode })
+      .where(and(eq(B.id, id), eq(B.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: archived ? "document.archive" : "document.restore",
+      entityType: "document",
+      entityId: id,
+      establishmentId: d.establishmentId,
+    });
   });
 }
 
@@ -612,7 +640,7 @@ export async function getDocument(ctx: AccessContext, id: string, today: string,
         .orderBy(desc(F.createdAt))
         .limit(20)
     : [];
-  const { data: _data, ...meta } = d;
+  const { contentText: _text, contentVersion: _read, ...meta } = d;
   return {
     ...meta,
     due: dueState(d.expiresOn, d.reminderDays, today),
@@ -657,6 +685,7 @@ export async function readDocumentFile(
 ) {
   assertPermission(ctx, "documents.view");
   const d = await load(ctx, id, dbx);
+  let sensitivity = d.sensitivity;
   let file: {
     data: Buffer;
     mime: string;
@@ -684,32 +713,49 @@ export async function readDocumentFile(
       versionNo: v.versionNo,
     };
   } else {
-    if (!d.data || !d.mime || !d.fileName) throw new DocError("Aucun fichier joint.");
+    // Relu avec le reste de la ligne : un fichier remplacé entre-temps garde son nom, son type et son empreinte.
+    const B = schema.businessDocuments;
+    const [f] = await dbx
+      .select({
+        data: B.data,
+        mime: B.mime,
+        fileName: B.fileName,
+        sha256: B.sha256,
+        fileVersion: B.fileVersion,
+        sensitivity: B.sensitivity,
+      })
+      .from(B)
+      .where(and(eq(B.id, d.id), eq(B.organizationId, ctx.organizationId)));
+    // Passé à un niveau plus restreint entre les deux lectures : introuvable, comme pour un document à accès restreint.
+    if (!f || !canReadSensitivity(ctx, f.sensitivity))
+      throw new DocError("Document introuvable.", { code: "introuvable" });
+    sensitivity = f.sensitivity;
+    if (!f.data || !f.mime || !f.fileName) throw new DocError("Aucun fichier joint.");
     file = {
-      data: d.data,
-      mime: d.mime,
-      fileName: d.fileName,
-      sha256: d.sha256,
+      data: f.data,
+      mime: f.mime,
+      fileName: f.fileName,
+      sha256: f.sha256,
       entityId: d.id,
       source: "business_document",
-      versionNo: d.fileVersion,
+      versionNo: f.fileVersion,
     };
   }
   const disposition = opts.disposition ?? "inline";
-  if (mustLogDownload(d.sensitivity)) {
+  if (mustLogDownload(sensitivity)) {
     await dbx.transaction(async (tx) => {
       await tx.insert(schema.fileDownloads).values({
         organizationId: ctx.organizationId,
-        userId: ctx.userId,
+        userId: lecteurReel(ctx),
         source: file.source,
         entityId: file.entityId,
         fileName: file.fileName,
         sha256: file.sha256,
-        sensitivity: d.sensitivity,
+        sensitivity,
         disposition,
         ip: opts.ip ?? null,
       });
-      if (d.sensitivity === "restreint")
+      if (sensitivity === "restreint")
         await writeAudit(tx, {
           organizationId: ctx.organizationId,
           userId: ctx.userId,
@@ -725,7 +771,7 @@ export async function readDocumentFile(
     data: file.data,
     mime: file.mime,
     fileName: file.fileName,
-    sensitivity: d.sensitivity,
+    sensitivity,
     versionNo: file.versionNo,
   };
 }
@@ -739,7 +785,7 @@ export async function dueDocuments(ctx: AccessContext, establishmentIds: string[
   if (!establishmentIds.length) return [];
   const B = schema.businessDocuments;
   const rows = await dbx
-    .select(listCols)
+    .select({ ...listCols, checklistCode: B.checklistCode })
     .from(B)
     .innerJoin(schema.establishments, eq(schema.establishments.id, B.establishmentId))
     .where(
@@ -752,7 +798,12 @@ export async function dueDocuments(ctx: AccessContext, establishmentIds: string[
       ),
     )
     .orderBy(sql`${B.expiresOn} ASC NULLS LAST`, asc(B.noticeOn));
+  // Comme la page Documents : un ancien papier dont la suite est déposée à côté n'est plus à renouveler.
+  const current = new Set(
+    establishmentIds.flatMap((id) => stillCurrent(rows.filter((r) => r.establishmentId === id && r.fileName))),
+  );
   return rows
+    .filter((r) => !r.fileName || current.has(r))
     .map((r) => ({
       ...r,
       due: dueState(r.expiresOn, r.reminderDays, today),
@@ -762,10 +813,6 @@ export async function dueDocuments(ctx: AccessContext, establishmentIds: string[
       (r) => r.due.state === "expired" || r.due.state === "soon" || noticeToSignal(r.notice.state, r.expiresOn, today),
     );
 }
-
-/** Préavis à signaler : proche, ou passé tant que l'échéance n'est pas atteinte (ou sans échéance). */
-export const noticeToSignal = (state: string, expiresOn: string | null, today: string) =>
-  state === "soon" || (state === "passed" && (!expiresOn || expiresOn >= today));
 
 /* ───────────── Export du coffre (ZIP) ───────────── */
 
@@ -949,7 +996,7 @@ export async function* streamVault(
     .filter((e) => mustLogDownload(ok.get(e.docId)!.sensitivity))
     .map((e) => ({
       organizationId: ctx.organizationId,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "vault_zip",
       entityId: e.versionId ?? e.docId,
       fileName: e.path.slice(-200),

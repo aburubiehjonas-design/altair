@@ -1,30 +1,34 @@
+import { removeClosure, saveClosure } from "@/lib/services/haccp/haccp-now";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
+import * as schema from "@/lib/db/schema";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
 import {
   archiveCleaning,
   deleteCleaning,
   moveCleaning,
-  cancelChecklistRun,
-  cancelCleaningRecord,
-  cancelOilCheck,
   cleaningPlan,
   createCleaningPreset,
-  listChecklistRuns,
-  listChecklistTemplates,
-  listCleaningRecords,
-  listFryers,
-  listOilChecks,
-  recordCleaning,
-  recordOilCheck,
-  routineStats,
-  saveChecklistTemplate,
   saveCleaningTask,
   saveZone,
+} from "@/lib/services/haccp/haccp-nettoyage-plan";
+import {
+  cancelChecklistRun,
+  listChecklistRuns,
+  listChecklistTemplates,
+  saveChecklistTemplate,
+  archiveChecklistTemplate,
   submitChecklist,
-} from "@/lib/services/haccp/haccp-routines";
+} from "@/lib/services/haccp/haccp-listes-controle";
+import {
+  cancelCleaningRecord,
+  listCleaningRecords,
+  recordCleaning,
+} from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { cancelOilCheck, listFryers, listOilChecks, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
+import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -108,6 +112,9 @@ describe("plan de nettoyage", () => {
   });
 });
 
+const listActions = (runId: string) =>
+  db.select().from(schema.haccpCorrectiveActions).where(eq(schema.haccpCorrectiveActions.sourceId, runId));
+
 describe("listes de contrôle", () => {
   it("liste de contrôle créée puis remplissage oui / non / non évalué (pas de liste de contrôle type d'ouverture ni de fermeture)", async () => {
     await saveChecklistTemplate(A.ctx, null, {
@@ -125,8 +132,13 @@ describe("listes de contrôle", () => {
     await expect(submitChecklist(cook, { templateId: open!.template.id, answers })).rejects.toThrow(
       /indiquez ce qui a été fait/,
     );
+    // C01-013 : « ok » ne dit pas ce qui a été fait.
+    answers[1] = { answer: "non" as const, comment: "ok" };
+    await expect(submitChecklist(cook, { templateId: open!.template.id, answers })).rejects.toThrow(
+      /Dites en quelques/,
+    );
     await expect(submitChecklist(cook, { templateId: open!.template.id, answers: answers.slice(1) })).rejects.toThrow(
-      /rechargez/,
+      /a changé pendant la saisie/,
     );
     const run = await submitChecklist(cook, {
       templateId: open!.template.id,
@@ -140,6 +152,15 @@ describe("listes de contrôle", () => {
     });
     expect([run.yesCount, run.noCount, run.naCount]).toEqual([n - 2, 1, 1]);
     expect(run.answers[1]!.comment).toBe("Frigo 2 relevé à 10 h");
+    // C01-013 : le « Non » ouvre un écart suivi, un seul pour la liste.
+    const acts = await listActions(run.id);
+    expect(acts).toHaveLength(1);
+    expect(acts[0]).toMatchObject({
+      source: "liste_controle",
+      title: "Contrôles cuisine : « Frigo 2 relevé » non conforme",
+      closedAt: null,
+    });
+    expect(acts[0]!.detail).toContain("Frigo 2 relevé à 10 h");
     const t = await listChecklistTemplates(A.ctx, est);
     expect(Number(t[0]!.doneToday)).toBe(1);
   });
@@ -157,6 +178,31 @@ describe("listes de contrôle", () => {
       saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Vide", items: [" "] }),
     ).rejects.toThrow(/au moins un point/);
     await cancelChecklistRun(A.ctx, runs[0]!.run.id, "Doublon");
+    const [closed] = await listActions(runs[0]!.run.id);
+    expect(closed!.closedAt).not.toBeNull();
+    expect(closed!.actionTaken).toContain("Doublon");
+  });
+  it("tout « Oui » n'ouvre aucun écart ; plusieurs « Non » n'en ouvrent qu'un ; « ok » gardé sans réseau n'est pas perdu", async () => {
+    const { id } = await saveChecklistTemplate(A.ctx, null, {
+      establishmentId: est,
+      name: "Fermeture",
+      items: ["Gaz", "Porte"],
+    });
+    const send = (a: ["oui" | "non", string?][], offline?: { at: string; clientRef: string }) =>
+      submitChecklist(cook, { templateId: id, answers: a.map(([answer, comment]) => ({ answer, comment })), offline });
+    expect(await listActions((await send([["oui"], ["oui"]])).id)).toHaveLength(0);
+    const two = await listActions(
+      (
+        await send([
+          ["non", "Vanne fermée après rappel"],
+          ["non", "Serrurier appelé"],
+        ])
+      ).id,
+    );
+    expect(two.map((x) => x.title)).toEqual(["Fermeture : 2 points non conformes"]);
+    const kept = await send([["oui"], ["non", "ok"]], { at: new Date().toISOString(), clientRef: crypto.randomUUID() });
+    expect(await listActions(kept.id)).toHaveLength(1);
+    await archiveChecklistTemplate(A.ctx, id, true);
   });
 });
 
@@ -222,7 +268,9 @@ describe("tableau de bord", () => {
     expect(s.checklists.templates).toBe(1);
     expect(s.checklists.notDoneToday).toEqual(["Contrôles du matin"]);
     expect(s.oils.total).toBe(2);
-    expect(s.nonConform7d).toBe(1);
+    // Une huile, et les deux listes « Fermeture » avec un « Non ».
+    expect(s.nonConform7d).toBe(3);
+    expect(s.nonConform).toEqual({ checklists: 2, huiles: 1 });
   });
 
   it("heure limite d'une liste de contrôle : contrôle de saisie et retard du jour", async () => {
@@ -247,6 +295,15 @@ describe("tableau de bord", () => {
       dueBy: "",
     });
     expect(cleared.dueBy).toBeNull();
+    // C01-146 : sans heure, la liste prend l'heure automatique (15 h) ; un jour fermé, rien n'est attendu.
+    const late = await routineStats(A.ctx, est, new Date("2026-06-15T14:00:00Z")); // 16:00 à Paris
+    expect(late.checklists.lateToday).toContain("Avant service (avant 15:00)");
+    await saveClosure(A.ctx, est, { from: "2026-06-15", to: "2026-06-15", label: "Congés" });
+    const closed = await routineStats(A.ctx, est, new Date("2026-06-15T14:00:00Z"));
+    expect(closed.open).toBe(false);
+    expect(closed.checklists).toMatchObject({ lateToday: [], notDoneToday: [] });
+    expect(closed.cleaning).toMatchObject({ lateToday: [], dueToday: 0 });
+    await removeClosure(A.ctx, est, "2026-06-15");
   });
 
   it("heure limite d'un poste de nettoyage : retard le jour où il est à faire", async () => {

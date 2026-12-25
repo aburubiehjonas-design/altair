@@ -1,9 +1,11 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { LeaveError, leaveDetail } from "@/lib/services/team/leave";
+import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import {
   ADJUSTMENT_COUNTERS,
   LEAVE_RULES_NOTE,
@@ -25,10 +27,16 @@ import {
   Label,
   PageHeader,
   Select,
+  buttonClass,
   tableClass,
 } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { addAdjustmentAction, deleteAdjustmentAction } from "../actions";
+import {
+  addAdjustmentAction,
+  adoptPayslipBalanceAction,
+  deleteAdjustmentAction,
+  noteSickReturnAction,
+} from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Détail des congés" };
@@ -37,9 +45,18 @@ const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "aoû
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const partLabel = (p: string) => (p === "matin" ? " (matin)" : p === "apres_midi" ? " (après-midi)" : "");
 
+/** Les douze derniers mois terminés, le plus récent d'abord. */
+function payslipMonths(today: string): string[] {
+  const index = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = index - 1 - i;
+    return `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
+  });
+}
+
 function Stat({ label, v, hint }: { label: string; v: string; hint?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface-2/60 p-4">
+    <div className="rounded-xl border border-border bg-surface-2/60 p-3 sm:p-4">
       <p className="text-xs font-medium text-muted">{label}</p>
       <p
         className={cn(
@@ -69,6 +86,8 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
   const canManage = hasPermission(s.ctx, "team.manage");
   const unit = LEAVE_UNITS.find((u) => u.code === cp.unit)!;
   const periods = [...cp.periods].reverse();
+  const told = row.sickReturn ? (await sickReturnsTold(s.ctx, [row.employee.id])).get(row.employee.id) : undefined;
+  const toldOn = told && told.returnOn === row.sickReturn?.returnOn ? told.on : null;
   return (
     <>
       <PageHeader
@@ -76,7 +95,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
         title={row.employee.name}
         meta={`${row.employee.establishment} · ${row.employee.team} · compteurs au ${fr(today)} en ${unit.label.toLowerCase()} : ${unit.hint}.`}
         actions={
-          <Link href="/equipe/conges" className="text-sm text-muted hover:text-fg">
+          <Link href="/equipe/conges" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
             Retour aux compteurs
           </Link>
         }
@@ -89,7 +108,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
         </Alert>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6" data-leave-detail>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6" data-leave-detail>
             <Stat label="Acquis N-1" v={cp.acquiredPrev} />
             <Stat label="Pris N-1" v={cp.takenPrev} />
             <Stat label="Solde N-1" v={cp.balancePrev} />
@@ -101,7 +120,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             <Stat label="Pris N" v={cp.takenCur} />
             <Stat label="Solde N" v={cp.balanceCur} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <Stat label="Solde total" v={cp.total} />
             <Stat label="CP posés à venir" v={cp.upcoming} />
             <Stat label="Solde prévisionnel" v={cp.projected} hint="après les CP déjà posés" />
@@ -113,17 +132,53 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             </Alert>
           )}
 
-          {row.sickReturn && (
-            <Alert
-              tone="warning"
-              title={`Retour d'arrêt : informer le salarié avant le ${fr(row.sickReturn.informBy)}`}
-            >
-              Arrêt du {fr(row.sickReturn.from)} au {fr(row.sickReturn.to)}. Dans le mois qui suit la reprise, le
-              salarié doit connaître son nombre de jours de congés ({fmtDays(cp.total)}) et la date jusqu&apos;à
-              laquelle il peut les prendre : les congés que l&apos;arrêt l&apos;a empêché de prendre se reportent sur{" "}
-              {SICK_CARRY_MONTHS} mois à compter de cette information (C. trav. art. L3141-19-1 et L3141-19-3).
-              S&apos;il a accès à son espace salarié, il l&apos;y voit ; un courrier ou le bulletin de paie le confirme.
+          {cp.toConfirm && (
+            <Alert tone="warning" title="Solde N-1 à confirmer">
+              {fmtDays(cp.balancePrev)} de reliquat, soit plus d&apos;une année de droits : les congés pris avant
+              l&apos;arrivée dans ALTAIR manquent sans doute.{" "}
+              {canManage && (
+                <a href="#solde-bulletin" className="font-semibold underline">
+                  Reprendre les soldes du dernier bulletin
+                </a>
+              )}
             </Alert>
+          )}
+          {cp.settledOn && (
+            <Alert tone="info" title="Compteurs repartis de zéro à la réembauche">
+              Le contrat précédent s&apos;est terminé le {fr(cp.settledOn)} : ses congés non pris sont en principe payés
+              avec le solde de tout compte. S&apos;ils ont été conservés, ajoutez-les plus bas comme reprise.
+            </Alert>
+          )}
+
+          {row.sickReturn && (
+            <div id="retour-arret" className="scroll-mt-24">
+              <Alert
+                tone={toldOn ? "success" : "warning"}
+                title={
+                  toldOn
+                    ? `Retour d'arrêt : information donnée au salarié, notée le ${fr(toldOn)}`
+                    : `Retour d'arrêt : informer le salarié avant le ${fr(row.sickReturn.informBy)}`
+                }
+              >
+                Arrêt du {fr(row.sickReturn.from)} au {fr(row.sickReturn.to)}. Dans le mois qui suit la reprise, le
+                salarié doit connaître son nombre de jours de congés ({fmtDays(cp.total)}) et la date jusqu&apos;à
+                laquelle il peut les prendre : les congés que l&apos;arrêt l&apos;a empêché de prendre se reportent sur{" "}
+                {SICK_CARRY_MONTHS} mois à compter de cette information (C. trav. art. L3141-19-1 et L3141-19-3).
+                S&apos;il a accès à son espace salarié, il l&apos;y voit ; un courrier ou le bulletin de paie le
+                confirme.
+              </Alert>
+              {canManage && (
+                <div className="mt-2">
+                  <ActionForm
+                    key={toldOn ?? "a-faire"}
+                    action={noteSickReturnAction}
+                    hidden={{ employeeId: row.employee.id, fait: toldOn ? "non" : "oui" }}
+                    submit={toldOn ? "Annuler cette note" : "C'est fait"}
+                    buttonClass={buttonClass(toldOn ? "ghost" : "primary", "md")}
+                  />
+                </div>
+              )}
+            </div>
           )}
 
           {periods.map((p) => (
@@ -132,7 +187,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
                 Acquisition du {fr(p.start)} au {fr(p.end)}
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Mois</th>
@@ -162,7 +217,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
                       </tr>
                     )}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               <ul className="mt-3 space-y-1 text-sm">
                 <li>
@@ -300,7 +355,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
                     action={deleteAdjustmentAction}
                     hidden={{ id: a.id, employeeId: row.employee.id }}
                     submit="Supprimer"
-                    confirm="Supprimer cette reprise ?"
+                    confirm="Supprimer cette reprise ? Le solde de congés est recalculé sans elle. Pour la remettre, il faudra la saisir à nouveau."
                     className="space-y-0"
                     buttonClass="text-xs text-muted hover:text-danger"
                   />
@@ -308,6 +363,50 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
               </li>
             ))}
           </ul>
+        )}
+        {canManage && cp.eligible && (
+          <div id="solde-bulletin" className="mb-5 scroll-mt-24 rounded-xl border border-border bg-surface-2/60 p-4">
+            <h3 className="text-sm font-semibold text-fg">Reprendre les soldes d&apos;un bulletin de paie</h3>
+            <p className="mb-3 mt-1 text-xs text-muted">
+              Recopiez les deux soldes de congés du bulletin, en {unit.label.toLowerCase()} : ALTAIR calcule
+              l&apos;écart.
+            </p>
+            <ActionForm
+              action={adoptPayslipBalanceAction}
+              hidden={{ employeeId: row.employee.id }}
+              submit="Reprendre ces soldes"
+              className="grid gap-3 sm:grid-cols-4 sm:items-end"
+            >
+              <div>
+                <Label htmlFor="pb-m">Mois du bulletin</Label>
+                <Select id="pb-m" name="month">
+                  {payslipMonths(today).map((m) => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label
+                  htmlFor="pb-p"
+                  aide="La ligne « CP N-1 » du bulletin de paie : les congés déjà gagnés et pas encore pris."
+                >
+                  Solde N-1 (jours)
+                </Label>
+                <Input id="pb-p" name="balancePrev" inputMode="decimal" placeholder="12,5" required />
+              </div>
+              <div>
+                <Label
+                  htmlFor="pb-c"
+                  aide="La ligne « CP N » du bulletin de paie : les congés que le salarié est en train de gagner."
+                >
+                  Solde N (jours)
+                </Label>
+                <Input id="pb-c" name="balanceCur" inputMode="decimal" placeholder="10" required />
+              </div>
+            </ActionForm>
+          </div>
         )}
         {canManage ? (
           <ActionForm
@@ -318,7 +417,12 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             className="grid gap-3 sm:grid-cols-4 sm:items-end"
           >
             <div>
-              <Label htmlFor="adj-c">Compteur</Label>
+              <Label
+                htmlFor="adj-c"
+                aide="Le solde à corriger. « N-1 » : les congés déjà gagnés, à prendre maintenant. « N » : ceux que le salarié est en train de gagner."
+              >
+                Compteur
+              </Label>
               <Select id="adj-c" name="counter" defaultValue="cp_n1">
                 {ADJUSTMENT_COUNTERS.map((c) => (
                   <option key={c.code} value={c.code}>

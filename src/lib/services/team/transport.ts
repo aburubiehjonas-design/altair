@@ -7,15 +7,18 @@
  * « Transmis » et « À régulariser » viennent de la dernière fin de mois envoyée (payroll_month_closings) : une validation
  * faite après l'envoi ne réécrit rien, elle apparaît comme une correction à transmettre.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { sealFileData } from "@/lib/team/file-crypt";
 import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
 import {
@@ -27,6 +30,7 @@ import {
   monthFirst,
   monthLast,
   monthName,
+  monthTouched,
   passKindLabel,
   payrollText,
   validatePassInput,
@@ -40,7 +44,9 @@ import { toDecimal } from "@/lib/finance";
 import { contractKindLabel } from "@/lib/team/hr";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 
 export class TransportError extends DomainError {}
 
@@ -62,6 +68,20 @@ const toPass = (r: PassRow, hash?: string | null): TransportPass => ({
   fileHash: hash ?? null,
 });
 
+/**
+ * Empreintes des justificatifs déposés. Tableau, paie et espace du salarié écartent le même fichier déposé deux fois : la paie
+ * lisait les titres sans l'empreinte et remboursait ce que le tableau écartait (C02-185).
+ */
+async function passFileHashes(organizationId: string, employeeIds: string[], dbx: DB) {
+  const F = schema.employeeFiles;
+  const files = await dbx
+    .select({ id: F.id, sha256: F.sha256 })
+    .from(F)
+    .where(and(eq(F.organizationId, organizationId), inArray(F.employeeId, employeeIds), eq(F.category, "transport")));
+  const hashOf = new Map(files.map((f) => [f.id, f.sha256]));
+  return (p: PassRow) => toPass(p, p.fileId ? hashOf.get(p.fileId) : null);
+}
+
 /** Minutes hebdomadaires du contrat (« 24.00 » → 1 440), null si inconnues (extra). */
 export function weekMinutes(weeklyHours: string | null): number | null {
   if (!weeklyHours) return null;
@@ -76,15 +96,15 @@ export const passInput = z.object({
     .string()
     .trim()
     .transform((v) => typedNumber(v, ""))
-    .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix invalide.")),
+    .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix illisible (ex. 14,50).")),
   coverStart: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début invalide.")
-    .refine(isCalendarDay, "Date de début invalide."),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de début incomplète : choisissez le jour, le mois et l'année."),
   coverEnd: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide.")
-    .refine(isCalendarDay, "Date de fin invalide."),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de fin incomplète : choisissez le jour, le mois et l'année."),
   employerRatePct: z
     .string()
     .trim()
@@ -201,22 +221,13 @@ export async function transportBoard(
   const sensitive = hasPermission(ctx, "team.sensitive");
   const first = monthFirst(month),
     last = monthLast(month);
-  const E = schema.employees,
-    K = schema.employeeContracts;
-  const staff = await dbx
-    .select({
-      id: E.id,
-      firstName: E.firstName,
-      lastName: E.lastName,
-      birthName: E.birthName,
-      team: E.team,
-      archivedAt: E.archivedAt,
-    })
-    .from(E)
-    .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId)));
+  const K = schema.employeeContracts;
+  // Après une mutation, un mois passé reste au restaurant de l'époque, comme dans l'export de paie (C02-186).
+  const { employees, homeAt } = await establishmentStaff(ctx.organizationId, establishmentId, dbx);
+  const staff = employees.filter((e) => homeAt(e, last) === establishmentId);
   const ids = staff.map((s) => s.id);
   if (!ids.length) return { month, sensitive, rows: [] as BoardRow[], totals: emptyTotals(), sent: false };
-  const [contracts, passes, requests, files, closing] = await Promise.all([
+  const [contracts, passes, requests, asPass, closing] = await Promise.all([
     dbx
       .select({
         employeeId: K.employeeId,
@@ -238,16 +249,7 @@ export async function transportBoard(
       .from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.employeeId, ids)))
       .orderBy(desc(R.sentAt)),
-    dbx
-      .select({ id: schema.employeeFiles.id, sha256: schema.employeeFiles.sha256 })
-      .from(schema.employeeFiles)
-      .where(
-        and(
-          eq(schema.employeeFiles.organizationId, ctx.organizationId),
-          inArray(schema.employeeFiles.employeeId, ids),
-          eq(schema.employeeFiles.category, "transport"),
-        ),
-      ),
+    passFileHashes(ctx.organizationId, ids, dbx),
     dbx
       .select({ snapshot: schema.payrollMonthClosings.snapshot })
       .from(schema.payrollMonthClosings)
@@ -261,7 +263,6 @@ export async function transportBoard(
       .orderBy(desc(schema.payrollMonthClosings.version))
       .limit(1),
   ]);
-  const hashOf = new Map(files.map((f) => [f.id, f.sha256]));
   const sentRows = closing[0]
     ? new Map(
         (closing[0].snapshot as { employeeId: string; values: Record<string, string> }[]).map((r) => [
@@ -277,7 +278,7 @@ export async function transportBoard(
     const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
     if (!current) continue;
     const mine = passes.filter((p) => p.employeeId === s.id);
-    const tp = mine.map((p) => toPass(p, p.fileId ? hashOf.get(p.fileId) : null));
+    const tp = mine.map(asPass);
     const myRequests = requests.filter((r) => r.employeeId === s.id);
     const optOut = myRequests.find(
       (r) => r.answer === "sans_abonnement" && !mine.some((p) => p.createdAt > (r.answeredAt ?? r.sentAt)),
@@ -425,7 +426,9 @@ export async function reviewPass(
     const [p] = await tx
       .select()
       .from(P)
-      .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)))
+      // Deux responsables décident au même moment : la deuxième décision part de la première, jamais d'un état périmé.
+      .for("no key update");
     if (!p) throw new TransportError("Abonnement introuvable.");
     const e = await loadEmployee(ctx, p.employeeId, tx as unknown as DB);
     if (!decision.accept) {
@@ -435,6 +438,8 @@ export async function reviewPass(
         .update(P)
         .set({ review: "refuse", refusalReason: reason, reviewedBy: ctx.userId, reviewedAt: new Date() })
         .where(eq(P.id, p.id));
+      // Refusé, il ne répond plus à la demande : le salarié est de nouveau relancé (C02-105).
+      await reopenRequests(tx, p);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -461,7 +466,10 @@ export async function reviewPass(
       amount: decision.changes?.amount ?? p.amount.replace(/0+$/, "").replace(/\.$/, ""),
       coverStart: decision.changes?.coverStart ?? p.coverStart,
       coverEnd: decision.changes?.coverEnd ?? p.coverEnd,
-      employerRatePct: decision.changes?.employerRatePct ?? p.employerRatePct.replace(/\.00$/, ""),
+      // Le taux enregistré n'est montré qu'avec team.sensitive : un rôle qui ne le voit pas ne le remplace pas (C02-136).
+      employerRatePct:
+        (hasPermission(ctx, "team.sensitive") ? decision.changes?.employerRatePct : undefined) ??
+        p.employerRatePct.replace(/\.00$/, ""),
     });
     await tx
       .update(P)
@@ -700,6 +708,9 @@ export const AUTO_REQUEST_FROM_DAY = 5;
  * 7 jours est rappelée une seule fois (`sendTransportSecondReminders`).
  */
 let lastRunDay: string | null = null;
+/** Après un échec : pas de nouvelle passe avant cette heure (C12-035). */
+let retryAt = 0;
+const RETRY_AFTER_MS = 3_600_000;
 export async function runTransportReminders(
   now: Date,
   parisHourNow: number,
@@ -710,6 +721,7 @@ export async function runTransportReminders(
   const today = todayParis(now);
   // Une passe par jour suffit (le planificateur tourne toutes les minutes) ; un redémarrage relance sans doublon (clé unique).
   if (lastRunDay === today && !opts.force) return { sent: 0, establishments: 0 };
+  if (now.getTime() < retryAt && !opts.force) return { sent: 0, establishments: 0 };
   lastRunDay = today;
   const month = today.slice(0, 7);
   const reasons =
@@ -727,6 +739,7 @@ export async function runTransportReminders(
     .where(and(eq(P.review, "valide"), eq(O.isDemo, false), isNull(E.archivedAt)));
   let sent = 0,
     establishments = 0;
+  const suite = chacun("relances transport");
   for (const p of places) {
     // Contexte du propriétaire pour lire le tableau (droits complets) ; la demande, elle, est notée « automatique ».
     const [owner] = await dbx
@@ -751,9 +764,15 @@ export async function runTransportReminders(
       sent += r.sent + again.sent;
       establishments++;
     } catch (e) {
-      console.error("[transport:relance-auto]", e);
+      suite.rater(`établissement ${p.establishmentId}`, e);
     }
   }
+  // En échec : reprise une heure plus tard plutôt que demain, ni à chaque minute (les demandes déjà parties ne repartent pas, clé unique).
+  if (suite.rates()) {
+    lastRunDay = null;
+    retryAt = now.getTime() + RETRY_AFTER_MS;
+  }
+  suite.conclure();
   return { sent, establishments };
 }
 
@@ -775,12 +794,13 @@ async function me(ctx: AccessContext, dbx: DB) {
 export async function myTransport(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   const e = await me(ctx, dbx);
   const month = today.slice(0, 7);
-  const [passes, requests, contracts] = await Promise.all([
+  const [asPass, passes, requests, contracts] = await Promise.all([
+    passFileHashes(ctx.organizationId, [e.id], dbx),
     dbx
       .select()
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id)))
-      .orderBy(desc(P.coverStart)),
+      .orderBy(desc(P.coverStart), asc(P.createdAt)),
     dbx
       .select()
       .from(R)
@@ -802,7 +822,7 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
       )
       .orderBy(asc(schema.employeeContracts.startDate)),
   ]);
-  const tp = passes.map((p) => toPass(p));
+  const tp = passes.map(asPass);
   const optOut = requests.find(
     (r) => r.answer === "sans_abonnement" && !passes.some((p) => p.createdAt > (r.answeredAt ?? r.sentAt)),
   );
@@ -815,12 +835,28 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
   });
   const current = contracts.filter((c) => !c.endDate || c.endDate >= today).at(-1) ?? contracts.at(-1) ?? null;
   const perMonth = monthAmount(tp, month, weekMinutes(current?.weeklyHours ?? null)).employer.toFixed();
-  const open = requests.find((r) => !r.answer) ?? null;
+  // Demande encore utile (C02-121) : pas celle d'un mois déjà couvert (justificatif ajouté par la direction), ni celle d'un
+  // abonnement bientôt fini, que l'état du mois suit seul.
+  const open =
+    requests.find(
+      (r) =>
+        !r.answer &&
+        r.reason !== "expire_bientot" &&
+        !tp.some((p) => p.review !== "refuse" && monthTouched(p, r.month)),
+    ) ?? null;
   return {
     state,
     statusLabel: TRANSPORT_STATUSES[state.status].label,
     perMonth,
     openRequest: open ? { month: open.month, reason: open.reason, sentAt: open.sentAt } : null,
+    /**
+     * Mois demandé au salarié, proposé dans le formulaire (C02-121) : celui de la demande ouverte, ou celui qui suit la fin de
+     * l'abonnement. Une demande de décembre remplie le 2 janvier partait avec les dates de janvier et restait ouverte.
+     */
+    askedMonth:
+      state.status === "expire_bientot" && state.coveredUntil
+        ? addDays(state.coveredUntil, 1).slice(0, 7)
+        : (open?.month ?? month),
     passes: passes.map((p) => ({
       id: p.id,
       label: passKindLabel(p.kind),
@@ -828,6 +864,8 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
       coverEnd: p.coverEnd,
       review: p.review as PassReview,
       refusalReason: p.refusalReason,
+      /** Son propre envoi, pas encore vérifié : il peut le retirer. */
+      canWithdraw: p.review === "a_verifier" && p.source === "salarie",
     })),
   };
 }
@@ -843,12 +881,36 @@ export async function submitMyPass(
   extractedHolder?: string | null,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new TransportError(m));
   const e = await me(ctx, dbx);
   if (e.archivedAt)
     throw new TransportError("Votre fiche n'est plus active : remettez le justificatif à votre responsable.");
   const d = parsePass({ ...input, employerRatePct: "50" });
   const holderOk = holderMatches(extractedHolder ?? undefined, e.firstName, e.lastName || e.birthName || "");
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `transport:${e.id}`);
+    // Renvoyé après une coupure, ou justificatif du mois suivant envoyé avec les dates de l'ancien : deux titres identiques
+    // attendaient le responsable (tour 61). Un prix corrigé reste un nouvel envoi.
+    const [same] = await tx
+      .select({ review: P.review })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.employeeId, e.id),
+          eq(P.kind, d.kind),
+          eq(P.amount, d.amount),
+          eq(P.coverStart, d.coverStart),
+          eq(P.coverEnd, d.coverEnd),
+          eq(P.source, "salarie"),
+          ne(P.review, "refuse"),
+        ),
+      )
+      .limit(1);
+    if (same)
+      throw new TransportError(
+        `Vous avez déjà envoyé ce justificatif, du ${frRange(d.coverStart, d.coverEnd)}. Pour un autre mois, changez les dates${same.review === "a_verifier" ? " ; pour changer la photo, retirez d'abord le premier" : ""}.`,
+      );
     const f = await storeFile(
       tx as unknown as DB,
       ctx,
@@ -897,17 +959,96 @@ export async function submitMyPass(
       await dispatchNotification(tx, ctx.organizationId, managers, {
         category: "documents_rh",
         kind: "transport_depose",
-        title: `Justificatif de transport déposé par ${e.firstName} ${e.lastName}`.trim(),
+        ...passNotice(e, d),
         body: `${passKindLabel(d.kind)} à vérifier${f.duplicateOf ? " (même fichier déjà déposé)" : ""}.`,
-        href: `/rh/transports?e=${e.establishmentId}&mois=${d.coverStart.slice(0, 7)}`,
         email: false,
       });
     return { id: row!.id, duplicateFile: Boolean(f.duplicateOf), holderOk };
   });
 }
 
+/**
+ * Titre retiré ou refusé : la demande de justificatif à laquelle il répondait redevient ouverte, sauf si un autre titre couvre
+ * les mêmes dates. Renvoie ces autres titres. À appeler une fois le titre supprimé ou marqué refusé.
+ */
+async function reopenRequests(
+  tx: Pick<DB, "select" | "update">,
+  p: { employeeId: string; coverStart: string; coverEnd: string },
+) {
+  const others = await tx
+    .select({ review: P.review })
+    .from(P)
+    .where(
+      and(
+        eq(P.employeeId, p.employeeId),
+        ne(P.review, "refuse"),
+        lte(P.coverStart, p.coverEnd),
+        gte(P.coverEnd, p.coverStart),
+      ),
+    );
+  if (!others.length)
+    await tx
+      .update(R)
+      .set({ answer: null, answeredAt: null })
+      .where(
+        and(
+          eq(R.employeeId, p.employeeId),
+          eq(R.answer, "depose"),
+          gte(R.month, p.coverStart.slice(0, 7)),
+          lte(R.month, p.coverEnd.slice(0, 7)),
+        ),
+      );
+  return others;
+}
+
+/**
+ * Le salarié retire son propre envoi tant qu'il n'est pas vérifié (prix, dates ou photo erronés). Même règle que
+ * `deletePass` : le fichier reste au dossier. La demande de justificatif à laquelle il répondait redevient ouverte.
+ */
+export async function withdrawMyPass(ctx: AccessContext, passId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new TransportError(m));
+  if (!UUID.test(passId)) throw new TransportError("Justificatif introuvable.");
+  const e = await me(ctx, dbx);
+  await dbx.transaction(async (tx) => {
+    const [p] = await tx
+      .delete(P)
+      .where(
+        and(
+          eq(P.id, passId),
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.employeeId, e.id),
+          eq(P.review, "a_verifier"),
+          eq(P.source, "salarie"),
+        ),
+      )
+      .returning();
+    if (!p) throw new TransportError("Seul un justificatif en vérification peut être retiré.");
+    const others = await reopenRequests(tx, p);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "transport.self_withdraw",
+      entityType: "employee",
+      entityId: e.id,
+      before: { passId: p.id, kind: p.kind, amount: p.amount, coverStart: p.coverStart, coverEnd: p.coverEnd },
+    });
+    if (!others.some((o) => o.review === "a_verifier"))
+      await settleNotifications(tx, ctx.organizationId, { kinds: ["transport_depose"], ...passNotice(e, p) });
+  });
+}
+
+/** Alerte d'un justificatif déposé : même titre et même lien à l'envoi et quand il est retiré. */
+const passNotice = (
+  e: { firstName: string; lastName: string; establishmentId: string },
+  p: { coverStart: string },
+) => ({
+  title: `Justificatif de transport déposé par ${e.firstName} ${e.lastName}`.trim(),
+  href: `/rh/transports?e=${e.establishmentId}&mois=${p.coverStart.slice(0, 7)}`,
+});
+
 /** « Je n'ai plus d'abonnement » : plus de demande pour ce mois et les suivants, jusqu'au prochain dépôt. */
 export async function declareNoPass(ctx: AccessContext, month: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new TransportError(m));
   if (!MONTH.test(month)) throw new TransportError("Mois invalide.");
   const e = await me(ctx, dbx);
   await dbx.transaction(async (tx) => {
@@ -926,6 +1067,11 @@ export async function declareNoPass(ctx: AccessContext, month: string, dbx: DB =
         target: [R.employeeId, R.month],
         set: { answer: "sans_abonnement", answeredAt: new Date() },
       });
+    // « Plus aucun justificatif ne vous sera demandé » : les autres demandes restées ouvertes s'arrêtent aussi (C02-121).
+    await tx
+      .update(R)
+      .set({ answer: "sans_abonnement", answeredAt: new Date() })
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, e.id), isNull(R.answer)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -954,11 +1100,14 @@ export async function transportForPayroll(
   const out = new Map<string, { text: string; status: TransportStatus }>();
   if (!employees.length) return out;
   const ids = employees.map((e) => e.id);
-  const [passes, requests] = await Promise.all([
+  const [asPass, passes, requests] = await Promise.all([
+    passFileHashes(organizationId, ids, dbx),
     dbx
       .select()
       .from(P)
-      .where(and(eq(P.organizationId, organizationId), inArray(P.employeeId, ids))),
+      .where(and(eq(P.organizationId, organizationId), inArray(P.employeeId, ids)))
+      // Même ordre que le tableau : sans lui, le titre gardé d'un doublon pouvait changer d'une lecture à l'autre.
+      .orderBy(asc(P.coverStart), asc(P.createdAt)),
     dbx
       .select()
       .from(R)
@@ -967,7 +1116,7 @@ export async function transportForPayroll(
   ]);
   for (const e of employees) {
     const mine = passes.filter((p) => p.employeeId === e.id);
-    const tp = mine.map((p) => toPass(p));
+    const tp = mine.map(asPass);
     const optOut = requests.find(
       (r) =>
         r.employeeId === e.id &&

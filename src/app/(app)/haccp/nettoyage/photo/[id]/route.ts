@@ -1,7 +1,8 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readCleaningPhoto } from "@/lib/services/haccp/haccp-routines";
+import { readCleaningPhoto } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { photoHeaders } from "@/lib/services/haccp/photo-proof";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Photo facultative d'un poste nettoyé : servie seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   try {
     const { data, mime } = await readCleaningPhoto(s.ctx, id);
     return new Response(new Uint8Array(data), { headers: photoHeaders(mime) });
-  } catch {
-    return new Response("Photo introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "haccp/nettoyage/photo", "Photo introuvable");
   }
 }

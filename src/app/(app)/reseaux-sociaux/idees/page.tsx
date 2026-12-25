@@ -5,8 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { socialInsights, type ContentIdea } from "@/lib/services/marketing/social-insights";
 import { WEEKDAYS } from "@/lib/social/insights";
-import { ScopeFilter } from "@/components/shell/period-filter";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 
 export const metadata: Metadata = { title: "Idées et horaires" };
@@ -45,13 +45,10 @@ export default async function SocialIdeasPage({
         description="Quoi publier et quand, calculé à partir de vos données : statistiques des publications passées, heures de pointe de la caisse, plats les plus vendus et leurs photos, nouveautés de la carte, beaux avis et moments de l'année. Sans clé d'IA payante."
         actions={
           scope.establishments.length > 1 ? (
-            <ScopeFilter
+            <EstablishmentPicker
               action="/reseaux-sociaux/idees"
               establishments={scope.establishments}
               selected={est.id}
-              from={scope.period.from}
-              to={scope.period.to}
-              allowAll={false}
             />
           ) : undefined
         }
@@ -83,7 +80,8 @@ export default async function SocialIdeasPage({
                     {i.href && (canPublish || !i.href.startsWith("/instagram/programmer")) && (
                       <Link
                         href={i.href}
-                        className="inline-flex self-center text-sm font-medium text-accent hover:underline"
+                        className="inline-flex min-h-11 items-center self-center text-sm font-medium text-accent hover:underline"
+                        aria-label={`Préparer : ${i.title}`}
                       >
                         Préparer
                       </Link>
@@ -96,40 +94,26 @@ export default async function SocialIdeasPage({
         </Card>
         <Card data-section="best-times">
           <CardTitle hint="À choisir dans « Programmer » pour vos publications.">Meilleurs horaires</CardTitle>
-          <table className={tableClass}>
-            <thead>
-              <tr>
-                <th>Jour</th>
-                <th>Heure conseillée</th>
-                <th>Calculée d&apos;après</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ORDER.map((wd) => {
-                const b = best[wd]!;
-                return (
-                  <tr key={wd} data-best-time={b.time}>
-                    <td className="capitalize">{WEEKDAYS[wd]}</td>
-                    <td className="num font-medium" title={b.reason}>
-                      {b.time.replace(":", " h ")}
-                    </td>
-                    <td>
-                      <Badge tone={METHOD[b.method].tone}>{METHOD[b.method].label}</Badge>
-                      <p className="mt-0.5 text-xs text-muted">{b.reason}</p>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <ul className="divide-y divide-border">
+            {ORDER.map((wd) => {
+              const b = best[wd]!;
+              return (
+                <li key={wd} className="py-2.5 text-sm" data-best-time={b.time}>
+                  <p className="flex items-center gap-3">
+                    <span className="w-20 shrink-0 first-letter:uppercase">{WEEKDAYS[wd]}</span>
+                    <span className="num font-semibold">{b.time.replace(":", " h ")}</span>
+                    <Badge tone={METHOD[b.method].tone} className="ml-auto">
+                      {METHOD[b.method].label}
+                    </Badge>
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">{b.reason}</p>
+                </li>
+              );
+            })}
+          </ul>
           <p className="mt-3 text-xs text-muted">
             Ordre de priorité : statistiques Meta dès 8 publications mesurées, puis heures de pointe des ventes
             horodatées (2 h avant), sinon 11 h. Recalculé à chaque affichage.
-          </p>
-          <p className="mt-2 text-sm">
-            <Link href={`/reseaux-sociaux/reglages?e=${est.id}`} className="text-accent underline underline-offset-2">
-              Automatique et connexion
-            </Link>
           </p>
         </Card>
       </div>

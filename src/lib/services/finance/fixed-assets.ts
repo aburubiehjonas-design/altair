@@ -31,6 +31,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class AssetError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -47,7 +48,10 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide (AAAA-MM-JJ)");
+  .refine(
+    (v) => v === null || (/^\d{4}-\d{2}-\d{2}$/.test(v) && isCalendarDay(v)),
+    "Date incomplète : choisissez le jour, le mois et l'année.",
+  );
 /** Montant saisi « 1 234,56 » → « 1234.56 » (chaîne décimale, jamais de flottant). */
 const optMoney = (label: string) =>
   z
@@ -75,8 +79,8 @@ export const assetSchema = z.object({
   }),
   acquiredOn: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'acquisition invalide")
-    .refine(isCalendarDay, "Date d'acquisition invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'acquisition incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date d'acquisition incomplète : choisissez le jour, le mois et l'année."),
   amountHt: optMoney("Coût HT"),
   usefulLifeMonths: z
     .union([
@@ -489,8 +493,9 @@ export async function disposeAsset(
 ) {
   assertPermission(ctx, "purchases.manage");
   if (!isUuid(id)) throw new AssetError("Bien introuvable.", { code: "introuvable" });
-  const reason = input.reason.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.disposedOn)) throw new AssetError("Date de sortie invalide.");
+  const reason = motifSaisi(input.reason);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.disposedOn) || !isCalendarDay(input.disposedOn))
+    throw new AssetError("Date de sortie incomplète : choisissez le jour, le mois et l'année.");
   if (reason.length < 3) throw new AssetError("Indiquez le motif de la sortie (vente, rebut, fin de contrat…).");
   const fa = schema.fixedAssets;
   const [a] = await dbx
@@ -509,10 +514,12 @@ export async function disposeAsset(
     (m) => new AssetError(m),
   );
   await dbx.transaction(async (tx) => {
-    await tx
+    const [sorti] = await tx
       .update(fa)
       .set({ disposedOn: input.disposedOn, disposalReason: reason.slice(0, 300), updatedAt: new Date() })
-      .where(eq(fa.id, id));
+      .where(and(eq(fa.id, id), isNull(fa.disposedOn)))
+      .returning({ id: fa.id });
+    if (!sorti) throw new AssetError("Ce bien est déjà sorti du registre.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -677,6 +684,9 @@ export async function assetSuggestions(
           eq(pr.kind, "supplier_invoice"),
           gte(pr.date, since),
           sql`${pr.categories}::text ILIKE '%immobilis%'`,
+          // Ni facture archivée dans Pennylane, ni avoir : on n'inscrit pas un bien à partir d'eux (C19-112).
+          sql`${pr.raw}->>'archived_at' IS NULL`,
+          sql`(${pr.amount} IS NULL OR ${pr.amount} >= 0)`,
         ),
       )
       .orderBy(desc(pr.date))
@@ -685,7 +695,8 @@ export async function assetSuggestions(
     .filter((x) => !linkedPl.has(x.id) && (x.categories ?? []).some((c) => /immobilis/i.test(c.label)))
     .map((x) => ({
       ...x,
-      totalHt: x.amount ? (x.tax ? Money.of(x.amount).sub(Money.of(x.tax)) : Money.of(x.amount)).toFixed() : null,
+      // Sans TVA connue, le HT est inconnu : le TTC (`amount`) ne passe jamais pour du HT (C19-112).
+      totalHt: x.amount && x.tax !== null ? Money.of(x.amount).sub(Money.of(x.tax)).toFixed() : null,
     }));
   return { purchases, pennylane };
 }

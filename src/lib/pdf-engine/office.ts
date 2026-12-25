@@ -6,20 +6,31 @@
  * - PDF → Word (texte modifiable, mise en page approchée) et PDF → PowerPoint (une diapositive par page).
  *
  * Sécurité : un profil LibreOffice neuf par traitement, dans le dossier de travail effacé à la fin, avec macros
- * interdites, liens externes jamais mis à jour et références non fiables bloquées. Le format réel est lu dans le
+ * interdites, liens externes jamais mis à jour et références non fiables bloquées ; les liens vers d'autres fichiers ou
+ * sites sont en plus retirés du document avant la conversion (external-links.ts). Le format réel est lu dans le
  * contenu (archive OOXML/ODF, fichier OLE, RTF, texte UTF-8), jamais dans l'extension seule.
  * Contrôle de chaque conversion : PDF valide, pages, mots et montants retrouvés par rapport au texte de la source.
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { unzipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
+import { balisesSeules, remplacerBalises } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { withoutExternalLinks } from "./external-links";
 import { putInput } from "./inspect";
-import { missingAmounts, normalizedWords, wordRetention } from "./parse";
+import { missingAmounts, normalizedWords, oneWordPerLine, wordRetention } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
+import { isImageFormat, sniffFormat } from "./sniff";
 import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
+import { printedOnly } from "./printed-cells";
+import { widenColumns } from "./column-widths";
+import { MAX_UNZIPPED, fitSheets } from "./sheet-fit";
+import { scansWithText } from "./scan-slides";
+import { uprightText } from "./upright";
+import { editableWord } from "./word";
 
 export type OfficeFamily = "texte" | "tableur" | "presentation";
 export interface OfficeFormat {
@@ -51,6 +62,42 @@ export function isPlainText(b: Uint8Array): boolean {
   }
 }
 
+const TEXT_EXT = ["csv", "txt", "md", "html", "htm"];
+
+/**
+ * Texte remis en UTF-8, ou null si ce n'en est pas un. Excel et le Bloc-notes français enregistrent souvent un CSV ou un
+ * texte en Windows-1252, et « Texte Unicode » en UTF-16 : la lecture au hasard donnerait « CrÃ¨me » ou un refus. Le nom doit
+ * annoncer un texte, sinon n'importe quel fichier serait lisible en Windows-1252. Règle pure.
+ */
+export function toUtf8(name: string, b: Uint8Array): Uint8Array | null {
+  if (!TEXT_EXT.includes(extOf(name))) return isPlainText(b) ? b : null;
+  // Vieux fichiers de Mac et de caisses : seul un retour chariot sépare les lignes, qui se suivraient sans lui.
+  if (b.includes(13) && !b.includes(10)) b = b.map((c) => (c === 13 ? 10 : c));
+  const wide = b[0] === 0xff && b[1] === 0xfe ? "utf-16le" : b[0] === 0xfe && b[1] === 0xff ? "utf-16be" : null;
+  if (!wide && isPlainText(b)) return b;
+  // Octets de commande : c'est un fichier binaire renommé, pas un texte.
+  if (!wide && (!b.length || b.some((c) => c < 32 && ![9, 10, 12, 13].includes(c)))) return null;
+  const text = new TextDecoder(wide ?? "windows-1252").decode(b);
+  // Une page web annonce son ancien codage : il ne correspond plus.
+  return new TextEncoder().encode(text.replace(/(<meta[^<>]{0,500}?charset\s{0,9}=\s{0,9}["']?)[\w-]+/gi, "$1utf-8"));
+}
+
+const has = (b: Uint8Array, word: string) => Buffer.from(b.buffer, b.byteOffset, b.length).includes(word, 0, "utf16le");
+const isOle = (b: Uint8Array) => [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((v, i) => b[i] === v);
+
+/** Pourquoi un fichier n'est pas converti, et quoi faire. Règle pure. */
+export function officeRefusal(name: string, b: Uint8Array): string {
+  if (!b.length) return `${name} est vide.`;
+  const real = sniffFormat(b.subarray(0, 2048));
+  if (real === "pdf") return `${name} est déjà un PDF.`;
+  if (isImageFormat(real)) return `${name} est une image : utilisez « Images en PDF ».`;
+  if (isOle(b) && has(b, "EncryptedPackage"))
+    return `${name} est protégé par un mot de passe : retirez-le dans Word, Excel ou PowerPoint, puis renvoyez le fichier.`;
+  if (real === "zip" && /^(doc|xls|ppt)[xm]$|^od[tsp]$/.test(extOf(name)))
+    return `${name} est abîmé, incomplet, ou n'est pas un vrai document Office : ouvrez-le et enregistrez-le à nouveau.`;
+  return `${name} : format non reconnu d'après son contenu (Word, Excel, PowerPoint, OpenDocument, RTF, texte ou CSV).`;
+}
+
 /** Format bureautique réel d'après le contenu (et l'extension pour départager). Règle pure. null = non pris en charge. */
 export function detectOffice(name: string, b: Uint8Array): OfficeFormat | null {
   const ext = extOf(name);
@@ -59,7 +106,7 @@ export function detectOffice(name: string, b: Uint8Array): OfficeFormat | null {
     let names: string[] = [];
     let mimetype = "";
     try {
-      const files = unzipSync(b, {
+      const files = openZip(b, {
         filter: (f) => {
           names.push(f.name);
           return f.name === "mimetype" && f.originalSize < 200;
@@ -93,9 +140,20 @@ export function detectOffice(name: string, b: Uint8Array): OfficeFormat | null {
       };
     return null;
   }
-  // Ancien format binaire Office (OLE) : doc, xls ou ppt, départagés par l'extension.
-  if ([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((v, i) => b[i] === v)) {
-    const family = { doc: "texte", xls: "tableur", ppt: "presentation" }[ext] as OfficeFamily | undefined;
+  // Ancien format binaire Office (OLE) : doc, xls ou ppt, d'après l'extension, sinon d'après ce qu'il contient.
+  if (isOle(b)) {
+    const families: Record<string, OfficeFamily> = { doc: "texte", xls: "tableur", ppt: "presentation" };
+    if (has(b, "EncryptedPackage")) return null;
+    const ext = families[extOf(name)]
+      ? extOf(name)
+      : has(b, "WordDocument")
+        ? "doc"
+        : has(b, "Workbook")
+          ? "xls"
+          : has(b, "PowerPoint Document")
+            ? "ppt"
+            : "";
+    const family = families[ext];
     if (!family) return null;
     return { family, ext, label: `${ext.toUpperCase()} (ancien Office)`, macros: false, slides: null };
   }
@@ -111,6 +169,9 @@ export function detectOffice(name: string, b: Uint8Array): OfficeFormat | null {
   return null;
 }
 
+/** Colonnes lues comme du texte : « 0045 », « 12,50 » et « 03/04/2026 » restent écrits comme dans le fichier. */
+const CSV_AS_WRITTEN = Array.from({ length: 200 }, (_, i) => `${i + 1}/2`).join("/");
+
 /** Séparateur d'un CSV d'après sa première ligne (point-virgule en France). Règle pure. */
 export function csvSeparator(text: string): ";" | "," | "\t" {
   const first = text.split(/\r?\n/, 1)[0] ?? "";
@@ -121,21 +182,25 @@ export function csvSeparator(text: string): ";" | "," | "\t" {
 }
 
 // Profil LibreOffice : macros interdites (niveau « très élevé », exécution désactivée), liens externes jamais mis à jour.
-const REGISTRY = `<?xml version="1.0" encoding="UTF-8"?>
+const registry = (locale: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
 <item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
 <item oor:path="/org.openoffice.Office.Calc/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooSetupSystemLocale" oor:op="fuse"><value>${locale}</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="UseOpenCL" oor:op="fuse"><value>false</value></prop></item>
 </oor:items>
 `;
 
 async function soffice(dir: string, args: string[], outDir: string): Promise<void> {
-  const profile = join(dir, "profil-lo");
+  // PDF et texte à la française, comme l'Excel de la personne : sinon 1234,5 s'imprime « 1,234.50 € ». Un classeur, lui,
+  // s'écrit à l'anglaise : en français, LibreOffice change « 0.00 € » en « 0.00,€ », et 1 200,50 € devient 1,20 €.
+  const locale = args.some((a) => a.startsWith("xlsx")) ? "en-US" : "fr-FR";
+  const profile = join(dir, `profil-${locale}`);
   await mkdir(join(profile, "user"), { recursive: true });
-  await writeFile(join(profile, "user", "registrymodifications.xcu"), REGISTRY);
+  await writeFile(join(profile, "user", "registrymodifications.xcu"), registry(locale));
   await mkdir(outDir, { recursive: true });
   const r = await runEngine(
     "soffice",
@@ -152,6 +217,9 @@ async function soffice(dir: string, args: string[], outDir: string): Promise<voi
     ],
     { cwd: dir },
   );
+  // 137 et 152 : arrêté par la limite de mémoire ou de temps de calcul.
+  if (r.code === 137 || r.code === 152)
+    throw new PdfEngineError("Ce document est trop long ou trop lourd pour être converti en une fois : divisez-le.");
   if (r.code !== 0) throw new PdfEngineError(`LibreOffice n'a pas pu convertir ce fichier (code ${r.code}).`);
 }
 
@@ -212,12 +280,13 @@ export function contentChecks(source: string, result: string, minRetention: numb
     return checks;
   }
   const ret = wordRetention(source, result);
+  // Un mot par ligne : deux colonnes voisines (« 100 » et « 100,50 ») ne se lisent pas comme un seul montant.
   checks.push({
     label: "Texte conservé",
     status: ret >= minRetention ? "ok" : ret >= minRetention - 0.1 ? "attention" : "echec",
     detail: `${Math.floor(ret * 1000) / 10} % des mots retrouvés`.replace(".", ","),
   });
-  const lost = missingAmounts(source, result);
+  const lost = missingAmounts(oneWordPerLine(source), oneWordPerLine(result));
   checks.push(
     lost.length
       ? { label: "Montants conservés", status: "echec", detail: `Absents du résultat : ${lost.slice(0, 5).join(", ")}` }
@@ -226,56 +295,246 @@ export function contentChecks(source: string, result: string, minRetention: numb
   return checks;
 }
 
-async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
+/**
+ * Classeur prêt à imprimer : feuilles trop larges ramenées à la largeur de la page, titres répétés. Un CSV ou un ancien
+ * classeur passe d'abord en .xlsx ; s'il n'y a rien à régler, c'est le fichier d'origine qui est converti.
+ */
+async function fittedBook(
+  dir: string,
+  i: string,
+  src: string,
+  label: string,
+  fmt: OfficeFormat,
+  infilter: string[],
+  /** Place à donner aux montants et aux dates dans les colonnes trop étroites. */
+  numberChars = 0,
+) {
+  let book = src;
+  if (!["xlsx", "xlsm"].includes(fmt.ext)) {
+    const out = join(dir, `classeur-${i}`);
+    await soffice(dir, [...infilter, "--convert-to", "xlsx:Calc MS Excel 2007 XML", src], out);
+    book = await onlyFile(out, "xlsx");
+  }
+  const asGiven = new Uint8Array(await readFile(book));
+  const wide = numberChars ? widenColumns(asGiven, numberChars) : null;
+  if (numberChars && !wide) return null;
+  const fit = fitSheets(wide ?? asGiven, fmt.ext === "csv") ?? (wide && { bytes: wide, fitted: 0 });
+  if (!fit) return null;
+  const inside = join(dir, `ajuste-${i}`);
+  await mkdir(inside);
+  return { path: await putInput(inside, `${label}.xlsx`, fit.bytes), fitted: fit.fitted };
+}
+
+const NARROW = "Des colonnes sont trop étroites pour leur contenu";
+/** Montants ou dates imprimés « ### ». */
+const hasHashes = (text: string) => /#{3,}/.test(text);
+
+/**
+ * Un tableau n'est pas refusé parce que ses colonnes sont trop étroites : il sort comme à l'impression dans Excel, et la
+ * personne sait quoi élargir. En dessous de la moitié du texte, c'est la conversion qui a échoué. Règle pure.
+ */
+export function sheetChecks(source: string, result: string): QcCheck[] {
+  const checks = contentChecks(source, result, 0.98);
+  const kept = !normalizedWords(source).length || wordRetention(source, result) >= 0.5;
+  const poor = checks.some((c) => c.status !== "ok") && normalizedWords(source).length > 0;
+  if (!kept || !(poor || hasHashes(result))) return checks;
+  return [
+    ...checks.map((c) => (c.status === "echec" ? { ...c, status: "attention" as const } : c)),
+    {
+      label: NARROW,
+      status: "attention",
+      detail: `${hasHashes(result) ? "des montants ou des dates s'affichent ###" : "du texte est coupé"}, comme à l'impression dans Excel. Élargissez-les dans le fichier, puis recommencez.`,
+    },
+  ];
+}
+
+/** Classeur réduit à ce qui s'imprime, pour le comparer au PDF ; null si tout s'imprime. Dit ce qui n'est pas repris. */
+async function printedBook(dir: string, i: number, src: string, fmt: OfficeFormat, name: string, notes: string[]) {
+  // Un .xlsx se lit tel quel ; il n'est réécrit par LibreOffice (valeurs calculées) que s'il cache quelque chose.
+  if (["xlsx", "xlsm"].includes(fmt.ext) && !printedOnly(new Uint8Array(await readFile(src)))) return null;
+  const out = join(dir, `complet-${i}`);
+  await soffice(dir, ["--convert-to", "xlsx:Calc MS Excel 2007 XML", src], out);
+  const shown = printedOnly(new Uint8Array(await readFile(await onlyFile(out, "xlsx"))));
+  if (!shown) return null;
+  if (shown.sheets.length)
+    notes.push(
+      `${name} : ${pluriel(shown.sheets.length, "feuille masquée non reprise", "feuilles masquées non reprises")} (${shown.sheets
+        .slice(0, 5)
+        .map((s) => `« ${s} »`)
+        .join(", ")}).`,
+    );
+  if (shown.cells)
+    notes.push(
+      `${name} : des lignes ou colonnes masquées, ou hors de la zone d'impression, ne sont pas dans le PDF, comme à l'impression dans Excel.`,
+    );
+  const inside = join(dir, `imprime-${i}`);
+  await mkdir(inside);
+  return putInput(inside, "imprime.xlsx", shown.bytes);
+}
+
+/** Même classeur aux colonnes larges : LibreOffice exporte les nombres comme affichés, « 1,20E+03 » s'ils manquent de place. */
+async function roomyBook(dir: string, i: number, book: string): Promise<string> {
+  const wide = /\.xls[xm]$/.test(book) ? widenColumns(new Uint8Array(await readFile(book)), 26) : null;
+  if (!wide) return book;
+  const inside = join(dir, `large-${i}`);
+  await mkdir(inside);
+  return putInput(inside, "large.xlsx", wide);
+}
+
+/** Diapositives masquées d'un .pptx : PowerPoint ne les imprime pas. Règle pure. */
+export function hiddenSlides(bytes: Uint8Array): number {
+  try {
+    let size = 0;
+    const slides = openZip(bytes, {
+      filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) && (size += f.originalSize) <= MAX_UNZIPPED,
+    });
+    return Object.values(slides).filter((x) => {
+      const [root] = balisesSeules(new TextDecoder().decode(x.subarray(0, 4096)), "p:sld");
+      return /\sshow="(0|false)"/.test(root ?? "");
+    }).length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Corrections suivies de Word : elles s'impriment, texte supprimé compris. Règle pure. */
+export function hasTrackedChanges(bytes: Uint8Array): boolean {
+  try {
+    const doc = openZip(bytes, {
+      filter: (f) => f.name === "word/document.xml" && f.originalSize < 200 * 1024 * 1024,
+    });
+    return /<w:(ins|del|moveFrom)\s/.test(new TextDecoder().decode(doc["word/document.xml"]));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Document Word sans ses passages masqués (Police, « Masqué »), que Word n'imprime pas ; null s'il n'en a pas. Sert au seul
+ * contrôle du PDF, qui les croyait perdus. Règle pure.
+ */
+export function withoutHiddenText(bytes: Uint8Array): Uint8Array | null {
+  const main = "word/document.xml";
+  try {
+    let size = 0;
+    const files = openZip(bytes, { filter: (f) => (size += f.originalSize) <= 200 * 1024 * 1024 });
+    const xml = strFromU8(files[main]!);
+    if (!xml.includes("<w:vanish")) return null;
+    // Un passage qui en contient d'autres (zone de texte) reste entier.
+    const shown = remplacerBalises(xml, "w:r", (run, open) =>
+      /<w:vanish(\s+w:val="(1|true|on)")?\s*\/>/.test(run) && !/<w:r[ >]/.test(run.slice(open.length)) ? "" : run,
+    );
+    if (shown === xml) return null;
+    return zipSync({ ...files, [main]: strToU8(shown) }, { level: 1 });
+  } catch {
+    return null;
+  }
+}
+
+async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string, string> = {}): Promise<Run> {
   const outputs: Out[] = [];
   const notes: string[] = [];
   for (const [i, f] of inputs.entries()) {
     if (f.bytes.length > PDF_MAX_FILE_BYTES)
       throw new PdfEngineError(`${f.name} : ${frBytes(f.bytes.length)}, ${frBytes(PDF_MAX_FILE_BYTES)} au plus.`);
-    const fmt = detectOffice(f.name, f.bytes);
-    if (!fmt)
+    const bytes = toUtf8(f.name, f.bytes) ?? f.bytes;
+    const fmt = detectOffice(f.name, bytes);
+    if (!fmt) throw new PdfEngineError(officeRefusal(f.name, f.bytes));
+    const hidden = fmt.slides ? hiddenSlides(bytes) : 0;
+    if (fmt.slides !== null && fmt.slides <= hidden)
       throw new PdfEngineError(
-        `${f.name} : format non reconnu d'après son contenu (Word, Excel, PowerPoint, OpenDocument, RTF, texte ou CSV).`,
+        `${f.name} : ${hidden ? "toutes les diapositives sont masquées" : "aucune diapositive"}, rien à convertir.`,
+      );
+    if (hidden)
+      notes.push(
+        `${f.name} : ${pluriel(hidden, "diapositive masquée non reprise", "diapositives masquées non reprises")}, comme à l'impression dans PowerPoint.`,
       );
     if (fmt.macros) notes.push(`${f.name} contient des macros : elles n'ont pas été exécutées.`);
-    const src = await putInput(dir, `source-${i}.${fmt.ext}`, f.bytes);
+    if (fmt.family === "texte" && fmt.ext.startsWith("doc") && hasTrackedChanges(bytes))
+      notes.push(
+        `${f.name} contient des corrections suivies : le PDF les montre, texte supprimé compris. Pour les cacher, acceptez-les dans Word (Révision, « Accepter toutes les modifications »), puis recommencez.`,
+      );
+    // Le nom du document : LibreOffice l'imprime en haut des feuilles d'un CSV.
+    const inside = join(dir, `entree-${i}`);
+    await mkdir(inside);
+    const label = stem(f.name).replace(/[^\p{L}\p{N} _()-]/gu, "_");
+    const alone = withoutExternalLinks(fmt.ext, bytes);
+    if (alone.removed)
+      notes.push(
+        `${f.name} : ${pluriel(alone.removed, "élément")} à aller chercher dans un autre fichier ou sur un site (image liée, par exemple) : non repris. Pour l'avoir dans le PDF, insérez-le dans le document.`,
+      );
+    const src = await putInput(inside, `${label}.${fmt.ext}`, alone.bytes);
     const out = join(dir, `pdf-${i}`);
     const infilter =
       fmt.ext === "csv"
-        ? [`--infilter=CSV:${csvSeparator(new TextDecoder().decode(f.bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1`]
+        ? [
+            `--infilter=CSV:${csvSeparator(new TextDecoder().decode(bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1,${CSV_AS_WRITTEN}`,
+          ]
         : [];
-    await soffice(dir, [...infilter, "--convert-to", "pdf", src], out);
-    const pdf = await onlyFile(out, "pdf");
+    const fit =
+      fmt.family === "tableur" && o.feuilles !== "origine"
+        ? await fittedBook(dir, `${i}`, src, label, fmt, infilter)
+        : null;
+    let fitted = fit?.fitted ?? 0;
+    await soffice(dir, [...(fit ? [] : infilter), "--convert-to", "pdf", fit?.path ?? src], out);
+    let pdf = await onlyFile(out, "pdf");
     // Texte de la source, exporté par LibreOffice lui-même (texte brut ou CSV de toutes les feuilles).
     let sourceText = "";
     if (fmt.family === "texte") {
       const t = join(dir, `texte-${i}`);
-      await soffice(dir, ["--convert-to", "txt:Text (encoded):UTF8", src], t);
+      const shown = fmt.ext.startsWith("doc") ? withoutHiddenText(alone.bytes) : null;
+      if (shown)
+        notes.push(`${f.name} contient du texte masqué : il n'est pas dans le PDF, comme à l'impression dans Word.`);
+      const read = shown ? await putInput(inside, "visible.docx", shown) : src;
+      await soffice(dir, ["--convert-to", "txt:Text (encoded):UTF8", read], t);
       sourceText = await readFile(await onlyFile(t, "txt"), "utf8");
     } else if (fmt.family === "tableur") {
       const t = join(dir, `csv-${i}`);
+      const shown = fmt.ext === "csv" ? null : await printedBook(dir, i, src, fmt, f.name, notes);
       await soffice(
         dir,
         [
           ...infilter,
           "--convert-to",
-          "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,false,false,false,-1",
-          src,
+          "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,true,false,false,-1",
+          await roomyBook(dir, i, shown ?? src),
         ],
         t,
       );
       for (const c of (await readdir(t)).filter((x) => x.endsWith(".csv")))
         sourceText += (await readFile(join(t, c), "utf8")).replace(/;/g, " ") + "\n";
     }
+    let resultText = await pdfText(dir, pdf);
+    if (fmt.family === "tableur" && o.feuilles !== "origine") {
+      // Colonnes trop étroites : élargies juste ce qu'il faut, une seconde fois si une date longue ne tient toujours pas.
+      let widened = false;
+      for (const chars of [14, 26]) {
+        const cut = hasHashes(resultText) && !hasHashes(sourceText);
+        if (!cut && (widened || wordRetention(sourceText, resultText) >= 0.98)) break;
+        const wider = await fittedBook(dir, `${i}-${chars}`, src, label, fmt, infilter, chars);
+        if (!wider) break;
+        const to = join(dir, `pdf-${i}-${chars}`);
+        await soffice(dir, ["--convert-to", "pdf", wider.path], to);
+        [pdf, fitted, widened] = [await onlyFile(to, "pdf"), wider.fitted, true];
+        resultText = await pdfText(dir, pdf);
+      }
+      if (widened)
+        notes.push(
+          `${f.name} : colonnes trop étroites élargies, pour que les montants, les dates et les textes se lisent en entier.`,
+        );
+    }
+    if (fitted)
+      notes.push(
+        `${f.name} : ${pluriel(fitted, "feuille trop large ramenée", "feuilles trop larges ramenées")} à la largeur de la page.`,
+      );
     const checks = await checkPdf(dir, pdf, { textMayChange: true });
-    const resultText = await pdfText(dir, pdf);
     if (fmt.family === "presentation") {
       const pages = await pageCount(dir, pdf);
       if (fmt.slides !== null)
         checks.push({
           label: "Diapositives",
-          status: pages === fmt.slides ? "ok" : "echec",
-          detail: `${pluriel(fmt.slides, "diapositive")}, ${pluriel(pages, "page")}`,
+          status: pages === fmt.slides - hidden ? "ok" : "echec",
+          detail: `${pluriel(fmt.slides - hidden, "diapositive")}, ${pluriel(pages, "page")}`,
         });
       else
         checks.push({
@@ -283,7 +542,12 @@ async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
           status: "attention",
           detail: "Nombre de diapositives non lisible (ancien format).",
         });
-    } else checks.push(...contentChecks(sourceText, resultText, 0.98));
+    } else
+      checks.push(
+        ...(fmt.family === "tableur"
+          ? sheetChecks(sourceText, resultText)
+          : contentChecks(sourceText, resultText, 0.98)),
+      );
     outputs.push({ name: `${stem(f.name)}.pdf`, path: pdf, mime: MIME.pdf, checks });
   }
   notes.push(
@@ -300,12 +564,14 @@ async function reread(
   sourceText: string,
   target: "docx" | "pptx",
   tag: string,
+  /** Texte repris dans une image : présent, mais invisible à la relecture. */
+  drawn = "",
 ) {
   const back = join(dir, `relu-${tag}`);
   await soffice(dir, ["--convert-to", "pdf", file], back);
   const backPdf = await onlyFile(back, "pdf");
   const checks: QcCheck[] = [{ label: "Fichier relu", status: "ok", detail: "Ouvert à nouveau par LibreOffice" }];
-  const backText = await pdfText(dir, backPdf);
+  const backText = `${await pdfText(dir, backPdf)}\n${drawn}`;
   const backPages = await pageCount(dir, backPdf);
   checks.push({
     label: target === "pptx" ? "Diapositives" : "Pages",
@@ -336,34 +602,109 @@ async function pdfVersWordTexte(dir: string, pdf: string): Promise<string> {
   return onlyFile(out, "docx");
 }
 
+/** Au-delà, un Word « mise en page » prendrait plus d'une minute et finirait par être arrêté. */
+const WORD_LAYOUT_MAX_PAGES = 300;
+
+/** LibreOffice reprend aussi le texte rogné, posé hors de la page ; Ghostscript n'écrit que ce qui tombe dessus. */
+async function withoutCropped(dir: string, pdf: string): Promise<string> {
+  const out = join(dir, "sans-rognures.pdf");
+  const images = ["Color", "Gray"].flatMap((c) => [`-dAutoFilter${c}Images=false`, `-d${c}ImageFilter=/FlateEncode`]);
+  const device = ["-sDEVICE=pdfwrite", "-dAutoRotatePages=/None", ...images, `-sOutputFile=${out}`];
+  const r = await runEngine("gs", ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", ...device, pdf], { cwd: dir });
+  if (r.code !== 0) throw new PdfEngineError("Ce PDF recadré n'a pas pu être préparé pour la conversion.");
+  return out;
+}
+
 /** @internal Mode forcé pour les tests ; « auto » en production. */
 export async function pdfVersOffice(
   dir: string,
   inputs: InputFile[],
   target: "docx" | "pptx",
-  mode: "auto" | "texte" = "auto",
+  mode: "auto" | "texte" | "modifiable" = "auto",
 ): Promise<Run> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
-  if (!p.info.textPages.length)
-    throw new PdfEngineError("Ce PDF est scanné (aucun texte) : passez-le d'abord dans « Rendre un scan cherchable ».");
-  const sourceText = p.textPages.join("\n");
+  const scanned = !p.info.textPages.length && !p.info.textChars.some((n) => n >= 20);
+  let scans = 0;
+  const refuse = () => {
+    // Une page de photo, même sans un mot, fait une diapositive : elle n'est pas refusée.
+    if (scanned && target === "docx")
+      throw new PdfEngineError(
+        "Ce PDF est scanné (aucun texte) : choisissez « Facile à modifier », qui lit le texte de l'image.",
+      );
+  };
+  let sourceText = p.seenText.join("\n");
+  let from = p.viewPath;
+  if (target === "pptx") {
+    const upright = await uprightText(dir, p.viewPath);
+    const written = upright.pages.some((x) => !x.blocks.length)
+      ? await scansWithText(dir, p, upright.path, upright.pages)
+      : null;
+    if (written) {
+      ({ path: from, scans } = written);
+      sourceText += `\n${written.read}`;
+    }
+  }
+  if (mode !== "modifiable") refuse();
   let file = "";
   let checks: QcCheck[] = [];
-  if (mode === "auto") {
+  // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
+  const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
+  if (mode === "modifiable") {
+    const word = await editableWord(dir, p, stem(p.name));
+    checks = await reread(
+      dir,
+      word.file,
+      p.info.pages,
+      `${sourceText}\n${word.read}`,
+      "docx",
+      "modifiable",
+      word.drawn,
+    );
+    if (!failed(checks))
+      return {
+        outputs: [{ name: `${stem(p.name)}.docx`, path: word.file, mime: MIME.docx, checks }],
+        notes: [
+          `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""}${word.drawings ? `, ${pluriel(word.drawings, "dessin repris", "dessins repris")} en image` : ""} : tout se modifie comme dans un document Word ordinaire. Pour garder l'aspect exact, choisissez « Même mise en page ».`,
+          ...(word.scans
+            ? [
+                `${pluriel(word.scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
+              ]
+            : []),
+          ...(word.left
+            ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
+            : []),
+          ...(word.vast
+            ? [
+                `${pluriel(word.vast, "page trop grande", "pages trop grandes")} : texte repris, sans les dessins ni les traits des tableaux.`,
+              ]
+            : []),
+        ],
+        engines: ["Poppler", "LibreOffice", "qpdf"],
+      };
+  }
+  refuse();
+  if (mode !== "texte" && !long) {
     const out = join(dir, "office");
+    if (p.viewPath !== p.path) from = await withoutCropped(dir, from);
+    // LibreOffice refuse un PDF dont l'en-tête ne commence pas au premier octet : qpdf le réécrit proprement.
+    let clean = from;
+    if ((await readFile(from)).subarray(0, 5).toString("latin1") !== "%PDF-") {
+      clean = join(dir, "entete.pdf");
+      await runEngine("qpdf", [from, clean], { cwd: dir });
+    }
     await soffice(
       dir,
-      [`--infilter=${target === "docx" ? "writer_pdf_import" : "impress_pdf_import"}`, "--convert-to", target, p.path],
+      [`--infilter=${target === "docx" ? "writer_pdf_import" : "impress_pdf_import"}`, "--convert-to", target, clean],
       out,
     );
     file = await onlyFile(out, target);
     checks = await reread(dir, file, p.info.pages, sourceText, target, "cadres");
   }
   let texte = false;
-  if (target === "docx" && (mode === "texte" || failed(checks))) {
+  if (target === "docx" && (mode === "texte" || long || failed(checks))) {
     // Deuxième essai en texte suivi : on ne livre jamais un Word qui a perdu du texte.
-    file = await pdfVersWordTexte(dir, p.path);
+    file = await pdfVersWordTexte(dir, p.viewPath);
     checks = await reread(dir, file, p.info.pages, sourceText, target, "texte");
     texte = true;
   }
@@ -373,15 +714,29 @@ export async function pdfVersOffice(
       target === "pptx"
         ? "Une diapositive par page, textes et formes modifiables."
         : texte
-          ? "Texte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises."
+          ? `${long ? `Plus de ${WORD_LAYOUT_MAX_PAGES} pages : t` : "T"}exte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises.${long ? " Pour les garder, divisez le document." : ""}`
           : "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits.",
+      ...(target === "pptx" && !/[\p{L}\d]{2}/u.test(sourceText)
+        ? [
+            "Aucun texte n'a été trouvé : seuls les images et les dessins sont repris. Si c'est un scan, vérifiez qu'il est net.",
+          ]
+        : []),
+      ...(scans
+        ? [
+            `${pluriel(scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
+          ]
+        : []),
     ],
     engines: ["LibreOffice", "Poppler", "qpdf"],
   };
 }
 
-export const OFFICE_RUNNERS: Record<string, (dir: string, inputs: InputFile[]) => Promise<Run>> = {
+export const OFFICE_RUNNERS: Record<
+  string,
+  (dir: string, inputs: InputFile[], o: Record<string, string>) => Promise<Run>
+> = {
   "office-vers-pdf": officeVersPdf,
-  "pdf-vers-word": (dir, inputs) => pdfVersOffice(dir, inputs, "docx"),
+  "pdf-vers-word": (dir, inputs, o) =>
+    pdfVersOffice(dir, inputs, "docx", o.rendu === "identique" ? "auto" : "modifiable"),
   "pdf-vers-powerpoint": (dir, inputs) => pdfVersOffice(dir, inputs, "pptx"),
 };

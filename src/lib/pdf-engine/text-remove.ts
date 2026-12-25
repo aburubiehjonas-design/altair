@@ -1,0 +1,135 @@
+/**
+ * AltairPDF, « Modifier le texte » (chantier 20) : retire vraiment l'ancienne ligne du fichier, au lieu de la couvrir.
+ *
+ * Un prix corrigé ne doit plus se retrouver par une recherche ou un copier-coller. Les lettres de la ligne sont
+ * retirées du contenu de la page, puis la page est relue par Poppler : tous les autres mots doivent être restés exactement
+ * à leur place. Sinon (police illisible, texte rangé dans un objet), rien n'est retiré et l'appelant
+ * couvre l'ancienne ligne comme avant.
+ */
+import { runEngine } from "./exec";
+import { withPdfLib } from "./helpers";
+import { cutText } from "./page-objects";
+import type { PreparedPdf } from "./prepare";
+import { parseBbox } from "./redact";
+
+export type Line = { p: number; x: number; y: number; w: number; h: number };
+type Word = { x0: number; y0: number; x1: number; y1: number; text: string };
+
+/** Mots à cheval sur le bord d'une ligne corrigée, au plus. */
+const CUT_MAX = 1000;
+
+/**
+ * Les mots restés sont-ils exactement ceux d'avant, moins ceux des lignes retirées ? Un mot à cheval (« Modèle, » dont seul
+ * « Modèle » est dans la ligne) doit garder juste ce qui dépasse. `inside` : part du mot, de 0 à 1, couverte par une ligne,
+ * et bord d'où elle part. Règle pure.
+ */
+export function onlyLinesGone(
+  before: Word[],
+  after: Word[],
+  inside: (w: Word) => { share: number; from: "debut" | "fin" },
+): boolean {
+  const key = (w: Word) => `${w.text}|${Math.round(w.x0 * 2)}|${Math.round(w.y0 * 2)}`;
+  const left = new Map<string, number>();
+  for (const w of after) left.set(key(w), (left.get(key(w)) ?? 0) + 1);
+  let gone = 0;
+  let rest = after.length;
+  const cut: { w: Word; share: number; from: "debut" | "fin" }[] = [];
+  for (const w of before) {
+    const { share, from } = inside(w);
+    if (share > 0) gone++;
+    if (share >= 0.97) continue;
+    if (share > 0.03) {
+      cut.push({ w, share, from });
+      continue;
+    }
+    const n = left.get(key(w)) ?? 0;
+    if (!n) return false;
+    left.set(key(w), n - 1);
+    rest--;
+  }
+  // Une ligne corrigée coupe quelques mots, jamais des milliers : la comparaison deux à deux bloquerait le serveur (C13-116).
+  if (!gone || cut.length > CUT_MAX) return false;
+  // Ce qui reste d'un mot à cheval : son début ou sa fin, à la même place.
+  for (const { w, share, from } of cut) {
+    const slack = 1 + 0.15 * (w.x1 - w.x0);
+    const edge = from === "debut" ? w.x0 + share * (w.x1 - w.x0) : w.x0;
+    const found = after.find(
+      (a) =>
+        Math.abs(a.y0 - w.y0) < 1 &&
+        Math.abs(a.x0 - edge) < slack &&
+        a.text.length < w.text.length &&
+        (from === "debut" ? w.text.endsWith(a.text) : w.text.startsWith(a.text)) &&
+        (left.get(key(a)) ?? 0) > 0,
+    );
+    if (!found) return false;
+    left.set(key(found), left.get(key(found))! - 1);
+    rest--;
+  }
+  return rest === 0;
+}
+
+async function wordsOf(dir: string, path: string, page: number) {
+  const n = String(page);
+  const r = await runEngine("pdftotext", ["-q", "-bbox", "-cropbox", "-enc", "UTF-8", "-f", n, "-l", n, path, "-"], {
+    cwd: dir,
+  });
+  return r.code === 0 ? (parseBbox(r.stdout.toString("utf8"))[0] ?? null) : null;
+}
+
+/** Retire ces lignes quand c'est sûr ; `removed` = celles qui ont vraiment quitté la page. */
+export async function removeLines<T extends Line>(
+  dir: string,
+  p: PreparedPdf,
+  lines: T[],
+): Promise<{ path: string; removed: Set<T> }> {
+  const removed = new Set<T>();
+  let path = p.path;
+  const tryCut = async (n: number, some: T[]): Promise<boolean> => {
+    const before = await wordsOf(dir, path, n);
+    if (!before) return false;
+    let shown = { w: 0, h: 0 };
+    let cut = 0;
+    const next = await withPdfLib(dir, { ...p, path }, (doc) => {
+      const page = doc.getPage(n - 1);
+      shown = shownOf(page.getCropBox(), page.getRotation().angle);
+      cut = cutText(page, some);
+    });
+    if (!cut) return false;
+    const after = await wordsOf(dir, next, n);
+    const inside = (w: Word) => {
+      const middle = (w.y0 + w.y1) / 2 / shown.h;
+      const [x0, x1] = [w.x0 / shown.w, w.x1 / shown.w];
+      let best = { share: 0, from: "debut" as "debut" | "fin" };
+      let sum = 0;
+      for (const l of some) {
+        if (middle < l.y || middle > l.y + l.h) continue;
+        const share = (Math.min(x1, l.x + l.w) - Math.max(x0, l.x)) / Math.max(1e-9, x1 - x0);
+        if (share > 0) sum += share;
+        if (share > best.share) best = { share, from: l.x <= x0 + 0.03 * (x1 - x0) ? "debut" : "fin" };
+      }
+      // Un mot partagé entre deux lignes corrigées ensemble part en entier.
+      return { ...best, share: Math.min(1, sum) };
+    };
+    if (!after || !onlyLinesGone(before.words, after.words, inside)) return false;
+    path = next;
+    for (const l of some) removed.add(l);
+    return true;
+  };
+  // Une seule ligne récalcitrante ne doit pas empêcher les autres de partir : on coupe en deux jusqu'à elle.
+  let tries = 60;
+  const cutAll = async (n: number, some: T[]): Promise<void> => {
+    if (tries-- <= 0 || (await tryCut(n, some)) || some.length === 1) return;
+    const half = some.length >> 1;
+    await cutAll(n, some.slice(0, half));
+    await cutAll(n, some.slice(half));
+  };
+  for (const n of new Set(lines.map((l) => l.p)))
+    await cutAll(
+      n,
+      lines.filter((l) => l.p === n),
+    );
+  return { path, removed };
+}
+
+const shownOf = (b: { width: number; height: number }, rot: number) =>
+  Math.abs(rot % 180) === 90 ? { w: b.height, h: b.width } : { w: b.width, h: b.height };

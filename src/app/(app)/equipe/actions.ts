@@ -1,23 +1,21 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { TeamError } from "@/lib/services/team/team-commun";
 import {
-  TeamError,
   addContract,
   correctContract,
   deleteContract,
-  createEmployee,
-  deleteEmployee,
   endContract,
   recordDpae,
-  setEmployeeArchived,
-  setEmployeePlanningHidden,
-  updateEmployee,
-} from "@/lib/services/team/team";
+} from "@/lib/services/team/team-contrats";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { deleteEmployee, setEmployeeArchived, setEmployeePlanningHidden } from "@/lib/services/team/team-depart";
 import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/team/employee-exit";
@@ -52,7 +50,11 @@ function toError(e: unknown): ActionState {
   if (e instanceof TeamError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[equipe]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+  return {
+    status: "error",
+    message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+    fieldErrors: {},
+  };
 }
 
 const EMPLOYEE_FIELDS = [
@@ -210,9 +212,23 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
       f,
     );
     if (other) return { ...idle, status: "error", message: other };
-    await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never);
+    const { movedAccess, movedSince } = await updateEmployee(
+      s.ctx,
+      str(f, "id"),
+      employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never,
+      undefined,
+      str(f, "etablissementVu") || null,
+      champsInchanges(f),
+    );
     revalidatePath("/equipe", "layout");
-    return { ...idle, status: "success", message: "Fiche salarié enregistrée." };
+    return {
+      ...idle,
+      status: "success",
+      message:
+        movedAccess === null
+          ? `Fiche salarié enregistrée.${movedSince ? " Son établissement a changé entre-temps : ce changement est gardé." : ""}`
+          : `Fiche enregistrée. Mutation notée à la date du jour au registre du personnel.${movedAccess === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Réglages › Équipe et accès." : ""}`,
+    };
   } catch (e) {
     return toError(e);
   }
@@ -223,6 +239,18 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
   let impact = "";
+  // L'avenant reprend le contrat affiché : corrigé entre-temps par un collègue, il aurait repris les anciennes valeurs (C02-141).
+  const other = await changedByOther(
+    s.ctx,
+    {
+      entityType: "employee_contract",
+      entityId: str(f, "amendsId"),
+      action: ["contract.rectify", "contract.correct"],
+      label: "ce contrat",
+    },
+    f,
+  );
+  if (other) return { ...idle, status: "error", message: other };
   try {
     const row = await addContract(s.ctx, employeeId, {
       ...contractValues(f),
@@ -244,16 +272,29 @@ export async function correctContractAction(_p: ActionState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
+  let resend = "";
+  const other = await changedByOther(
+    s.ctx,
+    {
+      entityType: "employee_contract",
+      entityId: str(f, "correctId"),
+      action: ["contract.rectify", "contract.correct"],
+      label: "ce contrat",
+    },
+    f,
+  );
+  if (other) return { ...idle, status: "error", message: other };
   try {
-    await correctContract(s.ctx, str(f, "correctId"), {
+    const row = await correctContract(s.ctx, str(f, "correctId"), {
       ...contractValues(f),
       reason: str(f, "correctReason") || null,
     } as never);
+    if (row.signaturesCancelled) resend = "&signature=annulee";
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/equipe", "layout");
-  redirect(`/equipe/${employeeId}?onglet=contrats&ok=corrige`);
+  redirect(`/equipe/${employeeId}?onglet=contrats&ok=corrige${resend}`);
 }
 
 /** Supprimer un contrat ou un avenant saisi par erreur (v0.289). */
@@ -283,9 +324,9 @@ function exitMessage(o: ExitOutcome): string {
           : o.membership === "kept_admin"
             ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Administration)."
             : o.membership === "kept_role"
-              ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Administration › Membres)."
+              ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Réglages › Équipe et accès)."
               : o.membership === "kept_scope"
-                ? "Accès conservé : ce membre a accès à des établissements hors de votre périmètre (Administration › Membres)."
+                ? "Accès conservé : ce membre a accès à des établissements hors de votre périmètre (Réglages › Équipe et accès)."
                 : "";
   return access;
 }
@@ -378,6 +419,7 @@ export async function recordDpaeAction(_p: FormState, f: FormData): Promise<Form
       declaredOn: str(f, "declaredOn"),
       reference: str(f, "reference"),
       note: str(f, "note"),
+      vue: str(f, "dpaeVue"),
     });
   } catch (e) {
     const r = toError(e);

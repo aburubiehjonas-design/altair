@@ -1,18 +1,22 @@
+import { versionXhs } from "@/lib/marketing/version-vue";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
-import { addDaysIso, frLongDay, parisDay, parisTime } from "@/lib/social/rules";
+import { addDaysIso, frLongDay, parisDay, parisTime, semaineEnMots } from "@/lib/social/rules";
 import { getXhsProfile, listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { STATUSES, weekdayOf, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { XhsNotLinked, XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
-import { approveXhsAction, cancelXhsAction } from "./actions";
+import { approveXhsAction, cancelXhsAction, reopenXhsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Xiaohongshu" };
 export const dynamic = "force-dynamic";
+/** « C'est publié » touché par erreur se rattrape pendant deux jours, sans charger les anciennes lignes d'un bouton. */
+const REOPEN_MS = 48 * 3_600_000;
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
 export default async function XiaohongshuPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -46,6 +50,7 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
   const small = `${buttonClass("secondary")} pointer-coarse:h-11`;
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         title="Xiaohongshu"
         description="Le réseau des voyageurs chinois. ALTAIR prépare tout en chinois, vous appuyez sur Publier."
@@ -60,19 +65,17 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
           </>
         }
       />
-      <XhsNotLinked linked={profile.linked} name={est.name} />
+      <XhsNotLinked linked={profile.linked} name={est.name} manage={manage} />
       <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map((k) => (
-          <div key={k.l} className="rounded-card border border-border bg-surface px-4 py-3">
+          <div key={k.l} className="first:max-sm:col-span-2 rounded-card border border-border bg-surface px-4 py-3">
             <dt className="text-meta text-muted">{k.l}</dt>
             <dd className="mt-0.5 text-lead font-bold text-fg">{k.v}</dd>
           </div>
         ))}
       </dl>
       <Card>
-        <CardTitle>
-          Cette semaine, du {frLongDay(monday)} au {frLongDay(addDaysIso(monday, 6))}
-        </CardTitle>
+        <CardTitle>Cette semaine, {semaineEnMots(monday)}</CardTitle>
         <ol className="grid grid-cols-7 gap-1.5" data-xhs-week>
           {week.map(({ l, day }) => {
             const n = all.filter((p) => dayOf(p) === day).length;
@@ -80,7 +83,7 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
               <li
                 key={day}
                 aria-current={day === today ? "date" : undefined}
-                className={`flex min-h-18 flex-col items-center rounded-lg border px-0.5 py-2 ${n ? "bg-accent-soft" : "bg-surface-2"} ${day === today ? "border-accent" : "border-transparent"}`}
+                className={`flex min-h-18 flex-col items-center text-nowrap rounded-lg border px-0.5 py-2 ${n ? "bg-accent-soft" : "bg-surface-2"} ${day === today ? "border-accent" : "border-transparent"}`}
               >
                 <span className="text-xs font-semibold">{l}</span>
                 <span className="text-lead font-bold">{Number(day.slice(8))}</span>
@@ -96,8 +99,8 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
         </ol>
         {!all.length && (
           <p className="mt-4 text-sm text-muted">
-            Rien de prévu pour {est.name}. Touchez « Préparer une publication » : le texte chinois s&apos;écrit tout
-            seul.
+            Rien de prévu pour {est.name}.
+            {manage && " Touchez « Préparer une publication » : le texte chinois s'écrit tout seul."}
           </p>
         )}
         <ul className="mt-4 divide-y divide-border">
@@ -120,12 +123,23 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
                   </p>
                 </div>
                 <Badge tone={st.tone}>{st.label}</Badge>
+                {manage && p.status === "publiee" && !p.statsAt && +now - +p.publishedAt! < REOPEN_MS && (
+                  <ActionForm
+                    action={reopenXhsAction}
+                    hidden={{ id: p.id }}
+                    submit="Pas encore publiée"
+                    pending="…"
+                    confirm="Remettre cette publication à publier ? Rien ne change sur Xiaohongshu."
+                    className="space-y-0 max-sm:w-full"
+                    buttonClass={small}
+                  />
+                )}
                 {manage && p.status !== "publiee" && (
                   <div className="flex flex-wrap items-start gap-2 max-sm:w-full">
                     {p.status === "a_valider" && !late && (
                       <ActionForm
                         action={approveXhsAction}
-                        hidden={{ id: p.id }}
+                        hidden={{ id: p.id, vue: versionXhs(p) }}
                         submit="Valider"
                         pending="…"
                         className="space-y-0"

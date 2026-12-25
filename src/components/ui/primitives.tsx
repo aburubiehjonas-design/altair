@@ -1,21 +1,13 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import type { ComponentProps, ReactNode } from "react";
 import { CircleAlert, CircleCheck, FlaskConical, Inbox, Info, TriangleAlert } from "lucide-react";
+import { buttonClass, type Variant } from "./button-class";
 import { cn } from "./cn";
+import { Bulle } from "./bulle";
+import { MonthInput } from "./month-input";
+import { PageDescription } from "./page-description";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
-const variants: Record<Variant, string> = {
-  primary: "bg-accent text-white shadow-accent hover:bg-accent-strong",
-  secondary: "border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2",
-  ghost: "text-muted hover:bg-surface-2 hover:text-fg",
-  danger: "bg-danger text-white shadow-xs hover:brightness-110",
-};
-/** Bouton du design system : 40 px (md) ou 32 px (sm), rayon 10 px, libellé en 14/13 px demi-gras. */
-export const buttonClass = (variant: Variant = "primary", size: "sm" | "md" = "md") =>
-  cn(
-    "inline-flex select-none items-center justify-center gap-2 rounded-btn font-semibold tracking-[-0.005em] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
-    size === "sm" ? "h-8 px-3 text-meta pointer-coarse:h-11" : "h-10 px-4 text-sm pointer-coarse:h-12",
-    variants[variant],
-  );
+export { buttonClass };
 
 export function Button({
   variant = "primary",
@@ -26,18 +18,36 @@ export function Button({
   return <button className={cn(buttonClass(variant, size), className)} {...props} />;
 }
 
+/** Marge choisie par la page (« p-0 », « p-3 ») : elle remplace celle de la carte, que l'ordre des classes CSS faisait gagner. */
+const OWN_PADDING = /(?:^|\s)!?p-[\d.]+!?(?=\s|$)/;
+
 export function Card({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
-      className={cn("min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5", className)}
+      className={cn(
+        "min-w-0 rounded-[var(--radius-card)] border border-border bg-surface",
+        !OWN_PADDING.test(className ?? "") && "p-4 sm:p-5",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function CardTitle({ children, hint, action }: { children: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+export function CardTitle({
+  children,
+  hint,
+  action,
+  wrap,
+}: {
+  children: ReactNode;
+  hint?: ReactNode;
+  action?: ReactNode;
+  /** Au téléphone, l'action passe sous un titre trop long au lieu de le couper au milieu d'un mot. */
+  wrap?: boolean;
+}) {
   return (
-    <header className="mb-3 flex items-start justify-between gap-3">
+    <header className={cn("mb-3 flex items-start justify-between gap-3", wrap && "max-sm:flex-wrap max-sm:gap-y-1")}>
       <div className="min-w-0">
         {/* Audit design D-03 (v0.752) : titre de carte à 17 px, au-dessus du texte courant (15 px) qu'il annonce. */}
         <h2 className="text-lead font-semibold leading-snug tracking-[-0.01em] text-fg">{children}</h2>
@@ -83,9 +93,20 @@ export function Badge({
   );
 }
 
-export function Label({ children, htmlFor, required }: { children: ReactNode; htmlFor: string; required?: boolean }) {
-  return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-medium text-fg">
+/** `aide` : une phrase pour une case difficile (où trouver l'information, ce qu'elle change), derrière un « ? » à côté du nom. */
+export function Label({
+  children,
+  htmlFor,
+  required,
+  aide,
+}: {
+  children: ReactNode;
+  htmlFor: string;
+  required?: boolean;
+  aide?: string | undefined;
+}) {
+  const label = (
+    <label htmlFor={htmlFor} className={cn("text-meta font-medium text-fg", aide ? "min-w-0" : "mb-1.5 block")}>
       {children}
       {required && (
         <span className="text-danger" aria-hidden>
@@ -95,16 +116,60 @@ export function Label({ children, htmlFor, required }: { children: ReactNode; ht
       )}
     </label>
   );
+  // Le « ? » reste hors du <label> : le toucher ouvre l'explication sans ouvrir le clavier.
+  return aide ? (
+    <div className="mb-1.5 flex items-center gap-1.5">
+      {label}
+      <Bulle name="Que mettre dans cette case ?" className="-my-1 shrink-0">
+        {aide}
+      </Bulle>
+    </div>
+  ) : (
+    label
+  );
 }
 const field =
   "h-10 pointer-coarse:h-12 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
 /** Pleine largeur par défaut, sauf si l'appelant fixe une largeur (w-…) : pas de conflit de classes. */
 const width = (className?: string) => (className && /(^|\s)w-/.test(className) ? null : "w-full");
-export function Input({ className, ...props }: ComponentProps<"input">) {
+/**
+ * Codes recopiés d'une étiquette ou d'un papier (n° de lot, référence, n° de bon) : le téléphone les « corrigeait » comme
+ * des mots et changeait leurs majuscules. Reconnus à leur nom ; `CODE_INPUT` pour un champ sans nom.
+ */
+export const CODE_INPUT = { autoCapitalize: "characters", autoCorrect: "off", spellCheck: false } as const;
+const CODE_NAMES =
+  /^(supplierRef|lotNumber|supplierLot|deliveryNoteNumber|invoiceNumber|vatNumber|certibiocideNumber)$/;
+/** Nom d'une personne ou d'une société : « corrigé » en mot du dictionnaire, il changeait sur le registre (tour 68). */
+export const NAME_INPUT = { autoCapitalize: "words", autoCorrect: "off", spellCheck: false } as const;
+const PERSON_NAMES = /^(firstName|lastName|birthName|technicianName)$/;
+/** Recherche d'un produit ou d'un lot : le mot cherché part tel qu'il est tapé. */
+export const SEARCH_INPUT = { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
+const EMAIL_LIST = { inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
+
+export function Input({ className, ...given }: ComponentProps<"input">) {
+  const props = {
+    ...(CODE_NAMES.test(given.name ?? "")
+      ? CODE_INPUT
+      : PERSON_NAMES.test(given.name ?? "")
+        ? NAME_INPUT
+        : given.name === "orderEmail"
+          ? EMAIL_LIST
+          : {}),
+    ...given,
+  };
+  // Firefox et Safari sur ordinateur n'ont pas de champ « mois » : deux listes prennent sa place.
+  if (props.type === "month")
+    return (
+      <MonthInput
+        {...props}
+        defaultValue={props.defaultValue === undefined ? undefined : String(props.defaultValue)}
+        className={cn(field, width(className), className)}
+      />
+    );
   return <input className={cn(field, width(className), className)} {...props} />;
 }
 export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(field, width(className), "pr-8", className)} {...props} />;
+  return <KeptSelect className={cn(field, width(className), "pr-8", className)} {...props} />;
 }
 export function FieldError({ id, message }: { id: string; message?: string | undefined }) {
   return message ? (
@@ -134,7 +199,7 @@ export function PageHeader({
   eyebrow?: string;
 }) {
   // Retour de Jonas (20/12) : rien d'utile ne disparaît. La phrase d'explication reste visible, en petit et discrète
-  // (deux lignes au plus sur téléphone, entière à l'ordinateur et pour les lecteurs d'écran).
+  // (deux lignes puis « Lire la suite » sur téléphone, entière à l'ordinateur et pour les lecteurs d'écran).
   return (
     // Titre et actions sur une ligne quand il y a la place ; des actions larges (filtres, dates) passent dessous au lieu
     // d'écraser le titre et sa phrase (v0.654).
@@ -142,23 +207,27 @@ export function PageHeader({
       <div className="min-w-[min(100%,18rem)] flex-1">
         <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
         {meta && <p className="mt-1 text-sm leading-snug text-muted">{meta}</p>}
-        {description && (
-          <p data-page-desc className="mt-1 line-clamp-2 max-w-3xl text-sm leading-snug text-muted sm:line-clamp-none">
-            {description}
-          </p>
-        )}
+        {description && <PageDescription>{description}</PageDescription>}
       </div>
       {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
+/** Compte sans établissement ouvert : une centaine de pages n'affichaient que ce titre, sans suite possible (audit 360°, Aide, tour 10). */
+const SANS_ETABLISSEMENT = /^Aucun établissement( accessible)?$/;
+
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  const body =
+    children ??
+    (SANS_ETABLISSEMENT.test(title)
+      ? "Votre compte n'a accès à aucun restaurant. Demandez à la direction de vous l'ouvrir dans Réglages › Équipe et accès."
+      : null);
   return (
     <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-border-strong px-6 py-8 text-center">
       <Inbox aria-hidden className="mb-3 h-5 w-5 text-muted" />
       <p className="text-body font-semibold text-fg">{title}</p>
-      {children && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{children}</div>}
+      {body && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{body}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -203,12 +272,18 @@ export function Alert({
       <I aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0", t)} />
       <div className="min-w-0">
         <p className={cn("font-semibold", t)}>{title}</p>
-        {children && <div className="mt-1 leading-relaxed text-muted">{children}</div>}
+        {children && (
+          <div className="mt-1 leading-relaxed text-muted [&_a:not(.inline-flex)]:underline">{children}</div>
+        )}
       </div>
     </div>
   );
 }
 
 /** Tableau du design system : en-têtes discrets sur fond teinté, lignes aérées, survol de ligne, dernière ligne sans filet. */
+/** Champ de fichier : « Choisir un fichier » en bouton, comme les autres champs. À ajouter à la classe de `Input`. */
+export const fileInputClass =
+  "py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg";
+
 export const tableClass =
-  "w-full max-sm:block max-sm:max-w-full max-sm:overflow-x-auto border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th:not(.text-right,.text-center)]:text-left max-sm:[&_th]:whitespace-nowrap max-sm:[&_td]:min-w-[6.5rem] [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50";
+  "w-full max-sm:block max-sm:max-w-full max-sm:overflow-x-auto border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th:not(.text-right,.text-center)]:text-left max-sm:[&_th]:whitespace-nowrap max-sm:[&_td]:min-w-26 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-surface-2/50";

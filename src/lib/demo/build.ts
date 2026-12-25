@@ -11,32 +11,34 @@ import { createCompany, createEstablishment, createHolding } from "@/lib/service
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
-import { createCleaningPreset, saveChecklistTemplate } from "@/lib/services/haccp/haccp-routines";
+import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { recordTrace, startProductTemperature } from "@/lib/services/haccp/haccp-trace";
 import { saveTask } from "@/lib/services/steering/tasks";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
-import {
-  createDefaultServices,
-  createReservation,
-  setReservationStatus,
-} from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { createCustomer, setConsent, updateCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { mondayOf } from "@/lib/team/planning";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "@/lib/services/finance/bank";
+import { createDefaultRules, saveAccount } from "@/lib/services/finance/bank";
+import { importStatement } from "@/lib/services/finance/bank-releves";
+import { savePlanItem } from "@/lib/services/finance/bank-tresorerie";
 import { addReview, saveReply, saveSettings } from "@/lib/services/marketing/reputation";
-import { createGooglePost, saveGooglePostSettings } from "@/lib/services/marketing/google-posts";
+import { createGooglePost } from "@/lib/services/marketing/google-posts";
+import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { parisInstant } from "@/lib/social/rules";
 import { createCampaign } from "@/lib/services/marketing/marketing";
-import { addManualEvent } from "@/lib/services/team/clock";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { serviceDay } from "@/lib/team/clock";
 import { seedDemoTeamHistory, type DemoScheduled } from "@/lib/demo/team-history";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { createTransfer } from "@/lib/services/purchasing/stock-transfers";

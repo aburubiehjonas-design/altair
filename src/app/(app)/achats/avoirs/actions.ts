@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -22,6 +23,7 @@ import {
   markCreditRequestSent,
   type CreditRequestInput,
 } from "@/lib/services/finance/credit-requests";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 export type CreditState = { status: "idle" | "success" | "error"; message: string | null };
@@ -37,27 +39,29 @@ function toError(e: unknown): CreditState {
   )
     return { status: "error", message: e.message };
   console.error("[demandes d'avoir]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function createCreditRequestAction(_p: CreditState, f: FormData): Promise<CreditState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let payload: CreditRequestInput;
-  try {
-    payload = JSON.parse(str(f, "payload")) as CreditRequestInput;
-  } catch {
-    return { status: "error", message: "Formulaire illisible : rechargez la page." };
-  }
-  let id: string;
-  try {
-    id = (await createCreditRequest(s.ctx, payload)).id;
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/achats", "layout");
-  redirect(`/achats/avoirs/${id}?ok=creee`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let payload: CreditRequestInput;
+    try {
+      payload = JSON.parse(str(f, "payload")) as CreditRequestInput;
+    } catch {
+      return { status: "error", message: "Formulaire illisible : rechargez la page." };
+    }
+    let id: string;
+    try {
+      id = (await createCreditRequest(s.ctx, payload)).id;
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/achats", "layout");
+    redirect(`/achats/avoirs/${id}?ok=creee`);
+  });
 }
 
 export async function markCreditSentAction(f: FormData): Promise<void> {
@@ -85,16 +89,20 @@ export async function closeCreditRequestAction(_p: CreditState, f: FormData): Pr
 export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promise<CreditState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  const id = str(f, "id");
-  const file = f.get("photo");
-  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une photo." };
-  try {
-    await addCreditPhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath(`/achats/avoirs/${id}`);
-  return { status: "success", message: "Photo ajoutée à la demande." };
+  const r = await uneSeuleFois(f, s.ctx.userId, async (): Promise<CreditState> => {
+    const id = str(f, "id");
+    const file = f.get("photo");
+    if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une photo." };
+    try {
+      await addCreditPhoto(s.ctx, id, await octetsRecus(file));
+    } catch (e) {
+      return toError(e);
+    }
+    return { status: "success", message: "Photo ajoutée à la demande." };
+  });
+  // Aussi pour un renvoi déjà traité : après une coupure, la page n'a pas encore montré le résultat.
+  revalidatePath(`/achats/avoirs/${str(f, "id")}`);
+  return r;
 }
 
 export async function removeCreditPhotoAction(f: FormData): Promise<void> {
@@ -120,33 +128,35 @@ export async function emailCreditAction(f: FormData): Promise<void> {
     ok = "erreur";
   }
   revalidatePath("/achats", "layout");
-  redirect(`/achats/avoirs/${id}?ok=${ok}`);
+  redirect(`/achats/avoirs/${id}?ok=${ok}&n=${Date.now().toString(36)}`);
 }
 
 /** Avoir reçu du fournisseur noté sur la demande (audit Achats du 20/12/2026, AV-01) : soldée seulement si tout est couvert. */
 export async function recordCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  const id = str(f, "id");
-  let status: string;
-  try {
-    status = (
-      await recordCreditReceipt(s.ctx, id, {
-        creditNoteNumber: str(f, "number"),
-        creditNoteDate: str(f, "date"),
-        amountHt: str(f, "amount"),
-        note: str(f, "note"),
-      })
-    ).status;
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/achats", "layout");
-  return {
-    status: "success",
-    message:
-      status === "accepted" ? "Avoir noté : la demande est soldée." : "Avoir noté : il reste un montant à récupérer.",
-  };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id");
+    let status: string;
+    try {
+      status = (
+        await recordCreditReceipt(s.ctx, id, {
+          creditNoteNumber: str(f, "number"),
+          creditNoteDate: str(f, "date"),
+          amountHt: str(f, "amount"),
+          note: str(f, "note"),
+        })
+      ).status;
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/achats", "layout");
+    return {
+      status: "success",
+      message:
+        status === "accepted" ? "Avoir noté : la demande est soldée." : "Avoir noté : il reste un montant à récupérer.",
+    };
+  });
 }
 
 export async function cancelCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {

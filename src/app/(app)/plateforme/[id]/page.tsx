@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Ban, History, Mail, Network, Pencil, Phone, Trash2, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
-import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
+import { PACK_CODES, PACK_LABEL, normalizePacks } from "@/lib/modules/packs";
 import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { assistanceHistory, getPlatformClient } from "@/lib/services/platform/platform-admin";
 import { formatPhone } from "@/lib/contact";
-import { formatSiret } from "@/lib/platform/assistance";
+import { assistanceDuration, formatSiret } from "@/lib/platform/assistance";
 import { listOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
 import { clientBilling } from "@/lib/services/billing/billing-admin";
 import { BillingCard } from "./billing-card";
@@ -22,11 +22,13 @@ import {
   cancelClientDeletionAction,
   reactivateOrganizationAction,
   renameClientAction,
+  setClientModulesAction,
   setEstablishmentStyleAction,
   suspendOrganizationAction,
 } from "../actions";
-import { dateFr, dateTimeFr, iconButton } from "../tabs";
+import { dateFr, dateTimeFr, iconButton, num } from "../tabs";
 import { AdminCodeField } from "../admin-code-field";
+import { clientUsage } from "@/lib/services/platform/platform-accounts";
 import { AdminDialog } from "../admin-dialog";
 import { AssistButton } from "../assist-button";
 import { GroupRequestField } from "../groupes/group-request-field";
@@ -54,10 +56,16 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   const refs = BASE_ACHATS_ACTIVE && c.modulePacks.includes("achats") ? await listCustomerRefs(s.user.id, id) : null;
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
   // Historique des assistances (AD-12) : relu dans le journal du client.
-  const visits = await assistanceHistory(s.user.id, id);
-  const billing = await clientBilling(s.user.id, id);
+  const [visits, usage, billing] = await Promise.all([
+    assistanceHistory(s.user.id, id),
+    clientUsage(s.user.id, id),
+    clientBilling(s.user.id, id),
+  ]);
+  const packs = normalizePacks(c.modulePacks);
   // Qui appeler (AD-11) : le propriétaire (premier inscrit) et les coordonnées de chaque établissement.
-  const owner = c.members.find((m) => m.role === "owner" && !m.platformAdmin) ?? null;
+  // Un propriétaire désactivé ne répond plus : le suivant d'abord (C14-052).
+  const owners = c.members.filter((m) => m.role === "owner" && !m.platformAdmin);
+  const owner = owners.find((m) => !m.disabled) ?? owners[0] ?? null;
   const groups = [...new Map(c.establishments.flatMap((e) => e.groups).map((g) => [g.id, g])).values()];
   // Lier à un groupe depuis la fiche (AD-18) : tous les groupes, sauf pour le compte de démonstration (refusé).
   const allGroups = c.isDemo ? [] : await listEstablishmentGroups(s.user.id);
@@ -75,7 +83,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             <dd>
               <a
                 href={`mailto:${owner.email}`}
-                className="inline-flex items-center gap-1 break-all text-accent hover:underline"
+                className="inline-flex min-h-6 items-center gap-1 break-all text-accent hover:underline pointer-coarse:min-h-11"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 {owner.email}
@@ -146,12 +154,12 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-muted">
             {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}
             {c.eraseOn && (
-              <Badge tone="danger" data-suppression-prevue>
-                Effacé le {dateFr(c.eraseOn)}
+              <Badge tone="danger" className="whitespace-normal!">
+                {c.closureByClient ? "Fermeture demandée par le client, effacé le" : "Effacé le"} {dateFr(c.eraseOn)}
               </Badge>
             )}
             {c.isTest && <Badge tone="info">Compte ALTAIR</Badge>}
-            {c.modulePacks.filter(isPackCode).map((p) => (
+            {packs.map((p) => (
               <Badge key={p} tone="accent">
                 {PACK_LABEL[p]}
               </Badge>
@@ -159,7 +167,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             <span className="ml-1">Créé le {dateFr(c.createdAt)}</span>
           </p>
         </div>
-        {!c.suspendedAt && !protectedOrg && (
+        {!c.suspendedAt && !protectedOrg && owner && !owner.disabled && (
           <AssistButton
             organizationId={c.id}
             clientName={c.name}
@@ -191,7 +199,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                           {e.contactPhone && (
                             <a
                               href={`tel:${e.contactPhone}`}
-                              className="inline-flex items-center gap-1 text-accent hover:underline"
+                              className="inline-flex min-h-6 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
                             >
                               <Phone className="h-3.5 w-3.5" aria-hidden />
                               {formatPhone(e.contactPhone)}
@@ -200,7 +208,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                           {e.contactEmail && (
                             <a
                               href={`mailto:${e.contactEmail}`}
-                              className="inline-flex items-center gap-1 text-accent hover:underline"
+                              className="inline-flex min-h-6 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
                             >
                               <Mail className="h-3.5 w-3.5" aria-hidden />
                               {e.contactEmail}
@@ -284,7 +292,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                           submit="OK"
                           pending="…"
                           buttonClass={iconButton}
-                          className="flex items-center gap-1.5 space-y-0"
+                          className="flex max-w-full items-center gap-1.5 space-y-0"
                         >
                           <label htmlFor={`style-${e.id}`} className="sr-only">
                             Type de restaurant de {e.name}
@@ -293,7 +301,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                             id={`style-${e.id}`}
                             name="style"
                             defaultValue={e.restaurantStyle ?? ""}
-                            className="h-8 w-64 text-xs"
+                            className="h-8 w-full min-w-0 text-xs sm:w-64 pointer-coarse:h-11"
                             data-restaurant-style
                           >
                             <option value="">Type de restaurant : non précisé</option>
@@ -309,6 +317,79 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   );
                 })}
               </ul>
+            )}
+          </Card>
+          <Card data-modules-client>
+            <CardTitle
+              hint="Ce que le restaurant voit dans ALTAIR"
+              action={
+                <AdminDialog
+                  id="modules"
+                  title={`Modules de « ${c.name} »`}
+                  triggerClass={`${iconButton} shrink-0 pointer-coarse:h-11`}
+                  trigger={
+                    <>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden />
+                      Changer
+                    </>
+                  }
+                >
+                  <ActionForm
+                    action={setClientModulesAction}
+                    hidden={{ organizationId: c.id }}
+                    submit="Enregistrer les modules"
+                    pending="…"
+                  >
+                    <p className="text-muted">
+                      À faire à la demande du restaurant. Un module retiré est masqué, ses données restent et reviennent
+                      si vous le remettez. Le changement est écrit à son journal.
+                    </p>
+                    {packs.map((p) => (
+                      <input key={p} type="hidden" name="seen" value={p} />
+                    ))}
+                    {PACK_CODES.map((p) => (
+                      <label key={p} className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
+                        <input
+                          type="checkbox"
+                          name="packs"
+                          value={p}
+                          defaultChecked={packs.includes(p)}
+                          className="h-4 w-4 accent-[var(--color-accent)]"
+                        />
+                        {PACK_LABEL[p]}
+                      </label>
+                    ))}
+                  </ActionForm>
+                </AdminDialog>
+              }
+            >
+              Modules et usage
+            </CardTitle>
+            <ul className="divide-y divide-border text-sm">
+              {packs.map((p) => {
+                const n = usage.modules.find((m) => m.module === PACK_LABEL[p])?.actions ?? 0;
+                return (
+                  <li key={p} className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                    <span className="font-medium">{PACK_LABEL[p]}</span>
+                    <span className="num text-xs text-muted">
+                      {n ? `${pluriel(num(n), "action")} en 30 jours` : "Pas utilisé ces 30 jours"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-muted">
+              {pluriel(num(usage.people30), "personne active", "personnes actives")} en 30 jours · dernière action :{" "}
+              {usage.lastActionAt ? dateTimeFr(usage.lastActionAt) : "aucune"}
+            </p>
+            {usage.requests.total > 0 && (
+              <Link
+                href={`/plateforme/demandes?filtre=toutes&client=${c.id}`}
+                className="mt-1 inline-flex min-h-6 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
+              >
+                {pluriel(num(usage.requests.total), "demande envoyée", "demandes envoyées")}
+                {usage.requests.waiting ? `, ${usage.requests.waiting} à traiter` : ""}
+              </Link>
             )}
           </Card>
           <Card>
@@ -355,9 +436,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   <li key={v.startedAt.toISOString()} className="py-2.5 first:pt-0 last:pb-0">
                     <p className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="font-medium">{dateTimeFr(v.startedAt)}</span>
-                      <span className="text-xs text-muted">
-                        {v.minutes === null ? "Fermée au bout de 2 h (sans « Quitter »)" : `${v.minutes} min`}
-                      </span>
+                      <span className="text-xs text-muted">{assistanceDuration(v)}</span>
                     </p>
                     <p className="text-xs text-muted">
                       {[v.adminName, v.accountName ? `compte de ${v.accountName}` : null].filter(Boolean).join(" · ")}
@@ -386,7 +465,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             />
           )}
         </div>
-        <aside className="grid gap-6">
+        <aside aria-label="Contact et gestes sensibles" className="grid gap-6">
           <div className="hidden lg:block">{contact}</div>
           {billing && <BillingCard billing={billing} organizationId={c.id} />}
           <Card data-gestes-sensibles>
@@ -396,13 +475,19 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
               Gestes sensibles
             </CardTitle>
             <div className="grid gap-2">
-              {c.suspendedAt ? (
+              {c.suspendedAt && c.eraseOn && !c.closureByClient ? (
+                <p className="text-sm text-muted">Pour le réactiver, annulez d&apos;abord la suppression.</p>
+              ) : c.suspendedAt ? (
                 <ActionForm
                   action={reactivateOrganizationAction}
                   hidden={{ organizationId: c.id }}
                   submit="Réactiver"
                   pending="…"
-                  confirm={`Réactiver « ${c.name} » ?`}
+                  confirm={
+                    c.eraseOn
+                      ? `Réactiver « ${c.name} » ? Il a demandé la fermeture de son compte : il sera quand même effacé le ${dateFr(c.eraseOn)}, sauf si vous annulez aussi cette fermeture.`
+                      : `Réactiver « ${c.name} » ?`
+                  }
                   buttonClass={sideButton}
                 />
               ) : (
@@ -445,19 +530,23 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                 <ActionForm
                   action={cancelClientDeletionAction}
                   hidden={{ organizationId: c.id }}
-                  submit="Annuler la suppression"
+                  submit={c.closureByClient ? "Annuler la fermeture demandée" : "Annuler la suppression"}
                   pending="…"
-                  confirm={`Annuler la suppression de « ${c.name} » ? Rien n'a été effacé.`}
+                  confirm={
+                    c.closureByClient
+                      ? `« ${c.name} » a demandé lui-même la fermeture de son compte. L'annuler seulement s'il vous l'a demandé : son compte et ses données seront gardés.`
+                      : `Annuler la suppression de « ${c.name} » ? Rien n'a été effacé.`
+                  }
                   buttonClass={sideButton}
                 />
               )}
-              {!protectedOrg && !c.eraseOn && (
+              {!protectedOrg && (
                 <Link
                   href={`/plateforme/${c.id}/supprimer`}
                   className={`${sideButton} border-danger/30 text-danger hover:bg-danger/8`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
-                  Supprimer le client
+                  {c.eraseOn ? "Supprimer définitivement maintenant" : "Supprimer le client"}
                 </Link>
               )}
             </div>

@@ -4,12 +4,22 @@
  * le plan du mois qui commence. L'envoi attend les ventes du dernier jour jusqu'au lendemain, et ne part jamais sans vente.
  * Chaque membre reçoit ce que ses droits du moment lui montrent (sans « finance.view » : la version équipe, sans salaires).
  */
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { allFor, mapLimit } from "@/lib/db/concurrency";
+import { chacun } from "@/lib/ops/chacun";
+import { and, asc, between, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
-import { WEEKDAYS, ofMonth, shiftMonth, weekLabel } from "@/lib/administratif/objectives";
+import {
+  HISTORY_DAYS,
+  WEEKDAYS,
+  isoWeekday,
+  ofMonth,
+  shiftMonth,
+  weekLabel,
+  weekdayProfile,
+} from "@/lib/administratif/objectives";
 import { planPdf, reviewPdf, weekPdf } from "@/lib/administratif/objective-pdf";
 import { mondayOf } from "@/lib/team/planning";
 import { loadGuide } from "@/lib/services/administratif/administratif-ventes";
@@ -21,6 +31,7 @@ import {
 } from "@/lib/services/administratif/administratif-objectifs";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
+import { textForMember } from "@/lib/services/core/company-mail";
 import { activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -38,7 +49,11 @@ export async function quizDaysOf(ctx: AccessContext, establishmentId: string, db
   return {
     steps: g.steps,
     quizDays:
-      g.enabled && days.length ? [days.slice(0, -1).join(", "), days.at(-1)].filter(Boolean).join(" et ") : null,
+      !g.enabled || !days.length
+        ? null
+        : days.length === 7
+          ? "tous les jours"
+          : [days.slice(0, -1).join(", "), days.at(-1)].filter(Boolean).join(" et "),
   };
 }
 
@@ -55,9 +70,9 @@ export async function objectivePdf(
   const light = team || teamOnly(ctx);
   if (kind === "semaine") return weekPdf(await weekReview(ctx, establishmentId, at, today, dbx), light);
   if (kind === "bilan") {
-    const [review, next] = await Promise.all([
-      monthReview(ctx, establishmentId, at, today, dbx),
-      objectiveMonth(ctx, establishmentId, shiftMonth(at, 1), today, dbx),
+    const [review, next] = await allFor(dbx, [
+      () => monthReview(ctx, establishmentId, at, today, dbx),
+      () => objectiveMonth(ctx, establishmentId, shiftMonth(at, 1), today, dbx),
     ]);
     return reviewPdf(review, next, light);
   }
@@ -75,7 +90,7 @@ async function candidates(organizationId: string, establishmentId: string, dbx: 
     .innerJoin(U, eq(U.id, M.userId))
     .where(and(eq(M.organizationId, organizationId), isNull(U.disabledAt)))
     .orderBy(sql`${M.role} <> 'owner'`, U.displayName);
-  const access = await Promise.all(rows.map((r) => loadAccessContext(r.id, organizationId, dbx)));
+  const access = await mapLimit(dbx, rows, 5, (r) => loadAccessContext(r.id, organizationId, dbx));
   return rows.flatMap((r, i) => {
     const c = access[i];
     const sees =
@@ -212,7 +227,11 @@ async function queuePdf(
         kind: "objectif_analyses",
         to: o.to,
         subject: mail.subject,
-        text: `${mail.text}\n\n${o.cfg.senderName}`,
+        text: await textForMember(tx, ctx.organizationId, {
+          to: o.to,
+          text: `${mail.text}\n\n${o.cfg.senderName}`,
+          appUrl: o.cfg.appUrl,
+        }),
         attachmentId: att!.id,
       },
       o.cfg,
@@ -251,6 +270,9 @@ export async function mailObjectivePdf(
   return user.email;
 }
 
+/** Jours pendant lesquels un envoi attend une boîte d'envoi coupée ; ensuite la période est passée. */
+const MAIL_WAIT_DAYS = 3;
+
 /** Planificateur : envois du lundi et du 1er du mois, une seule fois par période. */
 export async function runObjectiveSendings(
   today: string,
@@ -269,100 +291,119 @@ export async function runObjectiveSendings(
     .innerJoin(O, eq(O.id, T.organizationId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, T.establishmentId))
     .where(
-      or(
-        and(eq(T.weekOn, true), sql`(${T.lastWeek} IS NULL OR ${T.lastWeek} < ${monday})`),
-        and(or(eq(T.reviewOn, true), eq(T.planOn, true)), sql`(${T.lastMonth} IS NULL OR ${T.lastMonth} < ${first})`),
+      and(
+        isNull(O.deletedAt),
+        or(
+          and(eq(T.weekOn, true), sql`(${T.lastWeek} IS NULL OR ${T.lastWeek} < ${monday})`),
+          and(or(eq(T.reviewOn, true), eq(T.planOn, true)), sql`(${T.lastMonth} IS NULL OR ${T.lastMonth} < ${first})`),
+        ),
       ),
     );
   let sent = 0,
     skipped = 0;
-  for (const { t, est, isDemo } of rows) {
-    const week = t.weekOn && open(monday) && (t.lastWeek ?? "") < monday;
-    const month = (t.reviewOn || t.planOn) && open(first) && (t.lastMonth ?? "") < first;
-    for (const p of [
-      ...(week
-        ? [{ from: addDays(monday, -7), start: monday, mark: { lastWeek: monday }, kinds: ["semaine"] as const }]
-        : []),
-      ...(month
-        ? [
-            {
-              from: `${shiftMonth(isoMonth(first), -1)}-01`,
-              start: first,
-              mark: { lastMonth: first },
-              kinds: [...(t.reviewOn ? (["bilan"] as const) : []), ...(t.planOn ? (["plan"] as const) : [])],
-            },
-          ]
-        : []),
-    ]) {
-      const last = addDays(p.start, -1);
-      const [s] = await dbx
-        .select({ d: sql<string | null>`max(${S.businessDate})::text` })
-        .from(S)
-        .where(
-          and(
-            eq(S.organizationId, t.organizationId),
-            eq(S.establishmentId, t.establishmentId),
-            sql`${S.businessDate} BETWEEN ${p.from} AND ${last}`,
-          ),
-        );
-      // Les ventes du dernier jour manquent encore : on attend le lendemain matin, puis on envoie avec la date des ventes.
-      const nextDay = addDays(p.start, 1);
-      const late = today > nextDay || (today === nextDay && hhmm >= SEND_AT);
-      if (s?.d !== last && !late) continue;
-      // La période est réservée avant l'envoi : deux passages du planificateur n'envoient jamais deux fois.
-      const claimed = await dbx
-        .update(T)
-        .set(p.mark)
-        .where(
-          and(
-            eq(T.establishmentId, t.establishmentId),
-            "lastWeek" in p.mark
-              ? sql`(${T.lastWeek} IS NULL OR ${T.lastWeek} < ${monday})`
-              : sql`(${T.lastMonth} IS NULL OR ${T.lastMonth} < ${first})`,
-          ),
-        )
-        .returning({ id: T.establishmentId });
-      if (!claimed.length) continue;
-      const cfg = isDemo ? null : await activeMailConfig(t.organizationId, dbx);
-      const kinds = s?.d ? p.kinds : p.kinds.filter((k) => k === "plan");
-      if (!cfg || !kinds.length) {
-        skipped++;
-        continue;
-      }
-      const people = (await candidates(t.organizationId, t.establishmentId, dbx)).filter((x) =>
-        t.recipients.includes(x.id),
-      );
-      let queued = 0;
-      for (const person of people) {
-        const ctx = await loadAccessContext(person.id, t.organizationId, dbx);
-        if (!ctx) continue;
-        for (const kind of kinds) {
-          const at = kind === "semaine" ? p.from : kind === "bilan" ? isoMonth(p.from) : isoMonth(first);
-          try {
-            const ok = await queuePdf(
-              ctx,
-              { id: t.establishmentId, name: est },
-              { kind, at, to: person.email, today, cfg },
-              dbx,
-            );
-            if (ok) queued++;
-            else skipped++;
-          } catch (e) {
-            console.error("[objectif et analyses]", e);
-            skipped++;
+  const suite = chacun("objectif et analyses");
+  for (const { t, est, isDemo } of rows)
+    await suite.essayer(`établissement ${t.establishmentId}`, async () => {
+      const week = t.weekOn && open(monday) && (t.lastWeek ?? "") < monday;
+      const month = (t.reviewOn || t.planOn) && open(first) && (t.lastMonth ?? "") < first;
+      for (const p of [
+        ...(week
+          ? [{ from: addDays(monday, -7), start: monday, mark: { lastWeek: monday }, kinds: ["semaine"] as const }]
+          : []),
+        ...(month
+          ? [
+              {
+                from: `${shiftMonth(isoMonth(first), -1)}-01`,
+                start: first,
+                mark: { lastMonth: first },
+                kinds: [...(t.reviewOn ? (["bilan"] as const) : []), ...(t.planOn ? (["plan"] as const) : [])],
+              },
+            ]
+          : []),
+      ]) {
+        const last = addDays(p.start, -1);
+        const recent = await dbx
+          .select({ date: S.businessDate, ttc: sql<string>`sum(${S.amountTtc})::text` })
+          .from(S)
+          .where(
+            and(
+              eq(S.organizationId, t.organizationId),
+              eq(S.establishmentId, t.establishmentId),
+              between(S.businessDate, addDays(last, 1 - HISTORY_DAYS), last),
+            ),
+          )
+          .groupBy(S.businessDate)
+          .orderBy(asc(S.businessDate));
+        const sold = recent.filter((r) => r.date >= p.from).at(-1)?.date;
+        // Fermé d'habitude le dernier jour (le dimanche) : ses ventes n'arriveront jamais, on n'attend que le dernier jour ouvert.
+        const usual = weekdayProfile(recent).average;
+        let expected = last;
+        while (expected > p.from && usual[isoWeekday(expected) - 1] === null) expected = addDays(expected, -1);
+        // Les ventes du dernier jour manquent encore : on attend le lendemain matin, puis on envoie avec la date des ventes.
+        const nextDay = addDays(p.start, 1);
+        const late = today > nextDay || (today === nextDay && hhmm >= SEND_AT);
+        if ((!sold || sold < expected) && !late) continue;
+        // Boîte d'envoi coupée (mot de passe changé, compte suspendu) : on réessaie pendant trois jours au lieu de perdre l'envoi.
+        const cfg = isDemo ? null : await activeMailConfig(t.organizationId, dbx);
+        if (!cfg && !isDemo && today <= addDays(p.start, MAIL_WAIT_DAYS)) continue;
+        // La période est réservée avant l'envoi : deux passages du planificateur n'envoient jamais deux fois. Réservation et
+        // e-mails vont ensemble (C12-027) : une coupure entre les deux perdait l'envoi de la semaine ou du mois.
+        const r = await dbx.transaction(async (tx) => {
+          let queued = 0,
+            ignored = 0;
+          const claimed = await tx
+            .update(T)
+            .set(p.mark)
+            .where(
+              and(
+                eq(T.establishmentId, t.establishmentId),
+                "lastWeek" in p.mark
+                  ? sql`(${T.lastWeek} IS NULL OR ${T.lastWeek} < ${monday})`
+                  : sql`(${T.lastMonth} IS NULL OR ${T.lastMonth} < ${first})`,
+              ),
+            )
+            .returning({ id: T.establishmentId });
+          if (!claimed.length) return { queued, ignored };
+          const kinds = sold ? p.kinds : p.kinds.filter((k) => k === "plan");
+          if (!cfg || !kinds.length) {
+            ignored++;
+            return { queued, ignored };
           }
-        }
+          const people = (await candidates(t.organizationId, t.establishmentId, tx)).filter((x) =>
+            t.recipients.includes(x.id),
+          );
+          for (const person of people) {
+            const ctx = await loadAccessContext(person.id, t.organizationId, tx);
+            if (!ctx) continue;
+            for (const kind of kinds) {
+              const at = kind === "semaine" ? p.from : kind === "bilan" ? isoMonth(p.from) : isoMonth(first);
+              try {
+                // Point de reprise par e-mail : un PDF en échec n'annule pas ceux des autres personnes.
+                const ok = await tx.transaction((sp) =>
+                  queuePdf(ctx, { id: t.establishmentId, name: est }, { kind, at, to: person.email, today, cfg }, sp),
+                );
+                if (ok) queued++;
+                else ignored++;
+              } catch (e) {
+                console.error("[objectif et analyses]", e);
+                ignored++;
+              }
+            }
+          }
+          await writeAudit(tx, {
+            organizationId: t.organizationId,
+            userId: null,
+            action: "objective_sending.sent",
+            entityType: "establishment",
+            entityId: t.establishmentId,
+            after: { kinds, period: p.from, recipients: people.map((x) => x.id), queued },
+          });
+          return { queued, ignored };
+        });
+        sent += r.queued;
+        skipped += r.ignored;
       }
-      sent += queued;
-      await writeAudit(dbx, {
-        organizationId: t.organizationId,
-        userId: null,
-        action: "objective_sending.sent",
-        entityType: "establishment",
-        entityId: t.establishmentId,
-        after: { kinds, period: p.from, recipients: people.map((x) => x.id), queued },
-      });
-    }
-  }
+    });
+  suite.conclure();
   return { sent, skipped };
 }

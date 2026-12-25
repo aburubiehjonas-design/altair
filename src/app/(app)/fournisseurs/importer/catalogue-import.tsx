@@ -1,15 +1,16 @@
 "use client";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CheckCircle2, FileSpreadsheet, Upload, X } from "lucide-react";
 import { importCatalogueAction, previewCatalogueAction, type CatalogueState } from "../actions";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
+import { formatUnitPrice } from "@/lib/finance/format";
 import { cn } from "@/components/ui/cn";
 import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
-const eur = (v: string | null) =>
-  v === null || /^0+(\.0+)?$/.test(v) ? "—" : `${v.replace(/\.00$/, "").replace(".", ",")} €`;
+const eur = (v: string | null) => (v === null || /^0+(\.0+)?$/.test(v) ? "—" : formatUnitPrice(v));
 
 /**
  * Import des fournisseurs et de leurs articles (v0.216) : déposer jusqu'à cinq fichiers (export des fournisseurs, des articles, planning fournisseurs v0.225,
@@ -69,6 +70,7 @@ export function CatalogueImport() {
       <div className="space-y-4" data-catalogue-done>
         <Alert tone="success" title="Import terminé">
           {r.suppliersCreated} fournisseur{r.suppliersCreated > 1 ? "s" : ""} créé{r.suppliersCreated > 1 ? "s" : ""}
+          {r.suppliersRestored ? `, ${r.suppliersRestored} réactivé${r.suppliersRestored > 1 ? "s" : ""}` : ""}
           {r.suppliersCompleted ? `, ${r.suppliersCompleted} complété${r.suppliersCompleted > 1 ? "s" : ""}` : ""},{" "}
           {r.productsCreated} produit{r.productsCreated > 1 ? "s" : ""} créé{r.productsCreated > 1 ? "s" : ""}
           {r.productsRepaired
@@ -186,8 +188,8 @@ export function CatalogueImport() {
               Tout décocher
             </button>
           </div>
-          <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-surface px-3 lg:px-0">
+            <PhoneTable className="w-full text-sm" roomy>
               <thead className="text-left text-xs text-muted">
                 <tr>
                   <th className="w-10 px-3 py-2" />
@@ -201,7 +203,7 @@ export function CatalogueImport() {
               </thead>
               <tbody>
                 {state.preview.suppliers.map((s) => (
-                  <tr key={s.key} className="border-t border-border" data-catalogue-row>
+                  <tr key={s.key} className="border-b border-border last:border-b-0" data-catalogue-row>
                     <td className="px-3 py-2">
                       <input
                         type="checkbox"
@@ -223,7 +225,7 @@ export function CatalogueImport() {
                       {s.family && <span className="ml-2 text-xs text-muted">{s.family}</span>}
                       {s.existingId && (
                         <Badge tone="neutral" className="ml-2">
-                          Déjà présent
+                          {s.archived ? "Archivé, sera réactivé" : "Déjà présent"}
                         </Badge>
                       )}
                     </td>
@@ -264,7 +266,7 @@ export function CatalogueImport() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
           {state.preview.articles > 0 && (
             <label className="flex items-start gap-2 text-sm" data-catalogue-replace>

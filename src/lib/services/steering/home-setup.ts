@@ -7,6 +7,7 @@ import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
+import { logged } from "@/lib/fallback";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
@@ -14,7 +15,7 @@ import { getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { supplierReferenceCounts } from "@/lib/services/purchasing/supplier-directory";
-import { orderCounts } from "@/lib/services/purchasing/orders";
+import { orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { setupSteps, type SetupFacts, type SetupStep } from "@/lib/home/setup";
 
 async function safe<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
@@ -73,9 +74,11 @@ export async function homeSetup(
   ctx: AccessContext,
   packs: readonly PackCode[],
   dbx: DB = defaultDb,
+  /** Restaurant choisi dans l'en-tête : un deuxième restaurant a aussi sa mise en place. Le premier du compte sinon. */
+  chosen: string | null = null,
 ): Promise<HomeSetup | null> {
-  const ests = await listEstablishments(ctx);
-  const first = ests[0]?.e;
+  const ests = await listEstablishments(ctx, dbx);
+  const first = (ests.find((r) => r.e.id === chosen) ?? ests[0])?.e;
   if (!first) return null;
   const id = first.id;
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
@@ -90,13 +93,14 @@ export async function homeSetup(
             can("structure.manage")
               ? getEmployer(ctx, id, dbx)
                   .then((x) => contractMentionsMissing(x.employer))
-                  .catch(() => [] as string[])
-              : Promise.resolve([] as string[]),
+                  .catch(logged("accueil-mise-en-place employeur", null))
+              : Promise.resolve(null),
           ]);
           return { ...counts, employerMissing: employer };
         })
       : Promise.resolve(null),
-    packs.includes("achats") && can("purchases.manage")
+    // Le comptable gère les factures d'achat mais ne tient pas les produits : passer commande n'est pas sa tâche.
+    packs.includes("achats") && can("purchases.manage") && can("stock.manage")
       ? safe("achats", async () => {
           const [sups, refs, counts, priced] = await Promise.all([
             listSuppliers(ctx, {}, dbx),

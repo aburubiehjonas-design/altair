@@ -5,26 +5,24 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import {
   createInventory,
+  listItems,
   lastPricesUnchecked,
   saveInventoryCounts,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { cancelLoss, listLosses, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import {
-  cancelLoss,
   createProduct,
   getProduct,
-  listLosses,
-  productMovements,
   productVocabulary,
-  recordLoss,
-  saveStockSettings,
   setProductArchived,
   setProductFamily,
-  stockLevels,
   updateProduct,
 } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -168,6 +166,7 @@ describe("Stock en continu", () => {
       comment: "Sac percé",
     });
     expect([loss.quantity, loss.value]).toEqual(["1.5000", "1.6500"]); // au dernier prix facture 1,10
+    expect(loss.beyondStock).toBeNull();
     await saveStockSettings(A.ctx, est, [
       { itemId: farine, minStock: "40", targetStock: "60" },
       { itemId: creme, minStock: "", targetStock: "" },
@@ -179,8 +178,8 @@ describe("Stock en continu", () => {
     expect(r.value!.toFixed()).toBe("42.35"); // 38,5 × 1,10
     expect(r.price!.source).toBe("facture");
     expect(r.lastMovement).toBe("2026-11-08");
-    expect((await row(A.ctx, est, creme, "2026-11-30")).quantity!.toString()).toBe("0"); // non compté = 0
-    expect((await row(A.ctx, est, creme, "2026-11-30")).status).toBe("rupture");
+    expect((await row(A.ctx, est, creme, "2026-11-30")).quantity).toBeNull(); // vide = non compté, pas 0 (C03-002)
+    expect((await row(A.ctx, est, creme, "2026-11-30")).status).toBe("inconnu");
     expect((await row(A.ctx, est, farine, "2026-11-05")).quantity!.toString()).toBe("45"); // à une date passée
     await expect(saveStockSettings(A.ctx, est, [{ itemId: farine, minStock: "10", targetStock: "5" }])).rejects.toThrow(
       /cible/,
@@ -413,5 +412,67 @@ describe("Famille en un geste", () => {
     await expect(setProductFamily(B.ctx, farine, "Piège")).rejects.toThrow("Produit introuvable");
     expect(await setProductFamily(A.ctx, farine, "")).toBeNull();
     expect((await getProduct(A.ctx, farine))!.item.family).toBeNull();
+  });
+});
+
+describe("Perte supérieure au stock connu", () => {
+  it("enregistrée, mais signalée avec le stock connu (1 500 kg tapés pour 1 500 g)", async () => {
+    const known = (await stockLevels(A.ctx, est, { asOf: "2026-11-30" })).find((r) => r.item.id === farine)!.quantity!;
+    const typo = await recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId: farine,
+      lossDate: "2026-11-30",
+      quantity: "1500",
+      unit: "kg",
+      reason: "casse",
+    });
+    expect(typo.quantity).toBe("1500.0000");
+    expect(typo.beyondStock?.known.toString()).toBe(known.toString());
+    await cancelLoss(A.ctx, typo.id, "faute de frappe");
+  });
+});
+
+describe("Produit archivé pendant un comptage (appli Commande, tour 50)", () => {
+  it("reste sur la feuille s'il est déjà compté, sinon il en sort", async () => {
+    const product = async (name: string) => (await createProduct(A.ctx, { name, unit: "kg", category: "food" })).id;
+    const compte = await product("Tour50 compté");
+    const oublie = await product("Tour50 pas compté");
+    await setProductArchived(A.ctx, compte, true);
+    await setProductArchived(A.ctx, oublie, true);
+    const ids = async (keep: string[]) => (await listItems(A.ctx, undefined, keep)).map((i) => i.id);
+    expect(await ids([])).not.toContain(compte);
+    expect(await ids([compte])).toContain(compte);
+    expect(await ids([compte])).not.toContain(oublie);
+    expect((await listItems(B.ctx, undefined, [compte])).map((i) => i.id)).not.toContain(compte);
+  });
+});
+
+describe("Pertes au colis (appli Commande, tour 71)", () => {
+  const loss = (itemId: string, packShown?: string) =>
+    recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId,
+      lossDate: "2026-11-10",
+      quantity: "2",
+      unit: "colis",
+      reason: "casse",
+      packShown,
+    });
+
+  it("produit compté au colis : la perte s'enregistre, avec ou sans contenu de colis", async () => {
+    for (const packSize of [undefined, "6"]) {
+      const name = `Tour71 colis ${packSize ?? "seul"}`;
+      const { id } = await createProduct(A.ctx, { name, unit: "colis", category: "food", packSize });
+      expect((await loss(id)).quantity).toBe("2.0000");
+    }
+  });
+
+  it("perte gardée sans réseau, colis changé depuis : refusée avec l'ancien et le nouveau colis", async () => {
+    const product = { name: "Tour71 eau", unit: "bouteille" as const, category: "food" as const, packLabel: "Pack" };
+    const { id } = await createProduct(A.ctx, { ...product, packSize: "6" });
+    expect((await loss(id, "pack de 6")).quantity).toBe("12.0000");
+    await updateProduct(A.ctx, id, { ...product, packSize: "12" });
+    await expect(loss(id, "pack de 6")).rejects.toThrow(/\(pack de 6, maintenant pack de 12\)/);
+    expect((await loss(id, "pack de 12")).quantity).toBe("24.0000");
   });
 });

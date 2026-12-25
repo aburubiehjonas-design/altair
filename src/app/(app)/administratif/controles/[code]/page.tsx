@@ -4,12 +4,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Eye, Pencil } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { pieceAction } from "@/lib/administratif/piece-action";
 import {
   DEFAULT_PERIOD,
   FREE_CONTROL,
+  MAX_PIECES,
   PERIOD_CHOICES,
   cleanPieces,
   controlByCode,
+  extraPieces,
   pieceByCode,
   progressOf,
 } from "@/lib/administratif/catalogue";
@@ -24,23 +28,21 @@ import { canGive } from "@/lib/services/administratif/administratif-dossier";
 import { consentedPieces, listAdminShares } from "@/lib/services/administratif/administratif-share";
 import { SHARE_DURATIONS } from "@/lib/services/compliance/compliance-share";
 import { pluriel } from "@/lib/format/pluriel";
-import { Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { loadScope } from "../../../scope-data";
 import { pickEstablishment } from "../../../rh/rh-shell";
 import { AdminShell, StateBadge, linkButton } from "../../admin-shell";
 import { GivePanel } from "../give-panel";
 
-export const metadata: Metadata = { title: "Administratif · Contrôle" };
-/** Ce qu'il reste à faire sur une pièce, là où elle se tient. */
-const fix = (x: PieceView) =>
-  x.source === "affichage"
-    ? "Préparer"
-    : x.source === "document"
-      ? x.docs.length
-        ? "Renouveler"
-        : "Déposer"
-      : "Ouvrir";
+/** Un onglet par contrôle : son nom d'abord, sinon 14 onglets s'appellent pareil. */
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const control = controlByCode((await params).code);
+  return { title: control ? `${control.label} · Contrôle` : "Contrôle" };
+}
+/** Pièces d'une famille montrées tout de suite au choix à la carte. */
+const FAMILY_FIRST = 15;
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
 const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
@@ -60,9 +62,14 @@ export default async function ControlePage({
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const give = canGive(s.ctx);
+  const can = {
+    deposit: hasPermission(s.ctx, "documents.manage"),
+    postings: hasPermission(s.ctx, "compliance.manage") || hasPermission(s.ctx, "team.manage"),
+  };
   const n = PERIOD_CHOICES.find((x) => String(x.n) === sp.p)?.n ?? DEFAULT_PERIOD;
   const period = lastMonths(n);
   const custom = cleanPieces([sp.pieces ?? []].flat());
+  const extra = extraPieces([sp.pieces ?? []].flat());
   const codes = custom.length ? custom : [...control.pieces];
   const free = control.code === FREE_CONTROL.code;
   const consent = sp.accord === "1";
@@ -89,6 +96,21 @@ export default async function ControlePage({
   const here = `/administratif/controles/${control.code}`;
   // La période est déjà dans query() (sauf la période par défaut, que le dossier reprend) : un seul « p » (AD-04).
   const file = (list: string[]) => `/administratif/controles/dossier?${query({ pieces: list })}&c=${control.code}`;
+  const choice = (x: PieceView) => (
+    <label key={x.code} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
+      <input
+        type="checkbox"
+        name="pieces"
+        value={x.code}
+        defaultChecked={codes.includes(x.code)}
+        className="h-5 w-5 shrink-0"
+      />
+      <span className="min-w-0">
+        {x.label}
+        {!x.available && <span className="text-muted"> (aucun fichier)</span>}
+      </span>
+    </label>
+  );
   const families = [...new Set([...b.pieces, ...b.others].map((x) => x.family))];
   return (
     <AdminShell
@@ -126,6 +148,14 @@ export default async function ControlePage({
           href: `${here}?${query({ p: x.n, choisir: sp.choisir === "1" })}`,
         }))}
       />
+      {extra > 0 && (
+        <div className="mb-4" data-extra-pieces>
+          <Alert
+            tone="warning"
+            title={`Un dossier contient ${MAX_PIECES} pièces au plus : ${pluriel(extra, "pièce cochée n'y est pas", "pièces cochées n'y sont pas")}. Préparez un second dossier pour la suite.`}
+          />
+        </div>
+      )}
       {choosing && (
         <form method="get" action={here} className="mb-5" data-choose>
           <FormPending />
@@ -134,28 +164,37 @@ export default async function ControlePage({
           <Card>
             <CardTitle hint="Seules les pièces cochées entrent dans le dossier.">Choisir les pièces</CardTitle>
             <div className="gap-6 sm:columns-2 xl:columns-3">
-              {families.map((f) => (
-                <fieldset key={f} className="mb-4 break-inside-avoid">
-                  <legend className="mb-1 text-sm font-semibold">{familyLabel(f)}</legend>
-                  {[...b.pieces, ...b.others]
-                    .filter((x) => x.family === f)
-                    .map((x) => (
-                      <label key={x.code} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
-                        <input
-                          type="checkbox"
-                          name="pieces"
-                          value={x.code}
-                          defaultChecked={codes.includes(x.code)}
-                          className="h-5 w-5 shrink-0"
-                        />
-                        <span className="min-w-0">
-                          {x.label}
-                          {!x.available && <span className="text-muted"> (aucun fichier)</span>}
-                        </span>
-                      </label>
-                    ))}
-                </fieldset>
-              ))}
+              {families.map((f) => {
+                const list = [...b.pieces, ...b.others].filter((x) => x.family === f);
+                const ready = list.filter((x) => x.available).length;
+                // Longue famille (documents ajoutés à la main) : les pièces déjà cochées restent toujours en vue.
+                const long = list.length > FAMILY_FIRST + 3;
+                const first = new Set(list.slice(0, FAMILY_FIRST).map((x) => x.code));
+                const shown = long ? list.filter((x) => first.has(x.code) || codes.includes(x.code)) : list;
+                const more = list.filter((x) => !shown.includes(x));
+                return (
+                  <fieldset key={f} className="mb-4 break-inside-avoid max-sm:mb-2" data-family={f}>
+                    <legend className="mb-1 text-sm font-semibold max-sm:sr-only">{familyLabel(f)}</legend>
+                    {/* Au téléphone : une ligne par famille, ouverte quand une pièce y est déjà cochée. */}
+                    <PhoneFold
+                      label={`${familyLabel(f)} : ${ready} sur ${list.length} avec un fichier`}
+                      open={list.some((x) => codes.includes(x.code))}
+                    >
+                      <div>
+                        {shown.map(choice)}
+                        {more.length > 0 && (
+                          <details data-more-pieces>
+                            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
+                              Voir les autres ({more.length})
+                            </summary>
+                            {more.map(choice)}
+                          </details>
+                        )}
+                      </div>
+                    </PhoneFold>
+                  </fieldset>
+                );
+              })}
             </div>
             <button type="submit" className={buttonClass() + " h-11"}>
               Préparer ce dossier
@@ -187,11 +226,11 @@ export default async function ControlePage({
                       </p>
                     </div>
                     <span className="max-sm:flex-1">
-                      <StateBadge state={x.state} />
+                      <StateBadge state={x.state} label={x.badge} />
                     </span>
-                    {(x.state === "manquant" || x.state === "verifier") && (
-                      <Link href={x.href} aria-label={`${fix(x)} : ${x.label}`} className={linkButton()}>
-                        {fix(x)}
+                    {(x.state === "manquant" || x.state === "verifier") && pieceAction(x, can) && (
+                      <Link href={x.href} aria-label={`${pieceAction(x, can)} : ${x.label}`} className={linkButton()}>
+                        {pieceAction(x, can)}
                       </Link>
                     )}
                     {give && x.available && (

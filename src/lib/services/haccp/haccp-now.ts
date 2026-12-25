@@ -3,22 +3,25 @@
  * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
  * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
  */
-import { parisDayIs } from "@/lib/db/paris-day";
+import { aLieu } from "@/lib/format/lieu";
+import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { cleaningDueNow } from "@/lib/haccp/rules";
+import { cleaningDueNow, eveningPassDue } from "@/lib/haccp/rules";
 import { buildNowList, isHHMM, normalizeTimes, tasksToAlert, type NowTask } from "@/lib/haccp/now";
 import { addClosure, addOpenDay, type Closure } from "@/lib/haccp/opening";
-import { parisHHMM } from "@/lib/team/clock";
+import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { writeAudit } from "@/lib/services/core/audit";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { countsAsRound } from "@/lib/db/reading-rounds";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
 
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const S = schema.haccpDaySettings;
 
 /** Rappel par défaut : 30 minutes après l'heure limite. */
@@ -192,7 +195,12 @@ async function changeClosures(
   change: (list: Closure[]) => Closure[],
 ) {
   return dbx.transaction(async (tx) => {
-    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    // Ligne créée puis tenue avant la lecture (C12-053) : deux fermetures ajoutées en même temps restent toutes les deux.
+    await tx
+      .insert(S)
+      .values({ establishmentId, organizationId: ctx.organizationId, updatedBy: ctx.userId })
+      .onConflictDoNothing();
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId)).for("update");
     const closures = change(Array.isArray(before?.closures) ? before.closures : []);
     const [row] = await tx
       .insert(S)
@@ -272,9 +280,9 @@ export async function markOpenToday(
 ) {
   assertPermission(ctx, "haccp.record");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const today = parisDay(now);
+  const today = serviceDay(now);
   return dbx.transaction(async (tx) => {
-    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId)).for("update");
     // HACCP-02 : chaque jour rouvert est gardé (l'ancienne date unique était écrasée, l'historique changeait après coup).
     const openDays = addOpenDay(before?.openDays, today);
     const [row] = await tx
@@ -313,8 +321,9 @@ async function computeNow(
   now: Date,
   query: string,
 ): Promise<{ open: boolean; settings: DaySettings; tasks: NowTask[]; nowHHMM: string; doneToday: number }> {
-  const today = parisDay(now),
-    nowHHMM = parisHHMM(now);
+  // Journée de service (4 h à 4 h) : à 0 h 30, l'écran montre encore la fermeture de la veille.
+  const today = serviceDay(now),
+    nowHHMM = serviceHHMM(now);
   const E = schema.equipment,
     R = schema.temperatureReadings,
     T = schema.cleaningTasks,
@@ -324,8 +333,7 @@ async function computeNow(
     CR = schema.checklistRuns,
     RC = schema.receptionControls,
     PO = schema.purchaseOrders;
-  const SH = schema.shifts;
-  const [settings, open, equip, readings, tasks, templates, [deliv], [ctrl], [evening]] = await Promise.all([
+  const [settings, open, equip, readings, tasks, templates, [deliv], [ctrl], hasEvening] = await Promise.all([
     readSettings(dbx, establishmentId),
     openOnDay(dbx, establishmentId, today),
     dbx
@@ -336,7 +344,7 @@ async function computeNow(
         perDay: E.readingsPerDay,
         since: sql<
           string | null
-        >`case when (${E.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${E.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
+        >`case when ${serviceDayOf(E.createdAt)} = ${today}::date then ${serviceTimeOf(E.createdAt)} end`,
       })
       .from(E)
       .where(
@@ -349,14 +357,19 @@ async function computeNow(
       )
       .orderBy(E.position, E.name),
     dbx
-      .select({ id: R.equipmentId, n: sql<number>`count(*)::int` })
+      .select({
+        id: R.equipmentId,
+        n: sql<number>`count(*)::int`,
+        times: sql<string[]>`array_agg(${serviceTimeOf(R.readAt)}::text)`,
+      })
       .from(R)
       .where(
         and(
           eq(R.organizationId, organizationId),
           eq(R.establishmentId, establishmentId),
           isNull(R.cancelledAt),
-          parisDayIs(R.readAt, today),
+          serviceDayIs(R.readAt, today),
+          countsAsRound(R),
         ),
       )
       .groupBy(R.equipmentId),
@@ -370,10 +383,10 @@ async function computeNow(
         method: T.method,
         since: sql<
           string | null
-        >`case when (${T.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${T.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
+        >`case when ${serviceDayOf(T.createdAt)} = ${today}::date then ${serviceTimeOf(T.createdAt)} end`,
         lastAt: sql<
           string | null
-        >`(select to_char(max(c.done_at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM-DD HH24:MI') from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
+        >`(select ${serviceDayOf(sql`max(c.done_at)`)}::text || ' ' || ${serviceTimeOf(sql`max(c.done_at)`)} from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
       })
       .from(T)
       .innerJoin(Z, eq(Z.id, T.zoneId))
@@ -394,8 +407,8 @@ async function computeNow(
         dueBy: CT.dueBy,
         since: sql<
           string | null
-        >`case when (${CT.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${CT.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
-        done: sql<number>`(select count(*)::int from ${CR} r where r.template_id = "checklist_templates"."id" and r.cancelled_at is null and (r.done_at AT TIME ZONE 'Europe/Paris')::date = ${today}::date)`,
+        >`case when ${serviceDayOf(CT.createdAt)} = ${today}::date then ${serviceTimeOf(CT.createdAt)} end`,
+        done: sql<number>`(select count(*)::int from ${CR} r where r.template_id = "checklist_templates"."id" and r.cancelled_at is null and ${serviceDayIs(sql`r.done_at`, today)})`,
       })
       .from(CT)
       .where(and(eq(CT.organizationId, organizationId), eq(CT.establishmentId, establishmentId), isNull(CT.archivedAt)))
@@ -421,32 +434,30 @@ async function computeNow(
           eq(RC.organizationId, organizationId),
           eq(RC.establishmentId, establishmentId),
           isNull(RC.cancelledAt),
-          parisDayIs(RC.receivedAt, today),
+          serviceDayIs(RC.receivedAt, today),
         ),
       ),
-    // HACCP-03 : service du soir si quelqu'un est au planning après 18 h (ou de nuit).
-    dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(SH)
-      .where(
-        and(
-          eq(SH.organizationId, organizationId),
-          eq(SH.establishmentId, establishmentId),
-          eq(SH.date, today),
-          sql`(${SH.endTime} > '18:00' OR ${SH.endTime} < ${SH.startTime})`,
-        ),
-      ),
+    eveningServiceOn(dbx, organizationId, establishmentId, today),
   ]);
   const count = new Map(readings.map((r) => [r.id, Number(r.n)]));
+  const times = new Map(readings.map((r) => [r.id, r.times]));
   const list = buildNowList({
     nowHHMM,
     query,
     readingTimes: settings.readingTimes,
     defaultDueBy: settings.defaultDueBy,
-    equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0 })),
+    equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0, readTimes: times.get(e.id) ?? [] })),
     cleaning: tasks
-      .filter((t) => cleaningDueNow(t.freq, t.lastAt, today, nowHHMM, Number(evening?.n ?? 0) > 0))
-      .map((t) => ({ id: t.id, name: t.name, zone: t.zone, dueBy: t.dueBy, method: t.method, since: t.since })),
+      .filter((t) => cleaningDueNow(t.freq, t.lastAt, today, nowHHMM, hasEvening))
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        zone: t.zone,
+        dueBy: t.dueBy,
+        method: t.method,
+        since: t.since,
+        evening: eveningPassDue(t.freq, t.lastAt, today, nowHHMM, hasEvening),
+      })),
     checklists: templates.map((t) => ({
       id: t.id,
       name: t.name,
@@ -495,7 +506,7 @@ export async function runHaccpLateAlerts(
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ): Promise<{ sent: number; establishments: number }> {
-  const today = parisDay(now);
+  const today = serviceDay(now);
   const E = schema.establishments,
     A = schema.haccpLateAlerts;
   // Colonnes écrites en entier : sur une seule table, Drizzle ne préfixe pas les colonnes (la sous-requête les confondrait).
@@ -504,65 +515,91 @@ export async function runHaccpLateAlerts(
     exists (select 1 from ${schema.equipment} q where q.establishment_id = "establishments"."id" and q.temp_tracked and q.archived_at is null)
     or exists (select 1 from ${schema.cleaningZones} z where z.establishment_id = "establishments"."id" and z.archived_at is null)
     or exists (select 1 from ${schema.checklistTemplates} t where t.establishment_id = "establishments"."id" and t.archived_at is null))`);
+  const suite = chacun("HACCP en retard");
   let sent = 0,
     touched = 0;
   for (const e of ests) {
-    const r = await computeNow(dbx, e.org, e.id, now, `?e=${e.id}`);
-    if (!r.open) continue;
-    const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
-    if (!due.length) continue;
-    const already = new Set(
-      (
-        await dbx
-          .select({ k: A.taskKey })
-          .from(A)
-          .where(
-            and(
-              eq(A.establishmentId, e.id),
-              eq(A.day, today),
-              inArray(
-                A.taskKey,
-                due.map((t) => t.key),
+    await suite.essayer(`établissement ${e.id}`, async () => {
+      const r = await computeNow(dbx, e.org, e.id, now, `?e=${e.id}`);
+      if (!r.open) return;
+      const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
+      if (!due.length) {
+        // Tâches rattrapées : le rappel du jour n'est plus « non lu ». Celui d'un jour passé reste, rien ne l'a rattrapé.
+        if (!r.tasks.some((t) => t.state === "en_retard"))
+          await settleNotifications(dbx, e.org, {
+            kinds: ["haccp_en_retard"],
+            href: `/haccp?e=${e.id}`,
+            serviceDay: today,
+          });
+        return;
+      }
+      const already = new Set(
+        (
+          await dbx
+            .select({ k: A.taskKey })
+            .from(A)
+            .where(
+              and(
+                eq(A.establishmentId, e.id),
+                eq(A.day, today),
+                inArray(
+                  A.taskKey,
+                  due.map((t) => t.key),
+                ),
               ),
-            ),
+            )
+        ).map((x) => x.k),
+      );
+      const fresh = due.filter((t) => !already.has(t.key));
+      if (!fresh.length) return;
+      // Marque et alerte ensemble (C12-027) : une coupure entre les deux perdait l'alerte pour toujours.
+      await dbx.transaction(async (tx) => {
+        const inserted = await tx
+          .insert(A)
+          .values(
+            fresh.map((t) => ({
+              organizationId: e.org,
+              establishmentId: e.id,
+              day: today,
+              taskKey: t.key,
+              title: t.title,
+            })),
           )
-      ).map((x) => x.k),
-    );
-    const fresh = due.filter((t) => !already.has(t.key));
-    if (!fresh.length) continue;
-    const inserted = await dbx
-      .insert(A)
-      .values(
-        fresh.map((t) => ({
-          organizationId: e.org,
-          establishmentId: e.id,
-          day: today,
-          taskKey: t.key,
-          title: t.title,
-        })),
-      )
-      .onConflictDoNothing()
-      .returning({ k: A.taskKey });
-    const keys = new Set(inserted.map((x) => x.k));
-    const items = fresh.filter((t) => keys.has(t.key));
-    if (!items.length) continue;
-    touched++;
-    const users = await membersWith(dbx, e.org, "haccp.manage", e.id);
-    const title =
-      items.length === 1
-        ? `HACCP en retard à ${e.name} : ${items[0]!.title}`
-        : `HACCP en retard à ${e.name} : ${items.length} tâches`;
-    const body = items
-      .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
-      .join(" · ");
-    await dispatchNotification(dbx, e.org, users, {
-      category: "hygiene",
-      kind: "haccp_en_retard",
-      title,
-      body,
-      href: `/haccp?e=${e.id}`,
+          .onConflictDoNothing()
+          .returning({ k: A.taskKey });
+        const keys = new Set(inserted.map((x) => x.k));
+        const items = fresh.filter((t) => keys.has(t.key));
+        if (!items.length) return;
+        touched++;
+        const users = await membersWith(tx, e.org, "haccp.manage", e.id);
+        // Le rappel dit tout ce qui reste en retard, la nouveauté d'abord, et remplace celui d'avant : un restaurant qui ne
+        // remplit rien gardait six rappels « non lus » par jour, un par heure limite.
+        const isNew = new Set(items.map((t) => t.key));
+        const all = [...items, ...due.filter((t) => !isNew.has(t.key))];
+        const others = all.length - 1;
+        const title =
+          items.length === 1
+            ? `HACCP en retard ${aLieu(e.name)} : ${items[0]!.title}${others ? ` et ${others} autre${others > 1 ? "s" : ""}` : ""}`
+            : `HACCP en retard ${aLieu(e.name)} : ${all.length} tâches`;
+        const by = (t: (typeof all)[number]) => (t.kind === "releve" ? undefined : t.dueBy?.replace(":", " h "));
+        // Une seule tâche : le titre la nomme déjà, le texte répétait la même chose (C16-136).
+        const only = by(all[0]!);
+        const body = others
+          ? all.map((t) => (by(t) ? `${t.title} (${by(t)})` : t.title)).join(" · ")
+          : `${only ? `À faire avant ${only}, pas` : "Pas"} encore noté. Touchez pour ouvrir la page HACCP.`;
+        const href = `/haccp?e=${e.id}`;
+        await settleNotifications(tx, e.org, { kinds: ["haccp_en_retard"], href, serviceDay: today, userIds: users });
+        await dispatchNotification(tx, e.org, users, {
+          category: "hygiene",
+          kind: "haccp_en_retard",
+          title,
+          body,
+          href,
+        });
+        sent += items.length;
+      });
     });
-    sent += items.length;
   }
+  suite.conclure();
   return { sent, establishments: touched };
 }

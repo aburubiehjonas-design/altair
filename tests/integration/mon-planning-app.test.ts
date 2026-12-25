@@ -108,6 +108,17 @@ describe("Application salarié « Mon planning » : accès créé par le respons
     const eva = await ctxOf(ids.eva!);
     expect((await myPlanningWeek(eva, MON)).published).toBe(false);
     await setWeekPublished(A.ctx, est, MON, true);
+    // Jours fériés de la semaine, selon le département du restaurant (26 décembre en Alsace-Moselle seulement).
+    expect((await myPlanningWeek(eva, "2026-12-31")).holidays).toEqual({ "2027-01-01": "Jour de l'an" });
+    expect((await myPlanningWeek(eva, "2026-12-23")).holidays).toEqual({ "2026-12-25": "Noël" });
+    const E = schema.establishments;
+    const [home] = await db.select().from(E).where(eq(E.id, est));
+    await db.update(E).set({ postalCode: "67000" }).where(eq(E.id, est));
+    expect((await myPlanningWeek(eva, "2026-12-23")).holidays).toEqual({
+      "2026-12-25": "Noël",
+      "2026-12-26": "Saint-Étienne",
+    });
+    await db.update(E).set({ postalCode: home!.postalCode }).where(eq(E.id, est));
     const w = await myPlanningWeek(eva, MON);
     expect(w.published).toBe(true);
     expect(w.shifts.map((s) => `${s.startTime}-${s.endTime}`)).toEqual(["10:00-15:00"]);
@@ -225,5 +236,58 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "file.self_upload")));
     expect(audit).toHaveLength(1);
+  });
+
+  it("un document envoyé par erreur se retire dans les 24 heures, jamais celui d'un autre ni un ancien", async () => {
+    const { uploadMyFile, myFiles, withdrawMyFile } = await import("@/lib/services/team/employee-space");
+    const eva = await ctxOf(ids.eva!),
+      leo = await ctxOf(ids.leo!);
+    const F = schema.employeeFiles;
+    const alerts = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, A.org.id))).filter(
+        (x) => x.title.startsWith("Document déposé par Léo") && !x.readAt,
+      ).length;
+    const send = (text = "erreur") => uploadMyFile(leo, { category: "autre", fileName: "x.pdf", bytes: pdf(text) });
+    const first = await send(),
+      second = await send("autre erreur");
+    // Le même papier renvoyé après une coupure : dit franchement, le responsable ne le reçoit pas deux fois.
+    await expect(send()).rejects.toThrow(/déjà dans vos documents/);
+    expect(await alerts()).toBeGreaterThan(0);
+    await expect(withdrawMyFile(eva, first)).rejects.toThrow(/ne peut plus/);
+    await withdrawMyFile(leo, first);
+    // L'autre document attend encore le responsable : son alerte reste.
+    expect(await alerts()).toBeGreaterThan(0);
+    await withdrawMyFile(leo, second);
+    expect(await alerts()).toBe(0);
+    const old = await send();
+    await db
+      .update(F)
+      .set({ createdAt: new Date(Date.now() - 25 * 3_600_000) })
+      .where(eq(F.id, old));
+    expect((await myFiles(leo)).find((f) => f.id === old)?.canWithdraw).toBe(false);
+    await expect(withdrawMyFile(leo, old)).rejects.toThrow(/ne peut plus/);
+    // Exemplaire signé rangé au nom de la même personne (responsable qui signe sa propre demande) : jamais retirable.
+    const [signed] = await db
+      .insert(F)
+      .values({
+        organizationId: A.org.id,
+        employeeId: ids.leo!,
+        category: "autre",
+        title: "Avenant (signé)",
+        fileName: "avenant-signe.pdf",
+        mime: "application/pdf",
+        size: 4,
+        data: Buffer.from("test"),
+        sha256: "0".repeat(64),
+        visibleToEmployee: true,
+        uploadedBy: leo.userId,
+      })
+      .returning({ id: F.id });
+    expect((await myFiles(leo)).find((f) => f.id === signed!.id)?.canWithdraw).toBe(false);
+    await expect(withdrawMyFile(leo, signed!.id)).rejects.toThrow(/ne peut plus/);
+    // Un document déposé par la direction ne se retire pas.
+    const given = (await myFiles(leo)).filter((f) => f.id !== old);
+    expect(given.length).toBeGreaterThan(0);
+    expect(given.some((f) => f.canWithdraw)).toBe(false);
   });
 });

@@ -6,11 +6,14 @@
  * Réservé aux rôles qui voient les données sensibles (team.sensitive) : le PDF groupé montre la paie de toute l'équipe.
  * ALTAIR ne fait pas la paie et ne lit aucun montant. Le PDF d'origine est effacé dès la distribution ou l'annulation.
  */
+import { deMois } from "@/lib/home/dates";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PDFDocument } from "pdf-lib";
+import { PdfEngineError } from "@/lib/pdf-engine/exec";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { open as openSecret } from "@/lib/auth/secret-box";
@@ -28,6 +31,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { DomainError } from "@/lib/errors";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class PayslipBatchError extends DomainError {}
 
@@ -54,18 +58,16 @@ async function pageTexts(bytes: Uint8Array, count: number): Promise<string[]> {
 }
 
 async function loadPdf(bytes: Uint8Array): Promise<PDFDocument> {
-  // Flux compressés bornés avant pdf-lib (audit cyber CX-08) : une « bombe » PDF ne peut plus arrêter le serveur.
-  const { pdfLibCanLoad } = await import("@/lib/files/pdf-sandbox");
-  if (!pdfLibCanLoad(bytes))
-    throw new PayslipBatchError(
-      "PDF illisible (fichier abîmé ou trop lourd à ouvrir) : téléchargez-le de nouveau, ou demandez au cabinet de l'exporter une autre fois.",
-    );
   try {
-    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    const pdf = await openPdf(bytes, { updateMetadata: false });
     // Fichier coupé en route : il s'ouvre, mais la liste des pages manque. Vu ici plutôt qu'en erreur technique plus loin.
     pdf.getPageCount();
     return pdf;
   } catch (e) {
+    if (e instanceof PdfEngineError)
+      throw new PayslipBatchError(
+        "PDF illisible (fichier abîmé ou trop lourd à ouvrir) : téléchargez-le de nouveau, ou demandez au cabinet de l'exporter une autre fois.",
+      );
     if (e instanceof Error && /encrypt/i.test(e.message))
       throw new PayslipBatchError(
         "PDF protégé par un mot de passe : demandez au cabinet le même fichier sans mot de passe.",
@@ -163,9 +165,13 @@ export async function createPayslipBatch(
       establishmentId: input.establishmentId,
       after: { period: finalPeriod, pages: count, recognized: pages.filter((p) => p.employeeId).length, sha256 },
     });
-    // Tout est sûr (chaque page reconnue par le NIR ou le nom, mois connu) : la distribution peut partir sans écran de vérification.
+    // Tout est sûr (chaque page reconnue par le NIR ou le nom, mois connu, aucun bulletin déjà rangé pour ce mois) : la
+    // distribution peut partir sans écran de vérification.
+    const recognized = [...new Set(pages.map((p) => p.employeeId).filter((x): x is string => !!x))];
+    const already = await employeesWithPayslip(ctx, recognized, finalPeriod, tx);
     const certain =
       !!detected &&
+      !already.length &&
       pages.every((p) => p.reason === "nir" || p.reason === "nom" || p.reason === "recap") &&
       pages.some((p) => p.employeeId);
     return { id: row!.id, period: finalPeriod, pages, certain };
@@ -183,28 +189,48 @@ async function loadBatch(ctx: AccessContext, id: string, dbx: DB) {
   return b;
 }
 
+/** Le dépôt sans son PDF (plusieurs Mo), pour l'afficher ou l'annuler. */
+async function loadBatchLight(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new PayslipBatchError("Dépôt introuvable.", { code: "introuvable" });
+  const [b] = await dbx
+    .select({
+      ...sansFichiers(schema.payslipBatches),
+      hasFile: sql<boolean>`${schema.payslipBatches.data} is not null`,
+    })
+    .from(schema.payslipBatches)
+    .where(and(eq(schema.payslipBatches.id, id), eq(schema.payslipBatches.organizationId, ctx.organizationId)));
+  if (!b) throw new PayslipBatchError("Dépôt introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, b.establishmentId, dbx);
+  return b;
+}
+
+/** Parmi ces salariés, ceux qui ont déjà un bulletin rangé pour ce mois. */
+async function employeesWithPayslip(ctx: AccessContext, ids: string[], period: string, dbx: DB): Promise<string[]> {
+  if (!ids.length) return [];
+  const F = schema.employeeFiles;
+  const rows = await dbx
+    .selectDistinct({ employeeId: F.employeeId })
+    .from(F)
+    .where(
+      and(
+        eq(F.organizationId, ctx.organizationId),
+        eq(F.category, "bulletin"),
+        eq(F.period, period),
+        inArray(F.employeeId, ids),
+      ),
+    );
+  return rows.map((r) => r.employeeId);
+}
+
 /** Un dépôt à vérifier : pages, salariés proposés, et qui a déjà un bulletin pour ce mois (pour éviter un doublon). */
 export async function getPayslipBatch(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
-  const b = await loadBatch(ctx, id, dbx);
+  const batch = await loadBatchLight(ctx, id, dbx);
   const people = await candidatesFor(ctx, dbx);
   const ids = people.map((p) => p.id);
-  const existing = ids.length
-    ? await dbx
-        .select({ employeeId: schema.employeeFiles.employeeId })
-        .from(schema.employeeFiles)
-        .where(
-          and(
-            eq(schema.employeeFiles.organizationId, ctx.organizationId),
-            eq(schema.employeeFiles.category, "bulletin"),
-            eq(schema.employeeFiles.period, b.period),
-            inArray(schema.employeeFiles.employeeId, ids),
-          ),
-        )
-    : [];
-  const { data: _d, ...batch } = b;
+  const existing = await employeesWithPayslip(ctx, ids, batch.period, dbx);
   return {
-    batch: { ...batch, hasFile: !!b.data },
+    batch,
     employees: people
       .map((p) => ({
         id: p.id,
@@ -214,7 +240,7 @@ export async function getPayslipBatch(ctx: AccessContext, id: string, dbx: DB = 
         hasAccount: !!p.userId,
       }))
       .sort((a, z) => Number(a.archived) - Number(z.archived) || a.name.localeCompare(z.name, "fr")),
-    alreadyFor: [...new Set(existing.map((x) => x.employeeId))],
+    alreadyFor: existing,
   };
 }
 
@@ -353,7 +379,7 @@ export async function distributePayslipBatch(
         await dispatchNotification(tx, ctx.organizationId, [e.userId], {
           category: "documents_rh",
           kind: "bulletin_disponible",
-          title: `Votre bulletin de paie de ${label} est disponible`,
+          title: `Votre bulletin de paie ${deMois(label)} est disponible`,
           body: "À retrouver dans Mon planning, rubrique Documents.",
           href: "/mon-planning/documents",
           email: false,
@@ -393,7 +419,7 @@ export async function distributePayslipBatch(
 /** Annule un dépôt non distribué (mauvais fichier) : le PDF est effacé tout de suite. */
 export async function cancelPayslipBatch(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
-  const b = await loadBatch(ctx, id, dbx);
+  const b = await loadBatchLight(ctx, id, dbx);
   if (b.status !== "a_verifier") throw new PayslipBatchError("Ce dépôt a déjà été distribué ou annulé.");
   await dbx.transaction(async (tx) => {
     await claimBatch(tx, b.id, "annule");

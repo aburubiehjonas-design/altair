@@ -11,7 +11,7 @@ import {
   saveInventoryCounts,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
-import { setProductZone } from "@/lib/services/purchasing/products";
+import { fillProductZones } from "@/lib/services/purchasing/products";
 import { foodCostReport } from "@/lib/services/purchasing/food-cost";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -70,17 +70,19 @@ afterAll(async () => {
 
 describe("Inventaire par zone (v0.393)", () => {
   it("range un produit dans une zone (audit), refuse un autre restaurant", async () => {
-    expect(await setProductZone(A.ctx, farine, "  Réserve ")).toBe("Réserve");
-    expect(await setProductZone(A.ctx, vin, "Cave")).toBe("Cave");
+    expect(await fillProductZones(A.ctx, [farine], "  Réserve ")).toBe(1);
+    // Déjà rangée : la farine ne bouge pas, seul le vin est rangé (en un seul envoi).
+    expect(await fillProductZones(A.ctx, [farine, vin, vin, "pas-un-id"], "Cave")).toBe(1);
+    expect(await fillProductZones(A.ctx, [vin], "  ")).toBe(0);
     const audits = await db
       .select()
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.action, "product.update"), eq(schema.auditLog.entityId, farine)));
     expect(audits.at(-1)!.after).toMatchObject({ storageZone: "Réserve" });
-    await expect(setProductZone(B.ctx, farine, "Bar")).rejects.toThrow(/introuvable/);
-    await expect(setProductZone({ ...A.ctx, role: "viewer" } as AccessContext, farine, "Bar")).rejects.toBeInstanceOf(
-      PermissionDeniedError,
-    );
+    expect(await fillProductZones(B.ctx, [farine, vin], "Bar")).toBe(0);
+    await expect(
+      fillProductZones({ ...A.ctx, role: "viewer" } as AccessContext, [farine], "Bar"),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it("deux personnes comptent deux zones : chaque enregistrement garde le comptage de l'autre", async () => {

@@ -8,14 +8,10 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import {
-  createOrder,
-  getOrder,
-  orderPdf,
-  receiveOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { orderPdf } from "@/lib/services/purchasing/orders-envoi";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import {
   closeCreditRequest,
@@ -261,6 +257,16 @@ describe("Avoirs reçus (AV-01 à AV-04)", () => {
         date: "2026-11-25",
         amount: "-31.65",
         tax: "-1.65",
+      },
+      // Archivé dans Pennylane : jamais proposé (C19-114).
+      {
+        ...base,
+        externalId: "pl-av-archive",
+        number: "AV-PL-9",
+        thirdParty: "MAREE DUPONT",
+        date: "2026-11-25",
+        amount: "-31.65",
+        raw: { archived_at: "2026-11-26T10:00:00Z" },
       },
       // Facture (montant positif), autre fournisseur, avoir daté avant la demande : jamais proposés.
       {

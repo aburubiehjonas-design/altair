@@ -18,6 +18,9 @@ import {
   setDoubleCountDecision,
 } from "@/lib/services/finance/expenses";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
@@ -153,6 +156,76 @@ describe("Coût des marchandises par variation de stock (FIN-RESULT-001, K-019)"
     const r = await getOperatingResult(A.ctx, [est], { from: "2026-12-01", to: "2026-12-31" });
     expect(r.cogsMethod.method).toBe("purchases");
     expect(r.costOfGoods.value).toBeNull();
+  });
+});
+
+describe("Livraison de fin de mois facturée le mois suivant (C19-216)", () => {
+  it("comptée au mois de la livraison, une seule fois, avec ou sans inventaire le mois suivant", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Fiable Lille SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fiable Lille" })).id;
+    const beurre = (await listItems(A.ctx)).find((i) => i.name === "Beurre")!.id;
+    const compte = async (countDate: string) => {
+      const i = (await createInventory(A.ctx, { establishmentId: e, countDate })).id;
+      await saveInventoryCounts(A.ctx, i, [{ itemId: beurre, quantity: "2" }]);
+      await validateInventory(A.ctx, i);
+      return i;
+    };
+    const achete = async (livree: string, facturee: string, number: string, quantity: string) => {
+      const o = (await createOrder(A.ctx, { establishmentId: e, supplierId: sup, expectedDate: livree })).id;
+      await saveOrderDraft(A.ctx, o, {
+        expectedDate: livree,
+        lines: [{ itemId: beurre, amount: quantity, unitPriceHt: "8" }],
+      });
+      await sendOrder(A.ctx, o);
+      await receiveOrder(A.ctx, o, {
+        receivedDate: livree,
+        lines: [
+          {
+            lineId: (await getOrder(A.ctx, o))!.lines[0]!.line.id,
+            receivedQuantity: quantity,
+            receivedUnitPriceHt: "8",
+          },
+        ],
+      });
+      await createInvoice(A.ctx, {
+        establishmentId: e,
+        supplierId: sup,
+        invoiceNumber: number,
+        invoiceDate: facturee,
+        purchaseOrderId: o,
+        lines: [line("Beurre", "8.00", { quantity })],
+      });
+    };
+    // Prix connu avant le premier inventaire.
+    await createInvoice(A.ctx, {
+      establishmentId: e,
+      supplierId: sup,
+      invoiceNumber: "LIL-0",
+      invoiceDate: "2026-10-20",
+      lines: [line("Beurre", "8.00")],
+    });
+    const oct = await compte("2026-10-31");
+    await achete("2026-11-10", "2026-11-12", "LIL-1", "5"); // même mois : rien ne change
+    await achete("2026-11-29", "2026-12-03", "LIL-2", "10"); // livrée avant l'inventaire, facturée après
+    const novI = await compte("2026-11-30");
+    const cout = async (from: string, to: string) =>
+      (await getOperatingResult(A.ctx, [e], { from, to })).costOfGoods.value;
+    const n = await getOperatingResult(A.ctx, [e], nov);
+    const seg = n.cogsMethod.detail[0]!.segments.find((x) => x.category === "food")!;
+    expect(Money.of(seg.purchases).toFixed()).toBe("120.00"); // 40 + 80 (avant : 40)
+    expect(Money.of(seg.consumption).toFixed()).toBe(
+      (await consumptionBetween(A.ctx, oct, novI)).total.consumption.toFixed(),
+    );
+    // Décembre sans inventaire de fin : achats à la date de facture, sans reprendre la livraison déjà comptée en novembre.
+    expect(await cout("2026-12-01", "2026-12-31")).toBeNull();
+    // Décembre avec inventaire : même règle.
+    await compte("2026-12-10");
+    const d = await getOperatingResult(A.ctx, [e], { from: "2026-12-01", to: "2026-12-10" });
+    expect(Money.of(d.cogsMethod.detail[0]!.segments[0]!.purchases).toFixed()).toBe("0.00");
+    // Les deux mois ensemble : chaque facture une seule fois.
+    const deux = await getOperatingResult(A.ctx, [e], { from: "2026-11-01", to: "2026-12-10" });
+    const total = Money.sum(deux.cogsMethod.detail[0]!.segments.map((x) => Money.of(x.purchases)));
+    expect(total.toFixed()).toBe("120.00");
   });
 });
 
@@ -363,7 +436,9 @@ describe("Indicateurs de ventes (FIN-SALES-001)", () => {
       "comps",
       "family",
     ]);
-    expect(m.unavailable.filter((u) => u.key !== "family").every((u) => /format ALTAIR v2/.test(u.reason))).toBe(true);
+    expect(m.unavailable.filter((u) => u.key !== "family").every((u) => /il faut la colonne/.test(u.reason))).toBe(
+      true,
+    );
     const empty = await getSalesMetrics(A.ctx, [est], { from: "2024-11-01", to: "2024-11-30" });
     expect(empty.tickets).toMatchObject({ value: null, status: "missing" });
   });

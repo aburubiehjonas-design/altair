@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { seal } from "@/lib/auth/secret-box";
+import { FILE_SEAL_MAGIC } from "@/lib/team/file-crypt";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 
 /** Empreinte des migrations : si elle change (autre branche, nouvelle migration), la base est reconstruite. */
@@ -76,7 +77,8 @@ export async function resetTestDatabase() {
 }
 
 let n = 0;
-export async function makeTenant(name: string, role: Role = "owner") {
+/** `packs` : modules ouverts, sinon ceux par défaut de la base (HACCP, RH, Achats). Un module fermé n'envoie aucune notification. */
+export async function makeTenant(name: string, role: Role = "owner", packs?: string[]) {
   n++;
   const userId = await createUser({
     email: `${name.toLowerCase()}-${n}@test.local`,
@@ -85,7 +87,7 @@ export async function makeTenant(name: string, role: Role = "owner") {
   });
   const [org] = await db
     .insert(schema.organizations)
-    .values({ name, slug: `${name.toLowerCase()}-${n}` })
+    .values({ name, slug: `${name.toLowerCase()}-${n}`, ...(packs && { modulePacks: packs }) })
     .returning();
   await db.insert(schema.memberships).values({ userId, organizationId: org!.id, role });
   await db.update(schema.users).set({ createdByOrganizationId: org!.id }).where(eq(schema.users.id, userId));
@@ -119,4 +121,12 @@ export async function connectPlatformMailbox(organizationId: string) {
     .insert(schema.platformSettings)
     .values({ id: 1, mailOrganizationId: organizationId })
     .onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: organizationId } });
+}
+
+/** Pièces de salariés rendues illisibles, comme après un changement de clé : chiffrées, mais plus ouvrables. */
+export async function abimer(cond: SQL): Promise<void> {
+  const F = schema.employeeFiles;
+  const autre = Buffer.concat([FILE_SEAL_MAGIC, Buffer.from(`${seal("contenu").slice(0, -6)}AAAAAA`)]);
+  const lignes = await db.update(F).set({ data: autre }).where(cond).returning({ id: F.id });
+  if (!lignes.length) throw new Error("abimer : aucune pièce trouvée");
 }

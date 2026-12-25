@@ -30,7 +30,7 @@ export const GUIDE_LINKS: NavLink[] = [
   {
     href: "/decouvrir/solutions/pointeuse-restaurant",
     label: "Pointeuse restaurant",
-    hint: "Sur tablette, photo et signature",
+    hint: "Sur tablette, sans badge ni code",
   },
   {
     href: "/decouvrir/solutions/commande-fournisseurs-restaurant",
@@ -46,6 +46,7 @@ export const GUIDE_LINKS: NavLink[] = [
 
 export const PAGES = {
   ecosysteme: { href: "/decouvrir/ecosysteme", label: "Écosystème", hint: "Tous les modules, et ceux qui arrivent" },
+  ialtair: { href: "/decouvrir/ia-ltair", label: "IA.LTAIR", hint: "Posez une question à votre restaurant" },
   metiers: { href: "/decouvrir/metiers", label: "Solutions par métier", hint: "Du plongeur au directeur général" },
   groupes: {
     href: "/decouvrir/groupes",
@@ -57,9 +58,13 @@ export const PAGES = {
     label: "Démonstration",
     hint: "Essayez ALTAIR sans créer de compte",
   },
-  tarifs: { href: "/decouvrir/tarifs", label: "Tarifs", hint: "Un module ou tous, sans engagement" },
+  tarifs: { href: "/decouvrir/tarifs", label: "Tarifs", hint: "Un seul prix, tous les modules" },
   securite: { href: "/decouvrir/securite", label: "Sécurité", hint: "Ce qui protège vos données" },
-  pourquoi: { href: "/decouvrir/pourquoi", label: "Pourquoi ALTAIR ?", hint: "Créé par un restaurateur, pour tous" },
+  pourquoi: {
+    href: "/decouvrir/pourquoi",
+    label: "Pourquoi ALTAIR\u00a0?",
+    hint: "Créé par un restaurateur, pour tous",
+  },
   faq: { href: "/decouvrir/faq", label: "FAQ", hint: "Les questions que l'on nous pose" },
   conseils: {
     href: "/decouvrir/conseils",
@@ -67,3 +72,6 @@ export const PAGES = {
     hint: "Hygiène, équipe, achats : les règles expliquées",
   },
 } as const satisfies Record<string, NavLink>;
+
+/** Écrire ou téléphoner à ALTAIR : page publique, hors du plan de /decouvrir (elle sert aussi aux applications des stores). */
+export const CONTACT = { href: "/assistance", label: "Nous contacter" } as const satisfies NavLink;

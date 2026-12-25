@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { ProfitError, resetCorporateTaxSettings, saveCorporateTaxSettings } from "@/lib/services/finance/profit";
 import type { FormState } from "@/components/ui/action-form";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -16,7 +17,7 @@ function fail(e: unknown): FormState {
   if (e instanceof ProfitError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
     return { status: "error", message: e.message };
   console.error("[benefice]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Paramètres de l'impôt sur les sociétés estimé d'une société (droit « budget.manage », audit côté service). */
@@ -24,14 +25,15 @@ export async function saveTaxSettingsAction(_p: FormState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
-    await saveCorporateTaxSettings(s.ctx, {
+    const input = {
       companyId: str(f, "companyId"),
       reducedRateEligible: str(f, "reducedRateEligible") === "on",
       reducedRatePct: str(f, "reducedRatePct"),
       reducedThreshold: str(f, "reducedThreshold"),
       normalRatePct: str(f, "normalRatePct"),
       sourceNote: str(f, "sourceNote"),
-    });
+    };
+    await saveCorporateTaxSettings(s.ctx, input, undefined, champsInchanges(f));
     revalidatePath("/finance/benefice");
     return { status: "success", message: "Paramètres de l'impôt enregistrés." };
   } catch (e) {

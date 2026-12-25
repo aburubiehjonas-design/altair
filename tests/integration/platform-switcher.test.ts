@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PlatformAccessError, platformAccess } from "@/lib/services/platform/platform";
@@ -53,6 +54,31 @@ describe("sélecteur de restaurant de l'équipe ALTAIR", () => {
     await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, M.org.id));
     expect((await listSwitchTargets(A.userId)).find((x) => x.id === M.org.id)?.available).toBe(false);
     await db.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, M.org.id));
+  });
+
+  it("une inscription effacée n'y figure pas (C14-027)", async () => {
+    await db
+      .update(schema.organizations)
+      .set({ name: PURGED_SIGNUP_NAME })
+      .where(eq(schema.organizations.id, M.org.id));
+    expect((await listSwitchTargets(A.userId)).map((x) => x.id)).not.toContain(M.org.id);
+    await db.update(schema.organizations).set({ name: "Café" }).where(eq(schema.organizations.id, M.org.id));
+  });
+
+  it("beaucoup de clients : liste bornée, le reste se trouve par le nom du client ou du restaurant (C14-041)", async () => {
+    const premier = await listSwitchTargets(A.userId, { limit: 1 });
+    expect(premier.map((x) => x.name)).toEqual(["Bistrot"]);
+    expect((await listSwitchTargets(A.userId, { q: "CAFE" })).map((x) => x.id)).toEqual([M.org.id]);
+    const [societe] = await db
+      .insert(schema.companies)
+      .values({ organizationId: H.org.id, legalName: "Rive" })
+      .returning();
+    await db
+      .insert(schema.establishments)
+      .values({ organizationId: H.org.id, companyId: societe!.id, name: "Le Petit Zinc" });
+    expect((await listSwitchTargets(A.userId, { q: "petit zinc" })).map((x) => x.id)).toEqual([H.org.id]);
+    // Les jokers de la base sont cherchés comme du texte.
+    expect(await listSwitchTargets(A.userId, { q: "%" })).toEqual([]);
   });
 
   it("refusé à un compte client", async () => {

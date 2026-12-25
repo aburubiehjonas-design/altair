@@ -11,7 +11,8 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { D, priceRiseStatus, type DecimalInput } from "@/lib/finance";
-import { normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/price-list";
+import { cleNom } from "@/lib/format/sans-accent";
+import { variationPct, type PriceListRow } from "@/lib/imports/price-list";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformActionError } from "@/lib/services/platform/platform";
 import {
@@ -20,15 +21,10 @@ import {
   type Meta,
   type Tx,
 } from "@/lib/services/platform/platform-catalog-common";
-import {
-  accountPrices,
-  addItemsToOrganization,
-  addSuppliersAndOffers,
-  propagateOfferUpdate,
-  setAccountOfferPriceInTx,
-  linkSupplierToAccount,
-  type POffer,
-} from "@/lib/services/platform/platform-catalog-suppliers";
+import { accountPrices, addItemsToOrganization, addSuppliersAndOffers } from "@/lib/services/platform/catalogue-copie";
+import { propagateOfferUpdate } from "@/lib/services/platform/catalogue-report";
+import { setAccountOfferPriceInTx, linkSupplierToAccount } from "@/lib/services/platform/catalogue-comptes";
+import { type POffer } from "@/lib/services/platform/catalogue-commun";
 import type { PriceBasis, PreviewLine } from "@/lib/services/purchasing/price-import";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -92,7 +88,7 @@ export async function previewCatalogPriceListUnscoped(
   for (const o of offers) offersOfItem.set(o.itemId, [...(offersOfItem.get(o.itemId) ?? []), o]);
   const byName = new Map<string, typeof items>();
   for (const it of items) {
-    const n = normalizeLabel(it.name);
+    const n = cleNom(it.name);
     byName.set(n, [...(byName.get(n) ?? []), it]);
   }
   const used = new Set<string>();
@@ -102,7 +98,7 @@ export async function previewCatalogPriceListUnscoped(
       refHit && refHit.length === 1 && !used.has(refHit[0]!.itemId) ? (itemById.get(refHit[0]!.itemId) ?? null) : null;
     let viaName: (typeof items)[number] | null = null;
     if (!viaRef && r.name) {
-      const l = (byName.get(normalizeLabel(r.name)) ?? []).filter((x) => !used.has(x.id));
+      const l = (byName.get(cleNom(r.name)) ?? []).filter((x) => !used.has(x.id));
       // Plusieurs fiches du même nom (unités différentes) : celle que ce fournisseur vend déjà, sinon rien (ambigu).
       const sold = l.filter((x) => offersOfItem.has(x.id));
       viaName = l.length === 1 ? l[0]! : sold.length === 1 ? sold[0]! : null;

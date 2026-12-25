@@ -10,6 +10,7 @@
  * contrôles réussis ÷ points de tous ses contrôles.
  */
 import { DAYS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
+import { formatPhone, normalizePhoneLikeDb } from "@/lib/contact";
 import { compareNap, type FieldCompare, type NapRecord } from "./consistency";
 import { DESCRIPTION_MIN } from "./rules";
 
@@ -49,6 +50,14 @@ const FIELD_LABELS: Record<FieldCompare["field"], string> = {
   phone: "Téléphone",
   website: "Site internet",
   hours: "Horaires",
+};
+/** Accord de « différent » et « absent », et pronom de « Ajoutez-… ». */
+const ACCORD: Record<FieldCompare["field"], readonly [string, string]> = {
+  name: ["", "le"],
+  address: ["e", "la"],
+  phone: ["", "le"],
+  website: ["", "le"],
+  hours: ["s", "les"],
 };
 const FIELD_WEIGHT: Record<FieldCompare["field"], 1 | 2 | 3> = {
   name: 2,
@@ -100,11 +109,27 @@ export interface PresenceInput {
       hours: Record<string, string>;
     } | null;
   };
-  sites: readonly { code: string; label: string; check: "ok" | "a_corriger" | "a_verifier"; url: string }[];
+  sites: readonly {
+    code: string;
+    label: string;
+    check: "ok" | "a_corriger" | "a_verifier";
+    url: string;
+    checked?: boolean;
+  }[];
+}
+
+/** Horaires : seulement les jours qui diffèrent (la ligne complète a un segment par jour, du lundi au dimanche). */
+function onlyDays(line: string | null, days?: readonly Day[]): string {
+  const parts = (line ?? "").split(" · ");
+  return days?.length && parts.length === DAYS.length
+    ? parts.filter((_, i) => days.includes(DAYS[i]!)).join(" · ")
+    : (line ?? "");
 }
 
 function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: string): PresenceIssue[] {
   const name = PLATFORM_LABELS[platform];
+  const show = (f: FieldCompare, v: string | null) =>
+    f.field === "phone" ? formatPhone(normalizePhoneLikeDb(v)) || (v ?? "") : onlyDays(v, f.days);
   return fields
     .filter((f) => f.state === "different" || f.state === "absent_site")
     .map((f) => ({
@@ -113,12 +138,12 @@ function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: str
       kind: f.state === "different" ? "different" : "manquant",
       label:
         f.state === "different"
-          ? `${FIELD_LABELS[f.field]} différent sur ${name}`
-          : `${FIELD_LABELS[f.field]} absent de ${name}`,
+          ? `${FIELD_LABELS[f.field]} différent${ACCORD[f.field][0]} sur ${name}`
+          : `${FIELD_LABELS[f.field]} absent${ACCORD[f.field][0]} de ${name}`,
       advice:
         f.state === "different"
-          ? `${name} affiche « ${f.site ?? ""} » au lieu de « ${f.reference ?? ""} ».`
-          : `Ajoutez-le : « ${f.reference ?? ""} ».`,
+          ? `${name} affiche « ${show(f, f.site)} » au lieu de « ${show(f, f.reference)} ».`
+          : `Ajoutez-${ACCORD[f.field][1]} : « ${show(f, f.reference)} ».`,
       weight: FIELD_WEIGHT[f.field],
       href,
     }));
@@ -247,11 +272,14 @@ export function presenceReport(i: PresenceInput): { platforms: PlatformReport[];
         code: `site.${s.code}`,
         platform: "sites" as const,
         kind: s.check === "a_corriger" ? ("different" as const) : ("a_verifier" as const),
-        label: s.check === "a_corriger" ? `Infos à corriger sur ${s.label}` : `${s.label} à revérifier`,
+        label:
+          s.check === "a_corriger"
+            ? `Infos à corriger sur ${s.label}`
+            : `${s.label} à ${s.checked === false ? "vérifier" : "revérifier"}`,
         advice:
           s.check === "a_corriger"
-            ? "Une information y est différente : corrigez-la sur le site, puis cochez « Corrigé » dans Référencement."
-            : "Vos infos ont changé depuis la dernière vérification : ouvrez le site et vérifiez.",
+            ? "Une information y est différente : corrigez-la sur le site, puis touchez « Corrigé » dans Référencement."
+            : `${s.checked === false ? "Vos infos n'y ont jamais été vérifiées" : "Vos infos ou vos horaires ont changé depuis la dernière vérification"} : comparez-les sur le site, puis touchez « Inscrit et à jour » dans Référencement.`,
         weight: s.check === "a_corriger" ? (2 as const) : (1 as const),
         href: s.url,
         external: true,

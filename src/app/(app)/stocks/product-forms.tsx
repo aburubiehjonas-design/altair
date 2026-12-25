@@ -1,5 +1,7 @@
 "use client";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
+import { ChampsLus, ValeurLue } from "@/components/ui/champs-lus";
 import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -12,13 +14,20 @@ import {
   type ProductState,
 } from "./product-actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { ProductPicker } from "@/components/purchasing/product-picker";
 import { Stepper } from "@/components/ui/stepper";
 import { ALLERGENS } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useShownMessage } from "@/components/ui/shown-message";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { compteOuvert } from "@/lib/web/compte-ouvert";
+import { CLE_ENVOI, MESSAGE_COUPURE, sansCoupure, estMessageCoupure } from "@/lib/web/coupure-reseau";
+import { PACK_UNIT } from "@/lib/purchasing/loss-units";
+import { LOSS_QUEUE_KEY, addLoss } from "@/lib/purchasing/loss-queue";
+import { readStored, writeStored } from "@/lib/react/use-stored";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => (
@@ -66,7 +75,8 @@ export function ProductForm({
   zones: string[];
   unitLocked: boolean;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveProductAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(saveProductAction, { uneFois: true }), idle);
+  const shown = useShownMessage(s);
   const [unit, setUnit] = useState(initial.unit);
   // Unité jamais figée (porteur, 14/12/2026) : un produit déjà utilisé change d'unité, ses nombres enregistrés restent les mêmes.
   const warning = unitLocked ? unitChangeWarning(initial.unit, unit) : null;
@@ -78,9 +88,29 @@ export function ProductForm({
     startTransition(() => a(fd));
   };
   return (
-    <form action={a} onSubmit={onSubmit} className="space-y-5">
+    <form ref={shown} action={a} onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       {initial.id && <OpenedSince />}
+      {initial.id && <ValeurLue name="uniteVue" valeur={initial.unit} reponse={s} />}
+      {/* Prix, référence ou code-barres mis à jour tout seuls pendant la saisie : une case non touchée les garde (tour 63). */}
+      {initial.id && (
+        <ChampsLus
+          reponse={s}
+          valeurs={{
+            name: initial.name,
+            category: initial.category,
+            family: initial.family,
+            storageZone: initial.storageZone,
+            packLabel: initial.packLabel,
+            packSize: initial.packSize,
+            defaultSupplierId: initial.defaultSupplierId,
+            supplierRef: initial.supplierRef,
+            barcode: initial.barcode,
+            catalogPriceHt: initial.catalogPriceHt,
+            vatRate: vatOptionValue(initial.vatRate),
+          }}
+        />
+      )}
       <datalist id="p-zones">
         {zones.map((z) => (
           <option key={z} value={z} />
@@ -105,7 +135,9 @@ export function ProductForm({
             aria-describedby="p-unit-hint"
           >
             {(units.includes(unit) ? units : [unit, ...units]).map((u) => (
-              <option key={u}>{u}</option>
+              <option key={u} value={u}>
+                {u}
+              </option>
             ))}
           </Select>
           <p
@@ -146,7 +178,12 @@ export function ProductForm({
           />
         </div>
         <div>
-          <Label htmlFor="p-pack">Conditionnement d&apos;achat</Label>
+          <Label
+            htmlFor="p-pack"
+            aide="La façon dont le fournisseur vous le livre : carton de 6, sac de 25 kg, bidon de 5 L."
+          >
+            Conditionnement
+          </Label>
           <Input id="p-pack" name="packLabel" defaultValue={initial.packLabel} placeholder="Ex. Colis, Carton" />
         </div>
         <div>
@@ -180,7 +217,9 @@ export function ProductForm({
                 className="w-20"
               >
                 {CONTENT_UNITS.map((u) => (
-                  <option key={u}>{u}</option>
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
                 ))}
               </Select>
             </div>
@@ -248,7 +287,10 @@ export function ProductForm({
         open={!!(initial.allergens?.length || initial.allergenTraces?.length)}
       >
         <summary className="text-sm font-medium">
-          Allergènes <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span>
+          <span>
+            Allergènes{" "}
+            <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span>
+          </span>
         </summary>
         <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
         <input type="hidden" name="allergensVerifiedShown" value="1" />
@@ -302,7 +344,7 @@ export function SettingsForm({
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className={`w-full text-sm ${compact ? "" : PHONE_CARDS_TROIS}`}>
           <thead className="text-xs font-semibold text-muted">
             <tr>
               {!compact && <th className="py-2 text-left">Produit</th>}
@@ -322,13 +364,21 @@ export function SettingsForm({
             {rows.map((r) => (
               <tr key={r.itemId} className="border-t border-border/70">
                 {!compact && (
-                  <td className="py-2 pr-3">
+                  <td className="py-2 pr-3 max-md:font-medium">
                     {r.name}
+                    {/* Au téléphone, l'unité est dite une fois ici et non sous chaque case (C03-175). */}
+                    <span className="ml-2 text-xs text-muted md:hidden">en {r.unit}</span>
                     {r.family && <span className="ml-2 text-xs text-muted">{r.family}</span>}
                   </td>
                 )}
-                <td className="py-2 pr-3">
-                  <div className="flex items-center gap-2">
+                <td className="py-2 pr-3" data-label="Stock minimum">
+                  <div className="flex flex-wrap items-center gap-x-2">
+                    {/* Ce qui était affiché : seules les lignes changées partent (tour 62). */}
+                    <input
+                      type="hidden"
+                      name={`was:${r.itemId}`}
+                      value={JSON.stringify([r.unit, r.minStock, r.targetStock, r.overstockDays ?? ""])}
+                    />
                     <Input
                       aria-label={`Stock minimum ${r.name}`}
                       name={`min:${r.itemId}`}
@@ -337,11 +387,11 @@ export function SettingsForm({
                       className="h-8 w-24 text-right"
                       placeholder="—"
                     />
-                    <span className="text-xs text-muted">{r.unit}</span>
+                    <span className={`text-xs text-muted ${compact ? "" : "max-md:hidden"}`}>{r.unit}</span>
                   </div>
                 </td>
-                <td className="py-2">
-                  <div className="flex items-center gap-2">
+                <td className="py-2" data-label="Stock cible">
+                  <div className="flex flex-wrap items-center gap-x-2">
                     <Input
                       aria-label={`Stock cible ${r.name}`}
                       name={`target:${r.itemId}`}
@@ -350,11 +400,11 @@ export function SettingsForm({
                       className="h-8 w-24 text-right"
                       placeholder="—"
                     />
-                    <span className="text-xs text-muted">{r.unit}</span>
+                    <span className={`text-xs text-muted ${compact ? "" : "max-md:hidden"}`}>{r.unit}</span>
                   </div>
                 </td>
                 {withOverstock && (
-                  <td className="py-2 pl-3">
+                  <td className="py-2 pl-3" data-label="Surstock (jours)">
                     <Input
                       aria-label={`Surstock ${r.name}`}
                       name={`overstock:${r.itemId}`}
@@ -380,6 +430,26 @@ export function SettingsForm({
 
 const COMPATIBLE: Record<string, string[]> = { kg: ["kg", "g"], g: ["g", "kg"], L: ["L", "cl"], cl: ["cl", "L"] };
 
+const sendLoss = sansCoupure(recordLossAction, { uneFois: true, attente: () => 20_000 });
+/** Perte gardée sur l'appareil ; stockage plein ou refusé : `prev`, la saisie reste à l'écran. */
+function keepLoss(prev: ProductState, f: FormData, label: string, tried: boolean): ProductState {
+  const kept = f.get(CLE_ENVOI);
+  const next = addLoss(readStored(LOSS_QUEUE_KEY), {
+    key: typeof kept === "string" ? kept : crypto.randomUUID(),
+    label,
+    fields: [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string"),
+    account: compteOuvert() ?? undefined,
+    ...(tried ? { triedAt: Date.now() } : {}),
+  });
+  if (next) writeStored(LOSS_QUEUE_KEY, next);
+  return next && readStored(LOSS_QUEUE_KEY) === next
+    ? {
+        status: "success",
+        message: `${tried ? "Envoi impossible" : "Pas de réseau"} : perte gardée sur cet appareil, elle partira toute seule.`,
+      }
+    : { ...prev, status: "error", message: MESSAGE_COUPURE };
+}
+
 export function LossForm({
   establishments,
   items,
@@ -390,12 +460,19 @@ export function LossForm({
   /** Unités proposées (AC-16) : unité de stock, contenance (cl, g…) et colis. */
   items: { id: string; name: string; unit: string; units?: { value: string; label: string }[] }[];
   reasons: readonly Opt[];
-  defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string };
+  defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string; quantity?: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(recordLossAction), idle);
-  const aSubmit = useKeptSubmit(s, a);
-  const [itemId, setItemId] = useState(defaults.itemId ?? items[0]?.id ?? "");
-  const [qty, setQty] = useState("");
+  const [itemId, setItemId] = useState(defaults.itemId ?? "");
+  const label = (f: FormData) =>
+    `${items.find((i) => i.id === f.get("itemId"))?.name ?? "Produit"} · ${String(f.get("quantity"))} ${String(f.get("unit"))}`;
+  const [s, a, p] = useEnvoiGarde(async (prev: ProductState, f: FormData): Promise<ProductState> => {
+    // Hors ligne : rien ne part, la perte attend sur l'appareil (KeptLosses l'envoie).
+    if (!navigator.onLine) return keepLoss(prev, f, label(f), false);
+    const r = await sendLoss(prev, f);
+    return r.status === "error" && estMessageCoupure(r.message) ? keepLoss(r, f, label(f), true) : r;
+  }, idle);
+  const aSubmit = useKeptSubmit(s, a, { offline: true });
+  const [qty, setQty] = useState(defaults.quantity ?? "");
   if (useChanged(s) && s.status === "success") {
     setQty("");
   }
@@ -427,13 +504,14 @@ export function LossForm({
         <Label htmlFor="l-item" required>
           Produit
         </Label>
-        <Select id="l-item" name="itemId" value={itemId} onChange={(e) => setItemId(e.target.value)}>
-          {items.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name}
-            </option>
-          ))}
-        </Select>
+        <ProductPicker
+          id="l-item"
+          items={items.map((i) => ({ id: i.id, name: i.name }))}
+          value={itemId}
+          onChange={setItemId}
+          initial={defaults.itemId}
+          required
+        />
       </div>
       <div className="grid grid-cols-[1fr_6rem] items-end gap-3">
         <div>
@@ -446,6 +524,7 @@ export function LossForm({
           <Label htmlFor="l-unit" required>
             Unité
           </Label>
+          <input type="hidden" name="colisLu" value={units.find((u) => u.value === PACK_UNIT)?.label ?? ""} />
           <Select id="l-unit" name="unit" key={itemId} defaultValue={item?.unit}>
             {units.map((u) => (
               <option key={u.value} value={u.value}>
@@ -471,6 +550,11 @@ export function LossForm({
         <Label htmlFor="l-comment">Commentaire</Label>
         <Input id="l-comment" name="comment" placeholder="Facultatif" />
       </div>
+      {!items.length && (
+        <p className="text-xs text-muted">
+          Créez d&apos;abord un produit dans Stock : il pourra ensuite être choisi ici.
+        </p>
+      )}
       <Button type="submit" size="sm" disabled={p || !items.length}>
         {p ? "Enregistrement…" : "Déclarer la perte"}
       </Button>
@@ -479,14 +563,18 @@ export function LossForm({
   );
 }
 
-export function CancelLossForm({ id }: { id: string }) {
+export function CancelLossForm({ id, name }: { id: string; name: string }) {
   const [s, a, p] = useActionState(sansCoupure(cancelLossAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs text-muted hover:text-danger">
-        Annuler
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 px-1 text-xs text-muted hover:text-danger lg:min-h-0"
+      >
+        Annuler<span className="sr-only"> la perte de {name}</span>
       </button>
     );
   return (
@@ -494,7 +582,8 @@ export function CancelLossForm({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <Input
         name="reason"
-        aria-label="Motif d'annulation"
+        aria-label={`Motif d'annulation de la perte de ${name}`}
+        autoFocus
         placeholder="Motif"
         className="h-8 w-36 text-xs"
         required
@@ -515,7 +604,10 @@ function AllergenPicker({ contains, traces }: { contains: string[]; traces: stri
   return (
     <div className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
       {ALLERGENS.map((a) => (
-        <div key={a.code} className="flex items-center justify-between gap-3 border-b border-border/50 py-1.5 text-sm">
+        <div
+          key={a.code}
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 py-1.5 text-sm"
+        >
           <span title={a.hint}>{a.label}</span>
           <span className="flex items-center gap-4 text-xs text-muted">
             <label className="flex items-center gap-1.5">

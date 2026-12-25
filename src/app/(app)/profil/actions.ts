@@ -2,7 +2,7 @@
 import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requirePage, requestMeta } from "@/lib/auth/session";
+import { readPushDeviceCookie, requirePage, requestMeta } from "@/lib/auth/session";
 import {
   AccountError,
   beginTotpEnrollment,
@@ -14,6 +14,8 @@ import {
   regenerateRecoveryCodes,
 } from "@/lib/services/account/account";
 import { asForm } from "@/lib/web/action-args";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null };
 export type EnrollState = FormState & {
@@ -29,7 +31,11 @@ async function guard<T extends FormState>(fn: () => Promise<T>, fallback: T): Pr
   } catch (e) {
     if (e instanceof AccountError) return { ...fallback, status: "error", message: e.message };
     console.error("[profil]", e);
-    return { ...fallback, status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return {
+      ...fallback,
+      status: "error",
+      message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant.",
+    };
   }
 }
 
@@ -45,9 +51,17 @@ export async function changePasswordAction(_p: FormState, f: FormData): Promise<
   if (!cur.success) return { status: "error", message: cur.error.issues[0]!.message };
   return guard(
     async () => {
-      await changePassword(s.user.id, { current: cur.data, next, keepSessionId: s.sessionId }, await requestMeta());
+      const r = await changePassword(
+        s.user.id,
+        { current: cur.data, next, keepSessionId: s.sessionId, keepPushId: await readPushDeviceCookie() },
+        await requestMeta(),
+      );
+      if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
       revalidatePath("/profil");
-      return { status: "success", message: "Mot de passe modifié. Vos autres sessions ont été fermées." } as FormState;
+      return {
+        status: "success",
+        message: "Mot de passe modifié. Vos autres appareils ont été déconnectés.",
+      } as FormState;
     },
     { status: "idle", message: null },
   );
@@ -64,13 +78,16 @@ export async function changeLoginAction(_p: FormState, f: FormData): Promise<For
         s.user.id,
         { current: cur.data, email: String(f.get("email") ?? ""), username: String(f.get("username") ?? "") },
         await requestMeta(),
+        undefined,
+        champsInchanges(f),
       );
       revalidatePath("/profil");
+      if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
       revalidatePath("/administration");
       const what = [r.emailChanged && "e-mail", r.usernameChanged && "nom d'utilisateur"].filter(Boolean).join(" et ");
       return {
         status: "success",
-        message: `Identifiant enregistré (${what}). Utilisez-le à votre prochaine connexion.`,
+        message: `Identifiant enregistré (${what}). Utilisez-le à votre prochaine connexion.${r.ficheAutreAdresse ? " Vos documents à signer partent encore à l'adresse de votre fiche salarié : demandez à votre responsable de la changer aussi." : ""}`,
       } as FormState;
     },
     { status: "idle", message: null },
@@ -108,7 +125,7 @@ export async function enrollAction(prev: EnrollState, f: FormData): Promise<Enro
       await cancelTotpEnrollment(s.user.id);
       return { step: "start", status: "idle", message: null };
     }
-    return { ...prev, status: "error", message: "Action inconnue." };
+    return { ...prev, status: "error", message: "Action non reconnue : rechargez la page." };
   }, prev);
 }
 

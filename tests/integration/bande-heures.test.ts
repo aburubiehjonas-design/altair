@@ -3,8 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, monthPlanningData, setAbsence } from "@/lib/services/team/planning";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import {
   asBankDays,
   hourBankBalances,
@@ -138,10 +141,31 @@ describe("bande d'heures", () => {
     expect(p.hourBank).toBe(true);
     // 4 semaines de janvier (lundis 5, 12, 19, 26) × 4 h structurelles (36e à 39e heure), rien au-delà.
     expect(p.rows[0]!.split).toMatchObject({ ot10: 4 * 4 * 60, ot20: 0, ot50: 0 });
+    // Embauche un jeudi (C02-183) : 4 jours sur 7 de la première semaine, soit 4 h × 4/7, puis des semaines entières.
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Jeudi",
+      birthName: "Exemple",
+      contract: { kind: "cdi", startDate: "2026-01-15", position: "Serveur", weeklyHours: "39", hourlyRateGross: "14" },
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: id,
+      date: "2026-01-16",
+      startTime: "09:00",
+      endTime: "16:00",
+    });
+    const late = (await payrollMonth(A.ctx, est, "2026-01")).rows.find((r) => r.employee.id === id)!;
+    expect(late.split.ot10).toBe(Math.round((4 * 60 * 4) / 7) + 2 * 4 * 60);
+    expect(late.contractOt.ot10).toBe(late.split.ot10); // déjà dans le salaire : rien à ajouter au bulletin
     const m = await monthPlanningData(A.ctx, est, "2026-01");
-    expect(m.groups[0]!.rows[0]!.bank).toBe("0h");
+    expect(m.groups.flatMap((g) => g.rows).find((r) => r.name.includes("Karim"))!.bank).toBe("0h");
     const f = await monthPlanningData(A.ctx, est, "2026-02");
-    expect(f.groups[0]!.rows[0]!.cells[21]).toMatchObject({ text: "RB", style: "recup_bande" });
+    expect(f.groups.flatMap((g) => g.rows).find((r) => r.name.includes("Karim"))!.cells[21]).toMatchObject({
+      text: "RB",
+      style: "recup_bande",
+    });
     await expect(
       setHourBank({ ...A.ctx, role: "staff", permissions: new Set(["team.view"]) }, est, false),
     ).rejects.toThrow();
@@ -151,5 +175,93 @@ describe("bande d'heures", () => {
     expect(hourBankYearEndAlert("2026-11-01")).toBe(true);
     expect(hourBankYearEndAlert("2027-01-03")).toBe(true);
     expect(hourBankYearEndAlert("2027-01-04")).toBe(false);
+  });
+
+  const hire = async (firstName: string) =>
+    (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Test",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-04-06",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "14",
+        },
+      })
+    ).id;
+  const shift = (employeeId: string, date: string) =>
+    createShift(A.ctx, { establishmentId: est, employeeId, date, startTime: "09:00", endTime: "16:00" });
+
+  it("C02-027 : avenant en milieu de semaine, les deux compteurs comptent chaque jour avec son contrat", async () => {
+    const id = await hire("Avenant");
+    const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
+    await addContract(A.ctx, id, {
+      kind: "cdi",
+      startDate: "2026-04-09",
+      position: "Serveur",
+      weeklyHours: "42",
+      hourlyRateGross: "14",
+      amendsId: c!.id,
+      retroReason: "Avenant signé le 8 avril",
+    });
+    for (let i = 0; i < 5; i++) await shift(id, addDays("2026-04-06", i));
+    const [k] = await hourBankBalances(A.ctx, est, "2026-04-12", { employeeId: id });
+    // 3 jours à 35 h et 4 jours à 42 h : 39 h dues, 35 h faites.
+    expect(k!.weeks.map((w) => [w.base / 60, w.done / 60])).toEqual([[39, 35]]);
+    expect(k!.balance).toBe(-4 * 60);
+    expect((await cumulativeBalances(A.ctx, est, "2026-04-06")).get(id)).toEqual({
+      minutes: -4 * 60,
+      since: "2026-04-06",
+    });
+  });
+
+  it("C02-028 : un salarié seulement pointé, jamais planifié, a bien un compteur", async () => {
+    const id = await hire("Pointage");
+    const punch = (day: string, kind: "in" | "out", hour: string) =>
+      db.insert(schema.clockEvents).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        employeeId: id,
+        kind,
+        at: new Date(`${day}T${hour}:00+02:00`),
+        day,
+        source: "borne",
+        status: "ok",
+        createdBy: A.ctx.userId,
+      });
+    for (let i = 0; i < 4; i++) {
+      await punch(addDays("2026-04-13", i), "in", "09:00");
+      await punch(addDays("2026-04-13", i), "out", "18:00");
+    }
+    const [k] = await hourBankBalances(A.ctx, est, "2026-04-19", { employeeId: id });
+    expect(k!.weeks.map((w) => [w.monday, w.base / 60, w.done / 60])).toEqual([["2026-04-13", 35, 36]]);
+    expect(k!.balance).toBe(60);
+    expect((await cumulativeBalances(A.ctx, est, "2026-04-13")).get(id)!.minutes).toBe(60);
+  });
+
+  it("C02-029 : congé du mercredi au dimanche, le planning compte comme la bande d'heures (dimanche non crédité)", async () => {
+    const id = await hire("Conge");
+    await shift(id, "2026-04-20");
+    for (let i = 2; i < 7; i++)
+      await setAbsence(A.ctx, { employeeId: id, date: addDays("2026-04-20", i), kind: "conge_paye" });
+    const [k] = await hourBankBalances(A.ctx, est, "2026-04-26", { employeeId: id });
+    // 7 h faites + 4 jours de congé à 7 h = 35 h : écart nul (avant : + 7 h au planning).
+    expect(k!.balance).toBe(0);
+    expect((await cumulativeBalances(A.ctx, est, "2026-04-20")).get(id)!.minutes).toBe(0);
+  });
+
+  it("une absence posée après l'ouverture de la page retire aussitôt le service du jour", async () => {
+    const id = await hire("Relecture");
+    for (let i = 0; i < 2; i++) await shift(id, addDays("2026-04-27", i));
+    // Équipe entière : lecture gardée en mémoire (deux salariés au moins).
+    const fait = async () =>
+      (await hourBankBalances(A.ctx, est, "2026-05-03")).find((e) => e.id === id)!.weeks[0]!.days[0]!.done / 60;
+    expect(await fait()).toBe(7);
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-04-27", kind: "absence_injustifiee" });
+    expect(await fait()).toBe(0);
   });
 });

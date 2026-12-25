@@ -59,12 +59,25 @@ export function issueStage(i: { status: string; quotes: { status: string }[]; in
   return { stage: "signalee", closed: false, waitingInvoice: false };
 }
 
+/** Étapes passées sans avoir eu lieu (réparée sans devis validé, par exemple) : jamais montrées comme faites. */
+export function skippedStages(i: { quotes: { status: string }[] }): Set<IssueStage> {
+  const skipped = new Set<IssueStage>();
+  if (!i.quotes.length) skipped.add("devis");
+  if (!i.quotes.some((q) => q.status === "valide")) skipped.add("valide");
+  return skipped;
+}
+
 /* ──────────────── Rapprochement d'une facture Pennylane ──────────────── */
 
 /** Écart de montant toléré entre devis validé et facture (déplacement, pièce un peu plus chère…). */
 export const AMOUNT_TOLERANCE_PCT = 10;
 /** Factures examinées : à partir de 15 jours avant le devis. */
 export const MATCH_DAYS_BEFORE = 15;
+/**
+ * Au-delà de six mois après la réparation, une facture du même réparateur au même prix est celle d'une autre visite : elle
+ * reste proposée, une personne choisit. Avant, elle se rattachait seule à la vieille panne jamais facturée (C06-116).
+ */
+export const MATCH_DAYS_AFTER_REPAIR = 180;
 export const NAME_MIN_SIMILARITY = 0.6;
 
 export interface MatchTarget {
@@ -154,6 +167,20 @@ export function autoMatch(scored: readonly ScoredCandidate[]): ScoredCandidate |
   return ok.length === 1 ? ok[0]! : null;
 }
 
+/**
+ * Même règle pour plusieurs pannes à la fois : une facture qui va à deux pannes (même réparateur, prix proche) n'est
+ * rattachée à aucune. Elle reste proposée sur les deux et une personne choisit (C06-082).
+ */
+export function autoMatches(scored: readonly (readonly ScoredCandidate[])[]): (ScoredCandidate | null)[] {
+  const claims = new Map<string, number>();
+  for (const list of scored)
+    for (const s of list) if (s.amountOk) claims.set(s.candidate.id, (claims.get(s.candidate.id) ?? 0) + 1);
+  return scored.map((list) => {
+    const best = autoMatch(list);
+    return best && claims.get(best.candidate.id) === 1 ? best : null;
+  });
+}
+
 const normalized = (s: string) =>
   s
     .toLowerCase()
@@ -193,6 +220,9 @@ export interface CostReport {
   byEquipment: { id: string; name: string; months: string[]; bucket: CostBucket }[];
   byRepairer: { name: string; bucket: CostBucket }[];
 }
+
+/** Au moins un montant HT connu : sinon le total « 0,00 € » dirait que rien n'a été dépensé. */
+export const htKnown = (b: Pick<CostBucket, "count" | "ttcOnlyCount">) => b.count > b.ttcOnlyCount;
 
 const empty = (): CostBucket => ({ totalHt: "0.00", count: 0, ttcOnly: "0.00", ttcOnlyCount: 0 });
 function add(b: CostBucket, l: CostLine) {
@@ -246,8 +276,17 @@ export function buildCostReport(year: number, lines: readonly CostLine[]): CostR
   };
 }
 
-/** Part du chiffre d'affaires HT (en %, 1 décimale) ; null sans chiffre d'affaires. */
+/** Part du chiffre d'affaires HT (en %, 1 décimale, 2 sous 0,1 %) ; null sans chiffre d'affaires. */
 export function shareOfRevenue(costHt: string, revenueHt: string | null): string | null {
   if (revenueHt === null || new D(revenueHt).lte(0)) return null;
-  return new D(costHt).times(100).div(new D(revenueHt)).toDecimalPlaces(1).toFixed(1);
+  const part = new D(costHt).times(100).div(new D(revenueHt));
+  // Petite part : deux décimales, sinon une vraie dépense s'afficherait « 0,0 % ».
+  return part.gt(0) && part.lt("0.1") ? part.toDecimalPlaces(2).toFixed(2) : part.toDecimalPlaces(1).toFixed(1);
 }
+
+/**
+ * Une porte, une ampoule ou une fuite n'est pas un équipement : elle se signale sur cette ligne, créée au premier signalement.
+ */
+export const PREMISES = "locaux";
+export const PREMISES_NAME = "Locaux (porte, éclairage, eau)";
+export const isPremises = (e: { kind: string; name: string }) => e.kind === "autre" && e.name === PREMISES_NAME;

@@ -56,6 +56,30 @@ describe("Correspondance automatique par nom (FIN-PENNY-001)", () => {
       rh: "payroll",
       Marketing: "marketing",
     });
+    // C19-093 : pluriels courants, et dépenses que le mot « vente », « caisse » ou « remboursement » faisait ignorer.
+    const more = {
+      Boissons: "beverage",
+      Bières: "beverage",
+      "Alcools et softs": "beverage",
+      "Cafés et thés": "beverage",
+      "Eaux minérales": "beverage",
+      Eau: "energy",
+      "Achats alimentaires et boissons": "food",
+      Boulangerie: "food",
+      Surgelés: "food",
+      "Emballages vente à emporter": "cleaning_maintenance",
+      "Entretiens et réparations": "cleaning_maintenance",
+      "Caisse enregistreuse": "telecom_software",
+      Téléphonie: "telecom_software",
+      "Cotisation bancaire": "bank_fees",
+      "Cotisations retraite": "payroll",
+      "Remboursement de frais": "other",
+      "Virements internes": "ignore",
+      Emprunts: "ignore",
+      "Encaissements CB": "ignore",
+      "TheFork commissions": "platform_commissions",
+    };
+    expect(Object.fromEntries(Object.keys(more).map((l) => [l, suggestTarget(l)]))).toEqual(more);
     expect(suggestTarget("Ventes restaurant")).toBe("ignore");
     expect(suggestTarget("Truc inconnu")).toBeNull();
     expect(isUncategorized("Non  catégorisé")).toBe(true);
@@ -264,6 +288,22 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
     });
     expect(sameDay.skipped.map((x) => [x.recordId, x.reason])).toEqual([["s1", "to_confirm"]]);
     expect(sameDay.purchases.map((x) => x.invoiceId)).toEqual(["pennylane:s2:food"]);
+  });
+
+  it("sans pièce Pennylane : rien à compter ni à signaler, même avec des achats ALTAIR", () => {
+    const doc = {
+      invoiceId: "a1",
+      establishmentId: "E1",
+      number: "F-1",
+      supplier: "Primeur",
+      date: "2026-11-02",
+      totalHt: "10.00",
+    } as unknown as Parameters<typeof pennylaneChargeLines>[0]["altairPurchases"][number];
+    expect(pennylaneChargeLines({ invoices: [], mapping: new Map(), altairPurchases: [doc] })).toEqual({
+      lines: [],
+      purchases: [],
+      skipped: [],
+    });
   });
 
   it("NEW-006 : relevé mensuel Pennylane qui récapitule des livraisons saisies dans ALTAIR : jamais compté deux fois", () => {

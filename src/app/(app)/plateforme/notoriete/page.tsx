@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { readPromotion } from "@/lib/services/platform/promotion";
@@ -46,7 +47,7 @@ export default async function NotorieteGooglePage() {
     a.doneOn ?? (a.auto === "socials" ? (hasSocials ? "auto" : undefined) : promo.done[a.id]);
   const todo = GOOGLE_ACTIONS.filter((a) => !doneOf(a)).length;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="grid gap-6">
         <Card data-promo-actions>
           <CardTitle
@@ -105,47 +106,47 @@ export default async function NotorieteGooglePage() {
           <CardTitle hint="Les recherches que tapent les restaurateurs, et la page d'ALTAIR qui y répond. « Voir » ouvre Google en France.">
             Recherches visées
           </CardTitle>
-          <div className="grid gap-5">
-            {segments.map((seg) => {
-              const list = KEYWORDS.filter((k) => k.segment === seg);
-              if (list.length === 0) return null;
-              return (
-                <section key={seg}>
-                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
-                    {SEGMENT_LABEL[seg]}
-                  </h3>
-                  <ul className="divide-y divide-border rounded-lg border border-border">
-                    {list.map((k) => (
-                      <li
-                        key={k.query}
-                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0 px-3 py-2"
-                      >
-                        <span className="text-sm font-medium text-fg">« {k.query} »</span>
-                        <span className="flex items-center gap-3 text-sm">
-                          <Link
-                            href={k.page}
-                            target="_blank"
-                            className="inline-flex min-h-11 items-center text-muted hover:text-fg lg:min-h-0"
-                          >
-                            {PAGE_LABEL[k.page] ?? k.page}
-                          </Link>
+          <PhoneFold label={`Voir les ${KEYWORDS.length} recherches`}>
+            <div className="gap-x-6 lg:columns-2">
+              {segments.map((seg) => {
+                const list = KEYWORDS.filter((k) => k.segment === seg);
+                if (list.length === 0) return null;
+                return (
+                  <section key={seg} className="mb-5 break-inside-avoid">
+                    <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                      {SEGMENT_LABEL[seg]}
+                    </h3>
+                    <ul className="divide-y divide-border rounded-lg border border-border">
+                      {list.map((k) => (
+                        <li key={k.query} className="flex items-center justify-between gap-3 px-3 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium text-fg">« {k.query} »</span>
+                            <Link
+                              href={k.page}
+                              target="_blank"
+                              className="inline-flex min-h-6 items-center text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
+                            >
+                              {PAGE_LABEL[k.page] ?? k.page}
+                            </Link>
+                          </span>
                           <a
                             href={googleSearchUrl(k.query)}
                             target="_blank"
                             rel="noopener"
-                            className="inline-flex min-h-11 items-center gap-1 font-medium text-accent hover:underline lg:min-h-0"
+                            aria-label={`Voir « ${k.query} » dans Google`}
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline"
                           >
                             Voir
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                           </a>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          </PhoneFold>
         </Card>
       </div>
 
@@ -207,19 +208,21 @@ export default async function NotorieteGooglePage() {
           <CardTitle hint="À recoller dans App Store Connect, champ « Mots-clés » de chaque application (100 caractères au plus).">
             Mots-clés des applications
           </CardTitle>
-          <ul className="grid gap-2">
-            {STORE_KEYWORDS.map((k) => (
-              <li key={k.app} className="rounded-lg bg-surface-2 p-3">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-fg">{k.app}</span>
-                  <CopyButton text={k.keywords} label="Copier" />
-                </span>
-                <span className="mt-1 block text-xs text-muted [overflow-wrap:anywhere]">
-                  {k.keywords.replaceAll(",", ",\u200b")}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <PhoneFold label={`Voir les ${STORE_KEYWORDS.length} applications`}>
+            <ul className="grid gap-2">
+              {STORE_KEYWORDS.map((k) => (
+                <li key={k.app} className="rounded-lg bg-surface-2 p-3">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-fg">{k.app}</span>
+                    <CopyButton text={k.keywords} label="Copier" />
+                  </span>
+                  <span className="mt-1 block text-xs text-muted [overflow-wrap:anywhere]">
+                    {k.keywords.replaceAll(",", ",\u200b")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </PhoneFold>
         </Card>
         <Alert tone="info" title="Pas de fiche Google pour ALTAIR">
           {GBP_NOTE.text}{" "}

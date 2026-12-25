@@ -27,6 +27,12 @@ export interface RetentionRule {
 const CNIL_RH = "CNIL, référentiel gestion des ressources humaines (02/04/2026)";
 const CNIL_COM = "CNIL, référentiel gestion des activités commerciales";
 
+/**
+ * Bulletins de paie remis en ligne : l'employeur garantit au salarié d'y accéder 50 ans, ou jusqu'à 6 ans après l'âge de la
+ * retraite d'office (Code du travail D3243-8, vérifié le 25/12/2026). ALTAIR tient la première, à compter du dépôt.
+ */
+export const PAYSLIP_MONTHS = 600;
+
 export const RETENTION_RULES: readonly RetentionRule[] = [
   {
     key: "salarie_identite",
@@ -36,8 +42,8 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     months: 60,
     action: "anonymiser",
     effect:
-      "Nom, naissance, adresse, coordonnées, titre de séjour, santé et contact d'urgence retirés ; documents, contrats signés en ligne, candidature, entretiens, mutuelle et signature effacés ; compte de connexion anonymisé s'il ne sert plus ailleurs. Matricule, poste, dates et heures restent.",
-    source: `${CNIL_RH} ; Code du travail R1221-26 (registre unique du personnel)`,
+      "Nom, naissance, adresse, coordonnées, titre de séjour, santé et contact d'urgence retirés ; documents, contrats signés en ligne, candidature, entretiens, mutuelle et signature effacés ; compte de connexion anonymisé s'il ne sert plus ailleurs. Matricule, poste, dates et heures restent. Bulletins de paie déposés dans ALTAIR gardés 50 ans, avec le nom et la date de naissance pour pouvoir les rendre au salarié.",
+    source: `${CNIL_RH} ; Code du travail R1221-26 (registre unique du personnel) et D3243-8 (bulletins)`,
   },
   {
     key: "salarie_banque",
@@ -195,6 +201,10 @@ export const DEVICE_MONTHS = 12;
 export const THROTTLE_HOURS = 24;
 /** Sessions et codes de connexion : effacés 30 jours après leur expiration. */
 export const EXPIRED_SESSION_DAYS = 30;
+/** Pièces jointes d'e-mails : effacées chaque nuit dès que leur e-mail n'est plus gardé ; 2 jours de marge (C12-019). */
+export const ORPHAN_ATTACHMENT_DAYS = 2;
+/** Conversations avec IA.LTAIR : effacées un an après la dernière question (v0.907). */
+export const CONVERSATION_DAYS = 365;
 /**
  * Adresse IP du journal « qui a fait quoi » : effacée 1 an après l'action (choix du porteur du 16/12/2026, v0.498).
  * Le reste de la ligne est gardé : le journal est une preuve. La durée est aussi inscrite en base (garde de `audit_log`).
@@ -202,6 +212,17 @@ export const EXPIRED_SESSION_DAYS = 30;
 export const AUDIT_IP_MONTHS = 12;
 /** Lignes traitées au plus par nuit (le reste passe la nuit suivante). */
 export const AUDIT_IP_BATCH = 20_000;
+
+/** Règles rangées par sujet pour l'écran « Durées de conservation » : chaque règle est dans un seul groupe (testé). */
+export const RETENTION_GROUPS: readonly { title: string; keys: readonly RetentionRuleKey[] }[] = [
+  { title: "Équipe", keys: ["salarie_identite", "salarie_banque", "pointages", "signatures", "candidats"] },
+  {
+    title: "Clients",
+    keys: ["clients", "prospects", "devis_acceptes", "devis_autres", "reservations", "liste_attente", "marketing"],
+  },
+  { title: "Hygiène", keys: ["photos_haccp"] },
+  { title: "ALTAIR", keys: ["telechargements", "emails"] },
+];
 
 export const ruleOf = (key: string) => RETENTION_RULES.find((r) => r.key === key) ?? null;
 export const durationLabel = (months: number) =>

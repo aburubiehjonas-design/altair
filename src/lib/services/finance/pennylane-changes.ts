@@ -4,12 +4,15 @@
  * transactions}, `start_date` = dernier changement vu, 4 semaines gardées) et relit Pennylane dès qu'une pièce a changé.
  * Seulement pour les connexions dont la lecture automatique est activée. Tâche planifiée du serveur, sans personne derrière.
  */
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { open } from "@/lib/auth/secret-box";
+import { organisationOuverte } from "@/lib/services/core/access";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, pennylaneGet, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
 import { PENNYLANE_PROVIDER, runPennylaneSync } from "@/lib/services/finance/pennylane";
 
+type Reperes = Record<(typeof CHANGE_FEEDS)[number], string>;
 const CHANGE_FEEDS = ["supplier_invoices", "customer_invoices", "transactions"] as const;
 /** Audit Finance FI-12 (v0.601) : listes à relire pour chaque journal changé (une opération change aussi le solde). */
 const FEED_KINDS: Record<(typeof CHANGE_FEEDS)[number], PennylaneKind[]> = {
@@ -19,12 +22,19 @@ const FEED_KINDS: Record<(typeof CHANGE_FEEDS)[number], PennylaneKind[]> = {
 };
 export const CHANGES_EVERY_MS = 5 * 60_000;
 
-/** Lit les changements d'une connexion ; rend le nombre de pièces changées et le nouveau repère. */
-async function readChanges(token: string, since: string, fetcher?: Fetcher) {
+const isDate = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
+
+/**
+ * Lit les changements d'une connexion ; rend le nombre de pièces changées et le nouveau repère de chaque journal. Un repère
+ * par journal (C12-049) : avec un seul, une opération vue à 10:05:02 cachait une facture changée à 10:05:01, juste après la
+ * lecture du journal des factures ; elle attendait la lecture complète du lendemain.
+ */
+async function readChanges(token: string, reperes: Reperes, fetcher?: Fetcher) {
   let changed = 0;
-  let last = since;
+  const last = { ...reperes };
   const kinds = new Set<PennylaneKind>();
   for (const feed of CHANGE_FEEDS) {
+    const since = reperes[feed];
     const body = (await pennylaneGet(token, `/changelogs/${feed}`, { start_date: since, limit: "1000" }, fetcher)) as {
       items?: unknown;
       has_more?: unknown;
@@ -37,7 +47,7 @@ async function readChanges(token: string, since: string, fetcher?: Fetcher) {
     const n = fresh.length + (body?.has_more ? 1 : 0);
     changed += n;
     if (n) for (const k of FEED_KINDS[feed]) kinds.add(k);
-    for (const i of fresh) if (Date.parse(i.processed_at) > Date.parse(last)) last = i.processed_at;
+    for (const i of fresh) if (Date.parse(i.processed_at) > Date.parse(last[feed])) last[feed] = i.processed_at;
   }
   return { changed, last, kinds: [...kinds] };
 }
@@ -54,18 +64,29 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
         eq(IC.autoSync, true),
         isNotNull(IC.secretEnc),
         ne(IC.status, "disabled"),
+        organisationOuverte(IC.organizationId),
       ),
     )
-    .limit(200);
+    // Toutes : avec une limite et sans ordre, les restaurants au-delà n'étaient jamais relus (C12-041).
+    .orderBy(asc(IC.id));
   let synced = 0;
   for (const c of conns) {
     const cfg = (c.publicConfig ?? {}) as Record<string, unknown>;
-    const since =
-      typeof cfg.changesSince === "string" && !Number.isNaN(Date.parse(cfg.changesSince)) ? cfg.changesSince : null;
-    let next = now.toISOString();
+    const since = isDate(cfg.changesSince) ? cfg.changesSince : null;
+    const parJournal = (cfg.changesByFeed ?? {}) as Partial<Record<string, unknown>>;
+    const tous = (v: (feed: (typeof CHANGE_FEEDS)[number]) => string) =>
+      Object.fromEntries(CHANGE_FEEDS.map((k) => [k, v(k)])) as Reperes;
+    let next = tous(() => now.toISOString());
     try {
       if (since) {
-        const r = await readChanges(open(c.secretEnc!), since, fetcher);
+        const r = await readChanges(
+          openPennylaneToken(c.secretEnc!),
+          tous((k) => {
+            const v = parJournal[k];
+            return isDate(v) ? v : since;
+          }),
+          fetcher,
+        );
         next = r.last;
         if (r.changed) {
           // FI-12 : seules les listes qui ont changé sont relues (pas tout Pennylane à chaque changement).
@@ -103,12 +124,14 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
       }
     }
     // Seul le repère est écrit, dans la configuration relue en base (la lecture vient d'y enregistrer son résultat).
+    // `changesSince` : le plus récent des trois, gardé pour dire que la première lecture est faite.
+    const recent = Object.values(next).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
     await dbx
       .update(IC)
       .set({
-        publicConfig: sql`coalesce(${IC.publicConfig}, '{}'::jsonb) || jsonb_build_object('changesSince', ${next}::text)`,
+        publicConfig: sql`coalesce(${IC.publicConfig}, '{}'::jsonb) || ${JSON.stringify({ changesSince: recent, changesByFeed: next })}::jsonb`,
       })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, c.organizationId)));
+      .where(connexionInchangee(c));
   }
   return { connections: conns.length, synced };
 }

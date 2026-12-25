@@ -3,6 +3,7 @@
  * Lecture : « finance.view » ; événements : « budget.manage » (écritures auditées). Filtrage par organisation et contrôle de
  * chaque établissement. Jours fériés et vacances scolaires sont calculés sans appel réseau (src/lib/forecast/calendar.ts).
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -14,6 +15,8 @@ import { ensureSchoolCalendar } from "@/lib/services/steering/public-data";
 import { dailyActuals, revenueForecast } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { DomainError } from "@/lib/errors";
 
 export class ForecastEventError extends DomainError {}
@@ -33,10 +36,14 @@ export const eventSchema = z
       .nullable()
       .or(z.literal(""))
       .transform((v) => v || null),
-    fromDay: z.string().regex(DAY, "Date de début invalide"),
+    fromDay: z
+      .string()
+      .regex(DAY, "Date de début incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date de début incomplète : choisissez le jour, le mois et l'année."),
     toDay: z
       .string()
-      .regex(DAY, "Date de fin invalide")
+      .regex(DAY, "Date de fin incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date de fin incomplète : choisissez le jour, le mois et l'année.")
       .optional()
       .nullable()
       .or(z.literal(""))
@@ -98,10 +105,10 @@ export async function createForecastEvent(ctx: AccessContext, input: EventInput,
   if (v.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
   else if (ctx.establishmentIds !== null) throw new ForecastEventError("Choisissez l'établissement concerné.");
   return dbx.transaction(async (tx) => {
-    const [r] = await tx
-      .insert(E)
-      .values({ organizationId: ctx.organizationId, ...v, createdBy: ctx.userId })
-      .returning();
+    const saisie = { organizationId: ctx.organizationId, ...v, createdBy: ctx.userId };
+    const deja = await dejaSaisi(tx, E, `prevision:${ctx.organizationId}`, saisie);
+    if (deja) return deja;
+    const [r] = await tx.insert(E).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -178,16 +185,17 @@ export async function calendarForecast(
   dbx: DB = defaultDb,
 ): Promise<AdjustedForecast & { events: Awaited<ReturnType<typeof listForecastEvents>> }> {
   assertPermission(ctx, "finance.view");
-  const [forecast, zones, events, history] = await Promise.all([
-    revenueForecast(ctx, establishmentIds, period, dbx),
-    establishmentZones(ctx, establishmentIds, dbx),
-    listForecastEvents(ctx, establishmentIds, period, dbx),
-    dailyActuals(
-      ctx,
-      establishmentIds,
-      { from: addDays(period.from, -EFFECT_HISTORY_DAYS), to: addDays(period.from, -1) },
-      dbx,
-    ),
+  const [forecast, zones, events, history] = await allFor(dbx, [
+    () => revenueForecast(ctx, establishmentIds, period, dbx),
+    () => establishmentZones(ctx, establishmentIds, dbx),
+    () => listForecastEvents(ctx, establishmentIds, period, dbx),
+    () =>
+      dailyActuals(
+        ctx,
+        establishmentIds,
+        { from: addDays(period.from, -EFFECT_HISTORY_DAYS), to: addDays(period.from, -1) },
+        dbx,
+      ),
   ]);
   const cal: CalendarEvent[] = events.map((e) => ({
     id: e.id,

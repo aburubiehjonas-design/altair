@@ -28,4 +28,14 @@ describe("Mon compte et Modules, minimalistes", () => {
     for (const c of MODULE_SETTINGS)
       for (const l of c.links) if (!l.href.endsWith("/appareils")) expect(modules, l.href).toContain(`"${l.href}"`);
   });
+  it("un salarié a les mêmes gestes sur son compte, et un mot de passe affiché reste un secret", () => {
+    const salarie = readFileSync("src/app/mon-planning/compte/page.tsx", "utf8");
+    for (const row of ["LoginForm", "PasswordForm", "NameRow", "DevicesRow", "MyDataGroup", "LogoutButton"]) {
+      expect(profil, row).toContain(`<${row}`);
+      expect(salarie, row).toContain(`<${row}`);
+    }
+    // Affiché en clair, le champ n'est plus de type « password » : `data-secret` l'exclut de la saisie gardée.
+    expect(readFileSync("src/components/ui/password-input.tsx", "utf8")).toContain("data-secret className");
+    expect(readFileSync("src/app/(app)/profil/forms.tsx", "utf8")).not.toContain('type="password"');
+  });
 });

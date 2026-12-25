@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AutofillError, importEmployeesFile } from "@/lib/services/account/setup-autofill";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { SetupFileError } from "@/lib/imports/setup-files";
 import type { ImportState } from "./import-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -13,14 +14,14 @@ function message(e: unknown): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
   if (e instanceof AutofillError || e instanceof SetupFileError || e instanceof PermissionDeniedError) return e.message;
   console.error("[import équipe]", e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }
 
 async function readFile(f: FormData) {
   const file = f.get("file");
   if (!(file instanceof File) || !file.size) throw new AutofillError("Choisissez un fichier.");
   if (file.size > 5 * 1024 * 1024) throw new AutofillError("Fichier trop volumineux (5 Mo maximum).");
-  return { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+  return { fileName: file.name, bytes: await octetsRecus(file) };
 }
 
 function done(r: Awaited<ReturnType<typeof importEmployeesFile>>): ImportState {

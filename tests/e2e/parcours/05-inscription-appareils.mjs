@@ -2,7 +2,7 @@ import { devices } from "playwright";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { createCipheriv, randomBytes } from "node:crypto";
-import { BASE, PW, pickBrasserie, setCentralPurchasing } from "../lib.mjs";
+import { acceptNextConfirm, BASE, PW, pickBrasserie, setCentralPurchasing } from "../lib.mjs";
 
 /** Secret scellé comme src/lib/auth/secret-box.ts (format v1, clé ALTAIR_ENCRYPTION_KEY de la CI) : la boîte e2e se lit. */
 function sealV1(plain) {
@@ -189,6 +189,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.getByText(/Brouillon enregistré : 1 article/).waitFor();
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+    acceptNextConfirm(p);
     await p.click("button:has-text('Supprimer ce brouillon')");
     await p.waitForURL(/\/stocks\/inventaires$/);
     // Bon de commande au téléphone : boutons − / +, total en bas, pas de défilement horizontal.
@@ -204,11 +205,20 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await shot(p, "18-commande-telephone");
     const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow2 <= 1, `commande : pas de défilement horizontal (${overflow2} px)`);
+    acceptNextConfirm(p);
     await p.click("button:has-text('Supprimer le brouillon')");
+    await p.waitForURL(/\/achats\/commandes$/);
     // Panier au téléphone (v0.301) : tout tient dans la largeur, même avec un nom de fournisseur très long ; date = un seul bouton.
     await p.goto(BASE + "/achats/catalogue");
     if (await p.locator("[data-catalog]").count()) {
       await addToCart(p);
+      // Audit 360°, chantier 11 : au bout de la page, la barre du panier couvrait le lien d'aide.
+      await p.waitForFunction(() => {
+        window.scrollTo(0, document.body.scrollHeight);
+        const aide = document.querySelector('[data-help-trigger="line"]')?.getBoundingClientRect();
+        const barre = document.querySelector("[data-cart-banner]")?.getBoundingClientRect();
+        return aide && barre && aide.height > 0 && aide.bottom <= barre.top;
+      });
       await p.locator("[data-cart-banner]").click();
       await p.locator("[data-cart-supplier]").first().waitFor();
       assert.equal(await p.locator("[data-module-header]").isVisible(), false, "un seul en-tête dans le panier");
@@ -430,6 +440,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
       await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
       await p.getByText("Inventaire importé : vérifiez puis validez.").waitFor();
+      acceptNextConfirm(p);
       await p.click("button:has-text('Supprimer ce brouillon')");
       await p.waitForURL(/\/stocks\/inventaires$/);
       await ctx.close();
@@ -620,6 +631,19 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 1, `accueil HACCP téléphone : pas de défilement horizontal (${overflow} px)`);
       await shot(m, "75-haccp-telephone-direct");
+      // C01-033 : tablette posée en paysage, « Enregistrer les relevés » reste au-dessus de la barre du bas.
+      await m.setViewportSize({ width: 1280, height: 800 });
+      await m.goto(BASE + "/haccp/releves");
+      await m.locator("[data-round-sticky]").waitFor();
+      const [save, bar] = await Promise.all([
+        m.locator("[data-round-sticky] button[type=submit]").boundingBox(),
+        m.locator("[data-tablet-tabs]").boundingBox(),
+      ]);
+      assert.ok(
+        save.y + save.height <= bar.y,
+        "tablette en paysage : bouton d'enregistrement caché par la barre du bas",
+      );
+      await m.setViewportSize(devices["iPhone 13"].viewport);
       // Le reste d'ALTAIR reste fermé sur cet appareil.
       await m.goto(BASE + "/equipe");
       await m.waitForURL(/\/haccp$/);
@@ -742,8 +766,16 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await m.goto(BASE + "/haccp");
       await m.locator("[data-tablet-home]").waitFor();
       await m.goto(BASE + "/mon-planning");
+      // C13-100 : une saisie coupée ne reste pas dans l'onglet après une déconnexion voulue (elle attend après une session expirée).
+      await m.evaluate(() =>
+        sessionStorage.setItem(
+          "altair:saisie-gardee",
+          JSON.stringify({ path: "/x", owner: "x", at: Date.now(), ids: "", bouton: "", champs: [] }),
+        ),
+      );
       await m.click('button[aria-label="Se déconnecter"]:visible');
-      await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
+      await m.waitForURL(/\/login\?suite=%2Fmon-planning&quitte=1$/);
+      await m.waitForFunction(() => sessionStorage.getItem("altair:saisie-gardee") === null);
       await phone.close();
     },
   );

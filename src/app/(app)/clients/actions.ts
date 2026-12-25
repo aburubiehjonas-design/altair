@@ -15,8 +15,21 @@ import {
   type CustomerInput,
 } from "@/lib/services/reservations/customers";
 import type { FormState } from "@/components/ui/action-form";
-import { LoyaltyError, adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
-import { createCardForCustomer, ensureSignupCode, isCode } from "@/lib/services/marketing/loyalty-cards";
+import {
+  LoyaltyError,
+  adjustLoyalty,
+  getProgram,
+  programVisiblyChanged,
+  redeemReward,
+  saveProgram,
+} from "@/lib/services/marketing/loyalty";
+import {
+  createCardForCustomer,
+  ensureSignupCode,
+  isCode,
+  refreshCustomerCards,
+} from "@/lib/services/marketing/loyalty-cards";
+import { refreshCardsAfterResponse, refreshProgramAfterResponse } from "@/lib/web/cartes-after";
 import { todayParis } from "@/lib/web/scope";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -33,7 +46,7 @@ function fail(e: unknown): FormState {
   )
     return { status: "error", message: e.message };
   console.error("[clients]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const input = (f: FormData): CustomerInput => ({
   firstName: str(f, "firstName"),
@@ -101,7 +114,7 @@ export async function anonymizeAction(_p: FormState, f: FormData): Promise<FormS
   revalidatePath("/reservations", "layout");
   return {
     status: "success",
-    message: `Fiche anonymisée (${pluriel(r.reservations, "réservation effacée")} des coordonnées).`,
+    message: `Fiche anonymisée (${pluriel(r.reservations, "réservation effacée")} des coordonnées).${r.walletFailed ? " Sa carte Google Wallet n'a pas pu être désactivée chez Google : signalez-le depuis l'aide pour terminer l'effacement." : ""}`,
   };
 }
 
@@ -111,6 +124,7 @@ export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<F
   let r;
   try {
     r = await mergeCustomers(s.ctx, str(f, "id"), str(f, "other"));
+    await refreshCustomerCards(s.ctx.organizationId, str(f, "id"), todayParis());
   } catch (e) {
     return fail(e);
   }
@@ -126,13 +140,22 @@ export async function saveLoyaltyProgramAction(_p: FormState, f: FormData): Prom
   f = asForm(f);
   const s = await requirePage("customers.manage");
   try {
-    await saveProgram(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
+    const establishmentId = str(f, "establishmentId");
+    const before = await getProgram(s.ctx, establishmentId);
+    const autre = await changedByOther(
+      s.ctx,
+      { entityType: "loyalty_program", entityId: before?.id ?? "", action: "loyalty.program.update" },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
+    const saved = await saveProgram(s.ctx, {
+      establishmentId,
       active: str(f, "active") === "1",
       visitsPerReward: str(f, "visitsPerReward"),
       rewardLabel: str(f, "rewardLabel"),
       startsOn: str(f, "startsOn"),
     });
+    if (programVisiblyChanged(before, saved)) refreshProgramAfterResponse(s.ctx.organizationId, establishmentId);
   } catch (e) {
     return fail(e);
   }
@@ -154,6 +177,7 @@ export async function redeemRewardAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     return fail(e);
   }
+  refreshCardsAfterResponse(s.ctx.organizationId, str(f, "customerId"));
   revalidatePath("/clients", "layout");
   return {
     status: "success",
@@ -178,6 +202,7 @@ export async function adjustLoyaltyAction(_p: FormState, f: FormData): Promise<F
   } catch (e) {
     return fail(e);
   }
+  refreshCardsAfterResponse(s.ctx.organizationId, str(f, "customerId"));
   revalidatePath("/clients", "layout");
   return { status: "success", message: "Ajustement enregistré." };
 }

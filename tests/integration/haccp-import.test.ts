@@ -11,7 +11,8 @@ import {
   previewHaccpImport,
   searchImportedLot,
 } from "@/lib/services/haccp/haccp-import";
-import { haccpHistory } from "@/lib/services/haccp/haccp-history";
+import { recalledLots, startSupplierRecall } from "@/lib/services/haccp/haccp-alerts";
+import { haccpHistory, haccpHistoryPage } from "@/lib/services/haccp/haccp-history";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
@@ -133,6 +134,9 @@ describe("import de l'historique HACCP", () => {
     expect(h[0]).toMatchObject({ by: "Camille", item: "Frigo bar" });
     expect(await haccpHistory(A.ctx, [est], "temperatures", NOV, "congelateur")).toHaveLength(1);
     expect(await haccpHistory(A.ctx, [est2], "temperatures", NOV)).toHaveLength(0);
+    const p2 = await haccpHistoryPage(A.ctx, [est], "temperatures", NOV, { page: "2", size: 3 });
+    expect(p2).toMatchObject({ page: 2, pages: 2, active: 4, imported: 4 });
+    expect(p2.shown.map((r) => r.id)).toEqual([h.at(-1)!.id]);
 
     const s = await haccpPeriodSummary(A.ctx.organizationId, est, NOV);
     const by = Object.fromEntries(s.counts.map((c) => [c.label, c.total]));
@@ -161,8 +165,72 @@ describe("import de l'historique HACCP", () => {
       { establishmentId: est, fileName: "tracabilite.csv", bytes: csv([TRACE_HEAD, ...TRACE_ROWS]) },
       NOW,
     );
-    expect(await searchImportedLot(A.ctx, [est], "4471")).toMatchObject([{ item: "Crème entière" }]);
-    expect(await searchImportedLot(A.ctx, [est], "%%")).toHaveLength(0);
+    expect((await searchImportedLot(A.ctx, [est], "4471")).rows).toMatchObject([{ item: "Crème entière" }]);
+    expect((await searchImportedLot(A.ctx, [est], "%%")).rows).toHaveLength(0);
+    // C01-122 : une liste coupée le dit.
+    const cut = await searchImportedLot(A.ctx, [est], "4471", db, 0);
+    expect(cut).toEqual({ rows: [], incomplete: true });
+    expect((await searchImportedLot(A.ctx, [est], "4471")).incomplete).toBe(false);
+  });
+
+  it("C01-227 : un lot de l'historique importé se retrouve quelle que soit son écriture", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Import Lots SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Cave Import" })).id;
+    const row = (product: string, lot: string) =>
+      TRACE_HEAD.map((h, i) => (/produit/i.test(h) ? product : /lot/i.test(h) ? lot : TRACE_ROWS[0]![i]!));
+    await commitHaccpImport(
+      A.ctx,
+      {
+        establishmentId: e,
+        fileName: "tracabilite-lots.csv",
+        bytes: csv([TRACE_HEAD, row("Terrine", "A-4512"), row("", "B 7788"), row("Rillettes", "XA4512")]),
+      },
+      NOW,
+    );
+    const found = async (q: string) => (await searchImportedLot(A.ctx, [e], q)).rows.map((r) => r.item);
+    for (const q of ["Lot A4512", "N° de lot A 4512", "A4512"]) expect(await found(q)).toContain("Terrine");
+    expect(await found("Lot A4512")).not.toContain("Rillettes");
+    expect(await found("Lot B7788")).toHaveLength(1);
+    expect(await found("Terrine")).toEqual(["Terrine"]);
+    expect(await haccpHistory(A.ctx, [e], "tracabilite", NOV, "Lot B7788")).toHaveLength(1);
+
+    // C01-230 et C01-231 : rappel de plusieurs lots d'un coup, connus du seul historique importé.
+    const r = await startSupplierRecall(A.ctx, {
+      establishmentIds: [est, e],
+      fallbackEstablishmentId: est,
+      product: "Terrine",
+      lot: "Z99991, A4512 et B7788",
+    });
+    expect(r.opened.map((o) => o.establishmentId)).toEqual([e]);
+    const [gap] = await db
+      .select({ detail: schema.haccpCorrectiveActions.detail })
+      .from(schema.haccpCorrectiveActions)
+      .where(eq(schema.haccpCorrectiveActions.id, r.opened[0]!.actionId));
+    // Terrine, B 7788, et « XA4512 » : un numéro tapé tel quel se cherche n'importe où (C01-218), à vérifier par l'équipe.
+    expect(gap!.detail).toContain("Dans l'historique importé : 3 lignes");
+    expect(await recalledLots(A.ctx, ["B-7788", "Lot A 4512", "C11112"])).toEqual(["B-7788", "Lot A 4512"]);
+  });
+
+  it("C01-123 : deux fichiers différents qui se recouvrent, envoyés en même temps : aucun refus, aucun doublon", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Import Trois SAS" });
+    const e3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Comptoir Import" })).id;
+    const send = (rows: string[][], fileName: string) =>
+      commitHaccpImport(A.ctx, { establishmentId: e3, fileName, bytes: csv([TEMP_HEAD, ...rows]) }, NOW);
+    const r = await Promise.all([send(TEMP_ROWS, "trimestre.csv"), send(TEMP_ROWS.slice(0, 2), "mois.csv")]);
+    expect(r[0]!.added + r[1]!.added).toBe((await haccpHistory(A.ctx, [e3], "temperatures", NOV)).length);
+    expect(r[0]!.added + r[1]!.added).toBeGreaterThanOrEqual(3);
+  });
+
+  it("C01-121 : un PDF sans date lisible figure quand même au dossier", async () => {
+    const f = {
+      establishmentId: est2,
+      fileName: "nettoyage-ancien.pdf",
+      kind: "nettoyage",
+      bytes: await pdfTable("Nettoyage", ["Zone", "Fait"], [["Hotte", "oui"]]),
+    };
+    expect(await commitHaccpImport(A.ctx, f, NOW)).toMatchObject({ added: 0, already: false });
+    const files = await listHaccpImports(A.ctx, est2, { period: { from: "2026-12-01", to: "2026-12-22" } });
+    expect(files.map((x) => [x.fileName, x.periodFrom])).toEqual([["nettoyage-ancien.pdf", null]]);
   });
 
   it("rend le fichier d'origine à l'identique, à l'établissement seulement", async () => {

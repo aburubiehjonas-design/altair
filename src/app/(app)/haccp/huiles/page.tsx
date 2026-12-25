@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-routines";
+import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { OIL_CHECK_KINDS, OIL_POLAR_MAX, OIL_TEMP_MAX, formatTemperature, oilCheckKindLabel } from "@/lib/haccp/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { cancelOilAction } from "../actions";
 import { CancelForm } from "../cancel-form";
@@ -52,15 +53,17 @@ export default async function OilsPage({
           action={
             canManage ? (
               <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">
-                Ajouter une friteuse dans Équipements (type « Friteuse »)
+                Ajouter une friteuse dans Équipements (type «&nbsp;Friteuse&nbsp;»)
               </Link>
             ) : undefined
           }
         >
-          Les bacs à huile sont des équipements de type « Friteuse ».
+          {canManage
+            ? "Les bacs à huile sont des équipements de type « Friteuse »."
+            : "Demandez à votre responsable d'ajouter la friteuse dans Équipements."}
         </EmptyState>
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
           {canRecord && (
             <Card className="min-w-0 xl:self-start">
               <CardTitle>Nouveau contrôle</CardTitle>
@@ -78,53 +81,78 @@ export default async function OilsPage({
             {!rows.length ? (
               <EmptyState title="Aucun contrôle d'huile">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Date et heure</th>
-                      <th>Bac</th>
-                      <th>Type</th>
-                      <th className="text-right">T°</th>
-                      <th className="text-right">Polaires</th>
-                      <th>Conformité</th>
-                      <th>Fait par</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map(({ check: c, fryer, by }) => (
-                      <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num whitespace-nowrap">{fmtDateTime(c.checkedAt)}</td>
-                        <td>{fryer}</td>
-                        <td className="text-xs">{oilCheckKindLabel(c.kind).split(" (")[0]}</td>
-                        <td className="num text-right">{c.temperature ? formatTemperature(c.temperature) : "—"}</td>
-                        <td className="num text-right">
-                          {c.polarPct ? `${c.polarPct.replace(/\.0$/, "").replace(".", ",")} %` : "—"}
-                        </td>
-                        <td>
-                          {c.conform ? (
-                            <Badge tone="success">Conforme</Badge>
-                          ) : (
-                            <Badge tone="danger">Non conforme</Badge>
-                          )}
-                          {c.correctiveAction && <p className="text-xs text-muted">Action : {c.correctiveAction}</p>}
-                          {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
-                          {c.cancelledAt && (
-                            <p className="text-xs">
-                              <Badge>annulé</Badge> {c.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="text-xs">{by}</td>
-                        <td className="text-right">
-                          {canManage && !c.cancelledAt && <CancelForm id={c.id} action={cancelOilAction} />}
-                        </td>
+              <PhoneMore count={rows.length} step={10}>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Date et heure</th>
+                        <th>Bac</th>
+                        <th>Type</th>
+                        <th className="text-right">T°</th>
+                        <th className="text-right">Polaires</th>
+                        <th>Conformité</th>
+                        <th>
+                          <span className="sr-only">Actions</span>
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {rows.map(({ check: c, fryer, by }) => (
+                        <tr key={c.id} className={c.cancelledAt ? "ligne-annulee" : undefined}>
+                          <td className="num whitespace-nowrap">
+                            {fmtDateTime(c.checkedAt)}
+                            <p className="text-xs font-normal text-muted">par {by}</p>
+                          </td>
+                          <td data-label="Bac">{fryer}</td>
+                          <td data-label="Type" className="text-xs">
+                            {oilCheckKindLabel(c.kind).split(" (")[0]}
+                          </td>
+                          <td
+                            data-label="T°"
+                            data-vide={c.temperature ? undefined : ""}
+                            className="num whitespace-nowrap text-right"
+                          >
+                            {c.temperature ? formatTemperature(c.temperature) : "—"}
+                          </td>
+                          <td
+                            data-label="Polaires"
+                            data-vide={c.polarPct ? undefined : ""}
+                            className="num whitespace-nowrap text-right"
+                          >
+                            {c.polarPct ? `${c.polarPct.replace(/\.0$/, "").replace(".", ",")} %` : "—"}
+                          </td>
+                          <td data-label="Conformité">
+                            {c.conform ? (
+                              <Badge tone="success">Conforme</Badge>
+                            ) : (
+                              <Badge tone="danger">Non conforme</Badge>
+                            )}
+                            {c.correctiveAction && (
+                              <p className="text-xs text-muted">Action&nbsp;: {c.correctiveAction}</p>
+                            )}
+                            {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
+                            {c.cancelledAt && (
+                              <p className="text-xs">
+                                <Badge>Annulé</Badge> {c.cancelReason}
+                              </p>
+                            )}
+                          </td>
+                          <td data-coin className="text-right">
+                            {canManage && !c.cancelledAt && (
+                              <CancelForm
+                                id={c.id}
+                                action={cancelOilAction}
+                                quoi={`${fryer}, ${fmtDateTime(c.checkedAt)}`}
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             )}
           </Card>
         </div>

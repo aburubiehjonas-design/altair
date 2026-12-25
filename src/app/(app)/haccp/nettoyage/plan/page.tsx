@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { heure } from "@/lib/haccp/now";
@@ -5,7 +6,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { requirePage } from "@/lib/auth/session";
-import { cleaningPlan } from "@/lib/services/haccp/haccp-routines";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { CLEANING_FREQUENCIES, cleaningFrequencyLabel } from "@/lib/haccp/rules";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
@@ -59,8 +60,13 @@ function Controls({
     );
   }
   return (
-    <span className="inline-flex items-center gap-0.5" data-plan-controls={name}>
+    // Au téléphone, les boutons d'une zone passent toujours sous son nom : à côté d'un nom court, dessous sinon (C01-252).
+    <span
+      className={`inline-flex items-center gap-0.5 max-sm:-ml-2.5 ${kind === "zone" ? "max-sm:w-full" : ""}`}
+      data-plan-controls={name}
+    >
       <form action={moveCleaningAction}>
+        <FormPending />
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="dir" value="up" />
@@ -69,6 +75,7 @@ function Controls({
         </button>
       </form>
       <form action={moveCleaningAction}>
+        <FormPending />
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="dir" value="down" />
@@ -76,14 +83,15 @@ function Controls({
           <ChevronDown className="h-4 w-4" />
         </button>
       </form>
-      <Link href={editHref} className={`${textBtn} text-accent hover:bg-accent-soft`}>
+      <Link href={editHref} aria-label={`Modifier ${name}`} className={`${textBtn} text-accent hover:bg-accent-soft`}>
         Modifier
       </Link>
       <ActionForm
         action={deleteCleaningAction}
         hidden={{ kind, id }}
-        className="space-y-0"
+        className="flex flex-col space-y-0"
         submit="Supprimer"
+        quoi={name}
         pending="…"
         confirm={
           kind === "zone"
@@ -136,7 +144,7 @@ export default async function CleaningPlanPage({
             {est && (
               <Link
                 href={`/haccp/nettoyage?e=${est.id}`}
-                className="inline-flex h-10 items-center self-end rounded-btn px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 self-end"
               >
                 Retour au nettoyage
               </Link>
@@ -174,8 +182,9 @@ export default async function CleaningPlanPage({
               const zi = active.findIndex((z) => z.zone.id === zone.id);
               const live = tasks.filter((t) => !t.archivedAt);
               return (
-                <Card key={zone.id} className={zone.archivedAt ? "opacity-60" : undefined}>
+                <Card key={zone.id} className={zone.archivedAt ? "ligne-annulee" : undefined}>
                   <CardTitle
+                    wrap
                     action={
                       <Controls
                         kind="zone"
@@ -189,7 +198,7 @@ export default async function CleaningPlanPage({
                     }
                   >
                     {zone.name}
-                    {zone.archivedAt && <Badge className="ml-2">retirée</Badge>}
+                    {zone.archivedAt && <Badge className="ml-2">Retirée</Badge>}
                   </CardTitle>
                   <ul className="divide-y divide-border/60">
                     {tasks.map((t) => {
@@ -199,12 +208,12 @@ export default async function CleaningPlanPage({
                           key={t.id}
                           // Tour 3 (HACCP 100/100) : au téléphone, les boutons passent sous le nom au lieu de le serrer
                           // sur un tiers de la largeur (page de 3 800 px).
-                          className={`flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${t.archivedAt ? "opacity-50" : ""}`}
+                          className={`flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${t.archivedAt ? "ligne-annulee" : ""}`}
                         >
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">
                               {t.name}
-                              {t.archivedAt && <Badge className="ml-2">retiré</Badge>}
+                              {t.archivedAt && <Badge className="ml-2">Retiré</Badge>}
                             </p>
                             <p className="text-xs text-muted">
                               {cleaningFrequencyLabel(t.frequency)}
@@ -232,7 +241,10 @@ export default async function CleaningPlanPage({
               );
             })}
           </div>
-          <div className="order-first space-y-6 xl:order-none xl:self-start">
+          {/* C01-050 : sur tablette, le plan vient avant le formulaire d'ajout ; en modification, le formulaire passe en tête. */}
+          <div
+            className={`space-y-6 xl:order-none xl:self-start ${editTask || editZone ? "order-first" : "max-sm:order-first"}`}
+          >
             {editTask ? (
               <Card>
                 <CardTitle
@@ -250,6 +262,7 @@ export default async function CleaningPlanPage({
                   hidden={{ kind: "task", id: editTask.id, establishmentId: est.id }}
                   submit="Enregistrer"
                 >
+                  <OpenedSince />
                   <div>
                     <Label htmlFor="et-zone" required>
                       Zone
@@ -307,6 +320,7 @@ export default async function CleaningPlanPage({
                   hidden={{ kind: "zone", id: editZone.id, establishmentId: est.id }}
                   submit="Enregistrer"
                 >
+                  <OpenedSince />
                   <div>
                     <Label htmlFor="ez-name" required>
                       Nom

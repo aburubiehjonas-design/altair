@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment, createHolding, deleteHolding } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { importSalesFile } from "@/lib/services/finance/sales";
-import { addContract, createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
 import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
@@ -324,6 +325,12 @@ describe("Suppression d'une société", () => {
     const bBefore = await countFor(estB);
     const r = await deleteCompany(A.ctx, { companyId: X, confirmName: " Bistrots X SAS " });
     expect(r).toMatchObject({ legalName: "Bistrots X SAS", establishments: 2 });
+    // Le propriétaire est prévenu, avec le nom des restaurants effacés (C07-055).
+    const [told] = await db
+      .select({ body: schema.notifications.body })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "societe_supprimee"));
+    expect(told?.body).toContain("Restaurants effacés avec elle");
     expect(r.total).toBeGreaterThan(20);
     for (const est of [paris, lyon]) expect(Object.values(await countFor(est)).every((n) => n === 0)).toBe(true);
     expect(await companyCount(X)).toBe(0);

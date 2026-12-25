@@ -1,0 +1,142 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { describe, expect, it } from "vitest";
+
+/** Appli PLANNING sans réseau (chantier du 23/12, tour 4) : le vrai public/sw.js, avec un cache, un réseau et une date simulés. */
+const ORIGIN = "https://altair.test";
+type Handler = (e: Record<string, unknown>) => void;
+
+function phone(today = "2026-12-23T17:00:00Z") {
+  const clock = { now: Date.parse(today) };
+  class FakeDate extends Date {
+    constructor(v?: number | string) {
+      super(v ?? clock.now);
+    }
+    static override now() {
+      return clock.now;
+    }
+  }
+  const store = new Map<string, Response>();
+  const abs = (k: unknown) => new URL(typeof k === "string" ? k : (k as { url: string }).url, ORIGIN).href;
+  const fetchFake = async (r: unknown) => {
+    const url = abs(r);
+    if (net.state === "coupé") throw new TypeError("Failed to fetch");
+    if (net.state === "muet") return new Promise<Response>(() => {});
+    const landed = net.loggedOut ? `${ORIGIN}/login` : url;
+    const u = new URL(url);
+    const res = new Response(
+      `${net.who} ${u.pathname}${u.search} <script src="/_next/static/chunks/app.js"></script>`,
+      {
+        headers: { "content-type": "text/html", date: new Date(clock.now).toUTCString() },
+      },
+    );
+    Object.defineProperty(res, "url", { value: landed });
+    Object.defineProperty(res, "redirected", { value: landed !== url });
+    return res;
+  };
+  const net = { state: "ok" as "ok" | "coupé" | "muet", loggedOut: false, who: "Lou" };
+  const cache = {
+    keys: async () => [...store.keys()].map((url) => ({ url })),
+    match: async (k: unknown) => store.get(abs(k))?.clone(),
+    put: async (k: unknown, r: Response) => void store.set(abs(k), r),
+    add: async (k: unknown) => void store.set(abs(k), await fetchFake(k)),
+    delete: async (k: unknown) => store.delete(abs(k)),
+  };
+  const on: Record<string, Handler[]> = {};
+  const self = {
+    location: new URL(ORIGIN),
+    skipWaiting: () => {},
+    clients: { claim: async () => {} },
+    addEventListener: (n: string, h: Handler) => void (on[n] ??= []).push(h),
+  };
+  vm.runInNewContext(readFileSync("public/sw.js", "utf8"), {
+    self,
+    caches: { open: async () => cache, keys: async () => [], delete: async () => store.clear() },
+    fetch: fetchFake,
+    addEventListener: self.addEventListener,
+    ...{ URL, Response, Headers, Request, AbortController, TypeError, Set, Map, clearTimeout, Date: FakeDate },
+    // Les délais (Wi-Fi sans internet) sont rendus tout de suite.
+    setTimeout: (f: () => void) => setTimeout(f, 5),
+  });
+  const send = async (data: unknown, extra: Record<string, unknown> = {}) => {
+    const wait: Promise<unknown>[] = [];
+    for (const h of on.message!) h({ data, waitUntil: (p: Promise<unknown>) => wait.push(p), ...extra });
+    await Promise.all(wait);
+  };
+  const open = async (path: string, clientId = "page") => {
+    let out: Promise<Response> | undefined;
+    on.fetch![0]!({
+      request: { method: "GET", mode: "navigate", url: ORIGIN + path, headers: new Headers(), referrer: "" },
+      resultingClientId: clientId,
+      respondWith: (r: Promise<Response>) => (out = r),
+      waitUntil: () => {},
+    });
+    const res = await out!;
+    return { status: res.status, text: await res.text() };
+  };
+  const fromCopy = async (id: string) => {
+    let answer: unknown;
+    await send("copie-gardee", { source: { id }, ports: [{ postMessage: (v: unknown) => (answer = v) }] });
+    return answer;
+  };
+  return { net, clock, store, open, fromCopy, keep: () => send("garder-planning") };
+}
+
+describe("service worker : planning du salarié sans réseau", () => {
+  it("l'adresse d'ouverture de l'appli rend le planning gardé, avec ses fichiers", async () => {
+    const p = phone();
+    await p.keep();
+    p.net.state = "coupé";
+    for (const path of ["/", "/planning", "/moi", "/mon-planning"])
+      expect((await p.open(path)).text).toContain("Lou /mon-planning");
+    expect([...p.store.keys()]).toContain(`${ORIGIN}/_next/static/chunks/app.js`);
+  });
+
+  it("garde cette semaine et la suivante ; une autre semaine le dit au lieu de montrer la semaine en cours", async () => {
+    const p = phone();
+    await p.keep();
+    p.net.state = "coupé";
+    expect((await p.open("/mon-planning?date=2026-12-28")).text).toContain("date=2026-12-28");
+    const other = await p.open("/mon-planning?date=2027-01-04");
+    expect(other.text).toContain("Semaine non gardée");
+    // 200 : l'appli Android remplacerait une réponse en erreur par son propre écran.
+    expect(other.status).toBe(200);
+  });
+
+  it("le lundi suivant, la copie de la nouvelle semaine s'ouvre", async () => {
+    const p = phone();
+    await p.keep();
+    p.net.state = "coupé";
+    p.clock.now = Date.parse("2026-12-28T06:00:00Z");
+    expect((await p.open("/planning")).text).toContain("date=2026-12-28");
+  });
+
+  it("Wi-Fi sans internet : la copie s'affiche et la page sait qu'elle vient de la copie", async () => {
+    const p = phone();
+    await p.keep();
+    expect((await p.open("/mon-planning", "directe")).text).toContain("Lou");
+    p.net.state = "muet";
+    expect((await p.open("/planning", "copie")).text).toContain("Lou /mon-planning");
+    expect(await p.fromCopy("copie")).toBe(true);
+    expect(await p.fromCopy("directe")).toBe(false);
+  });
+
+  it("une page qui a besoin de réseau propose le planning gardé, seulement s'il existe", async () => {
+    const p = phone();
+    p.net.state = "coupé";
+    expect((await p.open("/mon-planning/heures")).text).not.toContain("Voir mon planning gardé");
+    expect((await p.open("/mon-planning")).text).toContain("Ouvrez une fois Mon planning avec du réseau");
+    p.net.state = "ok";
+    await p.keep();
+    p.net.state = "coupé";
+    expect((await p.open("/mon-planning/heures")).text).toContain("Voir mon planning gardé");
+  });
+
+  it("session terminée : la copie est effacée", async () => {
+    const p = phone();
+    await p.keep();
+    p.net.loggedOut = true;
+    await p.keep();
+    expect(p.store.size).toBe(0);
+  });
+});

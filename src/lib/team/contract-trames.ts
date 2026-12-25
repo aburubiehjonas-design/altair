@@ -6,7 +6,9 @@
  * Une zone qu'ALTAIR ne sait pas remplir bloque la génération : jamais de contrat avec un trou ou une valeur inventée.
  * Fonctions pures, testées.
  */
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { balisesEntieres, contenuDe, remplacerBalises } from "@/lib/files/balises";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
 import type { Block } from "@/lib/documents/pdf";
@@ -31,9 +33,8 @@ const decode = (s: string) =>
     .replace(/&apos;/g, "'")
     .replace(/&amp;/g, "&");
 const encode = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const PARA = /<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g;
-const RUN = /<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g;
-const TEXT = /(<w:t(?:\s[^>]*)?>)([\s\S]*?)(<\/w:t>)/g;
+/** Un passage de même mise en forme n'est jamais plus long : au-delà, fichier fabriqué (C13-031). */
+const RUN_MAX = 20_000;
 
 export interface TrameRun {
   text: string;
@@ -50,24 +51,38 @@ export interface TrameParagraph {
 }
 
 function runInfo(xml: string): TrameRun {
-  const rPr = /<w:rPr>([\s\S]*?)<\/w:rPr>/.exec(xml)?.[1] ?? "";
+  const rPr = contenuDe(xml, "w:rPr") ?? "";
   const color = /<w:color w:val="([0-9A-Fa-f]{6}|auto)"/.exec(rPr)?.[1]?.toUpperCase() ?? null;
   const bold = /<w:b\/>|<w:b w:val="(true|1)"\/>/.test(rPr);
   const size = Number(/<w:sz w:val="(\d+)"/.exec(rPr)?.[1] ?? "") || null;
   let text = "";
-  for (const m of xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br\/>/g))
-    text += m[1] !== undefined ? decode(m[1]) : m[0] === "<w:tab/>" ? "\t" : "\n";
+  // Textes, tabulations et retours à la ligne, dans l'ordre : on lit jusqu'au prochain des trois.
+  const signes = /<w:t(?=[\s>])|<w:tab\/>|<w:br\/>/g;
+  for (let m = signes.exec(xml); m; m = signes.exec(xml)) {
+    if (m[0] !== "<w:t") {
+      text += m[0] === "<w:tab/>" ? "\t" : "\n";
+      continue;
+    }
+    const debut = xml.indexOf(">", signes.lastIndex) + 1;
+    const fin = debut ? xml.indexOf("</w:t>", debut) : -1;
+    if (fin < 0) break;
+    if (xml[debut - 2] === "/") continue; // texte vide « <w:t/> »
+    text += decode(xml.slice(debut, fin));
+    signes.lastIndex = fin;
+  }
+  if (text.length > RUN_MAX) throw new TrameError("Fichier Word illisible : un passage est anormalement long.");
   return { text, red: color === RED, bold, color, size };
 }
 
 export function paragraphs(documentXml: string): TrameParagraph[] {
-  const body = documentXml.replace(/<w:sectPr[\s\S]*?<\/w:sectPr>/g, "");
-  return [...body.matchAll(PARA)].map((m) => {
-    const p = m[0];
-    const pPr = /<w:pPr>([\s\S]*?)<\/w:pPr>/.exec(p)?.[1] ?? "";
+  const body = remplacerBalises(documentXml, "w:sectPr", () => "");
+  return balisesEntieres(body, "w:p").map((p) => {
+    const pPr = contenuDe(p, "w:pPr") ?? "";
     const jc = /<w:jc w:val="(\w+)"/.exec(pPr)?.[1];
     return {
-      runs: [...p.matchAll(RUN)].map((r) => runInfo(r[0])).filter((r) => r.text),
+      runs: balisesEntieres(p, "w:r")
+        .map(runInfo)
+        .filter((r) => r.text),
       list: /<w:numPr>/.test(pPr),
       indent: /<w:ind w:left="\d+"/.test(pPr),
       align: jc === "center" ? "center" : jc === "right" ? "right" : "left",
@@ -98,7 +113,7 @@ function openDocx(bytes: Uint8Array): Record<string, Uint8Array> {
   try {
     // Audit cyber du 20/12/2026 (CX-06) : total décompressé plafonné (des centaines de parties de 5 Mo = des Go).
     let total = 0;
-    files = unzipSync(bytes, {
+    files = openZip(bytes, {
       filter: (f) => {
         if (f.originalSize > 5_000_000) return false;
         total += f.originalSize;
@@ -211,7 +226,7 @@ function bracket(key: string, ctx: FillContext, paraText: string): string | null
   };
   switch (norm(key)) {
     case "ville":
-      return need(em.city, "Ville de l'établissement (Administration › établissement)");
+      return need(em.city, "Ville de l'établissement (Réglages › Mes restaurants)");
     case "date":
       return frDate(ctx.today);
     case "raison sociale":
@@ -221,9 +236,9 @@ function bracket(key: string, ctx: FillContext, paraText: string): string | null
     case "n° rcs / siren":
       return need(rcsNumber(em), "SIREN de la société ou SIRET de l'établissement");
     case "nom prenom du gerant":
-      return need(em.representativeName, "Nom du représentant de l'employeur (Administration › établissement)");
+      return need(em.representativeName, "Nom du représentant de l'employeur (Réglages › Mes restaurants)");
     case "n° d'immatriculation urssaf":
-      return need(em.urssafNumber, "Numéro de cotisant URSSAF (Administration › établissement)");
+      return need(em.urssafNumber, "Numéro de cotisant URSSAF (Réglages › Mes restaurants)");
     case "date de naissance":
       return need(p.birthDate ? frDate(p.birthDate) : null, "Date de naissance du salarié");
     case "lieu de naissance":
@@ -256,7 +271,7 @@ const caseLike = (model: string, v: string) =>
 /** Texte rouge (zone à compléter) → texte définitif. */
 function fillRed(text: string, ctx: FillContext, paraText: string): string {
   const lead = /^\s*/.exec(text)![0],
-    trail = /\s*$/.exec(text)![0];
+    trail = text.slice(text.trimEnd().length);
   const t = text.trim();
   if (!t) return text;
   const out = (v: string | null) => `${lead}${v ?? "…"}${trail}`;
@@ -270,7 +285,7 @@ function fillRed(text: string, ctx: FillContext, paraText: string): string {
   if (/^URSSAF \[[^\]]*\]$/.test(t)) {
     const u = ctx.em.urssaf?.trim();
     if (!u) {
-      ctx.missing.add("URSSAF de rattachement (Administration › établissement)");
+      ctx.missing.add("URSSAF de rattachement (Réglages › Mes restaurants)");
       return out(null);
     }
     return out(/^urssaf/i.test(u) ? u : `URSSAF ${u}`);
@@ -284,8 +299,8 @@ function fillRed(text: string, ctx: FillContext, paraText: string): string {
     return out(label({ category: c.category, level: c.level, step: c.step }));
   }
   if (norm(t) === norm(ctx.trameTitle)) return out(caseLike(t, ctx.c.position));
-  if (/\[[^\]]+\]/.test(t))
-    return `${lead}${t.replace(/\[([^\]]+)\]/g, (_, k: string) => bracket(k, ctx, paraText) ?? "…")}${trail}`;
+  if (/\[[^\][]+\]/.test(t))
+    return `${lead}${t.replace(/\[([^\][]+)\]/g, (_, k: string) => bracket(k, ctx, paraText) ?? "…")}${trail}`;
   ctx.unknown.add(t);
   return out(null);
 }
@@ -458,10 +473,12 @@ export function trameDocx(bytes: Uint8Array, input: TrameFillInput): Uint8Array 
       out[name] = data;
       continue;
     }
-    const xml = strFromU8(data).replace(PARA, (pXml) => {
-      const pPr = /<w:pPr>([\s\S]*?)<\/w:pPr>/.exec(pXml)?.[1] ?? "";
+    const xml = remplacerBalises(strFromU8(data), "w:p", (pXml) => {
+      const pPr = contenuDe(pXml, "w:pPr") ?? "";
       const para: TrameParagraph = {
-        runs: [...pXml.matchAll(RUN)].map((r) => runInfo(r[0])).filter((r) => r.text),
+        runs: balisesEntieres(pXml, "w:r")
+          .map(runInfo)
+          .filter((r) => r.text),
         list: /<w:numPr>/.test(pPr),
         indent: false,
         align: "left",
@@ -469,13 +486,13 @@ export function trameDocx(bytes: Uint8Array, input: TrameFillInput): Uint8Array 
       if (dropAt35(plain(para), ctx)) return "";
       const filled = fillParagraph(para, ctx);
       let k = 0;
-      return pXml.replace(RUN, (rXml) => {
+      return remplacerBalises(pXml, "w:r", (rXml) => {
         const info = runInfo(rXml);
         if (!info.text) return rXml;
         const value = filled[k++] ?? info.text;
         let first = true;
         // Le texte rempli va dans le premier <w:t> du run ; les suivants sont vidés.
-        let r = rXml.replace(TEXT, (_m, open: string, _t: string, close: string) => {
+        let r = remplacerBalises(rXml, "w:t", (_brut, open, close) => {
           if (!first) return `${open}${close}`;
           first = false;
           return `${open.includes("xml:space") ? open : open.replace("<w:t", '<w:t xml:space="preserve"')}${encode(value)}${close}`;

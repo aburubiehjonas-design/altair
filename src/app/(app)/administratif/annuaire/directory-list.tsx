@@ -1,15 +1,20 @@
 "use client";
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState } from "react";
+import { useRetrouve } from "@/lib/web/retrouve";
 import Link from "next/link";
-import { ExternalLink, Pencil, Phone, Plus, Search } from "lucide-react";
+import { ExternalLink, Mail, Pencil, Phone, Plus, Search } from "lucide-react";
 import { NATIONAL_EMERGENCY, TRADE_GROUPS, telHref, tradeOf } from "@/lib/administratif/directory";
 import type { ContactLead, DirectoryContact, LinkedContact } from "@/lib/services/administratif/administratif-annuaire";
 import { pluriel } from "@/lib/format/pluriel";
 import { Card, CardTitle, Input, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { useLoadedAt } from "@/components/ui/opened-since";
+import { choiceLink } from "../link-button";
 import { ContactDialog, EMPTY_CONTACT, type ContactDraft } from "./contact-dialog";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** Lignes montrées d'abord, puis autant à chaque « Afficher » : 150 contacts faisaient 21 écrans de téléphone. */
+const STEP = 30;
 const digits = (s: string) => s.replace(/\D/g, "");
 
 type Row = {
@@ -60,16 +65,23 @@ export function DirectoryList({
   leads,
   establishmentId,
   manage,
+  search = "",
 }: {
   contacts: DirectoryContact[];
   linked: LinkedContact[];
   leads: ContactLead[];
   establishmentId: string;
   manage: boolean;
+  /** Mot cherché à l'ouverture (lien depuis la recherche d'ALTAIR). */
+  search?: string;
 }) {
-  const [filter, setFilter] = useState("tous");
-  const [q, setQ] = useState("");
-  const [draft, setDraft] = useState<ContactDraft | null>(null);
+  const [filter, setFilter] = useRetrouve("filtre", "tous");
+  const [q, setQ] = useState(search);
+  const [limit, setLimit] = useRetrouve("contacts", STEP);
+  const loadedAt = useLoadedAt(contacts);
+  const [draft, show] = useState<ContactDraft | null>(null);
+  // La liste entière est redessinée avec la fenêtre : le toucher répond d'abord, la fenêtre suit (C05-095).
+  const setDraft = (d: ContactDraft | null) => startTransition(() => show(d));
   const suppliers = linked.filter((l) => l.source === "Achats").length;
   const rows = useMemo<Row[]>(
     () => [
@@ -131,7 +143,7 @@ export function DirectoryList({
             <li key={n.phone}>
               <a
                 href={telHref(n.phone)}
-                className="flex min-h-16 flex-col justify-center rounded-xl border border-danger/40 px-3 py-2 hover:bg-danger/5"
+                className="flex min-h-16 flex-col justify-center rounded-xl border border-danger/40 px-3 py-2 hover:bg-danger/8"
               >
                 <span className="text-xs text-muted">{n.label}</span>
                 <span className="num text-xl font-bold text-danger">{n.phone}</span>
@@ -167,28 +179,46 @@ export function DirectoryList({
       {manage && leads.length > 0 && (
         <Card className="mb-5" data-directory-leads>
           <CardTitle>Déjà cités dans ALTAIR ({leads.length})</CardTitle>
-          <p className="mb-2 text-sm text-muted">Il ne manque que leur numéro.</p>
+          <p className="mb-2 text-sm text-muted">
+            {leads.some((l) => l.phone)
+              ? "Complétez le numéro s'il manque, puis enregistrez."
+              : "Il ne manque que leur numéro."}
+          </p>
           <ul className="flex flex-wrap gap-2">
             {leads.slice(0, 8).map((l) => (
-              <li key={l.name}>
+              <li key={l.name} className="max-w-full">
                 <button
                   type="button"
                   onClick={() =>
-                    setDraft({ ...EMPTY_CONTACT, name: l.name, trade: l.trade, urgent: tradeOf(l.trade).urgent })
+                    setDraft({
+                      ...EMPTY_CONTACT,
+                      name: l.name,
+                      trade: l.trade,
+                      phone: l.phone ?? "",
+                      urgent: tradeOf(l.trade).urgent,
+                    })
                   }
                   title={`Trouvé dans ${l.source}`}
-                  className={buttonClass("secondary", "md")}
+                  className={choiceLink()}
                 >
-                  <Plus className="h-4 w-4" aria-hidden />
-                  <span className="max-w-[16rem] truncate">{l.name}</span>
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="min-w-0 max-w-64 truncate">{l.name}</span>
                 </button>
               </li>
             ))}
           </ul>
+          {leads.length > 8 && (
+            <p className="mt-2 text-xs text-muted">
+              {leads.length === 9 ? "La dernière suivra." : `Les ${leads.length - 8} suivantes viendront ensuite.`}
+            </p>
+          )}
         </Card>
       )}
 
-      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div
+        id="prestataires"
+        className="mb-3 flex scroll-mt-24 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+      >
         <div
           role="group"
           aria-label="Filtrer l'annuaire"
@@ -257,10 +287,10 @@ export function DirectoryList({
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {found.map((r) => (
+            {found.slice(0, limit).map((r) => (
               <li
                 key={r.id}
-                className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_10.5rem_minmax(0,1fr)_auto]"
+                className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_13rem_minmax(0,1fr)_auto]"
                 data-contact={r.name}
               >
                 <div className="min-w-0">
@@ -270,13 +300,30 @@ export function DirectoryList({
                 <p className="text-sm max-sm:hidden">{r.what}</p>
                 <div className="text-sm max-sm:order-3 max-sm:col-span-2">
                   {r.phone ? (
-                    <CallButton name={r.name} phone={r.phone} />
+                    <span className="flex items-center gap-1">
+                      <CallButton name={r.name} phone={r.phone} />
+                      {r.email && (
+                        <a
+                          href={`mailto:${r.email}`}
+                          title={r.email}
+                          aria-label={`Écrire à ${r.name} : ${r.email}`}
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-btn text-accent hover:bg-surface-2"
+                        >
+                          <Mail className="h-4 w-4" aria-hidden />
+                        </a>
+                      )}
+                    </span>
                   ) : r.email ? (
                     <a href={`mailto:${r.email}`} className="block truncate py-2 text-accent hover:underline">
                       {r.email}
                     </a>
                   ) : (
-                    <span className="text-xs text-muted">Donnée manquante</span>
+                    <span
+                      data-manque="Aucun téléphone ni e-mail n'est noté sur cette fiche."
+                      className="text-xs text-muted"
+                    >
+                      Donnée manquante
+                    </span>
                   )}
                 </div>
                 <p className="min-w-0 break-words text-xs text-muted max-sm:hidden">{r.note}</p>
@@ -305,6 +352,17 @@ export function DirectoryList({
             ))}
           </ul>
         )}
+        {found.length > limit && (
+          <button
+            type="button"
+            onClick={() => setLimit(limit + STEP)}
+            className="flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent hover:bg-surface-2"
+          >
+            {found.length - limit > 1
+              ? `Afficher les ${Math.min(STEP, found.length - limit)} suivants sur ${found.length}`
+              : "Afficher le dernier"}
+          </button>
+        )}
         {!needle && filter === "tous" && suppliers > 0 && (
           <button
             type="button"
@@ -323,6 +381,7 @@ export function DirectoryList({
         <ContactDialog
           key={draft.id ?? draft.name}
           draft={draft}
+          loadedAt={loadedAt}
           establishmentId={establishmentId}
           onClose={() => setDraft(null)}
         />

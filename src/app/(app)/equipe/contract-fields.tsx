@@ -131,14 +131,19 @@ export function ContractFields({
     category: initial?.category ?? "employe",
   });
   const locked = hcrPosition(cls.position);
+  const [proposed, setProposed] = useState("");
   const pickPosition = (v: string) => {
     const p = hcrPosition(v);
     setCls(p ? { position: v, level: p.level, step: p.step, category: p.category } : { ...cls, position: v });
-    // Taux horaire prérempli au minimum (SMIC ou minimum HCR du niveau-échelon) s'il est vide ; il reste modifiable.
-    if (p && !pay.hourlyRateGross.trim()) {
+    // Taux horaire prérempli au minimum (SMIC ou minimum HCR du niveau-échelon) s'il est vide ou encore celui proposé pour
+    // le poste d'avant (C02-135) ; il reste modifiable.
+    if (p && (!pay.hourlyRateGross.trim() || pay.hourlyRateGross === proposed)) {
       const start = (document.getElementById(`${prefix}k-startDate`) as HTMLInputElement | null)?.value ?? "";
       const m = minimumHourlyOn(p.level, p.step, /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : today());
-      if (m) onPay("hourlyRateGross", fr(m.hourlyGross));
+      if (m) {
+        onPay("hourlyRateGross", fr(m.hourlyGross));
+        setProposed(fr(m.hourlyGross));
+      }
     }
   };
   // Salaire mensuel brut ⇄ taux horaire brut (FIN-PAYROLL-012) : remplir l'un calcule l'autre selon la durée hebdomadaire.
@@ -189,6 +194,7 @@ export function ContractFields({
     const m = minimumHourlyOn(val("level"), val("step"), start);
     if (!m) return;
     onPay("hourlyRateGross", fr(m.hourlyGross));
+    setProposed(fr(m.hourlyGross));
   };
   const f = (k: keyof ContractValues, label: string, props: Record<string, unknown> = {}, required = false) => (
     <div>
@@ -279,7 +285,12 @@ export function ContractFields({
       ) : (
         <>
           <div>
-            <Label htmlFor={`${prefix}k-level`}>Niveau HCR</Label>
+            <Label
+              htmlFor={`${prefix}k-level`}
+              aide="La place du poste dans la grille des hôtels, cafés et restaurants, de 1 à 5. Avec l'échelon, elle fixe le salaire minimum."
+            >
+              Niveau HCR
+            </Label>
             <Select
               id={`${prefix}k-level`}
               name={prefix + "level"}
@@ -288,12 +299,19 @@ export function ContractFields({
             >
               <option value="">—</option>
               {HCR_LEVELS.map((l) => (
-                <option key={l}>{l}</option>
+                <option key={l} value={l}>
+                  {l}
+                </option>
               ))}
             </Select>
           </div>
           <div>
-            <Label htmlFor={`${prefix}k-step`}>Échelon</Label>
+            <Label
+              htmlFor={`${prefix}k-step`}
+              aide="L'expérience dans le niveau, de 1 à 3. Le bulletin de paie l'indique à côté du niveau."
+            >
+              Échelon
+            </Label>
             <Select
               id={`${prefix}k-step`}
               name={prefix + "step"}
@@ -302,7 +320,9 @@ export function ContractFields({
             >
               <option value="">—</option>
               {HCR_STEPS.map((l) => (
-                <option key={l}>{l}</option>
+                <option key={l} value={l}>
+                  {l}
+                </option>
               ))}
             </Select>
           </div>
@@ -467,7 +487,12 @@ export function RectifyPositionFields({
       ) : (
         <>
           <div>
-            <Label htmlFor="r-level">Niveau HCR</Label>
+            <Label
+              htmlFor="r-level"
+              aide="La place du poste dans la grille des hôtels, cafés et restaurants, de 1 à 5. Avec l'échelon, elle fixe le salaire minimum."
+            >
+              Niveau HCR
+            </Label>
             <Select
               id="r-level"
               name="level"
@@ -483,7 +508,12 @@ export function RectifyPositionFields({
             </Select>
           </div>
           <div>
-            <Label htmlFor="r-step">Échelon</Label>
+            <Label
+              htmlFor="r-step"
+              aide="L'expérience dans le niveau, de 1 à 3. Le bulletin de paie l'indique à côté du niveau."
+            >
+              Échelon
+            </Label>
             <Select id="r-step" name="step" value={cls.step} onChange={(e) => setCls({ ...cls, step: e.target.value })}>
               <option value="">—</option>
               {HCR_STEPS.map((l) => (

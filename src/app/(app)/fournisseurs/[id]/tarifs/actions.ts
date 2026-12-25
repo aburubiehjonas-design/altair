@@ -3,22 +3,31 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MAX_PRICE_LIST_BYTES, PriceListError, extractPriceRows, readTable } from "@/lib/imports/price-list";
+import {
+  MAX_PRICE_LIST_BYTES,
+  PriceListError,
+  extractPriceRows,
+  readTable,
+  type PriceList,
+} from "@/lib/imports/price-list";
 import {
   PriceImportError,
   applyPriceList,
   createItemsFromPriceList,
   previewPriceList,
   priceListThreshold,
+  type PreviewLine,
   type PreviewStatus,
 } from "@/lib/services/purchasing/price-import";
+import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { fmtThreshold } from "@/lib/finance";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform/platform-price-list";
-import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
+import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
-import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
+import { OcrError, ocrBest, photoTurn, type OcrMime } from "@/lib/ocr/tesseract";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { asForm } from "@/lib/web/action-args";
@@ -41,9 +50,12 @@ export type PreviewRow = {
   ref: string | null;
   name: string | null;
   rawPrice: string;
+  /** Unité écrite dans le fichier, telle quelle. */
+  fileUnit: string | null;
   itemId: string | null;
   itemName: string | null;
   unit: string | null;
+  packSize: string | null;
   matchedBy: "ref" | "name" | null;
   newPrice: string | null;
   filePrice: string | null;
@@ -51,10 +63,13 @@ export type PreviewRow = {
   variation: string | null;
   status: PreviewStatus;
   proposal: { name: string; family: string | null; category: string; unit: string; priceHt: string } | null;
+  /** TVA après l'import, d'où elle vient et celle de la fiche (« » : à choisir). */
+  vat: { rate: string; before: string; from: NonNullable<PreviewLine["vat"]>["from"] } | null;
 };
 export type PriceImportState =
   | { status: "idle" }
-  | { status: "error"; message: string }
+  /** `turn` : photo prise de travers, à redresser d'autant de degrés avant de la relire. */
+  | { status: "error"; message: string; turn?: 90 | 180 | 270 }
   | {
       status: "preview";
       supplierId: string;
@@ -68,6 +83,8 @@ export type PriceImportState =
       /** Photo ou PDF à plusieurs prix par ligne (OPS-18) : colonnes vues et colonne lue. */
       priceColumns: { count: number; chosen: number } | null;
       rows: PreviewRow[];
+      /** Taux proposés dans la colonne TVA. */
+      vatOptions: { value: string; label: string }[];
     };
 export type ApplyState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -93,7 +110,7 @@ const fail = (e: unknown, scope: string): string => {
     return e.message;
   if (e instanceof PlatformAccessError) return "Réservé à l'administration ALTAIR.";
   console.error(`[${scope}]`, e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 };
 
 export async function previewPriceListAction(_p: PriceImportState, f: FormData): Promise<PriceImportState> {
@@ -109,16 +126,25 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   const mime = scanMime(file);
   // Une photo est réduite dans le navigateur avant l'envoi (2 000 px) : 5 Mo suffisent.
   if (file.size > MAX_PRICE_LIST_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo maximum)." };
-  if (!isCalendarDay(effectiveDate)) return { status: "error", message: "Date d'application invalide." };
+  if (!isCalendarDay(effectiveDate))
+    return { status: "error", message: "Date d'application incomplète : choisissez le jour, le mois et l'année." };
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const text = mime ? await ocrDocument(bytes, mime) : null;
+    const bytes = await octetsRecus(file);
+    const text = mime ? await ocrBest(bytes, mime, priceCount, Infinity) : null;
     const table = mime ? null : readTable(file.name, bytes);
     const col = Number(f.get("priceColumn") ?? 0);
-    const list =
-      text !== null
-        ? priceRowsFromText(text, Number.isInteger(col) && col >= 1 && col <= 6 ? col : undefined)
-        : extractPriceRows(table!);
+    let list: PriceList;
+    try {
+      list =
+        text !== null
+          ? priceRowsFromText(text, Number.isInteger(col) && col >= 1 && col <= 6 ? col : undefined)
+          : extractPriceRows(table!);
+    } catch (e) {
+      // Rien de lisible sur une photo : elle est peut-être couchée ou à l'envers. L'écran la redresse et la relit une fois.
+      const turn = e instanceof PriceListError && mime ? await photoTurn(bytes, mime) : null;
+      if (turn) return { status: "error", message: fail(e, "tarifs"), turn };
+      throw e;
+    }
     // Mercuriales › Importer : sans fournisseur choisi, il est reconnu par son nom dans le nom du fichier ou dans le document.
     if (!supplierId && !f.get("baseSupplierId")) {
       const found = recognizeSupplier(
@@ -160,14 +186,17 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
       columns: list.columns,
       headerLine: list.headerLine,
       priceColumns: list.priceColumns ?? null,
+      vatOptions: PRODUCT_VAT_OPTIONS,
       rows: lines.map((l) => ({
         line: l.line,
         ref: l.ref,
         name: l.name,
         rawPrice: l.rawPrice,
+        fileUnit: l.fileUnit,
         itemId: l.item?.id ?? null,
         itemName: l.item?.name ?? null,
         unit: l.item?.unit ?? null,
+        packSize: l.item?.packSize ?? null,
         matchedBy: l.matchedBy,
         newPrice: l.newPrice,
         filePrice: l.filePrice,
@@ -175,6 +204,9 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
         variation: l.variation?.toString() ?? null,
         status: l.status,
         proposal: l.proposal,
+        vat: l.vat
+          ? { rate: vatOptionValue(l.vat.rate), before: vatOptionValue(l.vat.before), from: l.vat.from }
+          : null,
       })),
     };
   } catch (e) {
@@ -191,7 +223,10 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
       itemId: string;
       priceHt: string;
       ref: string | null;
+      unit?: string | null;
+      packSize?: string | null;
       offerPriceHt?: string | null;
+      vatRate?: string | null;
     }[];
     const basis = f.get("basis") === "pack" ? "pack" : "unit";
     // Produits absents d'ALTAIR cochés à l'aperçu : créés d'abord, puis leurs prix appliqués avec les autres (v0.206).
@@ -200,6 +235,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
       unit: string;
       ref: string | null;
       priceHt: string;
+      vatRate?: string | null;
     }[];
     const baseId = String(f.get("baseSupplierId") ?? "");
     if (baseId) {
@@ -230,7 +266,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     }
     const made = toCreate.length
       ? await createItemsFromPriceList(s.ctx, supplierId, toCreate)
-      : { created: 0, lines: [] };
+      : { created: 0, restored: 0, lines: [] };
     const known = new Set(lines.map((l) => l.itemId));
     for (const l of made.lines) if (!known.has(l.itemId)) lines.push(l);
     const r = await applyPriceList(s.ctx, supplierId, {
@@ -243,7 +279,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     revalidatePath("/", "layout");
     return {
       status: "success",
-      message: `${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${pluriel(r.strongIncreases, "hausse")} de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.`,
+      message: `${made.restored ? `${pluriel(made.restored, "produit archivé réactivé", "produits archivés réactivés")} · ` : ""}${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${pluriel(r.strongIncreases, "hausse")} de plus de ${threshold} %` : ""}${r.vatSet + made.created ? ", TVA mise à jour" : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.`,
     };
   } catch (e) {
     return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") };

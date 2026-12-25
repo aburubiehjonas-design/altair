@@ -1,14 +1,17 @@
 /**
- * Module Administratif (v0.797, maquette validée par Jonas le 22/12/2026) : les 40 pièces d'un restaurant et les
+ * Module Administratif (v0.797, maquette validée par Jonas le 22/12/2026) : les 42 pièces d'un restaurant et les
  * 13 contrôles, en données pures. Une pièce a UNE source :
  * - « haccp », « rh », « affichage » : lue en direct dans le module qui la tient (jamais ressaisie, demande du porteur) ;
  * - « document » : fichier déposé dans Administratif › Documents.
  * Si le compte n'a pas le module HACCP ou RH, la même pièce se dépose (ligne `slot` de la liste des documents).
  *
  * Listes de travail préparées par ALTAIR, **ni officielles ni exhaustives**, à faire valider par un professionnel : aucune
- * pièce n'est présentée comme obligatoire et aucune périodicité n'est inventée.
+ * pièce n'est présentée comme obligatoire. Les rapports de sécurité (chantier 06 de l'audit 360°) sont « à vérifier » au bout
+ * d'un an sans échéance écrite : repère annuel pour l'électricité, l'extinction, l'alarme et le gaz (fréquences publiées
+ * par le GHR, arrêté du 10/10/2000 pour l'électricité) et le ramonage (fiche ERP 5e catégorie de Strasbourg, juin 2026),
+ * relus le 23/12/2026. En 5e catégorie sans sommeil l'article PE 4 admet jusqu'à 3 ans : c'est un repère, pas un manquement.
  */
-export type PieceSource = "document" | "haccp" | "rh" | "affichage";
+export type PieceSource = "document" | "haccp" | "rh" | "affichage" | "registre";
 export type ActivityFlag = "terrace" | "alcohol" | "music" | "cameras" | "fryer";
 
 export const FAMILIES = [
@@ -39,11 +42,18 @@ export interface PieceDef {
   flag?: ActivityFlag;
   /** Âge au-delà duquel la pièce est à vérifier (jours). */
   maxAgeDays?: number;
+  /** Contrôle qui revient : un rapport plus vieux que `maxAgeDays` est rappelé (accueil, cloche). */
+  recurring?: boolean;
+  /** Papier que tous les restaurants n'ont pas : absent, il est « pas concerné » et non « manquant ». */
+  optional?: string;
   /** Plusieurs fichiers attendus : un dépôt s'ajoute au lieu de remplacer. */
   many?: boolean;
   /** Données personnelles : jointe seulement avec l'accord donné sur l'écran du contrôle. */
   consent?: boolean;
 }
+
+/** Un an, plus un jour pour les années bissextiles. */
+const YEAR = 366;
 
 export const PIECES: readonly PieceDef[] = [
   // Établissement
@@ -141,6 +151,8 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["electricite"],
+    maxAgeDays: YEAR,
+    recurring: true,
   },
   {
     code: "gaz",
@@ -149,6 +161,8 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["gaz"],
+    maxAgeDays: YEAR,
+    recurring: true,
   },
   {
     code: "hotte",
@@ -157,6 +171,8 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["hotte"],
+    maxAgeDays: YEAR,
+    recurring: true,
   },
   {
     code: "ext",
@@ -165,6 +181,27 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["extincteurs"],
+    maxAgeDays: YEAR,
+    recurring: true,
+  },
+  {
+    code: "alarme",
+    label: "Alarme, éclairage de sécurité, désenfumage",
+    hint: "dernier rapport d'entretien",
+    family: "securite",
+    source: "document",
+    slots: ["alarme"],
+    maxAgeDays: YEAR,
+    recurring: true,
+  },
+  {
+    code: "avis",
+    label: "Avis de la commission de sécurité",
+    hint: "dernier procès-verbal de visite",
+    family: "securite",
+    source: "document",
+    slots: ["commission_securite"],
+    optional: "À déposer si la commission est déjà passée",
   },
   {
     code: "access",
@@ -456,8 +493,9 @@ export const CONTROLS: readonly ControlDef[] = [
     short: "Inspection du travail",
     sub: "Contrats, horaires, sécurité",
     icon: "Landmark",
-    pieces: ["rup", "dpae", "contrats", "heures", "titres", "duerp", "med", "affs", "elec", "ext"],
-    excluded: "Bilans, factures et chiffres de vente : ce contrôle n'en a pas besoin.",
+    pieces: ["rup", "dpae", "contrats", "heures", "titres", "duerp", "med", "affs", "secu", "elec", "ext"],
+    excluded:
+      "Bilans, factures et chiffres de vente : ce contrôle n'en a pas besoin. Le registre des accidents bénins et la fiche des équipements remis aux salariés se donnent à part, s'ils sont demandés : Administratif, Registre de sécurité.",
   },
   {
     code: "hygiene",
@@ -483,7 +521,7 @@ export const CONTROLS: readonly ControlDef[] = [
     short: "Commission de sécurité",
     sub: "Incendie, installations techniques",
     icon: "Flame",
-    pieces: ["secu", "elec", "gaz", "hotte", "ext"],
+    pieces: ["secu", "elec", "gaz", "hotte", "ext", "alarme", "avis"],
     excluded: "Contrats de travail, paie et comptabilité : ce contrôle n'en a pas besoin.",
   },
   {
@@ -600,6 +638,17 @@ export function progressOf(states: readonly PieceState[]): Progress {
 }
 export const isComplete = (p: Progress) => p.total > 0 && p.ready === p.total;
 
+/** Mot du bouton d'une pièce à traiter : en lecture seule, « Ajouter » menait à une page sans dépôt (C05-072). */
+export const pieceAction = (
+  p: { source: PieceSource; state: PieceState; badge?: string; undated?: string },
+  can: { deposit: boolean; postings: boolean },
+) => {
+  if (p.source === "affichage") return can.postings ? "Préparer" : "Voir";
+  if (can.deposit && p.undated) return "Dater";
+  if (!can.deposit || p.source !== "document" || p.state !== "manquant") return "Voir";
+  return p.badge ? "Renouveler" : "Ajouter";
+};
+
 export type Activity = Record<ActivityFlag, boolean | null>;
 /** Un contrôle ou une pièce est masqué seulement si la réponse « non » a été donnée (inconnu = montré). */
 export const concerned = (flag: ActivityFlag | undefined, a: Activity) => !flag || a[flag] !== false;
@@ -622,11 +671,15 @@ export const PERIOD_CHOICES = [
 export const DEFAULT_PERIOD = 3;
 
 const DOC_CODE = /^doc:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** Pièces demandées par l'adresse ou un formulaire : codes connus ou documents libres, sans doublon, 60 au plus. */
-export function cleanPieces(raw: readonly string[]): string[] {
+export const MAX_PIECES = 60;
+const askedPieces = (raw: readonly string[]) => {
   const list = raw.flatMap((x) => x.split(",")).map((x) => x.trim());
-  return [...new Set(list)].filter((x) => BY_CODE.has(x) || DOC_CODE.test(x)).slice(0, 60);
-}
+  return [...new Set(list)].filter((x) => BY_CODE.has(x) || DOC_CODE.test(x));
+};
+/** Pièces demandées par l'adresse ou un formulaire : codes connus ou documents libres, sans doublon, 60 au plus. */
+export const cleanPieces = (raw: readonly string[]): string[] => askedPieces(raw).slice(0, MAX_PIECES);
+/** Pièces cochées au-delà du maximum : la page le dit, sinon le contrôleur recevrait un dossier incomplet sans que rien ne le signale. */
+export const extraPieces = (raw: readonly string[]): number => Math.max(0, askedPieces(raw).length - MAX_PIECES);
 
 export const ACTIVITY_KINDS = [
   { code: "brasserie", label: "Brasserie" },

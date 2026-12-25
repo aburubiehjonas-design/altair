@@ -1,10 +1,12 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChefHat, Copy, Pencil, UtensilsCrossed } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import {
   COURSES,
   DEFAULT_TARGET_MARGIN_PCT,
@@ -29,6 +31,8 @@ import { PrintButton } from "@/components/ui/print-button";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { RecipeForm } from "../recipe-form";
 import { frDecimal, recipeFormOptions, recipeInitial } from "../recipe-data";
+import { AskForm } from "@/components/ui/ask-form";
+import { archiveWarning } from "@/lib/recipes/archive-warning";
 import { archiveRecipeAction, duplicateRecipeAction } from "../../stocks/actions";
 import { recipePhotos } from "@/lib/services/marketing/media";
 import { RecipePhoto } from "../recipe-photo";
@@ -66,12 +70,20 @@ export default async function RecipePage({
   if (!data) notFound();
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
   const canManage = hasPermission(s.ctx, "recipes.manage");
+  const canArchive = canManage && (await coversAllEstablishments(s.ctx));
+  const archiveQuestion = r.archivedAt
+    ? null
+    : archiveWarning(
+        r.name,
+        usedBy.filter((u) => !u.archived).map((u) => u.name),
+        true,
+      );
   // v0.764 : valeurs nutritionnelles (Ciqual) ; choix de l'aliment d'un ingrédient par ?ciqual=<produit>&q=<texte>.
   const canChooseFood = hasPermission(s.ctx, "stock.manage");
   const choosing = canChooseFood && typeof sp.ciqual === "string" ? sp.ciqual : null;
   const foodQuery = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const [opts, versions, photos, categories, nutrition, foodResults] = await Promise.all([
-    canManage ? recipeFormOptions(s.ctx) : null,
+    canManage ? recipeFormOptions(s.ctx, lines) : null,
     recipeVersionHistory(s.ctx, r.id),
     recipePhotos(s.ctx, [r.id]),
     listRecipeCategories(s.ctx),
@@ -112,14 +124,24 @@ export default async function RecipePage({
           <Card>
             <CardTitle
               action={
-                <form action={archiveRecipeAction}>
-                  <FormPending />
-                  <input type="hidden" name="id" value={r.id} />
-                  <input type="hidden" name="archived" value={r.archivedAt ? "0" : "1"} />
-                  <Button type="submit" variant="secondary" size="sm">
-                    {r.archivedAt ? "Restaurer la fiche" : "Archiver la fiche"}
-                  </Button>
-                </form>
+                !canArchive && !r.archivedAt ? undefined : archiveQuestion ? (
+                  <AskForm action={archiveRecipeAction} message={archiveQuestion} confirmLabel="Oui, archiver">
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="archived" value="1" />
+                    <Button type="submit" variant="secondary" size="sm">
+                      Archiver la fiche
+                    </Button>
+                  </AskForm>
+                ) : (
+                  <form action={archiveRecipeAction}>
+                    <FormPending />
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="archived" value={r.archivedAt ? "0" : "1"} />
+                    <Button type="submit" variant="secondary" size="sm">
+                      {r.archivedAt ? "Restaurer la fiche" : "Archiver la fiche"}
+                    </Button>
+                  </form>
+                )
               }
             >
               Composition et prix
@@ -136,10 +158,8 @@ export default async function RecipePage({
         title={r.name}
         meta={`${category?.name ?? COURSES.find((c) => c.code === r.course)?.label ?? r.course} · ${frDecimal(r.portions)} portion${frDecimal(r.portions) === "1" ? "" : "s"}${r.yieldQuantity ? ` · rendement ${frDecimal(r.yieldQuantity)} ${r.yieldUnit}` : ""}${r.archivedAt ? " · archivée" : ""}`}
         actions={
-          <div
-            className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 print:hidden"
-            data-recipe-actions
-          >
+          // Tous les boutons visibles : au téléphone, « Imprimer » et « Dupliquer » étaient hors de l'écran, sans indice (C03-168).
+          <div className="flex flex-wrap items-center gap-2 print:hidden" data-recipe-actions>
             {canManage && opts && (
               <Link href={`/menus/${r.id}?modifier=1`} className={buttonClass("primary", "sm")} data-recipe-edit>
                 <Pencil className="h-4 w-4" /> Modifier
@@ -344,7 +364,7 @@ export default async function RecipePage({
               <p className="text-sm text-muted">Aucun ingrédient.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
                   <thead>
                     <tr>
                       <th>Ingrédient</th>
@@ -366,8 +386,15 @@ export default async function RecipePage({
                             l.name
                           )}
                           {l.kind === "recipe" && <Badge className="ml-2">préparation</Badge>}
+                          {l.archived && (
+                            <span className="ml-2" data-line-archived>
+                              <Badge tone="warning">
+                                {l.kind === "recipe" ? "archivée" : "archivé, plus proposé à la commande"}
+                              </Badge>
+                            </span>
+                          )}
                         </td>
-                        <td className="num text-right">
+                        <td data-label="Quantité" className="num text-right">
                           {formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}
                           {l.line.wastePct && (
                             <span className="block text-xs text-muted" data-waste={l.line.wastePct}>
@@ -380,7 +407,7 @@ export default async function RecipePage({
                             </span>
                           )}
                         </td>
-                        <td className="num text-right">
+                        <td data-label="Prix HT" className="num text-right">
                           {l.kind === "recipe" ? (
                             <span className="text-xs text-muted">voir la fiche</span>
                           ) : l.price ? (
@@ -395,13 +422,22 @@ export default async function RecipePage({
                               {l.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}
                             </span>
                           ) : (
-                            <span className="text-warning">Donnée manquante</span>
+                            <span
+                              data-manque="Aucun prix connu pour un ingrédient : ajoutez une facture, une réception ou une mercuriale."
+                              className="text-warning"
+                            >
+                              Donnée manquante
+                            </span>
                           )}
                         </td>
-                        <td className="num text-right">
-                          {cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}
+                        <td data-label="Coût" className="num text-right">
+                          {/* Au téléphone, la part se lit à côté du coût : une ligne de moins par ingrédient. */}
+                          <span>
+                            {cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}
+                            {shares[i] && <span className="text-xs text-muted md:hidden"> {pct(shares[i]!)}</span>}
+                          </span>
                         </td>
-                        <td className="num text-right">
+                        <td className="num text-right max-md:hidden!">
                           {shares[i] ? (
                             <span className="inline-flex items-center gap-2">
                               <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-3 sm:inline-block">
@@ -425,7 +461,7 @@ export default async function RecipePage({
           </Card>
           {versions.length > 0 && (
             <Card className="print:hidden">
-              <CardTitle hint="Chaque vente utilise la composition en vigueur ce jour-là (stock théorique, menu engineering)">
+              <CardTitle hint="Chaque vente compte la recette qui servait ce jour-là.">
                 Versions de la composition
               </CardTitle>
               <ul className="space-y-1 text-sm" data-versions={versions.length}>

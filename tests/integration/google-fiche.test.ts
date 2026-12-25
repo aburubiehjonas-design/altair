@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { getGoogleFiche } from "@/lib/services/marketing/google-fiche";
+import { getGoogleFiche, googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import type { GoogleInsights } from "@/lib/google/insights";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -162,6 +162,37 @@ describe("Ma fiche Google", () => {
     expect(f.completeness.todo.map((t) => t.label)).toContain("Lien vers le site");
   });
 
+  it("chiffres qui ne se relèvent plus : la raison est dite après un jour, les chiffres restent", async () => {
+    const C = schema.integrationConnections;
+    const where = eq(C.establishmentId, est);
+    const [c] = await db.select().from(C).where(where);
+    const at = (iso: string) => getGoogleFiche(A.ctx, est, TODAY, db, new Date(iso));
+    expect((await at("2026-12-12T08:00:00Z")).staleReason).toBeNull();
+    await db
+      .update(C)
+      .set({ publicConfig: { ...(c!.publicConfig as object), insightsError: "Google ne répond pas." } })
+      .where(where);
+    expect((await at("2026-12-08T09:00:00Z")).staleReason).toBeNull();
+    const late = await at("2026-12-12T08:00:00Z");
+    expect(late.staleReason).toBe("Google ne répond pas.");
+    expect(late.kpis[0]!.figure.value).toBe("300");
+    await db.update(C).set({ publicConfig: c!.publicConfig }).where(where);
+  });
+
+  it("avis supprimés chez Google mais encore dans ALTAIR : la note et le total de Google font foi", async () => {
+    const C = schema.integrationConnections;
+    const where = eq(C.establishmentId, est);
+    const [c] = await db.select().from(C).where(where);
+    const rating = { average: 4.8, total: 3, at: "2026-12-08T07:00:00.000Z" };
+    await db
+      .update(C)
+      .set({ publicConfig: { ...(c!.publicConfig as object), rating } })
+      .where(where);
+    const f = await getGoogleFiche(A.ctx, est, TODAY, db);
+    expect(f.rating).toMatchObject({ source: "google", total: 3, average: 4.8 });
+    await db.update(C).set({ publicConfig: c!.publicConfig }).where(where);
+  });
+
   it("insightsError : motif affiché au lieu des chiffres", async () => {
     await db
       .update(schema.integrationConnections)
@@ -182,6 +213,66 @@ describe("Ma fiche Google", () => {
     expect(f.insights).toBeNull();
     expect(f.kpis[0]!.figure.warnings[0]).toBe("Accès refusé par Google.");
     expect(f.rating!.source).toBe("altair");
+  });
+
+  it("relevé ancien : les chiffres s'arrêtent à la veille du relevé, pas à hier", async () => {
+    const C = schema.integrationConnections;
+    const where = and(eq(C.establishmentId, est), eq(C.provider, "google_business"));
+    const [c] = await db.select().from(C).where(where);
+    const insights = {
+      fetchedAt: "2026-10-20T07:00:00.000Z",
+      last28: totals(2),
+      prev28: totals(1),
+      months: [],
+      keywords: [],
+      keywordsMonth: null,
+      info: null,
+    } satisfies GoogleInsights;
+    await db
+      .update(C)
+      .set({ publicConfig: { ...(c!.publicConfig as object), insights, insightsError: null } })
+      .where(where);
+    const f = await getGoogleFiche(A.ctx, est, TODAY, db);
+    expect(f.perfEnd).toBe("2026-10-19");
+    expect(f.kpis[0]!.figure.period).toEqual({ from: "2026-09-22", to: "2026-10-19" });
+  });
+
+  it("lecture arrêtée : signalée si l'accès est perdu ou en échec depuis un jour, jamais pour une coupure passagère", async () => {
+    const C = schema.integrationConnections;
+    const fiche = and(eq(C.establishmentId, est), eq(C.provider, "google_business"));
+    const compte = and(eq(C.organizationId, A.ctx.organizationId), eq(C.provider, GOOGLE_ACCOUNT_PROVIDER));
+    const now = new Date("2026-12-08T12:00:00Z");
+    const lu = async (at: string, lastError: string | null, accessAlertAt: string | null = null) => {
+      await db
+        .update(C)
+        .set({
+          lastError,
+          publicConfig: {
+            locationName: "accounts/1/locations/10",
+            accessAlertAt,
+            rating: { average: 4, total: 3, at },
+          },
+        })
+        .where(fiche);
+      return googleReadingProblems(A.ctx, [est], now, db);
+    };
+    const recent = "2026-12-08T11:00:00.000Z",
+      vieux = "2026-12-01T11:00:00.000Z";
+    expect(await lu(recent, null)).toEqual([]);
+    expect(await lu(recent, "Google ne répond pas.")).toEqual([]);
+    expect(await lu(recent, "Accès refusé.", recent)).toMatchObject([{ id: est, reason: "Accès refusé." }]);
+    expect(await lu(vieux, "Google ne répond pas.")).toEqual([
+      { id: est, name: "Le Patio", since: vieux, reason: "Google ne répond pas." },
+    ]);
+    await lu(recent, null);
+    await db.update(C).set({ status: "error", lastError: "Accès Google retiré." }).where(compte);
+    expect(await googleReadingProblems(A.ctx, [est], now, db)).toMatchObject([{ reason: "Accès Google retiré." }]);
+    // Personne limitée à un autre établissement, autre organisation : rien n'est révélé.
+    expect(await googleReadingProblems({ ...A.ctx, establishmentIds: [] }, [est], now, db)).toEqual([]);
+    expect(await googleReadingProblems(B.ctx, [est], now, db)).toEqual([]);
+    // Fiche déliée exprès : pas un problème.
+    await db.update(C).set({ status: "disabled", publicConfig: {} }).where(fiche);
+    expect(await googleReadingProblems(A.ctx, [est], now, db)).toEqual([]);
   });
 
   it("autre organisation : refusé", async () => {

@@ -2,12 +2,15 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
+import { secteurParDefaut } from "@/lib/team/secteur-mobilite";
+import { fusionner } from "@/lib/web/saisie-fusion";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dossierCompletion, dossierItems } from "@/lib/team/dossier";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
@@ -24,11 +27,19 @@ import {
   hoursAmendmentDoc,
   titleAmendmentDoc,
   trialEndDoc,
+  trialNotice,
   trialRenewalDoc,
   warningDoc,
   workAttestationDoc,
 } from "@/lib/team/templates";
-import { categoryLabel, chainToday, contractChains, contractKindLabel, versionToday } from "@/lib/team/hr";
+import {
+  categoryLabel,
+  chainToday,
+  contractChains,
+  contractKindLabel,
+  versionInPeriod,
+  versionToday,
+} from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 import {
   HR_DOC_INPUTS,
@@ -38,6 +49,7 @@ import {
   certificateDoc,
   contractDoc,
   missingFor,
+  trialRenewalBlocked,
   type ContractData,
   type Employer,
   type HrDocKind,
@@ -55,13 +67,53 @@ import {
 } from "@/lib/documents/drawn-signature";
 import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } from "@/lib/team/contract-trames";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { trameForPosition } from "@/lib/services/team/contract-trames";
+import { sameSigner } from "@/lib/team/signataire";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { DomainError } from "@/lib/errors";
 
 export class HrDocumentError extends DomainError {}
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+
+/** Mentions employeur d'un établissement et de sa société, déjà lus. */
+export function employerOf(
+  establishment: typeof schema.establishments.$inferSelect,
+  company: Pick<typeof schema.companies.$inferSelect, "legalName" | "legalForm" | "siren" | "hrSettings">,
+): Employer {
+  const h = company.hrSettings ?? {};
+  const address =
+    [establishment.addressLine, [establishment.postalCode, establishment.city].filter(Boolean).join(" ")]
+      .filter(Boolean)
+      .join(", ") || null;
+  return {
+    companyName: company.legalName,
+    legalForm: company.legalForm,
+    siren: company.siren,
+    siret: establishment.siret,
+    apeCode: establishment.apeCode,
+    establishmentName: establishment.name,
+    address,
+    city: establishment.city,
+    representativeName: h.representativeName ?? null,
+    representativeTitle: h.representativeTitle ?? null,
+    representativeCivility: h.representativeCivility ?? null,
+    rcsCity: h.rcsCity ?? null,
+    urssafNumber: h.urssafNumber ?? null,
+    mobilityArea: h.mobilityArea ?? null,
+    mobilityDefault: secteurParDefaut(departmentOf(establishment.postalCode ?? null), establishment.city),
+    // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
+    urssaf: h.urssaf ?? urssafForDepartment(departmentOf(establishment.postalCode ?? null)),
+    pensionFund: h.pensionFund ?? null,
+    healthInsurer: h.healthInsurer ?? null,
+    welfareFund: h.welfareFund ?? null,
+    occupationalHealth: h.occupationalHealth ?? null,
+    urssafCode: h.urssafCode ?? null,
+    occupationalHealthCode: h.occupationalHealthCode ?? null,
+    videoSurveillance: h.videoSurveillance ?? null,
+  };
+}
 
 export async function getEmployer(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
@@ -78,35 +130,7 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
       and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)),
     );
   if (!r) throw new HrDocumentError("Établissement introuvable.", { code: "introuvable" });
-  const h = r.c.hrSettings ?? {};
-  const address =
-    [r.e.addressLine, [r.e.postalCode, r.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
-  const employer: Employer = {
-    companyName: r.c.legalName,
-    legalForm: r.c.legalForm,
-    siren: r.c.siren,
-    siret: r.e.siret,
-    apeCode: r.e.apeCode,
-    establishmentName: r.e.name,
-    address,
-    city: r.e.city,
-    representativeName: h.representativeName ?? null,
-    representativeTitle: h.representativeTitle ?? null,
-    representativeCivility: h.representativeCivility ?? null,
-    rcsCity: h.rcsCity ?? null,
-    urssafNumber: h.urssafNumber ?? null,
-    mobilityArea: h.mobilityArea ?? null,
-    // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
-    urssaf: h.urssaf ?? urssafForDepartment(departmentOf(r.e.postalCode ?? null)),
-    pensionFund: h.pensionFund ?? null,
-    healthInsurer: h.healthInsurer ?? null,
-    welfareFund: h.welfareFund ?? null,
-    occupationalHealth: h.occupationalHealth ?? null,
-    urssafCode: h.urssafCode ?? null,
-    occupationalHealthCode: h.occupationalHealthCode ?? null,
-    videoSurveillance: h.videoSurveillance ?? null,
-  };
-  return { employer, establishment: r.e, company: r.c };
+  return { employer: employerOf(r.e, r.c), establishment: r.e, company: r.c };
 }
 
 const opt = (max: number) =>
@@ -168,35 +192,65 @@ export async function updateEmployer(
   establishmentId: string,
   input: z.input<typeof employerSchema>,
   dbx: DB = defaultDb,
-  opts: { keepEstablishment?: boolean } = {},
+  opts: {
+    keepEstablishment?: boolean;
+    /** Champs que la personne n'a pas touchés : ils gardent la valeur enregistrée entre-temps (C07-017). */
+    untouched?: ReadonlySet<string>;
+  } = {},
 ) {
   assertPermission(ctx, "team.manage");
-  const { establishment, company } = await getEmployer(ctx, establishmentId, dbx);
-  // v0.286 : depuis Administration › établissement, SIRET, APE et adresse se saisissent dans la fiche de l'établissement : on les garde.
-  const v = employerSchema.parse(
-    opts.keepEstablishment
-      ? {
-          ...input,
-          siret: establishment.siret ?? "",
-          apeCode: establishment.apeCode ?? "",
-          addressLine: establishment.addressLine ?? "",
-          postalCode: establishment.postalCode ?? "",
-          city: establishment.city ?? "",
-        }
-      : input,
-  );
-  const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
-  // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
-  const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
-  for (const [k, x] of Object.entries(hr)) {
-    if (x === null) delete hrSettings[k];
-    else hrSettings[k] = x;
-  }
+  const { company: owner } = await getEmployer(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
+    // Société verrouillée avant la lecture : deux fiches enregistrées en même temps s'ajoutent au lieu de s'écraser.
     await tx
-      .update(schema.companies)
-      .set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> })
-      .where(eq(schema.companies.id, company.id));
+      .select({ id: schema.companies.id })
+      .from(schema.companies)
+      .where(and(eq(schema.companies.id, owner.id), eq(schema.companies.organizationId, ctx.organizationId)))
+      .for("no key update");
+    const { establishment, company, employer } = await loadEmployer(ctx, establishmentId, tx);
+    const merged = fusionner(
+      input,
+      {
+        ...employer,
+        addressLine: establishment.addressLine,
+        postalCode: establishment.postalCode,
+        city: establishment.city,
+      },
+      opts.untouched ?? new Set(),
+    );
+    // v0.286 : depuis Réglages › Mes restaurants, SIRET, APE et adresse se saisissent dans la fiche de l'établissement : on les garde.
+    const v = employerSchema.parse(
+      opts.keepEstablishment
+        ? {
+            ...merged,
+            siret: establishment.siret ?? "",
+            apeCode: establishment.apeCode ?? "",
+            addressLine: establishment.addressLine ?? "",
+            postalCode: establishment.postalCode ?? "",
+            city: establishment.city ?? "",
+          }
+        : merged,
+    );
+    const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
+    // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
+    const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
+    for (const [k, x] of Object.entries(hr)) {
+      if (x === null) delete hrSettings[k];
+      else hrSettings[k] = x;
+    }
+    // Les mentions valent pour toute la société ; l'adresse et le SIRET, seulement pour cet établissement (C13-022).
+    // L'URSSAF déduite de l'adresse n'est pas une saisie : elle ne compte pas comme un changement.
+    const whole = await coversCompany(ctx, company.id, tx);
+    const shown: Record<string, unknown> = { ...employer };
+    const changed = Object.entries(hr).some(
+      ([k, x]) => (x ?? "") !== (shown[k] ?? "") && !(k === "urssaf" && !company.hrSettings?.urssaf),
+    );
+    if (!whole && changed) await requireWholeCompany(ctx, company.id, tx);
+    if (whole)
+      await tx
+        .update(schema.companies)
+        .set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> })
+        .where(eq(schema.companies.id, company.id));
     await tx
       .update(schema.establishments)
       .set({ siret, apeCode, addressLine, postalCode, city })
@@ -216,7 +270,7 @@ export async function updateEmployer(
 /* ── Signature de l'employeur (v0.101) ──────────────────────────────────── */
 
 /** Signature tracée une fois par le représentant : apposée automatiquement sur tous les documents RH générés de la société.
- *  v0.286 : paraphe (initiales) et tampon de la société en plus, réglés dans Administration › établissement. */
+ *  v0.286 : paraphe (initiales) et tampon de la société en plus, réglés dans Réglages › Mes restaurants. */
 export async function employerSignatureInfo(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
   const T = schema.employerSignatures;
@@ -231,14 +285,18 @@ export async function employerSignatureInfo(ctx: AccessContext, establishmentId:
     })
     .from(T)
     .where(and(eq(T.companyId, company.id), eq(T.organizationId, ctx.organizationId)));
-  const signerName = r?.signerName ?? employer.representativeName ?? null;
+  // Le président ou le gérant a changé : l'ancienne signature et l'ancien paraphe ne servent plus (C07-037).
+  const current = !r || sameSigner(r.signerName, employer.representativeName);
+  const signerName = current ? (r?.signerName ?? employer.representativeName ?? null) : employer.representativeName;
   return {
-    dataUrl: r?.png ? `data:image/png;base64,${Buffer.from(r.png).toString("base64")}` : null,
+    dataUrl: r?.png && current ? `data:image/png;base64,${Buffer.from(r.png).toString("base64")}` : null,
     signerName,
+    /** Ancien signataire dont la signature n'est plus apposée : le nouveau doit tracer la sienne. */
+    replacedSigner: r?.png && !current ? r.signerName : null,
     representativeName: employer.representativeName ?? null,
     representativeTitle: employer.representativeTitle ?? null,
-    initials: r?.initials ?? initialsOf(signerName),
-    initialsCustom: !!r?.initials,
+    initials: (current ? r?.initials : null) ?? initialsOf(signerName),
+    initialsCustom: current && !!r?.initials,
     stampDataUrl:
       r?.stamp && r.stampMime ? `data:${r.stampMime};base64,${Buffer.from(r.stamp).toString("base64")}` : null,
     updatedAt: r?.updatedAt ?? null,
@@ -249,16 +307,28 @@ export async function employerSignatureInfo(ctx: AccessContext, establishmentId:
 async function upsertEmployerMarks(
   ctx: AccessContext,
   establishmentId: string,
-  set: Partial<typeof schema.employerSignatures.$inferInsert>,
+  marks: Partial<typeof schema.employerSignatures.$inferInsert>,
   audit: { action: string; after: Record<string, unknown> },
   dbx: DB,
 ) {
   assertPermission(ctx, "team.manage");
   const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
+  await requireWholeCompany(ctx, company.id, dbx);
   if (!employer.representativeName)
     throw new HrDocumentError("Renseignez d'abord le nom du président ou du gérant qui signe.");
   const T = schema.employerSignatures;
   await dbx.transaction(async (tx) => {
+    // Première marque du nouveau signataire : celles de l'ancien partent, le tampon (celui de la société) reste.
+    const [prev] = await tx
+      .select({ signerName: T.signerName })
+      .from(T)
+      .where(and(eq(T.companyId, company.id), eq(T.organizationId, ctx.organizationId)))
+      .for("update");
+    const personal = "png" in marks || "initials" in marks;
+    const set =
+      personal && prev && !sameSigner(prev.signerName, employer.representativeName)
+        ? { png: null, initials: null, signerName: employer.representativeName!, ...marks }
+        : marks;
     await tx
       .insert(T)
       .values({
@@ -352,6 +422,7 @@ export async function saveEmployerStamp(
 async function clearEmployerMark(ctx: AccessContext, establishmentId: string, what: "signature" | "stamp", dbx: DB) {
   assertPermission(ctx, "team.manage");
   const { company } = await getEmployer(ctx, establishmentId, dbx);
+  await requireWholeCompany(ctx, company.id, dbx);
   const T = schema.employerSignatures;
   const mine = and(eq(T.companyId, company.id), eq(T.organizationId, ctx.organizationId));
   await dbx.transaction(async (tx) => {
@@ -492,7 +563,7 @@ export async function availableDocuments(
         contractId: v.id,
         label: `${HR_DOC_LABELS.avenant} n° ${i + 1}`,
         detail: `effet au ${v.startDate.split("-").reverse().join("/")}`,
-        missing: missingFor("avenant", employer, person, v),
+        missing: missingFor("avenant", employer, person, v, versions[i]!),
         blocked: NOT_GENERATED[root.kind] ?? null,
       }),
     );
@@ -540,21 +611,24 @@ export async function availableDocuments(
     const current = last.versions.find((v) => v.startDate <= t && (!v.endDate || v.endDate >= t));
     const base = missingFor("attestation", employer, person, null);
     if (current) {
-      const trialEnd = last.root.trialEndDate;
+      const renewed = (await renewedTrialEnds(ctx.organizationId, [last.root], dbx)).get(last.root.id);
+      const trialEnd = renewed ?? last.root.trialEndDate;
       if (trialEnd && trialEnd >= t) {
+        const notice = trialNotice(last.root.startDate, t);
+        const fr = (d: string) => d.split("-").reverse().join("/");
         out.push({
           kind: "renouvellement_essai",
           contractId: last.root.id,
           label: HR_DOC_LABELS.renouvellement_essai,
-          detail: `essai jusqu'au ${trialEnd.split("-").reverse().join("/")}`,
+          detail: `essai ${renewed ? "renouvelé " : ""}jusqu'au ${trialEnd.split("-").reverse().join("/")}`,
           missing: base,
-          blocked: null,
+          blocked: renewed ? RENEWED_ONCE : trialRenewalBlocked(last.root),
         });
         out.push({
           kind: "fin_essai",
           contractId: last.root.id,
           label: HR_DOC_LABELS.fin_essai,
-          detail: "date de fin à choisir",
+          detail: `essai jusqu'au ${fr(trialEnd)} · délai à respecter : ${notice.label}, soit jusqu'au ${fr(notice.until)}`,
           missing: base,
           blocked: null,
           needsInput: true,
@@ -582,6 +656,9 @@ export async function availableDocuments(
   }
   return out;
 }
+
+/** L1221-21 : la période d'essai se renouvelle une fois. */
+const RENEWED_ONCE = "La période d'essai a déjà été renouvelée : elle ne se renouvelle qu'une fois.";
 
 /** Pas d'attestation d'emploi avant le premier jour : elle affirmerait un emploi qui n'a pas commencé. */
 const notStarted = (startDate: string, today: string) =>
@@ -713,10 +790,18 @@ export async function withCompanyMarks(
   dbx: DB = defaultDb,
 ) {
   const ES = schema.employerSignatures;
-  const [sig] = await dbx
+  const [found] = await dbx
     .select({ png: ES.png, stamp: ES.stamp, stampMime: ES.stampMime, initials: ES.initials, signerName: ES.signerName })
     .from(ES)
     .where(and(eq(ES.companyId, companyId), eq(ES.organizationId, organizationId)));
+  const [company] = await dbx
+    .select({ hr: schema.companies.hrSettings })
+    .from(schema.companies)
+    .where(and(eq(schema.companies.id, companyId), eq(schema.companies.organizationId, organizationId)));
+  const now = company?.hr?.representativeName;
+  // Jamais la signature ni le paraphe d'un ancien représentant sous le nom du nouveau (C07-037).
+  const sig =
+    found && !sameSigner(found.signerName, now) ? { ...found, png: null, initials: null, signerName: now! } : found;
   // v0.286 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
   const num = (v: string | undefined) => {
     const n = Number(v);
@@ -775,6 +860,7 @@ async function generate(
             and(
               eq(schema.shifts.organizationId, org),
               eq(schema.shifts.employeeId, e.id),
+              expectedShift(),
               gte(schema.shifts.date, from),
               lte(schema.shifts.date, to),
             ),
@@ -809,18 +895,23 @@ async function generate(
               eq(schema.planningAbsences.employeeId, e.id),
               gte(schema.planningAbsences.date, from),
               lte(schema.planningAbsences.date, to),
+              absenceWhileEmployed(),
             ),
           ),
       ]);
-      const inMonth =
-        chain.versions.filter((v) => v.startDate <= to && (!v.endDate || v.endDate >= from)).at(-1) ?? current;
-      const contractLabel = `${contractKindLabel(inMonth.kind)}${inMonth.weeklyHours ? `, ${inMonth.weeklyHours.replace(/\.0+$/, "").replace(".", ",")} h par semaine` : ""}`;
+      // Contrat du mois demandé, même d'une embauche précédente (C02-073).
+      const inMonth = versionInPeriod(chains, from, to);
+      // Mois en cours : les services à venir ne sont pas des heures faites, le relevé signé s'arrête à aujourd'hui (C02-072).
+      const until = to > t ? t : null;
+      const contractLabel =
+        inMonth &&
+        `${contractKindLabel(inMonth.kind)}${inMonth.weeklyHours ? `, ${inMonth.weeklyHours.replace(/\.0+$/, "").replace(".", ",")} h par semaine` : ""}`;
       blocks = timesheetDoc(
         employer,
         person,
         month,
-        timesheetDays(month, shifts, events, absences),
-        { contractLabel, position: inMonth.position },
+        timesheetDays(month, shifts, events, absences).filter((d) => !until || d.date <= until),
+        { contractLabel, position: inMonth?.position ?? null, until },
         now,
       );
       titleSuffix = ` · ${month.split("-").reverse().join("/")}`;
@@ -856,20 +947,21 @@ async function generate(
     } else if (kind === "fin_essai" || kind === "renouvellement_essai") {
       const root = chain.root;
       if (!root.trialEndDate) throw new HrDocumentError("Le contrat ne prévoit pas de période d'essai.");
-      if (root.trialEndDate < t) throw new HrDocumentError("La période d'essai est déjà terminée.");
+      const renewed = (await renewedTrialEnds(ctx.organizationId, [root], dbx)).get(root.id) ?? null;
+      const trialEnd = renewed ?? root.trialEndDate;
+      if (trialEnd < t) throw new HrDocumentError("La période d'essai est déjà terminée.");
       if (kind === "fin_essai") {
-        if (
-          !options.endDate ||
-          !isCalendarDay(options.endDate) ||
-          options.endDate < t ||
-          options.endDate > root.trialEndDate
-        )
+        if (!options.endDate || !isCalendarDay(options.endDate) || options.endDate < t || options.endDate > trialEnd)
           throw new HrDocumentError("Date de fin : entre aujourd'hui et la fin de la période d'essai.");
-        blocks = trialEndDoc(employer, person, toData(root), options.endDate, now);
-      } else blocks = trialRenewalDoc(employer, person, toData(root), now);
+        blocks = trialEndDoc(employer, person, toData(root), options.endDate, now, renewed);
+      } else {
+        const refused = renewed ? RENEWED_ONCE : trialRenewalBlocked(root);
+        if (refused) throw new HrDocumentError(refused);
+        blocks = trialRenewalDoc(employer, person, toData(root), now);
+      }
     } else {
       const amount = options.amount ? typedNumber(options.amount) : "";
-      if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant invalide.");
+      if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant illisible (ex. 150,50).");
       const month = options.month && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
       blocks = advanceRequestDoc(
         employer,
@@ -886,7 +978,8 @@ async function generate(
     const target = chain.versions.find((v) => v.id === contractId)!;
     const trame =
       kind === "contrat" ? await trameFor(toData(chain.root), dbx, ctx.organizationId, e.establishmentId) : null;
-    const missing = missingFor(kind, employer, person, target);
+    const before = chain.versions[chain.versions.indexOf(target) - 1] ?? null;
+    const missing = missingFor(kind, employer, person, target, before);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
     const extras = { team: e.team, mobilityArea: employer.mobilityArea };
     if (trame) {
@@ -925,6 +1018,7 @@ async function generate(
         !same(prev.step, next.step) ||
         !same(prev.category, next.category) ||
         !same(prev.mealBenefit, next.mealBenefit) ||
+        (!payOrHours && !same(prev.partTimeSchedule, next.partTimeSchedule)) ||
         (next.kind !== "cdi" && !same(prev.endDate, next.endDate));
       blocks =
         !otherTerms && payOrHours && prev.position === next.position
@@ -1104,8 +1198,10 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
     hasIban: !!e.ibanEnc,
     hasEmergency: !!(e.emergencyContact || e.emergencyPhone),
     nationality: e.nationality,
-    workPermitType: e.workPermitType,
-    workPermitExpiry: e.workPermitExpiry,
+    // Titre de travail : donnée réservée (ADR-095). Sans ce droit la ligne n'existe pas, elle dirait déjà que la personne
+    // en a un ; la fiche masquait la date, le dossier la montrait (C02-132).
+    workPermitType: sensitive ? e.workPermitType : null,
+    workPermitExpiry: sensitive ? e.workPermitExpiry : null,
     medicalVisitDate: sensitive ? e.medicalVisitDate : undefined,
     fileCategories: files.map((f) => f.category).filter((c) => c !== "sante" || sensitive),
     signedKinds: forCurrent.filter((x) => x.status === "signe").map((x) => x.kind),

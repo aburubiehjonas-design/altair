@@ -35,6 +35,7 @@ import {
 } from "@/lib/services/marketing/google-connection";
 import { pagesFromLinks, recognizePage, searchUrl } from "@/lib/reputation/find-page";
 import { DomainError } from "@/lib/errors";
+import { logged } from "@/lib/fallback";
 
 export class PlatformError extends DomainError {}
 const P = schema.reviewPlatforms;
@@ -265,6 +266,24 @@ export async function reviewQrUrl(
     rows,
     origin,
   );
+}
+
+/** Choix du QR code d'avis : proposé seulement si plusieurs plateformes ont leur lien (page « Lien et QR code d'avis »). */
+export async function reviewQrChoice(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const { rows, settings } = await loadAll(ctx.organizationId, establishmentId, todayParis(), dbx);
+  const usable = rows.filter((r) => r.reviewUrl && r.inQr && r.qrAllowed);
+  if (usable.length < 2 || !usable.some((r) => r.code === "google")) return null;
+  return {
+    mode: (settings && isQrMode(settings.qrMode) ? settings.qrMode : "equilibre") as QrMode,
+    // Google est lu tout seul ; ailleurs le nombre d'avis a été relevé à la main : son jour est dit.
+    platforms: usable.map((r) => ({
+      label: r.label,
+      count: r.count,
+      recordedOn: r.auto || r.count === null ? null : r.recordedOn,
+    })),
+  };
 }
 
 async function ensureToken(tx: Tx, ctx: AccessContext, establishmentId: string) {
@@ -501,6 +520,19 @@ export async function resolveReviewQr(
       ? { url: google.reviewUrl!, platform: "google" as const }
       : null;
   if (!dest) return null;
+  // Compter le scan ne doit jamais empêcher le client d'arriver sur la page d'avis (C04-181).
+  await countScan(s, dest.platform, today, now, ip, dbx).catch(logged("scan du QR code d'avis", undefined));
+  return dest;
+}
+
+async function countScan(
+  s: { est: string; org: string },
+  platform: PlatformCode,
+  today: string,
+  now: Date,
+  ip: string | null,
+  dbx: DB,
+): Promise<void> {
   // Audit Marketing MK-27 (v0.583) : une même connexion ne compte qu'un nombre limité de scans (le renvoi a toujours lieu).
   if (ip) {
     const t = schema.authThrottle;
@@ -514,15 +546,14 @@ export async function resolveReviewQr(
           gte(t.createdAt, new Date(now.getTime() - QR_SCAN_WINDOW_MINUTES * 60_000)),
         ),
       );
-    if ((n?.n ?? 0) >= QR_SCAN_IP_LIMIT) return dest;
+    if ((n?.n ?? 0) >= QR_SCAN_IP_LIMIT) return;
     await dbx.insert(t).values({ ip, kind: "qr_avis" });
   }
   await dbx
     .insert(SCANS)
-    .values({ establishmentId: s.est, organizationId: s.org, day: today, platform: dest.platform, scans: 1 })
+    .values({ establishmentId: s.est, organizationId: s.org, day: today, platform, scans: 1 })
     .onConflictDoUpdate({
       target: [SCANS.establishmentId, SCANS.day, SCANS.platform],
       set: { scans: sql`${SCANS.scans} + 1` },
     });
-  return dest;
 }

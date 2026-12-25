@@ -3,13 +3,14 @@ import Link from "next/link";
 import { Download, Plus, Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission, type Role } from "@/lib/auth/permissions";
-import { listEmployees, teamAccounts } from "@/lib/services/team/team";
+import { listEmployees, teamAccounts } from "@/lib/services/team/team-lecture";
 import { CONTRACT_KINDS } from "@/lib/team/hr";
 import { Alert, Badge, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { TeamFiltersForm } from "./filters-form";
 import { InviteButton } from "./invite-button";
 import { formatPhone } from "@/lib/contact";
+import { connu } from "@/lib/format/dictionnaire";
 
 export const metadata: Metadata = { title: "Équipe" };
 
@@ -38,8 +39,8 @@ export default async function TeamPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const status = (p("statut") in STATUSES ? p("statut") : "actifs") as keyof typeof STATUSES;
-  const sort = (p("tri") in SORTS ? p("tri") : "nom") as keyof typeof SORTS;
+  const status = (connu(STATUSES, p("statut")) ? p("statut") : "actifs") as keyof typeof STATUSES;
+  const sort = (connu(SORTS, p("tri")) ? p("tri") : "nom") as keyof typeof SORTS;
   const role = p("role");
   // Toutes les fiches de l'organisation (pour les nombres par établissement), puis la sélection.
   const all = await listEmployees(
@@ -303,7 +304,7 @@ export default async function TeamPage({
                           <span className="text-muted">Sans accès</span>
                         )}
                       </td>
-                      <td className="min-w-[10rem] px-3 py-3.5 [overflow-wrap:anywhere]">
+                      <td className="min-w-40 px-3 py-3.5 [overflow-wrap:anywhere]">
                         {e.email ? (
                           <a href={`mailto:${e.email}`} className="hover:text-accent">
                             {/* Audit total v0.700 AX-22 (v0.702) : coupure après l'arobase plutôt qu'en plein mot. */}

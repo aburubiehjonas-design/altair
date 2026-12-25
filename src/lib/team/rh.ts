@@ -6,15 +6,15 @@
  *   bande d'heures, DPAE, documents à signer). Une alerte n'empêche rien : il planifie librement.
  */
 import { D } from "@/lib/finance/decimal";
-import { addDays } from "./planning";
+import { addMonths } from "./development";
+import { addDays, ageOn } from "./planning";
 import {
   computeCp,
+  cpAccrual,
   cpDayValue,
   maxPerPeriod,
-  monthlyRate,
   periodEndOf,
   periodStartOf,
-  CP_EXCLUDED_KINDS,
   type LeaveAbsence,
   type LeaveAdjustment,
   type LeaveContract,
@@ -67,6 +67,8 @@ export interface CpMonthRow {
   total: string;
   /** Solde projeté au 31/05 de la période en cours (acquisition complète et CP déjà posés). */
   projectedPeriodEnd: string;
+  /** Solde N-1 invraisemblable, à confirmer avec le bulletin (voir `CpCounters.toConfirm`). */
+  toConfirm: boolean;
   periodEnd: string;
 }
 
@@ -88,23 +90,14 @@ const MONTHS_SHORT = [
 ];
 export const monthShort = (month: string) => MONTHS_SHORT[Number(month.slice(5, 7)) - 1]!;
 
-/** Mois restant à créditer (du mois de `today` à `untilMonth` inclus) couverts par un contrat ouvrant droit aux CP à leur dernier jour. */
-function projectedAcquisition(contracts: readonly LeaveContract[], unit: LeaveUnit, today: string, untilMonth: string) {
-  const rate = monthlyRate(unit);
-  let n = ZERO;
-  for (let m = today.slice(0, 7); m <= untilMonth; m = nextMonth(m)) {
-    const last = monthEndOf(m);
-    if (
-      contracts.some(
-        (c) =>
-          !(CP_EXCLUDED_KINDS as readonly string[]).includes(c.kind) &&
-          c.startDate <= last &&
-          (!c.endDate || c.endDate >= last),
-      )
-    )
-      n = n.plus(rate);
-  }
-  return n;
+/** Congés à acquérir du mois de `today` à `untilMonth` inclus. */
+function projectedAcquisition(
+  input: { contracts: readonly LeaveContract[]; absences: readonly LeaveAbsence[]; unit: LeaveUnit; today: string },
+  untilMonth: string,
+) {
+  const months: string[] = [];
+  for (let m = input.today.slice(0, 7); m <= untilMonth; m = nextMonth(m)) months.push(m);
+  return cpAccrual(input, months);
 }
 
 export function cpMonthRow(input: {
@@ -126,7 +119,7 @@ export function cpMonthRow(input: {
   const now = computeCp({ contracts, absences, adjustments, unit, today });
   // Projection au 31/05 de la période en cours : acquis restant (plafonné) et CP déjà posés jusqu'à cette date.
   const pEnd = periodEndOf(periodStartOf(today));
-  const restAcq = projectedAcquisition(contracts, unit, today, pEnd.slice(0, 7));
+  const restAcq = projectedAcquisition(input, pEnd.slice(0, 7));
   const acqEnd = D.min(
     new D(now.acquiredCur).plus(restAcq),
     maxPerPeriod(unit).plus(D.max(new D(now.acquiredCur).minus(maxPerPeriod(unit)), ZERO)),
@@ -154,10 +147,11 @@ export function cpMonthRow(input: {
       upcomingMonths: [],
       total: c.total,
       projectedPeriodEnd: fix(projected),
+      toConfirm: c.toConfirm,
       periodEnd: pEnd,
     };
   }
-  const extra = projectedAcquisition(contracts, unit, today, month);
+  const extra = projectedAcquisition(input, month);
   const acquired = D.min(new D(now.acquiredCur).plus(extra), D.max(maxPerPeriod(unit), new D(now.acquiredCur)));
   const upcomingDays = absences.filter((a) => a.kind === "conge_paye" && a.date > today && a.date <= last);
   const upcoming = upcomingDays.reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
@@ -175,6 +169,7 @@ export function cpMonthRow(input: {
     upcomingMonths: months,
     total: fix(total),
     projectedPeriodEnd: fix(projected),
+    toConfirm: now.toConfirm,
     periodEnd: pEnd,
   };
 }
@@ -199,6 +194,8 @@ export interface WatchItem {
   href: string;
   action: string;
   date?: string;
+  /** Salariés concernés, pour le rappel par notification (C16-112). `since` : date qui distingue deux rappels sans `date`. */
+  who?: { id: string; name: string; since?: string }[];
 }
 
 export interface WatchEmployee {
@@ -211,22 +208,43 @@ export interface WatchEmployee {
   hiredOn: string | null;
   /** Contrats qui commencent (racines) sans DPAE enregistrée. */
   dpaeMissing: boolean;
+  /** Premier jour du contrat sans DPAE : passé, la déclaration est en retard et l'alerte le dit. */
+  dpaeHireDate?: string | null;
   workPermitExpiry: string | null;
   /** v0.326 : une autorisation de travail est marquée « pas encore reçue » (et aucune autre n'est valable aujourd'hui). */
   workPermitPending?: boolean;
   medicalVisitDate: string | null;
   medicalVisitNextDue: string | null;
+  /** Date de naissance : avant 18 ans, la visite se fait avant le premier jour (C. trav. R4624-18). */
+  birthDate?: string | null;
+  /** Embauche à venir d'un mineur sans visite enregistrée : son premier jour. */
+  minorStartsOn?: string | null;
   /** Dernier entretien professionnel réalisé. */
   lastProfessionalReview: string | null;
   /** Documents envoyés pour signature, en attente. */
   pendingSignatures: number;
+  /** Lettre de rupture d'essai envoyée, sans date de fin au contrat (C02-158) : jour de l'envoi. */
+  trialBrokenOn?: string | null;
   /** Solde CP N-1 (jours) ; null si pas de droit. */
   cpPrevBalance: string | null;
+  /** Reliquat invraisemblable, sans reprise saisie : à confirmer avec le bulletin, jamais annoncé comme « à solder ». */
+  cpToConfirm?: boolean;
   /** Bande d'heures : solde prévu au 31/12 après report (minutes), null si la bande est désactivée. */
   bankYearEnd: number | null;
   /** Reprise après un arrêt maladie ou accident depuis un mois au plus (loi 2024-364, RH-11). */
   sickReturn?: { to: string; informBy: string } | null;
 }
+
+/**
+ * Dernier jour pour la première visite : avant l'embauche pour un mineur (R4624-18), 2 mois pour un apprenti majeur
+ * (source INRS, lue le 25/12/2026), 3 mois sinon (R4624-10). C02-150.
+ */
+export const firstVisitLimit = (hiredOn: string, kind: string, birthDate?: string | null) =>
+  birthDate && ageOn(birthDate, hiredOn) < 18
+    ? addDays(hiredOn, -1)
+    : kind === "apprentissage"
+      ? addMonths(hiredOn, 2)
+      : addDays(hiredOn, 90);
 
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
@@ -254,8 +272,20 @@ export function watchItems(
   const out: WatchItem[] = [];
   const fiche = (id: string) => `/equipe/${id}`;
   for (const e of list) {
-    const c = e.contract;
-    if (c?.trialEndDate && c.trialEndDate >= today) {
+    const c = e.contract,
+      who = { id: e.id, name: e.name };
+    if (e.trialBrokenOn)
+      out.push({
+        key: `rupture-essai-${e.id}`,
+        severity: "rouge",
+        title: "Rupture d'essai : date de fin à saisir",
+        date: e.trialBrokenOn,
+        detail: `${e.name} · lettre envoyée le ${frShort(e.trialBrokenOn)}, contrat toujours ouvert : planning et paie le comptent encore`,
+        who: [who],
+        href: `${fiche(e.id)}?onglet=contrats`,
+        action: "Contrat",
+      });
+    else if (c?.trialEndDate && c.trialEndDate >= today) {
       const n = daysBetween(today, c.trialEndDate);
       if (n <= 15)
         out.push({
@@ -264,6 +294,7 @@ export function watchItems(
           title: "Fin de période d'essai",
           date: c.trialEndDate,
           detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.trialEndDate)} (${inDays(n)})`,
+          who: [who],
           href: fiche(e.id),
           action: "Fiche",
         });
@@ -277,6 +308,7 @@ export function watchItems(
           title: "Titre de séjour",
           date: e.workPermitExpiry,
           detail: `${e.name} · ${n < 0 ? "expiré le" : "expire le"} ${frDate(e.workPermitExpiry)}`,
+          who: [who],
           href: fiche(e.id),
           action: "Fiche",
         });
@@ -287,6 +319,7 @@ export function watchItems(
         severity: "rouge",
         title: "Autorisation de travail non reçue",
         detail: `${e.name} · à recevoir avant de le faire travailler`,
+        who: [who],
         href: `${fiche(e.id)}?modifier=1`,
         action: "Fiche",
       });
@@ -306,6 +339,7 @@ export function watchItems(
           title: c.kind === "cdd" ? "Fin de CDD" : "Fin de contrat",
           date: c.endDate,
           detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate)} · renouveler ou certificat de travail`,
+          who: [who],
           href: `${fiche(e.id)}?onglet=contrats`,
           action: "Contrat",
         });
@@ -315,39 +349,54 @@ export function watchItems(
         key: `dpae-${e.id}`,
         severity: "rouge",
         title: "DPAE non enregistrée",
-        detail: `${e.name} · à déclarer avant l'embauche`,
-        href: `${fiche(e.id)}?onglet=contrats`,
+        detail:
+          e.dpaeHireDate && e.dpaeHireDate <= today
+            ? `${e.name} · en poste depuis le ${frShort(e.dpaeHireDate)} · à déclarer, ou à noter si c'est déjà fait`
+            : `${e.name} · à déclarer avant l'embauche${e.dpaeHireDate ? ` du ${frShort(e.dpaeHireDate)}` : ""}`,
+        who: [{ ...who, since: e.dpaeHireDate ?? undefined }],
+        href: `${fiche(e.id)}?onglet=contrats#dpae`,
         action: "Contrat",
       });
     // Entretien professionnel retiré du suivi à la demande du porteur (15/12/2026) : plus d'alerte ni de page ; données gardées.
   }
   // Lignes regroupées.
   if (opts.sensitive) {
-    // Visite d'information et de prévention : dans les 3 mois suivant la prise de poste (C. trav. R4624-10). Audit RH du 21/12
+    // Visite d'information et de prévention : délais dans `firstVisitLimit`. Audit RH du 21/12
     // (RH-01) : sans visite enregistrée, l'alerte restait seulement pendant ces 3 mois et disparaissait au moment précis où la
-    // visite devenait en retard. Après 90 jours elle passe en rouge, « en retard ».
+    // visite devenait en retard. Le délai passé, elle passe en rouge, « en retard ».
     const noVisit = (e: WatchEmployee) =>
       Boolean(e.contract && !e.medicalVisitDate && !e.medicalVisitNextDue && e.hiredOn && e.contract.kind !== "extra");
     const late = list.filter(
       (e) =>
         e.contract &&
         ((e.medicalVisitNextDue && e.medicalVisitNextDue < today) ||
-          (noVisit(e) && daysBetween(e.hiredOn!, today) > 90)),
+          (noVisit(e) && firstVisitLimit(e.hiredOn!, e.contract.kind, e.birthDate) < today)),
     );
     const visits = list.filter(
       (e) =>
         !late.includes(e) &&
         e.contract &&
-        ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) ||
-          (noVisit(e) && daysBetween(e.hiredOn!, today) <= 90)),
+        ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) || noVisit(e)),
     );
+    for (const e of list)
+      if (e.minorStartsOn)
+        out.push({
+          key: `visite-mineur-${e.id}`,
+          severity: "orange",
+          title: "Visite médicale avant l'embauche",
+          detail: `${e.name} · moins de 18 ans : la visite se fait avant le premier jour, le ${frShort(e.minorStartsOn)}`,
+          who: [{ id: e.id, name: e.name, since: e.minorStartsOn }],
+          href: `${fiche(e.id)}#sante`,
+          action: "Voir",
+        });
     if (late.length)
       out.push({
         key: "visites-retard",
         severity: "rouge",
         title: "Visite médicale en retard",
         detail: `${plural(late.length, "salarié")} sans visite à jour (${names(late)}) : à convoquer auprès du service de santé au travail`,
-        href: late.length === 1 ? fiche(late[0]!.id) : "/equipe",
+        who: late.map((e) => ({ id: e.id, name: e.name, since: e.medicalVisitNextDue ?? e.hiredOn ?? undefined })),
+        href: late.length === 1 ? `${fiche(late[0]!.id)}#sante` : "/equipe",
         action: "Voir",
       });
     if (visits.length)
@@ -356,7 +405,7 @@ export function watchItems(
         severity: "orange",
         title: "Visite médicale",
         detail: `${plural(visits.length, "salarié")} à convoquer (${names(visits)})`,
-        href: visits.length === 1 ? fiche(visits[0]!.id) : "/equipe",
+        href: visits.length === 1 ? `${fiche(visits[0]!.id)}#sante` : "/equipe",
         action: "Voir",
       });
   }
@@ -367,11 +416,21 @@ export function watchItems(
         severity: "orange",
         title: `${e.name} : congés à lui indiquer après son arrêt`,
         detail: `Reprise après un arrêt fini le ${frShort(e.sickReturn.to)} · nombre de jours et date limite de report (15 mois) à lui donner avant le ${frShort(e.sickReturn.informBy)}`,
-        href: `/equipe/conges/${e.id}`,
+        href: `/equipe/conges/${e.id}#retour-arret`,
         action: "Congés",
         date: e.sickReturn.informBy,
       });
-  const cpLeft = list.filter((e) => e.contract && e.cpPrevBalance && new D(e.cpPrevBalance).gt(0));
+  const doubtful = list.filter((e) => e.contract && e.cpToConfirm);
+  if (doubtful.length)
+    out.push({
+      key: "cp-a-confirmer",
+      severity: "orange",
+      title: "Soldes de congés à confirmer",
+      detail: `${plural(doubtful.length, "salarié")} avec plus d'une année de reliquat (${names(doubtful)}) : reprendre les soldes du dernier bulletin`,
+      href: doubtful.length === 1 ? `/equipe/conges/${doubtful[0]!.id}#solde-bulletin` : "/equipe/conges",
+      action: "Congés",
+    });
+  const cpLeft = list.filter((e) => e.contract && !e.cpToConfirm && e.cpPrevBalance && new D(e.cpPrevBalance).gt(0));
   if (cpLeft.length) {
     const sum = cpLeft.reduce((t, e) => t.plus(e.cpPrevBalance!), ZERO);
     const end = periodEndOf(periodStartOf(today));

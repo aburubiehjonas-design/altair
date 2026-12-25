@@ -8,7 +8,7 @@ import {
   createCustomerInvoiceInPennylane,
   customerInvoiceAction,
   saleTotals,
-} from "@/lib/services/finance/pennylane-write";
+} from "@/lib/services/finance/pennylane-write-ventes";
 import { listCustomerInvoices } from "@/lib/services/finance/customer-invoices";
 import { clearPennylaneLists, pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
@@ -169,6 +169,28 @@ describe("Pennylane dans ALTAIR, lot 4 : ventes", () => {
     );
   });
 
+  it("facture annulée dans Pennylane : ni envoyée au client, ni marquée payée (C19-188)", async () => {
+    calls.length = 0;
+    const [r] = await db
+      .insert(schema.pennylaneRecords)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        kind: "customer_invoice",
+        externalId: "7190",
+        date: "2026-12-01",
+        amount: "120.00",
+        paymentStatus: "unknown",
+        raw: { archived_at: "2026-12-04T10:00:00Z", deleted_in_pennylane: true },
+      })
+      .returning();
+    expect(saleState(r!)).toBe("annulee");
+    for (const a of ["send", "paid", "finalize"] as const)
+      await expect(customerInvoiceAction(A.ctx, r!.id, a, db, fake)).rejects.toThrow(/annulée/);
+    expect(calls).toEqual([]);
+    await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, r!.id));
+  });
+
   it("OPS-20 : envoi coupé après création chez Pennylane → pas de doublon ; refus net de Pennylane → renvoi possible", async () => {
     const inv = {
       customerId: "9",
@@ -183,7 +205,7 @@ describe("Pennylane dans ALTAIR, lot 4 : ventes", () => {
       if (init.method === "POST" && url.includes("/customer_invoices")) throw new Error("connexion coupée");
       return fake(url, init);
     };
-    await expect(createCustomerInvoiceInPennylane(A.ctx, est, inv, db, cut)).rejects.toThrow(/injoignable/);
+    await expect(createCustomerInvoiceInPennylane(A.ctx, est, inv, db, cut)).rejects.toThrow(/ne répond pas/);
     await expect(createCustomerInvoiceInPennylane(A.ctx, est, inv, db, fake)).rejects.toThrow(
       /peut-être déjà chez Pennylane/,
     );

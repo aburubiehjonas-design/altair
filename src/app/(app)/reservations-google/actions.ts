@@ -1,22 +1,36 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
+import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import {
-  ReservationError,
+  closeDays,
   createDefaultServices,
+  removeException,
   saveService,
+} from "@/lib/services/reservations/reservations-services";
+import {
+  createReservation,
+  getReservation,
   setReservationStatus,
+  updateReservation,
 } from "@/lib/services/reservations/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { pluriel } from "@/lib/format/pluriel";
+import { refreshCardsAfterResponse } from "@/lib/web/cartes-after";
+import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { champsInchanges, fusionner } from "@/lib/web/saisie-fusion";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
+import { normalizePhone, type ReservationSource } from "@/lib/reservations/rules";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATH = "/reservations-google";
@@ -26,7 +40,7 @@ function fail(e: unknown): FormState {
   if (e instanceof ReservationError || e instanceof GoogleError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[réservations google]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été changé." };
+  return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 }
 
 /** Ouvrir ou fermer la page de réservation (les autres réglages restent tels quels). */
@@ -35,23 +49,30 @@ export async function openPageAction(_p: FormState, f: FormData): Promise<FormSt
   const s = await requirePage("reservations.settings");
   const establishmentId = str(f, "establishmentId"),
     enabled = str(f, "enabled") === "1";
+  let open;
   try {
     const cur = await getOnlineSettings(s.ctx, establishmentId);
-    await saveOnlineSettings(s.ctx, {
-      establishmentId,
-      enabled,
-      maxCovers: str(f, "maxCovers") || String(cur.maxCovers),
-      autoConfirm: str(f, "autoConfirm") === "1",
-      leadMinutes: String(cur.leadMinutes),
-      days: String(cur.days),
-      message: cur.message,
-      groups: cur.groups,
-    });
+    const saved = await saveOnlineSettings(
+      s.ctx,
+      {
+        establishmentId,
+        enabled,
+        maxCovers: str(f, "maxCovers") || String(cur.maxCovers),
+        autoConfirm: str(f, "autoConfirm") === "1",
+        leadMinutes: str(f, "leadMinutes") || String(cur.leadMinutes),
+        days: str(f, "days") || String(cur.days),
+        message: f.has("message") ? str(f, "message") : cur.message,
+        // Case montrée à ceux qui peuvent traiter ces demandes (page Groupes) ; sinon le réglage ne bouge pas.
+        groups: hasPermission(s.ctx, "quotes.manage") ? str(f, "groups") === "1" : cur.groups,
+      },
+      { inchanges: champsInchanges(f) },
+    );
+    open = saved.onlineEnabled;
   } catch (e) {
     return fail(e);
   }
   revalidatePath(PATH);
-  return { status: "success", message: enabled ? "Page de réservation ouverte." : "Page de réservation fermée." };
+  return { status: "success", message: `Réglages enregistrés. Page de réservation ${open ? "ouverte" : "fermée"}.` };
 }
 
 export async function servicesAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -88,20 +109,34 @@ export async function googleButtonAction(_p: FormState, f: FormData): Promise<Fo
   };
 }
 
-export async function confirmAction(_p: FormState, f: FormData): Promise<FormState> {
+const ROW_STATUSES = ["confirmee", "annulee", "arrivee", "no_show"] as const;
+const CANCEL_REASON = "Refusée ou annulée par le restaurant";
+
+/** Répondre à une demande, annuler, ou noter la venue du client. */
+export async function reservationStatusAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("reservations.manage");
+  const status = str(f, "status");
+  if (!(ROW_STATUSES as readonly string[]).includes(status))
+    return { status: "error", message: "Action inconnue : rechargez la page." };
   let r;
   try {
-    r = await setReservationStatus(s.ctx, str(f, "id"), str(f, "status") === "annulee" ? "annulee" : "confirmee", {
+    r = await setReservationStatus(s.ctx, str(f, "id"), status as (typeof ROW_STATUSES)[number], {
       notify: true,
+      vu: str(f, "vu") || undefined,
+      // Motif obligatoire pour une annulation (historique) : il manquait, « Refuser » échouait toujours (C04-037).
+      reason: status === "annulee" ? CANCEL_REASON : null,
     });
   } catch (e) {
     return fail(e);
   }
   if (r.emailed || r.waitlistOffered) deliverAfterResponse(s.ctx.organizationId);
+  // Venue notée ou corrigée : la carte de fidélité rangée dans le téléphone du client suit (C04-069).
+  const customerId = r.reservation.customerId;
+  if (customerId) refreshCardsAfterResponse(s.ctx.organizationId, customerId);
   revalidatePath(PATH);
-  return { status: "success", message: r.emailed ? "Fait · e-mail envoyé au client." : "Fait." };
+  const warn = r.overbooked.length ? ` Attention : ${r.overbooked.join(", ")}.` : "";
+  return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${warn}` };
 }
 
 /** Ajouter ou modifier un service (jours, horaires, capacité) : formulaire de la page Réservations Google. */
@@ -109,22 +144,157 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
   f = asForm(f);
   const s = await requirePage("reservations.settings");
   const id = str(f, "id") || null;
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "reservation_service", entityId: id ?? "", action: "reservation_service.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
-    await saveService(s.ctx, id, {
-      establishmentId: str(f, "establishmentId"),
-      name: str(f, "name"),
-      weekdays: f.getAll("weekday").map(Number),
-      firstTime: str(f, "firstTime"),
-      lastTime: str(f, "lastTime"),
-      slotMinutes: str(f, "slotMinutes"),
-      slotCapacity: str(f, "slotCapacity"),
-      serviceCapacity: str(f, "serviceCapacity"),
-      durationMinutes: str(f, "durationMinutes"),
-      active: str(f, "active") !== "0",
-    } as never);
+    await saveService(
+      s.ctx,
+      id,
+      {
+        establishmentId: str(f, "establishmentId"),
+        name: str(f, "name"),
+        weekdays: f.getAll("weekday").map(Number),
+        firstTime: str(f, "firstTime"),
+        lastTime: str(f, "lastTime"),
+        slotMinutes: str(f, "slotMinutes"),
+        slotCapacity: str(f, "slotCapacity"),
+        serviceCapacity: str(f, "serviceCapacity"),
+        durationMinutes: str(f, "durationMinutes"),
+        active: str(f, "active") !== "0",
+      } as never,
+      undefined,
+      champsInchanges(f),
+    );
   } catch (e) {
     return fail(e);
   }
   revalidatePath(PATH);
   return { status: "success", message: id ? "Service enregistré." : "Service ajouté." };
+}
+
+/** Ferme la réservation en ligne un jour ou une période. */
+export async function closeDaysAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reservations.settings");
+  let r;
+  try {
+    r = await closeDays(
+      s.ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        from: str(f, "from"),
+        to: str(f, "to"),
+        serviceId: str(f, "serviceId"),
+        note: str(f, "note"),
+      },
+      todayParis(),
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  const done = r.closed ? `${pluriel(r.closed, "jour fermé", "jours fermés")} à la réservation.` : "Déjà fermé.";
+  return {
+    status: "success",
+    message: r.booked
+      ? `${done} Attention : ${pluriel(r.booked, "réservation déjà prise", "réservations déjà prises")} sur ces dates, à prévenir ou à annuler.`
+      : done,
+  };
+}
+
+export async function reopenDayAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reservations.settings");
+  try {
+    await removeException(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return { status: "success", message: "Jour rouvert." };
+}
+
+/** Champs communs à l'ajout et à la modification ; un téléphone illisible est refusé au lieu d'être perdu en silence. */
+function bookingFields(f: FormData) {
+  const day = str(f, "day"),
+    phone = str(f, "phone").trim(),
+    email = str(f, "email").trim();
+  if (day < todayParis()) throw new ReservationError("Choisissez aujourd'hui ou une date à venir.");
+  if (phone && !normalizePhone(phone))
+    throw new ReservationError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
+  return {
+    day,
+    time: str(f, "time"),
+    covers: str(f, "covers"),
+    name: str(f, "name"),
+    phone,
+    email,
+    request: str(f, "request"),
+    force: str(f, "force") === "1",
+    sendEmail: str(f, "sendEmail") === "1" && !!email,
+  };
+}
+const mailNote = (asked: boolean, sent: boolean) =>
+  !asked ? "" : sent ? " E-mail envoyé au client." : " E-mail non envoyé : aucune boîte d'envoi n'est reliée.";
+
+/** Réservation prise au téléphone ou sur place : elle compte dans les places proposées en ligne. */
+export async function addBookingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reservations.manage");
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    let r, asked;
+    try {
+      const d = bookingFields(f);
+      asked = d.sendEmail;
+      r = await createReservation(s.ctx, {
+        ...d,
+        establishmentId: str(f, "establishmentId"),
+        source: str(f, "source") as ReservationSource,
+      });
+    } catch (e) {
+      return fail(e);
+    }
+    if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+    revalidatePath(PATH);
+    return { status: "success", message: `Réservation ajoutée.${mailNote(asked, r.emailed)}` };
+  });
+}
+
+/** Changer la date, l'heure, le nombre de personnes ou les coordonnées. */
+export async function editBookingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reservations.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "reservation", entityId: str(f, "id"), action: "reservation.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
+  let r, asked;
+  try {
+    const { reservation: cur, tables } = await getReservation(s.ctx, str(f, "id"));
+    // Un collègue a pu déplacer la réservation depuis : ce que la personne n'a pas touché garde sa valeur enregistrée.
+    const d = fusionner(bookingFields(f), cur, champsInchanges(f));
+    const sameSlot = cur.day === d.day && cur.time === d.time;
+    asked = d.sendEmail && !(sameSlot && cur.covers === Number(d.covers));
+    r = await updateReservation(s.ctx, cur.id, {
+      ...d,
+      // Même créneau et pas plus de monde (coordonnées, demande) : rien à revérifier, même un jour fermé depuis.
+      force: d.force || (sameSlot && Number(d.covers) <= cur.covers),
+      establishmentId: cur.establishmentId,
+      source: cur.source as ReservationSource,
+      status: cur.status === "en_attente" ? "en_attente" : "confirmee",
+      internalNote: cur.internalNote,
+      tableIds: sameSlot ? tables.map((t) => t.id) : [],
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath(PATH);
+  return { status: "success", message: `Réservation modifiée.${mailNote(asked, r.emailed)}` };
 }

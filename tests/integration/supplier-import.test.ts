@@ -1,17 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import {
   fetchSupplierLogos,
   importCatalogue,
   previewCatalogue,
   readCatalogue,
 } from "@/lib/services/purchasing/supplier-import";
+import { previewPriceList } from "@/lib/services/purchasing/price-import";
 import { suppliersFromWorkbook, articlesFromTable, type CatalogueFile } from "@/lib/imports/supplier-file";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { orderingCatalog, submitCart } from "@/lib/services/purchasing/order-catalog";
-import { getOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { supplierLogo } from "@/lib/services/purchasing/supplier-directory";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -450,5 +451,50 @@ describe("Import des fournisseurs et articles", () => {
         )
     )[0]!;
     expect((await supplierLogo(A.ctx, cave.id))!.mime).toBe("image/png");
+  });
+
+  it("fournisseur archivé : annoncé, réactivé par l'import, et laissé de côté sans accès à tous les établissements (C03-195)", async () => {
+    const vieux = (await createSupplier(A.ctx, { name: "Vieux Primeur" })).id;
+    await setSupplierArchived(A.ctx, vieux, true);
+    const f = (): CatalogueFile => ({
+      suppliers: [{ ...file().suppliers[0]!, key: "v", name: "VIEUX PRIMEUR" }],
+      articles: [{ ...articles[2]!, supplierKey: "v" }],
+    });
+    expect((await previewCatalogue(A.ctx, f())).suppliers[0]).toMatchObject({ existingId: vieux, archived: true });
+    const limite = await importCatalogue({ ...A.ctx, establishmentIds: [] }, f(), {
+      effectiveDate: "2026-12-08",
+      fileName: "vieux.xlsx",
+    });
+    expect([limite.suppliersRestored, limite.offers, limite.skipped.length]).toEqual([0, 0, 1]);
+    const r = await importCatalogue(A.ctx, f(), { effectiveDate: "2026-12-08", fileName: "vieux.xlsx" });
+    expect([r.suppliersCreated, r.suppliersRestored, r.offers]).toEqual([0, 1, 1]);
+    const [s] = await db.select().from(schema.suppliers).where(eq(schema.suppliers.id, vieux));
+    expect(s!.archivedAt).toBeNull();
+  });
+
+  it("deux fournisseurs et deux produits écrits en chinois restent distincts (C03-197)", async () => {
+    const f: CatalogueFile = {
+      suppliers: ["东方食品", "海鲜批发"].map((name, i) => ({ ...file().suppliers[1]!, key: `c${i}`, name })),
+      articles: ["豆腐", "面条"].map((name) => ({ ...articles[2]!, supplierKey: "c0", name })),
+    };
+    const r = await importCatalogue(A.ctx, f, { effectiveDate: "2026-12-09", fileName: "chine.xlsx" });
+    expect([r.suppliersCreated, r.productsCreated, r.offers]).toEqual([2, 2, 2]);
+    const again = await previewCatalogue(A.ctx, f);
+    expect(new Set(again.suppliers.map((x) => x.existingId)).size).toBe(2);
+    const id = again.suppliers.find((x) => x.name === "东方食品")!.existingId!;
+    const lines = await previewPriceList(
+      A.ctx,
+      id,
+      ["面条", "豆腐", "海带", "木耳"].map((name, i) => ({
+        line: i + 2,
+        ref: null,
+        name,
+        unit: "kg",
+        price: "4",
+        rawPrice: "4",
+      })) as never,
+      "unit",
+    );
+    expect(lines.map((l) => l.item?.name ?? l.status)).toEqual(["面条", "豆腐", "non_reconnu", "non_reconnu"]);
   });
 });

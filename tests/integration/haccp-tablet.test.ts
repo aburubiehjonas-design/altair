@@ -3,17 +3,21 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
-import { recordCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { saveChecklistTemplate, submitChecklist } from "@/lib/services/haccp/haccp-listes-controle";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { UNIDENTIFIED_TRACE_LABEL, completeTrace, recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { haccpHistory, matchesSearch } from "@/lib/services/haccp/haccp-history";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, frigo: string, cuisine: AccessContext;
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(64).fill(0)]);
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+/** Journée HACCP (jusqu'à 4 h) : ces tests passent aussi la nuit. */
+const today = () => serviceDay(new Date());
 const period = () => ({ from: today(), to: today() });
 
 beforeAll(async () => {
@@ -104,6 +108,8 @@ describe("traçabilité en rafale", () => {
       { establishmentId: est, productLabel: UNIDENTIFIED_TRACE_LABEL, usage: "ouverture" },
       PNG,
     );
+    // C01-079 : complétée plus tard, l'étiquette garde l'heure de la photo.
+    const [shot] = await db.select().from(schema.traceLabels).where(eq(schema.traceLabels.id, quick.id));
     const done = await completeTrace(cuisine, quick.id, {
       productLabel: "Crème 35 %",
       usage: "ouverture",
@@ -112,6 +118,7 @@ describe("traçabilité en rafale", () => {
     });
     const [neu] = await db.select().from(schema.traceLabels).where(eq(schema.traceLabels.id, done.id));
     expect(neu).toMatchObject({ productLabel: "Crème 35 %", lotNumber: "C123", cancelledAt: null });
+    expect(neu!.takenAt).toEqual(shot!.takenAt);
     const photos = await db
       .select()
       .from(schema.traceLabelPhotos)
@@ -128,5 +135,28 @@ describe("traçabilité en rafale", () => {
     ).rejects.toThrow(PermissionDeniedError);
     const history = await haccpHistory(cuisine, [est], "tracabilite", period(), "C123");
     expect(history).toHaveLength(1);
+  });
+});
+
+describe("historique des listes de contrôle (C01-213)", () => {
+  it("dit ce qui a été fait pour chaque « Non » et n'annonce « Tout Oui » que si c'est vrai", async () => {
+    const t = await saveChecklistTemplate(A.ctx, null, {
+      establishmentId: est,
+      name: "Contrôle du soir",
+      items: ["Sols propres", "Poubelles sorties"],
+    });
+    const send = (answers: { answer: "oui" | "non" | "na"; comment?: string }[]) =>
+      submitChecklist(cuisine, { templateId: t.id, answers });
+    await send([{ answer: "oui" }, { answer: "oui" }]);
+    await send([{ answer: "oui" }, { answer: "na" }]);
+    await send([{ answer: "na" }, { answer: "na" }]);
+    await send([{ answer: "non", comment: "Sol relavé et séché" }, { answer: "oui" }]);
+    const rows = await haccpHistory(cuisine, [est], "checklists", period(), "soir");
+    expect(rows.map((r) => [r.value, r.action]).reverse()).toEqual([
+      ["Tout « Oui »", null],
+      ["Aucun « Non »", null],
+      ["Sans objet", null],
+      ["1 « Non »", "Sols propres : Sol relavé et séché"],
+    ]);
   });
 });

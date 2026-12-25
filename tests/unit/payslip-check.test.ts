@@ -54,6 +54,112 @@ describe("contrôle des bulletins", () => {
     expect(r.found.heuresComp?.total).toBe("2.50");
   });
 
+  it("reprise des repas en bas de bulletin et lignes d'exonération : pas des quantités (C02-124)", () => {
+    // Libellés d'un modèle de bulletin HCR publié par L'Hôtellerie Restauration et de l'arrêté du 31/01/2023 ; montants fictifs.
+    const suite = [
+      "Réductions salariales sur heures supplémentaires 58,22 11,31 6,58",
+      "Montant net des heures compl/suppl. exonérées 289,45",
+      "Montant net des HC/HS/RTT exonérées 289,45",
+      "Cumul heures supplémentaires 120,00",
+    ];
+    for (const reprise of [
+      "Avantages nourriture - 96,58",
+      "Avantages nourriture 96,58",
+      "Avantages nourriture 96,00",
+    ]) {
+      const r = readPayslip([BULLETIN, reprise, ...suite].join("\n"));
+      expect(r.found.repas?.total, reprise).toBe("22.00");
+      expect(r.found.heuresSup?.total).toBe("21.33");
+      expect(r.found.heuresComp?.total).toBe("2.50");
+      expect(comparePayslip(r, SENT).verdict).toBe("conforme");
+    }
+    // Deux lignes de repas avec leur quantité restent additionnées.
+    const deux = BULLETIN.replace(
+      "nourriture du 01/11 au 30/11 22 4,39 96,58",
+      "nourriture midi 12 4,39 52,68\nAvantage repas soir 10 4,39 43,90",
+    );
+    expect(readPayslip(deux).found.repas?.total).toBe("22.00");
+  });
+
+  describe("présentations de lignes relevées par le contre-audit du 25/12 (CA02-16)", () => {
+    const read = (...l: string[]) => {
+      const found = readPayslip(
+        ["BULLETIN DE PAIE Période du 01/11/2026 au 30/11/2026", "x".repeat(80), ...l].join("\n"),
+      ).found;
+      return Object.fromEntries(Object.entries(found).map(([key, v]) => [key, v!.total]));
+    };
+    it.each([
+      "Avantage nature repas 22 4,39 96,58",
+      "Avantage en nature - Repas 22 4,39 96,58",
+      "Avantage en nature : nourriture 22,00 4,39 96,58",
+      "Avantages en nature (repas) 22 4,39 96,58",
+      "Av. nat. nourriture 22 4,39 96,58",
+      "A.N. repas 22 4,39 96,58",
+      "Nourriture HCR 22 4,39 96,58",
+      "Repas pris 22",
+      // Relevé par le contre-audit du 25/12 : prix avant le nombre, montant en premier, « Nb repas ».
+      "Avantage nourriture 4,39 22,00 96,58",
+      "Avantage nourriture 96,58 22 4,39",
+      "Nb repas nourris 22 4,39 96,58",
+      "Nombre de repas 22",
+    ])("repas : %s", (l) => {
+      expect(read(l)).toEqual({ repas: "22.00" });
+      for (const reprise of [
+        "Déduction avantage repas 22,00 4,39 96,58",
+        "Reprise avantage nourriture 22,00 4,39 96,58",
+        "Retenue nourriture 96,58",
+        "Avantage nourriture 96,58-",
+        "Avantage nourriture 22 4,39 96,58-",
+        "Cumul avantage nourriture 250 1097,50",
+        l,
+      ])
+        expect(read(l, reprise), reprise).toEqual({ repas: "22.00" });
+    });
+    it.each([
+      "HS 110 17,33 13,3430 231,23",
+      "HS 110 17,33",
+      "H.S. 110 % 17,33 13,3430 231,23",
+      "Heures sup. de 36 à 39h 17,33 13,3430 231,23",
+      "Heures sup (36e à 39e heure) 17,33 13,3430 231,23",
+      "Heures supplémentaires de la 36ème à la 39ème heure 17,33",
+      "Heures majorées 110 % 17,33 13,3430 231,23",
+      "Heures supplémentaires 17h20 13,3430 231,23",
+      "Heures supplémentaires 17 h 20",
+      "HS 110 17h20",
+      "Heures supplémentaires 17:20 13,3430 231,23",
+    ])("heures supplémentaires : %s", (l) => {
+      expect(read(l)).toEqual({ heuresSup: "17.33" });
+      for (const autre of [
+        "Majoration heures sup 10 % 17,33 1,2130 21,02",
+        "Heures sup défiscalisées 231,23",
+        "Dont heures supplémentaires 231,23",
+        "Repos compensateur HS acquis 4,00",
+        "Heures supplémentaires 231,23",
+      ])
+        expect(read(l, autre), autre).toEqual({ heuresSup: "17.33" });
+    });
+    it("au-delà d'un rang, deux tranches additionnées", () => {
+      expect(read("Heures sup au-delà de 43h 2,00 18,1950 36,39", "HS 120 4,00 14,5560 58,22")).toEqual({
+        heuresSup: "6.00",
+      });
+    });
+    it("heures complémentaires, acompte, transport et primes", () => {
+      expect(read("Heures complémentaires 110 2,50", "Mutuelle HC 2,50")).toEqual({ heuresComp: "2.50" });
+      expect(read("Acompte 1.200,00", "Net à payer avant acompte 1 812,40", "Total acomptes 1.200,00")).toEqual({
+        acompte: "1200.00",
+      });
+      expect(read("Avance sur salaire 300,00-")).toEqual({ acompte: "300.00" });
+      expect(
+        read(
+          "Remboursement transport 45,40",
+          "Total indemnités non soumises transport 45,40",
+          "Mobilité régionale transport 2 427,32 0,15 3,64",
+        ),
+      ).toEqual({ transport: "45.40" });
+      expect(read("Prime exceptionnelle 120,00", "Total primes 120,00")).toEqual({ primes: "120.00" });
+    });
+  });
+
   it("valeurs attendues d'après la ligne envoyée", () => {
     expect(expectedFrom(SENT)).toEqual({
       repas: "22.00",
@@ -95,6 +201,27 @@ describe("contrôle des bulletins", () => {
     });
     const missing = comparePayslip(readPayslip(BULLETIN.replace(/Remboursement Navigo.*\n/, "")), SENT);
     expect(missing.items.find((i) => i.key === "transport")!.status).toBe("absent");
+  });
+
+  it("taux horaire écrit avant les heures (CA02-17)", () => {
+    const lu = (ligne: string) => readPayslip(`${BULLETIN.replace(/^.*[Hh]eures.*$/gm, "")}\n${ligne}`).found;
+    expect(lu("Heures supplémentaires 10 % 13,3430 17,33 231,23").heuresSup?.total).toBe("17.33");
+    expect(lu("Heures supplémentaires 10 % 17,33 13,3430 231,23").heuresSup?.total).toBe("17.33");
+    expect(lu("Heures supplémentaires 10 % 17,3300 13,3430 231,23").heuresSup?.total).toBe("17.33");
+    expect(lu("Heures complémentaires 10 % 13,3430 4,50 60,04").heuresComp?.total).toBe("4.50");
+  });
+
+  it("taux puis nombre et montant collés par l'espace des milliers (CA02-18)", () => {
+    const lu = (ligne: string) =>
+      readPayslip(`${BULLETIN.replace(/^.*([Hh]eures|[Rr]epas|nourriture).*$/gm, "")}\n${ligne}`).found;
+    expect(lu("Heures supplémentaires 25 % 15,63750 12 187,65").heuresSup?.total).toBe("12.00");
+    expect(lu("Heures supplémentaires 25 % 15,6375 12 187,65").heuresSup?.total).toBe("12.00");
+    expect(lu("Heures supplémentaires 25 % 15,63750 12,00 187,65").heuresSup?.total).toBe("12.00");
+    expect(lu("Avantages repas 4,22 45 189,90").repas?.total).toBe("45.00");
+    // Un vrai montant de plus de mille euros reste entier.
+    expect(lu("Heures supplémentaires 25 % 80,00 15,6375 1 251,00").heuresSup?.total).toBe("80.00");
+    // Taux et montant sans les heures : non reconnu, jamais 15,64 heures.
+    expect(lu("Heures supplémentaires 25 % 15,63750 187,65").heuresSup).toBeUndefined();
   });
 
   it("bulletin scanné : illisible, rien n'est deviné", () => {

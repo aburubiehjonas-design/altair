@@ -11,15 +11,18 @@
  *   connexions disparaissent avec leurs lignes). Aucun fichier sur le disque (tout est en base).
  * - Le journal d'audit n'est jamais effacé : une ligne « establishment.delete » par établissement et une « company.delete ».
  */
+import { memeNom } from "@/lib/platform/texte";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { archiveHaccpBeforePurge } from "@/lib/services/haccp/haccp-archive";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import {
   INTERNAL,
+  closeEmptyGroupAccess,
   previewScope,
   purgeScope,
   summarize,
@@ -179,14 +182,14 @@ export async function deleteCompany(
   return dbx.transaction(async (tx) => {
     const first = await guard(ctx, input.companyId, tx);
     const legalName = first.company.legalName;
-    if (input.confirmName.trim() !== legalName.trim())
+    if (!memeNom(input.confirmName, legalName))
       throw new CompanyDeletionError(`Pour confirmer, retapez exactement le nom de la société : « ${legalName} ».`);
     await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     // La ligne de la société est aussi verrouillée (FOR UPDATE) : la création d'un établissement prend un verrou
     // FOR KEY SHARE sur la société (contrôle de clé étrangère), elle attend donc la fin de la suppression puis échoue.
     // Un établissement validé avant ce verrou est vu par la relecture ci-dessous (READ COMMITTED : nouvel instantané).
-    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
+    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR NO KEY UPDATE`);
     await tx.execute(
       sql`SELECT id FROM companies WHERE id = ${first.company.id} AND organization_id = ${ctx.organizationId} FOR UPDATE`,
     );
@@ -212,6 +215,7 @@ export async function deleteCompany(
           .where(inArray(schema.establishments.id, ids))
       : [];
     if (still || leftEsts.length) throw new CompanyDeletionError("Suppression incomplète : rien n'a été effacé.");
+    await closeEmptyGroupAccess(tx, ctx);
     const s = summarize(counts, COMPANY_INTERNAL);
     for (const e of establishments) {
       await writeAudit(tx, {
@@ -242,6 +246,12 @@ export async function deleteCompany(
         accessesRemoved: s.accessesRemoved,
         counts: Object.fromEntries([...counts].filter(([, n]) => n > 0)),
       },
+    });
+    await noticeOwners(tx, ctx.organizationId, {
+      kind: "societe_supprimee",
+      title: `Société supprimée : ${legalName}`,
+      body: `${establishments.length ? `Restaurants effacés avec elle : ${establishments.map((e) => e.name).join(", ")}. ` : ""}Si ce n'était pas voulu, changez votre mot de passe et prévenez l'équipe ALTAIR.`,
+      href: "/administration",
     });
     return { legalName, establishments: establishments.length, ...s };
   });

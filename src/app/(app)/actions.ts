@@ -1,4 +1,5 @@
 "use server";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import { COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT } from "@/lib/site/legal";
 import { quietAction } from "@/lib/actions/quiet";
 import { switchBack } from "@/lib/web/switch-back";
@@ -24,6 +25,8 @@ import { moveSessionToOrganization, organizationModulePacks } from "@/lib/servic
 import { ModulePacksError, setModulePacks } from "@/lib/services/account/module-packs";
 import { PACK_LABEL } from "@/lib/modules/packs";
 import type { FormState } from "@/components/ui/action-form";
+import { HOME_ITEMS } from "@/lib/home/prefs";
+import { saveHomeVisible } from "@/lib/services/steering/home-prefs";
 import { asForm } from "@/lib/web/action-args";
 
 /**
@@ -121,13 +124,34 @@ export async function saveModulePacksAction(_p: FormState, form: FormData): Prom
   form = asForm(form);
   const s = await requirePage("structure.manage");
   try {
-    const packs = await setModulePacks(s.ctx, form.getAll("packs").map(String).slice(0, 10));
+    const packs = await setModulePacks(
+      s.ctx,
+      form.getAll("packs").map(String).slice(0, 10),
+      undefined,
+      form.has("packsVus") ? String(form.get("packsVus")).split(",") : null,
+    );
     revalidatePath("/", "layout");
     return { status: "success", message: `Modules enregistrés : ${packs.map((p) => PACK_LABEL[p]).join(", ")}.` };
   } catch (e) {
-    if (e instanceof ModulePacksError) return { status: "error", message: e.message };
+    if (e instanceof ModulePacksError || e instanceof SharedSettingError)
+      return { status: "error", message: e.message };
     throw e;
   }
+}
+
+/** « Personnaliser » l'accueil : les blocs et les chiffres que la personne veut voir (sa ligne seulement). */
+export async function saveHomeDisplayAction(_p: FormState, form: FormData): Promise<FormState> {
+  form = asForm(form);
+  const s = await requirePage("dashboard.view");
+  const list = (name: string) =>
+    form
+      .getAll(name)
+      .map(String)
+      .slice(0, HOME_ITEMS.length + 1);
+  // Une page ouverte avant cette version n'envoie pas « avant » : elle enregistre toute sa liste, comme jusqu'ici.
+  await saveHomeVisible(s.ctx, list("voir"), form.has("avant") ? list("avant") : null);
+  revalidatePath("/");
+  return { status: "success", message: "Affichage enregistré." };
 }
 
 /** Annonce du suivi des erreurs lue : le bandeau ne revient plus sur cet appareil. */

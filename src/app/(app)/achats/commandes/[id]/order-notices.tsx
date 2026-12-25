@@ -1,7 +1,10 @@
+import { AlreadyCounted } from "@/components/purchasing/already-counted";
+import { AnswerOnTop } from "@/components/ui/answer-on-top";
+import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders";
-import { D } from "@/lib/finance";
+import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders-commun";
+import { Money, formatEUR } from "@/lib/finance";
 import { Alert } from "@/components/ui/primitives";
 import { ApprovalActions } from "@/components/purchasing/approval-actions";
 import { RowHistory } from "@/components/ui/row-history";
@@ -10,7 +13,7 @@ import { day } from "./order-format";
 import type { OrderView } from "./view-data";
 
 /** Historique et messages du bon : validation, envoi, réception, reliquats, retard. */
-export function OrderNotices({ v }: { v: OrderView }) {
+export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedOn?: string; skipped?: string }) {
   const {
     s,
     id,
@@ -26,9 +29,11 @@ export function OrderNotices({ v }: { v: OrderView }) {
     manager,
     o,
     supplier,
+    groupOpen,
   } = v;
   return (
     <>
+      <AnswerOnTop answer={ok} />
       <RowHistory ctx={s.ctx} entityType="purchase_order" entityId={id} className="-mt-3 mb-4" />
       {status === "draft" && o.approvalRequestedAt && (
         <div className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 p-4" data-order-approval>
@@ -59,6 +64,20 @@ export function OrderNotices({ v }: { v: OrderView }) {
         <div className="mb-4">
           <Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">
             Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.
+          </Alert>
+        </div>
+      )}
+      {status === "draft" && typeof skipped === "string" && /^[1-9]\d{0,2}$/.test(skipped) && (
+        <div className="mb-4" data-order-skipped>
+          <Alert
+            tone="warning"
+            title={
+              skipped === "1"
+                ? "Un produit archivé n'a pas été repris."
+                : `${skipped} produits archivés n'ont pas été repris.`
+            }
+          >
+            Ajoutez au besoin le produit qui le remplace avant de valider.
           </Alert>
         </div>
       )}
@@ -99,30 +118,28 @@ export function OrderNotices({ v }: { v: OrderView }) {
             canManage={canManage}
           />
         )}
-      {haccpResult === "erreur" && (
-        <div className="mb-4">
-          <Alert tone="warning" title="Températures non versées au registre HACCP">
-            La réception est enregistrée, mais le contrôle HACCP n&apos;a pas pu l&apos;être. Saisissez-le dans HACCP ›
-            Réceptions pour garder la traçabilité.
-          </Alert>
-        </div>
-      )}
+      {haccpResult === "erreur" && <HaccpReceptionAlert />}
       {ok === "recue" && status === "received" && o.receivedHt && (
         <div className="mb-4">
           <Alert
             tone="success"
-            title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`}
+            title={`Réception enregistrée : ${formatEUR(Money.of(o.receivedHt))} HT livrés.${countedOn ? "" : " Le stock est à jour."}`}
           />
         </div>
       )}
+      {ok === "recue" && status === "received" && <AlreadyCounted on={countedOn} />}
       {o.groupId && (
         <div className="mb-4">
           <Alert tone="info" title="Ce bon fait partie d'une commande groupée.">
             Il garde ses propres lignes, sa réception et sa facture ; les frais de livraison sont répartis entre les
             établissements et l&apos;envoi se fait en une fois.{" "}
-            <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">
-              Voir la commande groupée
-            </Link>
+            {groupOpen ? (
+              <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">
+                Voir la commande groupée
+              </Link>
+            ) : status === "draft" && canManage ? (
+              "Enregistrez vos quantités ici : une personne qui a accès à tous ces établissements enverra le tout."
+            ) : null}
           </Alert>
         </div>
       )}

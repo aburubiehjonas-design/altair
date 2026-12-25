@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { Alert, Card, CardTitle } from "@/components/ui/primitives";
 import type { SendingSettings } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { saveSendingsAction } from "./actions";
@@ -10,10 +11,12 @@ const KINDS = [
   { name: "plan", when: "Le 1er du mois, 9 h", label: "Plan du mois qui commence", what: "6 pages" },
 ] as const;
 const box =
-  "flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3.5 has-checked:border-accent has-checked:bg-accent-soft has-disabled:cursor-default";
+  "flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3.5 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-disabled:cursor-default";
 
 /** Ce qui part tout seul, et à qui. Tout est coupé tant que la direction ne coche rien. */
 export function Sendings({ s, establishmentId }: { s: SendingSettings; establishmentId: string }) {
+  // Départ ou droit retiré : l'envoi reste coché, mais plus personne ne le reçoit.
+  const nobody = (s.week || s.review || s.plan) && !s.people.some((p) => s.recipients.includes(p.id));
   const fields = (
     <>
       <fieldset disabled={!s.manage} className="grid gap-3 sm:grid-cols-3">
@@ -66,6 +69,11 @@ export function Sendings({ s, establishmentId }: { s: SendingSettings; establish
           .
         </Alert>
       )}
+      {s.manage && nobody && (
+        <Alert tone="warning" title="Plus personne ne reçoit ces envois">
+          Les personnes choisies n&apos;ont plus accès aux ventes. Cochez-en au moins une autre.
+        </Alert>
+      )}
       {s.manage ? (
         <ActionForm
           action={saveSendingsAction}
@@ -73,6 +81,7 @@ export function Sendings({ s, establishmentId }: { s: SendingSettings; establish
           submit="Enregistrer les envois"
           className="mt-3 space-y-4"
         >
+          <OpenedSince />
           {fields}
         </ActionForm>
       ) : (

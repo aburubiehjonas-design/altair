@@ -2,15 +2,22 @@
  * Onglet « Documents » (v0.211) : tous les documents du salarié dans un tableau (filtre par type, recherche), signature,
  * « Ajouter un document » → Générer (modèles ALTAIR remplis avec la fiche) ou Importer ; bulletins de paie à part ; dossier numérique.
  */
+import { PhoneTable } from "@/components/ui/phone-table";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { availableDocuments, employeeDossier, employerSignatureInfo } from "@/lib/services/team/hr-documents";
+import {
+  availableDocuments,
+  employeeDossier,
+  employerSignatureInfo,
+  getEmployer,
+} from "@/lib/services/team/hr-documents";
 import { initialsOf } from "@/lib/documents/drawn-signature";
 import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/team/employee-space";
 import {
-  SIGNABLE_KINDS,
+  signableFor,
   SIGNATURE_STATUS_LABEL,
   listSignatures,
   signatureFileCategory,
@@ -20,11 +27,12 @@ import { signatureEventLabel } from "@/lib/documents/sign";
 import { signatureLog } from "@/lib/services/team/planning-signatures";
 import { SETTLEMENT_LINES, WARNING_KINDS } from "@/lib/team/templates";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Input, Label, Select, fileInputClass } from "@/components/ui/primitives";
 import { deleteFileAction, uploadFileAction } from "../space-actions";
 import { cancelSignatureAction, resendSignatureAction } from "../signature-actions";
 import { GenerateDocumentForm, type DocModel } from "./fiche-forms";
 import { EmptyRows, Menu, Modal, Section, softTable } from "./fiche-parts";
+import { AVIS_HORS_HCR, horsHcr } from "@/lib/structure/identifiers";
 import { pluriel } from "@/lib/format/pluriel";
 import { logged } from "@/lib/fallback";
 
@@ -61,10 +69,16 @@ export async function DocumentsTab({
     signatureLog(ctx, e.id),
   ]);
   // v0.286 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».
-  const employerMarks =
+  // C07-107 : restaurant réglé sur une autre convention que HCR, prévenu avant de générer un contrat HCR.
+  const [employerMarks, idcc] =
     canManage && sp.fenetre === "generer"
-      ? await employerSignatureInfo(ctx, e.establishmentId).catch(logged("tab-documents", null))
-      : null;
+      ? await Promise.all([
+          employerSignatureInfo(ctx, e.establishmentId).catch(logged("tab-documents", null)),
+          getEmployer(ctx, e.establishmentId)
+            .then((x) => x.establishment.idcc)
+            .catch(logged("tab-documents", null)),
+        ])
+      : [null, null];
   const marks = employerMarks
     ? {
         signature: employerMarks.dataUrl,
@@ -73,8 +87,9 @@ export async function DocumentsTab({
         employeeInitials: initialsOf(e.firstName, e.lastName),
       }
     : null;
-  const canSign = (kind: string) => !!mail && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
+  const canSign = (kind: string) => !!mail && !!e.email && signableFor(kind, !!e.archivedAt);
   const canSensitive = hasPermission(ctx, "team.sensitive");
+  const seesProof = seesCivilStatus(ctx);
   const base = `/equipe/${e.id}?onglet=documents`;
   const type = FILE_CATEGORIES.some((c) => c.code === sp.type_doc) ? sp.type_doc! : "";
   const q = (sp.q_doc ?? "").trim().toLowerCase();
@@ -93,8 +108,8 @@ export async function DocumentsTab({
   // v0.298 : chaque information manquante mène à l'endroit où elle se saisit (établissement, contrat ou fiche du salarié).
   const mentions = `/administration/etablissements/${e.establishmentId}?onglet=employeur`;
   const fixOf = (m: string, contractId: string | null) => {
-    const label = m.replace(/\s*\(Administration › établissement\)/, "");
-    if (/Durée hebdomadaire|Rémunération du contrat/.test(m))
+    const label = m.replace(/\s*\(Réglages › Mes restaurants\)/, "");
+    if (/Durée hebdomadaire|Rémunération du contrat|^Répartition des heures/.test(m))
       return {
         label,
         href: contractId
@@ -106,7 +121,10 @@ export async function DocumentsTab({
       return { label, href: `/administration/etablissements/${e.establishmentId}` };
     return { label, href: mentions };
   };
-  const models: DocModel[] = docs.map((d) => ({
+  // Salarié parti : les papiers de sortie d'abord, au lieu de les chercher sous le contrat et l'avertissement.
+  const exitFirst = (d: { kind: string }) => (["solde_tout_compte", "certificat"].includes(d.kind) ? 0 : 1);
+  const sorted = e.archivedAt ? [...docs].sort((a, b) => exitFirst(a) - exitFirst(b)) : docs;
+  const models: DocModel[] = sorted.map((d) => ({
     value: `${d.kind}~${d.contractId ?? ""}`,
     kind: d.kind,
     contractId: d.contractId,
@@ -182,7 +200,7 @@ export async function DocumentsTab({
           </button>
         </form>
         <div className="overflow-x-auto">
-          <table className={softTable}>
+          <PhoneTable className={softTable}>
             <thead>
               <tr>
                 <th>Document</th>
@@ -200,7 +218,7 @@ export async function DocumentsTab({
                     <td>
                       <span className="font-medium">{x.title}</span>
                       <span className="block text-xs text-muted">
-                        envoyé à {x.signerEmail}
+                        {x.signerEmail ? `envoyé à ${x.signerEmail}` : "envoyé au salarié"}
                         {x.status === "en_attente" && x.events.length > 1
                           ? ` · ${signatureEventLabel(x.events[x.events.length - 1]!.event).toLowerCase()}`
                           : ""}
@@ -236,7 +254,7 @@ export async function DocumentsTab({
                               hidden={{ id: x.id, employeeId: e.id }}
                               submit="Annuler"
                               pending="…"
-                              confirm="Annuler cette demande de signature ?"
+                              confirm="Annuler cette demande de signature ? Le lien envoyé au salarié ne fonctionnera plus. Vous pourrez refaire une demande."
                               className="space-y-1"
                               buttonClass={small}
                             />
@@ -291,7 +309,11 @@ export async function DocumentsTab({
                             action={deleteFileAction}
                             hidden={{ fileId: f.id, employeeId: e.id }}
                             submit="Supprimer"
-                            confirm="Supprimer ce fichier ?"
+                            confirm={
+                              sig
+                                ? "Supprimer ce document signé ? Il disparaît du dossier et ne peut pas être récupéré ici. Gardez d'abord une copie de l'exemplaire signé."
+                                : "Supprimer ce fichier ? Il disparaît du dossier et ne peut pas être récupéré. Téléchargez-le avant si vous en avez encore besoin."
+                            }
                             className="space-y-1"
                             buttonClass={small}
                           />
@@ -302,7 +324,7 @@ export async function DocumentsTab({
                 );
               })}
             </tbody>
-          </table>
+          </PhoneTable>
           {!shown.length && !pending.length && (
             <EmptyRows title="Aucun document pour l'instant">
               {q || type
@@ -313,7 +335,7 @@ export async function DocumentsTab({
         </div>
         {fileList.hiddenCount > 0 && (
           <p className="mt-3 text-xs text-muted">
-            {pluriel(fileList.hiddenCount, "document confidentiel réservé")} aux rôles qui voient les données sensibles.
+            {pluriel(fileList.hiddenCount, "document confidentiel réservé")} à la direction et aux RH.
           </p>
         )}
         {canManage && !mail && (
@@ -331,18 +353,23 @@ export async function DocumentsTab({
       {planningLog.length > 0 && (
         <Section icon={<FileText />} title="Signatures de planning">
           <p className="mb-3 text-xs text-muted">
-            Preuve de chaque signature : compte connecté, date et heure, adresse IP, appareil et empreinte des horaires
-            signés.
+            {seesProof
+              ? "Preuve de chaque signature : compte connecté, date et heure, adresse IP, appareil et empreinte des horaires signés."
+              : "Date et heure de chaque signature, et empreinte des horaires signés. Le compte et l'appareil sont réservés à la direction et aux RH."}
           </p>
           <div className="overflow-x-auto" data-planning-signature-log>
-            <table className={softTable}>
+            <PhoneTable className={softTable}>
               <thead>
                 <tr>
                   <th>Période</th>
                   <th>Signé le</th>
-                  <th>Compte</th>
-                  <th>Adresse IP</th>
-                  <th>Appareil</th>
+                  {seesProof && (
+                    <>
+                      <th>Compte</th>
+                      <th>Adresse IP</th>
+                      <th>Appareil</th>
+                    </>
+                  )}
                   <th>Empreinte</th>
                 </tr>
               </thead>
@@ -357,18 +384,22 @@ export async function DocumentsTab({
                         timeStyle: "medium",
                       })}
                     </td>
-                    <td className="text-xs">{l.account ?? "-"}</td>
-                    <td className="num text-xs">{l.ip ?? "-"}</td>
-                    <td className="max-w-[220px] truncate text-xs" title={l.userAgent ?? undefined}>
-                      {l.userAgent ?? "-"}
-                    </td>
+                    {seesProof && (
+                      <>
+                        <td className="text-xs">{l.account ?? "-"}</td>
+                        <td className="num text-xs">{l.ip ?? "-"}</td>
+                        <td className="max-w-[220px] truncate text-xs" title={l.userAgent ?? undefined}>
+                          {l.userAgent ?? "-"}
+                        </td>
+                      </>
+                    )}
                     <td className="num text-xs" title={l.hash}>
                       {l.hash.slice(0, 12)}…
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         </Section>
       )}
@@ -389,7 +420,7 @@ export async function DocumentsTab({
         }
       >
         <div className="overflow-x-auto">
-          <table className={softTable}>
+          <PhoneTable className={softTable}>
             <thead>
               <tr>
                 <th>Document</th>
@@ -414,7 +445,7 @@ export async function DocumentsTab({
                           action={deleteFileAction}
                           hidden={{ fileId: f.id, employeeId: e.id }}
                           submit="Supprimer"
-                          confirm="Supprimer ce bulletin ?"
+                          confirm="Supprimer ce bulletin ? Il disparaît du dossier et ne peut pas être récupéré : le salarié ne pourra plus l'ouvrir dans ALTAIR."
                           className="space-y-1"
                           buttonClass={small}
                         />
@@ -424,7 +455,7 @@ export async function DocumentsTab({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
           {!payslips.length && (
             <EmptyRows title="Aucun bulletin de paie">
               Les bulletins viennent du logiciel de paie : déposez-les ici chaque mois, le salarié les retrouve dans son
@@ -521,6 +552,19 @@ export async function DocumentsTab({
             Modèle à vérifier avant signature : ALTAIR ne donne pas de conseil juridique, faites-le relire par votre
             conseil en cas de doute.
           </p>
+          {horsHcr(idcc) && (
+            <div className="mb-3" data-hors-hcr>
+              <Alert tone="warning" title={`Votre restaurant est réglé sur la convention IDCC ${idcc}.`}>
+                {AVIS_HORS_HCR}{" "}
+                <Link
+                  href={`/administration/etablissements/${e.establishmentId}?onglet=employeur#trames-contrat`}
+                  className="underline"
+                >
+                  Déposer une trame
+                </Link>
+              </Alert>
+            </div>
+          )}
           {models.length ? (
             <GenerateDocumentForm
               employeeId={e.id}
@@ -544,7 +588,7 @@ export async function DocumentsTab({
               <Link href={mentions} className="text-accent hover:underline">
                 mentions employeur de l&apos;établissement
               </Link>{" "}
-              (Structure et administration).
+              (Réglages › Mes restaurants).
             </p>
           )}
           <p className="mt-3 text-xs text-muted">
@@ -596,7 +640,7 @@ export async function DocumentsTab({
                 type="file"
                 accept="application/pdf,image/jpeg,image/png,image/webp"
                 required
-                className="pt-2"
+                className={fileInputClass}
               />
             </div>
             <label className="flex items-center gap-2 text-sm">

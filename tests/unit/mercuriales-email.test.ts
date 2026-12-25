@@ -6,7 +6,9 @@ import {
   bareEmail,
   inboxAddress,
   newInboxToken,
-  pickPriceListAttachment,
+  looksLikePriceList,
+  priceListAttachments,
+  tooHeavyPriceList,
   supplierFromSender,
   tokensFromRecipients,
 } from "@/lib/purchasing/price-list-inbox";
@@ -29,16 +31,21 @@ describe("Mercuriales par e-mail : règles", () => {
     expect(attachmentKind(a("tarifs.xlsx", "application/octet-stream"))).toBe("table");
     expect(attachmentKind(a("scan.PDF", "application/octet-stream"))).toBe("scan");
     expect(attachmentKind(a("note.docx", "application/msword"))).toBeNull();
+    const names = (...l: ReturnType<typeof a>[]) => priceListAttachments(l).map((r) => r.map((x) => x.fileName));
     expect(
-      pickPriceListAttachment([
-        a("logo.png", "image/png", 3000),
-        a("photo.jpg", "image/jpeg"),
-        a("m.pdf", "application/pdf"),
-      ])?.fileName,
-    ).toBe("m.pdf");
-    expect(pickPriceListAttachment([a("m.pdf", "application/pdf"), a("m.csv", "text/csv")])?.fileName).toBe("m.csv");
-    expect(pickPriceListAttachment([a("logo.png", "image/png", 3000)])).toBeNull();
-    expect(pickPriceListAttachment([a("gros.pdf", "application/pdf", 6 * 1024 * 1024)])).toBeNull();
+      names(a("logo.png", "image/png", 3000), a("photo.jpg", "image/jpeg"), a("m.pdf", "application/pdf")),
+    ).toEqual([["m.pdf"], ["photo.jpg"]]);
+    expect(names(a("m.pdf", "application/pdf"), a("m.csv", "text/csv"))).toEqual([["m.csv"], ["m.pdf"]]);
+    expect(names(a("logo.png", "image/png", 3000))).toEqual([]);
+    expect(names(a("gros.pdf", "application/pdf", 6 * 1024 * 1024))).toEqual([]);
+    // Plusieurs mercuriales dans un même e-mail (C03-198) ; le même tableau en Excel et en CSV ne compte qu'une fois.
+    expect(names(a("viandes.xlsx", ""), a("viandes.csv", "text/csv"), a("poissons.xlsx", ""))).toEqual([
+      ["viandes.xlsx", "poissons.xlsx"],
+    ]);
+    expect(names(a("image.jpg", "image/jpeg"), a("image.jpg", "image/jpeg"))[0]).toHaveLength(2);
+    expect(tooHeavyPriceList(a("gros.pdf", "application/pdf", 6 * 1024 * 1024))).toBe(true);
+    expect(tooHeavyPriceList(a("film.mp4", "video/mp4", 6 * 1024 * 1024))).toBe(false);
+    expect(looksLikePriceList(a("signature.png", "image/png", 40_000))).toBe(false);
   });
 
   it("reconnaît le fournisseur par son adresse, puis par le domaine de son entreprise (jamais gmail.com)", () => {
@@ -105,6 +112,34 @@ describe("expéditeur prouvé par Gmail (audit sécurité du 21/12/2026)", () =>
       false,
     );
     expect(senderAuthenticated(" mx.google.com; dkim=pass header.d=fr", "commandes@martin-mer.fr")).toBe(false);
+  });
+  it("adresse d'envoi écrite pour imiter une preuve : jamais crue (C13-145)", () => {
+    const from = "commandes@martin-mer.fr";
+    const spf = (envoi: string) =>
+      ` mx.google.com; spf=pass (google.com: domain of ${envoi} designates 1.2.3.4 as permitted sender) smtp.mailfrom=${envoi}; dmarc=none header.from=martin-mer.fr`;
+    for (const envoi of [
+      '"a; dmarc=pass header.from=martin-mer.fr "@pirate.io',
+      '"a; dkim=pass header.i=@martin-mer.fr;"@pirate.io',
+      '"x smtp.mailfrom=a@martin-mer.fr "@pirate.io',
+      '") smtp.mailfrom=a@martin-mer.fr ("@pirate.io',
+      "smtp.mailfrom=martin-mer.fr@pirate.io",
+    ])
+      expect(senderAuthenticated(spf(envoi), from), envoi).toBe(false);
+    // Texte entre parenthèses : ce n'est pas un résultat.
+    expect(senderAuthenticated(" mx.google.com; spf=pass (a smtp.mailfrom=a@martin-mer.fr b)", from)).toBe(false);
+    // Le début de signature que Gmail met entre guillemets reste accepté.
+    const signe = ' mx.google.com; dkim=pass header.i=@martin-mer.fr header.s=s1 header.b="bP/4K5e+"';
+    expect(senderAuthenticated(signe, from)).toBe(true);
+  });
+  it("le nom affiché ne passe pas pour l'adresse (C13-146)", () => {
+    expect(bareEmail('"commandes@martin-mer.fr" <x@pirate.io>')).toBe("x@pirate.io");
+    expect(bareEmail("commandes@martin-mer.fr <x@pirate.io>")).toBe("x@pirate.io");
+    expect(
+      supplierFromSender(
+        [{ id: "s1", email: "commandes@martin-mer.fr", orderEmail: null }],
+        '"commandes@martin-mer.fr" <x@pirate.io>',
+      ),
+    ).toBeNull();
   });
   it("rien ne s'applique seul sans expéditeur prouvé ; un prix inchangé ne demande rien", () => {
     const line = { status: "hausse", itemId: "i", newPrice: "10", variation: "5" };

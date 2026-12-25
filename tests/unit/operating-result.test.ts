@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeOperatingResult,
+  moneyCards,
   prorataFactor,
   daysInPeriod,
   overlapDays,
@@ -204,7 +205,9 @@ describe("Coût des marchandises et marge brute sans inventaire (FIN-PURCH-001, 
       ],
     });
     expect(r.chargesHt.value).toBe("600.00");
-    expect(r.foodCostRatio.formula).toBe("Coût nourriture = charges HT proratisées « food » ÷ CA HT × 100");
+    expect(r.foodCostRatio.formula).toBe(
+      "Coût nourriture = charges HT proratisées « achats alimentaires » ÷ CA HT × 100",
+    );
     expect(r.costOfGoods).toMatchObject({ value: "400.00", status: "estimated", unit: "EUR" });
     expect(r.grossMargin).toMatchObject({ value: "600.00", status: "estimated" });
     expect(r.grossMarginRate).toMatchObject({ value: "60.00", unit: "percent" });
@@ -220,5 +223,31 @@ describe("Coût des marchandises et marge brute sans inventaire (FIN-PURCH-001, 
     const r = computeOperatingResult({ ...base, expenses: [exp("rent", "2026-11-01", "2026-11-30", "300.00")] });
     expect(r.grossMargin).toMatchObject({ value: null, status: "missing", reliability: "none" });
     expect(r.costOfGoods.value).toBeNull();
+  });
+});
+
+describe("Part des ventes quand les remboursements dépassent les ventes (audit 360°, chantier 08, tour 36)", () => {
+  const result = (ht: string) =>
+    computeOperatingResult({
+      sales: [sale("2026-11-02", ht, ht)],
+      expenses: [exp("food", "2026-11-01", "2026-11-30", "300"), exp("payroll", "2026-11-01", "2026-11-30", "500")],
+      period,
+      now,
+      lastSyncAt: null,
+      isDemo: true,
+    });
+  it("aucun pourcentage : une perte se lisait « 900 % des ventes » et une masse salariale négative paraissait en baisse", () => {
+    for (const ht of ["-100", "0"]) {
+      const r = result(ht);
+      for (const f of [r.foodCostRatio, r.laborCostRatio, r.primeCostRatio, r.grossMarginRate])
+        expect([f.value, f.status, f.reliability], `${ht} ${f.key}`).toEqual([null, "missing", "none"]);
+      expect(r.laborCostRatio.warnings[0]).toMatch(/ne se calcule pas/);
+      expect(
+        moneyCards(r, { amountHt: null, count: 0, unvalued: 0, lastAt: null }).find((c) => c.key === "profit")!.share!
+          .value,
+      ).toBeNull();
+    }
+    expect(result("-100").operatingResult.value).toBe("-900.00");
+    expect(result("1000").laborCostRatio.value).toBe("50.00");
   });
 });

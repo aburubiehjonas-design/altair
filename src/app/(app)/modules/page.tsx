@@ -1,5 +1,17 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import {
+  BriefcaseBusiness,
+  CalendarCheck,
+  CalendarRange,
+  ChevronRight,
+  LayoutDashboard,
+  LineChart,
+  Megaphone,
+  PackageSearch,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import {
   visibleModules,
@@ -12,7 +24,7 @@ import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { menuCategories } from "../menu-categories";
 import { MODULE_PAGES } from "@/lib/search/pages";
-import type { NavCategory } from "@/lib/shell/categories";
+import type { CategoryTone, NavCategory } from "@/lib/shell/categories";
 import { hasPermission, type Permission } from "@/lib/auth/permissions";
 
 /** Pages d'un module en une ligne (« et 2 autres » au-delà de 6) ; le HACCP, une seule entrée, montre ses écrans. */
@@ -22,7 +34,32 @@ function pagesOf(c: NavCategory, can: (permission: string) => boolean) {
     ...c.entries.flatMap((e) => (MODULE_PAGES[e.href] ?? []).filter((x) => can(x.permission)).map((x) => x.label)),
   ];
   const more = labels.length - 6;
-  return labels.slice(0, 6).join(" · ") + (more > 0 ? ` · et ${more} ${more > 1 ? "autres" : "autre"}` : "");
+  return labels.slice(0, 6).join("\u00a0· ") + (more > 0 ? `\u00a0· et ${more} ${more > 1 ? "autres" : "autre"}` : "");
+}
+
+const ICONS: Partial<Record<CategoryTone, LucideIcon>> = {
+  pilotage: LayoutDashboard,
+  haccp: ShieldCheck,
+  rh: CalendarRange,
+  achats: PackageSearch,
+  finance: LineChart,
+  clients: CalendarCheck,
+  marketing: Megaphone,
+  administratif: BriefcaseBusiness,
+};
+
+/** Pastille du module, avec sa couleur et le même pictogramme que dans le menu. */
+function ModuleIcon({ code }: { code: CategoryTone }) {
+  const Icon = ICONS[code] ?? LayoutDashboard;
+  return (
+    <span
+      aria-hidden
+      className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
+      style={{ background: `var(--mod-${code}-soft)`, color: `var(--mod-${code})` }}
+    >
+      <Icon className="h-5 w-5" />
+    </span>
+  );
 }
 
 export const metadata: Metadata = { title: "État des modules" };
@@ -54,16 +91,23 @@ export default async function ModulesPage() {
     const mine = menuCategories(s0).filter((c) => c.code !== "reglages" && c.code !== "espace");
     return (
       <>
-        <PageHeader title="Mes modules" meta="Les modules de votre abonnement. Touchez un module pour l'ouvrir." />
+        <PageHeader title="Mes modules" meta="Les modules affichés pour vous. Touchez un module pour l'ouvrir." />
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-modules-client>
           {mine.map((c) => (
             <li key={c.code}>
-              <Card className="h-full">
-                <Link href={c.href} className="text-h3 font-semibold text-fg hover:text-accent">
-                  {c.label}
-                </Link>
-                <p className="mt-1 text-xs text-muted">{pagesOf(c, (p) => hasPermission(s0.ctx, p as Permission))}</p>
-              </Card>
+              <Link
+                href={c.href}
+                className="flex h-full items-start gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 no-underline shadow-xs transition-colors hover:border-border-strong"
+              >
+                <ModuleIcon code={c.code} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lead font-semibold text-fg">{c.label}</span>
+                  <span className="mt-1 block text-meta text-muted">
+                    {pagesOf(c, (p) => hasPermission(s0.ctx, p as Permission))}
+                  </span>
+                </span>
+                <ChevronRight aria-hidden className="mt-1 h-4 w-4 shrink-0 text-muted" />
+              </Link>
             </li>
           ))}
         </ul>

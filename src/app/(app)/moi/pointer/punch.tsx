@@ -1,11 +1,9 @@
 "use client";
-import { useActionState, useState } from "react";
-import type { FormState } from "@/components/ui/action-form";
+import { useState, useTransition } from "react";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
-import { qrPunchAction } from "../../pointeuse/actions";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { SessionPerdue, demanderJson } from "@/lib/web/demande-json";
 import { SignaturePad } from "@/components/ui/signature-pad";
+import { PUNCH_WAIT_MS, ROUTE_POINTAGE, type EnvoiPointage } from "./types";
 
 const KIND_CLASS: Record<ClockKind, string> = {
   in: "bg-success",
@@ -14,62 +12,76 @@ const KIND_CLASS: Record<ClockKind, string> = {
   break_end: "bg-accent",
 };
 
+/** Pointage après avoir scanné le QR code de la borne. Le code expire en 2 minutes : rien n'est gardé sans réseau. */
 export function QrPunch({
+  userId,
   establishmentId,
   token,
   next,
+  state,
 }: {
+  userId: string;
   establishmentId: string;
   token: string;
   next: ClockKind[];
+  /** État avant ce pointage : il disparaît une fois le pointage enregistré, « Pas encore arrivé » le contredisait. */
+  state: string;
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(sansCoupure(qrPunchAction), {
-    status: "idle",
-    message: null,
-  } as FormState);
-  const actionSubmit = useKeptSubmit(state, action);
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<EnvoiPointage | null>(null);
   // RH-08 (v0.542) : signature au doigt à chaque pointage, comme à la borne.
   const [signature, setSignature] = useState("");
+  const punch = (kind: ClockKind) =>
+    start(async () => {
+      setResult(null);
+      try {
+        setResult(
+          await demanderJson<EnvoiPointage>(
+            ROUTE_POINTAGE,
+            { demande: "qr", userId, establishmentId, token, kind, signature },
+            PUNCH_WAIT_MS,
+          ),
+        );
+      } catch (e) {
+        setResult({
+          ok: false,
+          message:
+            e instanceof SessionPerdue
+              ? "Vous êtes déconnecté : reconnectez-vous, puis scannez à nouveau le code."
+              : "Pas de réseau : ALTAIR n'a pas répondu. Réessayez, ou pointez sur la borne.",
+        });
+      }
+    });
   return (
-    <form action={action} onSubmit={actionSubmit} className="mt-4 grid gap-3">
-      <input type="hidden" name="establishmentId" value={establishmentId} />
-      <input type="hidden" name="token" value={token} />
-      {state.status === "success" && (
+    <div className="mt-1 grid gap-3">
+      {!result?.ok && <p className="text-sm text-muted">{state}</p>}
+      {result && (
         <p
-          role="status"
-          className="rounded-tile border border-success/25 bg-success/8 px-4 py-3 text-sm font-medium text-success"
-          data-qr-done
+          role={result.ok ? "status" : "alert"}
+          className={`rounded-tile border px-4 py-3 text-sm font-medium ${result.ok ? "border-success/25 bg-success/8 text-success" : "border-danger/25 bg-danger/8 text-danger"}`}
+          {...(result.ok ? { "data-qr-done": true } : {})}
         >
-          {state.message}
+          {result.message}
         </p>
       )}
-      {state.status === "error" && (
-        <p
-          role="alert"
-          className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger"
-        >
-          {state.message}
-        </p>
-      )}
-      {state.status !== "success" && next.length > 0 && (
+      {!result?.ok && next.length > 0 && (
         <SignaturePad name="signature" label="Signez pour pointer" onChange={setSignature} />
       )}
-      {state.status !== "success" &&
+      {!result?.ok &&
         next.map((k) => (
           <button
             key={k}
-            type="submit"
-            name="kind"
-            value={k}
+            type="button"
+            onClick={() => punch(k)}
             disabled={pending || !signature}
-            className={`h-14 w-full rounded-2xl text-lg font-semibold text-white ${KIND_CLASS[k]} disabled:opacity-50`}
+            className={`h-14 w-full touch-manipulation rounded-2xl text-lg font-semibold text-white ${KIND_CLASS[k]} disabled:opacity-50`}
           >
             {CLOCK_KIND_LABEL[k]}
           </button>
         ))}
-      {state.status !== "success" && !next.length && (
+      {!result?.ok && !next.length && (
         <p className="text-sm text-muted">Journée terminée : plus de pointage possible aujourd&apos;hui.</p>
       )}
-    </form>
+    </div>
   );
 }

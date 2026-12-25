@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { OrderError } from "@/lib/services/purchasing/orders";
+import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import { submitCart, type CartInput, type CartResult } from "@/lib/services/purchasing/order-catalog";
 import {
   getSharedCart,
@@ -33,7 +33,10 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
       return {
         status: "success",
         results,
-        message: "Ce panier était déjà parti : rien n'a été renvoyé au fournisseur.",
+        // Contre-audit du 23/12 : une vraie seconde commande identique ne doit pas être absorbée sans le dire.
+        message: results.some((r) => r.sameCart)
+          ? "Un panier identique vient d'être commandé : rien n'est reparti. Pour en commander un second, ouvrez la commande puis « Commander à nouveau »."
+          : "Ce panier était déjà parti : rien n'a été renvoyé au fournisseur.",
       };
     const n = results.length,
       w = results.filter((r) => r.pendingApproval).length,
@@ -66,7 +69,11 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
     if (e instanceof OrderError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message, results: [] };
     console.error("[panier]", e);
-    return { status: "error", message: "Erreur technique : aucune commande n'a été créée.", results: [] };
+    return {
+      status: "error",
+      message: "Erreur technique : aucune commande n'a été créée. Réessayez dans un instant.",
+      results: [],
+    };
   }
 }
 

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
+import { runHygieneTrainingReminders } from "@/lib/services/haccp/hygiene-training-reminders";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -15,6 +17,7 @@ import { listTrainings } from "@/lib/services/team/team-development";
 import { HYGIENE_RULES_VERSION } from "@/lib/haccp/personnel";
 import { HaccpError } from "@/lib/haccp/errors";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -27,15 +30,7 @@ const as = (role: AccessContext["role"], establishmentIds: string[] | null = nul
   establishmentIds,
 });
 
-function pngDataUrl() {
-  const b = Buffer.alloc(33);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-  b.writeUInt32BE(13, 8);
-  b.write("IHDR", 12, "ascii");
-  b.writeUInt32BE(200, 16);
-  b.writeUInt32BE(80, 20);
-  return `data:image/png;base64,${b.toString("base64")}`;
-}
+const pngDataUrl = () => testPngDataUrl(200, 80);
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46]);
 
 beforeAll(async () => {
@@ -138,5 +133,52 @@ describe("HACCP › Personnel", () => {
       signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: other, drawing: pngDataUrl(), agreed: true }),
     ).rejects.toBeInstanceOf(HaccpError);
     await expect(hygieneSignatureImage(B.ctx, leo)).resolves.toBeNull();
+    // C01-152 : muté dans un autre établissement, sa signature reste lisible par le responsable du nouveau.
+    const { establishmentId: before } = (
+      await db.select().from(schema.employees).where(eq(schema.employees.id, leo))
+    )[0]!;
+    const { establishmentId: there } = (
+      await db.select().from(schema.employees).where(eq(schema.employees.id, other))
+    )[0]!;
+    await db.update(schema.employees).set({ establishmentId: there }).where(eq(schema.employees.id, leo));
+    const chefThere = { ...as("cuisine"), establishmentIds: [there] };
+    await expect(hygieneSignatureImage(chefThere, leo)).resolves.not.toBeNull();
+    await db.update(schema.employees).set({ establishmentId: before }).where(eq(schema.employees.id, leo));
+  });
+
+  it("date de recyclage choisie : un rappel ce jour-là, réglé quand la formation est refaite (C16-118)", async () => {
+    const N = schema.notifications,
+      T = schema.employeeTrainings;
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const bell = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.kind, "formation_hygiene"), isNull(N.readAt)));
+    await db.delete(T);
+    const row = {
+      organizationId: A.org.id,
+      category: "hygiene",
+      title: "Formation hygiène",
+      status: "realisee",
+      createdBy: A.userId,
+    };
+    const [t] = await db
+      .insert(T)
+      .values({ ...row, employeeId: nora, doneOn: "2024-01-10", validUntil: day(5) })
+      .returning();
+    expect(await runHygieneTrainingReminders()).toBe(0);
+    await setHygieneRenewal(A.ctx, est, t!.id, day(-1));
+    expect(await runHygieneTrainingReminders(new Date(), { hour: 3 })).toBe(0);
+    const both = await Promise.all([runHygieneTrainingReminders(), runHygieneTrainingReminders()]);
+    expect(both[0]! + both[1]!).toBe(1);
+    await settleSolvedAlerts();
+    const list = await bell();
+    expect(list).toHaveLength(1);
+    expect(list[0]!.title).toBe("Formation hygiène à renouveler : Nora Petit");
+    expect(list[0]!.href).toBe(`/haccp/personnel?e=${est}`);
+    await db.insert(T).values({ ...row, employeeId: nora, doneOn: day(-1) });
+    await settleSolvedAlerts();
+    expect(await bell()).toHaveLength(0);
   });
 });

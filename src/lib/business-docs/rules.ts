@@ -135,6 +135,10 @@ export function noticeState(
   return { state: days < 0 ? "passed" : days <= reminderDays ? "soon" : "ok", days };
 }
 
+/** Préavis à signaler : proche, ou passé tant que l'échéance n'est pas atteinte (ou sans échéance). */
+export const noticeToSignal = (state: string, expiresOn: string | null, today: string) =>
+  state === "soon" || (state === "passed" && (!expiresOn || expiresOn >= today));
+
 export function noticeLabel(state: NoticeState, days: number | null): string {
   if (state === "none" || days === null) return "Sans date de préavis";
   if (days < 0) return `Date de préavis passée depuis ${-days} jour${-days > 1 ? "s" : ""}`;

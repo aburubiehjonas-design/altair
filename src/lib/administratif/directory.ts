@@ -54,19 +54,43 @@ export const NATIONAL_EMERGENCY = [
   { label: "Police secours", phone: "17" },
 ] as const;
 
-/** « 0199004510 » et « +33 1 99 00 45 10 » s'écrivent « 01 99 00 45 10 » ; un numéro étranger ou court reste tel que saisi. Null si illisible. */
+/** « 0199004510 » et « +33 1 99 00 45 10 » s'écrivent « 01 99 00 45 10 » ; un numéro étranger ou court reste tel que saisi. Null si illisible ou incomplet. */
 export function formatPhone(raw: string | null | undefined): string | null {
   const text = (raw ?? "").trim();
   if (!text) return null;
   if (/[^\d+().\s/-]/.test(text)) return null;
   const digits = text.replace(/\(0\)/, "").replace(/[^\d+]/g, "");
-  const national = digits.replace(/^(?:\+33|0033)/, "0");
+  const national = digits.replace(/^(?:\+33|0033)0?/, "0");
   if (/^0[1-9]\d{8}$/.test(national)) return national.replace(/(\d{2})(?=\d)/g, "$1 ");
-  // Numéros courts (3 à 6 chiffres) et numéros étrangers (indicatif obligatoire).
-  if (/^\d{2,6}$/.test(digits)) return digits;
-  return /^(?:\+|00)\d{7,15}$/.test(digits) ? text.replace(/\s+/g, " ") : null;
+  // Un « +33 » incomplet n'est pas un numéro étranger : il ne répondrait pas le jour de la panne (C05-096).
+  if (/^(?:\+33|0033)/.test(digits)) return null;
+  // Numéros courts (2 à 6 chiffres, jamais en 0) et numéros étrangers (indicatif obligatoire, jamais en 0).
+  if (/^[1-9]\d{1,5}$/.test(digits)) return digits;
+  return /^(?:\+|00)[1-9]\d{6,14}$/.test(digits) ? text.replace(/\s+/g, " ") : null;
+}
+/** Ce qui manque à l'adresse donnée aux secours : elle s'imprimait sans la rue, sans le dire (C05-097). */
+export function addressGaps(a: { addressLine: string | null; postalCode: string | null; city: string | null }) {
+  return (
+    [
+      ["Rue", a.addressLine],
+      ["Code postal", a.postalCode],
+      ["Ville", a.city],
+    ] as const
+  )
+    .filter(([, value]) => !value?.trim())
+    .map(([label]) => label);
 }
 export const telHref = (phone: string) => `tel:${phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`;
+
+/**
+ * Le SIRET repris de l'annuaire public vaut-il encore pour le nom affiché ? Un nom raccourci ou complété le garde ; un autre
+ * nom le fait tomber : il n'est écrit nulle part sur la fiche et partirait avec la mauvaise société.
+ */
+export function siretStillFits(name: string, foundName: string): boolean {
+  const a = companyKey(name),
+    b = companyKey(foundName);
+  return a === b || (a.length > 1 && b.length > 1 && (a.includes(b) || b.includes(a)));
+}
 
 /** Clé de rapprochement d'un nom de société (accents, casse, forme juridique et ponctuation ignorés). */
 export const companyKey = (name: string) =>
@@ -74,6 +98,8 @@ export const companyKey = (name: string) =>
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    // « S.A.R.L. » se lit comme « SARL ».
+    .replace(/\b(?:[a-z]\.){2,}/g, (x) => x.replaceAll(".", "") + " ")
     .replace(/\b(?:sarl|sas|sasu|eurl|sa|sci|ets|etablissements|societe)\b/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
@@ -144,3 +170,35 @@ export const tradeFromDocument = (category: string): TradeCode =>
       : category === "banque"
         ? "banque"
         : "autre";
+
+/** Métiers qui dépannent un équipement (type HACCP), le plus probable d'abord. */
+const KIND_TRADES: Readonly<Record<string, readonly TradeCode[]>> = {
+  refrigerateur: ["froid"],
+  chambre_positive: ["froid"],
+  congelateur: ["froid"],
+  chambre_negative: ["froid"],
+  vitrine: ["froid"],
+  saladette: ["froid"],
+  cellule: ["froid"],
+  machine_glacons: ["froid"],
+  climatisation: ["froid"],
+  maintien_chaud: ["materiel", "electricite"],
+  friteuse: ["materiel", "gaz"],
+  four: ["materiel", "gaz"],
+  cuisson: ["gaz", "materiel"],
+  lave_vaisselle: ["materiel", "plomberie"],
+  hotte: ["hotte"],
+  securite: ["incendie", "alarme"],
+};
+export const tradesForEquipment = (kind: string): readonly TradeCode[] => KIND_TRADES[kind] ?? ["materiel"];
+
+/** Contrôle du registre de sécurité → métier de l'organisme. */
+const TOPIC_TRADES: Readonly<Record<string, TradeCode>> = {
+  extincteurs: "incendie",
+  alarme: "incendie",
+  eclairage_securite: "incendie",
+  electricite: "electricite",
+  gaz: "gaz",
+  hotte: "hotte",
+};
+export const tradeFromTopic = (topic: string): TradeCode => TOPIC_TRADES[topic] ?? "autre";

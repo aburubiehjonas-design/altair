@@ -3,8 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setWeekPublished, validateShift } from "@/lib/services/team/planning";
-import { addManualEvent } from "@/lib/services/team/clock";
+import { createShift, setWeekPublished } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import {
@@ -15,10 +16,12 @@ import {
 } from "@/lib/services/finance/expenses";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { saveBudget } from "@/lib/services/finance/budget";
+import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { listAlerts } from "@/lib/services/core/alerts";
 import {
   deletePayrollParameterVersion,
   getPayrollParameters,
+  payrollCostInputs,
   laborAlertThresholds,
   payrollOverlapFlags,
   savePayrollParameters,
@@ -163,6 +166,7 @@ beforeAll(async () => {
   const csv = [
     "date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement",
     "2026-11-02;T1;Cuisine;1100,00;10;;20;CB",
+    "2026-11-28;T2;Cuisine;0,00;10;;0;CB",
   ].join("\n");
   expect((await importSalesFile(A.ctx, { establishmentId: estA, fileName: "nov.csv", content: csv, today })).ok).toBe(
     true,
@@ -216,6 +220,9 @@ describe("paramètres de masse salariale (FIN-PAYROLL-002)", () => {
       laborAlertPct: null,
       sourceNote: "Taux fictif transmis par le cabinet",
     });
+    // Rôle RH, sans la Finance : RH › Masse salariale lit ces paramètres (page en erreur 500 jusqu'à la v0.885).
+    expect(await getPayrollParameters(as("rh"), estA)).toHaveLength(1);
+    await expect(getPayrollParameters(as("staff"), estA)).rejects.toThrow(PermissionDeniedError);
     const logs = await audit("payroll.parameters.save");
     expect(logs).toHaveLength(2);
     expect(
@@ -266,6 +273,13 @@ describe("masse salariale estimée dans le résultat (FIN-PAYROLL-001, 002)", ()
     expect(v.payrollLoaded.value).toBe("401.59");
     expect(v.payrollDetail).toBeUndefined();
     await expect(getOperatingResult(as("chef"), [estA], nov)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("contrôleur de gestion : voit l'équipe et les totaux, jamais le salaire d'une personne (C02-131)", async () => {
+    const v = await getOperatingResult(as("controller"), [estA], nov);
+    expect(v.payrollLoaded.value).toBe("401.59");
+    expect(v.payrollDetail).toBeUndefined();
+    expect((await getOperatingResult(as("accountant"), [estA], nov)).payrollDetail?.length).toBeGreaterThan(0);
   });
 
   it("gérant restreint à un établissement : rien de l'autre", async () => {
@@ -322,7 +336,7 @@ describe("charge « salaires et cotisations » saisie (FIN-PAYROLL-003)", () => 
     );
     expect(r.laborCostRatio.value).toBe("300.00");
     expect(r.payrollLoaded.value).toBeNull();
-    expect((await payrollOverlapFlags(as("chef"), [estA], nov)).get(c.id)).toMatchObject({ replaced: true });
+    expect((await payrollOverlapFlags(as("controller"), [estA], nov)).get(c.id)).toMatchObject({ replaced: true });
 
     await setDoubleCountDecision(A.ctx, { id: c.id, decision: "keep", reason: "Primes et mutuelle (fictif)" });
     r = await getOperatingResult(A.ctx, [estA], nov);
@@ -367,7 +381,7 @@ describe("charge « salaires et cotisations » saisie (FIN-PAYROLL-003)", () => 
       keptHt: "3833.3333",
     });
     expect(r.laborCostRatio.value).toBe("423.49"); // (401,5902 + 3 833,3333) ÷ 1 000
-    const flags = await payrollOverlapFlags(as("chef"), [estA], nov);
+    const flags = await payrollOverlapFlags(as("controller"), [estA], nov);
     expect(flags.get(c.id)).toMatchObject({ partial: true, keptHt: "3833.3333" });
     // Sans coefficient au Bistrot : la même prévision y reste entièrement comptée.
     const cb = await createExpense(A.ctx, {
@@ -407,11 +421,11 @@ describe("alerte masse salariale / CA (FIN-PAYROLL-004)", () => {
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({
       severity: "warning",
-      href: `/finance/resultat?e=${estA}&from=2026-11-01&to=2026-11-29`,
+      href: `/finance/resultat?e=${estA}&from=2026-11-01&to=2026-11-28`,
     });
     expect(a[0]!.title).toBe("Brasserie Masse : masse salariale 40,2 % du CA (seuil 30 %)");
     expect(a[0]!.detail).toMatch(
-      /Masse salariale chargée estimée 401,59\s€\sHT depuis le 01\/11\/2026 · heures : 14 h 30 validées ou pointées, 14 h planifiées · seuil : objectif coût du personnel du budget · estimation, pas la paie/,
+      /Masse salariale chargée estimée 401,59\s€\sHT du 01\/11\/2026 au 28\/11\/2026 · heures : 14 h 30 validées ou pointées, 14 h planifiées · seuil : objectif coût du personnel du budget · estimation, pas la paie/,
     );
     await savePayrollParameters(A.ctx, {
       establishmentId: estA,
@@ -429,6 +443,65 @@ describe("alerte masse salariale / CA (FIN-PAYROLL-004)", () => {
     a = await mine();
     expect(a).toHaveLength(1);
     expect(a[0]!.detail).toMatch(/seuil : paramètre de masse salariale/);
+  });
+
+  it("ventes en retard ou journée en cours : les heures sans ventes en face ne déclenchent rien (C19-122)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Retard SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar en retard" })).id;
+    const zoe = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Zoé",
+        birthName: "Fictive",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveuse",
+          weeklyHours: "35",
+          hourlyRateGross: "12",
+        },
+      })
+    ).id;
+    for (const date of ["2026-11-02", "2026-11-09", "2026-11-10", "2026-11-11"])
+      await createShift(A.ctx, { establishmentId: est, employeeId: zoe, date, startTime: "10:00", endTime: "17:00" });
+    for (const week of ["2026-11-02", "2026-11-09"]) await setWeekPublished(A.ctx, est, week, true);
+    await savePayrollParameters(A.ctx, {
+      establishmentId: est,
+      effectiveFrom: "2026-01-01",
+      employerChargePct: "40",
+      laborAlertPct: "20",
+    });
+    const csv = "date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement\n";
+    const sold = await importSalesFile(A.ctx, {
+      establishmentId: est,
+      fileName: "z.csv",
+      content: `${csv}2026-11-02;Z1;Cuisine;1100,00;10;;20;CB`,
+      today,
+    });
+    expect(sold.ok).toBe(true);
+    const alerts = async (day: string) =>
+      (await listAlerts(A.ctx, [est], day)).filter((a) => a.kind === "masse_salariale");
+    const rule = async (day: string, thresholdPct: string) =>
+      (
+        await computedSituations(
+          A.ctx,
+          { trigger: "masse_salariale", params: { thresholdPct } },
+          [est],
+          day,
+          new Date(`${day}T10:00:00Z`),
+        )
+      ).items;
+    // 7 h × 12 × 1,10 × 1,40 = 129,36 € pour 1 000 € HT : 12,9 %. Avec les 28 h du planning, c'était 51,7 %.
+    expect(await alerts("2026-11-12")).toEqual([]);
+    expect(await rule("2026-11-12", "20")).toEqual([]);
+    const [hit] = await rule("2026-11-12", "10");
+    expect(hit!.title).toBe("Bar en retard : masse salariale 12,9 % du CA (seuil de la règle 10 %)");
+    expect(hit!.detail).toMatch(/129,36\s€\sHT du 01\/11\/2026 au 02\/11\/2026/);
+    // Les 5 premiers jours, le mois précédent entier : début décembre parle encore de novembre.
+    expect((await rule("2026-12-03", "10"))[0]!.href).toBe(`/finance/resultat?e=${est}&from=2026-11-01&to=2026-11-02`);
+    // Aucune vente connue ce mois-ci : rien à diviser.
+    expect(await rule("2026-12-20", "10")).toEqual([]);
   });
 
   it("CA manquant, rôle sans droit Finance, établissement hors périmètre : pas d'alerte", async () => {
@@ -576,5 +649,57 @@ describe("versions partielles des paramètres, heures entre établissements, K-1
     for (const k of ["payrollGross", "payrollLoaded"] as const) {
       expect(new D(onlyA[k].value!).plus(onlyB[k].value!).toFixed(2)).toBe(r[k].value);
     }
+  });
+
+  it("C19-021 : 40 h dans deux établissements de la même société = mêmes heures supplémentaires que la feuille de paie", async () => {
+    const lou = (
+      await createEmployee(A.ctx, {
+        establishmentId: estB,
+        team: "Salle",
+        firstName: "Lou",
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "15",
+        },
+      })
+    ).id;
+    // Du lundi 5 au vendredi 9 octobre, 8 h par jour : trois jours à la Brasserie, deux au Bistrot.
+    for (const [k, day] of ["05", "06", "07", "08", "09"].entries()) {
+      const s = await createShift(A.ctx, {
+        establishmentId: k < 3 ? estA : estB,
+        employeeId: lou,
+        date: `2026-10-${day}`,
+        startTime: "10:00",
+        endTime: "18:00",
+      });
+      await validateShift(A.ctx, s.id, {});
+    }
+    const oct = { from: "2026-10-01", to: "2026-10-31" };
+    const group = await getOperatingResult(A.ctx, [estA, estB], oct);
+    const onlyA = await getOperatingResult(A.ctx, [estA], oct),
+      onlyB = await getOperatingResult(A.ctx, [estB], oct);
+    const slip = (await payrollMonth(A.ctx, estB, "2026-10")).rows.find((r) => r.employee.id === lou)!;
+    expect(onlyB.payrollMethod.detail[0]!.overtime).toMatchObject({ ot10: 240, ot20: 60, ot50: 0 });
+    expect(onlyB.payrollMethod.detail[0]!.overtime).toMatchObject({ ot10: slip.split.ot10, ot20: slip.split.ot20 });
+    expect(onlyA.payrollMethod.detail[0]!.overtime).toMatchObject({ ot10: 0, ot20: 0 });
+    expect(new D(onlyA.payrollGross.value!).plus(onlyB.payrollGross.value!).toFixed(2)).toBe(group.payrollGross.value);
+  });
+
+  it("C02-107 : semaine publiée pour la salle seulement, le brouillon de la cuisine n'est pas compté", async () => {
+    const day = "2026-07-07";
+    for (const employeeId of [eva, max])
+      await createShift(A.ctx, { establishmentId: estA, employeeId, date: day, startTime: "10:00", endTime: "15:00" });
+    await setWeekPublished(A.ctx, estA, day, true, { team: "Salle" });
+    const period = { from: day, to: day };
+    const minutes = async () =>
+      (await payrollCostInputs(A.ctx, [estA], period)).days.filter((d) => d.minutes > 0).map((d) => d.employeeId);
+    expect(await minutes()).toEqual([eva]);
+    expect((await payrollCostInputs(A.ctx, [estA], period)).notes[0]!.draftMinutes).toBe(300);
+    await setWeekPublished(A.ctx, estA, day, true, { team: "Cuisine" });
+    expect((await minutes()).sort()).toEqual([eva, max].sort());
   });
 });

@@ -2,7 +2,9 @@
 import { useActionState } from "react";
 import { groupAction, type GroupState } from "../actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { menuHint, type PublicMenu } from "@/lib/reservations/group-menu-hint";
 
 const KINDS = [
   { code: "groupe", label: "Repas de groupe" },
@@ -13,31 +15,6 @@ const KINDS = [
   { code: "autre", label: "Autre" },
 ];
 
-type PublicMenu = {
-  id: string;
-  name: string;
-  category: string;
-  description: string | null;
-  perPerson: string;
-  minGuests: number | null;
-  maxGuests: number | null;
-  availableFrom: string | null;
-  availableTo: string | null;
-};
-const fr = (d: string) => d.split("-").reverse().join("/");
-const euro = (v: string) => `${v.replace(".", ",")} €`;
-function menuHint(m: PublicMenu) {
-  const parts = [`${euro(m.perPerson)} TTC / pers.`];
-  if (m.availableFrom && m.availableTo)
-    parts.push(
-      m.availableFrom === m.availableTo
-        ? `le ${fr(m.availableFrom)}`
-        : `du ${fr(m.availableFrom)} au ${fr(m.availableTo)}`,
-    );
-  if (m.minGuests || m.maxGuests) parts.push(`${m.minGuests ?? 1} à ${m.maxGuests ?? "∞"} pers.`);
-  return parts.join(" · ");
-}
-
 export function GroupRequest({
   token,
   info,
@@ -45,7 +22,10 @@ export function GroupRequest({
   token: string;
   info: { restaurant: string; firstDay: string; lastDay: string; menus: PublicMenu[] };
 }) {
-  const [state, action, pending] = useActionState<GroupState, FormData>(groupAction, { status: "idle", message: null });
+  const [state, action, pending] = useActionState<GroupState, FormData>(sansCoupure(groupAction), {
+    status: "idle",
+    message: null,
+  });
   const actionSubmit = useKeptSubmit(state, action);
   if (state.status === "done")
     return (
@@ -145,7 +125,11 @@ export function GroupRequest({
       </div>
       <p className="text-xs text-muted">
         Vos coordonnées servent uniquement à répondre à cette demande avec {info.restaurant}. Aucune publicité sans
-        votre accord.
+        votre accord. Vos droits :{" "}
+        <a href="/confidentialite#clients" className="underline" target="_blank" rel="noopener">
+          confidentialité
+        </a>
+        .
       </p>
       {state.status === "error" && (
         <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">

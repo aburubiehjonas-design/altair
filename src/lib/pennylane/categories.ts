@@ -8,6 +8,7 @@
  *   fournisseurs ne donnent qu'une URL (`categories.url`), d'où une lecture par facture.
  * Aucun appel réel n'a encore été fait (jeton du restaurant pilote à venir) : lecture tolérante, pièce brute conservée.
  */
+import { memoize } from "@/lib/cache/memo";
 import { D, Money, allocate, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/finance";
 
 export interface PennylaneCategoryLink {
@@ -77,28 +78,34 @@ export function isUncategorized(label: string): boolean {
 
 /** Règles de correspondance par nom (premier motif trouvé), à partir des catégories courantes en restauration. */
 const RULES: { re: RegExp; target: CategoryTarget }[] = [
-  { re: /\b(boisson|beverage|vin|vins|biere|alcool|spiritueux|cave|soft|cafe the)\b/, target: "beverage" },
+  // C19-093 : singulier et pluriel. « Achats alimentaires et boissons » : les deux ensemble, côté nourriture.
+  { re: /\b(aliment\w*|nourriture)\b.*\bboissons?\b|\bboissons?\b.*\b(aliment\w*|nourriture)\b/, target: "food" },
   {
-    re: /\b(food|aliment|alimentaire|nourriture|matiere premiere|matieres premieres|marchandise|marchandises|viande|poisson|legume|fruits?|epicerie|cremerie|boucherie|primeur)/,
-    target: "food",
+    re: /\b(boissons?|beverages?|vins?|bieres?|champagnes?|alcools?|spiritueux|caves?|softs?|sodas?|sirops?|cafes?|thes|eaux? minerales?)\b/,
+    target: "beverage",
   },
   {
-    re: /\b(rh|salaire|salaires|paie|personnel|urssaf|cotisation|cotisations|charges sociales|interim|mutuelle|prevoyance|retraite)\b/,
+    re: /\b(food|aliment|alimentaire|nourriture|matiere premiere|matieres premieres|marchandise|marchandises|viande|poisson|legume|fruits?|epicerie|cremerie|boucherie|boulangerie|patisserie|primeur|surgele|fromage|volaille|pains?\b)/,
+    target: "food",
+  },
+  { re: /\bcotisations? (bancaires?|cartes?)\b/, target: "bank_fees" },
+  {
+    re: /\b(rh|salaire|salaires|paie|personnel|urssaf|cotisation|cotisations|charges sociales|interims?|mutuelles?|prevoyance|retraite)\b/,
     target: "payroll",
   },
   { re: /\b(loyer|loyers|bail|charges locatives|copropriete)\b/, target: "rent" },
-  { re: /\b(energie|electricite|gaz|eau|edf|engie|chauffage)\b/, target: "energy" },
+  { re: /\b(energies?|electricite|gaz|eau|edf|engie|chauffage)\b/, target: "energy" },
   { re: /\b(assurance|assurances)\b/, target: "insurance" },
   {
-    re: /\b(logiciel|logiciels|abonnement|abonnements|ptt|telecom|telephone|internet|saas|informatique|licence)\b/,
+    re: /\b(logiciel|logiciels|abonnement|abonnements|ptt|telecoms?|telephones?|telephonie|internet|hebergement|saas|informatique|licences?|caisses? enregistreuses?|materiel de caisse)\b/,
     target: "telecom_software",
   },
   {
-    re: /\b(maintenance|entretien|reparation|nettoyage|menage|petit materiel|consommable|consommables|blanchisserie|hygiene)\b/,
+    re: /\b(maintenances?|entretiens?|reparations?|nettoyages?|menage|petits? materiels?|petits? equipements?|vaisselle|verrerie|emballages?|consommable|consommables|blanchisserie|hygiene)\b/,
     target: "cleaning_maintenance",
   },
   {
-    re: /\b(comptable|comptabilite|expert comptable|juridique|avocat|honoraire|honoraires|prestataire|prestataires|conseil|notaire)\b/,
+    re: /\b(comptables?|comptabilite|experts? comptables?|juridiques?|avocats?|honoraire|honoraires|prestataire|prestataires|conseils?|notaires?)\b/,
     target: "fees",
   },
   {
@@ -110,11 +117,14 @@ const RULES: { re: RegExp; target: CategoryTarget }[] = [
     target: "franchise_royalties",
   },
   { re: /\b(frais bancaires|banque|commission|commissions|tpe|terminal de paiement|agios)\b/, target: "bank_fees" },
-  { re: /\b(marketing|publicite|communication|pub|reseaux sociaux|imprimerie)\b/, target: "marketing" },
+  { re: /\b(marketing|publicites?|communications?|pub|reseaux sociaux|imprimerie)\b/, target: "marketing" },
   { re: /\b(impot|impots|taxe|taxes|cfe|cvae)\b/, target: "taxes" },
-  { re: /\b(amende|amendes|penalite|penalites|divers|autre|autres)\b/, target: "other" },
   {
-    re: /\b(vente|ventes|chiffre d affaires|encaissement|recette|recettes|tva|virement interne|apport|emprunt|remboursement|capital|dividende|caisse)\b/,
+    re: /\b(amendes?|penalites?|(?:remboursements?|notes?) de frais|deplacements?|divers|autre|autres)\b/,
+    target: "other",
+  },
+  {
+    re: /\b(vente|ventes|chiffre d affaires|encaissements?|recettes?|tva|virements? internes?|apports?|emprunts?|remboursements?|capital|dividendes?|caisse)\b/,
     target: "ignore",
   },
 ];
@@ -269,22 +279,28 @@ export interface PennylaneSkipped {
   staleDecision?: boolean;
 }
 
-const normRef = (v: string | null | undefined) =>
-  (v ?? "")
+const refKey = memoize((v: string): string =>
+  v
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
-    .replace(/^0+/, "");
+    .replace(/^0+/, ""),
+);
+const normRef = (v: string | null | undefined) => (v ? refKey(v) : "");
+/** Jour « AAAA-MM-JJ » en millisecondes UTC (les mêmes jours reviennent pour des milliers de factures). */
+const dayMs = memoize((day: string): number => Date.parse(`${day}T00:00:00Z`));
 const LEGAL = /\b(sas|sasu|sarl|eurl|sa|snc|sci|ets|etablissements|societe|ste|groupe|france)\b/g;
-const normName = (v: string | null | undefined) =>
-  (v ?? "")
+const nameKey = memoize((v: string): string =>
+  v
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9 ]/g, " ")
     .replace(LEGAL, " ")
     .replace(/\s+/g, " ")
-    .trim();
-const sameSupplier = (a: string | null, b: string | null) => {
+    .trim(),
+);
+const normName = (v: string | null | undefined) => (v ? nameKey(v) : "");
+export const sameSupplier = (a: string | null, b: string | null) => {
   const x = normName(a),
     y = normName(b);
   return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x))));
@@ -310,14 +326,20 @@ const closeAmountPct = (a: string, b: string, pct: string) => {
   return x.isNegative() === y.isNegative() && !y.isZero() && x.minus(y).abs().lte(y.abs().times(pct));
 };
 
+/** Pièce que Pennylane dit être un avoir (champs v2 tolérants). */
+const flaggedCreditNote = (raw: Record<string, unknown>) =>
+  raw.is_credit_note === true ||
+  raw.credit_note === true ||
+  /credit/i.test(String(raw.document_type ?? raw.invoice_type ?? raw.type ?? ""));
+
+/** Avoir, fournisseur ou client : dit par Pennylane, ou montant négatif. */
+export const isCreditNote = (raw: Record<string, unknown>, amount: string) =>
+  flaggedCreditNote(raw) || new D(amount).isNegative();
+
 /** Avoir Pennylane : HT signé négativement pour le rapprochement (champs v2 tolérants). */
 export function signedSupplierHt(raw: Record<string, unknown>, ht: string): string {
-  const flag =
-    raw.is_credit_note === true ||
-    raw.credit_note === true ||
-    /credit/i.test(String(raw.document_type ?? raw.invoice_type ?? raw.type ?? ""));
   const v = new D(ht);
-  return flag && v.isPositive() ? v.negated().toFixed(2) : ht;
+  return flaggedCreditNote(raw) && v.isPositive() ? v.negated().toFixed(2) : ht;
 }
 
 type InvRef = { establishmentId: string; date: string; number: string | null; thirdParty: string | null };
@@ -427,7 +449,7 @@ class DocIndex {
         else this.byRef.set(k, [d]);
       }
       const xs = this.byEst.get(d.establishmentId);
-      const e = { t: Date.parse(`${d.date}T00:00:00Z`), d };
+      const e = { t: dayMs(d.date), d };
       if (xs) xs.push(e);
       else this.byEst.set(d.establishmentId, [e]);
     }
@@ -440,7 +462,7 @@ class DocIndex {
   around(inv: InvRef, days: number): AltairPurchaseDoc[] {
     const xs = this.byEst.get(inv.establishmentId);
     if (!xs) return [];
-    const t = Date.parse(`${inv.date}T00:00:00Z`),
+    const t = dayMs(inv.date),
       lo = t - days * 86_400_000,
       hi = t + days * 86_400_000;
     let a = 0,
@@ -491,6 +513,8 @@ export function pennylaneChargeLines(input: {
   const lines: PennylaneChargeLine[] = [],
     purchases: PennylanePurchase[] = [],
     skipped: PennylaneSkipped[] = [];
+  // Sans pièce Pennylane, rien à rapprocher : les factures d'achat ne sont pas rangées pour rien.
+  if (!input.invoices.length) return { lines, purchases, skipped };
   const signed = new Map(
     input.invoices.map((inv) => {
       const ht = supplierInvoiceHt(inv.raw);
@@ -555,10 +579,12 @@ export function pennylaneChargeLines(input: {
     m.set(inv.establishmentId, l);
   };
   const latestBefore = (m: typeof statements, inv: PennylaneInvoiceInput) => {
-    let best: string | null = null;
-    for (const s of m.get(inv.establishmentId) ?? [])
-      if (s.date < inv.date && (!best || s.date > best) && sameSupplier(s.supplier, inv.thirdParty)) best = s.date;
-    return best;
+    // Bornes rangées dans l'ordre des dates : la première trouvée en partant de la fin est la plus récente. Tout relire pour
+    // chaque pièce figeait le serveur sur un gros historique (C12-115).
+    const bounds = m.get(inv.establishmentId) ?? [];
+    for (let i = bounds.length - 1; i >= 0; i--)
+      if (bounds[i]!.date < inv.date && sameSupplier(bounds[i]!.supplier, inv.thirdParty)) return bounds[i]!.date;
+    return null;
   };
   for (const inv of ordered) {
     const ht = supplierInvoiceHt(inv.raw);
@@ -649,7 +675,7 @@ export function pennylaneChargeLines(input: {
     // somme ; seule la décision « même pièce » (qui enregistre toutes les livraisons couvertes) la retire du calcul.
     // Une décision « pièce distincte » sur la pièce l'emporte toujours.
     if (!excluded) {
-      const t = Date.parse(`${inv.date}T00:00:00Z`);
+      const t = dayMs(inv.date);
       const window = nearPool
         .around(inv, 35)
         .filter(
@@ -657,7 +683,7 @@ export function pennylaneChargeLines(input: {
             !nearUsed.has(d.invoiceId) &&
             !statementUsed.has(d.invoiceId) &&
             d.totalHt !== null &&
-            Date.parse(`${d.date}T00:00:00Z`) <= t + 3 * 86_400_000 &&
+            dayMs(d.date) <= t + 3 * 86_400_000 &&
             sameSupplier(d.supplier, inv.thirdParty),
         )
         .sort((a, b) => a.date.localeCompare(b.date) || a.invoiceId.localeCompare(b.invoiceId));
@@ -673,13 +699,17 @@ export function pennylaneChargeLines(input: {
       // Pièces positives du fournisseur dans la fenêtre, de la plus récente à la plus ancienne : une facture ordinaire
       // postérieure au vrai relevé précédent ne masque pas la borne de celui-ci.
       const lo = window[0]?.date ?? inv.date;
-      const plain = (positives.get(inv.establishmentId) ?? [])
-        .filter((s) => s.date < inv.date && s.date >= lo && sameSupplier(s.supplier, inv.thirdParty))
-        .map((s) => s.date)
-        .sort()
-        .reverse()
-        .slice(0, 5);
-      const deliveries = [after(latestBefore(statements, inv)), ...plain.map(after), window].find(matches) ?? null;
+      const bounds = window.length < 2 ? [] : (positives.get(inv.establishmentId) ?? []);
+      const plain: string[] = [];
+      // Même ordre des dates que ci-dessus : on remonte depuis la fin et on s'arrête au bord de la fenêtre.
+      for (let i = bounds.length - 1; i >= 0 && bounds[i]!.date >= lo && plain.length < 5; i--)
+        if (bounds[i]!.date < inv.date && sameSupplier(bounds[i]!.supplier, inv.thirdParty))
+          plain.push(bounds[i]!.date);
+      // Un relevé couvre au moins deux livraisons : en dessous, aucun ensemble ne peut correspondre.
+      const deliveries =
+        window.length < 2
+          ? null
+          : ([after(latestBefore(statements, inv)), ...plain.map(after), window].find(matches) ?? null);
       if (deliveries) {
         for (const d of deliveries) statementUsed.add(d.invoiceId);
         pushBound(statements, inv);

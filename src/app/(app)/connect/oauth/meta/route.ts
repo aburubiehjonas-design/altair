@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { SocialError, beginMetaConnect, metaBack } from "@/lib/services/marketing/social";
+import { SocialError } from "@/lib/services/marketing/social-commun";
+import { beginMetaConnect, metaBack } from "@/lib/services/marketing/social-connexion";
 import { redirectTo } from "@/lib/http/redirect";
 import { ADS_BACK, beginMetaAdsConnect } from "@/lib/services/marketing/ads";
 

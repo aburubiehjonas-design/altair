@@ -1,8 +1,11 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { requirePage } from "@/lib/auth/session";
 import { listEquipment } from "@/lib/services/haccp/haccp";
-import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { ALERT_CHOICES, getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, heure, readingSlots } from "@/lib/haccp/now";
 import { ActionForm } from "@/components/ui/action-form";
@@ -44,6 +47,8 @@ export default async function HaccpHoursPage({
         listChecklistTemplates(s.ctx, est.id),
       ])
     : [null, [], [], []];
+  // Offre sans planning : l'autre choix se lit pour ce qu'il fait, ouvert tous les jours (C01-185).
+  const sansPlanning = pathHidden("/planning", viewOf(s.org!));
   const tracked = equipment.filter((e) => e.tempTracked && !e.archivedAt);
   // H-20 : les tâches sans heure prennent une heure automatique (ouverture 11 h, fermeture 23 h 30, le reste à l'heure ci-dessous).
   const fallback = settings?.defaultDueBy ?? DEFAULT_DUE_BY;
@@ -73,10 +78,11 @@ export default async function HaccpHoursPage({
       {!est || !settings ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="max-w-2xl space-y-5">
+        <div className="colonnes-heures space-y-5">
           <Card>
             <CardTitle>Heures des relevés</CardTitle>
             <ActionForm action={saveHaccpDaySettingsAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
+              <OpenedSince />
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[0, 1, 2, 3].map((i) => (
                   <div key={i}>
@@ -92,34 +98,38 @@ export default async function HaccpHoursPage({
                   </div>
                 ))}
               </div>
-              <div className="max-w-xs">
-                <Label htmlFor="alertAfterMinutes">Me prévenir si oublié</Label>
-                <Select id="alertAfterMinutes" name="alertAfterMinutes" defaultValue={alert} className="h-12">
-                  {ALERT_CHOICES.map((m) => (
-                    <option key={m} value={m}>
-                      {m < 60 ? `${m} min après` : `${m / 60} h après`}
-                    </option>
-                  ))}
-                  <option value="off">Jamais</option>
-                </Select>
-                <p className="mt-1 text-xs text-muted">Sur le téléphone des responsables HACCP, une fois par oubli.</p>
-              </div>
-              <div className="max-w-xs" data-default-due>
-                <Label htmlFor="defaultDueBy">Nettoyage et listes sans heure : avant</Label>
-                <Input
-                  id="defaultDueBy"
-                  name="defaultDueBy"
-                  type="time"
-                  step={300}
-                  defaultValue={fallback}
-                  className="h-12"
-                />
-                <p className="mt-1 text-xs text-muted">
-                  {auto.length
-                    ? `${pluriel(auto.length - autoOther.length, "tâche")} à cette heure.`
-                    : "Toutes les tâches ont leur heure."}
-                  {autoOther.length > 0 && ` Ouverture avant 11 h, fermeture avant 23 h 30 (${autoOther.length}).`}
-                </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="alertAfterMinutes">Me prévenir si oublié</Label>
+                  <Select id="alertAfterMinutes" name="alertAfterMinutes" defaultValue={alert} className="h-12">
+                    {ALERT_CHOICES.map((m) => (
+                      <option key={m} value={m}>
+                        {m < 60 ? `${m} min après` : `${m / 60} h après`}
+                      </option>
+                    ))}
+                    <option value="off">Jamais</option>
+                  </Select>
+                  <p className="mt-1 text-xs text-muted">
+                    Sur le téléphone des responsables HACCP, une fois par oubli.
+                  </p>
+                </div>
+                <div data-default-due>
+                  <Label htmlFor="defaultDueBy">Nettoyage et listes sans heure&nbsp;: avant</Label>
+                  <Input
+                    id="defaultDueBy"
+                    name="defaultDueBy"
+                    type="time"
+                    step={300}
+                    defaultValue={fallback}
+                    className="h-12"
+                  />
+                  <p className="mt-1 text-xs text-muted">
+                    {auto.length
+                      ? `${pluriel(auto.length - autoOther.length, "tâche")} à cette heure.`
+                      : "Toutes les tâches ont leur heure."}
+                    {autoOther.length > 0 && ` Ouverture avant 11 h, fermeture avant 23 h 30 (${autoOther.length}).`}
+                  </p>
+                </div>
               </div>
             </ActionForm>
           </Card>
@@ -129,9 +139,10 @@ export default async function HaccpHoursPage({
               Jours d&apos;ouverture
             </CardTitle>
             <ActionForm action={saveClosedWeekdaysAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
-              <fieldset className="grid gap-2 sm:grid-cols-2">
+              <OpenedSince />
+              <fieldset className="grid gap-2 sm:grid-cols-2" data-mode-jours>
                 <legend className="sr-only">Comment savoir si l&apos;établissement est ouvert</legend>
-                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
+                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 py-2">
                   <input
                     type="radio"
                     name="mode"
@@ -139,9 +150,9 @@ export default async function HaccpHoursPage({
                     defaultChecked={settings.closedWeekdays === null}
                     className="h-5 w-5"
                   />
-                  Selon le planning
+                  {sansPlanning ? "Tous les jours" : "Selon le planning"}
                 </label>
-                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
+                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 py-2">
                   <input
                     type="radio"
                     name="mode"
@@ -152,13 +163,14 @@ export default async function HaccpHoursPage({
                   Jours fixes
                 </label>
               </fieldset>
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium">Fermé le (jours fixes)</legend>
+              {/* Cocher « Lundi » en laissant « Selon le planning » disait « Enregistré » sans rien garder (C01-185). */}
+              <fieldset className="hidden [[data-mode-jours]:has([value=fixe]:checked)~&]:block" data-jours-fermes>
+                <legend className="mb-2 text-sm font-medium">Fermé le</legend>
                 <div className="flex flex-wrap gap-2">
                   {WEEKDAYS.map((d, i) => (
                     <label
                       key={d}
-                      className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-danger/50 has-[:checked]:bg-danger/[0.06]"
+                      className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-danger/50 has-[:checked]:bg-danger/6"
                     >
                       <input
                         type="checkbox"
@@ -192,6 +204,8 @@ export default async function HaccpHoursPage({
                     <ActionForm
                       action={removeClosureAction}
                       submit="Retirer"
+                      confirm="Retirer cette fermeture ? Les contrôles HACCP de ces jours seront de nouveau attendus."
+                      quoi={c.from === c.to ? `le ${frDay(c.from)}` : `du ${frDay(c.from)} au ${frDay(c.to)}`}
                       buttonClass={buttonClass("ghost", "sm")}
                       hidden={{ establishmentId: est.id, from: c.from }}
                     />
@@ -221,7 +235,7 @@ export default async function HaccpHoursPage({
               Plats témoins
             </CardTitle>
             <ActionForm action={saveWitnessSamplesAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
-              <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
+              <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 py-2">
                 <input
                   type="checkbox"
                   name="witnessSamples"

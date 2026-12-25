@@ -20,6 +20,16 @@ describe("Rapprochement document ↔ commande", () => {
     expect(labelSimilarity("Beurre doux", "Farine T55")).toBe(0);
   });
 
+  it("montant arrondi par le fournisseur : pas de faux écart ; petit prix : la hausse est vue (C03-135)", () => {
+    const line = (q: string, price: string, lineHt: string) =>
+      compareLine(e("Gobelet", q, price, { unit: "pièce" }), { label: "Gobelet", quantity: q, unit: "pièce", lineHt });
+    expect(line("3", "1.335", "4.00").gaps).toEqual([]);
+    expect(line("5000", "0.021", "105.00").gaps).toEqual([]);
+    const up = line("5000", "0.021", "120.00");
+    expect([up.gaps, up.priceGap!.toString(), up.impactHt!.toFixed()]).toEqual([["prix"], "0.003", "15.00"]);
+    expect(line("10", "0.021", "0.24").gaps).toEqual([]); // 3 centimes sur la ligne : rien à réclamer
+  });
+
   it("quantité exacte et prix au centime, conversion d'unités et de colis", () => {
     expect(
       compareLine(e("Farine", "25", "1.20"), { label: "Farine", quantity: "25000", unit: "g", lineHt: "30.00" }).gaps,

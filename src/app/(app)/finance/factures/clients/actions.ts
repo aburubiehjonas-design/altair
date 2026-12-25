@@ -1,32 +1,39 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
+import { PennylaneAlreadySentError } from "@/lib/services/finance/pennylane-write-commun";
 import {
+  checkCustomerInvoice,
   createCustomerInPennylane,
   createCustomerInvoiceInPennylane,
   customerInvoiceAction,
   type SaleAction,
-} from "@/lib/services/finance/pennylane-write";
+} from "@/lib/services/finance/pennylane-write-ventes";
 import { asForm } from "@/lib/web/action-args";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const code = (e: PennylaneError) =>
-  e.status === 403
-    ? "droit"
-    : e.status === 409
-      ? "pas_pret"
-      : e.status === 428
-        ? "non_confirme"
-        : /déjà envoyée/.test(e.message)
-          ? "deja_envoyee"
-          : /Adresse/.test(e.message)
-            ? "adresse"
-            : e.status === 422
-              ? "refusee"
-              : "erreur";
+  e instanceof PennylaneAlreadySentError
+    ? e.state === "fait"
+      ? "deja_fait"
+      : "interrompu"
+    : e.status === 403
+      ? "droit"
+      : e.status === 409
+        ? "pas_pret"
+        : e.status === 428
+          ? "non_confirme"
+          : /déjà envoyée/.test(e.message)
+            ? "deja_envoyee"
+            : /Adresse/.test(e.message)
+              ? "adresse"
+              : e.status === 422
+                ? "refusee"
+                : "erreur";
 
 /** Finaliser, envoyer au client ou marquer payée : un clic, une écriture dans Pennylane, retour avec un code fixe. */
 export async function saleAction(f: FormData): Promise<void> {
@@ -57,7 +64,19 @@ export async function newSaleAction(f: FormData): Promise<void> {
   if (!UUID.test(est)) redirect("/finance/factures/clients");
   const back = (c: string) => redirect(`/finance/factures/clients/nouvelle?e=${est}&pl=${c}`);
   const v = (k: string) => String(f.get(k) ?? "");
+  const typed = {
+    date: v("date"),
+    deadline: v("deadline"),
+    lines: [0, 1, 2, 3, 4].map((i) => ({
+      label: v(`l${i}`),
+      quantity: v(`q${i}`),
+      unitPriceHt: v(`p${i}`),
+      vatRate: v(`t${i}`),
+    })),
+  };
   try {
+    // Dates et lignes d'abord : une saisie refusée ne doit pas laisser un client créé pour rien.
+    checkCustomerInvoice(typed);
     let customerId = v("customer");
     let customerName = "";
     if (customerId === "nouveau") {
@@ -79,18 +98,13 @@ export async function newSaleAction(f: FormData): Promise<void> {
     await createCustomerInvoiceInPennylane(s.ctx, est, {
       customerId,
       customerName,
-      date: v("date"),
-      deadline: v("deadline"),
+      ...typed,
       label: v("label") || null,
       draft: v("mode") !== "finalize",
-      lines: [0, 1, 2, 3, 4].map((i) => ({
-        label: v(`l${i}`),
-        quantity: v(`q${i}`),
-        unitPriceHt: v(`p${i}`),
-        vatRate: v(`t${i}`),
-      })),
     });
   } catch (e) {
+    // Établissement hors de son périmètre (envoi fabriqué) : un refus lisible, pas une page d'erreur.
+    if (e instanceof PermissionDeniedError) redirect("/finance/factures/clients?pl=refusee");
     if (!(e instanceof PennylaneError)) throw e;
     return back(code(e));
   }

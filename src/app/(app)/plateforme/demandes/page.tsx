@@ -7,6 +7,7 @@ import { listRequests } from "@/lib/services/platform/platform-feedback";
 import { ADMIN_FILTERS, FEEDBACK_KINDS, parseAdminFilter } from "@/lib/feedback/rules";
 import { moduleLabel } from "@/lib/feedback/module";
 import { Badge, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
+import { param } from "@/lib/web/params";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -25,7 +26,7 @@ export default async function RequestsPage({
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
-  const one = (k: string) => (typeof sp[k] === "string" ? sp[k] : "");
+  const one = (k: string) => param(sp[k]);
   const filter = parseAdminFilter(sp.filtre);
   const [q, kind, client] = [one("q"), one("type"), one("client")];
   const r = await listRequests(s.user.id, {
@@ -59,9 +60,9 @@ export default async function RequestsPage({
           maxLength={100}
           aria-label="Rechercher une demande ou un restaurant"
           placeholder="Demande ou restaurant"
-          className="min-w-0 flex-1 basis-48"
+          className="min-w-0 flex-1 basis-full sm:basis-auto"
         />
-        <Select name="type" defaultValue={kind} aria-label="Type" className="w-auto">
+        <Select name="type" defaultValue={kind} aria-label="Type" className="w-auto flex-1 sm:flex-none">
           <option value="">Tous les types</option>
           {FEEDBACK_KINDS.map((k) => (
             <option key={k.code} value={k.code}>
@@ -78,8 +79,33 @@ export default async function RequestsPage({
           </Link>
         )}
       </form>
+      {client && (
+        <p className="mb-4 text-sm text-muted" data-demandes-client>
+          {r.client ? (
+            <>
+              Demandes de{" "}
+              <Link href={`/plateforme/${r.client.id}`} className="break-words font-medium text-accent hover:underline">
+                {r.client.name}
+              </Link>{" "}
+              seulement.
+            </>
+          ) : (
+            "Client introuvable."
+          )}{" "}
+          <Link
+            href={`/plateforme/demandes?filtre=${filter}`}
+            className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+          >
+            Voir tous les clients
+          </Link>
+        </p>
+      )}
       {!r.items.length ? (
-        <EmptyState title={filter === "a-traiter" && !q && !kind ? "Rien à traiter" : "Aucune demande ici"}>
+        <EmptyState
+          title={
+            filter === "a-traiter" && !q && !kind && (!client || r.client) ? "Rien à traiter" : "Aucune demande ici"
+          }
+        >
           Les restaurants écrivent depuis le logo IA.LTAIR en haut de leur écran.
         </EmptyState>
       ) : (
@@ -102,13 +128,17 @@ export default async function RequestsPage({
                       {it.organization}
                       {it.establishment && it.establishment !== it.organization ? ` · ${it.establishment}` : ""}
                     </span>
-                    <span>{moduleLabel(it.module)}</span>
-                    <span>{it.author ?? "Ancien membre"}</span>
-                    <span>{dateTimeFr(it.createdAt)}</span>
+                    <span>
+                      {moduleLabel(it.module)} · {it.author ?? "Ancien membre"} · {dateTimeFr(it.createdAt)}
+                    </span>
+                    {it.toHandle && it.replied && (
+                      <span className="font-medium text-fg">Attend depuis le {dateTimeFr(it.waitingSince)}</span>
+                    )}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
-                  <StatusBadge status={it.status} />
+                  {/* « Reçue » et « Nouvelle » disaient la même chose : une seule étiquette. */}
+                  {!(it.toHandle && it.status === "recue") && <StatusBadge status={it.status} />}
                   {it.toHandle && <Badge tone="danger">{it.replied ? "Nouveau message" : "Nouvelle"}</Badge>}
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />

@@ -15,15 +15,22 @@
  * Les adresses sont déduites d'une seule clé (secret GitHub HEALTHCHECKS_PING_KEY, deploy.sh, TECH-003). Rien n'est appelé sans elle.
  * Taille de la base : alerte au-delà de DB_SIZE_ALERT_GB, seuil où les fichiers sortent de la base (TECH-004, ADR-282).
  */
+import { ecouterCopies, etatRelais, plusieursServeurs, prevenirCopies } from "@/lib/cache/relais-serveurs";
+import { dossierPartageOk } from "@/lib/files/dossier-partage";
 import { pluriel } from "@/lib/format/pluriel";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { and, count, eq, gt, lt, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, like, lt, notInArray, or, sql } from "drizzle-orm";
 import { db as defaultDb, pool, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
+import { STALE_DAYS, STALE_REASON, SUSPENSION_KIND } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
+import { publicSourcesCheck } from "@/lib/services/platform/public-sources";
+import { etatAntivirus } from "@/lib/files/antivirus";
+import { serverResources } from "@/lib/platform/server-resources";
+import { CONNECTORS } from "@/lib/integrations/registry";
 import { schedulerPlacement } from "@/lib/scheduler-placement";
 
 export type CheckStatus = "ok" | "attention" | "panne" | "inconnu";
@@ -32,6 +39,10 @@ export interface Check {
   label: string;
   status: CheckStatus;
   detail: string;
+  /** Ce qui ne va pas, nommé : quel restaurant, quoi, depuis quand (C14-011). */
+  items?: { label: string; detail: string; organizationId: string }[];
+  /** Défauts regroupés dans cette ligne, tels que nommés dans `detail` (voir src/lib/platform/incidents.ts). */
+  parts?: string[];
 }
 
 /* ── Planificateur : état de la dernière passe (même processus que le site) ── */
@@ -45,17 +56,11 @@ export function noteSchedulerTick(at: Date, durationMs: number, error: unknown) 
   s.lastTickAt = at;
   s.durationMs = durationMs;
   s.lastError = error ? (error instanceof Error ? error.message : String(error)).slice(0, 300) : null;
-  // Plusieurs copies de l'application (scripts/cluster-server.cjs) : la passe est relayée aux autres copies.
-  if (typeof process.send === "function")
-    process.send(
-      { altairSchedulerTick: { at: at.toISOString(), durationMs, error: s.lastError } },
-      undefined,
-      {},
-      () => undefined,
-    );
+  // Plusieurs copies de l'application, sur ce serveur ou sur d'autres : la passe est relayée.
+  prevenirCopies({ altairSchedulerTick: { at: at.toISOString(), durationMs, error: s.lastError } });
 }
 
-/** Passe faite par une autre copie de l'application, relayée par le processus parent. */
+/** Passe faite par une autre copie de l'application. */
 export function receiveSchedulerTick(m: unknown): boolean {
   const t = (m as { altairSchedulerTick?: { at?: unknown; durationMs?: unknown; error?: unknown } } | null)
     ?.altairSchedulerTick;
@@ -69,13 +74,7 @@ export function receiveSchedulerTick(m: unknown): boolean {
   s.lastError = typeof t.error === "string" ? t.error.slice(0, 300) : null;
   return true;
 }
-const gl = globalThis as { __altairTickListener?: boolean };
-if (typeof process.send === "function" && typeof process.on === "function" && !gl.__altairTickListener) {
-  gl.__altairTickListener = true;
-  process.on("message", (m) => {
-    receiveSchedulerTick(m);
-  });
-}
+ecouterCopies("planificateur", { message: receiveSchedulerTick });
 
 /** Signal de vie vers un service extérieur (Healthchecks.io ou équivalent) : jamais bloquant, jamais d'erreur levée. */
 export async function pingHeartbeat(
@@ -159,6 +158,9 @@ export async function coreChecks(): Promise<Check[]> {
   return checks;
 }
 
+const when = (d: Date) =>
+  d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
 /** Tous les contrôles (console de la plateforme). Traverse les organisations : hors isolation des restaurants. */
 export async function systemChecks(
   adminUserId: string,
@@ -166,8 +168,17 @@ export async function systemChecks(
   env: Record<string, string | undefined> = process.env,
   dbx: DB = defaultDb,
 ): Promise<Check[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return collectChecks(now, env, dbx);
+}
+
+/** Les mêmes contrôles sans personne connectée, pour le relevé des incidents par le planificateur (platform-incidents.ts). */
+export async function collectChecks(
+  now: Date = new Date(),
+  env: Record<string, string | undefined> = process.env,
+  dbx: DB = defaultDb,
+): Promise<Check[]> {
   return withoutTenant(async () => {
-    await assertPlatformAdmin(adminUserId, dbx);
     const checks = await coreChecks();
     // Planificateur
     const s = state();
@@ -203,49 +214,130 @@ export async function systemChecks(
         detail: `Dernière passe il y a ${Math.round(late)} min${s.durationMs !== null ? ` (${Math.round(s.durationMs / 1000)} s)` : ""}.${s.lastError ? ` Erreur : ${s.lastError}` : ""}`,
       });
     }
-    // E-mails en retard
+    // E-mails en retard. Ceux d'un client suspendu attendent exprès sa réactivation (mail.ts) : ce n'est pas un retard (C14-046).
     const O = schema.emailOutbox;
-    const [late] = await dbx
-      .select({ n: count() })
+    const org = schema.organizations;
+    const active = and(isNull(org.deletedAt), isNull(org.suspendedAt));
+    // Seule l'annonce de la suspension part d'un client suspendu : bloquée, elle se signale aussi.
+    const mailActive = or(active, and(isNull(org.deletedAt), eq(O.kind, SUSPENSION_KIND)));
+    const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
+    const lateBy = await dbx
+      .select({ id: org.id, name: org.name, n: count(), first: sql<string>`min(${O.createdAt})` })
       .from(O)
+      .innerJoin(org, eq(org.id, O.organizationId))
       .where(
         and(
+          mailActive,
           eq(O.status, "en_attente"),
           lt(O.createdAt, new Date(now.getTime() - OUTBOX_LATE_MINUTES * 60_000)),
-          gt(O.createdAt, new Date(now.getTime() - 7 * 86_400_000)),
+          gt(O.createdAt, daysAgo(STALE_DAYS)),
         ),
-      );
-    const [failed] = await dbx
-      .select({ n: count() })
+      )
+      .groupBy(org.id, org.name)
+      .orderBy(sql`count(*) DESC`, org.name);
+    const late = lateBy.reduce((n, r) => n + r.n, 0);
+    // Échecs définitifs : quelqu'un n'a pas reçu son e-mail. Rangés par restaurant (C14-011 : comptés mais sans alerte).
+    // Un e-mail abandonné au bout de 7 jours compte aussi, le jour de son abandon : il disparaissait sans être signalé (C14-046).
+    const failedBy = await dbx
+      .select({ id: org.id, name: org.name, n: count(), last: sql<string>`max(${O.createdAt})` })
       .from(O)
-      .where(and(eq(O.status, "echec"), gt(O.createdAt, new Date(now.getTime() - 86_400_000))));
+      .innerJoin(org, eq(org.id, O.organizationId))
+      .where(
+        and(
+          mailActive,
+          eq(O.status, "echec"),
+          or(
+            gt(O.createdAt, daysAgo(1)),
+            and(gt(O.createdAt, daysAgo(STALE_DAYS + 1)), like(O.lastError, `${STALE_REASON}%`)),
+          ),
+        ),
+      )
+      .groupBy(org.id, org.name)
+      .orderBy(sql`count(*) DESC`, org.name);
+    const failed = failedBy.reduce((n, r) => n + r.n, 0);
     checks.push({
       code: "emails",
       label: "E-mails",
-      status: (late?.n ?? 0) > 0 ? "attention" : "ok",
-      detail: `${late?.n ?? 0} en file depuis plus d'une heure, ${failed?.n ?? 0} en échec définitif sur 24 h.`,
+      status: late > 0 || failed > 0 ? "attention" : "ok",
+      detail: `${late} en file depuis plus d'une heure, ${failed} en échec définitif sur 24 h.`,
+      // Les e-mails qui attendent sont nommés aussi : l'alerte s'affichait sans dire chez quel restaurant (C14-075).
+      items: [
+        ...failedBy.map((r) => ({
+          label: r.name,
+          detail: `${pluriel(r.n, "e-mail")} non envoyé${r.n > 1 ? "s" : ""}, dernier le ${when(new Date(r.last))}`,
+          organizationId: r.id,
+        })),
+        ...lateBy.map((r) => ({
+          label: r.name,
+          detail: `${pluriel(r.n, "e-mail")} en attente depuis le ${when(new Date(r.first))}`,
+          organizationId: r.id,
+        })),
+      ].slice(0, 10),
     });
-    // Connecteurs
+    // Connecteurs : une connexion compte une fois, dans son état le plus grave (elle était comptée deux fois). Ni un compte
+    // débranché exprès, ni un client suspendu : personne ne peut les rebrancher, l'alerte ne s'éteignait jamais (C14-046).
     const IC = schema.integrationConnections;
-    const [conn] = await dbx
+    const down = await dbx
       .select({
-        failing: sql<number>`count(*) filter (where ${IC.consecutiveFailures} > 0 and ${IC.consecutiveFailures} < ${MAX_AUTO_FAILURES})::int`,
-        suspended: sql<number>`count(*) filter (where ${IC.consecutiveFailures} >= ${MAX_AUTO_FAILURES})::int`,
-        errors: sql<number>`count(*) filter (where ${IC.status} = 'error')::int`,
+        id: org.id,
+        name: org.name,
+        provider: IC.provider,
+        failures: IC.consecutiveFailures,
+        status: IC.status,
+        lastSyncAt: IC.lastSyncAt,
       })
-      .from(IC);
-    const bad = (conn?.failing ?? 0) + (conn?.suspended ?? 0) + (conn?.errors ?? 0);
+      .from(IC)
+      .innerJoin(org, eq(org.id, IC.organizationId))
+      // Connexion désactivée ou retirée : ses anciens échecs ne sont plus un incident (C14-111).
+      .where(
+        and(
+          active,
+          notInArray(IC.status, ["disabled", "not_configured"]),
+          or(gt(IC.consecutiveFailures, 0), eq(IC.status, "error")),
+        ),
+      )
+      .orderBy(sql`${IC.consecutiveFailures} DESC`, org.name);
+    const suspended = down.filter((c) => c.failures >= MAX_AUTO_FAILURES);
+    const failing = down.filter((c) => c.failures > 0 && c.failures < MAX_AUTO_FAILURES);
+    const errors = down.length - suspended.length - failing.length;
     checks.push({
       code: "connecteurs",
-      label: "Connecteurs (toutes organisations)",
-      status: (conn?.suspended ?? 0) > 0 ? "attention" : bad ? "attention" : "ok",
-      detail: `${conn?.failing ?? 0} en reprise espacée, ${pluriel(conn?.suspended ?? 0, "suspendu")}, ${conn?.errors ?? 0} en erreur.`,
+      label: "Connecteurs (tous les restaurants)",
+      status: down.length ? "attention" : "ok",
+      detail: `${failing.length} en reprise espacée, ${suspended.length} en essai quotidien, ${errors} en erreur.`,
+      items: down.slice(0, 10).map((c) => ({
+        label: c.name,
+        detail: `${CONNECTORS.find((x) => x.provider === c.provider)?.name ?? c.provider} ${
+          c.failures >= MAX_AUTO_FAILURES ? "en essai quotidien" : c.failures > 0 ? "en reprise espacée" : "en erreur"
+        }, ${c.lastSyncAt ? `dernière lecture le ${when(c.lastSyncAt)}` : "jamais lu"}`,
+        organizationId: c.id,
+      })),
     });
+    checks.push(await publicSourcesCheck(dbx, now));
     // Taille de la base (TECH-004) : les photos et documents sont dans la base ; au-delà du seuil, les passer en stockage objet.
     const size = await dbSizeCheck(dbx);
     checks.push(size);
     // Garde de la base (v0.497) : cloisonnement des restaurants et croissance des tables, contrôlés chaque nuit.
     checks.push(await dbGuardCheck(dbx, now));
+    // Ressources de la machine (C14-013) : disque, mémoire et charge.
+    checks.push(...(await serverResources()));
+    // Antivirus des fichiers reçus (K-703) : ligne absente tant qu'il n'est pas installé.
+    const av = await etatAntivirus(now, env);
+    if (av) checks.push({ code: "antivirus", label: "Antivirus des fichiers reçus", ...av });
+    // Plusieurs serveurs sur la même base (C12-125) : écoute entre serveurs et dossier commun, sinon des envois échouent.
+    if (plusieursServeurs(env)) {
+      const [ecoute, dossier] = [etatRelais(), await dossierPartageOk(env)];
+      checks.push({
+        code: "serveurs",
+        label: "Plusieurs serveurs",
+        status: ecoute && dossier ? "ok" : "panne",
+        detail: `${ecoute ? "Les serveurs se préviennent entre eux" : "Les messages des autres serveurs n'arrivent pas"} ; ${
+          dossier
+            ? "dossier partagé accessible."
+            : "dossier partagé absent ou fermé (ALTAIR_DOSSIER_PARTAGE) : un gros fichier envoyé peut échouer."
+        }`,
+      });
+    }
     // Surveillance extérieure
     const hb = !!env.ALTAIR_HEARTBEAT_URL?.trim();
     checks.push({

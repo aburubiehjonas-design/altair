@@ -15,7 +15,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
-import { Money } from "./money";
+import { Money, formatEUR, formatEURRond } from "./money";
 import { allocate } from "./allocation";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { daysInPeriod, eachDay } from "./period";
@@ -45,7 +45,7 @@ export const PROFIT_COMPARE_MODES: { code: ProfitCompareMode; label: string; hin
   {
     code: "previous",
     label: "Période précédente",
-    hint: "La période de même durée juste avant (la semaine d'avant, le mois d'avant…)",
+    hint: "La même durée juste avant (le mois d'avant…) ; de 2 à 6 jours, les mêmes jours la semaine d'avant",
   },
   { code: "none", label: "Sans comparaison", hint: "" },
 ];
@@ -124,7 +124,7 @@ export function effectiveTaxRate(
   const annualised = periodProfit.mul(new D(365).div(periodDays));
   const tax = corporateTaxOnAnnual(annualised, s);
   const rate = annualised.isNegative() || annualised.isZero() ? new D(0) : tax.amount.div(annualised.amount).times(100);
-  const partial = !!(basis && covered && covered.from > basis.from);
+  const partial = !!(basis && covered && (covered.from > basis.from || covered.to < basis.to));
   return {
     ratePct: rate.toString(),
     annualisedProfit: annualised.round().toFixed(),
@@ -194,6 +194,9 @@ export function isoWeek(d: string): { year: number; week: number } {
   return { year, week };
 }
 
+/** Jour du mois à la française : « 1er », « 24 ». */
+const dom = (d: string) => (d.endsWith("-01") ? "1er" : String(Number(d.slice(8))));
+
 /** Découpe une période en jours, semaines ISO (lundi → dimanche) ou mois calendaires, rognés aux bornes de la période. */
 export function profitBuckets(period: Period, granularity: Exclude<ProfitGranularity, "hour">): ProfitBucket[] {
   const days = eachDay(period);
@@ -210,7 +213,7 @@ export function profitBuckets(period: Period, granularity: Exclude<ProfitGranula
       const base = `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`;
       return {
         key: k,
-        label: full ? base : `${base} (du ${Number(p.from.slice(8))} au ${Number(p.to.slice(8))})`,
+        label: full ? base : `${base} (${p.from === p.to ? `le ${dom(p.from)}` : `du ${dom(p.from)} au ${dom(p.to)}`})`,
         period: p,
       };
     }
@@ -228,13 +231,22 @@ export function profitBuckets(period: Period, granularity: Exclude<ProfitGranula
 export function comparisonPeriod(p: Period, mode: ProfitCompareMode): Period | null {
   if (mode === "none") return null;
   if (mode === "same_weekday") return { from: addDays(p.from, -364), to: addDays(p.to, -364) };
-  if (mode === "same_date") return { from: addMonthsClamped(p.from, -12), to: addMonthsClamped(p.to, -12) };
+  if (mode === "same_date") {
+    // Mois entiers : le dernier jour reste une fin de mois (février 2029 face au 29 février 2028 compris, C19-087).
+    const wholeMonths = p.from.endsWith("-01") && addDays(p.to, 1).endsWith("-01");
+    return {
+      from: addMonthsClamped(p.from, -12),
+      to: wholeMonths ? addDays(addMonthsClamped(addDays(p.to, 1), -12), -1) : addMonthsClamped(p.to, -12),
+    };
+  }
   // Mois calendaire complet : le mois précédent complet (février face à janvier), sinon la même durée juste avant.
   if (p.from.endsWith("-01") && addDays(p.to, 1).endsWith("-01") && p.from.slice(0, 7) === p.to.slice(0, 7)) {
     const from = addMonthsClamped(p.from, -1);
     return { from, to: addDays(p.from, -1) };
   }
   const n = daysInPeriod(p);
+  // De 2 à 6 jours : les mêmes jours, la semaine d'avant (un week-end face à un week-end, C19-175).
+  if (n > 1 && n < 7) return { from: addDays(p.from, -7), to: addDays(p.to, -7) };
   return { from: addDays(p.from, -n), to: addDays(p.from, -1) };
 }
 
@@ -255,6 +267,27 @@ export interface ProfitLine {
 export interface ProfitRow extends ProfitBucket {
   line: ProfitLine;
   compare: { period: Period; line: ProfitLine } | null;
+}
+
+/**
+ * Tranches sans vente (jour de fermeture, ventes pas encore reçues) : leur bénéfice est une donnée manquante, mais leurs
+ * charges comptent dans le total. Sans le dire, la somme des lignes dépasse le total (C19-148). Null si rien à expliquer.
+ */
+export function chargesWithoutSales(
+  rows: readonly Pick<ProfitRow, "line">[],
+  total: Pick<ProfitLine, "profitBeforeTax">,
+  granularity: ProfitGranularity,
+): string | null {
+  if (granularity === "hour" || total.profitBeforeTax.value === null) return null;
+  const amounts = rows
+    .filter((r) => r.line.profitBeforeTax.value === null)
+    .map((r) =>
+      Money.sum([r.line.costOfGoods, r.line.payroll, r.line.otherCharges].map((f) => Money.of(f.value ?? "0"))),
+    )
+    .filter((m) => !m.isZero());
+  if (!amounts.length) return null;
+  const unit = granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois";
+  return `${pluriel(amounts.length, unit)} sans vente : ${formatEUR(Money.sum(amounts).round())} de charges, comptées dans le total seulement.`;
 }
 
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
@@ -291,7 +324,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
   const after = before && taxAmount ? before.round().sub(taxAmount) : null;
   const taxWarnings = tax.notSubject
     ? [
-        "Société déclarée non soumise à l'impôt sur les sociétés (Conformité › Calendrier) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici.",
+        "Société déclarée non soumise à l'impôt sur les sociétés (Réglages › Mes restaurants) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici.",
       ]
     : [
         ...(tax.settings.isDefault
@@ -312,7 +345,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
           : []),
         ...(tax.partial && tax.covered
           ? [
-              `Exercice partiel : ALTAIR n'a des ventes que depuis le ${frDate(tax.covered.from)}. Le bénéfice de ces ${pluriel(daysInPeriod(tax.covered), "jour")} est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`,
+              `Exercice partiel : ALTAIR n'a des ventes que ${tax.basis && tax.covered.to < tax.basis.to ? `du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)}` : `depuis le ${frDate(tax.covered.from)}`}. Le bénéfice de ces ${pluriel(daysInPeriod(tax.covered), "jour")} est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`,
             ]
           : []),
       ];
@@ -383,7 +416,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
       reliability: taxAmount ? taxRel(rel) : "none",
       formula: tax.notSubject
         ? "Société non soumise à l'impôt sur les sociétés : aucun impôt estimé"
-        : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
+        : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, ${tax.annualisedProfit === null ? "pas encore connu" : `soit ${formatEUR(Money.of(tax.annualisedProfit))}`} : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${formatEURRond(Money.of(tax.settings.reducedThreshold))} puis ` : ""}${tax.settings.normalRatePct} %)`,
       sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"],
       warnings: taxWarnings,
     }),
@@ -584,9 +617,11 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
     !untimed.isZero() && !timed.isZero() && dayRevenue && !dayRevenue.isZero()
       ? timed.amount.div(dayRevenue.amount)
       : new D(1);
+  // Aucune vente horodatée : toutes les ventes sont sans heure (« 0 % du CA » s'affichait, C19-149).
+  const untimedShare = timed.isZero() ? new D(1) : new D(1).minus(share);
   if (!untimed.isZero())
     warnings.push(
-      `${untimed.round().toFixed().replace(".", ",")} € HT de ventes sans heure (${new D(1).minus(share).times(100).toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0)} % du CA) : regroupées sur la ligne « Ventes sans heure » avec leur part des charges.`,
+      `${untimed.round().toFixed().replace(".", ",")} € HT de ventes sans heure (${untimedShare.times(100).toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0)} % du CA) : regroupées sur la ligne « Ventes sans heure » avec leur part des charges.`,
     );
   if (timed.isZero())
     warnings.push(

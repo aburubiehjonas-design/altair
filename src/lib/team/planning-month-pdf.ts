@@ -4,6 +4,10 @@
  * code coloré pour une absence (« AM » arrêt maladie, « CP » congé payé…), « - » hors contrat. Légende en bas de page.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import { logged } from "@/lib/fallback";
+import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import "@/lib/documents/pdf-rapide";
+import { souffleur } from "@/lib/web/souffleur";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { payRule } from "./absence-rules";
@@ -22,6 +26,9 @@ export interface MonthGridCell {
   meals?: number;
 }
 export interface MonthGridRow {
+  /** Salarié, équipe et minutes du mois : pour la vue Mois à l'écran, jamais imprimés. */ id?: string;
+  team?: string;
+  minutes?: number;
   /** Solde de la bande d'heures en fin de mois (« +6h »), si elle est activée. */ bank?: string;
   /** Repas pris sur place dans le mois (avantage en nature, v0.267). */ meals?: number;
   /** Acompte et saisie sur salaire du mois (« 300,00 € »), vides si aucun ; absents sans droit aux montants. */ acompte?: string;
@@ -118,7 +125,7 @@ export function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   return (t: string) =>
     [...pdfCompose(t).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—−]/g, "-")]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
+      .map((c) => (charset.has(c.codePointAt(0)!) || canDraw(font, c) ? c : pdfFallback(c, charset)))
       .join("");
 }
 /** Découpe un texte en lignes d'au plus `width` points. */
@@ -127,7 +134,7 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
   let cur = "";
   for (const w of text.split(/\s+/)) {
     const next = cur ? `${cur} ${w}` : w;
-    if (cur && font.widthOfTextAtSize(next, size) > width) {
+    if (cur && textWidth(font, next, size) > width) {
       out.push(cur);
       cur = w;
     } else cur = next;
@@ -136,9 +143,9 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
   return out;
 }
 export function fit(text: string, font: PDFFont, size: number, width: number) {
-  if (font.widthOfTextAtSize(text, size) <= width) return text;
+  if (textWidth(font, text, size) <= width) return text;
   let t = text;
-  while (t.length > 1 && font.widthOfTextAtSize(`${t}...`, size) > width) t = t.slice(0, -1);
+  while (t.length > 1 && textWidth(font, `${t}...`, size) > width) t = t.slice(0, -1);
   return `${t}...`;
 }
 
@@ -253,6 +260,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   doc.setAuthor("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, p, reg, bold);
   const clean = cleaner(reg);
   const W = 841.89,
     H = 595.28,
@@ -270,9 +278,9 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       font = o.font ?? reg;
     let s = clean(t);
     if (o.width) s = fit(s, font, size, o.width);
-    const w = font.widthOfTextAtSize(s, size);
+    const w = textWidth(font, s, size);
     const dx = o.width && o.align === "center" ? (o.width - w) / 2 : o.width && o.align === "right" ? o.width - w : 0;
-    pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
+    drawText(pg, s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
 
   const {
@@ -297,8 +305,8 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     if (r.signature?.png) {
       try {
         sigImages.set(r, await embedPngSafe(doc, r.signature.png));
-      } catch {
-        /* image illisible : texte seul */
+      } catch (e) {
+        logged("signature absente du planning du mois", null)(e); // image illisible : texte seul
       }
     }
   const sigPages = hasSignature ? 1 : 0;
@@ -348,7 +356,8 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   const chunks: Line[][] = [];
   for (let i = 0; i < lines.length; i += perPage) chunks.push(lines.slice(i, i + perPage));
 
-  chunks.forEach((chunk, pi) => {
+  const souffler = souffleur();
+  for (const [pi, chunk] of chunks.entries()) {
     const pg = doc.addPage([W, H]);
     pg.drawRectangle({ x: M, y: H - M - 4, width: 22, height: 4, color: NAVY });
     pg.drawRectangle({ x: M + 22, y: H - M - 4, width: 8, height: 4, color: RED });
@@ -422,6 +431,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: NAVY });
 
     for (const line of chunk) {
+      await souffler();
       if ("band" in line) {
         pg.drawRectangle({ x: M, y: y - rowH, width: W - 2 * M, height: rowH, color: BAND });
         put(pg, line.band.toUpperCase(), M + 4, y - rowH + 4.5, {
@@ -495,7 +505,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
         const fg = c.half && c.style === "work" ? INK : hex(st.fg);
         const tf = c.style === "work" ? reg : bold;
         let ts = c.text.length > 3 ? 5.8 : 7;
-        while (ts > 4.2 && tf.widthOfTextAtSize(clean(c.text), ts) > cellW - 1) ts -= 0.2;
+        while (ts > 4.2 && textWidth(tf, clean(c.text), ts) > cellW - 1) ts -= 0.2;
         put(pg, c.text, xDay(i), y - rowH + 4.6, {
           size: ts,
           font: c.style === "work" ? reg : bold,
@@ -651,7 +661,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       width: 150,
       align: "right",
     });
-  });
+  }
 
   // v0.323 : page « Signatures des salariés », preuve des présences signées (contrôle URSSAF).
   if (hasSignature) {
@@ -676,6 +686,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     sy -= 6;
     sp.drawLine({ start: { x: M, y: sy }, end: { x: W - M, y: sy }, thickness: 1, color: NAVY });
     for (const r of allRows) {
+      await souffler();
       const sg = r.signature;
       if (!sg) continue;
       const per = (sg.periods ?? []).map((x) => `${x.label} : ${x.signedAt}`);
@@ -779,5 +790,5 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     { size: 6.5, color: MUTED, width: W - 2 * M - 150 },
   );
   put(pg, `ALTAIR · ${p.generatedAt}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
-  return doc.save();
+  return doc.save({ objectsPerTick: 20 });
 }

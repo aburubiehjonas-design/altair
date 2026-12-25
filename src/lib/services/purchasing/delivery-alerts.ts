@@ -10,9 +10,12 @@
  * qui gèrent les achats de l'établissement (cloche et téléphone selon leurs préférences « Achats »). Jamais pour une
  * organisation de démonstration. Aucun rappel de commande (Jonas, 15/12/2026) : seulement ce qui arrive ou n'est pas arrivé.
  */
+import { aLieu } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
 
@@ -39,15 +42,15 @@ export function deliveryMessage(
     return {
       title:
         orders.length === 1
-          ? `Livraison attendue aujourd'hui à ${establishment} : ${names[0]}`
-          : `${orders.length} livraisons attendues aujourd'hui à ${establishment}`,
+          ? `Livraison attendue aujourd'hui ${aLieu(establishment)} : ${names[0]}`
+          : `${orders.length} livraisons attendues aujourd'hui ${aLieu(establishment)}`,
       body: `${list}. Pensez à contrôler la réception (quantités, températures, bon de livraison).`,
     };
   return {
     title:
       orders.length === 1
-        ? `Livraison en retard à ${establishment} : ${names[0]}`
-        : `${orders.length} livraisons en retard à ${establishment}`,
+        ? `Livraison en retard ${aLieu(establishment)} : ${names[0]}`
+        : `${orders.length} livraisons en retard ${aLieu(establishment)}`,
     body: orders
       .slice(0, 4)
       .map((o) => `${o.supplier} (prévue le ${frDay(o.expectedDate)})`)
@@ -79,6 +82,8 @@ export async function runDeliveryAlerts(
     .where(
       and(
         eq(schema.organizations.isDemo, false),
+        // Société suspendue (C16-126) : rien ne part, la livraison n'est donc pas notée comme annoncée.
+        organisationOuverte(O.organizationId),
         inArray(O.status, ["sent", "confirmed"]),
         gte(O.expectedDate, shiftDay(today, -LATE_WINDOW_DAYS)),
         lt(O.expectedDate, shiftDay(today, 1)),
@@ -86,6 +91,7 @@ export async function runDeliveryAlerts(
     );
   const due = rows.filter((r) => r.expectedDate === today && !r.dueAlert);
   const late = rows.filter((r) => r.expectedDate < today && !r.lateAlert);
+  const suite = chacun("livraisons achats");
   let nDue = 0,
     nLate = 0;
   for (const [kind, list] of [
@@ -96,29 +102,36 @@ export async function runDeliveryAlerts(
     for (const r of list) groups.set(`${r.org}|${r.est}`, [...(groups.get(`${r.org}|${r.est}`) ?? []), r]);
     for (const g of groups.values()) {
       const first = g[0]!;
-      const ids = g.map((r) => r.id);
-      // Réservation des commandes avant l'envoi : deux passes simultanées ne préviennent qu'une fois.
-      const col = kind === "du_jour" ? O.deliveryDueAlertAt : O.deliveryLateAlertAt;
-      const claimed = await dbx
-        .update(O)
-        .set(kind === "du_jour" ? { deliveryDueAlertAt: now } : { deliveryLateAlertAt: now })
-        .where(and(inArray(O.id, ids), isNull(col)))
-        .returning({ id: O.id });
-      const mine = g.filter((r) => claimed.some((c) => c.id === r.id));
-      if (!mine.length) continue;
-      const users = await membersWith(dbx, first.org, "purchases.manage", first.est);
-      if (!users.length) continue;
-      const m = deliveryMessage(kind, first.estName, mine);
-      await dispatchNotification(dbx, first.org, users, {
-        category: "achats",
-        kind: kind === "du_jour" ? "livraison_du_jour" : "livraison_en_retard",
-        title: m.title,
-        body: m.body,
-        href: mine.length === 1 ? `/achats/commandes/${mine[0]!.id}` : `/achats/receptions`,
+      await suite.essayer(`établissement ${first.est}`, async () => {
+        const ids = g.map((r) => r.id);
+        // Réservation des commandes avant l'envoi : deux passes simultanées ne préviennent qu'une fois. Même
+        // transaction que l'alerte : une coupure entre les deux ne la perd plus.
+        const col = kind === "du_jour" ? O.deliveryDueAlertAt : O.deliveryLateAlertAt;
+        await dbx.transaction(async (tx) => {
+          const claimed = await tx
+            .update(O)
+            .set(kind === "du_jour" ? { deliveryDueAlertAt: now } : { deliveryLateAlertAt: now })
+            .where(and(inArray(O.id, ids), isNull(col)))
+            .returning({ id: O.id });
+          const mine = g.filter((r) => claimed.some((c) => c.id === r.id));
+          if (!mine.length) return;
+          const users = await membersWith(tx, first.org, "purchases.manage", first.est);
+          if (!users.length) return;
+          const m = deliveryMessage(kind, first.estName, mine);
+          await dispatchNotification(tx, first.org, users, {
+            category: "achats",
+            kind: kind === "du_jour" ? "livraison_du_jour" : "livraison_en_retard",
+            title: m.title,
+            body: m.body,
+            establishmentId: first.est,
+            href: mine.length === 1 ? `/achats/commandes/${mine[0]!.id}` : `/achats/receptions`,
+          });
+          if (kind === "du_jour") nDue += mine.length;
+          else nLate += mine.length;
+        });
       });
-      if (kind === "du_jour") nDue += mine.length;
-      else nLate += mine.length;
     }
   }
+  suite.conclure();
   return { due: nDue, late: nLate };
 }

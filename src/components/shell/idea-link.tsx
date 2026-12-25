@@ -2,18 +2,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Petit logo IA.LTAIR en haut de chaque écran (ampoule jusqu'à la v0.800) : une idée ou une demande à l'équipe ALTAIR,
-    avec la page d'où l'on vient. Relief et ciel animés en CSS seul (`.ia-chip`) : ce fichier est chargé sur tous les écrans. */
-export function IdeaLink() {
+/** Petit logo IA.LTAIR en haut de chaque écran (ampoule jusqu'à la v0.800). `assistant` : il ouvre les questions sur les
+    chiffres (v0.907) ; sinon, une idée ou une demande à l'équipe ALTAIR. La page d'où l'on vient est gardée dans les deux cas.
+    Relief et ciel animés en CSS seul (`.ia-chip`) : ce fichier est chargé sur tous les écrans. */
+export function IdeaLink({ assistant = false }: { assistant?: boolean }) {
   const path = usePathname() ?? "/";
-  const here = path === "/idees" || path.startsWith("/idees/");
+  const sur = (p: string) => path === p || path.startsWith(`${p}/`);
+  const here = sur("/idees") || sur("/ialtair");
+  const cible = assistant ? "/ialtair" : "/idees";
+  const dit = assistant ? "IA.LTAIR : poser une question" : "IA.LTAIR : une idée, une demande";
   return (
     <Link
       prefetch={false}
-      href={here ? "/idees" : `/idees?${new URLSearchParams({ depuis: path })}`}
+      href={here ? cible : `${cible}?${new URLSearchParams({ depuis: path })}`}
       aria-current={here ? "page" : undefined}
-      aria-label="IA.LTAIR : une idée, une demande"
-      title="IA.LTAIR : une idée, une demande"
+      aria-label={dit}
+      title={dit}
       className="ia-tap"
       data-idea-link
     >

@@ -7,7 +7,7 @@
  * (bouton « Afficher les suivantes », rien n'est retiré) et chaque document tient sur une ligne au téléphone.
  */
 import Link from "next/link";
-import { useState } from "react";
+import { useRetrouve } from "@/lib/web/retrouve";
 import { Badge, buttonClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
 
@@ -18,7 +18,8 @@ export interface OrderControlView {
   orderId: string;
   status: Status;
   label: string;
-  title: string;
+  supplier: string;
+  order: string;
   /** « Livraison du 03/12 · Établissement ». */
   sub: string;
   /** Écart total mis en forme, ou null si aucun. */
@@ -72,7 +73,7 @@ const DOC =
 const DOC_BODY = "max-md:text-right";
 
 export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canManage: boolean }) {
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = useRetrouve("commandes", PAGE);
   const n = useStaged(Math.min(rows.length, limit), 20, 100);
   const rest = rows.length - limit;
   return (
@@ -103,20 +104,29 @@ export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canM
 
 /** Une commande : commande, bon de livraison et facture Pennylane côte à côte (empilés sur téléphone, sans défilement de côté). */
 function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }) {
+  const noInvoice = r.invoice.state === "non_connecte" || r.invoice.state === "aucune_facture";
+  // Tours 19 et 30 (C03-174, C03-202) : au téléphone, une commande sans aucun document tient dans un seul cadre de deux lignes.
+  const bothMissing = r.bl.state === "absent" && noInvoice;
+  const doc = bothMissing ? `${DOC} max-md:hidden` : DOC;
   return (
-    <li className="rounded-xl border border-border bg-surface p-4" data-order-control={r.status}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <li className="rounded-xl border border-border bg-surface p-4 max-md:p-3" data-order-control={r.status}>
+      {/* Dès la tablette, le bon, sa date et son état tiennent sur une ligne (C03-246). */}
+      <div className="mb-3 max-md:mb-2 md:flex md:items-center md:justify-between md:gap-4">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <Link
             href={`/achats/commandes/${r.orderId}`}
             // Au doigt, le lien fait au moins 44 px de haut (remarque du fil Achats, 21/12).
             className="inline-flex items-center font-semibold text-accent hover:underline pointer-coarse:min-h-11"
           >
-            {r.title}
+            {/* Le numéro de commande reste entier : il se coupait à un tiret au téléphone (tour 87). */}
+            <span>
+              {r.supplier} · <span className="whitespace-nowrap">{r.order}</span>
+            </span>
           </Link>
-          <p className="text-xs text-muted">{r.sub}</p>
         </div>
-        <div className="flex items-center gap-2">
+        {/* L'état sur la ligne de la date : une ligne de moins par commande au téléphone. */}
+        <div className="flex flex-wrap items-center gap-2 md:max-w-[60%] md:shrink-0">
+          <p className="min-w-0 flex-1 text-xs text-muted">{r.sub}</p>
           {r.gap && (
             <span
               className="num text-sm font-semibold text-warning"
@@ -132,8 +142,8 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
           <Badge tone={tone[r.status]}>{r.label}</Badge>
         </div>
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
-        <div className={DOC}>
+      <div className="grid gap-1.5 md:grid-cols-3 md:gap-3">
+        <div className={doc}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Commande</p>
           <div className={DOC_BODY}>
             <p className="num mt-1 text-sm">Commandé : {r.ordered} HT</p>
@@ -142,7 +152,22 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
             </p>
           </div>
         </div>
-        <div className={DOC}>
+        {bothMissing && (
+          <div className="rounded-lg bg-muted/5 px-3 py-2 md:hidden" data-both-missing>
+            <p className="num text-sm">
+              {r.received
+                ? `Commandé ${r.ordered} · reçu ${r.received} HT`
+                : `Commandé ${r.ordered} HT · réception à valider`}
+            </p>
+            <p className="text-xs text-muted">
+              Donnée manquante :{" "}
+              {r.invoice.state === "non_connecte"
+                ? "pas de photo du bon, Pennylane non connecté"
+                : "ni photo du bon, ni facture"}
+            </p>
+          </div>
+        )}
+        <div className={doc}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bon de livraison</p>
           {r.bl.state === "absent" ? (
             <p className={`mt-1 text-sm ${DOC_BODY}`}>
@@ -158,8 +183,16 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
               {r.bl.gap && <p className="num text-xs text-warning">livré plus cher : +{r.bl.gap} HT</p>}
             </div>
           )}
+          {r.bl.state !== "absent" && (
+            <Link
+              href={`/achats/commandes/${r.orderId}#bon-de-livraison`}
+              className="mt-1 inline-block text-xs font-medium text-accent underline"
+            >
+              Voir la photo
+            </Link>
+          )}
         </div>
-        <div className={DOC}>
+        <div className={doc}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Facture Pennylane</p>
           {r.invoice.state === "non_connecte" ? (
             <p className={`mt-1 text-sm ${DOC_BODY}`}>
@@ -169,7 +202,7 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
           ) : r.invoice.state === "aucune_facture" ? (
             <p className={`mt-1 text-sm ${DOC_BODY}`}>
               {MISSING}
-              <span className="block text-xs text-muted">facture pas encore reçue</span>
+              <span className="block text-xs text-muted">pas encore reçue</span>
             </p>
           ) : (
             <div className={`mt-1 space-y-1 text-sm ${DOC_BODY}`}>

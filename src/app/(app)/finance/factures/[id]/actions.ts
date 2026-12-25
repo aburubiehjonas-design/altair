@@ -5,14 +5,17 @@ import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import {
   categorizeInPennylane,
-  linkOrderInPennylane,
   markPaidInPennylane,
   markToBePaidInPennylane,
-  matchTransactionInPennylane,
-  unmatchTransactionInPennylane,
   updateInvoiceInPennylane,
   validateAccountingInPennylane,
 } from "@/lib/services/finance/pennylane-write";
+import { linkOrderInPennylane } from "@/lib/services/finance/pennylane-write-commandes";
+import { PennylaneAlreadySentError } from "@/lib/services/finance/pennylane-write-commun";
+import {
+  matchTransactionInPennylane,
+  unmatchTransactionInPennylane,
+} from "@/lib/services/finance/pennylane-write-banque";
 import { orderForPennylane } from "@/lib/services/finance/invoice-detail";
 import { pennylaneCategories } from "@/lib/services/finance/pennylane-lists";
 import { getInvoiceEstablishment } from "@/lib/services/finance/invoice-detail";
@@ -39,21 +42,25 @@ async function run(
   } catch (e) {
     if (!(e instanceof PennylaneError)) throw e;
     msg =
-      e.status === 428
-        ? "non_confirme"
-        : e.status === 403
-          ? "droit"
-          : /TVA manquante/.test(e.message)
-            ? "tva"
-            : /Adresse/.test(e.message)
-              ? "adresse"
-              : /déjà reliée/.test(e.message)
-                ? "deja_reliee"
-                : /ventilée/.test(e.message)
-                  ? "ventilee"
-                  : e.status === 422
-                    ? "refusee"
-                    : "erreur";
+      e instanceof PennylaneAlreadySentError
+        ? e.state === "fait"
+          ? "deja_envoyee"
+          : "interrompu"
+        : e.status === 428
+          ? "non_confirme"
+          : e.status === 403
+            ? "droit"
+            : /TVA manquante/.test(e.message)
+              ? "tva"
+              : /Adresse/.test(e.message)
+                ? "adresse"
+                : /déjà reliée/.test(e.message)
+                  ? "deja_reliee"
+                  : /ventilée/.test(e.message)
+                    ? "ventilee"
+                    : e.status === 422
+                      ? "refusee"
+                      : "erreur";
   }
   revalidatePath(`/finance/factures/${id}`);
   revalidatePath("/finance/factures");

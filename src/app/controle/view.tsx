@@ -1,5 +1,6 @@
 "use client";
 import { PublicLinkInvalid } from "@/components/brand/public-link";
+import { DownloadForm } from "@/components/ui/download-form";
 import { useEffect, useState } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { shareInfoAction, type ShareInfo } from "./actions";
@@ -20,9 +21,29 @@ export function InspectionShareView() {
   const token = useUrlToken();
   const [loaded, setInfo] = useState<ShareInfo | null | undefined>(undefined);
   const info = token === null ? null : loaded;
+  // Réseau coupé ou panne passagère devant le contrôleur : un bouton pour recommencer, jamais une attente sans fin.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (token) void shareInfoAction(token).then(setInfo);
-  }, [token]);
+    if (token) shareInfoAction(token).then(setInfo, () => setFailed(true));
+  }, [token, attempt]);
+
+  if (info === undefined && failed)
+    return (
+      <div role="alert" className="space-y-3 text-center" data-share-offline>
+        <p className="text-sm text-fg">Le dossier n&apos;a pas pu s&apos;ouvrir. Vérifiez la connexion.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((x) => x + 1);
+          }}
+          className="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-5 text-sm font-semibold hover:border-accent"
+        >
+          Réessayer
+        </button>
+      </div>
+    );
 
   if (info === undefined)
     return (
@@ -38,7 +59,7 @@ export function InspectionShareView() {
     <div className="space-y-5" data-testid="share-view">
       <header className="text-center">
         <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.establishment}</p>
-        <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle : {info.inspector}</h1>
+        <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle&nbsp;: {info.inspector}</h1>
         <p className="mt-1 text-sm text-muted">
           Transmis par {info.createdByName}
           {info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}
@@ -68,15 +89,14 @@ export function InspectionShareView() {
             </li>
           ))}
         </ul>
-        <form method="post" action="/controle/dossier" className="mt-4">
-          <input type="hidden" name="token" value={token} />
-          <button
-            type="submit"
-            className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white hover:opacity-90"
-          >
-            Télécharger le dossier (ZIP)
-          </button>
-        </form>
+        <DownloadForm
+          action="/controle/dossier"
+          fields={{ token }}
+          className="mt-4"
+          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white hover:opacity-90"
+        >
+          Télécharger le dossier (ZIP)
+        </DownloadForm>
       </section>
       <p className="text-center text-xs text-muted">
         Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation
@@ -109,7 +129,7 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
             <tr className="text-left text-xs text-muted">
               <th className="py-1.5 font-medium">Enregistrements</th>
               <th className="py-1.5 text-right font-medium">Nombre</th>
-              <th className="py-1.5 text-right font-medium">Non conformes</th>
+              <th className="w-20 py-1.5 pl-3 text-right align-bottom font-medium sm:w-auto">Non conformes</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -137,10 +157,12 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
         </table>
         <div className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3" data-testid="haccp-share-cooling">
           <h3 className="text-sm font-semibold">
-            Refroidissement rapide : en combien de temps le produit a quitté la zone de danger ?
+            Refroidissement rapide&nbsp;: en combien de temps le produit a quitté la zone de danger&nbsp;?
           </h3>
           {info.cooling.done === 0 ? (
-            <p className="mt-1 text-xs text-muted">Aucun refroidissement terminé sur la période : donnée manquante.</p>
+            <p className="mt-1 text-xs text-muted">
+              Aucun refroidissement terminé sur la période&nbsp;: donnée manquante.
+            </p>
           ) : (
             <p className="mt-1 text-xs leading-relaxed">
               {n(info.cooling.done)} refroidissement{info.cooling.done > 1 ? "s" : ""} terminé
@@ -167,34 +189,32 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
               )}
               .
               <span className="block text-muted">
-                Mesures réelles horodatées (départ, points intermédiaires, fin) : le détail heure par heure est dans le
-                PDF.
+                Mesures réelles horodatées (départ, points intermédiaires, fin)&nbsp;: le détail heure par heure est
+                dans le PDF.
               </span>
             </p>
           )}
         </div>
-        <form method="post" action="/controle/haccp" className="mt-4">
-          <input type="hidden" name="token" value={token} />
-          <button
-            type="submit"
-            className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
-          >
-            Télécharger le dossier HACCP (PDF scellé)
-          </button>
-        </form>
-        <form method="post" action="/controle/pms" className="mt-2">
-          <input type="hidden" name="token" value={token} />
-          <button
-            type="submit"
-            className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent"
-          >
-            Télécharger le plan de maîtrise sanitaire (PDF)
-          </button>
-        </form>
+        <DownloadForm
+          action="/controle/haccp"
+          fields={{ token }}
+          className="mt-4"
+          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
+        >
+          Dossier HACCP (PDF scellé)
+        </DownloadForm>
+        <DownloadForm
+          action="/controle/pms"
+          fields={{ token }}
+          className="mt-2"
+          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent"
+        >
+          Plan de maîtrise sanitaire (PDF)
+        </DownloadForm>
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action
-          corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et
-          reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.
+          Le PDF détaille chaque enregistrement&nbsp;: heure enregistrée par le serveur, auteur, résultat et action
+          corrective. Aucun enregistrement ne peut être modifié ou supprimé&nbsp;; une erreur est annulée avec un motif
+          et reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.
         </p>
       </section>
       <p className="text-center text-xs text-muted">
@@ -214,19 +234,17 @@ function AdminShareView({ info, token }: { info: Extract<ShareInfo, { kind: "adm
         <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle</h1>
         <p className="text-lg font-semibold">{info.establishment}</p>
         <p className="mt-1 text-sm text-muted">
-          Période : {info.period} · transmis par {info.createdByName} · lien valable jusqu&apos;au{" "}
+          Période&nbsp;: {info.period} · transmis par {info.createdByName} · lien valable jusqu&apos;au{" "}
           {when(info.expiresAt)}
         </p>
       </header>
-      <form method="post" action="/controle/pieces">
-        <input type="hidden" name="token" value={token} />
-        <button
-          type="submit"
-          className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong"
-        >
-          Télécharger tout le dossier (ZIP)
-        </button>
-      </form>
+      <DownloadForm
+        action="/controle/pieces"
+        fields={{ token }}
+        buttonClass="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong"
+      >
+        Télécharger tout le dossier (ZIP)
+      </DownloadForm>
       <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
         <h2 className="font-semibold">Pièces du dossier ({info.pieces.length})</h2>
         <ul className="mt-2 divide-y divide-border">
@@ -267,19 +285,17 @@ function RhShareView({ info, token }: { info: Extract<ShareInfo, { kind: "rh" }>
         <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.inspector} · lecture seule</p>
         <h1 className="mt-2 text-2xl font-semibold">Dossier du personnel · {info.establishment}</h1>
         <p className="mt-1 text-sm text-muted">
-          Période : {info.period} · transmis par {info.createdByName}
+          Période&nbsp;: {info.period} · transmis par {info.createdByName}
           {info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}
         </p>
       </header>
-      <form method="post" action="/controle/rh">
-        <input type="hidden" name="token" value={token} />
-        <button
-          type="submit"
-          className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong"
-        >
-          Télécharger tout le dossier (ZIP)
-        </button>
-      </form>
+      <DownloadForm
+        action="/controle/rh"
+        fields={{ token }}
+        buttonClass="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong"
+      >
+        Télécharger tout le dossier (ZIP)
+      </DownloadForm>
       <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
         <h2 className="font-semibold">Pièces du dossier</h2>
         <ul className="mt-2 divide-y divide-border">

@@ -1,9 +1,11 @@
 "use client";
+import { unitCount } from "@/lib/format/quantite";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
-import { useActionState, useCallback, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { IngredientSelect } from "./ingredient-select";
 import { saveRecipeAction, type StockState } from "../stocks/actions";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -25,9 +27,16 @@ import { PORTION_UNIT, costShares, grossQuantity, suggestedPrice } from "@/lib/f
 import { formatEUR } from "@/lib/finance/money";
 import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { YIELD_UNIT_CODES } from "@/lib/db/value-lists";
+import { recipeDoubt } from "@/lib/recipes/recipe-doubts";
 import { guessRecipeCategoryKey, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { envoiSansCoupure, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+import { isRedirect } from "@/lib/web/envoi-reussi";
+import { writeStored } from "@/lib/react/use-stored";
+import { useDraft } from "@/lib/react/use-draft";
+import { parseRecipeDraft, recipeDraftWorthKeeping, type RecipeDraft } from "@/lib/recipes/recipe-draft";
 
 export type RecipeCategoryOption = { id: string; key: string | null; name: string; icon: string };
 
@@ -80,7 +89,6 @@ const COURSES = [
   ["accompagnement", "Accompagnement"],
   ["preparation", "Préparation de base"],
 ] as const;
-const YIELD_UNITS = ["kg", "g", "L", "cl", "ml", "pièce"];
 const norm = (v: string) => typedNumber(v, "€%");
 const isNum = (v: string) => /^\d+(\.\d+)?$/.test(norm(v));
 const pct = (d: D) => `${d.toString().replace(".", ",")} %`;
@@ -93,14 +101,29 @@ export function RecipeForm({
   initial,
   defaultMarginPct,
   categories = [],
+  draftKey = null,
 }: {
   items: RecipeItemOption[];
   subs: SubRecipeOption[];
   initial: RecipeInitial;
   defaultMarginPct: string;
   categories?: RecipeCategoryOption[];
+  /** Création : saisie gardée sur l'appareil sous cette clé jusqu'à l'enregistrement. */
+  draftKey?: string | null;
 }) {
-  const [state, action, pending] = useActionState<StockState, FormData>(sansCoupure(saveRecipeAction), {
+  const send = useMemo(
+    () => async (prev: StockState, f: FormData) => {
+      try {
+        return await saveRecipeAction(prev, f);
+      } catch (e) {
+        // Redirection : fiche créée, le brouillon n'a plus lieu d'être.
+        if (draftKey && isRedirect(e)) writeStored(draftKey, null);
+        throw e;
+      }
+    },
+    [draftKey],
+  );
+  const [state, action, pending] = useActionState<StockState, FormData>(sansCoupure(send, { uneFois: true }), {
     status: "idle",
     message: null,
   });
@@ -192,11 +215,8 @@ export function RecipeForm({
   };
   const update = (key: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const add = () => {
-    const first = items[0];
-    if (first)
-      setLines((ls) => [...ls, { key: seq++, source: `item:${first.id}`, quantity: "", unit: first.unit, waste: "" }]);
-  };
+  // Rien n'est choisi d'avance : le premier produit de la liste restait dans la fiche quand on oubliait de le changer.
+  const add = () => setLines((ls) => [...ls, { key: seq++, source: "", quantity: "", unit: "", waste: "" }]);
 
   // Aperçu par le même moteur que le serveur (decimal.js).
   const preview = useMemo(() => {
@@ -279,6 +299,23 @@ export function RecipeForm({
       };
     }),
   });
+  // Unité probablement fausse (250 kg pour 250 g) : relue avant l'enregistrement.
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const yields = isNum(head.yieldQuantity);
+    const message = recipeDoubt({
+      preparation: head.course === "preparation",
+      portions: isNum(head.portions) ? norm(head.portions) : "0",
+      yieldQuantity: yields ? norm(head.yieldQuantity) : null,
+      yieldUnit: yields ? head.yieldUnit || "kg" : null,
+      lines: lines.flatMap((l) => {
+        const r = resolve(l.source);
+        const name = r.item?.name ?? r.sub?.name;
+        return name && isNum(l.quantity) ? [{ name, quantity: norm(l.quantity), unit: l.unit }] : [];
+      }),
+    });
+    if (message) confirmSubmit(e, { message, confirmLabel: "Oui, enregistrer", danger: false }, actionSubmit);
+    else actionSubmit(e);
+  };
   const moveStep = (i: number, d: -1 | 1) =>
     setSteps((st) => {
       const n = [...st];
@@ -288,8 +325,50 @@ export function RecipeForm({
       return n;
     });
 
+  // Brouillon : écrit une demi-seconde après la dernière frappe, relu seulement tant que rien n'est tapé.
+  const current: RecipeDraft = {
+    head,
+    lines: lines.map(({ source, quantity, unit, waste }) => ({ source, quantity, unit, waste })),
+    steps,
+    extra,
+  };
+  const draft = useDraft(draftKey, JSON.stringify(current), recipeDraftWorthKeeping(current));
+  const found = parseRecipeDraft(
+    draft.found,
+    Object.keys(head),
+    (s) => itemsById.has(s.slice(5)) || subsById.has(s.slice(7)),
+  );
+
   return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-8">
+    <form data-brouillon={draftKey ? "" : undefined} action={action} onSubmit={onSubmit} className="space-y-8">
+      {found && (
+        <Alert
+          tone="warning"
+          title={
+            found.head.name?.trim()
+              ? `Fiche commencée sur cet appareil : ${found.head.name.trim()}`
+              : "Une fiche commencée a été retrouvée sur cet appareil"
+          }
+        >
+          <div className="mt-2 flex flex-wrap gap-2" data-recipe-draft>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setHead((h) => ({ ...h, ...found.head }));
+                setLines(found.lines.map((l) => ({ ...l, key: seq++ })));
+                setSteps(found.steps.length ? found.steps : [""]);
+                setExtra(found.extra);
+              }}
+            >
+              Reprendre
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={draft.drop}>
+              Effacer
+            </Button>
+          </div>
+        </Alert>
+      )}
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       {initial.id && <OpenedSince />}
       <input type="hidden" name="payload" value={payload} />
@@ -307,7 +386,6 @@ export function RecipeForm({
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              capture="environment"
               className="sr-only"
               aria-label="Photo du plat"
               onChange={(e) => void pickPhoto(e.target.files?.[0])}
@@ -323,6 +401,18 @@ export function RecipeForm({
                   ? "Prête : envoyée avec la fiche."
                   : "Facultative, modifiable ensuite."}
             </p>
+            {!photo?.busy && (
+              <label className="mt-1 mr-3 hidden cursor-pointer text-xs font-semibold text-accent underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                Prendre une photo
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(e) => void pickPhoto(e.target.files?.[0])}
+                />
+              </label>
+            )}
             {photo && !photo.busy && (
               <button
                 type="button"
@@ -424,7 +514,12 @@ export function RecipeForm({
           </div>
         )}
         <div>
-          <Label htmlFor="r-margin">Marge brute minimum</Label>
+          <Label
+            htmlFor="r-margin"
+            aide="La part du prix de vente hors TVA qui doit vous rester après avoir payé les ingrédients. ALTAIR s'en sert pour conseiller un prix de vente."
+          >
+            Marge brute minimum
+          </Label>
           <div className="flex items-center gap-2">
             <Input
               id="r-margin"
@@ -437,7 +532,7 @@ export function RecipeForm({
             <span className="text-sm text-muted">%</span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Vide : {defaultMarginPct} % (coût nourriture {100 - Number(defaultMarginPct)} %).
+            Vide : {pct(new D(defaultMarginPct))} (coût nourriture {pct(new D(100).minus(defaultMarginPct))}).
           </p>
         </div>
         <div className="sm:col-span-1 lg:col-span-2">
@@ -457,8 +552,10 @@ export function RecipeForm({
               onChange={(e) => setHead({ ...head, yieldUnit: e.target.value })}
               className="w-24"
             >
-              {YIELD_UNITS.map((u) => (
-                <option key={u}>{u}</option>
+              {YIELD_UNIT_CODES.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
               ))}
             </Select>
           </div>
@@ -501,55 +598,34 @@ export function RecipeForm({
                   key={l.key}
                   className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-xl border border-border bg-surface-2/60 p-3 lg:grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
                 >
-                  <Select
-                    aria-label={`Ingrédient ${i + 1}`}
-                    value={l.source}
-                    onChange={(e) => {
-                      const u = unitsFor(e.target.value);
-                      update(l.key, { source: e.target.value, unit: u.includes(l.unit) ? l.unit : (u[0] ?? l.unit) });
+                  <IngredientSelect
+                    index={i + 1}
+                    source={l.source}
+                    items={items}
+                    subs={allowedSubs}
+                    onChoose={(source) => {
+                      const u = unitsFor(source);
+                      update(l.key, { source, unit: u.includes(l.unit) ? l.unit : (u[0] ?? l.unit) });
                     }}
-                    className="col-span-2 h-10 text-meta lg:col-span-1 lg:h-9"
-                  >
-                    {items.length > 0 && (
-                      <optgroup label="Produits">
-                        {items.map((x) => (
-                          <option key={x.id} value={`item:${x.id}`}>
-                            {x.name}
-                            {x.price ? "" : " (prix inconnu)"}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {allowedSubs.length > 0 && (
-                      <optgroup label="Préparations">
-                        {allowedSubs.map((x) => (
-                          <option key={x.id} value={`recipe:${x.id}`}>
-                            {x.name}
-                            {x.totalCost ? "" : " (coût incomplet)"}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {!r.item && !r.sub && <option value={l.source}>Ingrédient indisponible</option>}
-                  </Select>
-                  <div className="flex items-center gap-2 lg:contents">
+                  />
+                  <div className="col-span-2 flex flex-wrap items-center gap-2 lg:contents">
                     <Input
                       aria-label={`Quantité ${i + 1}`}
                       inputMode="decimal"
                       value={l.quantity}
                       onChange={(e) => update(l.key, { quantity: e.target.value })}
-                      className="h-10 w-24 text-right text-meta lg:h-9 lg:w-full"
+                      className="h-10 min-w-0 flex-1 basis-20 text-right text-meta lg:h-9"
                       placeholder="0,250"
                     />
                     <Select
                       aria-label={`Unité ${i + 1}`}
                       value={l.unit}
                       onChange={(e) => update(l.key, { unit: e.target.value })}
-                      className="h-10 w-24 text-meta lg:h-9 lg:w-full"
+                      className="h-10 min-w-0 flex-1 basis-20 text-meta lg:h-9"
                     >
                       {(unitsFor(l.source).length ? unitsFor(l.source) : [l.unit]).map((u) => (
                         <option key={u} value={u}>
-                          {u === PORTION_UNIT ? "portion(s)" : u}
+                          {u === PORTION_UNIT ? "portion(s)" : u || "—"}
                         </option>
                       ))}
                     </Select>
@@ -558,15 +634,15 @@ export function RecipeForm({
                       inputMode="decimal"
                       value={l.waste}
                       onChange={(e) => update(l.key, { waste: e.target.value })}
-                      className="h-10 w-20 text-right text-meta lg:h-9 lg:w-full"
-                      placeholder="0"
+                      className="h-10 min-w-0 flex-1 basis-20 text-right text-meta lg:h-9"
+                      placeholder="Perte %"
                       title="Perte de préparation en % du brut (épluchage, parage, cuisson). Renseignée, la quantité est nette."
                     />
                   </div>
-                  <span className="num text-right text-sm">
-                    {cost ? (
+                  <span className="num text-sm lg:text-right">
+                    {cost && l.quantity.trim() ? (
                       formatEUR(cost)
-                    ) : cost === null ? (
+                    ) : cost === null && l.source ? (
                       <span className="text-xs text-warning">{issue ? "unité ?" : "prix ?"}</span>
                     ) : (
                       "—"
@@ -636,7 +712,7 @@ export function RecipeForm({
                   aria-label={`Monter l'étape ${i + 1}`}
                   onClick={() => moveStep(i, -1)}
                   disabled={i === 0}
-                  className="grid h-5 w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30"
+                  className="grid h-6 w-10 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation"
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
                 </button>
@@ -645,7 +721,7 @@ export function RecipeForm({
                   aria-label={`Descendre l'étape ${i + 1}`}
                   onClick={() => moveStep(i, 1)}
                   disabled={i === steps.length - 1}
-                  className="grid h-5 w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30"
+                  className="grid h-6 w-10 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation"
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
                 </button>
@@ -770,7 +846,7 @@ export function RecipeForm({
         />
       </div>
 
-      <div className="z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur sm:sticky sm:bottom-[var(--tabbar-h)] sm:-mx-6 sm:px-6">
+      <div className="[@media(max-height:640px)]:static z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur sm:sticky sm:bottom-[var(--tabbar-h)] sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <dl
             className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm max-sm:w-full sm:grid-cols-[auto_auto_auto_auto] sm:gap-y-0.5"
@@ -874,7 +950,11 @@ function UnitNote({
   const save = async () => {
     setBusy(true);
     setErr(null);
-    const r = await setProductContentAction(item.id, q, u);
+    const r = await envoiSansCoupure(setProductContentAction(item.id, q, u), {
+      ok: false as const,
+      message: MESSAGE_COUPURE,
+      content: null,
+    });
     setBusy(false);
     if (r.ok && r.content) onContent(r.content);
     else setErr(r.message ?? "Contenance non enregistrée.");
@@ -883,10 +963,7 @@ function UnitNote({
     let conv: string | null = null;
     if (isNum(quantity)) {
       try {
-        conv = convertToItemUnit(norm(quantity), unit, item.unit, content)
-          .toDecimalPlaces(4)
-          .toString()
-          .replace(".", ",");
+        conv = unitCount(convertToItemUnit(norm(quantity), unit, item.unit, content).toDecimalPlaces(4), item.unit);
       } catch {
         conv = null;
       }
@@ -895,7 +972,7 @@ function UnitNote({
       <p className="col-span-2 text-xs text-muted lg:col-span-7">
         {contentLabel(item.unit, content)}
         {content.detected ? " (lu dans le nom du produit)" : ""}
-        {conv ? ` · ${quantity.trim()} ${unit} = ${conv} ${item.unit}` : ""}
+        {conv ? ` · ${quantity.trim()} ${unit} = ${conv}` : ""}
       </p>
     );
   }
@@ -916,7 +993,9 @@ function UnitNote({
           />
           <Select aria-label="Unité" value={u} onChange={(e) => setU(e.target.value)} className="h-9 w-20 text-meta">
             {CONTENT_UNITS.map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {x}
+              </option>
             ))}
           </Select>
           <Button type="button" size="sm" variant="secondary" disabled={busy || !q.trim()} onClick={save}>

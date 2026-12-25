@@ -1,5 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { showToast } from "@/components/ui/toast";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import {
   refuseAction,
@@ -11,7 +13,7 @@ import {
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, sansCoupure, selonPanne } from "@/lib/web/coupure-reseau";
 import { SignaturePad } from "@/components/ui/signature-pad";
 
 type Info = NonNullable<Awaited<ReturnType<typeof signatureInfoAction>>>;
@@ -38,6 +40,31 @@ export function SignerFlow({ id }: { id?: string }) {
   const [refused, refuse, refusing] = useActionState(sansCoupure(refuseAction.bind(null, loc ?? { id: "" })), IDLE);
   const refuseSubmit = useKeptSubmit(refused, refuse);
   const [showRefuse, setShowRefuse] = useState(false);
+  // Dans Mon espace, la page autour change aussi : « Je signe avec ma signature » et le nombre de documents à signer
+  // restaient après un refus ou une signature par code.
+  const router = useRouter();
+  const done = signed.status === "success" ? signed.message : refused.status === "success" ? refused.message : null;
+  useEffect(() => {
+    if (!id || !done) return;
+    showToast(done);
+    router.refresh();
+  }, [id, done, router]);
+
+  // Refusé par le serveur : le document a pu être annulé, ou signé sur un autre appareil. L'écran relit son état au lieu de
+  // laisser remplir un formulaire qui ne passera plus.
+  const failed = signed.status === "error" ? signed : refused.status === "error" ? refused : null;
+  useEffect(() => {
+    if (!failed || (!id && !token)) return;
+    signatureInfoAction(id ? { id } : { token: token! }).then(
+      (now) => {
+        if (now?.status === "en_attente") return;
+        setInfo(now);
+        // Dans Mon espace, « Je signe avec ma signature » au-dessus disparaît aussi.
+        if (id) router.refresh();
+      },
+      () => undefined,
+    );
+  }, [failed, id, token, router]);
 
   if (info === undefined && offline)
     return (
@@ -106,7 +133,14 @@ export function SignerFlow({ id }: { id?: string }) {
               `Document signé${info.signedAt ? ` le ${new Date(info.signedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })}` : ""}.`
             }
           />
-          {docButton("Télécharger mon exemplaire signé", true)}
+          {info.copyClosed ? (
+            <p className="text-sm text-muted">
+              Ce lien ne donne plus le document. Votre exemplaire signé vous a été envoyé par e-mail ; il est aussi dans
+              Mon espace.
+            </p>
+          ) : (
+            docButton("Télécharger mon exemplaire signé", true)
+          )}
         </>
       ) : refused.status === "success" || info.status === "refuse" ? (
         <Alert tone="info" title={refused.message ?? "Vous avez refusé de signer ce document."} />
@@ -137,7 +171,10 @@ export function SignerFlow({ id }: { id?: string }) {
                   setCode(
                     await sendCodeAction(loc).catch((e: unknown): SignState => {
                       if (!estCoupureReseau(e)) throw e;
-                      return { status: "error", message: "Pas de connexion : le code n'est pas parti. Réessayez." };
+                      return {
+                        status: "error",
+                        message: selonPanne(e, "Pas de connexion : le code n'est pas parti. Réessayez."),
+                      };
                     }),
                   ),
                 )

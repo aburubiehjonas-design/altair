@@ -3,17 +3,20 @@
  * les factures, zoomer, changer, comme sur Pennylane ») : fiche, fichier de la facture, commande reliée, paiements
  * bancaires candidats au rapprochement. Lecture seule ici ; les gestes passent par `pennylane-write.ts`.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { Money, addDays } from "@/lib/finance";
-import { PennylaneError, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
+import { PennylaneError, cancelledInPennylane, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection, defaultFileFetcher, type FileFetcher } from "@/lib/services/finance/pennylane";
+import { isCreditNote } from "@/lib/pennylane/categories";
 import { invoiceBoard, type InvoiceRow } from "@/lib/services/finance/invoice-board";
-import { getOrder, orderPdf } from "@/lib/services/purchasing/orders";
-import type { OrderForPennylane } from "@/lib/services/finance/pennylane-write";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { orderPdf } from "@/lib/services/purchasing/orders-envoi";
+import { parisDate } from "@/lib/team/clock";
+import type { OrderForPennylane } from "@/lib/services/finance/pennylane-write-commandes";
 
 /** Fenêtre des paiements proposés : 10 jours avant la facture, 90 jours après. */
 export const MATCH_WINDOW = { before: 10, after: 90 } as const;
@@ -61,9 +64,10 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
     Array.isArray(raw.altair_matched_transactions) ? (raw.altair_matched_transactions as unknown[]).map(String) : [],
   );
   let candidates: MatchCandidate[] = [];
-  if (r.amount && r.date) {
+  if (r.amount && r.date && !cancelledInPennylane(raw)) {
     const abs = (m: Money) => (m.isNegative() ? m.negate() : m);
     const due = abs(Money.of(r.amount));
+    const credit = isCreditNote(raw, r.amount);
     const from = addDays(r.date, -MATCH_WINDOW.before),
       to = addDays(r.date, MATCH_WINDOW.after);
     const txs = await dbx
@@ -74,10 +78,15 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
           eq(R.organizationId, ctx.organizationId),
           eq(R.establishmentId, r.establishmentId),
           eq(R.kind, "transaction"),
+          gte(R.date, from),
+          lte(R.date, to),
+          // Paiement déjà entièrement couvert par une autre facture : ne plus le proposer (C19-045).
+          sql`coalesce(${R.raw}->>'outstanding_balance', '') !~ '^-?0+([.]0+)?$'`,
         ),
       );
     candidates = txs
-      .filter((t) => t.amount && t.date && t.date >= from && t.date <= to && Money.of(t.amount).isNegative())
+      // Une facture se paie par une sortie, un avoir par une entrée : l'achat du même montant était proposé (C19-204).
+      .filter((t) => t.amount && Money.of(t.amount).isNegative() !== credit)
       .filter((t) => !matched.has(t.externalId))
       .map((t) => {
         const a = abs(Money.of(t.amount!));
@@ -90,21 +99,22 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
       .map((x) => ({ id: x.t.id, date: x.t.date, label: x.t.label, amount: x.a.toFixed(), exact: x.gap.isZero() }));
   }
   const matchedRows = matched.size
-    ? (
-        await dbx
-          .select({ externalId: R.externalId, date: R.date, label: R.label, amount: R.amount })
-          .from(R)
-          .where(
-            and(
-              eq(R.organizationId, ctx.organizationId),
-              eq(R.establishmentId, r.establishmentId),
-              eq(R.kind, "transaction"),
-            ),
-          )
-      ).filter((t) => matched.has(t.externalId))
+    ? await dbx
+        .select({ externalId: R.externalId, date: R.date, label: R.label, amount: R.amount })
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, ctx.organizationId),
+            eq(R.establishmentId, r.establishmentId),
+            eq(R.kind, "transaction"),
+            inArray(R.externalId, [...matched]),
+          ),
+        )
     : [];
   return {
     record: r,
+    /** Annulée ou retirée dans Pennylane : plus aucun geste, sauf défaire un ancien rapprochement (C19-202). */
+    cancelled: cancelledInPennylane(raw),
     row,
     deadline: r.dueDate,
     rawPaymentStatus: typeof raw.payment_status === "string" ? raw.payment_status : null,
@@ -141,10 +151,12 @@ export async function invoiceFile(
   if (!r || !/^\d+$/.test(r.externalId)) return null;
   const c = await connection(ctx, r.establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") throw new PennylaneError("Pennylane n'est pas connecté.");
-  const fresh = (await pennylaneGet(open(c.secretEnc), `/supplier_invoices/${r.externalId}`, {}, fetcher)) as Record<
-    string,
-    unknown
-  >;
+  const fresh = (await pennylaneGet(
+    openPennylaneToken(c.secretEnc),
+    `/supplier_invoices/${r.externalId}`,
+    {},
+    fetcher,
+  )) as Record<string, unknown>;
   const url = typeof fresh?.public_file_url === "string" ? fresh.public_file_url : null;
   if (!url || !safeFileUrl(url)) return null;
   const bytes = await fileFetcher(url);
@@ -184,7 +196,7 @@ export async function orderForPennylane(
   return {
     orderId,
     number: o.number ?? orderId.slice(0, 8),
-    orderedOn: (o.orderedAt ?? o.createdAt).toISOString().slice(0, 10),
+    orderedOn: parisDate(o.orderedAt ?? o.createdAt),
     expectedOn: o.expectedDate ?? null,
     pdf,
     address: { address: est.addressLine, postalCode: est.postalCode, city: est.city },

@@ -6,7 +6,7 @@
  * Droits : compliance.view pour ouvrir ; chaque pièce garde en plus le droit de son module (documents.view et niveau de
  * confidentialité, haccp.view, team.view) : sans lui elle est « Réservé », jamais « Manquant ».
  */
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -19,27 +19,37 @@ import {
   type PieceSource,
   type PieceState,
 } from "@/lib/administratif/catalogue";
-import { canReadSensitivity, dueState } from "@/lib/business-docs/rules";
+import { remindersOf, reminderText, stillCurrent } from "@/lib/administratif/echeances";
+import { canReadSensitivity } from "@/lib/business-docs/rules";
 import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
 import { viewOf } from "@/lib/modules/packs";
 import { pluriel } from "@/lib/format/pluriel";
 import { addMonths, monthEnd, monthStart, type PieceCheck } from "@/lib/team/inspection-pack";
+import { canReadPayslips, listPayslips, type PayslipFile } from "@/lib/services/administratif/administratif-paie";
+import { canReadPurchases, listPurchases, type PurchaseRow } from "@/lib/services/administratif/administratif-achats";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { registerDigest, registerOverdue } from "./administratif-registre";
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
-import { getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { duerpChangedSince, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
 import { rhInspectionCheck, type PackRow } from "@/lib/services/team/rh-inspection";
 import { todayParis } from "@/lib/web/scope";
 
 export interface AdminDoc {
   id: string;
   title: string;
+  party: string | null;
+  reference: string | null;
+  noticeOn: string | null;
+  /** Délai de rappel propre au document (bail 180 jours, assurance 60…). */
+  reminderDays: number;
   fileName: string | null;
   issuedOn: string | null;
   expiresOn: string | null;
+  /** Jour où le fichier en place a été déposé, et non son tout premier dépôt (C05-093). */
   createdOn: string;
   checklistCode: string | null;
   sensitivity: string;
@@ -57,11 +67,23 @@ export interface PieceView {
   sourceLabel: string;
   state: PieceState;
   detail: string;
+  /** Mot de la pastille quand il est plus juste que l'état (« Expiré »). */
+  badge?: string;
+  /** Jours avant la date qui demande d'agir (négatif : dépassée) ; null sans date. */
+  days: number | null;
+  /** Identifiant du rapport ou de l'extrait déposé sans sa date : son âge est inconnu, il n'est donc pas annoncé « Prêt » (C05-091). */
+  undated?: string;
   /** Page où la pièce se tient. */
   href: string;
   /** Il y a quelque chose à donner au contrôleur, avec les droits de l'utilisateur. */
   available: boolean;
   docs: AdminDoc[];
+  /** Bulletins repris du module RH (pièce « paie » seulement). */
+  payslips: PayslipFile[];
+  /** Factures reprises du module Achats (pièce « fact » seulement). */
+  purchases: PurchaseRow[];
+  /** Registre de sécurité déposé en PDF et continué dans ALTAIR : les deux partent dans le dossier (C06-105). */
+  withRegister?: boolean;
   consent: boolean;
 }
 export type MonthPeriod = { from: string; to: string };
@@ -71,13 +93,15 @@ const SOURCE_LABEL: Record<PieceSource, string> = {
   document: "Documents",
   haccp: "Module HACCP",
   rh: "Module RH",
+  registre: "Registre de sécurité",
   affichage: "Affichage",
 };
-type Verdict = Pick<PieceView, "state" | "detail" | "available">;
+type Verdict = Pick<PieceView, "state" | "detail" | "available" | "badge" | "days" | "undated">;
 const v = (state: PieceState, detail: string, available = state === "pret" || state === "verifier"): Verdict => ({
   state,
   detail,
   available,
+  days: null,
 });
 const RESERVED = v("reserve", "Votre accès ne permet pas de voir cette pièce", false);
 
@@ -94,40 +118,98 @@ export const periodDays = (p: MonthPeriod, today: string) => ({
 
 /* ── Documents déposés ─────────────────────────────────────────────── */
 
-/** État d'une pièce déposée : la plus mauvaise de ses lignes ; une date dépassée la rend manquante. */
-export function documentVerdict(def: Pick<PieceDef, "maxAgeDays">, docs: AdminDoc[], today: string): Verdict {
-  if (!docs.length) return v("manquant", "À déposer");
+/** Papiers à durée limitée par nature : assurance, contrat Sacem, autorisation de vidéoprotection. */
+const NEEDS_EXPIRY = ["assur", "sacem", "cam"];
+
+/** La fiche de la pièce, où « Modifier » ajoute la date sans déposer le fichier une seconde fois. */
+export const undatedHref = (establishmentId: string, documentId: string) =>
+  `/administratif/documents?e=${establishmentId}&doc=${documentId}`;
+
+/**
+ * État d'une pièce déposée : la plus mauvaise de ses lignes ; une date dépassée la rend manquante (« Expiré »). Un ancien
+ * fichier dont la suite est déposée à côté ne compte plus.
+ */
+export function documentVerdict(
+  def: Pick<PieceDef, "maxAgeDays" | "recurring" | "optional"> & { code?: string },
+  docs: AdminDoc[],
+  today: string,
+): Verdict {
+  if (!docs.length) return def.optional ? v("na", def.optional) : v("manquant", "À déposer");
   const files = docs.filter((d) => d.fileName);
-  if (!files.length) return v("verifier", "Fichier à joindre", false);
-  const dated = files.filter((d) => d.expiresOn).sort((a, b) => a.expiresOn!.localeCompare(b.expiresOn!));
-  const first = dated[0];
-  if (first) {
-    const due = dueState(first.expiresOn, 30, today).state;
-    if (due === "expired") return v("manquant", `Expiré le ${fr(first.expiresOn!)}`, true);
-    if (due === "soon") return v("verifier", `Expire le ${fr(first.expiresOn!)}`);
+  if (!files.length) {
+    // Échéance notée sans fichier : une fois passée, la page disait seulement « Fichier à joindre » quand l'accueil disait échu.
+    const past = docs.flatMap((d) => remindersOf(d, today)).filter((r) => r.kind === "echeance" && r.days < 0);
+    const first = past.sort((a, b) => a.days - b.days)[0];
+    return first
+      ? { ...v("manquant", `Expiré le ${fr(first.on)}, fichier à joindre`), badge: "Expiré", days: first.days }
+      : v("verifier", "Fichier à joindre", false);
   }
-  const last = files.map((d) => d.issuedOn ?? d.createdOn).sort((a, b) => b.localeCompare(a))[0]!;
-  if (def.maxAgeDays && (Date.parse(today) - Date.parse(last)) / 86_400_000 > def.maxAgeDays)
-    return v("verifier", `Date du ${fr(last)}, à renouveler`);
+  const current = stillCurrent(files);
+  const first = current.filter((d) => d.expiresOn).sort((a, b) => a.expiresOn!.localeCompare(b.expiresOn!))[0];
+  const act = current.flatMap((d) => remindersOf(d, today)).sort((a, b) => a.days - b.days);
+  const due = act.find((r) => r.kind === "echeance"),
+    notice = act.find((r) => r.kind === "preavis");
+  if (due && due.days < 0)
+    return { ...v("manquant", `Expiré le ${fr(due.on)}`, true), badge: "Expiré", days: due.days };
+  // La date la plus proche d'abord : le préavis d'un contrat dans trois semaines cachait l'assurance qui expire dans trois jours.
+  const next = act.find((r) => r.days >= 0) ?? notice ?? due;
+  if (next) {
+    const text = reminderText(next);
+    return { ...v("verifier", text.charAt(0).toUpperCase() + text.slice(1)), days: next.days };
+  }
+  const newest = (dates: string[]) => dates.sort((a, b) => b.localeCompare(a))[0];
+  const last = newest(files.map((d) => d.issuedOn ?? d.createdOn))!;
+  if (def.maxAgeDays && !(def.recurring && first)) {
+    // Seule la date écrite sur le papier donne son âge : le jour du dépôt faisait passer un vieux rapport pour neuf.
+    const written = newest(files.flatMap((d) => d.issuedOn ?? []));
+    if (!written || (Date.parse(today) - Date.parse(written)) / 86_400_000 > def.maxAgeDays) {
+      const blank = current.find((d) => !d.issuedOn);
+      if (blank)
+        return {
+          ...v("verifier", def.recurring ? "Date du rapport à indiquer" : "Date du document à indiquer"),
+          undated: blank.id,
+        };
+      return v(
+        "verifier",
+        def.recurring
+          ? `Dernier passage le ${fr(written!)}, il y a plus d'un an`
+          : `Date du ${fr(written!)}, à renouveler`,
+      );
+    }
+  }
+  // Un papier qui se renouvelle toujours : sans échéance notée, aucun rappel ne pourrait partir.
+  if (def.code && NEEDS_EXPIRY.includes(def.code) && current.some((d) => !d.expiresOn))
+    return v("verifier", "Échéance à indiquer");
   const n = files.length > 1 ? `${files.length} fichiers, ` : "";
   const text = first
     ? `${n}valable jusqu'au ${fr(first.expiresOn!)}`
     : files.length > 1
       ? `${n}dernier du ${fr(last)}`
-      : `déposé, daté du ${fr(last)}`;
+      : files[0]!.issuedOn
+        ? `déposé, daté du ${fr(last)}`
+        : `déposé le ${fr(last)}`;
   return v("pret", text.charAt(0).toUpperCase() + text.slice(1));
 }
 
-async function loadDocs(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<AdminDoc[]> {
+export async function loadDocs(
+  ctx: Pick<AccessContext, "organizationId">,
+  establishmentId: string,
+  dbx: DB,
+): Promise<AdminDoc[]> {
   const B = schema.businessDocuments;
   const rows = await dbx
     .select({
       id: B.id,
       title: B.title,
+      party: B.party,
+      reference: B.reference,
+      noticeOn: B.noticeOn,
+      reminderDays: B.reminderDays,
       fileName: B.fileName,
       issuedOn: B.issuedOn,
       expiresOn: B.expiresOn,
-      createdAt: B.createdAt,
+      createdAt: sql`coalesce((select max(v.replaced_at) from business_document_versions v
+        where v.document_id = business_documents.id), business_documents.created_at)`.mapWith(B.createdAt),
       checklistCode: B.checklistCode,
       sensitivity: B.sensitivity,
       size: B.size,
@@ -166,6 +248,26 @@ export function teamVerdict(rows: readonly PackRow[], codes: readonly PieceCheck
   return v("pret", base);
 }
 
+/**
+ * Pièce « Bulletins de paie » nourrie par le module RH. Un mois terminé sans aucun bulletin est signalé ; le mois en cours et
+ * le mois passé (bulletins souvent établis dans les premiers jours) ne le sont pas.
+ */
+export function payslipVerdict(
+  slips: readonly Pick<PayslipFile, "period">[],
+  deposited: number,
+  period: MonthPeriod,
+  today: string,
+): Verdict {
+  const have = new Set(slips.map((s) => s.period));
+  const last = addMonths(today.slice(0, 7), -2);
+  const gaps: string[] = [];
+  for (let m = period.from; m <= period.to && m <= last; m = addMonths(m, 1)) if (!have.has(m)) gaps.push(m);
+  const text = `${pluriel(slips.length, "bulletin repris", "bulletins repris")} de RH${deposited ? `, ${pluriel(deposited, "fichier")} ajouté${deposited > 1 ? "s" : ""}` : ""}`;
+  return gaps.length
+    ? v("verifier", `${text}, aucun pour ${gaps.map((m) => m.split("-").reverse().join("/")).join(", ")}`)
+    : v("pret", text);
+}
+
 /* ── Affiches ──────────────────────────────────────────────────────── */
 
 type Postings = Awaited<ReturnType<typeof listPostings>>["postings"];
@@ -173,7 +275,7 @@ export function postingsVerdict(list: Postings): Verdict {
   const due = list.filter((p) => p.applies);
   if (!due.length) return v("na", "Aucune affiche concernée");
   const fill = due.filter((p) => p.missing.length).length,
-    wall = due.filter((p) => !p.missing.length && !p.record?.installedOn).length;
+    wall = due.filter((p) => !p.missing.length && !p.onWall).length;
   if (!fill && !wall) return v("pret", due.length > 1 ? `${due.length} affiches au mur` : "Affichée");
   const parts = [
     fill ? `${pluriel(fill, "affiche")} à compléter` : "",
@@ -189,7 +291,7 @@ export interface AdminBoard {
   activity: Activity;
   period: MonthPeriod;
   pieces: PieceView[];
-  /** Documents déposés hors des 40 pièces. */
+  /** Documents déposés hors des 42 pièces. */
   others: PieceView[];
   modules: { haccp: boolean; rh: boolean };
 }
@@ -229,7 +331,13 @@ export async function loadActivity(
 export async function adminBoard(
   ctx: AccessContext,
   establishmentId: string,
-  opts: { period?: MonthPeriod; only?: readonly string[]; now?: Date } = {},
+  opts: {
+    period?: MonthPeriod;
+    only?: readonly string[];
+    /** Garde aussi les documents hors des pièces quand `only` est donné. */
+    withOthers?: boolean;
+    now?: Date;
+  } = {},
   dbx: DB = defaultDb,
 ): Promise<AdminBoard> {
   assertPermission(ctx, "compliance.view");
@@ -255,13 +363,13 @@ export async function adminBoard(
     loadDocs(ctx, est.id, dbx),
   ]);
   const packs = viewOf(org ?? { modulePacks: null }).packs;
-  const modules = { haccp: packs.includes("haccp"), rh: packs.includes("rh") };
+  const modules = { haccp: packs.includes("haccp"), rh: packs.includes("rh"), achats: packs.includes("achats") };
   const live = (src: PieceSource) =>
     src === "affichage" || (src === "haccp" && modules.haccp) || (src === "rh" && modules.rh);
 
   const haccp = modules.haccp && can.haccp;
   const rhNeeded = modules.rh && can.team && need(...Object.keys(RH_CODES));
-  const [pms, records, staff, pest, team, duerp, postings] = await Promise.all([
+  const [pms, records, staff, pest, team, duerp, postings, payslips, purchases, register, reopen] = await Promise.all([
     haccp && need("pms") ? haccpPms(ctx, est.id, now, dbx) : null,
     haccp && need("rel") ? haccpPeriodSummary(ctx.organizationId, est.id, days, dbx) : null,
     haccp && need("hyg") ? personnelBoard(ctx, est.id, today, dbx) : null,
@@ -269,7 +377,13 @@ export async function adminBoard(
     rhNeeded ? rhInspectionCheck(ctx, est.id, period, now, dbx, "inspection_travail") : null,
     modules.rh && need("duerp") ? getDuerpVersion(ctx, est.id, "latest", dbx) : null,
     defs.some((d) => d.postings) ? listPostings(ctx, est.id, dbx, {}, today) : null,
+    modules.rh && need("paie") ? listPayslips(ctx, est.id, period, dbx) : [],
+    modules.achats && need("fact") ? listPurchases(ctx, est.id, days, dbx) : [],
+    need("secu") ? registerDigest(ctx.organizationId, est.id, dbx) : null,
+    need("secu") ? registerOverdue(ctx.organizationId, est.id, today, dbx) : [],
   ]);
+
+  const duerpChanged = duerp ? await duerpChangedSince(ctx.organizationId, est.id, duerp.publishedAt, dbx) : false;
 
   const liveVerdict = (d: PieceDef): Verdict => {
     if (d.source === "affichage") {
@@ -319,6 +433,7 @@ export async function adminBoard(
       case "duerp": {
         if (!duerp) return v("manquant", "Aucune version publiée");
         const on = todayParis(duerp.publishedAt);
+        if (duerpChanged) return v("verifier", `Modifié depuis la version du ${fr(on)}, à publier`);
         return (Date.parse(today) - Date.parse(on)) / 86_400_000 > 366
           ? v("verifier", `Version du ${fr(on)}, à relire`)
           : v("pret", `Version du ${fr(on)}`);
@@ -337,9 +452,18 @@ export async function adminBoard(
     }
   };
 
+  const toReopen =
+    reopen.length > 1
+      ? `${reopen.length} contrôles à refaire ou à reprendre`
+      : reopen[0]
+        ? `${reopen[0].label} : ${reopen[0].dueOn ? "à refaire" : reopen[0].rework === "non_conforme" ? "non conforme" : "réserves à lever"}`
+        : "";
   const pieces = defs.map((d): PieceView => {
     const isLive = live(d.source);
-    const source: PieceSource = isLive ? d.source : "document";
+    // Registre de sécurité : un registre déposé en PDF l'emporte ; sinon celui tenu dans ALTAIR, dès sa première ligne.
+    const kept =
+      d.code === "secu" && !!register?.count && !allDocs.some((x) => d.slots.includes(x.checklistCode ?? ""));
+    const source: PieceSource = isLive ? d.source : kept ? "registre" : "document";
     const mine = isLive
       ? []
       : allDocs.filter((x) => {
@@ -347,11 +471,35 @@ export async function adminBoard(
           return !!code && d.slots.includes(code.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : code);
         });
     const docs = can.docs ? mine.filter((x) => canReadSensitivity(ctx, x.sensitivity)) : [];
+    const withRegister = d.code === "secu" && !kept && docs.length > 0 && !!register?.count;
+    const toFix = withRegister && reopen.length > 0;
     let verdict: Verdict;
     if (!concerned(d.flag, activity) && !docs.length) verdict = v("na", "Pas concerné d'après votre activité");
     else if (isLive) verdict = liveVerdict(d);
+    else if (kept)
+      // Audit 360°, C06-042 : un contrôle non conforme ou en retard n'est jamais annoncé « Prêt » avant une visite.
+      verdict = reopen.length
+        ? v("verifier", toReopen)
+        : v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last!)}`);
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
-    else verdict = documentVerdict(d, docs, today);
+    else {
+      verdict = documentVerdict(d, docs, today);
+      // Registre déposé en PDF : il ne cache pas un défaut noté dans ALTAIR (C06-098).
+      if (toFix && verdict.state === "pret") verdict = v("verifier", toReopen);
+      else if (withRegister) verdict = { ...verdict, detail: `${verdict.detail}, avec le registre tenu dans ALTAIR` };
+    }
+    const mineSlips = d.code === "paie" ? payslips : [];
+    if (mineSlips.length) verdict = payslipVerdict(mineSlips, docs.length, period, today);
+    // Bulletins peut-être rangés dans RH, que ce rôle ne voit pas : « Réservé », jamais « À déposer ».
+    else if (d.code === "paie" && modules.rh && !docs.length && !canReadPayslips(ctx)) verdict = RESERVED;
+    const mineBuys = d.code === "fact" ? purchases : [];
+    // La liste aide, elle ne remplace pas les originaux : jamais « Prêt » sans fichier déposé.
+    if (mineBuys.length) {
+      const list = `liste de ${pluriel(mineBuys.length, "facture")} reprise d'Achats`;
+      verdict = docs.length
+        ? { ...verdict, detail: `${verdict.detail}, avec la ${list}` }
+        : v("verifier", `${list.charAt(0).toUpperCase()}${list.slice(1)}, originaux à joindre`);
+    } else if (d.code === "fact" && modules.achats && !docs.length && !canReadPurchases(ctx)) verdict = RESERVED;
     return {
       code: d.code,
       label: d.label,
@@ -360,12 +508,23 @@ export async function adminBoard(
       source,
       sourceLabel: SOURCE_LABEL[source],
       ...verdict,
-      href: isLive ? `${d.href}?e=${est.id}` : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
+      href:
+        kept || (toFix && verdict.detail === toReopen)
+          ? `/administratif/securite?e=${est.id}`
+          : isLive
+            ? `${d.href}?e=${est.id}`
+            : verdict.undated
+              ? undatedHref(est.id, verdict.undated)
+              : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
       docs,
+      payslips: mineSlips,
+      purchases: mineBuys,
+      ...(withRegister ? { withRegister } : {}),
       consent: !!d.consent,
     };
   });
-  const known = new Set(PIECES.flatMap((p) => p.slots));
+  // Fichier déposé avant l'ouverture du module qui tient la pièce : gardé dans « Autres documents », jamais caché.
+  const known = new Set(PIECES.filter((p) => !live(p.source)).flatMap((p) => p.slots));
   const others = (can.docs ? allDocs : [])
     .filter((x) => {
       const code = x.checklistCode?.replace(/^serie_/, "") ?? null;
@@ -381,6 +540,8 @@ export async function adminBoard(
       ...documentVerdict({}, [x], today),
       href: `/administratif/documents?e=${est.id}#autres`,
       docs: [x],
+      payslips: [],
+      purchases: [],
       consent: false,
     }));
   return {
@@ -388,16 +549,19 @@ export async function adminBoard(
     activity,
     period,
     pieces,
-    others: opts.only ? others.filter((o) => opts.only!.includes(o.code)) : others,
+    others: opts.only && !opts.withOthers ? others.filter((o) => opts.only!.includes(o.code)) : others,
     modules,
   };
 }
 
-/** Pièces à traiter, les manquantes d'abord. */
-export const toHandle = (pieces: readonly PieceView[]): PieceView[] => [
-  ...pieces.filter((p) => p.state === "manquant"),
-  ...pieces.filter((p) => p.state === "verifier"),
-];
+/** Pièces à traiter, les plus urgentes d'abord : expirées, date proche, jamais déposées, puis le reste à vérifier. */
+export const toHandle = (pieces: readonly PieceView[]): PieceView[] => {
+  const rank = (p: PieceView) =>
+    p.days !== null && p.days < 0 ? 0 : p.days !== null && p.days <= 30 ? 1 : p.state === "manquant" ? 2 : 3;
+  return pieces
+    .filter((p) => p.state === "manquant" || p.state === "verifier")
+    .sort((a, b) => rank(a) - rank(b) || (a.days ?? 9999) - (b.days ?? 9999));
+};
 export const familyLabel = (code: string) => FAMILIES.find((f) => f.code === code)?.label ?? "Autres documents";
 /** Pièces d'un dossier, dans l'ordre demandé. */
 export const pickPieces = (b: AdminBoard, codes: readonly string[]): PieceView[] =>

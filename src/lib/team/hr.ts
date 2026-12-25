@@ -40,6 +40,8 @@ export const HCR_STEPS = ["1", "2", "3"] as const;
  * Postes proposés à la création d'un contrat (liste du porteur, 2026-12-08) : pôle, statut et classification HCR
  * (niveau-échelon à mettre au contrat). Choisir un poste préremplit niveau, échelon et statut, qui restent modifiables.
  * Les postes cadres sont volontairement absents de la liste.
+ * Commis de cuisine (demande de Jonas du 25/12/2026) : deux entrées, car un titulaire du CAP cuisine ou du CQP est classé au
+ * minimum niveau II échelon 1 (avenant n° 30 du 31/05/2022, annexe 3 ; vérifié le 25/12/2026).
  */
 export const HCR_POSITIONS = [
   { pole: "Salle", label: "Serveur", category: "employe", level: "I", step: "2" },
@@ -57,6 +59,8 @@ export const HCR_POSITIONS = [
   { pole: "Accueil", label: "Hôtesse d'accueil", category: "employe", level: "I", step: "2" },
   { pole: "Accueil", label: "Responsable hôtesse", category: "employe", level: "II", step: "2" },
   { pole: "Cuisine", label: "Employé polyvalent", category: "employe", level: "I", step: "2" },
+  { pole: "Cuisine", label: "Commis de cuisine", category: "employe", level: "I", step: "2" },
+  { pole: "Cuisine", label: "Commis de cuisine diplômé", category: "employe", level: "II", step: "1" },
   { pole: "Cuisine", label: "Demi-chef de partie", category: "employe", level: "II", step: "2" },
   { pole: "Cuisine", label: "Chef de partie", category: "employe", level: "III", step: "1" },
   { pole: "Cuisine", label: "Sous-chef junior", category: "employe", level: "III", step: "3" },
@@ -104,7 +108,11 @@ export function normalizeNir(raw: string): string | null {
 
 /** IBAN : contrôle modulo 97 (ISO 13616). */
 export function normalizeIban(raw: string): string | null {
-  const s = raw.replace(/\s/g, "").toUpperCase();
+  // « IBAN : FR76 3000-… », comme sur un RIB copié.
+  const s = raw
+    .replace(/^\s*IBAN\s*:?/i, "")
+    .replace(/[\s.-]/g, "")
+    .toUpperCase();
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s)) return null;
   const moved = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
   let rest = 0;
@@ -161,8 +169,48 @@ export function chainToday<Ch extends { root: { startDate: string }; versions: {
   return running ?? started[0] ?? chains[0];
 }
 
+/** Dernière version de contrat en vigueur sur une période, toutes embauches confondues ; null sans contrat (C02-073). */
+export function versionInPeriod<V extends { startDate: string; endDate: string | null }>(
+  chains: readonly { versions: readonly V[] }[],
+  from: string,
+  to: string,
+): V | null {
+  return (
+    chains
+      .flatMap((ch) => ch.versions)
+      .filter((v) => v.startDate <= to && (!v.endDate || v.endDate >= from))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))
+      .at(-1) ?? null
+  );
+}
+
 /** Version du contrat applicable ce jour-là : un avenant qui prend effet plus tard n'est pas encore le contrat. */
 export function versionToday<V extends { startDate: string; endDate: string | null }>(versions: V[], today: string): V {
   const started = versions.filter((v) => v.startDate <= today);
   return started[started.length - 1] ?? versions[0]!;
+}
+
+/**
+ * Fin réelle d'une version de contrat (C02-189). Un avenant clôt la version précédente la veille de son effet : cette date
+ * n'est pas la fin du contrat, qui est celle de la dernière version. `next` = l'avenant qui prend la suite, s'il y en a un.
+ */
+export function endAfterAmendments<
+  C extends { id: string; amendsId: string | null; endDate: string | null; endReason: string | null },
+>(contracts: readonly C[], c: C): { endDate: string | null; endReason: string | null; next: C | null } {
+  const after = (v: C) => contracts.find((x) => x.amendsId === v.id) ?? null;
+  const next = after(c);
+  let last = c;
+  for (let i = 0, n = next; n && i < 100; i++, n = after(n)) last = n;
+  return { endDate: last.endDate, endReason: last.endReason, next };
+}
+
+/** Contrat à montrer en tête de fiche : celui en cours, sinon le dernier, sinon le prochain, et le début de l'embauche. */
+export function contractToShow<C extends { id: string; startDate: string; endDate: string | null }>(
+  chains: { root: C; versions: C[] }[],
+  current: C | null,
+  today: string,
+): { version: C | null; since: string | null } {
+  const chain = current ? chains.find((ch) => ch.versions.some((v) => v.id === current.id)) : chainToday(chains, today);
+  const version = current ?? (chain ? versionToday(chain.versions, today) : null);
+  return { version, since: chain?.root.startDate ?? version?.startDate ?? null };
 }

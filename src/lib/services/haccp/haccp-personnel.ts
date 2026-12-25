@@ -6,6 +6,7 @@
  * dans les documents du salarié : rien n'est saisi deux fois. Ici, un responsable HACCP (haccp.manage) peut les ajouter
  * sans avoir les droits RH ; l'équipe (haccp.record, tablette comprise) fait signer les règles.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
@@ -26,6 +27,7 @@ import {
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { todayParis } from "@/lib/web/scope";
 import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -70,31 +72,33 @@ export async function personnelBoard(
     .orderBy(E.lastName, E.firstName);
   const ids = staff.map((s) => s.id);
   const [trainings, signatures] = ids.length
-    ? await Promise.all([
-        dbx
-          .select({
-            id: T.id,
-            employeeId: T.employeeId,
-            title: T.title,
-            doneOn: T.doneOn,
-            validUntil: T.validUntil,
-            fileId: T.fileId,
-          })
-          .from(T)
-          .where(
-            and(
-              eq(T.organizationId, ctx.organizationId),
-              inArray(T.employeeId, ids),
-              eq(T.category, "hygiene"),
-              eq(T.status, "realisee"),
-            ),
-          )
-          .orderBy(desc(T.doneOn), desc(T.createdAt)),
-        dbx
-          .select({ employeeId: S.employeeId, version: S.rulesVersion, signedAt: S.signedAt })
-          .from(S)
-          .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids)))
-          .orderBy(desc(S.signedAt)),
+    ? await allFor(dbx, [
+        () =>
+          dbx
+            .select({
+              id: T.id,
+              employeeId: T.employeeId,
+              title: T.title,
+              doneOn: T.doneOn,
+              validUntil: T.validUntil,
+              fileId: T.fileId,
+            })
+            .from(T)
+            .where(
+              and(
+                eq(T.organizationId, ctx.organizationId),
+                inArray(T.employeeId, ids),
+                eq(T.category, "hygiene"),
+                eq(T.status, "realisee"),
+              ),
+            )
+            .orderBy(desc(T.doneOn), desc(T.createdAt)),
+        () =>
+          dbx
+            .select({ employeeId: S.employeeId, version: S.rulesVersion, signedAt: S.signedAt })
+            .from(S)
+            .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids)))
+            .orderBy(desc(S.signedAt)),
       ])
     : [[], []];
   // La formation la plus récente compte ; une attestation déposée sur une plus ancienne reste une preuve.
@@ -154,7 +158,10 @@ const proofSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de rappel invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date de rappel incomplète : choisissez le jour, le mois et l'année.",
+    ),
 });
 
 /**
@@ -244,7 +251,8 @@ export async function setHygieneRenewal(
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!isUuid(trainingId)) throw new HaccpError("Formation introuvable.", { code: "introuvable" });
-  if (validUntil !== null && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) throw new HaccpError("Date de rappel invalide.");
+  if (validUntil !== null && !isCalendarDay(validUntil))
+    throw new HaccpError("Date de rappel incomplète : choisissez le jour, le mois et l'année.");
   const T = schema.employeeTrainings,
     E = schema.employees;
   const [t] = await dbx
@@ -287,6 +295,7 @@ export async function signHygieneRules(
   meta: { ip?: string | null; userAgent?: string | null } = {},
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new HaccpError(m));
   assertPermission(ctx, "haccp.record");
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const e = await staffMember(ctx, input.establishmentId, input.employeeId, dbx);
@@ -352,10 +361,13 @@ export async function hygieneProofFile(ctx: AccessContext, trainingId: string, d
 export async function hygieneSignatureImage(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   if (!isUuid(employeeId)) return null;
-  const S = schema.hygieneRuleSignatures;
+  const S = schema.hygieneRuleSignatures,
+    E = schema.employees;
+  // L'établissement du salarié, comme le tableau : signé avant une mutation, le lien « Signé » était refusé (C01-152).
   const [r] = await dbx
-    .select({ png: S.signaturePng, establishmentId: S.establishmentId })
+    .select({ png: S.signaturePng, establishmentId: E.establishmentId })
     .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
     .where(and(eq(S.organizationId, ctx.organizationId), eq(S.employeeId, employeeId)))
     .orderBy(desc(S.signedAt))
     .limit(1);

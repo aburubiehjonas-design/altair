@@ -27,6 +27,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Siren,
   Snowflake,
   TabletSmartphone,
   Thermometer,
@@ -53,6 +54,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/haccp/etiquettes": Printer,
   "/haccp/decongelation": Snowflake,
   "/haccp/thermometres": Gauge,
+  "/haccp/alerte": Siren,
   "/haccp/nuisibles": Bug,
   "/haccp/laboratoire": FlaskConical,
   "/haccp/personnel": UserCheck,
@@ -299,7 +301,7 @@ export function HaccpHub({
                         data-hub-item={i.href}
                         title={i.hint}
                         className={cn(
-                          "lift group relative flex min-h-14 sm:min-h-[4.75rem] items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface py-3 pl-4 pr-3 shadow-xs touch-manipulation",
+                          "lift group relative flex h-full min-h-14 sm:min-h-19 items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface py-3 pl-4 pr-3 shadow-xs touch-manipulation",
                           isLast && "border-accent/50 ring-2 ring-accent/20",
                         )}
                       >
@@ -324,7 +326,7 @@ export function HaccpHub({
                             {isLast && <span className="text-xs font-medium text-accent">Dernière ouverte</span>}
                           </span>
                           {/* HX-30 : au téléphone, le nom et l'icône suffisent (moins de 150 mots à lire) ; la phrase reste cherchable. */}
-                          <span className="mt-0.5 line-clamp-2 block text-meta leading-snug text-muted max-sm:hidden">
+                          <span className="mt-0.5 line-clamp-2 text-meta leading-snug text-muted max-sm:hidden">
                             {i.hint}
                           </span>
                         </span>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { storedPhotoCredits } from "@/lib/services/purchasing/product-photo-store";
 import { ModuleHeader } from "@/components/purchasing/module-header";
@@ -7,11 +8,14 @@ export const metadata: Metadata = { title: "Crédits des photos" };
 
 /** Auteur et licence de chaque photo de produit affichée (Wikimedia Commons), obligatoires pour les licences CC BY et CC BY-SA. */
 export default async function PhotoCreditsPage() {
-  await requirePage("purchases.view");
+  const s = await requirePage("purchases.view");
   const credits = await storedPhotoCredits();
   return (
     <>
-      <ModuleHeader title="Crédits des photos" back="/achats/catalogue" />
+      <ModuleHeader
+        title="Crédits des photos"
+        back={hasPermission(s.ctx, "stock.view") ? "/achats/catalogue" : "/achats/accueil"}
+      />
       {!credits.length ? (
         <p className="text-sm text-muted">Aucune photo affichée pour l&apos;instant.</p>
       ) : (

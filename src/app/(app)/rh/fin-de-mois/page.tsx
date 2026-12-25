@@ -1,3 +1,6 @@
+import "@/components/ui/phone-cards.css";
+import { PhoneTable } from "@/components/ui/phone-table";
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
@@ -17,6 +20,7 @@ import { closeMonthAction, lockRhMonthAction, unlockRhMonthAction, validateMatch
 import { canLockRhMonth, rhMonthLock } from "@/lib/services/team/rh-lock";
 import { monthBounds } from "@/lib/services/finance/period-guard";
 import { matchingShifts } from "@/lib/services/team/emargement";
+import { payrollSpan } from "@/lib/team/payroll-span";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "RH · Fin de mois" };
@@ -58,12 +62,22 @@ export default async function RhMonthClosePage({
   if (!est) return <EmptyState title="Aucun établissement" />;
   const raw = typeof sp.mois === "string" ? sp.mois : "";
   const month = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
-  const [v, lock, follow] = await Promise.all([
+  // Audit RH R-17 : journées pointées comme prévu, validables d'un geste (responsables qui gèrent le planning seulement).
+  const canValidate = canSend && hasPermission(s.ctx, "team.manage");
+  const span = payrollSpan(month);
+  const [v, lock, follow, matchingRes] = await Promise.all([
     monthCloseView(s.ctx, est.id, month),
     // Audit RH v0.630 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
     rhMonthLock(s.ctx, est.id, month),
     // Audit RH du 20/12 (lot 3, maquette validée par Jonas) : suivi après l'envoi, sans rien saisir.
     monthFollowUp(s.ctx, est.id, month),
+    // Audit ChatGPT PEO-15 (v0.563) : un contrôle en échec n'est plus pris pour « aucune journée à valider ».
+    canValidate
+      ? matchingShifts(s.ctx, est.id, span.from, span.to).then(
+          (r) => ({ ok: true as const, r }),
+          () => ({ ok: false as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> }),
+        )
+      : { ok: true as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> },
   ]);
   const slips = follow.payslips;
   const canLock = canLockRhMonth(s.ctx);
@@ -76,15 +90,6 @@ export default async function RhMonthClosePage({
   const last = v.versions[0] ?? null;
   const red = v.checks.filter((c) => c.severity === "rouge").length;
   const q = `e=${est.id}&mois=${month}`;
-  // Audit RH R-17 : journées pointées comme prévu, validables d'un geste (responsables qui gèrent le planning seulement).
-  const canValidate = canSend && hasPermission(s.ctx, "team.manage");
-  // Audit ChatGPT PEO-15 (v0.563) : un contrôle en échec n'est plus pris pour « aucune journée à valider ».
-  const matchingRes = canValidate
-    ? await matchingShifts(s.ctx, est.id, v.extras.from, v.extras.to).then(
-        (r) => ({ ok: true as const, r }),
-        () => ({ ok: false as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> }),
-      )
-    : { ok: true as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> };
   const matching = matchingRes.r;
   const matchingFailed = !matchingRes.ok;
   // Audit RH R-20 : plus aucun point rouge ou orange ni journée à valider → « Le mois est prêt », un seul bouton.
@@ -206,7 +211,7 @@ export default async function RhMonthClosePage({
               action={validateMatchingAction}
               submit={`Tout valider (${matching.length})`}
               pending="Validation…"
-              className="shrink-0"
+              className="shrink-0 space-y-0"
               hidden={{ establishmentId: est.id, from: v.extras.from, to: v.extras.to }}
             />
           </div>
@@ -217,24 +222,29 @@ export default async function RhMonthClosePage({
           </p>
         ) : (
           <ul className="space-y-2" data-checks>
-            {v.checks.map((c) => (
-              <li
-                key={c.key}
-                data-check={c.key}
-                className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
-              >
-                <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
-                <span className="min-w-0 flex-1">
-                  <b>{c.title}</b> · {c.detail}
-                </span>
-                <Link
-                  href={c.href}
-                  className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+            {v.checks.map((c) => {
+              const href = lienOuvrable(s.ctx, c.href);
+              return (
+                <li
+                  key={c.key}
+                  data-check={c.key}
+                  className={cn("flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
                 >
-                  {c.action}
-                </Link>
-              </li>
-            ))}
+                  <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
+                  <span className="min-w-0 flex-1 basis-56">
+                    <b>{c.title}</b> · {c.detail}
+                  </span>
+                  {href && (
+                    <Link
+                      href={href}
+                      className="ml-auto shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+                    >
+                      {href === c.href ? c.action : "Voir"}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -259,17 +269,19 @@ export default async function RhMonthClosePage({
           </div>
         </div>
         {!v.rows.length ? (
-          <EmptyState title="Rien ce mois-ci" />
+          <EmptyState title="Rien ce mois-ci">
+            Aucun salarié sous contrat ni heure pointée sur ce mois. Vérifiez le mois choisi en haut de la page.
+          </EmptyState>
         ) : (
           <Card className="!p-0">
-            <div className="overflow-x-auto">
-              <table className={cn(tableClass, "text-xs")} data-variables>
+            <div className="overflow-x-auto px-4 lg:px-0">
+              <PhoneTable className={cn(tableClass, "text-xs")} data-variables>
                 <thead>
                   <tr>
-                    <th>Salarié</th>
+                    <th className="align-bottom">Salarié</th>
                     {fields.map((f) => (
-                      <th key={f.key} className="min-w-[5.5rem] align-bottom">
-                        {f.label}
+                      <th key={f.key} className="min-w-22 align-bottom">
+                        {f.label.replace(/ (?=%|h\b|\d)/g, "\u00a0")}
                       </th>
                     ))}
                   </tr>
@@ -277,7 +289,7 @@ export default async function RhMonthClosePage({
                 <tbody>
                   {v.rows.map((r) => (
                     <tr key={r.employeeId} data-variable-row={r.name}>
-                      <td className="whitespace-nowrap">
+                      <td className="whitespace-nowrap align-top">
                         <Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">
                           {r.name}
                         </Link>
@@ -291,6 +303,7 @@ export default async function RhMonthClosePage({
                             "align-top",
                           )}
                           data-field={f.key}
+                          data-vide={!r.values[f.key] || undefined}
                         >
                           {r.values[f.key] || "—"}
                         </td>
@@ -298,7 +311,7 @@ export default async function RhMonthClosePage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </Card>
         )}
@@ -454,7 +467,7 @@ export default async function RhMonthClosePage({
           ) : (
             <Card className="!p-0">
               <div className="overflow-x-auto">
-                <table className={cn(tableClass, "text-xs")} data-changes>
+                <PhoneTable className={cn(tableClass, "text-xs")} data-changes>
                   <thead>
                     <tr>
                       <th>Salarié</th>
@@ -473,7 +486,7 @@ export default async function RhMonthClosePage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </Card>
           )}

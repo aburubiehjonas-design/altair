@@ -9,11 +9,9 @@ import { createCanvas } from "@napi-rs/canvas";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { uploadMedia } from "@/lib/services/marketing/media";
-import {
-  generateGooglePostDrafts,
-  googlePhotoLibrary,
-  saveGooglePostSettings,
-} from "@/lib/services/marketing/google-posts";
+import { generateGooglePostDrafts } from "@/lib/services/marketing/google-posts-brouillons";
+import { googlePhotoLibrary } from "@/lib/services/marketing/google-posts-visuels";
+import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const G = schema.googlePosts,
@@ -112,11 +110,12 @@ describe("photos des actualités Google", () => {
       expect(await generateGooglePostDrafts(runOn(day))).toBe(1);
     const p = await byDay();
     expect(p.map((x) => x.source)).toEqual(["photo", "avis", "photo", "avis"]);
-    expect(p[0]).toMatchObject({ photoMediaId: ids.burger, sourceKey: ids.burger, imageMime: "image/png" });
+    // PNG à points transparents possibles : posé sur fond blanc, donc en JPEG.
+    expect(p[0]).toMatchObject({ photoMediaId: ids.burger, sourceKey: ids.burger, imageMime: "image/jpeg" });
     expect(p[0]!.summary).toMatch(/^🍔 Burger maison : à découvrir dès maintenant chez Le Patio/);
     expect(p[2]!.summary).toMatch(/^📸 /); // photo au nom de fichier : texte général, jamais « IMG_… »
     expect(p.map((x) => x.summary).join(" ")).not.toMatch(/IMG|unnamed/i);
-    expect(p[1]).toMatchObject({ photoMediaId: ids.img1, imageMime: "image/png" });
+    expect(p[1]).toMatchObject({ photoMediaId: ids.img1, imageMime: "image/jpeg" });
     expect(p[2]).toMatchObject({ photoMediaId: ids.img2, imageMime: "image/jpeg" }); // WebP → JPEG
     expect(p[2]!.image!.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
     // Toutes utilisées (la mini photo est trop petite pour Google) : on reprend la plus anciennement publiée.
@@ -135,6 +134,68 @@ describe("photos des actualités Google", () => {
     expect(lib.photos[0]).toMatchObject({ id: ids.mini, unusable: true, rank: null }); // jamais utilisée mais trop petite : signalée
     expect(lib.photos.find((x) => x.rank === 1)!.id).toBe(ids.img1); // la plus anciennement publiée passe ensuite
     expect(lib.unused).toBe(1);
+  });
+
+  it("page « Mes photos » : au-delà de 200 photos, la dernière ajoutée est lue et comptée", async () => {
+    const before = await googlePhotoLibrary(A.ctx, est);
+    const data = Buffer.from("x");
+    const rows = Array.from({ length: 230 }, (_, i) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      title: `Volume ${i}`,
+      source: "upload" as const,
+      mime: "image/jpeg",
+      data,
+      size: 1,
+      sha256: `volume-${i}`,
+      createdAt: new Date(Date.UTC(2030, 0, 1, 0, i)),
+    }));
+    const added = await db.insert(M).values(rows).returning({ id: M.id });
+    try {
+      const lib = await googlePhotoLibrary(A.ctx, est);
+      expect(lib.photos).toHaveLength(before.photos.length + 230);
+      expect(lib.unused).toBe(before.unused + 230);
+      expect(lib.photos.some((p) => p.title === "Volume 229")).toBe(true);
+    } finally {
+      for (const { id } of added) await db.delete(M).where(eq(M.id, id));
+    }
+  });
+
+  it("actualité expirée sans être publiée : sa photo redevient libre ; photos trop petites en tête : passées", async () => {
+    const kept = (await byDay()).filter((x) => x.photoMediaId === ids.img1);
+    const before = await googlePhotoLibrary(A.ctx, est);
+    await db.update(G).set({ status: "expire" }).where(eq(G.photoMediaId, ids.img1!));
+    const [mini] = await db.select().from(M).where(eq(M.id, ids.mini!));
+    const small = await db
+      .insert(M)
+      .values(
+        Array.from({ length: 6 }, (_, i) => ({
+          organizationId: A.org.id,
+          establishmentId: est,
+          title: `Petite ${i}`,
+          source: "upload" as const,
+          mime: mini!.mime,
+          data: mini!.data,
+          size: mini!.size,
+          sha256: `petite-${i}`,
+          createdAt: new Date(Date.UTC(2020, 0, 1, 0, i)),
+        })),
+      )
+      .returning({ id: M.id });
+    try {
+      const lib = await googlePhotoLibrary(A.ctx, est);
+      expect(lib.photos.find((x) => x.id === ids.img1)).toMatchObject({ posts: 0, lastPostAt: null });
+      expect(lib.unused).toBe(before.unused + 1 + small.length);
+      expect(await generateGooglePostDrafts(runOn("2026-12-06"))).toBe(1);
+      const made = (await byDay()).at(-1)!;
+      expect(made.photoMediaId).toBe(ids.img1);
+      expect(made.image).not.toBeNull();
+      await db.delete(G).where(eq(G.id, made.id));
+    } finally {
+      for (const { id } of small) await db.delete(M).where(eq(M.id, id));
+      for (const k of kept) await db.update(G).set({ status: k.status }).where(eq(G.id, k.id));
+      await db.update(schema.googlePostSettings).set({ lastGeneratedAt: null });
+    }
   });
 
   it("réglage « Mes photos » coupé : aucune photo jointe", async () => {

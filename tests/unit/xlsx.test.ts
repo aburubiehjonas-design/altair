@@ -68,6 +68,9 @@ describe("export Excel natif", () => {
     expect(sheet).toContain('<c r="C2"><v>3</v></c>');
     const styles = strFromU8(z["xl/styles.xml"]!);
     expect(styles).toContain('formatCode="#,##0.00\\ &quot;€&quot;"');
-    expect(styles).toContain('<cellXfs count="4">');
+    // Défaut, en-tête, euros, date, deux décimales, trois pourcentages : le nombre annoncé est celui des styles écrits, sinon Excel répare.
+    const declared = /<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/.exec(styles)!;
+    expect(declared[1]).toBe("8");
+    expect(declared[2]!.match(/<xf /g)).toHaveLength(8);
   });
 });

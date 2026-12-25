@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Alert, Button } from "@/components/ui/primitives";
 import { AltairWordmark } from "./logo";
 
 /**
@@ -29,6 +30,18 @@ export function PublicLinkInvalid({ children }: { children: React.ReactNode }) {
       >
         Aller sur le site ALTAIR
       </Link>
+    </div>
+  );
+}
+
+/** Réseau coupé à l'ouverture du lien : le dire et proposer de réessayer, au lieu d'un « Chargement… » sans fin. */
+export function PublicLinkOffline({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="space-y-3" data-link-offline>
+      <Alert tone="danger" title="La page n'a pas pu être chargée. Vérifiez votre connexion, puis réessayez." />
+      <Button type="button" className="h-11 w-full" onClick={onRetry}>
+        Réessayer
+      </Button>
     </div>
   );
 }

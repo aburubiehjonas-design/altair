@@ -1,7 +1,8 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
@@ -15,6 +16,8 @@ import {
   decideCorrectiveAction,
   reportCorrectiveAction,
 } from "@/lib/services/haccp/haccp-corrective";
+import { closeFalseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
+import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -23,11 +26,11 @@ function toError(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[haccp auto]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const TOKEN_LABEL =
-  "Jeton de la sonde, montré une seule fois : à coller dans la passerelle de la sonde (en-tête Authorization: Bearer …).";
+  "Clé de la sonde, montrée une seule fois : à coller dans la passerelle de la sonde (en-tête Authorization: Bearer …).";
 
 export async function createSensorAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -58,7 +61,7 @@ export async function rotateSensorAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/haccp", "layout");
   return {
     status: "success",
-    message: "Nouveau jeton créé : l'ancien ne fonctionne plus.",
+    message: "Nouvelle clé créée : l'ancienne ne fonctionne plus. Collez la nouvelle dans la passerelle.",
     link: token,
     linkLabel: TOKEN_LABEL,
   };
@@ -99,6 +102,8 @@ export async function simulateSensorAction(_p: FormState, f: FormData): Promise<
 
 export async function closeCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   let closed = false;
   try {
@@ -134,16 +139,37 @@ export async function decideCorrectiveActionAction(_p: FormState, f: FormData): 
 
 export async function reportCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      await reportCorrectiveAction(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        title: str(f, "title"),
+        detail: str(f, "detail"),
+      });
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    return { status: "success", message: "Écart enregistré au registre des actions correctives." };
+  });
+}
+
+/** C01-058 : écarts « relevés incomplets » ouverts à tort, clos ensemble avec l'explication. */
+export async function closeFalseGapsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("haccp.manage");
+  let n: number;
   try {
-    await reportCorrectiveAction(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      title: str(f, "title"),
-      detail: str(f, "detail"),
-    });
+    n = await closeFalseReadingGaps(s.ctx, str(f, "establishmentId"));
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  return { status: "success", message: "Écart enregistré au registre des actions correctives." };
+  return {
+    status: "success",
+    message: n ? `${pluriel(n, "écart clos", "écarts clos")} avec l'explication.` : "Aucun écart ouvert à tort.",
+  };
 }

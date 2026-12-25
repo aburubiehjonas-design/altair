@@ -3,16 +3,19 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { serviceDayBetween } from "@/lib/db/service-day";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { pageDemandee } from "@/lib/format/pagination";
 import { contient } from "@/lib/db/contient";
+import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
-import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import {
   PRODUCT_TEMP_KINDS,
   TRACE_USAGES,
@@ -21,6 +24,8 @@ import {
   productTempCheck,
   type ProductTempKind,
   type TraceUsage,
+  DLC_TROP_LOIN,
+  dlcTropLoin,
 } from "@/lib/haccp/rules";
 import { ALLERGEN_CODES } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
@@ -31,6 +36,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
+import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -72,7 +78,8 @@ export const traceSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "DLC invalide")
+    .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
   usage: z.enum(TRACE_USAGES.map((u) => u.code) as [TraceUsage, ...TraceUsage[]], { message: "Utilisation invalide" }),
   lotNumber: optText(60),
   allergens: z.array(z.enum(ALLERGEN_CODES)).max(14).default([]),
@@ -128,6 +135,8 @@ export async function recordTrace(
   input: TraceInput,
   photo: Uint8Array[] | Uint8Array | null,
   dbx: DB = defaultDb,
+  /** Heure de la photo, prise avant l'envoi (rafale) ; `created_at` garde l'heure de réception. */
+  takenAt?: Date,
 ) {
   assertPermission(ctx, "haccp.record");
   const data = traceSchema.parse(input);
@@ -164,6 +173,7 @@ export async function recordTrace(
         productionName: data.productionName,
         comment: data.comment,
         recordedBy: ctx.userId,
+        ...(takenAt ? { takenAt } : {}),
       })
       .returning({ id: schema.traceLabels.id, takenAt: schema.traceLabels.takenAt });
     await insertPhotos(tx, ctx, row!.id, data.establishmentId, photos);
@@ -173,7 +183,7 @@ export async function recordTrace(
       action: "trace.record",
       entityType: "trace_label",
       entityId: row!.id,
-      after: { ...data, photos: photos.length },
+      after: { ...data, photos: photos.length, ...(takenAt ? { takenAt: takenAt.toISOString() } : {}) },
     });
     return row!;
   });
@@ -282,7 +292,37 @@ const traceColumns = {
   cancelReason: schema.traceLabels.cancelReason,
 };
 
-/** Historique, avec recherche (produit, lot, marque, fournisseur, production) pour un retrait-rappel. */
+/** Étiquettes d'une période, avec recherche (produit, lot, marque, fournisseur, production). */
+function tracesWhere(ctx: AccessContext, establishmentIds: string[], period: Period, search?: string | null) {
+  const t = schema.traceLabels;
+  const q = search?.trim().slice(0, 80);
+  const like = q ? `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%` : null;
+  return and(
+    eq(t.organizationId, ctx.organizationId),
+    inArray(t.establishmentId, establishmentIds),
+    serviceDayBetween(t.takenAt, period.from, period.to),
+    q && like
+      ? or(
+          contient(t.productLabel, like),
+          lotContient(t.lotNumber, q),
+          contient(t.brand, like),
+          contient(t.supplierName, like),
+          contient(t.productionName, like),
+        )
+      : undefined,
+  );
+}
+
+const selectTraces = (dbx: DB, where: SQL | undefined) =>
+  dbx
+    .select({ ...traceColumns, establishmentName: schema.establishments.name, by: schema.users.displayName })
+    .from(schema.traceLabels)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.traceLabels.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, schema.traceLabels.recordedBy))
+    .where(where)
+    .orderBy(desc(schema.traceLabels.takenAt), schema.traceLabels.id);
+
+/** Historique, avec recherche, pour un export ou un dossier : `limit` lignes au plus, l'appelant dit quand c'est coupé. */
 export async function listTraces(
   ctx: AccessContext,
   establishmentIds: string[],
@@ -293,32 +333,39 @@ export async function listTraces(
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
+  return selectTraces(dbx, tracesWhere(ctx, establishmentIds, period, opts.search)).limit(opts.limit ?? 2000);
+}
+
+/**
+ * Une page du registre, avec le nombre total d'étiquettes trouvées et celles à identifier, comptés par la base (C12-117) : une
+ * recherche de rappel sur trois ans s'arrêtait à 2 000 étiquettes sans le dire.
+ */
+export async function tracePage(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  opts: { search?: string | null; page?: string | string[]; size: number; completeId?: string | null },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
   const t = schema.traceLabels;
-  const q = opts.search?.trim().slice(0, 80);
-  const like = q ? `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%` : null;
-  return dbx
-    .select({ ...traceColumns, establishmentName: schema.establishments.name, by: schema.users.displayName })
+  const where = tracesWhere(ctx, [establishmentId], period, opts.search);
+  const aIdentifier = and(isNull(t.cancelledAt), eq(t.productLabel, UNIDENTIFIED_TRACE_LABEL));
+  const [count] = await dbx
+    .select({ total: sql<number>`count(*)::int`, pending: sql<number>`(count(*) FILTER (WHERE ${aIdentifier}))::int` })
     .from(t)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, t.establishmentId))
-    .innerJoin(schema.users, eq(schema.users.id, t.recordedBy))
-    .where(
-      and(
-        eq(t.organizationId, ctx.organizationId),
-        inArray(t.establishmentId, establishmentIds),
-        parisDayBetween(t.takenAt, period.from, period.to),
-        like
-          ? or(
-              contient(t.productLabel, like),
-              contient(t.lotNumber, like),
-              contient(t.brand, like),
-              contient(t.supplierName, like),
-              contient(t.productionName, like),
-            )
-          : undefined,
-      ),
-    )
-    .orderBy(desc(t.takenAt))
-    .limit(opts.limit ?? 2000);
+    .where(where);
+  const { page, pages, debut } = pageDemandee(opts.page, count!.total, opts.size);
+  const rows = await selectTraces(dbx, where).limit(opts.size).offset(debut);
+  const [toComplete] =
+    opts.completeId && isUuid(opts.completeId)
+      ? await selectTraces(
+          dbx,
+          and(where, eq(t.id, opts.completeId), eq(t.productLabel, UNIDENTIFIED_TRACE_LABEL)),
+        ).limit(1)
+      : [];
+  return { rows, total: count!.total, pending: count!.pending, page, pages, toComplete: toComplete ?? null };
 }
 
 /** Une photo par son identifiant ; un identifiant d'étiquette (anciens liens) donne sa première photo visible. */
@@ -379,7 +426,7 @@ export async function readTracePhotoThumb(ctx: AccessContext, id: string, dbx: D
 
 export async function cancelTrace(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -400,6 +447,26 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
       .where(and(eq(schema.traceLabels.id, id), isNull(schema.traceLabels.cancelledAt)))
       .returning({ id: schema.traceLabels.id });
     if (!done) throw new HaccpError("Cet enregistrement est déjà annulé.");
+    // C01-097 : l'étiquette de cuisine du même lot suit. Elle restait valable et s'imprimait encore.
+    const K = schema.kitchenLabels;
+    const linked = await tx
+      .update(K)
+      .set({
+        cancelledAt: new Date(),
+        cancelledBy: ctx.userId,
+        cancelReason: `Annulée depuis la traçabilité : ${why}`.slice(0, 300),
+      })
+      .where(and(eq(K.organizationId, ctx.organizationId), eq(K.traceLabelId, id), isNull(K.cancelledAt)))
+      .returning({ id: K.id, lotNumber: K.lotNumber });
+    for (const k of linked)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "kitchen_label.cancel",
+        entityType: "kitchen_label",
+        entityId: k.id,
+        after: { reason: why, lotNumber: k.lotNumber, traceLabelId: id },
+      });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -429,7 +496,13 @@ export async function completeTrace(
   if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   const T = schema.traceLabels;
   const [old] = await dbx
-    .select({ id: T.id, establishmentId: T.establishmentId, productLabel: T.productLabel, cancelledAt: T.cancelledAt })
+    .select({
+      id: T.id,
+      establishmentId: T.establishmentId,
+      productLabel: T.productLabel,
+      takenAt: T.takenAt,
+      cancelledAt: T.cancelledAt,
+    })
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
   if (!old) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
@@ -447,6 +520,8 @@ export async function completeTrace(
       .values({
         organizationId: ctx.organizationId,
         establishmentId: old.establishmentId,
+        // C01-079 : l'heure de la photo, pas celle où quelqu'un complète. La recherche d'un lot rappelé se fait autour d'elle.
+        takenAt: old.takenAt,
         itemId: data.itemId,
         productLabel: data.productLabel,
         brand: data.brand,
@@ -587,7 +662,8 @@ export async function finishProductTemperature(
   // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
   if (r.kind === "refroidissement") return finishCooling(ctx, input, now, dbx);
   const t = temp(input.temperature);
-  const minutes = Math.round((now.getTime() - new Date(r.startAt).getTime()) / 60_000);
+  // Minutes entamées comptées : 60 min 20 s dépasse une heure (arrondi au plus proche, c'était jugé conforme).
+  const minutes = Math.ceil((now.getTime() - new Date(r.startAt).getTime()) / 60_000);
   const check = productTempCheck(r.kind as ProductTempKind, r.startTemp, t, minutes);
   const action = input.correctiveAction?.trim() || null;
   if (!check.conform && !action)
@@ -664,7 +740,7 @@ export async function listProductTemperatures(
         opts.excludeKind ? ne(p.kind, opts.excludeKind) : undefined,
         opts.inProgressOnly
           ? and(eq(p.status, "en_cours"), isNull(p.cancelledAt))
-          : parisDayBetween(p.startAt, period.from, period.to),
+          : serviceDayBetween(p.startAt, period.from, period.to),
       ),
     )
     .orderBy(desc(p.startAt))
@@ -673,7 +749,7 @@ export async function listProductTemperatures(
 
 export async function cancelProductTemperature(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -700,6 +776,11 @@ export async function cancelProductTemperature(ctx: AccessContext, id: string, r
       entityId: id,
       before: r,
       after: row,
+    });
+    await closeForCancelledSourceTx(tx, ctx, {
+      source: r.kind === "refroidissement" ? "refroidissement" : "temperature_produit",
+      sourceIds: [id],
+      why,
     });
   });
 }
@@ -739,6 +820,7 @@ export async function traceStats(
       last: sql<Date | null>`max(${p.startAt})`,
       total: sql<number>`count(*)::int`,
       nc: sql<number>`count(*) filter (where ${p.conform} = false and ${p.startAt} >= ${since})::int`,
+      ncCooling: sql<number>`count(*) filter (where ${p.conform} = false and ${p.startAt} >= ${since} and ${p.kind} = 'refroidissement')::int`,
       inProgress: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} <> 'refroidissement')::int`,
       cooling: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement')::int`,
       // HACCP-15 : un refroidissement déjà passé sous la cible dans le délai n'est pas « hors délai » : il ne manque que
@@ -761,6 +843,7 @@ export async function traceStats(
     },
     cooling: { inProgress: Number(ps!.cooling), late: Number(ps!.coolingLate), endDue: Number(ps!.coolingEndDue) },
     nonConform7d: Number(ps!.nc),
+    nonConform: { refroidissement: Number(ps!.ncCooling), produit: Number(ps!.nc) - Number(ps!.ncCooling) },
     today: parisDay(now),
   };
 }

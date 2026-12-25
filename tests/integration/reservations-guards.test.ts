@@ -4,14 +4,10 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
-import {
-  availability,
-  createReservation,
-  dayAgenda,
-  saveService,
-  seatWalkIn,
-  updateReservation,
-} from "@/lib/services/reservations/reservations";
+import { availability, dayAgenda } from "@/lib/services/reservations/reservations-agenda";
+import { createReservation, updateReservation } from "@/lib/services/reservations/reservations";
+import { saveService } from "@/lib/services/reservations/reservations-services";
+import { seatWalkIn } from "@/lib/services/reservations/reservations-salle";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -232,4 +228,22 @@ describe("garde-fous des réservations", () => {
       ),
     ).rejects.toThrow(/pas disponible/);
   });
+});
+
+it("C07-081 : le même service ajouté deux fois (renvoi après une coupure) n'existe qu'une fois", async () => {
+  const brunch = {
+    establishmentId: est,
+    name: "Brunch",
+    weekdays: [7],
+    firstTime: "11:00",
+    lastTime: "13:00",
+    slotMinutes: 30,
+    slotCapacity: null,
+    serviceCapacity: 20,
+    durationMinutes: 90,
+  };
+  const [a, b] = await Promise.all([saveService(A.ctx, null, brunch), saveService(A.ctx, null, brunch)]);
+  expect(b.id).toBe(a.id);
+  // Mêmes horaires un autre jour : un vrai second service.
+  expect((await saveService(A.ctx, null, { ...brunch, weekdays: [6] })).id).not.toBe(a.id);
 });

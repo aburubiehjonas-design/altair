@@ -51,14 +51,24 @@ export async function verifyAuditChain(ctx: AccessContext, dbx: DB = defaultDb):
  */
 export const AUDIT_CHECK_HOUR = 3;
 const DAY_MS = 20 * 3600_000;
+/**
+ * Durée d'un passage (C12-005) : au-delà, les sociétés restantes attendent le passage suivant, 15 minutes plus tard, pour
+ * ne pas retarder les alertes HACCP et les e-mails de la même passe. L'ordre est tiré au hasard : une société dont le
+ * contrôle échoue ne passe pas toujours devant les autres.
+ */
+export const AUDIT_CHECK_BUDGET_MS = 60_000;
 
 export async function checkOneChain(organizationId: string, now: Date, dbx: DB = defaultDb) {
   const C = schema.auditChainChecks;
   const t0 = Date.now();
   const [bad, count, last, prev] = await Promise.all([
-    dbx.execute<{ chain_seq: string | null; reason: string }>(
-      sql`SELECT chain_seq, reason FROM altair_audit_verify(${organizationId})`,
-    ),
+    // Une longue chaîne dépasse le délai de 30 s des pages : le contrôle de la nuit a le sien.
+    dbx.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL statement_timeout = '5min'`);
+      return tx.execute<{ chain_seq: string | null; reason: string }>(
+        sql`SELECT chain_seq, reason FROM altair_audit_verify(${organizationId})`,
+      );
+    }),
     dbx.execute<{ n: string }>(sql`SELECT count(*)::text AS n FROM audit_log WHERE chain_key = ${organizationId}`),
     dbx.execute<{ s: string; h: string }>(
       sql`SELECT chain_seq::text AS s, row_hash AS h FROM audit_log WHERE chain_key = ${organizationId} ORDER BY chain_seq DESC LIMIT 1`,
@@ -106,12 +116,21 @@ export async function checkOneChain(organizationId: string, now: Date, dbx: DB =
   return row!;
 }
 
+type PlatformChain = "intact" | "altere" | "impossible";
+
 export async function runAuditChainChecks(
   now = new Date(),
-  opts: { hour?: number; force?: boolean } = {},
+  opts: { hour?: number; force?: boolean; budgetMs?: number } = {},
   dbx: DB = defaultDb,
 ) {
-  const out = { checked: 0, broken: 0 };
+  const out = {
+    checked: 0,
+    broken: 0,
+    left: 0,
+    failed: 0,
+    platformOk: null as boolean | null,
+    platform: null as null | PlatformChain,
+  };
   if (!opts.force && (opts.hour ?? AUDIT_CHECK_HOUR) < AUDIT_CHECK_HOUR) return out;
   const C = schema.auditChainChecks;
   const orgs = await dbx
@@ -119,8 +138,15 @@ export async function runAuditChainChecks(
     .from(schema.organizations)
     .where(
       sql`NOT EXISTS (SELECT 1 FROM ${C} c WHERE c.organization_id = ${schema.organizations.id} AND c.checked_at > ${new Date(now.getTime() - DAY_MS)})`,
-    );
-  for (const o of orgs) {
+    )
+    .orderBy(sql`random()`);
+  if (orgs.length === 0) return out;
+  const t0 = Date.now();
+  for (const [i, o] of orgs.entries()) {
+    if (Date.now() - t0 >= (opts.budgetMs ?? AUDIT_CHECK_BUDGET_MS)) {
+      out.left = orgs.length - i;
+      break;
+    }
     try {
       const r = await checkOneChain(o.id, now, dbx);
       out.checked++;
@@ -135,10 +161,38 @@ export async function runAuditChainChecks(
         href: "/administration/journal",
       });
     } catch (e) {
+      out.failed++;
       console.error(`[audit] contrôle de la chaîne en échec pour ${o.id}`, e);
     }
   }
+  // Dernier passage de la nuit : la chaîne des lignes sans restaurant (administration, clients supprimés).
+  if (out.left === 0) {
+    out.platformOk = await checkPlatformChain(dbx);
+    out.platform = out.platformOk === null ? "impossible" : out.platformOk ? "intact" : "altere";
+  }
   return out;
+}
+
+/**
+ * Chaîne « plateforme » (C12-008) : aucune société n'est à prévenir, une anomalie part donc dans le journal des erreurs du
+ * serveur (Sentry). Ne lève jamais ; null : contrôle impossible.
+ */
+async function checkPlatformChain(dbx: DB): Promise<boolean | null> {
+  try {
+    const bad = await dbx.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL statement_timeout = '5min'`);
+      return tx.execute<{ chain_seq: string | null; reason: string }>(
+        sql`SELECT chain_seq, reason FROM altair_audit_verify('plateforme')`,
+      );
+    });
+    const b = bad.rows[0];
+    if (!b) return true;
+    console.error(`[audit] journal de la plateforme altéré : ${b.reason} (ligne n° ${b.chain_seq ?? "inconnue"})`);
+    return false;
+  } catch (e) {
+    console.error("[audit] contrôle du journal de la plateforme en échec", e);
+    return null;
+  }
 }
 
 /** Dernier contrôle de la nuit, pour l'écran du journal. */

@@ -1,0 +1,344 @@
+/**
+ * Index des réglages (audit 360° C07-001, 23/12/2026) : chaque réglage courant avec les mots que l'on tape pour le trouver
+ * (« SIRET », « tampon », « rôle », « mot de passe »). Utilisé par la recherche (/recherche et Ctrl K). Règle pure : on ne
+ * propose que les réglages permis au compte, avec le même droit que la garde de la page ; les pages d'un module fermé sont
+ * retirées ensuite par `openSearchGroups`, comme tous les résultats.
+ */
+import type { Permission } from "@/lib/auth/permissions";
+import { bestMatches, matchRank, searchKey } from "@/lib/search/pages";
+import type { SearchGroup } from "@/lib/services/core/search";
+import { moduleSettingsFor } from "./module-settings";
+
+/** Fiche du restaurant en cours : l'adresse choisit le restaurant retenu (voir la page de la fiche). */
+export const CURRENT_ESTABLISHMENT = "courant";
+const FICHE = `/administration/etablissements/${CURRENT_ESTABLISHMENT}`;
+
+export type SettingEntry = {
+  href: string;
+  label: string;
+  /** Où il se trouve, montré sous son nom. */
+  where: string;
+  words: readonly string[];
+  /** Tous ces droits sont demandés (vide : tout le monde). */
+  permissions: readonly Permission[];
+  /** Réservé au propriétaire avec accès à tous les restaurants. */
+  owner?: boolean;
+  /** Concerne un restaurant : rien à montrer dans la console d'ALTAIR. */
+  restaurant?: boolean;
+};
+
+export const SETTINGS: readonly SettingEntry[] = [
+  {
+    href: "/profil",
+    label: "Mon compte",
+    where: "Réglages",
+    words: [
+      "mot de passe",
+      "mdp",
+      "prenom",
+      "photo de profil",
+      "mon nom",
+      "mon e-mail",
+      "profil",
+      "deconnexion",
+      "mes acces",
+      "application",
+    ],
+    permissions: [],
+  },
+  {
+    href: "/profil/appareils",
+    label: "Appareils connectés",
+    where: "Mon compte",
+    words: ["session", "telephone perdu", "deconnecter un appareil", "securite"],
+    permissions: [],
+  },
+  {
+    href: "/notifications/preferences",
+    label: "Mes notifications",
+    where: "Mon compte",
+    words: ["alerte", "rappel", "push", "e-mail recu", "silence"],
+    permissions: [],
+  },
+  {
+    href: FICHE,
+    label: "Fiche du restaurant",
+    where: "Mes restaurants › Identité",
+    words: [
+      "siret",
+      "adresse",
+      "code postal",
+      "ville",
+      "code ape",
+      "naf",
+      "convention collective",
+      "idcc",
+      "telephone du restaurant",
+      "telephone restaurant",
+      "nom du restaurant",
+      "e-mail du restaurant",
+      "supprimer un restaurant",
+      "etablissement",
+    ],
+    permissions: ["structure.manage"],
+    restaurant: true,
+  },
+  {
+    href: `${FICHE}?onglet=employeur`,
+    label: "Mentions employeur",
+    where: "Mes restaurants › Employeur",
+    words: [
+      "urssaf",
+      "dpae",
+      "representant legal",
+      "gerant",
+      "president",
+      "mutuelle",
+      "retraite",
+      "prevoyance",
+      "medecine du travail",
+      "sante au travail",
+      "siege social",
+    ],
+    permissions: ["structure.manage", "team.manage"],
+    restaurant: true,
+  },
+  {
+    href: `${FICHE}?onglet=signature`,
+    label: "Signature et tampon",
+    where: "Mes restaurants › Signature",
+    words: ["paraphe", "cachet", "signataire", "signer les contrats"],
+    permissions: ["structure.manage", "team.manage"],
+    restaurant: true,
+  },
+  {
+    href: "/administration",
+    label: "Mes restaurants et sociétés",
+    where: "Réglages",
+    words: [
+      "societe",
+      "holding",
+      "participation",
+      "associe",
+      "actionnaire",
+      "siren",
+      "tva intracommunautaire",
+      "nouvel etablissement",
+      "ajouter un restaurant",
+      "supprimer une societe",
+      "exercice comptable",
+      "mois de cloture",
+      "impot sur les societes",
+      "dsn",
+    ],
+    permissions: ["structure.view"],
+    restaurant: true,
+  },
+  {
+    href: "/administration/membres",
+    label: "Équipe et accès",
+    where: "Réglages",
+    words: [
+      "inviter",
+      "associe",
+      "collegue",
+      "role",
+      "permission",
+      "droit",
+      "acces",
+      "utilisateur",
+      "membre",
+      "administrateur",
+      "comptable",
+      "lecture seule",
+    ],
+    permissions: ["members.manage"],
+  },
+  {
+    href: "/administration/connexions",
+    label: "Connexions",
+    where: "Réglages",
+    words: [
+      "google",
+      "facebook",
+      "instagram",
+      "xiaohongshu",
+      "club des groupes",
+      "relier un compte",
+      "logiciel",
+      "integration",
+      "api",
+    ],
+    permissions: [],
+    restaurant: true,
+  },
+  {
+    href: "/equipe/emails",
+    label: "Boîte d'envoi des e-mails",
+    where: "Connexions",
+    words: ["gmail", "smtp", "adresse d'envoi", "signature d'e-mail", "expediteur"],
+    permissions: ["team.view", "connect.manage"],
+    restaurant: true,
+  },
+  {
+    href: "/ventes/caisse",
+    label: "Caisse Cashpad",
+    where: "Connexions",
+    words: ["cashpad", "caisse", "logiciel de caisse"],
+    permissions: ["sales.view"],
+    restaurant: true,
+  },
+  {
+    href: "/banque/pennylane",
+    label: "Pennylane",
+    where: "Connexions",
+    words: ["pennylane", "comptabilite", "expert comptable", "banque"],
+    permissions: ["bank.view"],
+    restaurant: true,
+  },
+  {
+    href: "/haccp/etiquettes",
+    label: "Imprimante d'étiquettes",
+    where: "HACCP › Étiquettes",
+    words: ["imprimante", "imprimer une etiquette", "bluetooth"],
+    permissions: ["haccp.view"],
+    restaurant: true,
+  },
+  {
+    href: "/reputation/lien",
+    label: "Logo de la carte d'avis",
+    where: "Marketing › Lien et QR code d'avis",
+    words: ["logo", "carte d'avis"],
+    permissions: ["reviews.view"],
+    restaurant: true,
+  },
+  {
+    href: "/administration/modules",
+    label: "Réglages des modules",
+    where: "Réglages",
+    words: ["parametre", "module", "option", "reglage", "personnaliser"],
+    permissions: ["structure.view"],
+    restaurant: true,
+  },
+  {
+    href: "/administration/journal",
+    label: "Journal et données",
+    where: "Réglages",
+    words: ["journal", "historique des actions", "qui a fait quoi", "exporter", "archive", "sauvegarde", "telecharger"],
+    permissions: ["audit.view"],
+  },
+  {
+    href: "/administration/donnees/conservation",
+    label: "Durées de conservation",
+    where: "Journal et données",
+    words: ["rgpd", "conservation", "donnees personnelles", "effacement", "cnil"],
+    permissions: ["privacy.view"],
+    restaurant: true,
+  },
+  {
+    href: "/administration/fermer",
+    label: "Fermer mon compte",
+    where: "Journal et données",
+    words: ["fermer", "resilier", "supprimer mon compte", "quitter altair", "cloturer"],
+    permissions: [],
+    owner: true,
+    restaurant: true,
+  },
+];
+
+/** Mots en plus pour les réglages d'un module (leur nom et leur description servent déjà). */
+const MODULE_WORDS: Record<string, readonly string[]> = {
+  "/haccp/heures": [
+    "heures releves",
+    "horaires d'ouverture",
+    "jours de fermeture",
+    "fermer le restaurant",
+    "fermer un jour",
+    "rappel",
+  ],
+  "/haccp/equipements": ["frigo", "congelateur", "chambre froide", "temperature"],
+  "/achats/reglages": ["seuil", "hausse de prix", "tolerance"],
+  "/pointeuse/reglages": ["photo pointage", "borne", "qr code", "badgeuse"],
+  "/planning/modeles": ["shift", "horaires types", "favori"],
+  "/reputation/reponses": ["reponses avis", "avis google", "reponse automatique"],
+  "/reputation/actualites/reglages": ["actualites google", "publication automatique"],
+  "/rh/trames": ["contrat", "modele de contrat", "cdi", "cdd", "extra"],
+  "/ventes/reglages": ["famille", "service", "midi", "soir"],
+};
+const DEVICE_WORDS = ["tablette", "telephone", "appareil", "qr code", "ipad"];
+
+/** Réglages ouverts à ce compte : ceux d'ALTAIR, puis ceux de chaque module. */
+export function settingsFor(
+  visible: (slug: string) => boolean,
+  can: (p: Permission) => boolean,
+  opts: { console?: boolean; owner?: boolean } = {},
+): SettingEntry[] {
+  const general = SETTINGS.filter(
+    (e) => e.permissions.every(can) && (!e.owner || opts.owner === true) && !(opts.console && e.restaurant === true),
+  );
+  if (opts.console) return general;
+  const modules = moduleSettingsFor(visible, can).flatMap((c) =>
+    c.links.map((l) => ({
+      href: l.href,
+      label: l.href.endsWith("/appareils") ? `${l.label} ${c.label}` : l.label,
+      where: `Modules › ${c.label}`,
+      words: [l.hint, ...(l.href.endsWith("/appareils") ? DEVICE_WORDS : (MODULE_WORDS[l.href] ?? []))],
+      permissions: [l.permission],
+    })),
+  );
+  return [...general, ...modules];
+}
+
+/** Réglages qui correspondent à la recherche, les plus proches d'abord (mêmes règles que les pages). */
+export function searchSettings(entries: readonly SettingEntry[], rawQuery: string, limit = 6): SearchGroup | null {
+  const q = searchKey(rawQuery);
+  if (q.length < 2) return null;
+  const found = entries.flatMap((e) => {
+    const rank = matchRank(e.label, e.words, q, rawQuery);
+    return rank === null
+      ? []
+      : [{ item: { id: `reglage:${e.href}`, title: e.label, detail: e.where, href: e.href }, rank }];
+  });
+  return found.length ? { key: "reglages", label: "Réglages", ...bestMatches(found, limit) } : null;
+}
+
+/**
+ * Une fiche (salarié, produit, fournisseur…) répond mieux que cette page : son nom contient un mot qui commence par la
+ * recherche alors que la page lui ressemble seulement, ou le mot entier alors que la page ne le contient pas.
+ */
+const recordFirst = (g: SearchGroup, found: readonly SearchGroup[], rawQuery: string) => {
+  const q = searchKey(rawQuery);
+  if (q.length < 2 || !(g.weak || g.loose)) return false;
+  const word = g.weak ? ` ${q}` : ` ${q} `;
+  return found.some((f) => f.items.some((i) => ` ${searchKey(i.title)} `.includes(word)));
+};
+
+/**
+ * Réglages juste après les pages du menu ; une page déjà proposée comme réglage n'est pas répétée. Si l'un des deux n'a
+ * qu'une ressemblance et l'autre un vrai résultat, la ressemblance disparaît (« acompte » proposait « Mon compte »).
+ * Une simple ressemblance passe après les fiches qui portent vraiment le mot tapé : « camille » ouvrait « Familles et services ».
+ * Un réglage dont le titre est tapé en entier passe devant : « Mon compte » ouvrait d'abord « Compteurs de congés payés ».
+ */
+export function withSettings(
+  pages: SearchGroup | null,
+  settings: SearchGroup | null,
+  found: readonly SearchGroup[],
+  rawQuery = "",
+): SearchGroup[] {
+  const sure = [pages, settings].some((g) => g && !g.weak);
+  const [p, s] = [pages, settings].map((g) => (g && sure && g.weak ? null : g));
+  if (!s || !p) {
+    const only = p ?? s;
+    if (only && recordFirst(only, found, rawQuery)) return [...found, only];
+  }
+  if (!s) return p ? [p, ...found] : [...found];
+  // Page du menu tapée par son titre exact (« Mes restaurants ») : elle reste devant, et n'est pas répétée comme réglage.
+  const keep = p?.exact && !s.exact ? p.items[0]!.href : null;
+  const settingItems = s.items.filter((i) => i.href !== keep);
+  const shown = new Set(settingItems.map((i) => i.href));
+  const left = p?.items.filter((i) => !shown.has(i.href)) ?? [];
+  const others = p && left.length ? [{ ...p, items: left }] : [];
+  const rest = settingItems.length ? [{ ...s, items: settingItems }] : [];
+  if (p && recordFirst(p, found, rawQuery) && recordFirst(s, found, rawQuery)) return [...found, ...others, ...rest];
+  return s.exact || (p?.shortened && !s.weak) ? [...rest, ...others, ...found] : [...others, ...rest, ...found];
+}

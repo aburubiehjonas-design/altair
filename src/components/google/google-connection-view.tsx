@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { googleOAuthConfig } from "@/lib/services/account/google-account";
+import { googleOAuthConfig, GoogleAccountError } from "@/lib/services/account/google-account";
 import { getGoogleStatus, listGoogleLocations } from "@/lib/services/marketing/google-business";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Select } from "@/components/ui/primitives";
 import { setLocationAction, syncNowAction } from "@/app/(app)/reputation/google-actions";
 import { GoogleConnectTutorial } from "@/components/google/google-connect-tutorial";
 import { GoogleError } from "@/lib/google/business";
+import { raisonLisible } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 
 const btn =
@@ -36,14 +37,18 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
   const canConnect = hasPermission(s.ctx, "connect.manage");
   const canSync = hasPermission(s.ctx, "reviews.manage");
   let locations: Awaited<ReturnType<typeof listGoogleLocations>> = [];
+  const skipped: string[] = []; // comptes que Google a refusé de lire
   let locError: string | null = null;
   // Compte relié mais Google n'a pas encore ouvert les API Business Profile au projet d'ALTAIR (quota 0 ou API non activées).
   let apiPending = false;
   if (st.connected && canConnect) {
     try {
-      locations = await listGoogleLocations(s.ctx);
+      locations = await listGoogleLocations(s.ctx, new Date(), undefined, undefined, skipped);
     } catch (e) {
-      locError = e instanceof Error ? e.message : "Liste des établissements Google indisponible.";
+      locError =
+        e instanceof GoogleError || e instanceof GoogleAccountError
+          ? e.message
+          : raisonLisible(e, "Liste des établissements Google indisponible.");
       apiPending = (e instanceof GoogleError && e.detail === "quota") || /quota 0/.test(locError);
     }
   }
@@ -229,6 +234,13 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                 <Alert tone="danger" title={locError} />
               </div>
             )}
+            {skipped.length > 0 && (
+              <div className="mb-3">
+                <Alert tone="warning" title={`Compte Google illisible pour le moment : ${skipped.join(", ")}`}>
+                  Ses fiches n&apos;apparaissent pas dans la liste. Rechargez la page plus tard.
+                </Alert>
+              </div>
+            )}
             <ul className="space-y-5">
               {st.establishments.map((e) => (
                 <li key={e.id} className="space-y-2" data-establishment={e.name}>
@@ -244,7 +256,9 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                   </div>
                   {e.location && (
                     <p className="text-xs text-muted">
-                      {e.lastSyncAt ? `Dernière lecture : ${stamp(e.lastSyncAt)}` : "Pas encore lue"}
+                      {e.lastSyncAt
+                        ? `${e.lastError ? "Dernier essai" : "Dernière lecture"} : ${stamp(e.lastSyncAt)}`
+                        : "Pas encore lue"}
                       {e.lastSync
                         ? ` · ${pluriel(e.lastSync.added, "ajouté")}, ${e.lastSync.updated} mis à jour, ${pluriel(e.lastSync.linked, "rattaché")}${e.lastSync.truncated ? " · anciens avis en cours d'import (1 000 de plus à chaque lecture, chaque minute)" : ""}`
                         : ""}
@@ -260,6 +274,11 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                         action={setLocationAction}
                         hidden={{ establishmentId: e.id }}
                         submit="Enregistrer"
+                        confirm={
+                          e.location
+                            ? "Enregistrer ce choix ? Si vous changez ou retirez la fiche, les avis lus sur l'ancienne et les réponses prévues sont retirés d'ALTAIR, et les publications automatiques sont coupées. Rien n'est supprimé sur Google."
+                            : undefined
+                        }
                         buttonClass={btn}
                         className="flex flex-wrap items-end gap-2 space-y-0"
                       >
@@ -277,6 +296,14 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                               <option key="" value="">
                                 Aucune
                               </option>,
+                              // Fiche reliée absente de la lecture : elle reste choisie, « Enregistrer » ne la délie pas.
+                              ...(e.location && !locations.some((l) => l.locationName === e.location)
+                                ? [
+                                    <option key={e.location} value={e.location}>
+                                      {e.title ?? "Fiche reliée"}
+                                    </option>,
+                                  ]
+                                : []),
                               ...locations.map((l) => (
                                 <option key={l.locationName} value={l.locationName}>
                                   {l.title}
@@ -292,7 +319,7 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                       <ActionForm
                         action={syncNowAction}
                         hidden={{ establishmentId: e.id }}
-                        submit="Synchroniser maintenant"
+                        submit="Lire maintenant"
                         pending="Lecture…"
                         buttonClass={btn}
                       />

@@ -1,8 +1,9 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { cumulativeBalances } from "@/lib/services/team/planning";
+import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { dstWeekendDays, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -161,5 +162,38 @@ describe("compteurs d'heures du planning", () => {
     await punch("2026-10-21", "out", "2026-10-21T21:00:00+02:00", "a_valider");
     const after = (await cumulativeBalances(A.ctx, est, "2026-10-26")).get(autumn)!.minutes;
     expect(after - before).toBe(5 * 60);
+  });
+
+  it("chiffre gardé en mémoire : juste après un shift modifié, ajouté, supprimé, et pour chaque semaine affichée (C10-006)", async () => {
+    const S = schema.shifts;
+    const minutes = async (week = "2026-10-26") => (await cumulativeBalances(A.ctx, est, week)).get(spring)!.minutes;
+    const start = await minutes();
+    expect(await minutes()).toBe(start);
+    const row = {
+      team: "Salle",
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      createdBy: A.ctx.userId,
+      breakMinutes: 0,
+    };
+    const [added] = await db
+      .insert(S)
+      .values({ ...row, employeeId: spring, date: "2026-10-27", startTime: "10:00", endTime: "14:00" })
+      .returning({ id: S.id });
+    expect(await minutes()).toBe(start + 4 * 60);
+    // Semaine d'avant : le shift ajouté n'y compte pas, la mémoire est la même pour toute l'année.
+    expect((await minutes("2026-10-19")) - (start + 35 * 60)).toBe(0);
+    await db.update(S).set({ endTime: "16:00" }).where(eq(S.id, added!.id));
+    expect(await minutes()).toBe(start + 6 * 60);
+    await db.update(S).set({ noShow: true, validatedAt: new Date() }).where(eq(S.id, added!.id));
+    expect(await minutes()).toBe(start);
+    // Suppression et ajout dans la même transaction : même nombre de lignes, chiffre à jour quand même.
+    await db.transaction(async (tx) => {
+      await tx.delete(S).where(eq(S.id, added!.id));
+      await tx
+        .insert(S)
+        .values({ ...row, employeeId: spring, date: "2026-10-28", startTime: "08:00", endTime: "09:00" });
+    });
+    expect(await minutes()).toBe(start + 60);
   });
 });

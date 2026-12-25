@@ -15,18 +15,21 @@ import {
   waiveCreditRemainderAction,
   type CreditState,
 } from "./actions";
+import { PhotoButtons } from "@/components/purchasing/photo-buttons";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D } from "@/lib/finance/decimal";
 import { Money, formatEUR } from "@/lib/finance/money";
+import { DraftFound, clearingDraft, useKeptDraft } from "@/components/ui/kept-draft";
+import { parseCreditDraft, type CreditDraft } from "@/lib/purchasing/form-drafts";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: CreditState = { status: "idle", message: null };
 const norm = (v: string) => typedNumber(v);
 const fr = (v: string) => v.replace(".", ",");
-const cell = "h-10 text-meta lg:h-9";
-const GRID = "lg:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
+const cell = "h-10 text-meta xl:h-9";
+const GRID = "xl:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
 export type CreditLineInit = {
   itemId: string | null;
@@ -86,6 +89,7 @@ export function CreditRequestForm({
   reference,
   canAdjustStock,
   mercuriale = {},
+  draftKey,
 }: {
   establishments: { id: string; name: string }[];
   suppliers: { id: string; name: string }[];
@@ -104,8 +108,11 @@ export function CreditRequestForm({
   canAdjustStock: boolean;
   /** Prix mercuriale du fournisseur par produit (prix par unité de stock), pour préremplir une erreur de prix. */
   mercuriale?: Record<string, string>;
+  /** Saisie gardée sur l'appareil sous cette clé jusqu'à l'enregistrement. */
+  draftKey: string;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createCreditRequestAction), idle);
+  const send = useMemo(() => clearingDraft(draftKey, createCreditRequestAction), [draftKey]);
+  const [s, a, p] = useActionState(sansCoupure(send, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const locked = !!(defaults.purchaseOrderId || defaults.invoiceId);
   const [head, setHead] = useState({
@@ -114,6 +121,8 @@ export function CreditRequestForm({
     requestDate: defaults.requestDate,
     comment: "",
   });
+  // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
+  if (useChanged(defaults.establishmentId)) setHead({ ...head, establishmentId: defaults.establishmentId });
   const [removeFromStock, setRemoveFromStock] = useState(false);
   const blank = (): CreditLineInit => ({
     itemId: null,
@@ -128,6 +137,23 @@ export function CreditRequestForm({
   const [lines, setLines] = useState<Line[]>(() =>
     (initialLines.length ? initialLines : locked ? [] : [blank()]).map(withKey),
   );
+  const current: CreditDraft = {
+    head,
+    removeFromStock,
+    lines: lines.map(({ key: _k, ...l }) => ({
+      itemId: l.itemId,
+      label: l.label,
+      unit: l.unit,
+      category: l.category,
+      reason: l.reason,
+      quantity: l.quantity,
+      unitPriceHt: l.unitPriceHt,
+      note: l.note,
+      expectedUnitPriceHt: l.expectedUnitPriceHt ?? "",
+      deliveredUnitPriceHt: l.deliveredUnitPriceHt ?? "",
+    })),
+  };
+  const draft = useKeptDraft(draftKey, JSON.stringify(initialLines), current, parseCreditDraft);
   const update = (key: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   // Prix mercuriale du fournisseur choisi à l'ouverture seulement (un autre fournisseur : prix à saisir).
@@ -161,6 +187,17 @@ export function CreditRequestForm({
     );
   const amounts = lines.map(amount);
   const total = useMemo(() => (amounts.every((x) => x) ? Money.sum(amounts as Money[]) : null), [amounts]);
+  // Bouton grisé : dire laquelle des lignes l'empêche, et pourquoi.
+  const blocking = amounts.findIndex((x) => !x);
+  const missing = !lines.length
+    ? "Ajoutez au moins un produit."
+    : blocking >= 0
+      ? isNum(norm(lines[blocking]!.quantity))
+        ? `Pour créer la demande, indiquez le prix HT de la ligne ${blocking + 1} (ex. 9,10).`
+        : `Pour créer la demande, corrigez la quantité de la ligne ${blocking + 1} (ex. 1,5).`
+      : total?.isZero()
+        ? "Le total demandé est de 0 € : vérifiez les quantités et les prix."
+        : null;
   const removable = lines.filter((l) => l.itemId && REMOVABLE.includes(l.reason));
   const payload = JSON.stringify({
     ...head,
@@ -177,7 +214,19 @@ export function CreditRequestForm({
   });
 
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-5">
+    <form data-brouillon="" action={a} onSubmit={aSubmit} className="space-y-5">
+      {draft.found && (
+        <DraftFound
+          title="Une demande commencée a été retrouvée sur cet appareil"
+          onTake={() => {
+            const f = draft.found!;
+            setHead(locked ? { ...head, requestDate: f.head.requestDate, comment: f.head.comment } : f.head);
+            setRemoveFromStock(f.removeFromStock);
+            setLines(f.lines.map((l) => ({ ...l, key: seq++ })));
+          }}
+          onDrop={draft.drop}
+        />
+      )}
       <input type="hidden" name="payload" value={payload} />
       <datalist id="cr-items">
         {items.map((i) => (
@@ -201,7 +250,9 @@ export function CreditRequestForm({
             disabled={locked}
             value={head.supplierId}
             onChange={(e) => setHead({ ...head, supplierId: e.target.value })}
+            required
           >
+            <option value="">Choisir un fournisseur…</option>
             {suppliers.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -242,7 +293,7 @@ export function CreditRequestForm({
 
       <div className="rounded-xl border border-border">
         <div
-          className={`${GRID} hidden gap-x-2 rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted lg:grid`}
+          className={`${GRID} hidden gap-x-2 rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted xl:grid`}
           aria-hidden
         >
           <span>Produit</span>
@@ -256,7 +307,7 @@ export function CreditRequestForm({
         <ul className="divide-y divide-border/60">
           {lines.map((l, i) => (
             <li key={l.key} className={`${GRID} grid grid-cols-2 items-start gap-x-2 gap-y-2 px-3 py-2.5`}>
-              <div className="col-span-2 lg:col-span-1">
+              <div className="col-span-2 xl:col-span-1">
                 <Input
                   aria-label={`Produit ${i + 1}`}
                   list="cr-items"
@@ -277,7 +328,7 @@ export function CreditRequestForm({
                 aria-label={`Motif ${i + 1}`}
                 value={l.reason}
                 onChange={(e) => pickReason(l.key, e.target.value)}
-                className={`${cell} col-span-2 lg:col-span-1`}
+                className={`${cell} col-span-2 xl:col-span-1`}
               >
                 {reasons.map((r) => (
                   <option key={r.code} value={r.code}>
@@ -296,11 +347,11 @@ export function CreditRequestForm({
                 value={l.unit}
                 disabled={!!l.itemId}
                 onChange={(e) => update(l.key, { unit: e.target.value })}
-                className={`${cell} w-20! justify-self-end lg:justify-self-auto`}
+                className={`${cell} w-28! justify-self-end xl:w-20! xl:px-2 xl:justify-self-auto`}
               />
               {l.reason === "erreur_prix" ? (
                 <p
-                  className="num self-center text-right text-meta text-muted lg:h-9 lg:self-start lg:leading-9"
+                  className="num self-center text-right text-meta text-muted xl:h-9 xl:self-start xl:leading-9"
                   data-credit-gap
                 >
                   {priceGap(l) ? `${fr(priceGap(l)!.toDecimalPlaces(4).toString())} €` : "—"}
@@ -312,24 +363,24 @@ export function CreditRequestForm({
                   value={l.unitPriceHt}
                   onChange={(e) => update(l.key, { unitPriceHt: e.target.value })}
                   placeholder="Prix HT"
-                  className={`${cell} w-28! text-right lg:w-full!`}
+                  className={`${cell} w-28! text-right xl:w-full!`}
                 />
               )}
-              <p className="num self-center text-right font-medium lg:h-9 lg:self-start lg:leading-9 lg:font-normal">
+              <p className="num self-center text-right font-medium xl:h-9 xl:self-start xl:leading-9 xl:font-normal">
                 {amounts[i] ? formatEUR(amounts[i]!) : "—"}
               </p>
               <button
                 type="button"
                 aria-label={`Retirer la ligne ${i + 1}`}
                 onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                className="col-span-2 flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"
+                className="col-span-2 flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger xl:col-span-1 xl:w-9"
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
-                <span className="lg:hidden">Retirer la ligne</span>
+                <span className="xl:hidden">Retirer la ligne</span>
               </button>
               {l.reason === "erreur_prix" && (
                 <div
-                  className="col-span-2 flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2 lg:col-span-7"
+                  className="col-span-2 flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2 xl:col-span-7"
                   data-credit-price-gap
                 >
                   <label className="text-xs text-muted">
@@ -431,6 +482,7 @@ export function CreditRequestForm({
           placeholder="Facultatif"
         />
       </div>
+      {missing && !p && <p className="text-sm text-muted">{missing}</p>}
       <Button type="submit" disabled={p || !lines.length || !total || total.isZero()}>
         {p ? "Enregistrement…" : "Créer la demande d'avoir"}
       </Button>
@@ -483,54 +535,37 @@ export function CloseCreditForm({ id, partial = false }: { id: string; partial?:
   );
 }
 
-/** Ajouter une photo à la demande (au téléphone : appareil photo directement), réduite avant l'envoi. */
+/** Ajouter une photo à la demande (appareil photo ou photo déjà prise), réduite avant l'envoi. */
 export function CreditPhotoForm({ id }: { id: string }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(addCreditPhotoAction), idle);
-  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [s, dispatch, pending] = useActionState(sansCoupure(addCreditPhotoAction, { uneFois: true }), idle);
+  const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   if (useChanged(s) && s.status === "success") {
     setPhoto(null);
     setPreview(null);
   }
   useRevokeDropped(useMemo(() => (preview ? [preview] : []), [preview]));
-  const onFile = async (f?: File) => {
-    if (!f) return;
+  const onFile = async (f: File) => {
     const b = await shrinkPhoto(f);
-    setPhoto(b);
+    // Date de la photo gardée : renvoyée après une coupure, elle est reconnue et n'est jointe qu'une fois.
+    setPhoto(new File([b], "avoir.jpg", { type: b.type || "image/jpeg", lastModified: f.lastModified }));
     setPreview(URL.createObjectURL(b));
   };
   const submit = (fd: FormData) => {
-    fd.delete("photoInput");
-    if (photo) fd.set("photo", photo, "avoir.jpg");
+    if (photo) fd.set("photo", photo);
     dispatch(fd);
   };
   return (
     <form action={submit} className="space-y-2" data-credit-photo-form>
       <input type="hidden" name="id" value={id} />
-      <input
-        id="cr-photo"
-        name="photoInput"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        onChange={(e) => onFile(e.target.files?.[0])}
-      />
-      {preview ? (
-        <div className="flex items-center gap-3">
-          <Img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-xl border border-border object-cover" />
-          <label htmlFor="cr-photo" className="cursor-pointer text-sm text-accent">
-            Reprendre la photo
-          </label>
-        </div>
-      ) : (
-        <label
-          htmlFor="cr-photo"
-          className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border-strong text-sm font-medium text-muted hover:bg-surface-2 touch-manipulation"
-        >
-          Prendre ou choisir une photo
-        </label>
+      {preview && (
+        <Img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-xl border border-border object-cover" />
       )}
+      <PhotoButtons
+        onFile={(f) => void onFile(f)}
+        take={preview ? "Reprendre la photo" : "Prendre une photo"}
+        accept="image/*"
+      />
       {photo && (
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Envoi…" : "Joindre la photo"}
@@ -561,7 +596,7 @@ export function CreditReceiptForm({
   /** Avoir lu dans Pennylane (lot 3) : numéro, date et montant HT proposés, à confirmer d'un clic. */
   prefill?: { key: string; number: string; date: string; amountHt: string | null };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(recordCreditReceiptAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(recordCreditReceiptAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const fid = prefill ? `${id}-${prefill.key}` : id;
   // Audit Achats 21/12 (4 tours) : un montant au-delà de ce qui reste demandé (500 au lieu de 5,00) gonflait « l'argent

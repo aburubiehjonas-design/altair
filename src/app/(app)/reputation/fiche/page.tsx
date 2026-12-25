@@ -1,13 +1,17 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { getGoogleFiche, type FicheKpi } from "@/lib/services/marketing/google-fiche";
+import { getGoogleFiche, googleReadingProblems, type FicheKpi } from "@/lib/services/marketing/google-fiche";
 import { todayParis } from "@/lib/web/scope";
 import { formatFigure } from "@/components/finance/figure";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { GoogleReadingAlert } from "@/components/google/reading-alert";
 import { loadScope } from "../../scope-data";
 import { nombre } from "@/lib/format/nombre";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Ma fiche Google" };
 export const dynamic = "force-dynamic";
@@ -32,8 +36,7 @@ const mLong = (m: string) => `${MONTH_LONG[Number(m.slice(5, 7)) - 1] ?? m} ${m.
 const dec = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmtAt = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
-const tab = (on: boolean) =>
-  `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
+const frDate = (iso: string) => iso.split("-").reverse().join("/");
 
 function Trend({ pct }: { pct: number | null }) {
   if (pct === null) return null;
@@ -57,7 +60,9 @@ function Kpi({ k }: { k: FicheKpi }) {
     >
       <p className="text-xs text-muted">{f.label}</p>
       {f.value === null ? (
-        <p className="mt-1 text-sm font-semibold text-muted">Donnée manquante</p>
+        <p data-manque={pourquoiManque(f)} className="mt-1 text-sm font-semibold text-muted">
+          Donnée manquante
+        </p>
       ) : (
         <p className="num mt-1 text-2xl font-bold tracking-tight">
           {formatFigure(f)}
@@ -78,7 +83,10 @@ export default async function GoogleFichePage({
   if (!scope.establishments.length) return <EmptyState title="Aucun établissement accessible" />;
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const today = todayParis();
-  const f = await getGoogleFiche(s.ctx, est.id, today);
+  const [f, problems] = await Promise.all([
+    getGoogleFiche(s.ctx, est.id, today),
+    googleReadingProblems(s.ctx, [est.id]),
+  ]);
   // Fiche non reliée : seules la note et les avis (déjà dans ALTAIR) s'affichent, pas une rangée de « Donnée manquante » (MKA-02).
   const linked = !!f.location;
   const rating = f.rating;
@@ -87,28 +95,17 @@ export default async function GoogleFichePage({
   const maxKw = Math.max(1, ...f.keywords.map((k) => k.count ?? k.below ?? 0));
   const maxStar = Math.max(1, ...f.stars.map((x) => x.count));
   const m = f.month;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Ma fiche Google"
         description="Ce que votre fiche Google donne : vues, appels, itinéraires, recherches, avis du mois et nombre d'avis 5 ★ pour passer à la note suivante."
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {scope.establishments.map((e) => (
-            <Link
-              key={e.id}
-              href={`/reputation/fiche?e=${e.id}`}
-              aria-current={e.id === est.id ? "page" : undefined}
-              className={tab(e.id === est.id)}
-            >
-              {e.name}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {!f.insights && (
+      <ChoixRestaurant page="/reputation/fiche" establishments={scope.establishments} selected={est.id} />
+      <GoogleReadingAlert problems={problems} />
+      {!f.insights && !problems.length && (
         <div className="mb-4" data-fiche-waiting>
           <Alert tone={f.insightsError ? "warning" : "info"} title={f.missingReason}>
             {!f.location ? (
@@ -116,19 +113,29 @@ export default async function GoogleFichePage({
                 Relier ma fiche Google
               </Link>
             ) : (
-              "Les vues, appels, itinéraires et recherches s'afficheront ici dès la première synchronisation. Les avis ci-dessous sont déjà à jour."
+              "Les vues, appels, itinéraires et recherches s'afficheront ici dès la première lecture chez Google. Les avis ci-dessous sont déjà à jour."
             )}
+          </Alert>
+        </div>
+      )}
+      {f.staleReason && !problems.length && (
+        <div className="mb-4" data-fiche-stale>
+          <Alert tone="warning" title="Les chiffres de la fiche ne sont plus relevés">
+            {f.staleReason} Ceux ci-dessous datent du {fmtAt(f.insights!.fetchedAt)}. ALTAIR réessaie tout seul.
           </Alert>
         </div>
       )}
       {f.insights && (
         <p className="mb-3 text-xs text-muted">
-          Chiffres Google des 28 derniers jours (jusqu&apos;à hier), relevés le {fmtAt(f.insights.fetchedAt)}. Évolution
-          comparée aux 28 jours d&apos;avant.
+          Chiffres Google sur 28 jours, jusqu&apos;au {frDate(f.perfEnd!)} (relevés le {fmtAt(f.insights.fetchedAt)}).
+          Évolution comparée aux 28 jours d&apos;avant.
         </p>
       )}
 
-      <section aria-label="Chiffres de la fiche" className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-7">
+      <section
+        aria-label="Chiffres de la fiche"
+        className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 md:grid-cols-3 xl:grid-cols-7"
+      >
         <div className="rounded-xl border border-accent/40 bg-surface p-4" data-fiche-rating>
           <p className="text-xs text-muted">Note Google</p>
           {rating ? (
@@ -235,11 +242,11 @@ export default async function GoogleFichePage({
               <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
             ) : (
               <>
-                <div className="flex h-40 items-end gap-2">
+                <div className="flex h-44 items-end gap-1.5 overflow-x-auto overflow-y-hidden">
                   {f.months.map((x) => (
                     <div
                       key={x.month}
-                      className="flex flex-1 flex-col items-center gap-1"
+                      className="flex min-w-10 flex-1 flex-col items-center gap-1"
                       title={`${mLong(x.month)} : ${x.maps} sur Maps, ${x.search} en recherche`}
                     >
                       <div className="flex w-full max-w-10 flex-col justify-end" style={{ height: "8rem" }}>
@@ -249,11 +256,12 @@ export default async function GoogleFichePage({
                         />
                         <div className="w-full bg-accent" style={{ height: `${(x.maps / maxMonth) * 100}%` }} />
                       </div>
+                      <span className="num text-xs font-semibold">{nombre(x.maps + x.search)}</span>
                       <span className="text-xs text-muted">{mLabel(x.month)}</span>
                     </div>
                   ))}
                 </div>
-                <p className="mt-2 flex gap-4 text-xs text-muted">
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                   <span>
                     <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent align-middle" />
                     Google Maps
@@ -262,7 +270,7 @@ export default async function GoogleFichePage({
                     <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent/45 align-middle" />
                     Recherche Google
                   </span>
-                  <span>Mois en cours : jusqu&apos;à hier.</span>
+                  <span>Dernier mois : jusqu&apos;au {frDate(f.perfEnd!)}.</span>
                 </p>
               </>
             )}
@@ -272,20 +280,19 @@ export default async function GoogleFichePage({
               hint={
                 f.keywordsMonth
                   ? `Recherches de ${mLong(f.keywordsMonth)} qui ont affiché votre fiche. Google masque le chiffre exact sous un seuil (« moins de … »).`
-                  : "Recherches du mois dernier qui ont affiché votre fiche."
+                  : "Recherches qui ont affiché votre fiche."
               }
             >
               Ce que les gens tapent
             </CardTitle>
             {!f.keywords.length ? (
               <p className="text-sm text-muted">
-                Donnée manquante :{" "}
-                {f.insights ? "Google n'a pas renvoyé de recherches pour le mois dernier." : f.missingReason}
+                Donnée manquante : {f.insights ? "Google n'a pas renvoyé de recherches." : f.missingReason}
               </p>
             ) : (
               <ul className="space-y-2">
                 {f.keywords.map((k) => (
-                  <li key={k.keyword} className="grid grid-cols-[1fr_auto] items-center gap-3 text-sm">
+                  <li key={k.keyword} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-sm">
                     <div>
                       <p className="truncate">{k.keyword}</p>
                       <div className="mt-1 h-1.5 rounded-full bg-surface-2">
@@ -334,7 +341,7 @@ export default async function GoogleFichePage({
             <Card data-fiche-info>
               <CardTitle hint="Telle que Google l'affiche.">Ma fiche</CardTitle>
               {!f.info ? (
-                <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
+                <p className="text-sm text-muted">Donnée manquante : {f.infoReason}</p>
               ) : (
                 <dl className="space-y-2 text-sm">
                   {(
@@ -349,7 +356,9 @@ export default async function GoogleFichePage({
                   ).map(([k, v]) => (
                     <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-2">
                       <dt className="text-muted">{k}</dt>
-                      <dd className={v ? "" : "text-muted"}>{v ?? "Non renseigné"}</dd>
+                      <dd className={`min-w-0 [overflow-wrap:anywhere] ${v ? "" : "text-muted"}`}>
+                        {v ?? "Non renseigné"}
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -360,7 +369,7 @@ export default async function GoogleFichePage({
                 {f.completeness.pct === null ? "Fiche complète" : `Fiche complète à ${f.completeness.pct} %`}
               </CardTitle>
               {f.completeness.pct === null ? (
-                <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
+                <p className="text-sm text-muted">Donnée manquante : {f.infoReason}</p>
               ) : !f.completeness.todo.length ? (
                 <p className="text-sm font-semibold text-success">Rien à compléter.</p>
               ) : (
@@ -383,7 +392,7 @@ export default async function GoogleFichePage({
               )}
               <p className="mt-3 text-xs text-muted">
                 À compléter dans Google Business Profile ; voir aussi le{" "}
-                <Link href="/referencement" className="underline">
+                <Link href={`/referencement?e=${est.id}`} className="underline">
                   Référencement
                 </Link>
                 .
@@ -392,6 +401,6 @@ export default async function GoogleFichePage({
           </>
         )}
       </div>
-    </>
+    </Fragment>
   );
 }

@@ -1,0 +1,118 @@
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Input, Label, Select } from "@/components/ui/primitives";
+import type { upcomingExceptions } from "@/lib/services/reservations/reservations-services";
+import { closeDaysAction, reopenDayAction } from "./actions";
+
+const day = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "long" })
+    .format(new Date(`${iso}T12:00:00Z`))
+    .replace(/ 1 /, " 1er ");
+const small =
+  "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+
+/** Jours où la réservation en ligne est fermée (jour férié, congés, salle privatisée) : les voir, en ajouter, rouvrir. */
+export function ClosedDays({
+  establishmentId,
+  today,
+  exceptions,
+  services,
+  manage,
+  closedOnGoogle,
+}: {
+  establishmentId: string;
+  today: string;
+  exceptions: Awaited<ReturnType<typeof upcomingExceptions>>;
+  services: { id: string; name: string }[];
+  manage: boolean;
+  /** Jours fermés sur la fiche Google où l'on peut encore réserver. */
+  closedOnGoogle: string[];
+}) {
+  if (!manage && !exceptions.length && !closedOnGoogle.length) return null;
+  return (
+    <>
+      {closedOnGoogle.length > 0 && (
+        <div className="mt-3" data-closed-on-google={closedOnGoogle.length}>
+          <Alert tone="warning" title="Fermé sur votre fiche Google, mais encore réservable ici">
+            <ul className="mt-1 space-y-2">
+              {closedOnGoogle.map((d) => (
+                <li key={d} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="first-letter:uppercase">{day(d)}</span>
+                  {manage && (
+                    <ActionForm
+                      action={closeDaysAction}
+                      hidden={{ establishmentId, from: d, to: "", serviceId: "", note: "Fermé sur Google" }}
+                      submit="Fermer la réservation"
+                      pending="…"
+                      className="space-y-1"
+                      buttonClass={small}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
+      )}
+      <details className="mt-4 border-t border-border pt-3" data-closed-days={exceptions.length}>
+        <summary className="cursor-pointer text-sm text-accent">
+          Jours fermés à la réservation{exceptions.length ? ` (${exceptions.length})` : ""}
+        </summary>
+        <div className="mt-3 space-y-4">
+          {exceptions.length > 0 && (
+            <ul className="divide-y divide-border text-sm">
+              {exceptions.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span className="min-w-0">
+                    <span className="font-medium first-letter:uppercase">{day(x.day)}</span> ·{" "}
+                    {x.service ?? "toute la journée"}
+                    {x.closed ? "" : ` · ${x.capacity} couverts`}
+                    {x.note && <span className="block text-xs text-muted">{x.note}</span>}
+                  </span>
+                  {manage && (
+                    <ActionForm
+                      action={reopenDayAction}
+                      hidden={{ id: x.id }}
+                      submit={x.closed ? "Rouvrir" : "Retirer"}
+                      pending="…"
+                      className="space-y-1"
+                      buttonClass={small}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {manage && (
+            <ActionForm action={closeDaysAction} hidden={{ establishmentId }} submit="Fermer ces dates" reset>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="rg-close-from">Du</Label>
+                  <Input id="rg-close-from" name="from" type="date" min={today} required />
+                </div>
+                <div>
+                  <Label htmlFor="rg-close-to">Au (facultatif)</Label>
+                  <Input id="rg-close-to" name="to" type="date" min={today} />
+                </div>
+                <div>
+                  <Label htmlFor="rg-close-service">Service</Label>
+                  <Select id="rg-close-service" name="serviceId" defaultValue="">
+                    <option value="">Toute la journée</option>
+                    {services.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="rg-close-note">Raison (facultatif, jamais publiée)</Label>
+                  <Input id="rg-close-note" name="note" maxLength={200} />
+                </div>
+              </div>
+            </ActionForm>
+          )}
+        </div>
+      </details>
+    </>
+  );
+}

@@ -17,10 +17,12 @@
  *   reçoit seulement un avertissement), inscription fermable par la plateforme.
  * - Comptes jamais confirmés : supprimés avec leur organisation après 7 jours (planificateur).
  */
+import { ADRESSE_RESERVEE, estAdresseMail, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -29,6 +31,7 @@ import { PACK_CODES } from "@/lib/modules/packs";
 import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
 import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
 import { DirectoryError, type DirectoryFetcher } from "@/lib/structure/company-directory";
+import { eraseSignupDetails } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { LEGAL_VERSION } from "@/lib/site/legal";
 import {
@@ -38,6 +41,7 @@ import {
   hashToken,
   isThrottled,
   recordFailure,
+  reserverPlace,
   validatePasswordPolicy,
   verifyPassword,
 } from "@/lib/services/core/auth";
@@ -45,6 +49,8 @@ import { enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { platformMail } from "@/lib/services/core/mail";
 import { grantOffer } from "@/lib/services/billing/offer";
+import { BOITE_PLATEFORME } from "@/lib/services/account/password-reset";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { slugify } from "@/lib/services/account/setup";
 
 type Meta = { ip: string | null; userAgent: string | null };
@@ -101,7 +107,8 @@ export const signupSchema = z.object({
     .trim()
     .toLowerCase()
     .max(200, "Adresse e-mail trop longue")
-    .email("Adresse e-mail invalide"),
+    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
+    .refine((v) => !estAdresseReservee(v), ADRESSE_RESERVEE),
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
   acceptTerms: z.literal(true, {
     error:
@@ -149,8 +156,8 @@ export const signupSchema = z.object({
     .nullable()
     .transform((v) => (v ?? "").trim().toLowerCase() || null)
     .refine(
-      (v) => v === null || (v.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
-      "E-mail de la société invalide.",
+      (v) => v === null || estAdresseMail(v),
+      "E-mail de la société : vérifiez l'adresse, par exemple contact@monrestaurant.fr.",
     ),
   contactPhone: z
     .string()
@@ -297,6 +304,9 @@ async function issueVerification(
   mail: { organizationId: string; cfg: MailConfig },
   ip: string | null,
 ) {
+  // Limites par compte et de la boîte d'ALTAIR : tenues même si les demandes arrivent ensemble (C13-128).
+  await unSeulGeste(tx, `lien-compte:${user.id}`);
+  await unSeulGeste(tx, BOITE_PLATEFORME);
   const [recent] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.accountInvites)
@@ -484,6 +494,7 @@ export async function registerRestaurant(
 ): Promise<SignupResult> {
   const avail = await signupAvailability(dbx);
   if (!avail.open) return { ok: false, error: UNAVAILABLE_MESSAGE[avail.reason] };
+  // Contrôle rapide ici ; la place est prise pour de bon plus bas (`reserverPlace`), une fois la saisie valable.
   if ((await isThrottled(meta.ip, dbx)) || (await countRecent(meta.ip, "signup", 60, dbx)) >= SIGNUP_LIMITS.perIpHour)
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };
   // Champ piège rempli : un robot. Rien n'est créé.
@@ -504,9 +515,10 @@ export async function registerRestaurant(
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
   const v = parsed.data;
-  const policy = validatePasswordPolicy(v.password);
+  const policy = validatePasswordPolicy(v.password, v.email);
   if (policy) return { ok: false, error: policy };
-  await recordFailure(meta.ip, "signup", dbx);
+  if (!(await reserverPlace(meta.ip, "signup", 60, SIGNUP_LIMITS.perIpHour, dbx)))
+    return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };
   const mail = await platformMail(dbx);
   if (!mail) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
   if (await platformQuotaReached(dbx, mail.organizationId, meta.ip))
@@ -634,10 +646,9 @@ export async function resendVerification(
   if (!mail) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
   if (
     (await isThrottled(meta.ip, dbx)) ||
-    (await countRecent(meta.ip, "signup_resend", 60, dbx)) >= SIGNUP_LIMITS.resendPerIpHour
+    !(await reserverPlace(meta.ip, "signup_resend", 60, SIGNUP_LIMITS.resendPerIpHour, dbx))
   )
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };
-  await recordFailure(meta.ip, "signup_resend", dbx);
   const normalized = email.trim().toLowerCase().slice(0, 200);
   const user = normalized ? await userByEmail(dbx, normalized) : null;
   if (!user || user.disabledAt || !user.emailVerificationPending) return { ok: true, sent: false };
@@ -692,6 +703,11 @@ export async function confirmSignupEmail(
   if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
   const r = await loadVerify(token, dbx);
   if (!r) return { ok: false, reason: "invalid" };
+  // Essai réservé avant la vérification (chantier 13, C13-013) : des essais simultanés ne dépassent pas le plafond du lien.
+  const attempt = `confirm:${r.inv.id}`;
+  await dbx.insert(schema.authThrottle).values({ ip: attempt, kind: "login_account" });
+  if ((await countRecent(attempt, "login_account", 24 * 60, dbx)) > SIGNUP_LIMITS.confirmAttempts)
+    return { ok: false, reason: "invalid" };
   if (
     typeof password !== "string" ||
     !password ||
@@ -727,6 +743,12 @@ export async function confirmSignupEmail(
     return { ok: false, reason: "password" };
   }
   return dbx.transaction(async (tx) => {
+    // Le compte d'abord, puis ses liens : même ordre que le nettoyage des inscriptions, sinon les deux se bloquent (C12-074).
+    await tx
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.id, r.user.id))
+      .for("no key update");
     const [used] = await tx
       .update(schema.accountInvites)
       .set({ usedAt: new Date() })
@@ -779,44 +801,48 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
         isNull(schema.users.lastLoginAt),
       ),
     );
+  const suite = chacun("inscriptions non confirmées");
   let n = 0;
   for (const s of stale) {
-    await dbx.transaction(async (tx) => {
-      // Garde-fou : l'organisation ne compte que ce compte (personne d'autre n'y a été ajouté).
-      const [members] = await tx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(schema.memberships)
-        .where(eq(schema.memberships.organizationId, s.organizationId));
-      if ((members?.n ?? 0) !== 1) return;
-      await tx
-        .update(schema.users)
-        .set({
-          email: `inscription-expiree-${s.userId}@invalid.altair`,
-          displayName: "Inscription non confirmée",
-          passwordHash: `effacé:${randomBytes(16).toString("hex")}`,
-          disabledAt: now,
-        })
-        .where(and(eq(schema.users.id, s.userId), eq(schema.users.emailVerificationPending, true)));
-      await tx
-        .update(schema.accountInvites)
-        .set({ usedAt: now })
-        .where(and(eq(schema.accountInvites.userId, s.userId), isNull(schema.accountInvites.usedAt)));
-      await tx.delete(schema.sessions).where(eq(schema.sessions.userId, s.userId));
-      await tx
-        .update(schema.organizations)
-        .set({ name: "Inscription non confirmée (effacée)" })
-        .where(eq(schema.organizations.id, s.organizationId));
-      await writeAudit(tx, {
-        organizationId: s.organizationId,
-        userId: null,
-        action: "auth.signup_purged",
-        entityType: "user",
-        entityId: s.userId,
-        after: { reason: "adresse e-mail jamais confirmée" },
+    await suite.essayer(`compte ${s.userId}`, async () => {
+      await dbx.transaction(async (tx) => {
+        // Garde-fou : l'organisation ne compte que ce compte (personne d'autre n'y a été ajouté).
+        const [members] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(schema.memberships)
+          .where(eq(schema.memberships.organizationId, s.organizationId));
+        if ((members?.n ?? 0) !== 1) return;
+        const [gone] = await tx
+          .update(schema.users)
+          .set({
+            email: `inscription-expiree-${s.userId}@invalid.altair`,
+            displayName: "Inscription non confirmée",
+            passwordHash: `effacé:${randomBytes(16).toString("hex")}`,
+            disabledAt: now,
+          })
+          .where(and(eq(schema.users.id, s.userId), eq(schema.users.emailVerificationPending, true)))
+          .returning({ id: schema.users.id });
+        // Adresse confirmée depuis la liste (C12-067) : son restaurant était renommé et ses sessions fermées.
+        if (!gone) return;
+        await tx
+          .update(schema.accountInvites)
+          .set({ usedAt: now })
+          .where(and(eq(schema.accountInvites.userId, s.userId), isNull(schema.accountInvites.usedAt)));
+        await tx.delete(schema.sessions).where(eq(schema.sessions.userId, s.userId));
+        await eraseSignupDetails(tx, s.organizationId);
+        await writeAudit(tx, {
+          organizationId: s.organizationId,
+          userId: null,
+          action: "auth.signup_purged",
+          entityType: "user",
+          entityId: s.userId,
+          after: { reason: "adresse e-mail jamais confirmée" },
+        });
+        n++;
       });
-      n++;
     });
   }
+  suite.conclure();
   return n;
 }
 
@@ -832,11 +858,10 @@ export async function lookupSiretForSignup(
 ): Promise<CompanyFacts> {
   const avail = await signupAvailability(dbx);
   if (!avail.open) throw new DirectoryError(UNAVAILABLE_MESSAGE[avail.reason]);
-  if ((await countRecent(meta.ip, "signup_siret", 60, dbx)) >= SIGNUP_LIMITS.siretLookupsPerIpHour)
+  if (!(await reserverPlace(meta.ip, "signup_siret", 60, SIGNUP_LIMITS.siretLookupsPerIpHour, dbx)))
     throw new DirectoryError(
       "Trop de recherches depuis cette connexion : remplissez la fiche à la main ou réessayez dans une heure.",
     );
-  await recordFailure(meta.ip, "signup_siret", dbx);
   const facts = await lookupCompanyFacts(String(raw ?? "").slice(0, 30), fetcher);
   if (!facts)
     throw new DirectoryError(

@@ -21,10 +21,15 @@ export const SOCIAL_SOURCES = {
   fermeture: "Fermeture exceptionnelle (automatique)",
   avis: "Avis client (automatique)",
   photo: "Ma photothèque (automatique)",
+  meilleures_ventes: "Plats les plus vendus (automatique)",
+  saison: "Moment de l'année (automatique)",
   campagne: "Campagne du groupe (à valider)",
 } as const;
 export type SocialSource = keyof typeof SOCIAL_SOURCES;
 
+/** Publication à valider dont l'heure est passée : la valider la publie aussitôt, même si elle date de plusieurs semaines. */
+export const LATE_APPROVAL_CONFIRM =
+  "L'heure prévue est passée : une fois validée, cette publication part dans les minutes qui viennent. Pour la publier plus tard, changez d'abord sa date.";
 export const SOCIAL_STATUSES = {
   a_valider: { label: "À valider", tone: "warning" },
   planifie: { label: "Planifiée", tone: "info" },
@@ -99,7 +104,8 @@ function parisOffsetMinutes(at: Date): number {
 
 /** Instant correspondant à « jour à HH:MM, heure de Paris » (heure d'été comprise). */
 export function parisInstant(day: string, hhmm: string): Date {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isHHMM(hhmm)) throw new Error("Date ou heure invalide");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isHHMM(hhmm))
+    throw new Error("Date ou heure incomplète : choisissez le jour et l'heure.");
   const [y, m, d] = day.split("-").map(Number) as [number, number, number];
   const [h, mi] = hhmm.split(":").map(Number) as [number, number];
   const naive = Date.UTC(y, m - 1, d, h, mi);
@@ -138,17 +144,28 @@ export function nextSlot(now: Date, hhmm: string, minDay?: string): Date {
   return at.getTime() >= now.getTime() ? at : parisInstant(addDaysIso(day, 1), hhmm);
 }
 
-/** « samedi 6 décembre » (avec l'année si elle diffère de celle de référence). */
+/** Semaine qui commence ce lundi : « du 21 au 27 décembre 2026 », « du 28 décembre 2026 au 3 janvier 2027 ». */
+export function semaineEnMots(monday: string): string {
+  const jour = (d: string) => frLongDay(d).split(" ").slice(1);
+  const de = jour(monday),
+    a = jour(addDaysIso(monday, 6));
+  const debut = de[2] !== a[2] ? de : de[1] !== a[1] ? de.slice(0, 2) : de.slice(0, 1);
+  return `du ${debut.join(" ")} au ${a.join(" ")}`;
+}
+
+/** « samedi 6 décembre », « vendredi 1er janvier » (avec l'année si elle diffère de celle de référence). */
 export function frLongDay(day: string, refDay?: string): string {
   const d = new Date(`${day}T12:00:00Z`);
   const withYear = !refDay || refDay.slice(0, 4) !== day.slice(0, 4);
-  return d.toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    ...(withYear ? { year: "numeric" } : {}),
-    timeZone: "UTC",
-  });
+  return d
+    .toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      ...(withYear ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    })
+    .replace(/\s1(?=\s)/, " 1er");
 }
 
 /* ──────────────── Légendes ──────────────── */
@@ -159,6 +176,10 @@ export function parseHashtags(raw: string | null | undefined): string[] {
   for (const part of (raw ?? "").split(/[,;\n]+|(?=#)/)) {
     const t = part
       .replace(/^#+/, "")
+      .replace(/œ/g, "oe")
+      .replace(/Œ/g, "Oe")
+      .replace(/æ/g, "ae")
+      .replace(/Æ/g, "Ae")
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .replace(/[^A-Za-z0-9_]/g, "");
@@ -169,14 +190,18 @@ export function parseHashtags(raw: string | null | undefined): string[] {
 
 export const countHashtags = (caption: string) => (caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
 
-/** Ajoute les hashtags de l'établissement absents de la légende, sans dépasser les limites d'Instagram. */
+/**
+ * Ajoute les hashtags de l'établissement absents de la légende, autant qu'il en tient dans les limites d'Instagram. La
+ * légende n'est jamais coupée : trop longue, elle est refusée par `captionProblems` et la personne choisit quoi enlever.
+ */
 export function withHashtags(caption: string, tags: string[]): string {
   const base = caption.trim();
   const present = new Set((base.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.toLowerCase()));
   const room = MAX_HASHTAGS - present.size;
   const add = tags.filter((t) => !present.has(t.toLowerCase())).slice(0, Math.max(0, room));
-  const out = add.length ? `${base}\n\n${add.join(" ")}` : base;
-  return out.length <= MAX_CAPTION ? out : base.slice(0, MAX_CAPTION);
+  const joined = () => (add.length ? `${base}\n\n${add.join(" ")}` : base);
+  while (add.length && joined().length > MAX_CAPTION) add.pop();
+  return joined();
 }
 
 /** Problèmes bloquants d'une légende (vide, trop longue, trop de hashtags pour Instagram). */
@@ -229,11 +254,23 @@ export const STAT_METRICS = [
   { code: "saved", label: "Enregistrements" },
 ] as const;
 
+/**
+ * Indicateurs que Meta donne pour ce réseau : Facebook ne donne ni les vues ni les enregistrements d'une publication ;
+ * une story Instagram n'a ni j'aime, ni commentaires, ni enregistrements (référence « Instagram Media Insights »).
+ */
+export const networkMetrics = (n: string, kind?: string) =>
+  STAT_METRICS.filter((m) =>
+    n !== "instagram"
+      ? m.code !== "views" && m.code !== "saved"
+      : kind !== "story" || ["views", "reach", "shares"].includes(m.code),
+  );
+
 type StatRow = {
   stats: Record<string, Record<string, string>>;
   statsAt: Date | null;
   publishedAt: Date | null;
   networks: string[];
+  kind?: string;
   id: string;
 };
 
@@ -256,6 +293,7 @@ export function statFigures(
     let lastSync: Date | null = null;
     for (const r of published) {
       for (const n of network === "all" ? r.networks : r.networks.filter((x) => x === network)) {
+        if (!networkMetrics(n, r.kind).some((x) => x.code === m.code)) continue; // jamais donné : il ne manque pas au total
         expected++;
         const v = r.stats[n]?.[m.code];
         if (v !== undefined && /^\d+$/.test(v)) {

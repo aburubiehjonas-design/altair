@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { OPERATIONS_PAGE, listOperations, type OperationFilter } from "@/lib/services/finance/bank-operations";
+import { NeverReadAlert } from "@/components/finance/never-read";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
 import { loadScope } from "../../scope-data";
 import { pageParam, param } from "@/lib/web/params";
 
@@ -27,6 +30,8 @@ export default async function MovementsPage({
   const filter: OperationFilter = one(sp.voir) === "toutes" ? "toutes" : "a_justifier";
   const q = one(sp.q).slice(0, 60);
   const list = await listOperations(s.ctx, est, { filter, q, page: pageParam(sp.p) });
+  // La page n'exige que « bank.view » : sans « finance.view », le message d'absence reste neutre.
+  const unknown = hasPermission(s.ctx, "finance.view") && (await neverReadInPennylane(s.ctx, [est])).length > 0;
   const href = (o: Record<string, string>) =>
     `/banque/mouvements?${new URLSearchParams(Object.fromEntries(Object.entries({ e: est, voir: filter, q, ...o }).filter(([, v]) => v)))}`;
   return (
@@ -40,7 +45,7 @@ export default async function MovementsPage({
             {
               key: "a_justifier",
               label: "À justifier",
-              count: list.toJustify,
+              count: unknown ? undefined : list.toJustify,
               href: href({ voir: "a_justifier", p: "" }),
             },
             { key: "toutes", label: "Toutes", href: href({ voir: "toutes", p: "" }) },
@@ -58,6 +63,7 @@ export default async function MovementsPage({
           />
         </form>
       </div>
+      <NeverReadAlert names={unknown ? [est] : []} all what="les opérations" canConnect />
       {list.rows.length ? (
         <Card className="p-0">
           <ul className="divide-y divide-border/70">
@@ -91,8 +97,18 @@ export default async function MovementsPage({
             })}
           </ul>
         </Card>
-      ) : (
-        <EmptyState title={filter === "a_justifier" ? "Rien à justifier" : "Aucune opération"} />
+      ) : unknown ? null : (
+        <EmptyState
+          title={
+            q ? `Aucune opération pour « ${q} »` : filter === "a_justifier" ? "Rien à justifier" : "Aucune opération"
+          }
+        >
+          {q
+            ? "Essayez un seul mot du libellé, ou regardez « Toutes »."
+            : filter === "a_justifier"
+              ? "Toutes les opérations qui demandent une facture en ont une."
+              : "Les opérations arrivent de Pennylane à la prochaine lecture."}
+        </EmptyState>
       )}
       <Pager
         className="mt-4"

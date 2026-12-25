@@ -9,7 +9,7 @@ Statut des règles : **à valider par l'expert-comptable** avant tout usage déc
 - Stockage : `NUMERIC(19,4)` ; taux de TVA `NUMERIC(6,4)` ; jamais de `real`/`double precision`.
 
 ## 2. Arrondis
-- Aucun arrondi intermédiaire. Arrondi explicite au centime (`round()`), demi vers le haut, symétrique pour les négatifs (−2,345 → −2,35).
+- Aucun arrondi intermédiaire. Arrondi explicite au centime (`round()`), demi vers le haut, symétrique pour les négatifs (−2,345 → −2,35). Le reste d'une division infinie (au-delà de 20 décimales) est retiré juste avant : 3 963,54 × 23 ÷ 92 = 990,885 → 990,89 (C19-203).
 - Affichage toujours à partir d'une valeur arrondie (`formatEUR`).
 
 ## 3. TVA
@@ -36,9 +36,13 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Chaque échéance passe ensuite par le prorata FIN-ALLOC-001 (jours calendaires, K-007) : un loyer mensuel de 3 000 € (échéance du 1er au 30 juin) compte 1 500 € sur 15 jours de juin.
 - Échéance coupée par la date de fin : montant × jours couverts ÷ jours de l'échéance, transmis au moteur à pleine précision de calcul (40 chiffres significatifs, aucun arrondi intermédiaire à 4 décimales) ; seul l'arrondi final au centime reste.
 - Double comptage (K-020) : une charge « achats alimentaires » ou « boissons » recoupe les factures d'Achats ; la saisie affiche un avertissement, renforcé quand des factures de la même catégorie existent sur la période, et le résultat estimé exclut la charge suspecte tant que l'utilisateur ne l'a pas gardée (FIN-RESULT-002, §7 bis).
+- Arrêt (C19-047) : `stopExpense` pose ou change le dernier jour compté (`recurrence_until`). Les échéances passées restent comptées, l'échéance en cours est réduite au prorata des jours. Seuls les jours dont le montant change doivent être dans des mois ouverts : une charge qui traverse un mois clôturé peut donc être arrêtée après ce mois. Montant révisé : arrêter l'ancienne charge la veille, puis saisir la nouvelle.
 
 ## 7. Résultat opérationnel estimé
 - CA HT = Σ HT des ventes de la période (lots importés).
+- Sans caisse (v0.1082, C19-080 à C19-082) : un mois sans aucune vente de caisse dans un restaurant prend le CA du comptable (comptes 70 de la balance Pennylane), par mois entier seulement, jamais réparti par jour. Un mois absent des deux côtés compte comme jours manquants.
+- Société à plusieurs restaurants dont certains sans Pennylane à eux : le CA du comptable les couvre tous. Il ne compte que si tous ceux qui ont des ventes ou du personnel sont affichés ensemble, moins les ventes de caisse déjà comptées ce mois-là ; sinon il n'est pas repris et l'avertissement le dit.
+- Comparaison avec le comptable (Chiffres du comptable) : l'estimation ALTAIR ne reprend ni son CA ni ses salaires (C19-079).
 - Charges = Σ charges actives proratisées (les charges supprimées sont exclues mais conservées ; les charges suspectes de double comptage sont exclues sans suppression, FIN-RESULT-002).
 - Coût des marchandises (food + beverage) = consommation entre inventaires validés (FIN-RESULT-001) ou, à défaut, achats nets à la date de facture (FIN-PURCH-001) ; la méthode et son motif sont affichés.
 - Résultat = CA HT − charges. **Statut toujours « estimé »** (ou « manquant » s'il n'y a aucune vente). Sa fiabilité (et celle de la marge opérationnelle) est plafonnée par celle du coût des marchandises, et sa formule nomme la méthode du coût des marchandises.
@@ -52,9 +56,11 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 ### FIN-RESULT-001 — consommation par variation de stock (K-019)
 - Par établissement et par catégorie du coût des marchandises (`food`, `beverage`).
 - Chaîne d'inventaires **validés** I0 < I1 < … < In : I0 = dernier compté au plus tard la veille du début, In = premier compté le dernier jour ou après, plus les inventaires intermédiaires. Un comptage vaut fin de journée (comme `consumptionBetween`) : les achats d'un segment sont datés dans ]Ik ; Ik+1].
+- Livraison et facture séparées par un inventaire validé (C19-216) : la facture d'une commande livrée, et l'avoir d'un article jamais livré, comptent au jour de la réception, dans un segment comme dans le repli aux achats. Sans inventaire entre les deux dates, la date de facture reste. Deux périodes voisines comptent ainsi l'achat une seule fois. Une livraison sans facture ALTAIR n'entre toujours pas dans le résultat.
 - Segment (Ik, Ik+1) : consommation = stock initial + achats nets (factures − avoirs, pièces non annulées) − stock final. Elle devient une charge synthétique couvrant [Ik + 1 jour ; Ik+1], proratisée sur la fenêtre (FIN-ALLOC-001) : facteur 1 quand les inventaires encadrent exactement la période (31/10 → 30/11 pour novembre), méthode « proratisée » et fiabilité moyenne sinon.
 - Une catégorie n'utilise la méthode que si **chaque** inventaire de la chaîne a au moins une ligne de cette catégorie ; sinon elle reste aux achats à la date de facture, motif affiché.
 - Pas de chaîne complète : repli sur FIN-PURCH-001 pour tout l'établissement, avec le motif (« aucun inventaire validé avant le JJ/MM/AAAA », « aucun inventaire validé le JJ/MM/AAAA ou après »).
+- Livraison reçue sans facture (C19-217) : signalée dans les avertissements du résultat, avec montant et fournisseurs, jamais comptée d'office. Une facture du même fournisseur (ALTAIR ou Pennylane) de 5 jours avant à 35 jours après, ou une charge d'achats saisie sur ce jour, écarte l'avertissement.
 - Consommation négative : conservée, alerte « vérifier les inventaires ou les avoirs », fiabilité faible.
 - Statut toujours `estimated` ; fiabilité = la plus faible de la chaîne. Les sources citent les inventaires validés et la méthode de valorisation ; les justificatifs listent `inventaire:<id>`.
 - Transferts entre établissements (v0.85, FIN-STOCK-008) : valeur signée par établissement et catégorie (− à l'établissement de départ, + à l'établissement d'arrivée), ajoutée aux achats nets du segment (consommation) ou, en repli, comptée comme charge synthétique de source `stock_transfer` (statut `estimated`, justificatif `transfert:<id>`). Le total d'un groupe contenant les deux établissements est inchangé ; dans un segment, le transfert reste daté du jour du transfert (charge `stock_transfer`), hors part proratisée de la consommation : il s'annule entre les deux établissements sur toute période, même si un seul côté est proratisé. Les transferts ne sont jamais des achats : ils n'entrent pas dans le contrôle de double comptage (FIN-RESULT-002).
@@ -116,7 +122,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 
 ### FIN-SALES-007 — indicateurs détaillés et comparaison
 - Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC ÷ couverts (tickets sans couverts inclus au numérateur, avertissement) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
-- Comparaison : période précédente de même durée ou même période N-1, avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
+- Comparaison : période précédente de même durée (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175) ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
 - Filtres (service, jour de semaine ISO, canal, serveur, table) appliqués ligne à ligne : un ticket partagé est réparti entre les groupes. Le filtre et le détail serveur exigent « team.view » (K-114).
 
 ### FIN-SALES-008 — produits
@@ -152,11 +158,13 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Unités convertibles : g ↔ kg, cl ↔ L. Toute autre unité doit être identique à l'unité d'achat de l'article.
 - Valeur d'une ligne d'inventaire = quantité × dernier prix unitaire HT d'achat à la date du comptage (établissement de l'inventaire, factures non annulées), arrondie au centime. Pas de prix connu = validation refusée.
 - Consommation d'une période = stock initial + achats nets (factures − avoirs, datés après l'inventaire initial et jusqu'au final inclus) − stock final, par catégorie. Statut : estimation de gestion.
+- Date d'entrée en stock (CA19-02) : la facture d'une commande livrée compte au jour de la réception, à son prix, avec les avoirs d'articles jamais livrés ou facturés en trop. Les autres avoirs et les factures sans commande gardent leur date. Une réception sans facture compte au prix livré ; l'avoir d'un article jamais livré n'est alors pas déduit (C19-212).
 - Coût d'une fiche = Σ quantité convertie × dernier prix HT (tous établissements accessibles), sans arrondi intermédiaire ; coût par portion = total ÷ portions. Un ingrédient sans prix rend le total « Donnée manquante ».
 - Prix de vente HT = TTC ÷ (1 + TVA). Food cost = coût par portion ÷ prix HT × 100, arrondi à 0,1 ; alerte à partir de 32 %. Coefficient = prix HT ÷ coût par portion, arrondi à 0,01.
 
-## 11. Stock en continu et pertes (FIN-STOCK-002, `src/lib/services/purchasing/products.ts`)
-- Stock d'un produit dans un établissement à une date = quantité du dernier inventaire validé à cette date (0 si le produit n'y a pas été compté) + quantités des factures − quantités des avoirs liés au produit, datées après l'inventaire, hors pièces annulées + quantités reçues par transfert − quantités envoyées par transfert (transferts non annulés, FIN-STOCK-008) − pertes non annulées datées après l'inventaire. Sans inventaire validé : « Donnée manquante » (un transfert reçu ne crée pas de stock connu).
+## 11. Stock en continu et pertes (FIN-STOCK-002, `src/lib/services/purchasing/stocks-niveaux.ts`)
+- Stock d'un produit dans un établissement à une date = quantité du dernier inventaire validé à cette date (inconnu si la case y est restée vide, voir ci-dessous) + quantités des factures − quantités des avoirs liés au produit, datées après l'inventaire, hors pièces annulées + quantités reçues par transfert − quantités envoyées par transfert (transferts non annulés, FIN-STOCK-008) − pertes non annulées datées après l'inventaire. Sans inventaire validé : « Donnée manquante » (un transfert reçu ne crée pas de stock connu).
+- Case laissée vide au dernier inventaire validé = non compté : stock inconnu (« Non compté »), sauf produit épuisé au comptage précédent sans entrée depuis, ou entré pour la première fois après l'inventaire (départ à 0) (C03-002, v0.920).
 - Prix retenu : dernière facture de l'établissement à la date ; à défaut, prix catalogue de la fiche produit (daté de sa saisie) ; sinon « Donnée manquante ». Ce prix sert aussi aux inventaires et aux fiches techniques.
 - Perte : quantité convertie dans l'unité de stock (4 décimales), valeur = quantité × prix retenu à la date de la perte, arrondie au centime. Une perte n'est pas une charge supplémentaire (l'achat est déjà compté) : c'est une information de gestion.
 - Quantité à commander = max(stock cible − stock, 0).
@@ -170,6 +178,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 
 ## 13. Demandes d'avoir (FIN-PURCH-003, `src/lib/services/finance/credit-requests.ts`)
 - Ligne = quantité × prix unitaire HT, arrondie au centime ; total = somme des lignes. Écarts proposés depuis une réception (contrôle FIN-PURCH-007 depuis v0.85) : erreur de quantité = (facturé − reçu) au prix facturé, si hors tolérance ; manquant = max(0, commandé − max(reçu, facturé)) × prix commandé, seulement si l'écart de réception sort de la tolérance (jamais deux fois la même quantité ; une ligne conforme ne propose rien) ; erreur de prix = reçu × (prix livré − prix commandé), si positif.
+- Mois clôturé (C19-146) : une demande qui retire des produits du stock, ou l'annulation qui les remet, est refusée si elle touche le coût des marchandises d'un mois clôturé. La demande sans retrait reste possible. Une ligne à 0 € n'est jamais réclamée (C19-147).
 - Une demande n'est ni un achat ni un avoir : elle n'entre ni dans les achats ni dans le résultat estimé. Seul l'avoir saisi (pièce du fournisseur) réduit les achats ; l'écart obtenu = avoir HT − demandé HT.
 - Stock : une demande ne le modifie pas, sauf option « retirer du stock » (perte « retour fournisseur », valorisée au dernier prix connu à la date de la demande). Un avoir lié à une livraison réceptionnée ne modifie pas le stock (la réception porte les quantités) ; un avoir sans réception diminue le stock de ses quantités.
 
@@ -186,7 +195,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - FIFO : la quantité restante est valorisée aux entrées les plus récentes, puis au stock de départ, puis au dernier prix pour le surplus. Entrée sans prix : dernier prix.
 - Prix inconnu : « Donnée manquante » (jamais 0). Stock nul ou négatif : valeur 0. Inventaire validé : coût unitaire = valeur ÷ quantité (6 décimales), figé ; changer de méthode ne le modifie pas.
 - Estimation de gestion : la valeur comptable du stock reste celle de Pennylane.
-- Mercuriale : prix HT par unité de stock (ou prix du colis ÷ contenu du colis), 6 décimales. Variation = (nouveau − ancien) ÷ ancien × 100, arrondie à 0,1 ; ancien = dernier prix connu. Hausse signalée au-delà du seuil réglé (v0.85, FIN-PURCH-004 : défaut du cahier des charges 5 %, strictement supérieur ; l'ancien seuil fixe de +20 % est supprimé). L'application crée ou met à jour l'offre du fournisseur (FIN-PURCH-006). Le coût des fiches techniques et la détection des hausses retiennent un prix catalogue daté du jour du dernier achat ou plus récent ; la valorisation du stock reste aux prix payés.
+- Mercuriale : prix HT par unité de stock (ou prix du colis ÷ contenu du colis), 6 décimales. Variation = (nouveau − ancien) ÷ ancien × 100, arrondie à 0,1 ; ancien = dernier prix connu. Hausse signalée au-delà du seuil réglé (v0.85, FIN-PURCH-004 : défaut du cahier des charges 5 %, strictement supérieur ; l'ancien seuil fixe de +20 % est supprimé). L'application crée ou met à jour l'offre du fournisseur (FIN-PURCH-006). Le coût des fiches techniques et la détection des hausses retiennent un prix catalogue daté du jour du dernier achat ou plus récent ; la valorisation du stock reste aux prix payés. Prix catalogue du produit : seulement la mercuriale de son fournisseur habituel (ou du premier fournisseur connu) ; chez un autre fournisseur, seule son offre change et la variation se compare à son propre prix (C03-024). Mercuriale plus ancienne que le prix en cours : gardée dans l'historique, sans le remplacer. Mercuriale à venir : utilisée à partir de sa date, pour les fiches comme pour les commandes (C03-025).
 
 ## 16. Masse salariale chargée estimée (v0.82, `src/lib/finance/payroll-cost.ts`, `src/lib/team/day-hours.ts`, `src/lib/services/team/payroll-cost.ts`)
 Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de paie ou expert-comptable) ni la comptabilité Pennylane. Statut toujours `estimated`.
@@ -199,6 +208,8 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Taux = contrat en vigueur **le jour travaillé** (`isActiveOn`, avenant : la version la plus récente qui couvre le jour) : `hourly_rate_gross` (méthode `hourly`) ; sinon salaire mensuel brut ÷ (durée hebdomadaire du contrat × 52 ÷ 12) (méthode `monthly_converted`, règle déjà appliquée par `hourlyRate()` au planning, documentée ici ; fiabilité au plus moyenne) ; sinon **Donnée manquante** pour ces heures (dirigeant, stagiaire sans gratification saisie, contrat sans taux, aucun contrat ce jour-là) : elles sont comptées dans les heures mais pas valorisées, avertissement « masse salariale sous-estimée », fiabilité faible.
 - Brut = Σ taux × minutes ÷ 60 en décimal, **sans arrondi intermédiaire** (§2 ; `grossCost()`, qui arrondit à chaque appel, n'est pas utilisé) ; arrondi au centime seulement sur les totaux (établissement, sélection, salarié du détail).
 - Inclus depuis le lot 8 (v0.187, FIN-011) : majorations des heures au-delà de 35 h (HCR +10/+20/+50 %) et des heures complémentaires (+10 % puis +25 %), calculées sur la **semaine entière** (lundi → dimanche, jours hors période lus sans être chiffrés) et rattachées au dernier jour travaillé de la semaine, dans le mois qui le contient ; provision de congés payés de 10 % (règle du dixième) ; primes saisies. Repas validés : la nourriture est déjà dans le coût des marchandises et l'avantage est repris sur le net, seules les **cotisations patronales** sur l'avantage s'ajoutent à la masse chargée (jamais au brut).
+- Plusieurs établissements d'une même société (v0.932) : le seuil de la semaine compte aussi les heures validées ou pointées des autres établissements, comme la feuille de paie (FIN-012, `splitWeekAcross`). Chaque établissement garde les heures majorées faites chez lui ; un planning non pointé ailleurs ne compte pas. Deux sociétés = deux employeurs, donc deux semaines séparées. Même règle dans le suivi prévu / réel depuis la v0.1075 (C19-074), congés payés de la semaine compris.
+- Salaires du comptable (comptes 64) : repris sur un restaurant seulement si la société n'emploie personne dans un autre restaurant sans Pennylane à lui (v0.1075, C19-077) ; sinon chaque restaurant garde son estimation, et l'avertissement le dit.
 - Non inclus, cité dans les avertissements : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (voir FIN-PAYROLL-003).
 - Fiabilité : faible si un taux manque ou si des pointages sont à valider ; moyenne si des heures viennent du planning, d'un salaire mensuel converti, ou si des heures majorées existent ; élevée sinon.
 
@@ -222,9 +233,21 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Rien n'est supprimé ; la décision réutilise `expense_entries.double_count_decision`, droit « expenses.create », audit `expense.double_count_decision`. À la saisie d'une charge « salaires et cotisations », un avertissement explique la règle.
 
 ### FIN-PAYROLL-004 — alerte masse salariale / CA
-- Ratio = labor cost après FIN-PAYROLL-003 (charges « payroll » retenues + masse salariale chargée estimée injectée) ÷ CA HT × 100, du 1er du mois à aujourd'hui, par établissement.
-- Seuil = `labor_alert_pct` de la version la plus récente en vigueur aujourd'hui qui en renseigne un ; sinon l'objectif `labor_cost_pct` du budget du mois. Ni l'un ni l'autre : **aucune alerte** (aucun seuil inventé).
+- Ratio = labor cost après FIN-PAYROLL-003 (charges « payroll » retenues + masse salariale chargée estimée injectée) ÷ CA HT × 100, par établissement, sur les jours clos et vendus : du 1er du mois au dernier jour vendu avant aujourd'hui ; les 5 premiers jours du mois, le mois précédent (C19-122). Même période pour les règles « masse salariale » et « coût nourriture » des automatisations. Aucune vente sur la période : aucune alerte.
+- Seuil = `labor_alert_pct` de la version la plus récente en vigueur à la fin de cette période qui en renseigne un ; sinon l'objectif `labor_cost_pct` du budget du mois. Ni l'un ni l'autre : **aucune alerte** (aucun seuil inventé).
 - Alerte (gravité « attention », type `masse_salariale`) si le ratio dépasse strictement le seuil. Aucune alerte si le CA ou le ratio est « Donnée manquante », ou si la fiabilité est « aucune ». Droit « finance.view » ; le texte ne contient que des agrégats (aucun salaire individuel), mention « estimation, pas la paie » ; montant en format français (`formatEUR`) ; sans « team.view » et avec moins de deux salariés valorisés, montant et heures « non communiqués ».
+
+### FIN-SALES-LATE-001 — ventes pas toutes reçues (C19-124, C19-125)
+- Jours manquants = jours clos après la dernière vente reçue, jusqu'à la fin de la période, hors fermeture hebdomadaire habituelle, jours fériés et fermetures notées. Des ventes reçues après la période : fermeture, rien ne manque.
+- Résultat et Mon argent : avertissement à partir de 2 jours manquants. Comparaison des établissements et résumé du lundi : au-delà d'un cinquième des jours clos de la période, les ratios restent affichés mais ne sont ni classés ni colorés.
+
+- Seuil de rentabilité (C19-132) : mois en cours arrêté à hier ; ventes en retard dites, et « seuil non atteint » n'est plus en rouge. Charges fixes porte le même avertissement que Résultat (C19-133).
+- Fermetures notées (C19-134) : `enteredClosures` (Réservations et HACCP) partout où un jour fermé compte, y compris l'objectif du mois et les commandes du jour.
+- Bilan d'un mois en cours (C19-135) : un an avant aux mêmes jours de semaine, comme `yearCompareMode`.
+- Clôture d'un mois (C19-137) : les ventes en retard ou les trous du mois sont dits avant de clôturer, car leur import est refusé ensuite. Rien n'est bloqué.
+- Bénéfice, Pré-bilan et fichiers Excel et PDF de Mon argent (C19-138) : mêmes ventes manquantes dites que sur Résultat.
+- Trou au milieu des ventes (C19-128) : au moins 3 jours d'ouverture habituels de suite sans vente, avec des ventes avant et après. Dit comme une information (fermeture possible), aucun chiffre corrigé. Rien n'est dit quand tout le chiffre d'affaires vient du comptable.
+- Écart de stock (C19-127) : les jours d'ouverture sans vente entre les deux inventaires sont dits et rendent l'écart « fiabilité faible ». Au-delà d'un cinquième des jours, l'écart reste affiché mais ne déclenche plus d'alerte et n'est plus comparé.
 
 ### FIN-PAYROLL-005 — suivi prévu / réel (v0.134, `src/lib/finance/payroll-tracking.ts`)
 - **Prévu** : chaque shift affecté du planning (semaine publiée ou non ; minutes des semaines non publiées signalées) × taux horaire brut du contrat en vigueur le jour planifié.
@@ -233,12 +256,12 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Calcul en décimal, arrondi au centime sur chaque tranche affichée (jour, équipe, semaine, total) seulement.
 
 ### FIN-PAYROLL-006 — écart et projection
-- **Écart** = réel chargé − prévu chargé **limité aux jours où le réel est connu** (périmètre comparable). Positif : plus cher que prévu.
-- **Projection** = réel chargé à date + prévu chargé des jours **après** aujourd'hui ; statut `forecast`. Un jour passé sans réel n'est pas compté (ni en réel, ni en prévu).
+- **Écart** = réel chargé − prévu chargé **limité aux personnes et aux jours où le réel est connu** (périmètre comparable, personne par personne depuis la v0.1075 : un seul pointage ne rend pas toute la journée comparable). Positif : plus cher que prévu.
+- **Projection** = réel chargé à date + prévu chargé des shifts d'aujourd'hui pas encore pointés et des jours **après** aujourd'hui ; statut `forecast`. Un jour passé sans réel n'est pas compté (ni en réel, ni en prévu).
 
 ### FIN-PAYROLL-007 — ratio au CA et seuil
 - CA HT = Σ ventes importées du jour (« sales.view » requis, sinon « Donnée manquante »).
-- Ratio réel = Σ chargé réel ÷ Σ CA HT × 100, sur les seuls jours qui ont **les deux** ; ratio planning = même calcul avec le prévu. 2 décimales, arrondi au plus proche.
+- Ratio réel = Σ chargé réel ÷ Σ CA HT × 100, sur les seuls jours complets (aucune heure planifiée sans validation ni pointage) qui ont **les deux** ; un jour incomplet déjà au-dessus du seuil reste signalé ; ratio planning = même calcul avec le prévu. 2 décimales, arrondi au plus proche.
 - Seuil = celui de FIN-PAYROLL-004 (paramètre, sinon objectif labor cost du budget du mois). Un jour est « au-dessus du seuil » si son ratio réel dépasse strictement le seuil. Sans seuil : aucun signalement.
 
 ### FIN-PAYROLL-008 — regroupements et droits
@@ -254,7 +277,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Heures max = ventes budgétées ÷ productivité minimale (paramètre versionné, aucune valeur par défaut). Productivité = ventes budgétées ÷ heures planifiées. % = coût ÷ ventes budgétées × 100 ; maximum = seuil de FIN-PAYROLL-004. Sans ventes ou sans paramètre : « Donnée manquante », aucun dépassement signalé.
 
 ### FIN-PAYROLL-011 — ventes budgétées d'un jour
-- 1) saisie du jour (`planning_day_budgets`) ; 2) CA prévu de la semaine − jours saisis, réparti (`allocate`, au centime) selon les ventes du même jour de semaine N-1 (J-364) si les jours restants en ont tous, à parts égales sinon ; 3) prévision ALTAIR du jour (FIN-FORECAST-001, rôles avec « finance.view » et « sales.view », jour non fermé) ; 4) budget CA du mois ÷ nombre de jours du mois ; 5) ventes réelles J-364. Semaine = somme des jours si chaque jour en a une, sinon « Donnée manquante ».
+- 1) saisie du jour (`planning_day_budgets`) ; 2) CA prévu de la semaine − jours saisis, réparti (`allocate`, au centime) selon les ventes du même jour de semaine N-1 (J-364) si les jours restants en ont tous, à parts égales sinon ; 3) prévision ALTAIR du jour (FIN-FORECAST-001, rôles avec « finance.view » et « sales.view », jour non fermé) ; 4) budget CA du mois ÷ nombre de jours d'ouverture du mois ; 5) ventes réelles J-364. Un jour de fermeture (noté dans Réservations ou HACCP, ou jour de repos habituel sur les six dernières semaines de vente) vaut 0 € sauf saisie du jour, et ne prend aucune part de la semaine ni du mois (C19-198). Semaine = somme des jours si chaque jour en a une, sinon « Donnée manquante ».
 
 ### FIN-PAYROLL-012 — salaire mensuel ⇄ taux horaire (`src/lib/team/salary.ts`)
 - Heures payées par mois = (min(durée, 35) + heures 36-39 × 1,10 + heures 40-43 × 1,20 + heures au-delà × 1,50) × 52 ÷ 12. Mensuel = taux × heures payées (au centime) ; taux = mensuel ÷ heures payées (4 décimales). Aussi utilisé par `hourlyRateWithMethod` (masse salariale estimée).
@@ -291,7 +314,7 @@ Tout est calculé à la lecture (aucune valeur théorique stockée) : changer un
 ### FIN-STOCK-006 — écart théorique / réel entre deux inventaires, valorisé
 - Préconditions de la consommation réelle : deux inventaires validés du même établissement, A avant B ; fenêtre ]A ; B] (un comptage vaut fin de journée).
 - Par produit, en unité de stock : réel = stock A + entrées nettes ]A ; B] (factures hors commande − avoirs + réceptions, même requête que le stock en continu : `stockMovementsUnchecked`) − stock B ; pertes = pertes non annulées ]A ; B] ; théorique = FIN-STOCK-004 sur ]A ; B] ; **écart inexpliqué = réel − pertes − théorique** (positif = plus consommé qu'attendu : portions, gaspillage non déclaré, vol, ventes non importées).
-- Produit non compté dans A ou dans B : compté 0 (comme FIN-STOCK-002), avertissement « non compté le JJ/MM/AAAA, compté comme 0 », fiabilité de la ligne `low`.
+- Produit compté dans A mais laissé vide dans B : stock final inconnu, exclu des totaux et signalé. Absent de A : compté 0 au départ, avertissement sur la ligne, fiabilité `low` ; acheté mais compté dans aucun des deux, ou apparu dans B sans achat : signalé aussi sur les totaux avec le montant (C03-003, v0.920).
 - Valorisation : coût unitaire = `inventory_lines.unit_cost` de B (figé selon la méthode de l'organisation, FIN-STOCK-003) ; produit absent de B : `valueStock(méthode, |écart|, { stock de départ = ligne A, entrées ]A ; B], dernier prix à B }).unitCost`. Valeur = quantité × coût, arrondie au centime ; coût inconnu : « Donnée manquante ». Même règle pour le réel, le théorique et les pertes.
 - Totaux (Figures EUR `estimated`) : Σ des valeurs connues, nombre de lignes non valorisées en avertissement ; théorique et écart inexpliqué sur les seuls produits couverts. Fiabilité = la plus faible entre la couverture et les lignes.
 
@@ -406,10 +429,37 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Fermeture exceptionnelle d'une journée entière (exceptions de réservation) : prévision 0 € pour l'établissement.
 - Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
 
+- Fermeture habituelle (v0.899) : aucun jour de référence n'a de vente alors que chacun a des ventes à ±3 jours, aucune vente ce jour de semaine dans les 60 jours précédant la période et aucun couvert réservé → 0 €, signalé « Fermé d'habitude ». Sinon « Donnée manquante ».
+- Ouverture exceptionnelle (C19-152) : un seul jour vendu ne change pas le jour de fermeture, ni dans les 60 jours récents, ni parmi les jours de référence (sauf la date J − 364 elle-même). Même règle pour les ventes en retard : une seule vente ce jour de semaine en six semaines.
+- Jour de fermeture changé (C19-154) : aucune vente ce jour de semaine (une au plus) sur les 6 dernières semaines vendues, alors que les mêmes semaines de l'an dernier en avaient au moins 3 → 0 €. Une fermeture de saison déjà présente l'an dernier, une semaine récente sans vente ou un couvert réservé : la prévision reste.
+- Fin de période dans IA.LTAIR (C19-153) : ventes reçues + prévision des jours passés dont les ventes ne sont pas arrivées + prévision des jours à venir, comme la tuile « Fin du mois » de l'accueil.
+
+### FIN-CASH-001 — Trésorerie prévue (v0.899)
+
+- Solde prévu = solde + factures à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés + sorties habituelles. Les deux derniers vont ensemble : sans encaissements estimés, aucune sortie habituelle n'est ajoutée.
+- Encaissements d'un jour = moyenne du même jour de semaine sur les 4 à 8 dernières semaines entières.
+- Sortie mensuelle = moyenne des deux derniers mois complets, au même jour ; mois en cours : le reste à payer, nul à partir de 80 % payés. Salaires payés du 1er au 7 : rattachés au mois précédent. Trimestrielle : deux paiements à trois mois d'écart.
+- Achats à venir = achats payés sur 8 semaines ÷ 8, au prorata de la période, moins les factures non échues déjà connues.
+- TVA d'une période à venir ou commencée depuis moins de 7 jours = TVA estimée de la période précédente ÷ ses jours × jours de la période.
+- Loyer jamais vu en banque ni dans les achats lus : loyer HT du dernier mois complet, au 1er du mois, avec le droit « finance.view ». Salaires : même secours, en fin de mois.
+- Avoirs fournisseurs (v0.932) : un avoir non utilisé diminue les factures à payer du même fournisseur, de la plus proche échéance à la plus lointaine. Il n'est jamais une entrée d'argent ; la part sans facture à diminuer est signalée et non comptée.
+- Relevés importés (v0.932) : mêmes règles pour les sorties habituelles, lues dans les opérations des relevés.
+- Facture fournisseur reçue deux fois (même fournisseur, même numéro, à 300 jours au plus) : comptée une seule fois et signalée, sauf si la direction a choisi « Bon à payer » (C19-116). Le résultat, lui, ne retire rien à Pennylane : il dit la charge comptée deux fois (C19-119).
+- Caisse importée en retard (plus de 4 jours sans vente) : la moyenne des encaissements et la TVA collectée s'arrêtent au dernier jour lu, qui est affiché (C19-117). Au-delà d'un mois de retard, la moyenne reste calculée jusqu'à aujourd'hui.
+- Banque lue en retard (relevé pas encore importé, Pennylane qui ne reçoit plus la banque) : même règle pour les ventes et les achats. Sortie mensuelle absente ou partielle parce que le dernier mois n'est pas lu jusqu'au bout : les deux mois d'avant servent de repère, et ce qui reste dû compte dès aujourd'hui si le retard est de 7 jours au plus (C19-120).
+- Statut « Donnée prévisionnelle », jamais un résultat comptable.
+
+### FIN-LOAN-001 — Emprunts (v0.899)
+
+- Source : balance Pennylane du premier jour de l'exercice à la fin de la période. Comptes d'emprunt = classe 16 hors 165, 169 et 1688.
+- Capital remboursé = débits ; reste à rembourser = crédits − débits ; intérêts = débits − crédits des comptes 661.
+- Sans solde créditeur au compte 10 (soldes d'ouverture non repris) ou avec un prêt débiteur : reste à rembourser « Donnée manquante », total compris.
+
 ### FIN-FORECAST-002 — seuil de rentabilité et point mort
 - Sur une période passée (un mois), depuis le résultat opérationnel estimé (§7) : charges variables = achats alimentaires + boissons + frais bancaires et commissions CB ; charges fixes = toutes les autres catégories, masse salariale comprise (hypothèse de classement à valider avec l'expert-comptable, K-166).
 - Taux de marge sur coûts variables = (CA HT − variables) ÷ CA HT ; seuil = fixes ÷ taux ; marge de sécurité = (CA HT − seuil) ÷ CA HT. Taux nul ou négatif : seuil inatteignable, « Donnée manquante » avec avertissement.
 - Point mort = premier jour k de la période où k × CA HT ÷ jours ≥ seuil (rythme moyen, K-168). Seuil non atteint : pas de date.
+- Mois en cours (C19-096) : ventes et charges du 1er à aujourd'hui (charges au prorata), jamais le loyer et les salaires du mois entier face aux ventes de quelques jours. Le simulateur part de la même base. Achats de marchandises sous la moitié de la part de l'an dernier : le seuil est annoncé « sans doute trop bas » (C19-098).
 
 ### FIN-FORECAST-003 — simulateur « et si »
 - Base = résultat estimé de la période de référence. Leviers (vides = inchangés) : prix (%), couverts (%), food cost visé (% du CA HT), masse salariale (%), autres charges (€ HT signés).
@@ -428,10 +478,10 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 ### TEAM-AUTO-001
 - Heures nécessaires du jour = ventes HT (budget saisi du jour, sinon prévision FIN-FORECAST-005) ÷ productivité visée (paramètre « productivité minimale », sinon CA HT ÷ heures planifiées des 8 dernières semaines si la moitié au moins avaient un planning), arrondi au quart d'heure ; sans ventes ou productivité : heures habituelles du jour de semaine.
 - Nombre de shifts d'une forme (équipe, début, fin, pause) = moyenne hebdomadaire × heures nécessaires ÷ heures habituelles, arrondi, moins ceux déjà posés ; au moins un par équipe habituelle ; ajustement par la forme la plus fréquente tant que l'écart dépasse un demi-shift.
-- Contraintes : contrat en cours, aucune absence, aucun chevauchement (tous établissements), 11 h 30 par jour en salle et 11 h en cuisine, 48 h par semaine, 11 h de repos entre deux journées, 5 jours travaillés au plus. Heures au-delà du contrat signalées.
+- Contraintes : contrat en cours, aucune absence, aucun chevauchement (tous établissements), 11 h 30 par jour en salle et 11 h en cuisine, 48 h par semaine, 11 h de repos entre deux journées (dimanche précédent et lundi suivant compris), 5 jours travaillés au plus. Personne n'est proposé contre une règle qui lui est propre : disponibilités déclarées, moins de 18 ans, coupures et heures complémentaires d'un temps partiel, titre de travail (mêmes contrôles que les alertes du planning). Les shifts d'un autre établissement occupent le salarié sans couvrir le besoin d'ici. Heures au-delà du contrat signalées.
 
 ## 25. Simulations stratégiques (v0.166, `src/lib/finance/strategy.ts`)
-- Base : moyenne mensuelle des 3 derniers mois complets du résultat opérationnel estimé ; variables = achats alimentaires, boissons, commissions bancaires ; le reste est fixe.
+- Base : moyenne mensuelle des 3 derniers mois complets du résultat opérationnel estimé ; moins de 3 mois depuis la première vente : moyenne sur les seuls mois écoulés (un premier mois commencé après le 7 est écarté, sauf s'il est le seul). Un premier ou un dernier mois sans chiffre d'affaires connu (ni caisse ni comptable) sort de la moyenne et est annoncé à l'écran ; un mois vide entre deux mois connus reste compté (fermeture) ; des mois entiers connus par le comptable avant la première vente de caisse restent comptés (C19-090). Aucun salaire, aucun loyer, aucun achat de marchandises, ou un mois dont la part d'achats est sous la moitié de la moyenne : l'écran annonce des réponses trop optimistes (C19-121). Variables = mêmes catégories que le seuil de rentabilité (achats alimentaires, boissons, commissions bancaires et des plateformes, redevances de franchise) ; le reste est fixe.
 ### FIN-STRATEGY-001 — embauche
 - Coût chargé = brut mensuel (ou taux × heures × 52 ÷ 12) × (1 + charges patronales %). Résultat après = résultat − coût + CA supplémentaire × taux de marge sur coûts variables. CA à ajouter = coût ÷ taux de marge ; couverts = CA ÷ CA moyen par couvert (arrondi au supérieur).
 ### FIN-STRATEGY-002 — deuxième restaurant
@@ -453,9 +503,9 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 
 ## 28. Abonnements payés (v0.167, `src/lib/finance/subscriptions.ts`)
 ### FIN-SUBS-001 — détection
-- Même fournisseur (factures d'achat hors avoirs) ou même charge (catégorie + fournisseur ou libellé), 26 derniers mois ; paiements du même jour additionnés ; écarts mensuels 26–35 jours, trimestriels 84–97, annuels 350–380 pour au moins 80 % des écarts ; au moins 3 paiements (2 en annuel) ; chaque montant HT à ±20 % de la médiane. Charges saisies récurrentes reprises telles quelles.
+- Même fournisseur (factures d'achat hors avoirs) ou même charge (catégorie + fournisseur ou libellé), 26 derniers mois ; paiements du même jour additionnés ; écarts mensuels 26–35 jours, trimestriels 84–97, annuels 350–380 pour au moins 80 % des écarts ; au moins 3 paiements (2 en annuel) ; chaque montant HT à ±20 % de la médiane. Charges saisies récurrentes reprises telles quelles, échéances comptées depuis la première ; une charge saisie dont les paiements du même fournisseur (même rythme, même montant à ±20 %) sont déjà repérés n'est comptée qu'une fois. Si les paiements de plusieurs établissements mélangés ne sont pas réguliers, la recherche est refaite par établissement.
 ### FIN-SUBS-002 — coût
-- Coût mensuel = dernier montant HT ÷ mois de la fréquence, arrondi au centime ; annuel = mensuel × 12 (estimation).
+- Coût mensuel = dernier montant HT ÷ mois de la fréquence, arrondi au centime ; annuel = dernier montant HT × échéances par an, sans passer par le mensuel arrondi (estimation).
 ### FIN-SUBS-003 — alertes
 - Prochaine échéance = dernier paiement + fréquence (mois calendaires) ; « à vérifier » au-delà de 15 jours après ; hausse = (dernier − précédent) ÷ précédent × 100, une décimale.
 
@@ -469,13 +519,19 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ### FIN-PROFIT-002 — impôt sur les sociétés estimé
 - IS annuel(B) = 0 si B ≤ 0 ; sinon taux réduit × min(B, plafond) + taux normal × max(B − plafond, 0) (taux normal seul si non éligible). Défaut : 15 %, 42 500 €, 25 % (art. 219 CGI, exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
 - Taux effectif = IS annuel(bénéfice de la période × 365 ÷ jours) ÷ (bénéfice × 365 ÷ jours), calculé par société sur la période affichée ; impôt de chaque tranche = bénéfice de la tranche × taux effectif (une tranche en perte réduit l'impôt de la période). Plusieurs sociétés : somme des lignes de chaque société.
+- Tranche sans vente (C19-148) : bénéfice « Donnée manquante », mais ses charges comptent dans le total. Le nombre de tranches et leurs charges sont écrits sous le tableau et dans les exports.
 
 ### FIN-PROFIT-003 — détail à l'heure
 - CA HT de l'heure = ventes dont l'heure tombe dans l'heure ; ventes sans heure comptées dans le jour seulement (signalé).
-- Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
+- Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus et salariés absents exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
+
+### FIN-FEES-001 — commissions et redevances estimées
+- Règle × ventes concernées de chaque jour. Une charge réelle du même poste remplace l'estimation des jours qu'elle couvre : si son fournisseur ou son libellé nomme une plateforme (« Uber »), elle ne remplace que la règle de cette plateforme, ou à défaut les règles qui n'en nomment aucune (« Livraison ») ; sans nom connu, elle remplace toutes les règles du poste, pour ne jamais compter deux fois (`estimateFees`, C19-103 et C19-106).
+- Une vente ne paie qu'une commission de plateforme : celle de la règle la plus précise du jour (moyen de paiement et canal, puis moyen de paiement, puis canal ; à égalité, toutes). Les redevances de franchise s'y ajoutent (C19-139).
+- Deux règles de même nom, mêmes ventes et mêmes dates sont refusées (C19-141). Créer, modifier, archiver ou rétablir une règle est refusé si un jour dont le montant change est dans un mois clôturé (FIN-004, C19-140).
 
 ### FIN-PROFIT-004 — comparaisons
-- Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
+- Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175), ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
 
 ### FIN-PROFIT-005 — bénéfice par plat vendu (v0.141)
 - Coût matière = coût d'une portion de la fiche (version en vigueur à la date de vente, derniers prix d'achat) × portions vendues ; « Donnée manquante » si un ingrédient n'a pas de prix.
@@ -487,13 +543,15 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Phrases calculées sur les chiffres affichés, jamais sur une donnée absente. Causes d'écart : variation de chaque composante × son sens sur le bénéfice (CA +, charges −), deux plus fortes en valeur absolue. Repères usuels (matière 30 %, masse salariale 35 %, prime cost 65 % du CA HT) présentés comme repères, pas comme normes.
 
 ### FIN-PREBILAN-001 — pré-bilan (v0.142)
-- Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
+- Exercice (v0.899) : mois de clôture de la société ; inconnu ou sociétés aux clôtures différentes : année civile, dit à l'écran. « Exercice 2026 » = exercice clos en 2026.
+- Exercice en cours arrêté à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
 - Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; dotations aux amortissements estimées (FIN-008) comprises dans les charges externes 61-62 (« Autres charges » du résultat estimé ; pas encore de rubrique 68 distincte, voir KNOWN_ISSUES) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors provisions, financier, exceptionnel.
 
 ## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/finance/pennylane-categories.ts`)
 
 ### FIN-PENNY-001 — correspondance
 - Clé = libellé normalisé (minuscules, sans accents ni ponctuation). Choix manuel de l'organisation s'il existe, sinon premier motif par nom (boissons avant alimentaire), sinon « à ranger ». « Non catégorisé » ne se range jamais (à catégoriser dans Pennylane).
+- Les pluriels courants sont reconnus (« Boissons », « Bières », « Surgelés »…) ; emballages, caisse enregistreuse, remboursements de frais et cotisation bancaire sont des dépenses, jamais des lignes ignorées ni des salaires (C19-093).
 
 ### FIN-PENNY-002 — charges du résultat
 - HT d'une facture fournisseur = `currency_amount_before_tax`, sinon `amount` − `tax` ; jamais le TTC à la place. Ventilé selon les poids des catégories (plus fort reste, au centime), parts égales sans poids.
@@ -501,16 +559,32 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Non comptés (signalés) : « ignorer », personnel, Non catégorisé ou sans poste, catégories non lues, HT illisible, et tout poste pour lequel l'établissement a des factures d'achat ALTAIR dans la fenêtre lue (marchandises : aussi des inventaires validés).
 - Une charge saisie (manuelle ou récurrente, hors personnel) du même établissement et du même poste dont la période chevauche celle d'une facture Pennylane comptée est remplacée (conservée, avertissement).
 
+### FIN-PENNY-004 — reste à payer (v0.1023)
+- Reste à payer d'une facture non payée = reste TTC de Pennylane ; s'il n'est pas écrit, montant TTC entier, comme dans la prévision de trésorerie. Un reste négatif est un avoir.
+
+### FIN-SALES-006 — clôture Cashpad (v0.1023)
+- Un ticket déjà dans les ventes au même montant n'est jamais ajouté une seconde fois ; à un autre montant, il est refusé et signalé, jamais remplacé.
+- Le total TTC de la clôture donné par Cashpad est comparé à la somme des tickets lus : un écart est écrit sur la ligne de la clôture, jamais corrigé.
+
 ### FIN-PENNY-003 — opérations bancaires
 - Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).
 
 ## 23. Objectifs depuis l'historique (v0.140, `src/lib/finance/budget-growth.ts`)
+
+### FIN-BUDGET-003 — objectif annuel (v0.899)
+- Objectif de l'année = somme des 12 objectifs mensuels de CA HT de tous les établissements choisis ; un seul mois sans objectif : « Donnée manquante ».
+- Objectif à ce jour = mois écoulés entiers + mois en cours × jours terminés (jusqu'à hier) ÷ jours du mois ; le réalisé s'arrête au même jour (C19-130). Même règle pour le budget du mois. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
+- Ventes en retard d'au moins 2 jours d'ouverture (C19-131) : le budget le dit et n'affiche en rouge ni le chiffre d'affaires, ni les couverts, ni un ratio de coût.
+- Un mois écoulé avec un objectif mais sans chiffre d'affaires connu est nommé, et aucun pourcentage d'atteinte n'est affiché (C19-095).
 
 ### FIN-BUDGET-002 — base et évolution
 - Base : même mois de l'année précédente ou mois précédent, réalisé estimé d'ALTAIR (même moteur que le résultat). Facteur jours f = jours du mois visé ÷ jours de la base ; g = évolution choisie (−90 % à +500 %).
 - CA HT visé = CA de base × f × (1 + g) au centime ; couverts = couverts de base × f × (1 + g) arrondis à l'unité.
 - Food, beverage et labor cost visés = ratio de la base (montant de la catégorie ÷ CA HT, 2 décimales). Charges visées = (charges de base − food − beverage − personnel) × f + (food + beverage + personnel) × f × (1 + g).
 - Objectif du jour = CA HT du même jour de la semaine 364 jours plus tôt × (1 + g). Une base absente (aucune vente, aucune charge) donne « Donnée manquante » et l'enregistrement garde la valeur déjà saisie.
+- Coût nourriture et boissons visés (C19-094) : achats de la famille ÷ CA HT de la même famille, exactement le calcul du réalisé affiché en face et de l'alerte « coût nourriture élevé » ; caisse sans catégorie : CA total, des deux côtés. Un objectif repris de l'historique avant la v0.1102 garde son ancienne base (CA total) : le recalculer. Même pourcentage dans Résultat, le comparatif des restaurants, le résumé des achats et IA.LTAIR (`withSideRatios`, C19-099) ; l'écart en euros annoncé par IA.LTAIR se calcule sur le CA nourriture.
+- TVA à payer dans IA.LTAIR (C19-162) : l'estimation de la page Trésorerie (TVA des ventes − TVA des achats connus, régime renseigné), jamais la seule TVA encaissée ; sans régime, la réponse dit ce qu'il faut renseigner.
+- Achats dans IA.LTAIR (C19-166) : factures détaillées d'abord ; quand le Résultat compte plus de marchandises (charges lues dans Pennylane ou saisies), les deux montants sont dits, jamais additionnés.
 
 ## 29. Immobilisations et dotations (FIN-008, v0.187, `src/lib/finance/depreciation.ts`, `src/lib/services/steering/reporting.ts`)
 - Chaque bien acheté inscrit au registre des immobilisations est amorti en ligne droite sur sa durée d'usage (prorata aux jours), jusqu'à sa sortie ; la dotation est rangée dans « Autres charges ». Le plan officiel reste celui de l'expert-comptable.

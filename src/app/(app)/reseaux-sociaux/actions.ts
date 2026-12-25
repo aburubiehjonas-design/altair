@@ -4,28 +4,33 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
-  SocialError,
   approvePost,
-  attachPostImage,
   cancelPost,
-  chooseMetaPage,
-  disconnectMeta,
-  getSocialSettings,
-  metaBack,
-  pageHoursFrom,
+  getPost,
   retryPost,
-  saveFacebookPage,
-  saveMetaConnection,
-  saveSocialSettings,
   schedulePhotoPost,
   scheduleVideoPost,
   updatePost,
 } from "@/lib/services/marketing/social";
+import { attachPostImage } from "@/lib/services/marketing/social-images";
+import {
+  chooseMetaPage,
+  disconnectMeta,
+  getMetaStatus,
+  metaBack,
+  saveMetaConnection,
+} from "@/lib/services/marketing/social-connexion";
+import { pageHoursFrom, saveFacebookPage } from "@/lib/services/marketing/social-page";
+import { rememberSocialChoices } from "@/lib/services/marketing/social-reglages";
+import { saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import type { FormState } from "@/components/ui/action-form";
 import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
 import { asForm, asNumber, asText } from "@/lib/web/action-args";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
@@ -34,8 +39,11 @@ function fail(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof SocialError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[réseaux sociaux]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
+/** Retour au calendrier après avoir programmé, sur le restaurant de la publication (et non le premier de la liste). */
+const programmed = (f: FormData) =>
+  `${metaBack(str(f, "back") || "/instagram").replace(/\/(programmer|connexion|photos|statistiques|profil|page)$/, "")}?${new URLSearchParams({ ok: "1", e: str(f, "establishmentId") })}`;
 /** Pages des réseaux à rafraîchir (Instagram, Facebook et pages communes). */
 function refresh() {
   for (const p of ["/reseaux-sociaux", "/instagram", "/facebook"]) revalidatePath(p, "layout");
@@ -52,7 +60,7 @@ const videoFail = (e: unknown): VideoStep => {
   if (e instanceof VideoError || e instanceof SocialError || e instanceof PermissionDeniedError)
     return { ok: false, message: e.message };
   console.error("[vidéo]", e);
-  return { ok: false, message: "Erreur technique pendant l'envoi de la vidéo." };
+  return { ok: false, message: "Erreur technique : la vidéo n'est pas partie. Réessayez dans un instant." };
 };
 
 /** Vidéo (v0.637) : début d'envoi par morceaux. */
@@ -81,7 +89,8 @@ export async function putVideoPartAction(f: FormData): Promise<VideoStep> {
   const s = await requirePage("marketing.manage");
   try {
     const part = f.get("part");
-    if (!(part instanceof Blob)) return { ok: false, message: "Morceau manquant." };
+    if (!(part instanceof Blob))
+      return { ok: false, message: "Une partie de la vidéo n'est pas arrivée : envoyez-la de nouveau." };
     await putVideoPart(s.ctx, str(f, "id"), Number(str(f, "idx")), new Uint8Array(await part.arrayBuffer()));
     return { ok: true };
   } catch (e) {
@@ -107,20 +116,22 @@ export async function scheduleVideoAction(_p: FormState, f: FormData): Promise<F
   const s = await requirePage("marketing.manage");
   try {
     if (!str(f, "videoId")) return { status: "error", message: "Envoyez d'abord la vidéo." };
+    const id = str(f, "establishmentId");
+    const networks = f.getAll("networks").map(String);
+    const tags = parseHashtags(str(f, "hashtags"));
     await scheduleVideoPost(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
+      establishmentId: id,
       videoId: str(f, "videoId"),
-      networks: f.getAll("networks").map(String),
-      caption: withHashtags(str(f, "caption"), parseHashtags(str(f, "hashtags"))),
+      networks,
+      caption: withHashtags(str(f, "caption"), tags),
       scheduledAt: str(f, "scheduledAt"),
     });
+    await rememberSocialChoices(s.ctx, id, networks, f.has("hashtags") ? tags : null);
   } catch (e) {
     return fail(e);
   }
   refresh();
-  redirect(
-    `${metaBack(str(f, "back") || "/instagram").replace(/\/(programmer|connexion|photos|statistiques|profil|page)$/, "")}?ok=1`,
-  );
+  redirect(programmed(f));
 }
 
 /** Publication à partir de photos de la photothèque : photo, carrousel ou story. */
@@ -140,40 +151,42 @@ export async function schedulePhotoAction(_p: FormState, f: FormData): Promise<F
       caption: kind === "story" ? str(f, "caption") : withHashtags(str(f, "caption"), parseHashtags(tags)),
       scheduledAt: str(f, "scheduledAt"),
     });
-    // Plus de bloc « Automatique » (Jonas, 18/12) : réseaux et hashtags choisis ici sont gardés pour la prochaine fois.
-    const cur = await getSocialSettings(s.ctx, id);
-    const nextTags = f.has("hashtags") ? parseHashtags(tags).join(" ") || null : cur.hashtags;
-    if (
-      networks.length > 0 &&
-      (networks.slice().sort().join() !== cur.networks.slice().sort().join() || nextTags !== (cur.hashtags ?? null))
-    )
-      await saveSocialSettings(s.ctx, id, { ...cur, networks, hashtags: nextTags ?? "" });
+    await rememberSocialChoices(s.ctx, id, networks, f.has("hashtags") ? parseHashtags(tags) : null);
   } catch (e) {
     return fail(e);
   }
   refresh();
-  redirect(
-    `${metaBack(str(f, "back") || "/instagram").replace(/\/(programmer|connexion|photos|statistiques|profil|page)$/, "")}?ok=1`,
-  );
+  redirect(programmed(f));
 }
 
-/** Ma photothèque publiée seule : interrupteur, nombre par semaine et heure (les autres réglages restent tels quels). */
-export async function savePhotoAutoAction(_p: FormState, f: FormData): Promise<FormState> {
+/** Publications automatiques d'Instagram et Facebook : jours, heure, sources, et qui valide. */
+export async function saveSocialAutoAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
-    const id = str(f, "establishmentId");
-    const cur = await getSocialSettings(s.ctx, id);
-    await saveSocialSettings(s.ctx, id, {
-      ...cur,
-      autoPhotos: on(f, "autoPhotos"),
-      photosPerWeek: str(f, "photosPerWeek") || "3",
-      photoTime: str(f, "photoTime") || "12:00",
+    const { cancelled } = await saveSocialAuto(s.ctx, str(f, "establishmentId"), {
+      enabled: on(f, "enabled"),
+      networks: f.getAll("networks").map(String),
+      mode: "weekdays",
+      weekdays: f.getAll("weekdays").map(Number),
+      perWeek: Math.max(1, Math.min(7, f.getAll("weekdays").length)),
+      time: str(f, "time"),
+      srcPhotos: on(f, "srcPhotos"),
+      srcClosures: on(f, "srcClosures"),
+      srcBestSellers: on(f, "srcBestSellers"),
+      srcSeasonal: on(f, "srcSeasonal"),
+      srcReviews: on(f, "srcReviews"),
+      requireApproval: str(f, "approval") !== "non",
     });
+    refresh();
+    return done(
+      cancelled
+        ? `Enregistré. ${cancelled > 1 ? `${cancelled} publications préparées avant sont écartées` : "Une publication préparée avant est écartée"}.`
+        : "Enregistré.",
+    );
   } catch (e) {
     return fail(e);
   }
-  return done("Réglage enregistré.");
 }
 
 /** Choix de la page Facebook quand la personne en administre plusieurs. */
@@ -194,14 +207,25 @@ export async function saveFacebookPageAction(_p: FormState, f: FormData): Promis
   const s = await requirePage("marketing.manage");
   try {
     const days: Record<string, string> = {};
-    for (const d of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]) days[d] = str(f, `h_${d}`);
-    await saveFacebookPage(s.ctx, str(f, "establishmentId"), {
-      about: str(f, "about"),
-      phone: str(f, "phone"),
-      website: str(f, "website"),
-      email: str(f, "email"),
-      hours: pageHoursFrom(days),
-    });
+    // Seulement ce qui a été touché : les horaires changés entre-temps (collègue, Google) restent en ligne.
+    const same = champsInchanges(f);
+    for (const d of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"])
+      if (!same.has(`h_${d}`)) days[d] = str(f, `h_${d}`);
+    const envoyee = await saveFacebookPage(
+      s.ctx,
+      str(f, "establishmentId"),
+      {
+        about: str(f, "about"),
+        phone: str(f, "phone"),
+        website: str(f, "website"),
+        email: str(f, "email"),
+        hours: pageHoursFrom(days),
+      },
+      undefined,
+      undefined,
+      same,
+    );
+    if (!envoyee) return { status: "success", message: "Rien n'a changé : la page Facebook reste comme elle est." };
   } catch (e) {
     return fail(e);
   }
@@ -212,11 +236,18 @@ export async function updatePostAction(_p: FormState, f: FormData): Promise<Form
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
-    await updatePost(s.ctx, str(f, "id"), {
-      networks: f.getAll("networks").map(String),
-      caption: str(f, "caption"),
-      scheduledAt: str(f, "scheduledAt"),
-    });
+    await updatePost(
+      s.ctx,
+      str(f, "id"),
+      {
+        networks: f.getAll("networks").map(String),
+        caption: str(f, "caption"),
+        scheduledAt: str(f, "scheduledAt"),
+      },
+      undefined,
+      undefined,
+      str(f, "vue"),
+    );
   } catch (e) {
     return fail(e);
   }
@@ -226,12 +257,23 @@ export async function updatePostAction(_p: FormState, f: FormData): Promise<Form
 export async function approvePostAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
+  let linked = false,
+    late = false;
   try {
-    await approvePost(s.ctx, str(f, "id"));
+    const p = await getPost(s.ctx, str(f, "id"));
+    late = p.scheduledAt.getTime() < Date.now();
+    await approvePost(s.ctx, p.id, undefined, str(f, "vue"));
+    linked = (await getMetaStatus(s.ctx, p.establishmentId)).state === "connected";
   } catch (e) {
     return fail(e);
   }
-  return done("Publication validée : elle partira à l'heure prévue dès que l'accès Meta sera actif.");
+  return done(
+    linked
+      ? late
+        ? "Publication validée : elle part dans les minutes qui viennent."
+        : "Publication validée : elle partira à l'heure prévue."
+      : "Publication validée : reliez Instagram et Facebook (Réglages › Connexions) pour qu'elle parte. Plus de 24 h après l'heure prévue, elle ne part plus seule.",
+  );
 }
 
 export async function cancelPostAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -264,7 +306,7 @@ export async function attachImageAction(id: string, f: FormData): Promise<{ ok: 
   try {
     const file = f.get("image");
     if (!(file instanceof File)) throw new SocialError("Image absente.");
-    await attachPostImage(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+    await attachPostImage(s.ctx, id, await octetsRecus(file));
   } catch (e) {
     const r = fail(e);
     return { ok: false, message: r.message };
@@ -285,7 +327,7 @@ export async function connectMetaAction(_p: FormState, f: FormData): Promise<For
   refresh();
   return r.ok
     ? { status: "success", message: "Page Facebook reliée et vérifiée." }
-    : { status: "error", message: `Jeton enregistré mais refusé par Meta : ${r.error}` };
+    : { status: "error", message: `Accès enregistré mais refusé par Meta : ${r.error}` };
 }
 
 export async function disconnectMetaAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -296,5 +338,5 @@ export async function disconnectMetaAction(_p: FormState, f: FormData): Promise<
   } catch (e) {
     return fail(e);
   }
-  return done("Connexion Meta retirée : le jeton est effacé.");
+  return done("Connexion Meta retirée : l'accès est effacé.");
 }

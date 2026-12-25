@@ -3,42 +3,47 @@ import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveVisual } from "@/lib/services/marketing/studio";
 import { addReview } from "@/lib/services/marketing/reputation";
+import { AWAITING_ACCESS, refreshSocialStats, runSocialPublisher } from "@/lib/services/marketing/social-envoi";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
-  AWAITING_ACCESS,
-  SocialError,
   approvePost,
-  attachPostImage,
   cancelPost,
-  disconnectMeta,
-  generateAutoPosts,
-  getMetaStatus,
   getPost,
-  getSocialSettings,
   listPosts,
   pendingApprovalCount,
-  postsNeedingImage,
-  readPostImage,
-  readPublicPostImage,
-  refreshSocialStats,
   retryPost,
-  runSocialPublisher,
-  saveMetaConnection,
-  saveSocialSettings,
   schedulePost,
   socialStats,
   updatePost,
+  schedulePhotoPost,
+  scheduleVideoPost,
+} from "@/lib/services/marketing/social";
+import {
+  attachPostImage,
+  postsNeedingImage,
+  readPostImage,
+  readPublicPostImage,
+  socialPhotoLibrary,
+} from "@/lib/services/marketing/social-images";
+import {
+  disconnectMeta,
+  getMetaStatus,
+  saveMetaConnection,
   beginMetaConnect,
   chooseMetaPage,
   finishMetaConnect,
   getFacebookPage,
   getInstagramProfile,
   metaBack,
-  saveFacebookPage,
-  schedulePhotoPost,
-  socialPhotoLibrary,
-  syncFacebookHours,
-  scheduleVideoPost,
-} from "@/lib/services/marketing/social";
+} from "@/lib/services/marketing/social-connexion";
+import {
+  getSocialSettings,
+  saveSocialSettings,
+  changeSocialSettings,
+  rememberSocialChoices,
+} from "@/lib/services/marketing/social-reglages";
+import { saveFacebookPage, syncFacebookHours } from "@/lib/services/marketing/social-page";
+import { generateAutoPosts, saveSocialAuto, type SocialAutoInput } from "@/lib/services/marketing/social-auto";
 import {
   VIDEO_PART_BYTES,
   finishVideoUpload,
@@ -78,14 +83,29 @@ const local = (d: Date) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Social");
-  B = await makeTenant("Autre");
+  A = await makeTenant("Social", "owner", ["marketing"]);
+  B = await makeTenant("Autre", "owner", ["marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Social SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soleil Test", city: "Paris" })).id;
 });
 afterAll(async () => {
   await pool.end();
 });
+
+const AUTO: SocialAutoInput = {
+  enabled: true,
+  networks: ["instagram", "facebook"],
+  mode: "weekdays",
+  weekdays: [1, 2, 3, 4, 5, 6, 7],
+  perWeek: 7,
+  time: "12:00",
+  srcPhotos: true,
+  srcClosures: true,
+  srcBestSellers: false,
+  srcSeasonal: true,
+  srcReviews: false,
+  requireApproval: true,
+};
 
 describe("réseaux sociaux : programmation manuelle", () => {
   let visual: string, post: string;
@@ -247,7 +267,7 @@ describe("réseaux sociaux : programmation manuelle", () => {
       },
       NOW,
     );
-    await expect(approvePost(A.ctx, post)).rejects.toThrow(/Action impossible/);
+    await expect(approvePost(A.ctx, post)).rejects.toThrow(/est déjà validée et programmée/);
     await expect(cancelPost(as("viewer"), post)).rejects.toThrow(PermissionDeniedError);
   });
 });
@@ -287,7 +307,7 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect(p!.external.instagram!.permalink).toMatch(/^https:\/\/www\.instagram\.com\//);
     // Une publication publiée n'est plus modifiable ni republiée.
     expect((await runSocialPublisher(later, "https://altair.test")).published).toBe(0);
-    await expect(cancelPost(A.ctx, p!.id)).rejects.toThrow(/Action impossible/);
+    await expect(cancelPost(A.ctx, p!.id)).rejects.toThrow(/est déjà publiée/);
 
     const before = await socialStats(A.ctx, [est], TODAY, TODAY, "all", later);
     expect(before.figures.find((f) => f.key === "social.reach")).toMatchObject({ value: null, status: "missing" });
@@ -370,9 +390,35 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect(live).toEqual(["media_publish", "photos"]);
     const p = await getPost(A.ctx, id);
     expect(p).toMatchObject({ status: "partiel", attempts: 1 });
+    // Statistiques : comptée seulement sur le réseau où elle est parue (C04-195).
+    const paru = Object.keys(p.external).filter((n) => n === "instagram" || n === "facebook");
+    expect(paru).toHaveLength(1);
+    const absent = paru[0] === "instagram" ? "facebook" : "instagram";
+    const jour = [parisDay(p.scheduledAt), parisDay(p.scheduledAt)] as const;
+    const st = await socialStats(A.ctx, [est], ...jour, "all");
+    expect(st.posts.find((x) => x.id === id)?.networks).toEqual(paru);
+    expect((await socialStats(A.ctx, [est], ...jour, absent)).posts.some((x) => x.id === id)).toBe(false);
     expect(p.lastError).toMatch(/peut-être déjà en ligne/);
     const told = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "social_echec"));
     expect(told.filter((x) => x.href === `/reseaux-sociaux/${id}`).length).toBeGreaterThan(0);
+
+    // Audit 360° (C04-003) : une publication parue sur un seul réseau se reprend, sans republier l'autre.
+    await expect(retryPost(as("viewer"), id)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await retryPost(A.ctx, id);
+    // Abandonner le réseau manquant : la publication reste « en partie », car elle est visible sur Instagram.
+    await cancelPost(A.ctx, id);
+    expect((await getPost(A.ctx, id)).status).toBe("partiel");
+    await retryPost(A.ctx, id);
+    live.length = 0;
+    const back: MetaFetcher = async (url, init) =>
+      init.method === "GET"
+        ? { status: 200, text: async () => JSON.stringify({ permalink_url: "https://www.facebook.com/x" }) }
+        : (live.push(new URL(url).pathname.split("/").pop()!),
+          { status: 200, text: async () => JSON.stringify({ id: "55556666", post_id: "1_2" }) });
+    await runSocialPublisher(t, "https://altair.test", db, back);
+    expect(live).not.toContain("media_publish");
+    expect(live).toContain("photos");
+    expect((await getPost(A.ctx, id)).status).toBe("publie");
   });
 
   it("déconnexion : jeton effacé, retour en attente d'accès", async () => {
@@ -591,6 +637,35 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     }
   });
 
+  it("réseaux et hashtags choisis en programmant (photo ou vidéo) : gardés, sans toucher aux autres réglages", async () => {
+    const before = await getSocialSettings(A.ctx, est);
+    await rememberSocialChoices(A.ctx, est, ["facebook"], ["#boeuf", "#paris11"]);
+    const after = await getSocialSettings(A.ctx, est);
+    expect(after).toMatchObject({ networks: ["facebook"], hashtags: "#boeuf #paris11", photoTime: before.photoTime });
+    // Champ absent de l'écran : hashtags inchangés. Échec (réseau inconnu) : jamais une erreur pour l'appelant.
+    await rememberSocialChoices(A.ctx, est, ["instagram"], null);
+    await rememberSocialChoices(A.ctx, est, ["inconnu"], []);
+    expect(await getSocialSettings(A.ctx, est)).toMatchObject({ networks: ["instagram"], hashtags: "#boeuf #paris11" });
+    await saveSocialSettings(A.ctx, est, before);
+  });
+
+  it("C07-086 : programmer une photo pendant qu'un collègue change un réglage ne le remet pas", async () => {
+    const before = await getSocialSettings(A.ctx, est);
+    await Promise.all([1, 2, 3, 4, 5, 6].map(() => pool.query("select pg_sleep(0.05)")));
+    await Promise.all([
+      changeSocialSettings(A.ctx, est, () => ({ autoPhotos: true })),
+      rememberSocialChoices(A.ctx, est, ["facebook"], ["#un"]),
+      changeSocialSettings(A.ctx, est, () => ({ requireApproval: !before.requireApproval })),
+    ]);
+    expect(await getSocialSettings(A.ctx, est)).toMatchObject({
+      autoPhotos: true,
+      requireApproval: !before.requireApproval,
+      networks: ["facebook"],
+      hashtags: "#un",
+    });
+    await saveSocialSettings(A.ctx, est, before);
+  });
+
   it("retour limité aux pages Instagram / Facebook", () => {
     expect(metaBack("/instagram/connexion")).toBe("/instagram/connexion");
     expect(metaBack("/administration/connexions")).toBe("/administration/connexions");
@@ -747,6 +822,46 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     expect(audit).toHaveLength(1);
   });
 
+  it("page Facebook : seuls les champs touchés partent, les autres jours restent ceux en ligne (tour 55)", async () => {
+    const envois: Record<string, string>[] = [];
+    const meta: MetaFetcher = async (url, init) => {
+      if ((init?.method ?? "GET") === "POST") {
+        envois.push(Object.fromEntries(new URLSearchParams(String(init!.body))));
+        return Response.json({ success: true });
+      }
+      return Response.json({
+        id: "1",
+        name: "Page de test",
+        phone: "voir le site",
+        hours: { mon_1_open: "18:00", mon_1_close: "23:00", tue_1_open: "12:00", tue_1_close: "14:00" },
+      });
+    };
+    const jours = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => `h_${d}`);
+    const lu = { about: "Neuve", phone: "voir le site", website: "", email: "" };
+    const sauf = (...k: string[]) =>
+      new Set(["about", "phone", "website", "email", ...jours].filter((x) => !k.includes(x)));
+    const envoie = (hours: Record<string, string>, same: ReadonlySet<string>) =>
+      saveFacebookPage(A.ctx, est, { ...lu, hours }, db, meta, same);
+    // Présentation seule : ni le numéro mal écrit chez Facebook, ni les horaires ne partent.
+    expect(await envoie({}, sauf("about"))).toBe(true);
+    expect(envois.map(({ access_token: _, ...x }) => x)).toMatchObject([{ about: "Neuve" }]);
+    expect(envois[0]).not.toHaveProperty("phone");
+    expect(envois[0]).not.toHaveProperty("hours");
+    // Mardi touché : le lundi, changé par un collègue depuis, est repris tel qu'il est en ligne.
+    await envoie({ tue_1_open: "12:00", tue_1_close: "15:00" }, sauf("h_tue"));
+    expect(JSON.parse(envois[1]!.hours!)).toEqual({
+      mon_1_open: "18:00",
+      mon_1_close: "23:00",
+      tue_1_open: "12:00",
+      tue_1_close: "15:00",
+    });
+    // Mardi vidé : fermé.
+    await envoie({}, sauf("h_tue"));
+    expect(JSON.parse(envois[2]!.hours!)).toEqual({ mon_1_open: "18:00", mon_1_close: "23:00" });
+    expect(await envoie({}, sauf())).toBe(false);
+    expect(envois).toHaveLength(3);
+  });
+
   it("horaires saisis une fois (v0.635, MKX-12) : les horaires Google partent sur la page Facebook, audités", async () => {
     const week = {
       MONDAY: [],
@@ -856,6 +971,33 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       },
       NOW,
     );
+    // Réponse perdue par le réseau (tour 28) : la même story, sans texte, n'est pas ajoutée ; une autre photo l'est.
+    const encore = (photo: string) =>
+      schedulePhotoPost(
+        A.ctx,
+        {
+          establishmentId: est,
+          mediaIds: [photo],
+          kind: "story",
+          networks: ["instagram"],
+          caption: "",
+          scheduledAt: at,
+        },
+        NOW,
+      );
+    await expect(encore(photos[3]!)).rejects.toThrow(/déjà prévue/);
+    await cancelPost(A.ctx, await encore(photos[0]!));
+    // Déjà en ligne : refusée aussi.
+    await db.update(schema.socialPosts).set({ status: "publie" }).where(eq(schema.socialPosts.id, story));
+    await expect(encore(photos[3]!)).rejects.toThrow(/déjà partie/);
+    await db.update(schema.socialPosts).set({ status: "planifie" }).where(eq(schema.socialPosts.id, story));
+    // Audit 360° (C04-002) : une story, sans légende, se déplace ; une photo garde sa légende obligatoire.
+    const later = local(new Date(NOW.getTime() + 3.5 * 3_600_000));
+    await updatePost(A.ctx, story, { networks: ["instagram"], caption: "", scheduledAt: later }, NOW);
+    expect(local((await getPost(A.ctx, story)).scheduledAt)).toBe(later);
+    await expect(
+      updatePost(A.ctx, car, { networks: ["instagram"], caption: "", scheduledAt: later }, NOW),
+    ).rejects.toThrow(/légende est vide/);
     const [row] = await db
       .select({ token: schema.socialPosts.publicToken })
       .from(schema.socialPosts)
@@ -923,11 +1065,14 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     expect(r.published).toBeGreaterThanOrEqual(1);
     const post = await getPost(A.ctx, id);
     expect(post).toMatchObject({ status: "publie", kind: "reel" });
+    expect(post.video).toMatchObject({ fileName: "plat.mp4", seconds: 8, status: "pret" });
     expect(Object.keys(post.external).sort()).toEqual(["facebook", "instagram"]);
     // Données gardées 2 jours après la publication, puis effacées ; la vidéo n'est plus servie.
     expect(await purgeSocialVideos(new Date(NOW.getTime() + 86_400_000))).toBe(0);
     expect(await purgeSocialVideos(new Date(Date.now() + 3 * 86_400_000))).toBe(1);
     expect(await readPublicVideo(v!.token, null)).toBeNull();
+    // Reprise d'un envoi effacé entre-temps : le message dit quoi faire (tour 47).
+    await expect(putVideoPart(A.ctx, up.id, 0, file.subarray(0, VIDEO_PART_BYTES))).rejects.toThrow(/trop ancien/);
     await expect(
       scheduleVideoPost(
         A.ctx,
@@ -958,9 +1103,20 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       .from(schema.socialPosts)
       .where(eq(schema.socialPosts.source, "photo"));
     expect(before).toHaveLength(0);
-    expect(await generateAutoPosts(NOW)).toBe(1);
+    await saveSocialAuto(A.ctx, est, {
+      ...AUTO,
+      networks: ["instagram"],
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      srcClosures: false,
+      srcSeasonal: false,
+    });
+    // Un créneau par jour, préparé deux jours avant au plus (jours libérés des publications des essais précédents).
+    await db.delete(schema.socialPosts);
+    expect(await generateAutoPosts(NOW)).toBe(2);
     expect(await generateAutoPosts(NOW)).toBe(0);
-    const [p] = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.source, "photo"));
+    const made = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.source, "photo"));
+    expect(new Set(made.map((x) => x.mediaIds[0])).size).toBe(2);
+    const p = made[0];
     expect(p).toMatchObject({ status: "a_valider", kind: "post" });
     expect(p!.mediaIds).toHaveLength(1);
     expect(photos.slice(0, 4)).toContain(p!.mediaIds[0]);

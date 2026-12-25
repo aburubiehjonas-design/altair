@@ -117,6 +117,25 @@ export function addDays(iso: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+/**
+ * Jours montrés en entier dans une longue liste de réservations : les premiers, tant que l'ensemble tient dans `max` lignes
+ * (toujours le premier), et le jour demandé (`wanted`). Les autres se replient en une ligne, à ouvrir d'un toucher.
+ */
+export function openDays(
+  days: readonly { day: string; rows: readonly unknown[] }[],
+  wanted: string | null,
+  max = 40,
+): Set<string> {
+  const out = new Set<string>();
+  let n = 0;
+  for (const d of days) {
+    n += d.rows.length;
+    if (out.size > 0 && n > max) break;
+    out.add(d.day);
+  }
+  if (wanted && days.some((d) => d.day === wanted)) out.add(wanted);
+  return out;
+}
 /** Lundi de la semaine d'une date. */
 export const mondayOf = (iso: string) => addDays(iso, 1 - isoWeekday(iso));
 
@@ -126,6 +145,8 @@ export function normalizePhone(raw: string | null | undefined): string | null {
   let p = raw.replace(/[^\d+]/g, "");
   if (p.startsWith("00")) p = `+${p.slice(2)}`;
   if (/^0\d{9}$/.test(p)) p = `+33${p.slice(1)}`;
+  // « +33 (0)6 12… » : le zéro entre parenthèses ne se compose pas.
+  if (/^\+330[1-9]\d{8}$/.test(p)) p = `+33${p.slice(4)}`;
   return p.length >= 6 ? p : null;
 }
 /** Affichage d'un numéro français : 06 12 34 56 78. */

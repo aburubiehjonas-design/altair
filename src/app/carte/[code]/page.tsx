@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { ArrowLeft, Gift } from "lucide-react";
+import { canAccessEstablishment } from "@/lib/auth/permissions";
 import { currentSession } from "@/lib/auth/session";
 import { canStampCards, formatCode, publicCard } from "@/lib/services/marketing/loyalty-cards";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
@@ -35,7 +36,10 @@ export default async function CardPage({
   // Vraie réponse 404 pour un numéro inconnu (audit sécurité N-10) : message dans not-found.tsx.
   if (!card) notFound();
   const s = card ? await currentSession().catch(logged("carte/[code]", null)) : null;
+  // Un membre limité à un autre restaurant de la société : il voit pourquoi il ne peut pas tamponner, au lieu de boutons
+  // refusés ensuite (audit 360° C11-073).
   const staff = !!card && !!s?.ctx && s.ctx.organizationId === card.organizationId && canStampCards(s.ctx);
+  const allowed = staff && canAccessEstablishment(s!.ctx!, card.establishmentId);
   const qr = card ? await QRCode.toString(card.url, { type: "svg", margin: 1 }) : null;
   const apple = !!appleWalletConfig(),
     google = !!googleWalletConfig();
@@ -61,7 +65,19 @@ export default async function CardPage({
                 Retour au scanner
               </a>
             )}
-            {staff && (
+            {!card.active && (!staff || allowed) && (
+              <Alert tone="warning" title="Programme de fidélité en pause.">
+                {staff
+                  ? "Réactivez-le dans la fidélité pour tamponner cette carte."
+                  : "Vos tampons sont gardés. Demandez au restaurant quand il reprend."}
+              </Alert>
+            )}
+            {staff && !allowed && (
+              <Alert tone="warning" title={`Carte de ${card.establishment}.`}>
+                Vous n&apos;avez pas accès à ce restaurant : son équipe ajoute les tampons.
+              </Alert>
+            )}
+            {allowed && card.active && (
               <section
                 className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs"
                 data-staff-panel
@@ -78,7 +94,7 @@ export default async function CardPage({
                     action={redeemAction}
                     hidden={{ code: card.code }}
                     submit={`Remettre : ${card.rewardLabel}`}
-                    confirm={`Remettre « ${card.rewardLabel} » ?`}
+                    confirm={`Remettre « ${card.rewardLabel} » ? ${card.visitsPerReward} tampons seront retirés de la carte.`}
                     buttonClass="inline-flex h-12 w-full items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
                   />
                 )}
@@ -122,7 +138,7 @@ export default async function CardPage({
               )}
               <div className="rounded-btn bg-white p-3 text-center text-fg">
                 <div
-                  className="mx-auto w-44 [&_svg]:h-auto [&_svg]:w-full"
+                  className="mx-auto w-44 max-w-full [&_svg]:h-auto [&_svg]:w-full"
                   role="img"
                   aria-label="QR code de la carte"
                   dangerouslySetInnerHTML={{ __html: qr }}
@@ -130,10 +146,10 @@ export default async function CardPage({
                 <p className="num mt-1 text-sm font-semibold tracking-widest" data-card-code>
                   {formatCode(card.code)}
                 </p>
-                {!staff && <p className="text-xs text-muted">À montrer au personnel à chaque visite.</p>}
+                {!staff && card.active && <p className="text-xs text-muted">À montrer au personnel à chaque visite.</p>}
               </div>
             </section>
-            {!staff && (apple || google) && (
+            {!staff && card.active && (apple || google) && (
               <div className="space-y-2" data-wallet-buttons>
                 {apple && (
                   <a href={`/api/wallet/apple/${card.code}`} className={walletBtn}>

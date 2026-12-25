@@ -7,19 +7,21 @@ import { FileUploadError, putChunk, startUpload, takeUpload } from "@/lib/fichie
 import { PdfEngineError, type PdfErrorReason } from "@/lib/pdf-engine/exec";
 import { PDF_MAX_FILE_BYTES } from "@/lib/pdf-engine/limits";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
-import type { PagePreview, PageRender } from "@/lib/pdf-engine/preview";
+import type { PagePreview, PageRender, PhotoPreview } from "@/lib/pdf-engine/preview";
 import type { FontVerdict } from "@/lib/pdf-engine/text-edit";
 import { MarketingFileError } from "@/lib/services/marketing/marketing-files";
 import {
   eraseStudioFiles,
   previewStudioPages,
+  previewStudioPhoto,
   renderStudioPage,
   checkStudioTextEdit,
   previewStudioTextEdits,
-  runStudioTool,
+  cancelStudioJob,
+  startStudioTool,
   saveStudioResult,
 } from "@/lib/services/marketing/altair-pdf";
-import { asForm } from "@/lib/web/action-args";
+import { asForm, asText } from "@/lib/web/action-args";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; message: string; reason?: PdfErrorReason | null };
 
@@ -28,9 +30,13 @@ function fail(e: unknown): { ok: false; message: string; reason?: PdfErrorReason
   if (e instanceof PdfEngineError) return { ok: false, message: e.message, reason: e.reason };
   if (e instanceof FileUploadError || e instanceof MarketingFileError || e instanceof PermissionDeniedError)
     return { ok: false, message: e.message };
-  if (e instanceof z.ZodError) return { ok: false, message: e.issues[0]?.message ?? "Données invalides." };
+  if (e instanceof z.ZodError)
+    return {
+      ok: false,
+      message: e.issues[0]?.message ?? "Un champ n'a pas pu être lu : rechargez la page, puis recommencez.",
+    };
   console.error("[altair-pdf]", e instanceof Error ? e.name : "erreur");
-  return { ok: false, message: "Erreur technique : réessayez." };
+  return { ok: false, message: "Erreur technique : réessayez dans un instant." };
 }
 
 const owner = (s: Awaited<ReturnType<typeof requirePage>>) => ({
@@ -80,7 +86,10 @@ const runSchema = z.object({
   keep: z.boolean().default(true),
 });
 
-export async function runPdfToolAction(input: z.input<typeof runSchema>): Promise<Result<{ result: PdfToolResult }>> {
+/** Résultat si le traitement est court ; sinon le numéro du travail, suivi par `/altair-pdf/travail`. */
+export async function runPdfToolAction(
+  input: z.input<typeof runSchema>,
+): Promise<Result<{ result: PdfToolResult } | { jobId: string }>> {
   const s = await requirePage("marketing.view");
   try {
     const v = runSchema.parse(input);
@@ -89,7 +98,20 @@ export async function runPdfToolAction(input: z.input<typeof runSchema>): Promis
       const { bytes, fileName } = await takeUpload(owner(s), id, { keep: v.keep });
       inputs.push({ name: fileName, bytes });
     }
-    return { ok: true, result: await runStudioTool(s.ctx, v.tool, inputs, v.options) };
+    const r = await startStudioTool(s.ctx, v.tool, inputs, v.options, fail);
+    return "jobId" in r ? { ok: true, jobId: r.jobId } : (r.value as Result<{ result: PdfToolResult }>);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Annuler » : arrête le traitement en cours de l'utilisateur. */
+export async function cancelPdfJobAction(id: string): Promise<Result<object>> {
+  id = asText(id);
+  const s = await requirePage("marketing.view");
+  try {
+    await cancelStudioJob(s.ctx, String(id));
+    return { ok: true };
   } catch (e) {
     return fail(e);
   }
@@ -166,6 +188,8 @@ export async function renderPdfPageAction(input: {
   uploadId: string;
   page: number;
   password?: string;
+  /** Outil « Lire » : image plus fine, sans les éléments modifiables. */
+  reading?: boolean;
 }): Promise<Result<{ render: PageRender }>> {
   const s = await requirePage("marketing.view");
   try {
@@ -176,8 +200,21 @@ export async function renderPdfPageAction(input: {
         s.ctx,
         { name: fileName, bytes, password: input.password || null },
         Number(input.page),
+        input.reading === true,
       ),
     };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Éditeur : une photo que ce navigateur ne sait pas afficher (HEIC, TIFF), convertie par le serveur. */
+export async function previewPdfPhotoAction(uploadId: string): Promise<Result<{ photo: PhotoPreview }>> {
+  uploadId = asText(uploadId);
+  const s = await requirePage("marketing.view");
+  try {
+    const { bytes, fileName } = await takeUpload(owner(s), uploadId, { keep: true });
+    return { ok: true, photo: await previewStudioPhoto(s.ctx, { name: fileName, bytes }) };
   } catch (e) {
     return fail(e);
   }
@@ -189,10 +226,17 @@ export async function previewTextEditsAction(input: {
   password?: string;
   page: number;
   modifs: string;
+  /** Images ajoutées ou de remplacement, dans l'ordre où les modifications les désignent. */
+  imageIds?: string[];
 }): Promise<Result<{ image: string }>> {
   const s = await requirePage("marketing.view");
   try {
     const { bytes, fileName } = await takeUpload(owner(s), String(input.uploadId), { keep: true });
+    const images = [];
+    for (const id of z.array(z.string()).max(20).default([]).parse(input.imageIds)) {
+      const f = await takeUpload(owner(s), id, { keep: true });
+      images.push({ name: f.fileName, bytes: f.bytes });
+    }
     return {
       ok: true,
       image: await previewStudioTextEdits(
@@ -200,6 +244,7 @@ export async function previewTextEditsAction(input: {
         { name: fileName, bytes, password: input.password || null },
         Number(input.page),
         String(input.modifs),
+        images,
       ),
     };
   } catch (e) {

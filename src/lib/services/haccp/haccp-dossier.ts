@@ -2,13 +2,15 @@
  * Dossier HACCP (lot 5, étape 3) : tous les enregistrements d'un établissement sur une période, en un PDF à présenter
  * lors d'un contrôle sanitaire (DDPP). Les enregistrements annulés restent présents, marqués avec leur motif.
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
-import { and, asc as ascOrder, between, eq, sql } from "drizzle-orm";
+import { shelfText } from "@/lib/haccp/kitchen-labels";
+import { allFor } from "@/lib/db/concurrency";
+import { serviceDayBetween } from "@/lib/db/service-day";
+import { and, asc as ascOrder, between, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
-import { fmtDateTime } from "@/lib/format/date-heure";
-import { HaccpError } from "@/lib/haccp/errors";
+import { fmtDateTime, fmtLabelTime, isCalendarDay } from "@/lib/format/date-heure";
+import { DossierTooLargeError, HaccpError } from "@/lib/haccp/errors";
 import { lateEntryText } from "@/lib/haccp/offline-time";
 import {
   cleaningFrequencyLabel,
@@ -25,6 +27,7 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { allergenDishesUnchecked, type MatrixDish } from "@/lib/services/haccp/allergen-matrix";
 import type { Period } from "@/lib/finance";
 import { listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import {
   decisionLabel,
@@ -34,7 +37,9 @@ import {
   sensorReadingsByDay,
   listReceptionControls,
 } from "@/lib/services/haccp/haccp";
-import { listChecklistRuns, listCleaningRecords, listOilChecks } from "@/lib/services/haccp/haccp-routines";
+import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
+import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listThermometerChecks } from "@/lib/services/haccp/haccp-thermometers";
@@ -49,9 +54,11 @@ import {
 } from "@/lib/services/haccp/haccp-import";
 import { IMPORT_KINDS } from "@/lib/imports/haccp-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { labResultLabel } from "@/lib/services/haccp/lab-sampling";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const MAX_DAYS = 366;
 /** Plafond par rubrique : au-delà, le dossier est refusé (jamais tronqué en silence) et la période doit être découpée. */
@@ -63,6 +70,7 @@ const ok = (b: boolean | null) => (b === null ? "-" : b ? "Conforme" : "NON CONF
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 
 export function dossierPeriodError(p: Period): string | null {
+  if (!isCalendarDay(p.from) || !isCalendarDay(p.to)) return "Période invalide.";
   const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
   if (!Number.isFinite(days) || days < 0) return "Période invalide.";
   if (days >= MAX_DAYS) return "Période trop longue : un an au maximum par dossier.";
@@ -97,17 +105,17 @@ export async function haccpDossier(
   // Une ligne de plus que le plafond : permet de détecter une liste incomplète au lieu de la présenter comme le total.
   const limit = maxRows + 1;
   const [equipment, readings, receptions, cleaning, checklists, oils, traces, productTemps, coolings, sensorDays] =
-    await Promise.all([
-      listEquipment(ctx, ids, { includeArchived: true }, dbx),
-      listReadings(ctx, ids, period, { limit, sensorExceptionsOnly: true }, dbx),
-      listReceptionControls(ctx, ids, period, dbx, limit),
-      listCleaningRecords(ctx, ids, period, dbx, limit),
-      listChecklistRuns(ctx, ids, period, dbx, limit),
-      listOilChecks(ctx, ids, period, dbx, limit),
-      listTraces(ctx, ids, period, { limit }, dbx),
-      listProductTemperatures(ctx, ids, period, { limit, excludeKind: "refroidissement" }, dbx),
-      listCoolings(ctx, ids, period, { limit }, dbx),
-      sensorReadingsByDay(ctx, ids, period, dbx),
+    await allFor(dbx, [
+      () => listEquipment(ctx, ids, { includeArchived: true }, dbx),
+      () => listReadings(ctx, ids, period, { limit, sensorExceptionsOnly: true }, dbx),
+      () => listReceptionControls(ctx, ids, period, dbx, limit),
+      () => listCleaningRecords(ctx, ids, period, dbx, limit),
+      () => listChecklistRuns(ctx, ids, period, dbx, limit),
+      () => listOilChecks(ctx, ids, period, dbx, limit),
+      () => listTraces(ctx, ids, period, { limit }, dbx),
+      () => listProductTemperatures(ctx, ids, period, { limit, excludeKind: "refroidissement" }, dbx),
+      () => listCoolings(ctx, ids, period, { limit }, dbx),
+      () => sensorReadingsByDay(ctx, ids, period, dbx),
     ]);
   const tooMany = [
     ["relevés de température", readings],
@@ -122,13 +130,13 @@ export async function haccpDossier(
     .filter(([, rows]) => (rows as unknown[]).length > maxRows)
     .map(([label]) => label as string);
   if (tooMany.length)
-    throw new HaccpError(
+    throw new DossierTooLargeError(
       `Trop d'enregistrements sur la période pour un seul dossier (${tooMany.join(", ")} : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   const PV = schema.pestControlVisits;
   const pests = await dbx
     .select({
-      v: PV,
+      v: sansFichiers(PV),
       provider: schema.pestControlContracts.providerName,
       cert: schema.pestControlContracts.certibiocideNumber,
     })
@@ -143,9 +151,10 @@ export async function haccpDossier(
     )
     .orderBy(ascOrder(PV.visitOn))
     .limit(limit);
-  // Registre de décongélation (étiquettes « décongélation ») et vérifications des thermomètres (v0.399).
+  // Décongélation et plats témoins (étiquettes de cuisine), vérifications des thermomètres (v0.399). Préparations et
+  // produits entamés sont déjà dans la traçabilité (leur étiquette y crée une ligne).
   const K = schema.kitchenLabels;
-  const thaws = await dbx
+  const kitchen = await dbx
     .select({ k: K, by: sql<string>`COALESCE(${K.preparedBy}, ${schema.users.displayName})` })
     .from(K)
     .innerJoin(schema.users, eq(schema.users.id, K.printedBy))
@@ -153,24 +162,41 @@ export async function haccpDossier(
       and(
         eq(K.organizationId, ctx.organizationId),
         eq(K.establishmentId, establishmentId),
-        eq(K.kind, "decongelation"),
-        parisDayBetween(K.producedAt, period.from, period.to),
+        inArray(K.kind, ["decongelation", "temoin"]),
+        serviceDayBetween(K.producedAt, period.from, period.to),
       ),
     )
     .orderBy(ascOrder(K.producedAt))
     .limit(limit);
+  const thaws = kitchen.filter(({ k }) => k.kind === "decongelation");
+  const witnesses = kitchen.filter(({ k }) => k.kind === "temoin");
+  // C01-024 : analyses du laboratoire, avec leur résultat (un résultat attendu est dit, jamais présenté conforme).
+  const LV = schema.labVisits;
+  const labs = await dbx
+    .select({ v: LV, provider: schema.labContracts.providerName })
+    .from(LV)
+    .leftJoin(schema.labContracts, eq(schema.labContracts.id, LV.contractId))
+    .where(
+      and(
+        eq(LV.organizationId, ctx.organizationId),
+        eq(LV.establishmentId, establishmentId),
+        between(LV.visitOn, period.from, period.to),
+      ),
+    )
+    .orderBy(ascOrder(LV.visitOn))
+    .limit(limit);
   const thermoChecks = await listThermometerChecks(ctx, ids, period, { limit }, dbx);
-  if (thaws.length > maxRows || thermoChecks.length > maxRows)
-    throw new HaccpError(
-      `Trop d'enregistrements sur la période pour un seul dossier (décongélation ou thermomètres : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
+  if (kitchen.length > maxRows || thermoChecks.length > maxRows)
+    throw new DossierTooLargeError(
+      `Trop d'enregistrements sur la période pour un seul dossier (décongélation, plats témoins ou thermomètres : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   // Historique repris d'un autre logiciel : section à part, jamais mêlé aux enregistrements faits dans ALTAIR.
-  const [imported, importFiles] = await Promise.all([
-    listImportedRecords(ctx, ids, period, { limit }, dbx),
-    listHaccpImports(ctx, establishmentId, { period }, dbx),
+  const [imported, importFiles] = await allFor(dbx, [
+    () => listImportedRecords(ctx, ids, period, { limit }, dbx),
+    () => listHaccpImports(ctx, establishmentId, { period }, dbx),
   ]);
   if (imported.length > maxRows)
-    throw new HaccpError(
+    throw new DossierTooLargeError(
       `Trop d'enregistrements importés sur la période pour un seul dossier (plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   const files = importFiles.filter((f) => !f.cancelledAt);
@@ -179,7 +205,7 @@ export async function haccpDossier(
   // HACCP-19 : jamais tronqué en silence (lu avec une ligne de plus, refusé au-delà comme les autres rubriques).
   const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows + 1 }, dbx);
   if (corrective.length > maxRows)
-    throw new HaccpError(
+    throw new DossierTooLargeError(
       `Trop d'actions correctives sur la période pour un seul dossier (plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   // HACCP-06 : une seule requête pour les lignes de toutes les livraisons (et non 4 à 5 par livraison).
@@ -215,11 +241,17 @@ export async function haccpDossier(
     },
     { label: "Traçabilité (étiquettes)", n: traces.length, nc: 0 },
     { label: "Décongélations", n: thaws.length, nc: 0 },
+    { label: "Plats témoins", n: witnesses.length, nc: 0 },
     { label: "Vérifications des thermomètres", n: thermoChecks.length, nc: nc(thermoChecks) },
     {
       label: "Passages nuisibles",
       n: pests.length,
       nc: pests.filter((p) => !p.v.cancelledAt && p.v.activity && p.v.activity !== "aucune").length,
+    },
+    {
+      label: "Analyses du laboratoire",
+      n: labs.length,
+      nc: labs.filter((x) => !x.v.cancelledAt && x.v.result === "non_conforme").length,
     },
   ];
   const sizes = new Map<string, unknown[]>([
@@ -234,6 +266,8 @@ export async function haccpDossier(
     ["Décongélations", thaws],
     ["Vérifications des thermomètres", thermoChecks],
     ["Passages nuisibles", pests],
+    ["Plats témoins", witnesses],
+    ["Analyses du laboratoire", labs],
   ]);
   const counts = rawCounts.map((c) => {
     const cancelled = (sizes.get(c.label) ?? []).filter(isCancelled).length;
@@ -267,8 +301,10 @@ export async function haccpDossier(
       ],
       rows: counts.map((c) => [
         c.label,
-        c.cancelled ? `${c.n} (+ ${c.cancelled} annulé${c.cancelled > 1 ? "s" : ""})` : String(c.n),
-        c.label === "Nettoyage" || c.label.startsWith("Traçabilité") || c.label === "Décongélations"
+        c.cancelled
+          ? `${c.n.toLocaleString("fr-FR")} (+ ${c.cancelled} annulé${c.cancelled > 1 ? "s" : ""})`
+          : c.n.toLocaleString("fr-FR"),
+        ["Nettoyage", "Décongélations", "Plats témoins"].includes(c.label) || c.label.startsWith("Traçabilité")
           ? "-"
           : String(c.nc),
       ]),
@@ -353,7 +389,8 @@ export async function haccpDossier(
             ],
             rows: asc(corrective).map(({ action: a, closedByName, createdByName }) => [
               fmtDateTime(a.detectedAt),
-              a.title,
+              // C01-094 : un écart plus ancien, encore à traiter au début de la période, reste au dossier.
+              serviceDay(a.detectedAt) < period.from ? `${a.title} (avant la période)` : a.title,
               `${correctiveSourceLabel(a.source)}${createdByName ? ` (${createdByName})` : " (automatique)"}`,
               a.closedAt ? `${a.actionTaken} (le ${fmtDateTime(a.closedAt)})` : "À TRAITER",
               closedByName ?? "-",
@@ -634,7 +671,7 @@ export async function haccpDossier(
               { label: "Par", width: 1.4 },
             ],
             rows: asc(traces).map((x) => [
-              fmtDateTime(x.takenAt),
+              fmtLabelTime(x.takenAt),
               join(x.productLabel, x.brand, x.supplierName, x.weight) + cancelled(x),
               join(x.lotNumber ? `lot ${x.lotNumber}` : null, x.dlc ? `DLC ${fr(x.dlc)}` : null) || "-",
               join(traceUsageLabel(x.usage), x.productionName, x.hasPhoto ? "photo" : null),
@@ -658,17 +695,39 @@ export async function haccpDossier(
               { label: "Par", width: 1.4 },
             ],
             rows: thaws.map(({ k, by }) => [
-              fmtDateTime(k.producedAt),
+              fmtLabelTime(k.producedAt),
               join(k.productLabel, k.quantity, k.supplierLot ? `lot fournisseur ${k.supplierLot}` : null) +
                 cancelled(k),
               k.lotNumber,
-              `${fr(k.dlc)} (J+${k.shelfLifeDays})`,
+              `${fr(k.dlc)} (${shelfText(k)})`,
               k.originalDlc ? `${k.originalDateKind === "ddm" ? "DDM" : "DLC"} ${fr(k.originalDlc)}` : "-",
               by,
             ]),
           },
         ]
       : [none("décongélation")]),
+    { kind: "heading", text: "Plats témoins" },
+    ...(witnesses.length
+      ? [
+          {
+            kind: "table" as const,
+            columns: [
+              { label: "Prélevé", width: 2 },
+              { label: "Plat, service", width: 3.4 },
+              { label: "Lot", width: 1.8 },
+              { label: "À garder jusqu'au", width: 2 },
+              { label: "Par", width: 1.6 },
+            ],
+            rows: witnesses.map(({ k, by }) => [
+              fmtLabelTime(k.producedAt),
+              join(k.productLabel, k.service, k.quantity) + cancelled(k),
+              k.lotNumber,
+              fr(k.dlc),
+              by,
+            ]),
+          },
+        ]
+      : [none("plats témoins")]),
     { kind: "heading", text: "Vérification des thermomètres dans l'eau glacée (référence 0 °C, tolérance ± 1 °C)" },
     ...(thermoChecks.length
       ? [
@@ -723,8 +782,32 @@ export async function haccpDossier(
           },
         ]
       : [none("nuisibles")]),
+    { kind: "heading", text: "Analyses du laboratoire" },
+    ...(labs.length
+      ? [
+          {
+            kind: "table" as const,
+            columns: [
+              { label: "Date", width: 1.4 },
+              { label: "Laboratoire, préleveur", width: 2.6 },
+              { label: "Prélèvements", width: 3.4 },
+              { label: "Résultat", width: 3.4 },
+            ],
+            rows: labs.map(({ v, provider }) => [
+              fr(v.visitOn),
+              join(provider, v.technicianName) || "-",
+              v.samples || "-",
+              join(
+                v.result === "non_conforme" ? "NON CONFORME" : labResultLabel(v.result),
+                v.resultNote,
+                v.resultCorrectionReason ? `corrigé : ${v.resultCorrectionReason}` : null,
+              ) + cancelled(v),
+            ]),
+          },
+        ]
+      : [none("laboratoire")]),
     // H-15 (audit HACCP v0.429) : formation hygiène et règles d'hygiène signées de l'équipe, dans le dossier remis au contrôleur.
-    ...personnelBlocks(personnel),
+    ...personnelBlocks(personnel, now),
     ...importedBlocks(imported, files),
     { kind: "space", size: 10 },
     {
@@ -736,7 +819,7 @@ export async function haccpDossier(
   const bytes = await renderPdf(blocks, {
     title: `Dossier HACCP · ${est.name}`,
     author: est.org,
-    subject: `Du ${period.from} au ${period.to}`,
+    subject: `Du ${fr(period.from)} au ${fr(period.to)}`,
     footer: `${est.name} · Dossier HACCP du ${fr(period.from)} au ${fr(period.to)}`,
   });
   return {
@@ -780,7 +863,7 @@ function importedBlocks(
         `${f.fileName}\n${importKindLabel(f.kind)}`,
         fmtDateTime(f.createdAt),
         f.by,
-        f.recordCount ? String(f.recordCount) : "document",
+        f.recordCount ? String(f.recordCount) : f.periodFrom ? "document" : "document, dates non lues",
         f.sha256.replace(/(.{22})(?=.)/g, "$1 "),
       ]),
       size: 8,
@@ -859,7 +942,7 @@ function fr(iso: string) {
 }
 
 /** Personnel (H-15) : formation hygiène la plus récente, attestation déposée, règles d'hygiène signées. */
-function personnelBlocks(p: Awaited<ReturnType<typeof personnelBoard>>): Block[] {
+function personnelBlocks(p: Awaited<ReturnType<typeof personnelBoard>>, now: Date): Block[] {
   const heading: Block = { kind: "heading", text: "Personnel : formation à l'hygiène et règles d'hygiène signées" };
   if (!p.rows.length)
     return [
@@ -868,6 +951,8 @@ function personnelBlocks(p: Awaited<ReturnType<typeof personnelBoard>>): Block[]
     ];
   return [
     heading,
+    // Un dossier de l'an dernier liste l'équipe d'aujourd'hui : c'est écrit, comme pour les allergènes (C01-183).
+    { kind: "para", size: 9, text: `Équipe présente au ${fr(serviceDay(now))}, jour d'édition de ce dossier.` },
     {
       kind: "table",
       columns: [

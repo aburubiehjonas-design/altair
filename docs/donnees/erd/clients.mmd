@@ -119,6 +119,20 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  google_listing_photos {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid media_id FK
+    text location_name
+    text category
+    text status
+    text google_name
+    text last_error
+    uuid sent_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
   google_post_settings {
     uuid establishment_id PK
     uuid organization_id FK
@@ -648,6 +662,7 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     uuid requested_by FK
+    text replaces
   }
   review_qr_scans {
     uuid establishment_id FK
@@ -682,6 +697,7 @@ erDiagram
     text external_name
     timestamptz external_updated_at
     text reply_origin
+    jsonb photos
   }
   seo_listings {
     uuid id PK
@@ -769,6 +785,13 @@ erDiagram
     integer photos_per_week
     text photo_time
     text__ competitors
+    text__ auto_networks
+    int4__ auto_weekdays
+    boolean src_photos
+    boolean src_closures
+    boolean src_best_sellers
+    boolean src_seasonal
+    boolean src_reviews
   }
   social_video_parts {
     uuid video_id FK
@@ -903,69 +926,138 @@ erDiagram
     jsonb dish_names
     uuid updated_by FK
     timestamptz updated_at
+    int4__ auto_weekdays
+    text auto_time
+    boolean auto_ready
   }
   customers ||--o{ campaign_recipients : "customer_id"
+  customers ||--o{ campaign_recipients : "organization_id, customer_id"
   customers ||--o{ leads : "customer_id"
+  customers ||--o{ leads : "organization_id, customer_id"
   customers ||--o{ loyalty_cards : "customer_id"
+  customers ||--o{ loyalty_cards : "organization_id, customer_id"
   customers ||--o{ loyalty_events : "customer_id"
+  customers ||--o{ loyalty_events : "organization_id, customer_id"
   customers ||--o{ quotes : "customer_id"
+  customers ||--o{ quotes : "organization_id, customer_id"
   customers ||--o{ reservations : "customer_id"
+  customers ||--o{ reservations : "organization_id, customer_id"
   customers ||--o{ whatsapp_sends : "customer_id"
+  customers ||--o{ whatsapp_sends : "organization_id, customer_id"
   establishments ||--o{ ad_budgets : "establishment_id"
+  establishments ||--o{ ad_budgets : "organization_id, establishment_id"
   establishments ||--o{ ad_spend_days : "establishment_id"
+  establishments ||--o{ ad_spend_days : "organization_id, establishment_id"
   establishments ||--o{ booking_button_clicks : "establishment_id"
+  establishments ||--o{ booking_button_clicks : "organization_id, establishment_id"
   establishments ||--o{ booking_channels : "establishment_id"
+  establishments ||--o{ booking_channels : "organization_id, establishment_id"
   establishments ||--o{ floor_items : "establishment_id"
+  establishments ||--o{ floor_items : "organization_id, establishment_id"
   establishments ||--o{ floor_rooms : "establishment_id"
+  establishments ||--o{ floor_rooms : "organization_id, establishment_id"
+  establishments ||--o{ google_listing_photos : "establishment_id"
+  establishments ||--o{ google_listing_photos : "organization_id, establishment_id"
   establishments ||--o{ google_post_settings : "establishment_id"
+  establishments ||--o{ google_post_settings : "organization_id, establishment_id"
   establishments ||--o{ google_posts : "establishment_id"
+  establishments ||--o{ google_posts : "organization_id, establishment_id"
   establishments ||--o{ group_bookings : "establishment_id"
+  establishments ||--o{ group_bookings : "organization_id, establishment_id"
   establishments ||--o{ group_campaign_sites : "establishment_id"
+  establishments ||--o{ group_campaign_sites : "organization_id, establishment_id"
   establishments ||--o{ leads : "establishment_id"
+  establishments ||--o{ leads : "organization_id, establishment_id"
   establishments ||--o{ loyalty_cards : "establishment_id"
+  establishments ||--o{ loyalty_cards : "organization_id, establishment_id"
   establishments ||--o{ loyalty_events : "establishment_id"
+  establishments ||--o{ loyalty_events : "organization_id, establishment_id"
   establishments ||--o{ loyalty_programs : "establishment_id"
+  establishments ||--o{ loyalty_programs : "organization_id, establishment_id"
   establishments ||--o{ marketing_campaigns : "establishment_id"
+  establishments ||--o{ marketing_campaigns : "organization_id, establishment_id"
   establishments ||--o{ marketing_files : "establishment_id"
+  establishments ||--o{ marketing_files : "organization_id, establishment_id"
   establishments ||--o{ media_assets : "establishment_id"
+  establishments ||--o{ media_assets : "organization_id, establishment_id"
   establishments ||--o{ partner_booking_imports : "establishment_id"
+  establishments ||--o{ partner_booking_imports : "organization_id, establishment_id"
   establishments ||--o{ quotes : "establishment_id"
+  establishments ||--o{ quotes : "organization_id, establishment_id"
   establishments ||--o{ reputation_policies : "establishment_id"
+  establishments ||--o{ reputation_policies : "organization_id, establishment_id"
   establishments ||--o{ reputation_settings : "establishment_id"
+  establishments ||--o{ reputation_settings : "organization_id, establishment_id"
   establishments ||--o{ reservation_exceptions : "establishment_id"
+  establishments ||--o{ reservation_exceptions : "organization_id, establishment_id"
   establishments ||--o{ reservation_services : "establishment_id"
+  establishments ||--o{ reservation_services : "organization_id, establishment_id"
   establishments ||--o{ reservation_settings : "establishment_id"
+  establishments ||--o{ reservation_settings : "organization_id, establishment_id"
   establishments ||--o{ reservation_tables : "establishment_id"
+  establishments ||--o{ reservation_tables : "organization_id, establishment_id"
   establishments ||--o{ reservation_waitlist : "establishment_id"
+  establishments ||--o{ reservation_waitlist : "organization_id, establishment_id"
   establishments ||--o{ reservations : "establishment_id"
+  establishments ||--o{ reservations : "organization_id, establishment_id"
   establishments ||--o{ review_autopublish : "establishment_id"
+  establishments ||--o{ review_autopublish : "organization_id, establishment_id"
   establishments ||--o{ review_platform_ratings : "establishment_id"
+  establishments ||--o{ review_platform_ratings : "organization_id, establishment_id"
   establishments ||--o{ review_platforms : "establishment_id"
+  establishments ||--o{ review_platforms : "organization_id, establishment_id"
   establishments ||--o{ review_publications : "establishment_id"
+  establishments ||--o{ review_publications : "organization_id, establishment_id"
   establishments ||--o{ review_qr_scans : "establishment_id"
+  establishments ||--o{ review_qr_scans : "organization_id, establishment_id"
   establishments ||--o{ reviews : "establishment_id"
+  establishments ||--o{ reviews : "organization_id, establishment_id"
   establishments ||--o{ seo_listings : "establishment_id"
+  establishments ||--o{ seo_listings : "organization_id, establishment_id"
   establishments ||--o{ seo_profiles : "establishment_id"
+  establishments ||--o{ seo_profiles : "organization_id, establishment_id"
   establishments ||--o{ social_posts : "establishment_id"
+  establishments ||--o{ social_posts : "organization_id, establishment_id"
   establishments ||--o{ social_settings : "establishment_id"
+  establishments ||--o{ social_settings : "organization_id, establishment_id"
   establishments ||--o{ social_videos : "establishment_id"
+  establishments ||--o{ social_videos : "organization_id, establishment_id"
   establishments ||--o{ studio_brands : "establishment_id"
+  establishments ||--o{ studio_brands : "organization_id, establishment_id"
   establishments ||--o{ studio_visuals : "establishment_id"
+  establishments ||--o{ studio_visuals : "organization_id, establishment_id"
   establishments ||--o{ whatsapp_sends : "establishment_id"
+  establishments ||--o{ whatsapp_sends : "organization_id, establishment_id"
   establishments ||--o{ whatsapp_settings : "establishment_id"
+  establishments ||--o{ whatsapp_settings : "organization_id, establishment_id"
   establishments ||--o{ xiaohongshu_posts : "establishment_id"
+  establishments ||--o{ xiaohongshu_posts : "organization_id, establishment_id"
   establishments ||--o{ xiaohongshu_profiles : "establishment_id"
+  establishments ||--o{ xiaohongshu_profiles : "organization_id, establishment_id"
+  floor_items ||--o{ reservation_tables : "organization_id, table_id"
   floor_items ||--o{ reservation_tables : "table_id"
+  floor_rooms ||--o{ floor_items : "organization_id, room_id"
   floor_rooms ||--o{ floor_items : "room_id"
   google_posts ||--o{ group_campaign_sites : "google_post_id"
+  google_posts ||--o{ group_campaign_sites : "organization_id, google_post_id"
   group_bookings ||--o{ group_booking_changes : "group_booking_id"
+  group_bookings ||--o{ group_booking_changes : "organization_id, group_booking_id"
   group_campaigns ||--o{ group_campaign_sites : "campaign_id"
+  group_campaigns ||--o{ group_campaign_sites : "organization_id, campaign_id"
   leads ||--o{ lead_activities : "lead_id"
+  leads ||--o{ lead_activities : "organization_id, lead_id"
   leads ||--o{ quotes : "lead_id"
+  leads ||--o{ quotes : "organization_id, lead_id"
   loyalty_cards ||--o{ loyalty_wallet_registrations : "card_id"
+  loyalty_cards ||--o{ loyalty_wallet_registrations : "organization_id, card_id"
   marketing_campaigns ||--o{ campaign_recipients : "campaign_id"
+  marketing_campaigns ||--o{ campaign_recipients : "organization_id, campaign_id"
+  media_assets ||--o{ google_listing_photos : "media_id"
+  media_assets ||--o{ google_listing_photos : "organization_id, media_id"
+  media_assets ||--o{ google_posts : "organization_id, photo_media_id"
   media_assets ||--o{ google_posts : "photo_media_id"
   media_assets ||--o{ group_campaigns : "media_id"
+  media_assets ||--o{ group_campaigns : "organization_id, media_id"
   organizations ||--o{ ad_budgets : "organization_id"
   organizations ||--o{ ad_spend_days : "organization_id"
   organizations ||--o{ booking_button_clicks : "organization_id"
@@ -974,6 +1066,7 @@ erDiagram
   organizations ||--o{ customers : "organization_id"
   organizations ||--o{ floor_items : "organization_id"
   organizations ||--o{ floor_rooms : "organization_id"
+  organizations ||--o{ google_listing_photos : "organization_id"
   organizations ||--o{ google_post_settings : "organization_id"
   organizations ||--o{ google_posts : "organization_id"
   organizations ||--o{ group_booking_changes : "organization_id"
@@ -1021,22 +1114,36 @@ erDiagram
   purchase_items ||--o{ media_assets : "organization_id, item_id"
   recipes ||--o{ media_assets : "organization_id, recipe_id"
   recipes ||--o{ media_assets : "recipe_id"
+  reservation_services ||--o{ reservation_exceptions : "organization_id, service_id"
   reservation_services ||--o{ reservation_exceptions : "service_id"
+  reservation_services ||--o{ reservations : "organization_id, service_id"
   reservation_services ||--o{ reservations : "service_id"
+  reservations ||--o{ quotes : "organization_id, reservation_id"
   reservations ||--o{ quotes : "reservation_id"
+  reservations ||--o{ reservation_tables : "organization_id, reservation_id"
   reservations ||--o{ reservation_tables : "reservation_id"
   reservations ||--o{ reservation_waitlist : "offered_from_reservation_id"
+  reservations ||--o{ reservation_waitlist : "organization_id, offered_from_reservation_id"
+  reservations ||--o{ reservation_waitlist : "organization_id, reservation_id"
   reservations ||--o{ reservation_waitlist : "reservation_id"
+  reviews ||--o{ review_publications : "organization_id, review_id"
   reviews ||--o{ review_publications : "review_id"
+  set_menus ||--o{ leads : "organization_id, set_menu_id"
   set_menus ||--o{ leads : "set_menu_id"
+  social_posts ||--o{ group_campaign_sites : "organization_id, social_post_id"
   social_posts ||--o{ group_campaign_sites : "social_post_id"
+  social_videos ||--o{ social_posts : "organization_id, video_id"
   social_videos ||--o{ social_posts : "video_id"
+  social_videos ||--o{ social_video_parts : "organization_id, video_id"
   social_videos ||--o{ social_video_parts : "video_id"
+  studio_visuals ||--o{ google_posts : "organization_id, visual_id"
   studio_visuals ||--o{ google_posts : "visual_id"
+  studio_visuals ||--o{ social_posts : "organization_id, visual_id"
   studio_visuals ||--o{ social_posts : "visual_id"
   users ||--o{ ad_budgets : "updated_by"
   users ||--o{ booking_channels : "updated_by"
   users ||--o{ floor_rooms : "created_by"
+  users ||--o{ google_listing_photos : "sent_by"
   users ||--o{ google_post_settings : "enabled_by"
   users ||--o{ google_post_settings : "updated_by"
   users ||--o{ google_posts : "approved_by"

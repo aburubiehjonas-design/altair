@@ -1,122 +1,228 @@
-/** Abonnements vus par le fondateur (Admin ALTAIR) : ce qui rentre, ce qui bloque, et les gestes réservés à la plateforme. */
-import { and, eq, isNull } from "drizzle-orm";
+/** Abonnements vus par le fondateur (Admin ALTAIR) : qui paie, qui doit, et les gestes réservés à la plateforme. */
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { Money } from "@/lib/finance/money";
+import { addDays, freeEnd, parisDay, parisMidnight } from "@/lib/billing/calendar";
+import { groupEligible, monthQuote, quoteCents } from "@/lib/billing/pricing";
+import { MARK, billingState, type BillingState } from "@/lib/billing/state";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
-import { MARK, billingState, disputedSince, isLive } from "@/lib/billing/state";
-import { paymentReady } from "@/lib/billing/stripe-client";
-import { monthly } from "./billing-run";
-import { einvoiceFailed, einvoiceToken, einvoicesOf } from "./einvoices";
-import { billingAccount, type BillingAccount } from "./offer";
 import {
-  linesOf,
-  payersOf,
+  accountWithState,
+  billingOpen,
+  liveSubscriptions,
   placesOf,
-  refreshDebts,
-  refreshService,
+  refreshAccess,
   uncovered,
   withAccount,
+  type BillingAccount,
+  type Subscription,
   type Tx,
-} from "./subscription-sync";
+} from "./accounts";
+import { founderTodo } from "./billing-run";
+import { recentBatches, debitDay, unsentDebits, waitingDebits } from "./collections";
+import { einvoiceFailed } from "./einvoices";
+import { activeMandates, invoicesOf, type Invoice } from "./invoices";
+import { pennylaneToken } from "./settings";
 
 const B = schema.billingAccounts;
+const S = schema.billingSubscriptions;
+const I = schema.billingInvoices;
+const O = schema.organizations;
+type Meta = { ip: string | null };
 
-/** Un compte à regarder : facture en retard, paiement contesté, établissement sans abonnement ou anomalie. */
-const needsLook = (a: BillingAccount) =>
-  !!a.alert || !!a.pastDueSince || !!a.missingSince || !!disputedSince(a.disputes);
+/** Total d'un mois, hors taxes, des abonnements d'un même compte. */
+export const monthlyHt = (live: Pick<Subscription, "priceCents">[]) =>
+  live.reduce((n, s) => n + quoteCents(monthQuote(groupEligible(live.length), s.priceCents)).ht, 0);
 
-export async function billingOverview(adminUserId: string, dbx: DB = defaultDb) {
+export type MemberRow = {
+  id: string;
+  name: string;
+  state: BillingState;
+  live: Subscription[];
+  monthlyHt: number;
+  owedTtc: number;
+  freeUntil: Date;
+  alert: string | null;
+};
+
+/** Tous les comptes concernés par l'offre, ceux à regarder d'abord. */
+export async function billingMembers(dbx: DB, now: Date): Promise<MemberRow[]> {
+  const today = parisDay(now);
+  const accounts = await dbx
+    .select({ a: B, name: O.name })
+    .from(B)
+    .innerJoin(O, eq(O.id, B.organizationId))
+    .where(and(isNull(O.deletedAt), eq(O.isDemo, false), eq(O.isTest, false)));
+  const ids = accounts.map((x) => x.a.organizationId);
+  if (!ids.length) return [];
+  const [subs, owed, open] = await Promise.all([
+    dbx.select().from(S).where(inArray(S.organizationId, ids)),
+    dbx
+      .select()
+      .from(I)
+      .where(and(inArray(I.organizationId, ids), eq(I.status, "a-regler"))),
+    billingOpen(dbx),
+  ]);
+  const rank: Record<BillingState["kind"], number> = { coupe: 0, impaye: 1, abonne: 2, gratuit: 3 };
+  return accounts
+    .map(({ a, name }) => {
+      const mine = subs.filter((s) => s.organizationId === a.organizationId);
+      const live = mine.filter((s) => !s.endedAt && (!s.endsOn || s.endsOn >= today));
+      const due = owed.filter((i) => i.organizationId === a.organizationId);
+      const blocks = due.flatMap((i) => (i.blocksFrom ? [i.blocksFrom.getTime()] : []));
+      const state = billingState(
+        {
+          ...a,
+          live: live.length,
+          ended: mine.length - live.length,
+          blocksFrom: blocks.length ? new Date(Math.min(...blocks)) : null,
+        },
+        now,
+        open,
+      )!;
+      return {
+        id: a.organizationId,
+        name,
+        state,
+        live,
+        monthlyHt: monthlyHt(live),
+        owedTtc: due.reduce((n, i) => n + i.ttcCents, 0),
+        freeUntil: a.freeUntil,
+        alert: a.alert,
+      };
+    })
+    .sort((x, y) => rank[x.state.kind] - rank[y.state.kind] || x.name.localeCompare(y.name, "fr"));
+}
+
+/** Page Abonnements : membres, choses à faire, total du mois. */
+export async function billingOverview(adminUserId: string, now = new Date(), dbx: DB = defaultDb) {
   return withoutTenant(async () => {
     await assertPlatformAdmin(adminUserId, dbx);
-    const rows = (
-      await dbx
-        .select({ a: B, name: schema.organizations.name })
-        .from(B)
-        .innerJoin(schema.organizations, eq(schema.organizations.id, B.organizationId))
-        .where(
-          and(
-            isNull(schema.organizations.deletedAt),
-            eq(schema.organizations.isDemo, false),
-            eq(schema.organizations.isTest, false),
-          ),
-        )
-    ).map((r) => ({ ...r, quote: monthly(r.a) }));
-    // Compté comme rentrée du mois : abonnement payant en place, sans retard ni suspension.
-    const paying = rows.filter((r) => r.a.status === "active" && !needsLook(r.a) && !r.a.collectionPaused);
+    const [members, open, todo] = await Promise.all([
+      billingMembers(dbx, now),
+      billingOpen(dbx),
+      founderTodo(dbx, now),
+    ]);
     return {
-      paying: paying.length,
-      waiting: rows.filter((r) => r.a.status === "trialing").length,
-      monthlyHt: Money.sum(paying.flatMap((r) => (r.quote ? [r.quote.ht] : []))),
-      toCheck: rows.filter((r) => needsLook(r.a)).map((r) => ({ id: r.a.organizationId, name: r.name })),
-      lastCheck: rows.reduce<Date | null>((d, r) => {
-        const c = r.a.status ? r.a.checkedAt : null;
-        return c && (!d || c < d) ? c : d;
-      }, null),
+      open,
+      todo,
+      members,
+      places: members.reduce((n, m) => n + m.live.length, 0),
+      monthlyHt: members.reduce((n, m) => n + m.monthlyHt, 0),
+      owedTtc: members.reduce((n, m) => n + m.owedTtc, 0),
+      toCheck: members.filter((m) => m.alert || m.owedTtc || (m.live.length && m.state.kind === "coupe")),
     };
   });
 }
 
-export async function clientBilling(adminUserId: string, organizationId: string, dbx: DB = defaultDb) {
+export type DebitRow = Pick<Invoice, "id" | "number" | "place" | "ttcCents" | "dueOn"> & { debtor: string };
+const debitRow = (i: Invoice): DebitRow => ({
+  id: i.id,
+  number: i.number,
+  place: i.place,
+  ttcCents: i.ttcCents,
+  dueOn: debitDay(i),
+  debtor: i.buyer.name,
+});
+
+/** Page Prélèvements : factures à remettre à la banque, et fichiers déjà créés. */
+export async function debitsView(adminUserId: string, dbx: DB = defaultDb) {
   return withoutTenant(async () => {
     await assertPlatformAdmin(adminUserId, dbx);
-    const account = await billingAccount(organizationId, dbx);
-    if (!account) return null;
-    const [payers, lines, places, einvoices] = await Promise.all([
-      payersOf(dbx, organizationId),
-      linesOf(dbx, organizationId),
-      placesOf(dbx, organizationId),
-      einvoicesOf(dbx, organizationId),
+    const [open, waiting, unsent, batches] = await Promise.all([
+      billingOpen(dbx),
+      waitingDebits(dbx),
+      unsentDebits(dbx),
+      recentBatches(dbx),
     ]);
-    const alone = uncovered(places, lines);
+    return { open, waiting: waiting.map(debitRow), unsent: unsent.length, batches };
+  });
+}
+
+/** Page Impayés : virements attendus (comptes supprimés compris) et derniers virements reçus. */
+export async function unpaidView(adminUserId: string, dbx: DB = defaultDb) {
+  return withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const [owed, received] = await Promise.all([
+      dbx.select().from(I).where(eq(I.status, "a-regler")).orderBy(I.periodStart, I.number),
+      dbx
+        .select()
+        .from(I)
+        .where(and(eq(I.status, "payee"), eq(I.paidBy, "virement"), eq(I.kind, "facture")))
+        .orderBy(desc(I.paidAt))
+        .limit(20),
+    ]);
+    return { owed, received };
+  });
+}
+
+/** Fiche d'un membre : abonnements, comptes bancaires, factures ; null si le compte n'a pas d'offre. */
+export async function clientBilling(
+  adminUserId: string,
+  organizationId: string,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) {
+  return withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const known = await accountWithState(organizationId, now, dbx);
+    if (!known) return null;
+    const { account, state } = known;
+    const [live, mandates, invoices, places, token] = await Promise.all([
+      liveSubscriptions(dbx, organizationId, now),
+      activeMandates(dbx, organizationId),
+      invoicesOf(dbx, organizationId),
+      placesOf(dbx, organizationId),
+      pennylaneToken(dbx),
+    ]);
+    const bills = invoices.filter((i) => i.kind === "facture");
     return {
       account,
-      state: billingState(account, new Date(), paymentReady()),
-      quote: isLive(account.status) ? monthly(account) : null,
-      disputed: !!disputedSince(account.disputes),
-      /** Abonnement refusé à cause d'une dette d'un ancien compte, pas encore autorisé. */
-      formerDebt: !!account.reminders[MARK.debt] && !isLive(account.status),
-      payers: payers.map((p) => ({
-        id: p.id,
-        name: p.name,
-        method: p.method?.label ?? null,
-        stripeUrl: `https://dashboard.stripe.com/customers/${p.stripeCustomerId}`,
+      state,
+      live,
+      monthlyHt: monthlyHt(live),
+      mandates: mandates.map((m) => ({
+        id: m.id,
+        name: m.debtorName,
+        last4: m.ibanLast4,
+        rum: m.rum,
+        signedAt: m.signedAt,
       })),
-      /** Factures électroniques ; vide : le jeton Pennylane d'AJM n'est pas encore posé sur le serveur. */
-      einvoices: einvoiceToken()
+      invoices,
+      /** Abonnement refusé à cause d'une dette d'un ancien compte, pas encore autorisé. */
+      formerDebt: !!account.reminders[MARK.debt] && !account.reminders[MARK.debtAllowed] && !live.length,
+      /** Factures électroniques ; null : pas de clé Pennylane. */
+      einvoices: token
         ? {
-            sent: einvoices.filter((e) => e.sentAt && !einvoiceFailed(e.status)).length,
-            waiting: einvoices.filter((e) => !e.sentAt).length,
-            refused: einvoices.filter((e) => einvoiceFailed(e.status)).length,
+            sent: bills.filter((i) => i.einvoiceSentAt && !einvoiceFailed(i.einvoiceStatus)).length,
+            waiting: bills.filter((i) => !i.einvoiceSentAt && i.status !== "annulee").length,
+            refused: bills.filter((i) => einvoiceFailed(i.einvoiceStatus)).length,
           }
         : null,
-      /** Établissements sans abonnement alors que le compte en a un. */
-      missing: isLive(account.status) ? alone.map((p) => p.name) : [],
+      missing: live.length ? uncovered(places, live).map((p) => p.name) : [],
     };
   });
 }
 
-type Meta = { ip: string | null };
 async function act(
   adminUserId: string,
   organizationId: string,
   action: string,
   meta: Meta,
   dbx: DB,
-  fn: (tx: Tx, a: BillingAccount) => Promise<{ set: Partial<typeof B.$inferInsert>; after: object }>,
+  now: Date,
+  fn: (tx: Tx, a: BillingAccount) => Promise<{ set?: Partial<typeof B.$inferInsert>; after: object }>,
 ) {
   await withoutTenant(async () => {
     await assertPlatformAdmin(adminUserId, dbx);
     const done = await withAccount(organizationId, dbx, async (tx, a) => {
       const { set, after } = await fn(tx, a);
-      const now = new Date();
       await tx
         .update(B)
         .set({ ...set, updatedAt: now })
         .where(eq(B.organizationId, organizationId));
-      await refreshService(tx, organizationId, now);
-      if (set.disputes) await refreshDebts(tx, organizationId, now);
+      await refreshAccess(tx, organizationId, now);
       await writeAudit(tx, {
         organizationId,
         userId: adminUserId,
@@ -135,52 +241,94 @@ async function act(
 /** Plus longue période gratuite accordée d'un geste : une faute de frappe sur l'année ne donne pas dix ans. */
 const MAX_FREE_DAYS = 366;
 
-/** Change la fin de la période gratuite (geste commercial, ou entreprise reconnue à tort comme déjà inscrite). */
+/** Change la fin de la période gratuite (geste commercial, ou entreprise reconnue à tort) : elle va jusqu'à la fin du mois choisi. */
 export function setFreeUntil(
   adminUserId: string,
   organizationId: string,
   day: string,
   meta: Meta,
   dbx: DB = defaultDb,
+  now = new Date(),
 ) {
-  const until = /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T22:00:00Z`) : null;
-  const left = until ? (until.getTime() - Date.now()) / 86_400_000 : NaN;
-  if (!until || !(left > 0 && left <= MAX_FREE_DAYS))
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day));
+  if (!valid || day < parisDay(now) || day > addDays(parisDay(now), MAX_FREE_DAYS))
     throw new PlatformActionError("Choisissez une date à venir, dans un an au plus.");
-  return act(adminUserId, organizationId, "platform.billing_free_until", meta, dbx, async (_tx, a) => {
-    if (isLive(a.status))
-      throw new PlatformActionError("Ce compte est abonné : la date du premier paiement se change dans Stripe.");
+  const until = freeEnd(parisMidnight(addDays(day, 1)));
+  return act(adminUserId, organizationId, "platform.billing_free_until", meta, dbx, now, async (tx, a) => {
+    if ((await liveSubscriptions(tx, organizationId, now)).length)
+      throw new PlatformActionError("Ce compte est déjà abonné. Pour offrir un mois, annulez sa facture.");
     const { [MARK.reused]: _reused, [MARK.extended]: _extended, ...reminders } = a.reminders;
     return {
-      set: { freeUntil: until, reminders: { ...reminders, [MARK.confirmed]: new Date().toISOString() } },
+      set: { freeUntil: until, reminders: { ...reminders, [MARK.confirmed]: now.toISOString() } },
       after: { freeUntil: until.toISOString() },
     };
   });
 }
 
-/** Paiement contesté réglé avec le membre (autre virement, geste) : l'accès rouvre. */
-export const settleDisputes = (adminUserId: string, organizationId: string, meta: Meta, dbx: DB = defaultDb) =>
-  act(adminUserId, organizationId, "platform.billing_dispute_settled", meta, dbx, async (_tx, a) => ({
-    set: {
-      disputes: Object.fromEntries(Object.entries(a.disputes).map(([id, d]) => [id, { ...d, settled: true }])),
-      alert: null,
-    },
-    after: { disputes: Object.keys(a.disputes) },
-  }));
-
 /** Entreprise reconnue à tort, ou ancienne dette abandonnée : ce compte peut s'abonner. */
-export const allowDespiteDebt = (adminUserId: string, organizationId: string, meta: Meta, dbx: DB = defaultDb) =>
-  act(adminUserId, organizationId, "platform.billing_debt_allowed", meta, dbx, async (_tx, a) => {
+export const allowDespiteDebt = (
+  adminUserId: string,
+  organizationId: string,
+  meta: Meta,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) =>
+  act(adminUserId, organizationId, "platform.billing_debt_allowed", meta, dbx, now, async (_tx, a) => {
     const { [MARK.debt]: refusedAt, ...reminders } = a.reminders;
     return {
-      set: { reminders: { ...reminders, [MARK.debtAllowed]: new Date().toISOString() }, alert: null },
+      set: { reminders: { ...reminders, [MARK.debtAllowed]: now.toISOString() }, alert: null },
       after: { refusedAt: refusedAt ?? null },
     };
   });
 
 /** Anomalie vue par le fondateur : elle disparaît de l'Admin. */
-export const clearBillingAlert = (adminUserId: string, organizationId: string, meta: Meta, dbx: DB = defaultDb) =>
-  act(adminUserId, organizationId, "platform.billing_alert_seen", meta, dbx, async (_tx, a) => ({
+export const clearBillingAlert = (
+  adminUserId: string,
+  organizationId: string,
+  meta: Meta,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) =>
+  act(adminUserId, organizationId, "platform.billing_alert_seen", meta, dbx, now, async (_tx, a) => ({
     set: { alert: null },
     after: { alert: a.alert },
   }));
+
+/**
+ * Arrête un abonnement tout de suite (restaurant vendu, accord avec le membre). Les factures déjà émises restent dues :
+ * chacune s'annule à part, par un avoir.
+ */
+export const stopNow = (
+  adminUserId: string,
+  organizationId: string,
+  subscriptionId: string,
+  meta: Meta,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) =>
+  act(adminUserId, organizationId, "platform.billing_stopped", meta, dbx, now, async (tx) => {
+    const s = (await liveSubscriptions(tx, organizationId, now)).find((x) => x.id === subscriptionId);
+    if (!s) throw new PlatformActionError("Cet abonnement est introuvable ou déjà terminé.");
+    await tx
+      .update(S)
+      .set({ endedAt: now, endsOn: parisDay(now) })
+      .where(eq(S.id, s.id));
+    return { after: { place: s.place, engagedUntil: s.engagedUntil } };
+  });
+
+/** Facture ou document signé, pour le fondateur. */
+export async function adminInvoice(adminUserId: string, id: string, dbx: DB = defaultDb) {
+  return withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const [i] = await dbx.select().from(I).where(eq(I.id, id));
+    return i ?? null;
+  });
+}
+export async function adminMandate(adminUserId: string, id: string, dbx: DB = defaultDb) {
+  return withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const M = schema.billingMandates;
+    const [m] = await dbx.select().from(M).where(eq(M.id, id));
+    return m ?? null;
+  });
+}

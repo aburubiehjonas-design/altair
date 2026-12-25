@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -29,6 +30,18 @@ export async function saveBudgetAction(_p: FormState, f: FormData): Promise<Form
   f = asForm(f);
   const s = await requirePage("budget.manage");
   const month = str(f, "month");
+  const autre = await changedByOther(
+    s.ctx,
+    {
+      entityType: "establishment",
+      entityId: str(f, "establishmentId"),
+      action: "budget.save",
+      part: { key: "months", value: month },
+      label: "cet objectif",
+    },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
     const r = await saveBudget(
       s.ctx,
@@ -64,7 +77,7 @@ export async function saveBudgetAction(_p: FormState, f: FormData): Promise<Form
     if (e instanceof BudgetError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
       return { status: "error", message: e.message };
     console.error("[budget]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -72,7 +85,7 @@ export async function applyHistoryAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("budget.manage");
   const basis = str(f, "basis");
-  if (!isBudgetBasis(basis)) return { status: "error", message: "Base de calcul invalide." };
+  if (!isBudgetBasis(basis)) return { status: "error", message: "Choisissez une base de calcul dans la liste." };
   try {
     const r = await applyBudgetFromHistory(s.ctx, {
       establishmentId: str(f, "establishmentId"),
@@ -92,6 +105,6 @@ export async function applyHistoryAction(_p: FormState, f: FormData): Promise<Fo
     if (e instanceof BudgetError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
       return { status: "error", message: e.message };
     console.error("[budget.history]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

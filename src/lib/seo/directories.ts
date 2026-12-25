@@ -94,7 +94,7 @@ export const DIRECTORY_CATALOG: readonly DirectoryDef[] = [
       "Cherchez le nom du restaurant : revendiquez la fiche si elle existe, sinon créez-la (catégorie « Restaurant »).",
       "Collez nom, adresse, téléphone et site exactement comme ci-dessous.",
       "Validez la fiche (vidéo, appel ou courrier selon ce que Google propose).",
-      "Ajoutez horaires, description, lien de réservation et photos, puis reliez le compte Google dans ALTAIR (Comptes à relier).",
+      "Ajoutez horaires, description, lien de réservation et photos, puis reliez le compte Google dans ALTAIR (Réglages › Connexions).",
     ],
     fields: FULL,
     api: {
@@ -392,7 +392,7 @@ export const DIRECTORY_CATALOG: readonly DirectoryDef[] = [
       "Demandez une démonstration sur theforkmanager.com.",
       "Choisissez l'offre et signez le contrat.",
       "Remplissez la fiche avec les informations ci-dessous.",
-      "Collez le lien de votre page TheFork dans ALTAIR (Réservations › Plateformes) pour que les réservations arrivent dans l'agenda.",
+      "Notez vos réservations TheFork dans Marketing › Réservations : elles n'arrivent pas encore toutes seules.",
     ],
     fields: FULL,
     api: {
@@ -1000,7 +1000,7 @@ export const DIRECTORY_CATALOG: readonly DirectoryDef[] = [
     steps: [
       "Créez un compte organisateur sur Eventbrite.",
       "Créez l'événement avec l'adresse et la description ci-dessous.",
-      "Ajoutez une affiche (module Affichage, format réseau social).",
+      "Ajoutez une belle photo du lieu ou de la dernière soirée.",
     ],
     fields: ["name", "address", "website", "description"],
     api: { kind: "aucune", note: "API Eventbrite non reliée dans ALTAIR." },

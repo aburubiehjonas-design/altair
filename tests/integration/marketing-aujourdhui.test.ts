@@ -1,10 +1,16 @@
 /** Marketing › Aujourd'hui (v0.634, audit Marketing lot 1) : chiffres lus, avis à relire, isolation, jamais de 0 inventé. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
+import { REVIEW_GONE } from "@/lib/google/moderation";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { failedPosts } from "@/lib/services/marketing/social-suivi";
 import { marketingToday } from "@/lib/services/marketing/today";
+import { listReviews } from "@/lib/services/marketing/reputation";
 import { applyClubGroups } from "@/lib/services/marketing/group-bookings";
+import { marketingMonthlyReport } from "@/lib/services/marketing/monthly-report";
+import { reportMailText } from "@/lib/marketing/monthly-report";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
@@ -66,7 +72,32 @@ describe("Marketing › Aujourd'hui", () => {
     expect(t.toReviewCount).toBe(1);
     expect(t.toReview.map((r) => r.id)).toEqual([low.id]);
     expect(t.broken).toBe(1);
-    expect(t.alerts.some((a) => a.href === "/reputation/reponses")).toBe(true);
+    // Sur téléphone, l'alerte ouvre l'avis à corriger : la page des réponses est gardée pour l'ordinateur (tour 18).
+    const broken = t.alerts.find((a) => a.href === "/reputation/reponses");
+    expect(broken?.appHref).toMatch(/^\/reputation\/[0-9a-f-]{36}$/);
+  });
+
+  it("correction retenue d'une réponse déjà en ligne : comptée et montrée", async () => {
+    const r = await review(5, "2026-12-01", { replyText: "Merci à vous", repliedAt: NOW });
+    const avant = await marketingToday(A.ctx, est, TODAY, NOW);
+    const [p] = await db
+      .insert(schema.reviewPublications)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        reviewId: r.id,
+        rating: 5,
+        text: "Merci, café offert",
+        replaces: "Merci à vous",
+        status: "blocked",
+        scheduledFor: NOW,
+      })
+      .returning();
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.toReviewCount).toBe(avant.toReviewCount + 1);
+    expect(t.toReview.map((x) => x.id)).toContain(r.id);
+    await db.delete(schema.reviewPublications).where(eq(schema.reviewPublications.id, p!.id));
+    await db.delete(schema.reviews).where(eq(schema.reviews.id, r.id));
   });
 
   it("droits et isolation", async () => {
@@ -110,5 +141,136 @@ describe("Marketing › Aujourd'hui", () => {
     expect(t.alerts.some((a) => a.text === "1 groupe à valider sous 48 h." && a.href.startsWith("/groupes"))).toBe(
       true,
     );
+  });
+
+  it("publications en échec et à valider en retard : rappelées, sauf anciennes ou déjà abandonnées (tour 17)", async () => {
+    const post = async (status: string, scheduledAt: string, lastError: string | null = null) => {
+      const [r] = await db
+        .insert(schema.socialPosts)
+        .values({
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          source: "manuel",
+          networks: ["instagram"],
+          caption: status,
+          scheduledAt: new Date(scheduledAt),
+          status,
+          lastError,
+          publicToken: `jeton-${status}-${scheduledAt}`,
+        })
+        .returning({ id: schema.socialPosts.id });
+      return r!.id;
+    };
+    const before = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
+    const recent = await post("echec", before(2), "Refusée");
+    await post("echec", before(9), "Refusée");
+    await post("partiel", before(1));
+    const late = await post("a_valider", before(3));
+    const failed = await failedPosts(A.ctx, est, NOW);
+    expect(failed.map((p) => p.id)).toEqual([recent]);
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.alerts.find((a) => a.text.includes("en échec"))?.href).toBe(`/reseaux-sociaux/${recent}`);
+    expect(t.toApprove).toBe(1);
+    expect(t.posts.map((p) => p.id)).toContain(late);
+    await expect(failedPosts(B.ctx, est, NOW)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("réponses refusées pour de bon par Google : à relire, et le nombre suit toujours la liste (tour 23)", async () => {
+    const start = await marketingToday(A.ctx, est, TODAY, NOW);
+    const publication = async (
+      reviewId: string,
+      status: string,
+      extra: Partial<typeof schema.reviewPublications.$inferInsert> = {},
+    ) =>
+      db.insert(schema.reviewPublications).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        reviewId,
+        rating: 1,
+        text: "Merci pour votre avis.",
+        status,
+        updatedAt: NOW,
+        ...extra,
+      });
+    const stopped = await review(1, "2026-06-01", { author: "Arrêtée" });
+    await publication(stopped.id, "failed", { lastError: "Refusée" });
+    // Pas à relire : un nouvel essai est prévu, l'avis a été supprimé chez Google, une personne a déjà répondu.
+    await publication((await review(1, "2026-06-02")).id, "failed", { nextAttemptAt: NOW });
+    await publication((await review(1, "2026-06-03")).id, "failed", { lastError: REVIEW_GONE });
+    await publication((await review(1, "2026-06-04", { replyText: "Répondu à la main" })).id, "blocked");
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.toReviewCount).toBe(start.toReviewCount + 1);
+    expect(t.toReview.map((r) => r.author)).toContain("Arrêtée");
+    // Le bouton d'Aujourd'hui ouvre exactement ces avis.
+    const list = await listReviews(A.ctx, { selection: est, filter: "a_relire" }, TODAY);
+    expect(list.rows.map((r) => r.author)).toContain("Arrêtée");
+    expect(list.rows.some((r) => r.reviewedOn === "2026-06-02" || r.reviewedOn === "2026-06-04")).toBe(false);
+  });
+
+  it("actualités Google arrêtées : rappelées, sauf si un nouvel essai est prévu (tour 24)", async () => {
+    const actualite = async (status: string, nextAttemptAt: Date | null = null) => {
+      const [r] = await db
+        .insert(schema.googlePosts)
+        .values({
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          source: "manuel",
+          generator: "humain",
+          summary: "Une actualité d'essai.",
+          publicToken: `actualite-${Math.random()}`,
+          scheduledFor: NOW,
+          status,
+          nextAttemptAt,
+        })
+        .returning({ id: schema.googlePosts.id });
+      return r!.id;
+    };
+    const alert = async () =>
+      (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.find((a) => a.text.includes("actualité"));
+    await actualite("echec", new Date(NOW.getTime() + 3_600_000));
+    await actualite("brouillon");
+    expect(await alert()).toBeUndefined();
+    const stopped = await actualite("echec");
+    expect(await alert()).toMatchObject({
+      text: "1 actualité Google non partie : corriger ou relancer.",
+      href: `/reputation/actualites/${stopped}`,
+    });
+    await actualite("bloque");
+    expect(await alert()).toMatchObject({
+      text: "2 actualités Google non parties : corriger ou relancer.",
+      href: `/reputation/actualites?e=${est}#en-echec`,
+    });
+  });
+
+  it("accès Google coupé : une panne à réparer, pas une fiche jamais reliée (tour 31)", async () => {
+    const IC = schema.integrationConnections;
+    const rows = await db
+      .insert(IC)
+      .values([
+        {
+          organizationId: A.ctx.organizationId,
+          provider: "google_account",
+          status: "error",
+          secretEnc: "x",
+          publicConfig: {},
+        },
+        {
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          provider: "google_business",
+          status: "connected",
+          publicConfig: { locationName: "locations/1" },
+        },
+      ])
+      .returning({ id: IC.id });
+    const texts = (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.map((a) => `${a.tone} ${a.text}`);
+    expect(texts.filter((t) => t.startsWith("danger Google : connexion coupée"))).toHaveLength(1);
+    expect(texts.some((t) => t.includes("Fiche Google non reliée"))).toBe(false);
+    const r = await marketingMonthlyReport(A.ctx, est, "2026-11");
+    expect(r.googleLost).toBe(true);
+    const mail = reportMailText(r, null, "Le Jour").text;
+    expect(mail).toContain("connexion Google coupée");
+    expect(mail).not.toContain("non reliée");
+    for (const { id } of rows) await db.delete(IC).where(eq(IC.id, id));
   });
 });

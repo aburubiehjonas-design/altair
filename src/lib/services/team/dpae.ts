@@ -7,7 +7,7 @@
  */
 import { nomFichier } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -35,11 +35,12 @@ import { buildDpaeXml, dpaeXmlCheck, latin1Bytes, type DpaeXmlInput } from "@/li
 import { dpaeContractNature, trialDays, bornInFrance } from "@/lib/team/dpae";
 import { loadEmployer } from "@/lib/services/team/hr-documents";
 import { dpaeLinkFor, type DpaeVia } from "@/lib/services/team/dpae-login";
-import { recordDpae } from "@/lib/services/team/team";
+import { recordDpae } from "@/lib/services/team/team-contrats";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { siLibre } from "@/lib/db/verrou";
 
 export class DpaeError extends DomainError {}
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -141,7 +142,19 @@ export async function dpaeOverview(ctx: AccessContext, contractId: string, dbx: 
       ),
     )
     .orderBy(desc(F.createdAt));
-  const pick = (cat: string) => files.find((f) => f.category === cat) ?? null;
+  // Salarié réembauché : l'accusé de l'ancienne embauche n'est pas celui de la nouvelle (C02-078). Le titre écrit par ALTAIR
+  // porte la date d'embauche ; un fichier au titre libre va à l'embauche en cours de saisie quand il a été déposé.
+  const C = schema.employeeContracts;
+  const hires = await dbx
+    .select({ id: C.id, startDate: C.startDate, createdAt: C.createdAt })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.employeeId, e.id), isNull(C.amendsId)))
+    .orderBy(desc(C.createdAt));
+  const hireOf = (f: (typeof files)[number]) => {
+    const written = hires.find((h) => f.title.endsWith(`embauche le ${day(h.startDate)}`));
+    return (written ?? hires.find((h) => h.createdAt <= f.createdAt) ?? hires.at(-1))?.id;
+  };
+  const pick = (cat: string) => files.find((f) => f.category === cat && hireOf(f) === c.id) ?? null;
   const strip = (f: (typeof files)[number] | null) => (f ? { id: f.id, title: f.title, createdAt: f.createdAt } : null);
   // Le NIR n'est pas déchiffré pour un simple affichage : il est contrôlé au moment de l'envoi.
   const xmlMissing = dpaeXmlCheck(xmlInputOf(employer, establishment, e, c, null), todayParis())
@@ -212,7 +225,8 @@ export async function declareDpae(
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
-    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
+    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime))
+      throw new DpaeError("Heure d'embauche incomplète : écrivez-la comme 14:30.");
     const before = c.hireTime;
     [c] = (await dbx.transaction(async (tx) => {
       const rows = await tx
@@ -369,7 +383,8 @@ export async function sendDpae(
   if (transport.mode !== "api" || !creds) throw new DpaeError(transport.reason);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
-    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
+    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime))
+      throw new DpaeError("Heure d'embauche incomplète : écrivez-la comme 14:30.");
     const before = c.hireTime;
     [c] = (await dbx.transaction(async (tx) => {
       const rows = await tx
@@ -409,13 +424,11 @@ export async function sendDpae(
   const anomalies = dpaeXmlCheck(input2, todayParis());
   if (anomalies.length) throw new DpaeError(`À compléter avant l'envoi : ${anomalies.map((a) => a.message).join(" ")}`);
   const file = latin1Bytes(buildDpaeXml(input2, { test: transport.test, today: todayParis() }));
-  // Un seul envoi à la fois par contrat (audit du 17/12/2026, RH-12) : verrou Postgres pris pour la durée de l'envoi ;
-  // un double clic ou un second onglet reçoit un refus au lieu d'envoyer une seconde DPAE.
-  const result = await dbx.transaction(async (tx) => {
-    const [lock] = (await tx.execute(sql`SELECT pg_try_advisory_xact_lock(hashtext(${`dpae:${c.id}`})) AS ok`))
-      .rows as { ok: boolean }[];
-    if (!lock?.ok) throw new DpaeError("Une DPAE est en cours d'envoi pour ce contrat : patientez quelques secondes.");
-    const last = await lastSendOf(tx, ctx.organizationId, c.id);
+  // Un seul envoi à la fois par contrat (audit du 17/12/2026, RH-12) : un double clic ou un second onglet reçoit un refus au
+  // lieu d'envoyer une seconde DPAE. Le verrou vit hors du pool (C12-052) : l'URSSAF peut mettre 50 secondes à répondre, et la
+  // connexion gardée pendant ce temps manquait aux pages des autres personnes.
+  const envoi = await siLibre(`dpae:${c.id}`, async () => {
+    const last = await lastSendOf(dbx, ctx.organizationId, c.id);
     if (last && !last.test && last.result === "en_attente")
       throw new DpaeError("Une DPAE est déjà partie pour ce contrat : son accusé de réception arrive dans le dossier.");
     let r;
@@ -426,7 +439,7 @@ export async function sendDpae(
       if (err instanceof DpaeApiError) throw new DpaeError(err.message);
       throw err;
     }
-    await writeAudit(tx, {
+    await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "dpae.send",
@@ -436,6 +449,8 @@ export async function sendDpae(
     });
     return r;
   });
+  if (!envoi.pris) throw new DpaeError("Une DPAE est en cours d'envoi pour ce contrat : patientez quelques secondes.");
+  const result = envoi.valeur;
   if (!result.accepted) return { accepted: false, test: transport.test, fluxId: result.fluxId, registered: false };
   // La DPAE envoyée, rangée dans le dossier (non visible du salarié).
   const bytes = await renderPdf(

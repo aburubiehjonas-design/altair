@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DUERP_DISCLAIMER, DUERP_TEMPLATE, HAZARDS, riskPriority } from "@/lib/compliance/duerp";
+import {
+  DUERP_DISCLAIMER,
+  DUERP_TEMPLATE,
+  HAZARDS,
+  actionLate,
+  duerpState,
+  riskPriority,
+} from "@/lib/compliance/duerp";
 
 describe("DUERP : règles (v0.93)", () => {
   it("priorité = gravité × probabilité, « à évaluer » sans cotation", () => {
@@ -9,6 +16,20 @@ describe("DUERP : règles (v0.93)", () => {
     expect(riskPriority(2, 4)).toEqual({ score: 8, priority: "moyenne" });
     expect(riskPriority(3, 3)).toEqual({ score: 9, priority: "elevee" });
     expect(riskPriority(4, 4)).toEqual({ score: 16, priority: "elevee" });
+  });
+  it("état du document : jamais publié, modifié, plus d'un an, à jour", () => {
+    expect(duerpState(null, false, "2026-12-23")).toBe("jamais");
+    expect(duerpState("2026-12-01", true, "2026-12-23")).toBe("a_publier");
+    expect(duerpState("2025-12-23", false, "2026-12-23")).toBe("a_jour");
+    expect(duerpState("2025-12-01", false, "2026-12-23")).toBe("a_relire");
+  });
+  it("action en retard : échéance passée, pas encore faite", () => {
+    const a = (actionStatus: string | null, actionDue: string | null) =>
+      actionLate({ actionStatus, actionDue }, "2026-12-23");
+    expect(a("a_faire", "2026-12-22")).toBe(true);
+    expect(a("a_faire", "2026-12-23")).toBe(false);
+    expect(a("faite", "2026-12-01")).toBe(false);
+    expect(a(null, null)).toBe(false);
   });
   it("modèle : dangers connus, aucune périodicité ni sanction, mention « à valider »", () => {
     const codes = new Set(HAZARDS.map((h) => h.code));

@@ -4,14 +4,19 @@
  * avec la signature tracée sur la borne à l'arrivée quand elle est encore gardée (31 jours). En bas : totaux et
  * signature du planning par le salarié (image, date et heure). Pensée pour un contrôle URSSAF.
  */
+import { drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import "@/lib/documents/pdf-rapide";
+import { souffleur } from "@/lib/web/souffleur";
 import { pluriel } from "@/lib/format/pluriel";
 import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { cleaner, fit } from "./planning-month-pdf";
 import { absenceLabel, fmtHours } from "./planning";
 import { embedPngSafe } from "@/lib/images/safe-image";
+import { logged } from "@/lib/fallback";
 
-type Proof = "emarge" | "pointe" | "valide" | "absent" | "manquant" | "a_venir" | "absence" | "aucun";
+type Proof =
+  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "repos" | "aucun";
 export interface PresencePdfDay {
   date: string;
   planned: { start: string; end: string; breakMinutes: number }[];
@@ -56,9 +61,11 @@ const TONE: Record<Proof, string> = {
   pointe: "#0C3974",
   valide: "#0C3974",
   absent: "#A3242A",
+  a_valider: "#8A5A12",
   manquant: "#A3242A",
   a_venir: "#73737A",
   absence: "#7A2E6E",
+  repos: "#73737A",
   aucun: "#73737A",
 };
 const PROOF_TEXT: Record<Proof, string> = {
@@ -66,9 +73,11 @@ const PROOF_TEXT: Record<Proof, string> = {
   pointe: "Pointé",
   valide: "Validé par le responsable",
   absent: "Pas venu",
+  a_valider: "Pointage à valider",
   manquant: "Aucun pointage",
   a_venir: "À venir",
   absence: "Absence",
+  repos: "Repos",
   aucun: "",
 };
 const WEEKDAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -92,6 +101,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
   doc.setAuthor("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, p, reg, bold);
   const clean = cleaner(reg);
   const W = 595.28,
     H = 841.89,
@@ -108,9 +118,9 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       font = o.font ?? reg;
     let s = clean(t);
     if (o.width) s = fit(s, font, size, o.width);
-    const w = font.widthOfTextAtSize(s, size);
+    const w = textWidth(font, s, size);
     const dx = o.width && o.align === "center" ? (o.width - w) / 2 : o.width && o.align === "right" ? o.width - w : 0;
-    pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
+    drawText(pg, s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
   // PERF-13 (audit performance du 19/12/2026) : une même image (signature du planning répétée sur chaque ligne de la
   // semaine, signature identique) n'est décodée et compressée qu'une fois ; c'était l'essentiel des 4,6 s du PDF du mois.
@@ -119,7 +129,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     const key = createHash("sha1").update(png).digest("hex");
     let img = byContent.get(key);
     if (!img) {
-      img = embedPngSafe(doc, png).catch(() => null); // image illisible : texte seul
+      img = embedPngSafe(doc, png).catch(logged("signature absente de la feuille d'émargement", null)); // image illisible : texte seul
       byContent.set(key, img);
     }
     return img;
@@ -197,7 +207,9 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       size: 10,
       color: MUTED,
     });
-  p.rows.forEach((r, idx) => {
+  const souffler = souffleur();
+  for (const [idx, r] of p.rows.entries()) {
+    await souffler();
     if (idx > 0 && p.newPagePerEmployee) newPage();
     ensure(40 + headH + rowH * 2, false);
     put(page, r.employee.name, M, y - 12, { size: 11.5, font: bold });
@@ -277,7 +289,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       page.drawImage(img, { x: W - M - 8 - s.width, y: y - 46, width: s.width, height: s.height });
     }
     y -= 64;
-  });
+  }
 
   // Note de bas de page + pagination
   pages.forEach((pg, i) => {
@@ -295,5 +307,5 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     );
     put(pg, `${i + 1}/${pageNo}`, M, 26, { size: 7, color: MUTED, width: W - 2 * M, align: "right" });
   });
-  return doc.save();
+  return doc.save({ objectsPerTick: 20 });
 }

@@ -4,6 +4,8 @@ export type Currency = "EUR";
 
 /** Nombre de décimales légales par devise (ISO 4217). */
 const MINOR_UNITS: Record<Currency, number> = { EUR: 2 };
+/** Centimes dans une unité : calculé une fois, `pow` coûtait plus que la conversion elle-même (C12-115). */
+const MINOR_FACTOR: Record<Currency, D> = { EUR: new D(10).pow(MINOR_UNITS.EUR) };
 
 /**
  * Montant monétaire immuable à précision intermédiaire élevée.
@@ -24,7 +26,7 @@ export class Money {
   /** Construit depuis des unités mineures entières (centimes). */
   static fromMinor(minor: bigint | number, currency: Currency = "EUR"): Money {
     const m = toDecimal(minor, "unités mineures");
-    return new Money(m.div(new D(10).pow(MINOR_UNITS[currency])), currency);
+    return new Money(m.div(MINOR_FACTOR[currency]), currency);
   }
 
   private assertSame(other: Money): void {
@@ -51,12 +53,19 @@ export class Money {
   negate(): Money {
     return new Money(this.amount.neg(), this.currency);
   }
+  /**
+   * Montant débarrassé du reste d'une division infinie : 3 963,54 × (23 ÷ 92) vaut 990,885 et non 990,88499…, sans quoi le
+   * demi-centime exact tombait au centime du dessous (C19-203). Vingt décimales : aucun montant réel n'en porte autant.
+   */
+  private settled(): D {
+    return this.amount.decimalPlaces() <= 20 ? this.amount : this.amount.toDecimalPlaces(20, D.ROUND_HALF_UP);
+  }
   /** Arrondi réglementaire à l'unité mineure, demi vers le haut (arrondi commercial). */
   round(): Money {
-    return new Money(this.amount.toDecimalPlaces(MINOR_UNITS[this.currency], D.ROUND_HALF_UP), this.currency);
+    return new Money(this.settled().toDecimalPlaces(MINOR_UNITS[this.currency], D.ROUND_HALF_UP), this.currency);
   }
   toMinor(): bigint {
-    const r = this.amount.times(new D(10).pow(MINOR_UNITS[this.currency])).toDecimalPlaces(0, D.ROUND_HALF_UP);
+    const r = this.settled().times(MINOR_FACTOR[this.currency]).toDecimalPlaces(0, D.ROUND_HALF_UP);
     return BigInt(r.toFixed(0));
   }
   isZero(): boolean {
@@ -74,11 +83,11 @@ export class Money {
   }
   /** Chaîne arrondie à 2 décimales (stockage/affichage). */
   toFixed(): string {
-    return this.amount.toFixed(MINOR_UNITS[this.currency], D.ROUND_HALF_UP);
+    return this.settled().toFixed(MINOR_UNITS[this.currency], D.ROUND_HALF_UP);
   }
   /** Chaîne à précision de stockage (4 décimales, colonnes NUMERIC(19,4)). */
   toStorage(): string {
-    return this.amount.toFixed(4, D.ROUND_HALF_UP);
+    return this.settled().toFixed(4, D.ROUND_HALF_UP);
   }
   static sum(items: readonly Money[], currency: Currency = "EUR"): Money {
     return items.reduce((acc, m) => acc.add(m), Money.zero(currency));
@@ -92,4 +101,15 @@ export function formatEUR(m: Money): string {
   const [intPart, frac] = (negative ? fixed.slice(1) : fixed).split(".");
   const grouped = (intPart ?? "0").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return `${negative ? "−" : ""}${grouped},${frac ?? "00"} €`;
+}
+
+/** Montant à l'euro près (graphiques, cases étroites) : 12 160,92 € s'écrit « 12 161 € », jamais tronqué (C03-165). */
+export function formatEURRond(m: Money): string {
+  return formatEUR(Money.of(m.amount.toDecimalPlaces(0, D.ROUND_HALF_UP))).replace(/,\d\d(?=\s€)/, "");
+}
+
+/** Montant retranché : « −x » ; un montant négatif (avoir) s'affiche « +x », un montant nul « 0,00 € », sans signe. */
+export function formatDeducted(m: Money): string {
+  if (m.round().isZero()) return formatEUR(m);
+  return m.isNegative() ? `+${formatEUR(m.negate())}` : `−${formatEUR(m)}`;
 }

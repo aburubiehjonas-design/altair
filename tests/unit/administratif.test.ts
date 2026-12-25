@@ -1,4 +1,4 @@
-/** v0.797 : catalogue Administratif (40 pièces, 13 contrôles), états et lecture d'un document. */
+/** v0.797 : catalogue Administratif (42 pièces, 13 contrôles), états et lecture d'un document. */
 import { describe, expect, it } from "vitest";
 import {
   CONTROLS,
@@ -6,9 +6,12 @@ import {
   cleanPieces,
   concerned,
   controlByCode,
+  extraPieces,
   isComplete,
+  pieceAction,
   progressOf,
 } from "@/lib/administratif/catalogue";
+import { pageOf } from "@/lib/administratif/pages";
 import { guessDocument } from "@/lib/administratif/read-document";
 import { checklistSlot } from "@/lib/business-docs/checklist";
 import { postingByCode } from "@/lib/compliance/postings";
@@ -19,11 +22,16 @@ import {
   teamVerdict,
   type AdminDoc,
 } from "@/lib/services/administratif/administratif-board";
+import { oldControls } from "@/lib/services/administratif/administratif-securite";
 import { consentedPieces } from "@/lib/services/administratif/administratif-share";
 
 const doc = (o: Partial<AdminDoc> = {}): AdminDoc => ({
   id: "1",
   title: "Bail",
+  party: null,
+  reference: null,
+  noticeOn: null,
+  reminderDays: 30,
   fileName: "bail.pdf",
   issuedOn: null,
   expiresOn: null,
@@ -38,10 +46,10 @@ const doc = (o: Partial<AdminDoc> = {}): AdminDoc => ({
 const T = "2026-12-22";
 
 describe("catalogue Administratif", () => {
-  it("40 pièces et 13 contrôles, codes uniques, tout ce qui est cité existe", () => {
-    expect(PIECES).toHaveLength(40);
+  it("42 pièces et 13 contrôles, codes uniques, tout ce qui est cité existe", () => {
+    expect(PIECES).toHaveLength(42);
     expect(CONTROLS).toHaveLength(13);
-    expect(new Set(PIECES.map((p) => p.code)).size).toBe(40);
+    expect(new Set(PIECES.map((p) => p.code)).size).toBe(42);
     for (const c of CONTROLS)
       for (const p of c.pieces)
         expect(
@@ -79,6 +87,88 @@ describe("catalogue Administratif", () => {
   });
 });
 
+describe("sécurité (audit 360°, chantier 06)", () => {
+  const ext = PIECES.find((p) => p.code === "ext")!;
+  const old = (o: Partial<AdminDoc> = {}) =>
+    doc({ title: "Extincteurs", checklistCode: ext.slots[0]!, issuedOn: "2019-03-10", ...o });
+  it("un rapport de contrôle de plus d'un an sans date d'expiration n'est plus « Prêt »", () => {
+    expect(documentVerdict(ext, [old()], T)).toMatchObject({ state: "verifier", available: true });
+    expect(documentVerdict(ext, [old()], T).detail).toMatch(/10\/03\/2019/);
+    expect(documentVerdict(ext, [old({ issuedOn: "2026-10-01" })], T).state).toBe("pret");
+    // Date d'expiration saisie : c'est elle qui compte (contrôle triennal, par exemple).
+    expect(documentVerdict(ext, [old({ expiresOn: "2028-01-01" })], T).state).toBe("pret");
+  });
+  it("un rapport ou un Kbis déposé sans sa date n'est jamais « Prêt » (C05-091)", () => {
+    const blank = old({ id: "sans-date", issuedOn: null, createdOn: T });
+    expect(documentVerdict(ext, [blank], T)).toMatchObject({
+      state: "verifier",
+      detail: "Date du rapport à indiquer",
+      available: true,
+      undated: "sans-date",
+    });
+    // Un autre rapport récent, ou une échéance écrite, suffit à connaître l'âge du contrôle.
+    expect(documentVerdict(ext, [blank, old({ id: "2", issuedOn: "2026-10-01" })], T).state).toBe("pret");
+    expect(documentVerdict(ext, [old({ issuedOn: null, expiresOn: "2028-01-01" })], T).state).toBe("pret");
+    // L'ancien rapport daté ne répond pas à la place du nouveau.
+    expect(documentVerdict(ext, [old(), blank], T).undated).toBe("sans-date");
+    const kbis = PIECES.find((p) => p.code === "kbis")!;
+    expect(documentVerdict(kbis, [doc({ createdOn: T })], T).detail).toBe("Date du document à indiquer");
+    // Une pièce sans limite d'âge reste prête, mais le jour du dépôt n'est plus présenté comme sa date.
+    expect(documentVerdict({}, [doc({ createdOn: T })], T)).toMatchObject({
+      state: "pret",
+      detail: "Déposé le 22/12/2026",
+    });
+    expect(oldControls([blank], "e1", T)).toEqual([
+      expect.objectContaining({
+        key: "date-ext",
+        label: expect.stringContaining("date à indiquer"),
+        href: "/administratif/documents?e=e1&doc=sans-date",
+        action: "Dater",
+      }),
+    ]);
+  });
+  it("un Kbis de plus de trois mois reste à vérifier, même avec une date d'expiration", () => {
+    const kbis = PIECES.find((p) => p.code === "kbis")!;
+    expect(kbis.recurring).toBeFalsy();
+    expect(documentVerdict(kbis, [doc({ issuedOn: "2025-01-01", expiresOn: "2030-01-01" })], T).state).toBe("verifier");
+  });
+  it("commission de sécurité : alarme demandée, avis seulement si la commission est passée", () => {
+    expect(controlByCode("securite")!.pieces).toEqual(expect.arrayContaining(["alarme", "avis"]));
+    expect(
+      documentVerdict(
+        PIECES.find((p) => p.code === "alarme")!,
+        [],
+        T,
+      ).state,
+    ).toBe("manquant");
+    expect(
+      documentVerdict(
+        PIECES.find((p) => p.code === "avis")!,
+        [],
+        T,
+      ).state,
+    ).toBe("na");
+  });
+  it("rappel : seulement les contrôles trop anciens et déjà déposés, sans date d'expiration", () => {
+    expect(oldControls([], "e1", T)).toEqual([]);
+    expect(oldControls([old()], "e1", T)).toEqual([
+      expect.objectContaining({
+        key: "controle-ext",
+        href: "/administratif/documents?e=e1&piece=ext#deposer",
+        late: false,
+      }),
+    ]);
+    expect(oldControls([old({ expiresOn: "2026-01-01" })], "e1", T)).toEqual([]);
+    expect(oldControls([old(), old({ id: "2", issuedOn: "2026-11-02" })], "e1", T)).toEqual([]);
+    expect(oldControls([doc({ checklistCode: "kbis", issuedOn: "2020-01-01" })], "e1", T)).toEqual([]);
+  });
+  it("lecture d'un document : alarme et avis de la commission reconnus", () => {
+    const guess = (t: string) => guessDocument(t, T).piece;
+    expect(guess("Rapport de vérification du système d'alarme incendie et des blocs BAES")).toBe("alarme");
+    expect(guess("Procès-verbal de visite de la commission de sécurité")).toBe("avis");
+  });
+});
+
 describe("état d'une pièce", () => {
   it("document : absent, sans fichier, expiré, bientôt, à jour, trop ancien", () => {
     const v = (docs: AdminDoc[], maxAgeDays?: number) => documentVerdict({ maxAgeDays }, docs, T);
@@ -89,6 +179,12 @@ describe("état d'une pièce", () => {
     expect(v([doc({ expiresOn: "2028-02-28" })]).state).toBe("pret");
     expect(v([doc({ issuedOn: "2026-08-01" })], 92).state).toBe("verifier");
     expect(v([doc({ issuedOn: "2026-12-01" })], 92).state).toBe("pret");
+  });
+  it("plusieurs fichiers : la date la plus proche s'affiche, échéance ou préavis (C05-041)", () => {
+    const soon = doc({ id: "a", title: "Assurance", expiresOn: "2026-12-25" });
+    const later = doc({ id: "b", title: "Contrat", expiresOn: "2027-06-30", noticeOn: "2027-01-12" });
+    expect(documentVerdict({}, [later, soon], T)).toMatchObject({ detail: "Expire le 25/12/2026", days: 3 });
+    expect(documentVerdict({}, [later], T).detail).toContain("12/01/2027");
   });
   it("équipe : sans salarié, sans objet", () => {
     expect(teamVerdict([], ["dpae"]).state).toBe("na");
@@ -101,6 +197,35 @@ describe("état d'une pièce", () => {
 });
 
 describe("lecture d'un document déposé", () => {
+  it("période de garantie et année courte (C05-032)", () => {
+    const end = (t: string) => guessDocument(t, "doc").expiresOn;
+    // CA05-04 : une fin de phrase ou la date d'une facture n'est pas une échéance ; trois écritures de plus.
+    expect(end("Paiement avant échéance. Facture du 04/05/2026")).toBeNull();
+    expect(end("Paiement à échéance\nFacture du 04/05/2026")).toBeNull();
+    expect(end("Échéance de la facture : 30/06/2026")).toBe("2026-06-30");
+    expect(end("Date d'échéance ........ 30/06/2026")).toBe("2026-06-30");
+    expect(end("Date de début : 01/01/2026 Date de fin : 31/12/2026")).toBe("2026-12-31");
+    expect(end("Date limite de validité 15 mars 2027")).toBe("2027-03-15");
+    expect(end("Période de couverture : 01/01/2026 - 31/12/2026")).toBe("2026-12-31");
+    expect(end("Validité 01/01/2026\u201331/12/2026")).toBe("2026-12-31");
+    expect(end("Échéance : 01/01/26-31/12/26")).toBe("2026-12-31");
+    // Deux dates sans mot qui les annonce : rien n'est proposé.
+    expect(end("01/01/2026 - 31/12/2026")).toBeNull();
+    expect(end("Attestation d'assurance. Période de validité : du 01/01/26 au 31/12/26.")).toBe("2026-12-31");
+    expect(end("Garantie valable du 1er janvier 2026 au 31 décembre 2026")).toBe("2026-12-31");
+    expect(end("Valable jusqu'au 31.03.27")).toBe("2027-03-31");
+    // C05-058 : le début de la période ne passe jamais pour sa fin.
+    expect(end("Date de validité : du 01/01/2026 au 31/12/2026")).toBe("2026-12-31");
+    expect(end("Échéance : du 1er janvier 2026 au 31 décembre 2026 inclus")).toBe("2026-12-31");
+    expect(end("Attestation valable du 1er janvier au 31 décembre 2027")).toBe("2027-12-31");
+    expect(end("Bail prenant effet le 1er juillet 2020 pour se terminer le 30 juin 2029")).toBe("2029-06-30");
+    expect(end("Contrat qui prend fin le 30/06/2027")).toBe("2027-06-30");
+    // Ni un numéro de téléphone, ni une période sans mot qui l'annonce, ni une période à l'envers.
+    expect(end("Échéance : appelez le 01 12 26 45 67")).toBeNull();
+    expect(end("Échéance : 01.12.26.45.67")).toBeNull();
+    expect(end("Fermé du 01/08/26 au 15/08/26")).toBeNull();
+    expect(end("Validité du 31/12/26 au 01/01/26")).toBeNull();
+  });
   it("reconnaît la pièce et l'échéance écrite en toutes lettres", () => {
     expect(
       guessDocument(
@@ -109,6 +234,100 @@ describe("lecture d'un document déposé", () => {
       ),
     ).toEqual({ piece: "assur", issuedOn: "2026-01-05", expiresOn: "2026-12-31" });
   });
+  it("rapport de sécurité : date du contrôle et prochain passage lus (C06-134)", () => {
+    const read = (t: string) => {
+      const g = guessDocument(t, "scan.pdf");
+      return [g.piece, g.issuedOn, g.expiresOn];
+    };
+    const [done, next] = ["2026-03-12", "2027-03-12"];
+    expect(read("Vérification des extincteurs effectuée le 12/03/2026. Prochain contrôle avant le 12/03/2027")).toEqual(
+      ["ext", done, next],
+    );
+    expect(read("Extincteurs. Date d'intervention : 12/03/2026. Technicien")).toEqual(["ext", done, null]);
+    expect(read("Dégraissage de la hotte. Intervention du 12 mars 2026. Prochain passage : 12/03/2027")).toEqual([
+      "hotte",
+      done,
+      next,
+    ]);
+    expect(read("Certificat de ramonage réalisé le 12/03/2026. Prochain ramonage : 12/03/2027")).toEqual([
+      "hotte",
+      done,
+      next,
+    ]);
+    expect(read("Alarme incendie vérifiée le 12/03/2026. À vérifier avant le 12/03/2027")).toEqual([
+      "alarme",
+      done,
+      next,
+    ]);
+    expect(read("Appareils de cuisson gaz. Date : 12/03/2026. Prochain entretien le 12/03/2027")).toEqual([
+      "gaz",
+      done,
+      next,
+    ]);
+    // La visite passe avant la date du rapport ; sur deux jours, c'est le dernier.
+    expect(
+      read(
+        "Installations électriques. Date du rapport : 15/03/2026. Fait le 15/03/2026. Visite du 10/03/2026 au 12/03/2026",
+      ),
+    ).toEqual(["elec", done, null]);
+    // Ni la vérification précédente, ni la fabrication, ni le règlement de la facture, ni la prochaine visite seule.
+    expect(
+      read("Extincteurs. Date de votre dernière vérification : 12/03/2025. Date de vérification : 12/03/2026"),
+    ).toEqual(["ext", done, null]);
+    expect(read("Extincteurs. Dernière vérification effectuée le 12/03/2025")).toEqual(["ext", null, null]);
+    expect(read("Extincteurs. Date de fabrication : 01/01/2019. Date limite de paiement : 12/04/2026")).toEqual([
+      "ext",
+      null,
+      null,
+    ]);
+    expect(read("Extincteurs. Date de la prochaine visite : 12/03/2027")).toEqual(["ext", null, next]);
+    // Les autres papiers gardent leur lecture.
+    expect(read("Attestation d'assurance. Visite du 01/02/2026. Fait le 05/01/2026")).toEqual([
+      "assur",
+      "2026-01-05",
+      null,
+    ]);
+  });
+  it("la pièce est celle du titre, pas celles que le rapport cite en passant (C06-135)", () => {
+    const piece = (t: string) => guessDocument(t, "scan.pdf").piece;
+    const cite = "Extincteurs, alarme incendie, désenfumage, éclairage de sécurité. Registre de sécurité tenu.";
+    expect(piece("Rapport de vérification des extincteurs. À annexer au registre de sécurité.")).toBe("ext");
+    expect(piece("Vérification des extincteurs. Rapport n° 12. À annexer au registre de sécurité.")).toBe("ext");
+    expect(piece("Démo Extincteurs et désenfumage SARL. Certificat de dégraissage du conduit de hotte.")).toBe("hotte");
+    expect(piece(`Rapport de vérification des installations électriques. Salle, terrasse. ${cite}`)).toBe("elec");
+    expect(piece(`Procès-verbal de visite de la commission de sécurité. ${cite}`)).toBe("avis");
+    expect(piece(`Document unique d'évaluation des risques. ${cite}`)).toBe("duerp");
+    expect(piece(`Registre de sécurité. Installations électriques, hotte et ramonage. ${cite}`)).toBe("secu");
+    expect(piece("Bon d'intervention extincteurs. Le preneur et le bailleur sont informés.")).toBe("ext");
+  });
+  it("papiers mal reconnus : licence restaurant, formation, extraction, papiers d'équipe (C05-078)", () => {
+    const piece = (t: string) => guessDocument(t, "scan.pdf").piece;
+    expect(piece("Récépissé de déclaration. Licence restaurant.")).toBe("licence");
+    expect(piece("Certificat de formation HACCP")).toBe("hyg");
+    expect(piece("Plan de maîtrise sanitaire du restaurant")).toBe("pms");
+    expect(piece("Attestation de nettoyage du réseau d'extraction de cuisine")).toBe("hotte");
+    expect(piece("Contrat de travail à durée indéterminée. Un bilan est fait chaque année.")).toBe("contrats");
+    expect(piece("Accusé de réception de la déclaration préalable à l'embauche")).toBe("dpae");
+    expect(piece("Registre unique du personnel")).toBe("rup");
+    expect(piece("Attestation de suivi. Visite d'information et de prévention")).toBe("med");
+    // Un bulletin cite souvent le contrat : il reste un bulletin.
+    expect(piece("Bulletin de paie. Contrat de travail : CDI")).toBe("paie");
+  });
+  it("passage nuisibles, enlèvement d'huiles ou de biodéchets : la date est celle du passage (C05-078)", () => {
+    const issued = (t: string) => guessDocument(t, "scan.pdf").issuedOn;
+    expect(issued("Bon d'intervention dératisation. Passage du 03/03/2026. Prochain passage : 03/06/2026")).toBe(
+      "2026-03-03",
+    );
+    expect(issued("Huiles alimentaires usagées. Date d'enlèvement : 12/02/2026")).toBe("2026-02-12");
+    expect(issued("Biodéchets, collecte du 05/01/2026")).toBe("2026-01-05");
+  });
+  it("une date écrite « 2027-05-04 » est lue, pas celle d'un numéro (C05-082)", () => {
+    const read = (t: string) => guessDocument(t, "scan.pdf");
+    expect(read("Attestation d'assurance. Valable du 2026-05-05 au 2027-05-04.").expiresOn).toBe("2027-05-04");
+    expect(read("Extrait Kbis à jour au 2026-11-12").issuedOn).toBe("2026-11-12");
+    expect(read("Contrat. Échéance réf. F-2026-12-01").expiresOn).toBeNull();
+    expect(read("Contrat. Échéance : 2026-13-45").expiresOn).toBeNull();
+  });
   it("une date isolée n'est jamais prise pour une échéance ; une photo ne donne que son nom", () => {
     expect(guessDocument("Vérification des extincteurs 12/03/2026", "scan.pdf")).toMatchObject({
       piece: "ext",
@@ -116,5 +335,45 @@ describe("lecture d'un document déposé", () => {
     });
     expect(guessDocument("", "Bail commercial signé.jpg").piece).toBe("bail");
     expect(guessDocument("", "IMG_2041.jpg")).toEqual({ piece: null, issuedOn: null, expiresOn: null });
+  });
+});
+
+describe("longues listes par pages (C05-037)", () => {
+  const rows = Array.from({ length: 65 }, (_, i) => i + 1);
+  it("chaque ligne sort une seule fois, la dernière page est courte", () => {
+    const all = [1, 2, 3].flatMap((n) => pageOf(rows, String(n), 30).rows);
+    expect(all).toEqual(rows);
+    expect(pageOf(rows, "3", 30)).toMatchObject({ page: 3, pages: 3, rows: [61, 62, 63, 64, 65] });
+  });
+  it("une page absente, fausse ou trop loin ne donne jamais un écran vide", () => {
+    for (const raw of [undefined, "", "abc", "-4", "0"]) expect(pageOf(rows, raw, 30).page).toBe(1);
+    expect(pageOf(rows, "99", 30).page).toBe(3);
+    expect(pageOf([], "2", 30)).toEqual({ page: 1, pages: 1, rows: [] });
+  });
+});
+
+describe("dossier de plus de 60 pièces (C05-038)", () => {
+  it("les pièces laissées de côté sont comptées, sans doublon ni code inconnu", () => {
+    const docs = Array.from({ length: 63 }, (_, i) => `doc:00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    expect(cleanPieces(docs)).toHaveLength(60);
+    expect(extraPieces(docs)).toBe(3);
+    expect(extraPieces([...docs.slice(0, 60), docs[0]!, "inconnu"])).toBe(0);
+  });
+});
+
+describe("mot du bouton d'une pièce à traiter (C05-072)", () => {
+  it("en lecture seule, toujours « Voir »", () => {
+    const all = { deposit: true, postings: true },
+      none = { deposit: false, postings: false };
+    const pieces = [
+      { source: "document", state: "manquant" },
+      { source: "document", state: "manquant", badge: "Expiré" },
+      { source: "affichage", state: "verifier" },
+      { source: "haccp", state: "manquant" },
+    ] as const;
+    expect(pieces.map((p) => pieceAction(p, all))).toEqual(["Ajouter", "Renouveler", "Préparer", "Voir"]);
+    const undated = { source: "document" as const, state: "verifier" as const, undated: "x" };
+    expect([pieceAction(undated, all), pieceAction(undated, none)]).toEqual(["Dater", "Voir"]);
+    expect(pieces.map((p) => pieceAction(p, none))).toEqual(["Voir", "Voir", "Voir", "Voir"]);
   });
 });

@@ -8,6 +8,7 @@ import {
   planPhotoLot,
   type LotMatch,
 } from "@/lib/services/purchasing/product-photo-lot";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asBoolean, asForm, asTexts } from "@/lib/web/action-args";
 
 export type PlanResult = { ok: true; matches: LotMatch[] } | { ok: false; message: string };
@@ -45,9 +46,9 @@ export async function planPhotoLotAction(
     };
   } catch (e) {
     if (e instanceof PermissionDeniedError)
-      return { ok: false, message: "Vous n'avez pas le droit de modifier les produits." };
+      return { ok: false, message: "Votre accès ne permet pas de changer les produits. Demandez à la direction." };
     console.error("[photos-en-lot] aperçu", e);
-    return { ok: false, message: "Erreur technique : l'aperçu n'a pas pu être préparé." };
+    return { ok: false, message: "Erreur technique : l'aperçu n'a pas pu être préparé. Réessayez dans un instant." };
   }
 }
 
@@ -59,7 +60,7 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
   try {
     all = files(JSON.parse(String(f.get("all") ?? "[]")));
   } catch {
-    return { ok: false, message: "Lot illisible." };
+    return { ok: false, message: "Ces photos n'ont pas pu être lues : rechargez la page, puis recommencez." };
   }
   let overrides: Record<string, string> = {};
   try {
@@ -71,18 +72,17 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
           .slice(0, PHOTO_LOT_MAX_FILES),
       ) as Record<string, string>;
   } catch {
-    return { ok: false, message: "Lot illisible." };
+    return { ok: false, message: "Ces photos n'ont pas pu être lues : rechargez la page, puis recommencez." };
   }
   let hashes: Record<string, string> = {};
   try {
     hashes = hashMap(JSON.parse(String(f.get("hashes") ?? "{}")));
   } catch {
-    return { ok: false, message: "Lot illisible." };
+    return { ok: false, message: "Ces photos n'ont pas pu être lues : rechargez la page, puis recommencez." };
   }
   const images: { file: string; bytes: Uint8Array }[] = [];
   for (const [k, v] of f.entries())
-    if (k.startsWith("img:") && v instanceof File)
-      images.push({ file: k.slice(4), bytes: new Uint8Array(await v.arrayBuffer()) });
+    if (k.startsWith("img:") && v instanceof File) images.push({ file: k.slice(4), bytes: await octetsRecus(v) });
   try {
     const r = await applyPhotoLot(s.ctx, {
       allFiles: all,
@@ -96,8 +96,8 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
     return { ok: true, placed: r.placed.length, skipped: r.skipped.length, failed: r.failed };
   } catch (e) {
     if (e instanceof PermissionDeniedError)
-      return { ok: false, message: "Vous n'avez pas le droit de modifier les produits." };
+      return { ok: false, message: "Votre accès ne permet pas de changer les produits. Demandez à la direction." };
     console.error("[photos-en-lot] pose", e);
-    return { ok: false, message: "Erreur technique : les photos n'ont pas été posées." };
+    return { ok: false, message: "Erreur technique : les photos n'ont pas été posées. Réessayez dans un instant." };
   }
 }

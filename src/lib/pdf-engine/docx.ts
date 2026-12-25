@@ -1,0 +1,216 @@
+/**
+ * AltairPDF : écriture d'un document Word (.docx) avec de vrais paragraphes, tableaux et images (chantier 20, tour 10).
+ * Longueurs en points. Règles pures : aucune lecture de fichier, aucun calcul d'argent.
+ */
+import { strToU8, zipSync, type Zippable } from "fflate";
+import { isRtl } from "./right-to-left";
+
+export type Run = {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+  size: number;
+  font: string;
+  color: string;
+  link?: string;
+};
+export type Align = "left" | "center" | "right" | "both";
+export type Para = {
+  kind: "para";
+  runs: Run[];
+  align: Align;
+  /** Hauteur de ligne ; espace avant ; retraits à gauche, à droite et de première ligne. */
+  line: number;
+  before: number;
+  left: number;
+  right: number;
+  first: number;
+  /** Niveau de titre (1 ou 2), 0 pour du texte. */
+  title: 0 | 1 | 2;
+  /** Fond coloré (« rrggbb »), null si la page est blanche à cet endroit. */
+  shade: string | null;
+};
+export type Picture = {
+  kind: "image";
+  bytes: Uint8Array;
+  ext: "png" | "jpg";
+  /** Ce qui est écrit dans l'image : lu à voix haute, et retrouvé par la recherche. */
+  alt?: string;
+  w: number;
+  h: number;
+  align: Align;
+  left: number;
+  before: number;
+};
+export type TableCell = {
+  span: number;
+  /** « start » : première case d'une fusion vers le bas, « more » : la suite. */
+  down: "start" | "more" | null;
+  content: (Para | Picture)[];
+  shade: string | null;
+};
+export type Table = {
+  kind: "table";
+  left: number;
+  cols: number[];
+  rows: { height: number; cells: TableCell[] }[];
+  borders: boolean;
+  before: number;
+};
+export type Item = Para | Picture | Table;
+/** Pages de même taille à la suite. */
+export type Section = {
+  w: number;
+  h: number;
+  margin: { top: number; right: number; bottom: number; left: number };
+  pages: Item[][];
+};
+
+const NS =
+  'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+/** Word s'arrête à 22 pouces : une affiche est réduite à cette taille, textes compris. */
+const PAGE_MOST = 1584;
+
+/** Texte sûr en XML : les caractères de commande, interdits, sont retirés. */
+const esc = (s: string) =>
+  s
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+/** Seuls un site ou une adresse e-mail deviennent un lien : jamais un fichier ni un programme. */
+export const safeLink = (href: string | undefined) => (href && /^(https?:\/\/|mailto:)/i.test(href) ? href : undefined);
+
+export function docx(sections: Section[], title: string, paper: string | null = null): Uint8Array {
+  let k = 1;
+  /** Points en vingtièmes de point, l'unité de Word. */
+  const tw = (pt: number) => Math.round(pt * k * 20);
+  const emu = (pt: number) => Math.round(pt * k * 12700);
+  const files: Zippable = {};
+  const rels: string[] = [`<Relationship Id="rS" Type="${REL}/styles" Target="styles.xml"/>`];
+  const links = new Map<string, string>();
+  const media = new Map<Uint8Array, string>();
+  let drawings = 0;
+
+  const linkId = (href: string) => {
+    let id = links.get(href);
+    if (!id) {
+      id = `rL${links.size + 1}`;
+      links.set(href, id);
+      rels.push(`<Relationship Id="${id}" Type="${REL}/hyperlink" Target="${esc(href)}" TargetMode="External"/>`);
+    }
+    return id;
+  };
+  const run = (r: Run) => {
+    const font = esc(r.font);
+    const size = Math.max(2, Math.round(r.size * k * 2));
+    const props = [
+      `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/>`,
+      r.bold ? "<w:b/>" : "",
+      r.italic ? "<w:i/>" : "",
+      `<w:color w:val="${r.color}"/>`,
+      `<w:sz w:val="${size}"/>`,
+      // Arabe, hébreu : Word prend alors sa propre taille pour ces écritures, et lit la suite de droite à gauche.
+      isRtl(r.text) ? `<w:szCs w:val="${size}"/><w:rtl/>` : "",
+    ].join("");
+    const xml = `<w:r><w:rPr>${props}</w:rPr><w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`;
+    const href = safeLink(r.link);
+    return href ? `<w:hyperlink r:id="${linkId(href)}">${xml}</w:hyperlink>` : xml;
+  };
+  const para = (p: Para, extra = "", before = p.before) => {
+    const line = p.line > 0 ? ` w:line="${tw(p.line)}" w:lineRule="exact"` : "";
+    const first = p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : "";
+    return `<w:p><w:pPr>${p.title ? `<w:pStyle w:val="Titre${p.title}"/>` : ""}${extra}${p.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${p.shade}"/>` : ""}<w:spacing w:before="${tw(before)}" w:after="0"${line}/><w:ind w:left="${tw(p.left)}" w:right="${tw(p.right)}"${first}/><w:jc w:val="${p.align}"/></w:pPr>${p.runs.map(run).join("")}</w:p>`;
+  };
+  const picture = (m: Picture, extra: string) => {
+    let name = media.get(m.bytes);
+    if (!name) {
+      name = `image${media.size + 1}.${m.ext}`;
+      media.set(m.bytes, name);
+      files[`word/media/${name}`] = [m.bytes, { level: 0 }];
+      rels.push(`<Relationship Id="rI${media.size}" Type="${REL}/image" Target="media/${name}"/>`);
+    }
+    const id = `rI${/\d+/.exec(name)![0]}`;
+    const n = ++drawings;
+    const size = `cx="${emu(m.w)}" cy="${emu(m.h)}"`;
+    return `<w:p><w:pPr>${extra}<w:spacing w:before="${tw(m.before)}" w:after="0"/><w:ind w:left="${tw(m.left)}"/><w:jc w:val="${m.align}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}"${m.alt ? ` descr="${esc(m.alt)}"` : ""}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  };
+  /** Paragraphe vide et minuscule : Word en demande un après un tableau, et avant lui pour changer de page. */
+  const gap = (height: number, extra = "") =>
+    `<w:p><w:pPr>${extra}<w:spacing w:before="0" w:after="0" w:line="${tw(Math.max(1, height))}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
+  const table = (t: Table) => {
+    const side = (n: string) =>
+      `<w:${n} w:val="${t.borders ? "single" : "nil"}"${t.borders ? ' w:sz="4" w:space="0" w:color="808080"' : ""}/>`;
+    const cell = (c: TableCell, at: number) => {
+      const width = t.cols.slice(at, at + c.span).reduce((s, w) => s + w, 0);
+      const down = c.down === "start" ? '<w:vMerge w:val="restart"/>' : c.down === "more" ? "<w:vMerge/>" : "";
+      return `<w:tc><w:tcPr><w:tcW w:w="${tw(width)}" w:type="dxa"/>${c.span > 1 ? `<w:gridSpan w:val="${c.span}"/>` : ""}${down}${c.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${c.shade}"/>` : ""}</w:tcPr>${c.content.length ? c.content.map((p) => (p.kind === "image" ? picture(p, "") : para(p))).join("") : gap(1)}</w:tc>`;
+    };
+    const rows = t.rows.map((r) => {
+      let at = 0;
+      const cells = r.cells.map((c) => {
+        const xml = cell(c, at);
+        at += c.span;
+        return xml;
+      });
+      return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(r.height)}" w:hRule="atLeast"/></w:trPr>${cells.join("")}</w:tr>`;
+    });
+    const sides = ["top", "left", "bottom", "right", "insideH", "insideV"].map(side).join("");
+    return `<w:tbl><w:tblPr><w:tblW w:w="${tw(t.cols.reduce((s, w) => s + w, 0))}" w:type="dxa"/><w:tblInd w:w="${tw(t.left)}" w:type="dxa"/><w:tblBorders>${sides}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${t.cols.map((w) => `<w:gridCol w:w="${tw(w)}"/>`).join("")}</w:tblGrid>${rows.join("")}</w:tbl>${gap(1)}`;
+  };
+
+  const body: string[] = [];
+  sections.forEach((s, si) => {
+    const { margin: m } = s;
+    k = Math.min(1, PAGE_MOST / Math.max(s.w, s.h));
+    const props = `<w:sectPr><w:pgSz w:w="${tw(s.w)}" w:h="${tw(s.h)}"${s.w > s.h ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
+    s.pages.forEach((items, pi) => {
+      const fresh = pi ? "<w:pageBreakBefore/>" : "";
+      if (!items.length) return void body.push(gap(1, fresh));
+      items.forEach((it, i) => {
+        const extra = i ? "" : fresh;
+        if (it.kind === "para") return void body.push(para(it, extra));
+        if (it.kind === "image") return void body.push(picture(it, extra));
+        if (extra || it.before > 1 || !i) body.push(gap(it.before, extra));
+        body.push(table(it));
+      });
+    });
+    body.push(
+      si < sections.length - 1
+        ? `<w:p><w:pPr><w:spacing w:after="0" w:line="20" w:lineRule="exact"/>${props}</w:pPr></w:p>`
+        : props,
+    );
+  });
+
+  const heading = (n: number) =>
+    `<w:style w:type="paragraph" w:styleId="Titre${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:outlineLvl w:val="${n - 1}"/></w:pPr></w:style>`;
+  files["word/document.xml"] = strToU8(
+    `${HEAD}<w:document ${NS}>${paper ? `<w:background w:color="${paper}"/>` : ""}<w:body>${body.join("")}</w:body></w:document>`,
+  );
+  files["word/styles.xml"] = strToU8(
+    `${HEAD}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${heading(1)}${heading(2)}</w:styles>`,
+  );
+  if (paper) {
+    rels.push(`<Relationship Id="rP" Type="${REL}/settings" Target="settings.xml"/>`);
+    files["word/settings.xml"] = strToU8(`${HEAD}<w:settings ${NS}><w:displayBackgroundShape/></w:settings>`);
+  }
+  files["word/_rels/document.xml.rels"] = strToU8(
+    `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join("")}</Relationships>`,
+  );
+  files["_rels/.rels"] = strToU8(
+    `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="${REL}/officeDocument" Target="word/document.xml"/><Relationship Id="r2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+  );
+  files["docProps/core.xml"] = strToU8(
+    `${HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(title)}</dc:title></cp:coreProperties>`,
+  );
+  const type = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+  files["[Content_Types].xml"] = strToU8(
+    `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${type}.styles+xml"/>${paper ? `<Override PartName="/word/settings.xml" ContentType="${type}.settings+xml"/>` : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+  );
+  return zipSync(files, { level: 6 });
+}

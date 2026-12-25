@@ -1,7 +1,8 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
@@ -24,22 +25,30 @@ function fail(e: unknown): AlertState {
   if (e instanceof HaccpError || e instanceof PermissionDeniedError)
     return { ...idleState, status: "error", message: e.message };
   console.error("[haccp alerte]", e);
-  return { ...idleState, status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return {
+    ...idleState,
+    status: "error",
+    message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+  };
 }
 
 /** Rappel ou retrait fournisseur : un écart par site concerné. */
 export async function supplierRecallAction(_p: AlertState, f: FormData): Promise<AlertState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { ...idleState, status: "error", message: refus };
   const s = await requirePage("haccp.record");
   try {
-    const r = await startSupplierRecall(s.ctx, {
-      establishmentIds: f.getAll("establishmentId").map(String),
-      fallbackEstablishmentId: str(f, "fallbackId") || null,
-      product: str(f, "product"),
-      lot: str(f, "lot"),
-      supplier: str(f, "supplier"),
-      reason: str(f, "reason"),
-    });
+    const r = await uneSeuleFois(f, s.ctx.userId, () =>
+      startSupplierRecall(s.ctx, {
+        establishmentIds: f.getAll("establishmentId").map(String),
+        fallbackEstablishmentId: str(f, "fallbackId") || null,
+        product: str(f, "product"),
+        lot: str(f, "lot"),
+        supplier: str(f, "supplier"),
+        reason: str(f, "reason"),
+      }),
+    );
     revalidatePath("/haccp/actions-correctives");
     const items: AlertItem[] = [
       ...r.found.preparations.map((p) => ({
@@ -64,15 +73,19 @@ export async function supplierRecallAction(_p: AlertState, f: FormData): Promise
 /** Suspicion de TIAC : un écart sur le site, plats témoins listés. */
 export async function tiacAction(_p: AlertState, f: FormData): Promise<AlertState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { ...idleState, status: "error", message: refus };
   const s = await requirePage("haccp.record");
   try {
-    const r = await startTiacSuspicion(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      mealDate: str(f, "mealDate"),
-      dishes: str(f, "dishes"),
-      sickCount: str(f, "sickCount"),
-      symptoms: str(f, "symptoms"),
-    });
+    const r = await uneSeuleFois(f, s.ctx.userId, () =>
+      startTiacSuspicion(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        mealDate: str(f, "mealDate"),
+        dishes: str(f, "dishes"),
+        sickCount: str(f, "sickCount"),
+        symptoms: str(f, "symptoms"),
+      }),
+    );
     revalidatePath("/haccp/actions-correctives");
     const items: AlertItem[] = [
       ...r.witnesses.map((w) => ({
@@ -84,7 +97,14 @@ export async function tiacAction(_p: AlertState, f: FormData): Promise<AlertStat
         detail: `Faite le ${at(new Date(p.producedAt))}, DLC ${fr(p.dlc)}`,
       })),
     ];
-    return { status: "success", message: `Écart ouvert : ${r.establishmentName}.`, steps: [...r.steps], items };
+    // C01-074 : l'absence de plat témoin se dit à l'écran, pas seulement dans l'écart.
+    const sansTemoin = r.witnesses.length ? "" : " Aucun plat témoin étiqueté dans ALTAIR pour ces jours.";
+    return {
+      status: "success",
+      message: `Écart ouvert : ${r.establishmentName}.${sansTemoin}`,
+      steps: [...r.steps],
+      items,
+    };
   } catch (e) {
     return fail(e);
   }

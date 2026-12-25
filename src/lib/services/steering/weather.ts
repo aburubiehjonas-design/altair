@@ -11,6 +11,7 @@
  * Aucune donnée de restaurant n'est envoyée : seulement l'adresse (géocodage) puis des coordonnées arrondies.
  * Une source injoignable garde les données précédentes ; le planning n'affiche rien pour un jour inconnu (jamais inventé).
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { gunzipSync } from "node:zlib";
 import { and, between, eq, inArray, lt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -28,10 +29,14 @@ const DATAGOUV_DATASET = `https://www.data.gouv.fr/api/1/datasets/${METEO_DATASE
 /** Identification demandée par api.met.no : application et site (jamais l'e-mail d'une personne). */
 export const WEATHER_UA = "ALTAIR/1.0 (+https://altair.paris)";
 const MAX_BYTES = 40 * 1024 * 1024;
+/** Une fois décompressé. */
+const TEXTE_MAX = 300 * 1024 * 1024;
 /** Prévision relue au plus tôt à « Expires », et au plus tard toutes les 6 heures. */
 const MIN_FORECAST_MS = 30 * 60_000,
   MAX_FORECAST_MS = 6 * 3600_000;
 const RETRY_AFTER_ERROR_MS = 2 * 3600_000;
+/** Échecs avant de laisser la suite à la passe suivante : jusqu'à 20 s d'attente chacun. */
+const MAX_FAILURES_PER_PASS = 3;
 /** Jours passés gardés : assez pour revoir la météo d'une semaine ancienne au planning. */
 const KEEP_DAYS = 400;
 
@@ -196,7 +201,9 @@ export async function syncObserved(
   if (!file.ok) throw new Error(`Météo-France : HTTP ${file.status}`);
   const buf = Buffer.from(await file.arrayBuffer());
   if (buf.byteLength > MAX_BYTES) throw new Error("Météo-France : fichier trop volumineux");
-  const text = (buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf).toString("latin1");
+  const text = (buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf, { maxOutputLength: TEXTE_MAX }) : buf).toString(
+    "latin1",
+  );
   const since = addDays(todayParis(now), -60);
   const wd = schema.weatherDays,
     wp = schema.weatherPlaces;
@@ -248,7 +255,7 @@ export async function runWeatherSync(
 ) {
   const out = { located: 0, forecasts: 0, observed: 0, errors: [] as string[] };
   if (process.env.ALTAIR_WEATHER_SYNC === "off" || (process.env.NODE_ENV === "test" && !opts.fetchImpl)) return out;
-  const fetchImpl = opts.fetchImpl ?? fetch;
+  const fetchImpl = opts.fetchImpl ?? appelExterne;
   try {
     out.located = await locateEstablishments(dbx, opts.geocode);
   } catch (e) {
@@ -261,13 +268,17 @@ export async function runWeatherSync(
   const places = await dbx.select().from(wp).where(inArray(wp.place, keys));
   const recentError = (p: (typeof places)[number]) =>
     !!p.lastError && !!p.lastAttemptAt && now.getTime() - p.lastAttemptAt.getTime() < RETRY_AFTER_ERROR_MS;
+  // Service en panne : inutile d'attendre sa réponse pour chaque lieu, la suite à la passe suivante (C12-081).
+  let ratees = 0;
   for (const p of places) {
+    if (ratees >= MAX_FAILURES_PER_PASS) break;
     if (recentError(p) || (p.forecastExpiresAt && p.forecastExpiresAt > now)) continue;
     try {
       out.forecasts += await syncForecast(fetchImpl, dbx, p, now);
     } catch (e) {
       const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300);
       out.errors.push(msg);
+      ratees++;
       await dbx.update(wp).set({ lastAttemptAt: now, lastError: msg }).where(eq(wp.place, p.place));
     }
   }

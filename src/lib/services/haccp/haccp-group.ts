@@ -10,9 +10,11 @@
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { serviceDayIs } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { listEstablishments } from "@/lib/services/account/structure";
-
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
+import { countsAsRound } from "@/lib/db/reading-rounds";
 
 export type GroupLevel = "rouge" | "orange" | "vert";
 export type GroupSite = {
@@ -24,15 +26,17 @@ export type GroupSite = {
   oldestOpen: Date | null;
   /** Relevés de température du jour : faits (plafonnés au nombre attendu par équipement) sur attendus. */
   readings: { done: number; expected: number };
+  /** Établissement ouvert aujourd'hui (réglages HACCP, sinon planning) : fermé, ses relevés ne sont pas en retard. */
+  openToday: boolean;
   /** Relevés et contrôles à réception non conformes, 7 derniers jours. */
   nonConform7d: number;
   level: GroupLevel;
 };
 
 /** Gravité : rouge = un écart ouvert ; orange = relevés du jour incomplets ou non-conformité récente ; vert sinon. */
-export function groupLevel(s: Pick<GroupSite, "openActions" | "readings" | "nonConform7d">): GroupLevel {
+export function groupLevel(s: Pick<GroupSite, "openActions" | "readings" | "nonConform7d" | "openToday">): GroupLevel {
   if (s.openActions > 0) return "rouge";
-  if (s.readings.done < s.readings.expected || s.nonConform7d > 0) return "orange";
+  if ((s.openToday && s.readings.done < s.readings.expected) || s.nonConform7d > 0) return "orange";
   return "vert";
 }
 
@@ -40,7 +44,7 @@ const RANK: Record<GroupLevel, number> = { rouge: 0, orange: 1, vert: 2 };
 
 /** Du plus grave au moins grave : niveau, écarts ouverts, plus vieil écart, relevés manquants, non-conformités, nom. */
 export function rankGroupSites(sites: readonly GroupSite[]): GroupSite[] {
-  const missing = (s: GroupSite) => s.readings.expected - s.readings.done;
+  const missing = (s: GroupSite) => (s.openToday ? s.readings.expected - s.readings.done : 0);
   const t = (d: Date | null) => (d ? d.getTime() : Number.POSITIVE_INFINITY);
   return [...sites].sort(
     (a, b) =>
@@ -69,8 +73,8 @@ export async function haccpGroupBoard(
     C = schema.receptionControls,
     E = schema.equipment;
   const since = new Date(now.getTime() - 7 * 86_400_000);
-  const today = parisDay(now);
-  const [open, ncReadings, ncControls, round] = await Promise.all([
+  const today = serviceDay(now);
+  const [open, ncReadings, ncControls, round, openSites] = await Promise.all([
     dbx
       .select({
         id: CA.establishmentId,
@@ -116,7 +120,7 @@ export async function haccpGroupBoard(
         done: sql<number>`coalesce(sum(least(${E.readingsPerDay}, (
           SELECT count(*) FROM temperature_readings r
           WHERE r.equipment_id = "equipment"."id" AND r.cancelled_at IS NULL
-            AND (r.read_at AT TIME ZONE 'Europe/Paris')::date = ${today}::date
+            AND ${serviceDayIs(sql`r.read_at`, today)} AND ${countsAsRound("r")}
         ))), 0)::int`,
       })
       .from(E)
@@ -124,6 +128,7 @@ export async function haccpGroupBoard(
         and(eq(E.organizationId, org), inArray(E.establishmentId, ids), eq(E.tempTracked, true), isNull(E.archivedAt)),
       )
       .groupBy(E.establishmentId),
+    openDaysOf(dbx, ids, [today]),
   ]);
   const by = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
   const o = by(open),
@@ -138,6 +143,7 @@ export async function haccpGroupBoard(
         openActions: Number(o.get(e.id)?.n ?? 0),
         oldestOpen: o.get(e.id)?.oldest ? new Date(o.get(e.id)!.oldest!) : null,
         readings: { done: Number(rd.get(e.id)?.done ?? 0), expected: Number(rd.get(e.id)?.expected ?? 0) },
+        openToday: openSites.has(`${e.id}|${today}`),
         nonConform7d: Number(nr.get(e.id)?.n ?? 0) + Number(nc.get(e.id)?.n ?? 0),
       };
       return { ...site, level: groupLevel(site) };

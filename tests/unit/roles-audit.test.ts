@@ -23,8 +23,8 @@ describe("ce que donne un rôle complet, module par module", () => {
     expect(lvl("cuisine").finance).toBe("aucun");
     expect(lvl("cuisine").marketing).toBe("aucun");
   });
-  it("un rôle donnable a sa règle d'affichage dans globals.css (résumé du rôle choisi)", () => {
-    const css = readFileSync("src/app/globals.css", "utf8");
+  it("un rôle donnable a sa règle d'affichage dans roles.css (résumé du rôle choisi)", () => {
+    const css = readFileSync("src/app/(app)/administration/roles.css", "utf8");
     for (const r of GRANTABLE_ROLES)
       expect(css, r).toContain(`option[value="${r}"]:checked) [data-role-summary-for="${r}"]`);
   });

@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -13,28 +14,30 @@ function toError(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof ExpiryError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[stocks/dates-limites]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 export async function addExpiryLotAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  try {
-    await addExpiryLot(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      itemId: str(f, "itemId"),
-      kind: str(f, "kind") as "dlc" | "ddm",
-      expiresOn: str(f, "expiresOn"),
-      receivedOn: str(f, "receivedOn"),
-      quantity: str(f, "quantity"),
-      lotNumber: str(f, "lotNumber"),
-    });
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/stocks", "layout");
-  revalidatePath("/alertes");
-  return { status: "success", message: "Lot enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      await addExpiryLot(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        itemId: str(f, "itemId"),
+        kind: str(f, "kind") as "dlc" | "ddm",
+        expiresOn: str(f, "expiresOn"),
+        receivedOn: str(f, "receivedOn"),
+        quantity: str(f, "quantity"),
+        lotNumber: str(f, "lotNumber"),
+      });
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/stocks", "layout");
+    revalidatePath("/alertes");
+    return { status: "success", message: "Lot enregistré." };
+  });
 }
 
 export async function closeExpiryLotAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -47,5 +50,5 @@ export async function closeExpiryLotAction(_p: FormState, f: FormData): Promise<
   }
   revalidatePath("/stocks", "layout");
   revalidatePath("/alertes");
-  return { status: "success", message: "Lot clos." };
+  return { status: "success", message: "Lot terminé : ALTAIR ne le surveille plus." };
 }

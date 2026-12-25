@@ -1,4 +1,6 @@
 "use server";
+import { readShownAvailability } from "@/lib/team/availability";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -11,6 +13,8 @@ import {
   addTransport,
   deleteCoverage,
   deleteTransport,
+  endCoverage,
+  endTransport,
   generateToEmployeeFiles,
   rectifyContract,
   saveAvailability,
@@ -24,6 +28,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { logged } from "@/lib/fallback";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { asForm } from "@/lib/web/action-args";
+import { connu } from "@/lib/format/dictionnaire";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -38,7 +43,7 @@ function fail(e: unknown): FormState {
   )
     return { status: "error", message: e.message };
   console.error("[fiche salarié]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const back = (id: string, tab: string, extra = "") => `/equipe/${id}?onglet=${tab}${extra}`;
 
@@ -67,7 +72,7 @@ export async function saveAvailabilityAction(_p: FormState, f: FormData): Promis
     note: str(f, `note${w}`),
   }));
   try {
-    await saveAvailability(s.ctx, id, days);
+    await saveAvailability(s.ctx, id, days, undefined, readShownAvailability(f.get("avant")));
   } catch (e) {
     return fail(e);
   }
@@ -79,8 +84,19 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
+  let resend = "";
+  const autre = await changedByOther(
+    s.ctx,
+    {
+      entityType: "employee_contract",
+      entityId: str(f, "contractId"),
+      action: ["contract.rectify", "contract.correct"],
+    },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
-    await rectifyContract(s.ctx, str(f, "contractId"), {
+    const row = await rectifyContract(s.ctx, str(f, "contractId"), {
       position: str(f, "position"),
       level: str(f, "level"),
       step: str(f, "step"),
@@ -96,11 +112,12 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
           .map((k) => [k, str(f, k)]),
       ),
     });
+    if (row.signaturesCancelled) resend = "&signature=annulee";
   } catch (e) {
     return fail(e);
   }
   revalidatePath(`/equipe/${id}`);
-  redirect(back(id, "contrats", "&ok=rectifie"));
+  redirect(back(id, "contrats", `&ok=rectifie${resend}`));
 }
 
 export async function addCoverageAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -124,6 +141,19 @@ export async function addCoverageAction(_p: FormState, f: FormData): Promise<For
   }
   revalidatePath(`/equipe/${id}`);
   redirect(back(id, "contrats", "&ok=mutuelle#mutuelle"));
+}
+
+export async function endCoverageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  let id: string;
+  try {
+    id = await endCoverage(s.ctx, str(f, "id"), str(f, "lastDay"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(`/equipe/${id}`);
+  return { status: "success", message: "Fin de couverture enregistrée." };
 }
 
 export async function deleteCoverageAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -158,6 +188,19 @@ export async function addTransportAction(_p: FormState, f: FormData): Promise<Fo
   redirect(back(id, "contrats", "&ok=transport#transport"));
 }
 
+export async function endTransportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  let id: string;
+  try {
+    id = await endTransport(s.ctx, str(f, "id"), str(f, "lastDay"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(`/equipe/${id}`);
+  return { status: "success", message: "Fin de l'indemnité enregistrée. Les mois passés sont gardés." };
+}
+
 export async function deleteTransportAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
@@ -177,7 +220,7 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   const [kind, modelContract] = str(f, "model").split("~") as [HrDocKind, string | undefined];
-  if (!(kind in HR_DOC_LABELS)) return { status: "error", message: "Choisissez un modèle." };
+  if (!connu(HR_DOC_LABELS, kind)) return { status: "error", message: "Choisissez un modèle." };
   const options = Object.fromEntries(DOC_OPTION_KEYS.map((k) => [k, f.get(k) ? String(f.get(k)) : undefined]));
   if (str(f, "intent") === "signer") {
     // « Envoyer pour signature » depuis la même fenêtre : le document part par e-mail ; l'exemplaire signé sera rangé dans le dossier.
@@ -187,7 +230,10 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
       return fail(e);
     }
     // À l'embauche, la fiche du poste part à signer avec le contrat (v0.801) ; sans fiche, rien ne change.
-    if (kind === "contrat") await sendSheetWithContract(s.ctx, id).catch(logged("fiche-de-poste-embauche", null));
+    if (kind === "contrat")
+      await sendSheetWithContract(s.ctx, id, undefined, modelContract || null).catch(
+        logged("fiche-de-poste-embauche", null),
+      );
     deliverAfterResponse(s.ctx.organizationId);
     revalidatePath(`/equipe/${id}`);
     redirect(back(id, "documents", "&signature=envoyee#signatures"));

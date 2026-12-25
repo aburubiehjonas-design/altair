@@ -44,7 +44,7 @@ export function CustomerRefsCard({
           submit="Enregistrer"
           pending="Enregistrement…"
         >
-          <div className="max-h-[32rem] overflow-auto rounded-xl border border-border">
+          <div className="max-h-128 overflow-auto rounded-xl border border-border">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-side text-left text-xs uppercase tracking-wider text-white">

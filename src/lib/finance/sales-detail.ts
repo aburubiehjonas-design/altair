@@ -1,9 +1,11 @@
+import { memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
+import { ExactSum } from "./exact-sum";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { allocate } from "./allocation";
-import { serviceAt, type ServicePeriod } from "./service-periods";
+import { SERVICE_DAY_START_HOUR, serviceAt, serviceMinutes, type ServicePeriod } from "./service-periods";
 import {
   NOT_PROVIDED,
   coverageReliability,
@@ -43,14 +45,25 @@ export const CHANNEL_LABELS: Record<string, string> = {
   autre: "Autre",
 };
 
-/** Jour ISO (1 = lundi) d'une date AAAA-MM-JJ, en UTC (date civile, sans fuseau). */
-export function isoWeekday(date: string): number {
+/** Jour ISO (1 = lundi) d'une date AAAA-MM-JJ, en UTC (date civile, sans fuseau). Demandé plusieurs fois par ligne vendue. */
+export const isoWeekday = memoize((date: string): number => {
   const d = new Date(`${date}T00:00:00Z`).getUTCDay();
   return d === 0 ? 7 : d;
-}
+});
 
 export const ticketKeyOf = (x: { establishmentId: string; businessDate: string; ticketRef: string }) =>
   `${x.establishmentId}|${x.businessDate}|${x.ticketRef.trim()}`;
+
+/** Clés de ticket et de jour d'une ligne, gardées avec elle : chaque ligne est comptée dans huit tableaux de la page. */
+const LINE_KEYS = new WeakMap<DetailLineInput, { ticket: string; day: string }>();
+function keysOf(x: DetailLineInput) {
+  let k = LINE_KEYS.get(x);
+  if (!k) {
+    k = { ticket: ticketKeyOf(x), day: `${x.establishmentId}|${x.businessDate}` };
+    LINE_KEYS.set(x, k);
+  }
+  return k;
+}
 
 /** Service d'une ligne : colonne « service » du fichier, sinon déduit de l'heure et des horaires réglés, sinon null. */
 export function lineService(
@@ -145,6 +158,9 @@ export interface Ticket {
   lines: TicketLine[];
 }
 
+/** Rang d'une heure dans la journée de service ; sans heure : `missing`. */
+const timeRank = (t: string | null | undefined, missing: number) => (t ? serviceMinutes(t) : missing);
+
 const sumOpt = (vals: (string | null | undefined)[]): string | null => {
   const present = vals.filter((v): v is string => v !== null && v !== undefined);
   return present.length ? Money.sum(present.map((v) => Money.of(v))).toFixed() : null;
@@ -178,7 +194,7 @@ export function buildTickets(
   for (const [key, ls] of map) {
     const sorted = [...ls].sort(
       (a, b) =>
-        (a.soldTime ?? "99").localeCompare(b.soldTime ?? "99") ||
+        timeRank(a.soldTime, Infinity) - timeRank(b.soldTime, Infinity) ||
         (a.lineRef ?? "").localeCompare(b.lineRef ?? "", "fr", { numeric: true }),
     );
     const first = sorted[0]!;
@@ -263,7 +279,7 @@ export function buildTickets(
   return out.sort(
     (a, b) =>
       b.businessDate.localeCompare(a.businessDate) ||
-      (b.time ?? "").localeCompare(a.time ?? "") ||
+      timeRank(b.time, -1) - timeRank(a.time, -1) ||
       b.ticketRef.localeCompare(a.ticketRef, "fr", { numeric: true }),
   );
 }
@@ -448,7 +464,7 @@ export interface SalesDetail {
 }
 
 const V2_MISSING = (col: string) =>
-  `Absent des ventes importées sur la période : importez au format ALTAIR v2 avec la colonne ${col} (Ventes › Formats acceptés).`;
+  `Votre fichier de caisse ne donne pas cette information : il faut la colonne ${col} (Ventes › Formats acceptés).`;
 const pct2 = (d: D) => d.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 
 interface Ctx {
@@ -492,13 +508,19 @@ function makeFig(c: Ctx, lines: readonly DetailLineInput[], period: Period) {
 
 type Fig = ReturnType<typeof makeFig>;
 
-/** Agrégats d'un ensemble de lignes (tickets distincts, couverts par ticket, quantités, remises, offerts). */
+/** Montant ou quantité négatif : seules les chaînes signées passent par decimal.js. */
+const isNegative = (v: string) => v.includes("-") && toDecimal(v).isNegative() && !toDecimal(v).isZero();
+
+/**
+ * Agrégats d'un ensemble de lignes (tickets distincts, couverts par ticket, quantités, remises, offerts). La même ligne
+ * passe par chaque tableau de la page : sommes en entiers exacts (`ExactSum`), même résultat qu'en decimal.js.
+ */
 function aggregate(ls: readonly DetailLineInput[]) {
-  let ht = Money.zero(),
-    ttc = Money.zero(),
-    disc = Money.zero(),
-    comp = Money.zero(),
-    qty = new D(0);
+  const ht = new ExactSum(),
+    ttc = new ExactSum(),
+    disc = new ExactSum(),
+    comp = new ExactSum(),
+    qty = new ExactSum();
   let qtyLines = 0,
     discLines = 0,
     compLines = 0,
@@ -508,34 +530,35 @@ function aggregate(ls: readonly DetailLineInput[]) {
   const tickets = new Set<string>(),
     days = new Set<string>();
   for (const x of ls) {
-    ht = ht.add(Money.of(x.amountHt));
-    ttc = ttc.add(Money.of(x.amountTtc));
-    tickets.add(ticketKeyOf(x));
-    days.add(`${x.establishmentId}|${x.businessDate}`);
+    ht.add(x.amountHt);
+    ttc.add(x.amountTtc);
+    const k = keysOf(x);
+    tickets.add(k.ticket);
+    days.add(k.day);
     if (x.quantity) {
-      qty = qty.plus(toDecimal(x.quantity, "quantité"));
+      qty.add(x.quantity);
       qtyLines++;
     }
     if (x.discountTtc !== null && x.discountTtc !== undefined) {
-      disc = disc.add(Money.of(x.discountTtc));
+      disc.add(x.discountTtc);
       discLines++;
     }
     if (x.compTtc !== null && x.compTtc !== undefined) {
-      comp = comp.add(Money.of(x.compTtc));
+      comp.add(x.compTtc);
       compLines++;
     }
-    if (Money.of(x.amountTtc).isNegative() || (x.quantity && toDecimal(x.quantity, "quantité").isNegative())) refunds++;
+    if (isNegative(x.amountTtc) || (x.quantity && isNegative(x.quantity))) refunds++;
     if (x.covers !== null && x.covers !== undefined) {
       coverLines++;
       covers += x.covers;
     }
   }
   return {
-    ht,
-    ttc,
-    disc,
-    comp,
-    qty,
+    ht: ht.toMoney(),
+    ttc: ttc.toMoney(),
+    disc: disc.toMoney(),
+    comp: comp.toMoney(),
+    qty: qty.toDecimal(),
     qtyLines,
     discLines,
     compLines,
@@ -632,7 +655,7 @@ function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["kpis"] {
       a.discLines ? a.disc.toFixed() : null,
       "EUR",
       coverageReliability(new D(a.discLines).div(Math.max(a.lines, 1))),
-      "Σ remise_ttc des lignes (déjà déduite du CA)",
+      "Somme des remises TTC des lignes (déjà déduite du CA)",
       a.discLines ? [] : [V2_MISSING("« remise_ttc »")],
     ),
     compsTtc: fig(
@@ -641,7 +664,7 @@ function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["kpis"] {
       a.compLines ? a.comp.toFixed() : null,
       "EUR",
       coverageReliability(new D(a.compLines).div(Math.max(a.lines, 1))),
-      "Σ offert_ttc des lignes (hors CA)",
+      "Somme des offerts TTC des lignes (hors CA)",
       a.compLines ? [] : [V2_MISSING("« offert_ttc »")],
     ),
     refundLines: fig(
@@ -669,15 +692,14 @@ function groupBy(
   },
 ): GroupBreakdown {
   const map = new Map<string, { label: string; lines: DetailLineInput[] }>();
-  let knownAbs = new D(0),
-    allAbs = new D(0),
-    known = 0;
+  const knownSum = new ExactSum(),
+    allSum = new ExactSum();
+  let known = 0;
   for (const x of ls) {
     const k = keyFn(x);
-    const a = toDecimal(x.amountHt, "montant HT").abs();
-    allAbs = allAbs.plus(a);
+    allSum.addAbs(x.amountHt);
     if (!k) continue;
-    knownAbs = knownAbs.plus(a);
+    knownSum.addAbs(x.amountHt);
     known++;
     const cur = map.get(k.key);
     if (cur) cur.lines.push(x);
@@ -688,6 +710,8 @@ function groupBy(
       rows: [],
       coverage: fig(`${prefix}_coverage`, "Couverture", null, "percent", "none", opts.formula, [opts.missing]),
     };
+  const knownAbs = knownSum.toDecimal(),
+    allAbs = allSum.toDecimal();
   const cov = allAbs.isZero() ? new D(known).div(ls.length) : knownAbs.div(allAbs);
   const rel = coverageReliability(cov);
   const warn = cov.lt(1)
@@ -879,15 +903,15 @@ function productsOf(
     label: string;
     code: string | null;
     category: string | null;
-    ht: Money;
-    ttc: Money;
-    qty: D;
+    ht: ExactSum;
+    ttc: ExactSum;
+    qty: ExactSum;
     qtyLines: number;
     lines: number;
     tickets: Set<string>;
-    comp: Money;
+    comp: ExactSum;
     compLines: number;
-    disc: Money;
+    disc: ExactSum;
     discLines: number;
   };
   const collect = (src: readonly DetailLineInput[]) => {
@@ -899,38 +923,50 @@ function productsOf(
         label: x.product.trim(),
         code: null,
         category: null,
-        ht: Money.zero(),
-        ttc: Money.zero(),
-        qty: new D(0),
+        ht: new ExactSum(),
+        ttc: new ExactSum(),
+        qty: new ExactSum(),
         qtyLines: 0,
         lines: 0,
         tickets: new Set<string>(),
-        comp: Money.zero(),
+        comp: new ExactSum(),
         compLines: 0,
-        disc: Money.zero(),
+        disc: new ExactSum(),
         discLines: 0,
       };
-      cur.ht = cur.ht.add(Money.of(x.amountHt));
-      cur.ttc = cur.ttc.add(Money.of(x.amountTtc));
+      cur.ht.add(x.amountHt);
+      cur.ttc.add(x.amountTtc);
       cur.lines++;
       if (x.quantity) {
-        cur.qty = cur.qty.plus(toDecimal(x.quantity, "quantité"));
+        cur.qty.add(x.quantity);
         cur.qtyLines++;
       }
       if (x.compTtc !== null && x.compTtc !== undefined) {
-        cur.comp = cur.comp.add(Money.of(x.compTtc));
+        cur.comp.add(x.compTtc);
         cur.compLines++;
       }
       if (x.discountTtc !== null && x.discountTtc !== undefined) {
-        cur.disc = cur.disc.add(Money.of(x.discountTtc));
+        cur.disc.add(x.discountTtc);
         cur.discLines++;
       }
-      cur.tickets.add(ticketKeyOf(x));
+      cur.tickets.add(keysOf(x).ticket);
       cur.code ??= x.productCode?.trim() || null;
       cur.category ??= x.category?.trim() || null;
       m.set(k, cur);
     }
-    return m;
+    return new Map(
+      [...m].map(([k, v]) => [
+        k,
+        {
+          ...v,
+          ht: v.ht.toMoney(),
+          ttc: v.ttc.toMoney(),
+          qty: v.qty.toDecimal(),
+          comp: v.comp.toMoney(),
+          disc: v.disc.toMoney(),
+        },
+      ]),
+    );
   };
   const cur = collect(ls);
   const before = prev && prev.some((x) => x.product?.trim()) ? collect(prev) : null;
@@ -950,7 +986,7 @@ function productsOf(
       gone: [],
     };
   }
-  const allTickets = new Set(ls.map(ticketKeyOf)).size;
+  const allTickets = new Set(ls.map((x) => keysOf(x).ticket)).size;
   const cov = new D(withProduct).div(ls.length);
   const rel = coverageReliability(cov);
   const covWarn = cov.lt(1)
@@ -1138,7 +1174,7 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
   for (const x of ls) {
     const w = isoWeekday(x.businessDate);
     const s = daysByWeekday.get(w) ?? new Set<string>();
-    s.add(`${x.establishmentId}|${x.businessDate}`);
+    s.add(keysOf(x).day);
     daysByWeekday.set(w, s);
   }
   const byWeekday = WEEKDAYS.map((label, i) => {
@@ -1206,10 +1242,13 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
     if (c) c.push(x);
     else cells.set(k, [x]);
   }
-  const hours = [...new Set([...cells.keys()].map((k) => Number(k.split("|")[1])))].sort((a, b) => a - b);
-  const span = hours.length
-    ? Array.from({ length: hours[hours.length - 1]! - hours[0]! + 1 }, (_, i) => hours[0]! + i)
-    : [];
+  // Colonnes dans l'ordre de la soirée : 22 h, 23 h, 0 h, 1 h (et non 0 h en tête, suivi de dix colonnes vides).
+  const ranks = [...cells.keys()].map((k) => {
+    const h = Number(k.split("|")[1]);
+    return h < SERVICE_DAY_START_HOUR ? h + 24 : h;
+  });
+  const first = Math.min(...ranks);
+  const span = Array.from({ length: Math.max(...ranks) - first + 1 }, (_, i) => (first + i) % 24);
   let max: Money | null = null;
   const out: HeatCell[] = [];
   for (let w = 1; w <= 7; w++) {
@@ -1269,6 +1308,37 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
   };
 }
 
+type LabelOf = (x: DetailLineInput) => { key: string; label: string } | null;
+const labelled = (v: string | null | undefined) => (v?.trim() ? { key: normalizeLabelKey(v), label: v.trim() } : null);
+const serviceLabel = (x: DetailLineInput, periods?: ReadonlyMap<string, readonly ServicePeriod[]>) => {
+  const s = lineService(x, periods);
+  return s ? { key: normalizeLabelKey(s), label: s } : null;
+};
+const serverLabel: LabelOf = (x) => labelled(x.serverName);
+const tableOf: LabelOf = (x) => labelled(x.tableLabel);
+
+/** Valeurs proposées dans les filtres de Ventes détaillées et des Tickets, sans calculer les ventes elles-mêmes. */
+export function salesDetailOptions(
+  lines: readonly DetailLineInput[],
+  periods: ReadonlyMap<string, readonly ServicePeriod[]> | undefined,
+  withServerDetail: boolean,
+): SalesDetail["options"] {
+  const opt = (fn: LabelOf) => {
+    const labels = new Map<string, string>();
+    for (const x of lines) {
+      const v = fn(x);
+      if (v) labels.set(v.key, v.label);
+    }
+    return [...labels.values()].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
+  };
+  return {
+    services: opt((x) => serviceLabel(x, periods)),
+    servers: withServerDetail ? opt(serverLabel) : [],
+    channels: [...new Set(lines.map((x) => x.channel).filter((v): v is string => !!v))].sort(),
+    tables: opt(tableOf),
+  };
+}
+
 export function computeSalesDetail(input: {
   period: Period;
   previousPeriod?: Period | null;
@@ -1302,14 +1372,9 @@ export function computeSalesDetail(input: {
   const fig = makeFig(c, ls, input.period);
   const figPrev = prevP && prev ? makeFig({ ...c, period: prevP }, prev, prevP) : null;
 
-  const service = (x: DetailLineInput) => {
-    const s = lineService(x, sp);
-    return s ? { key: normalizeLabelKey(s), label: s } : null;
-  };
-  const server = (x: DetailLineInput) =>
-    x.serverName?.trim() ? { key: normalizeLabelKey(x.serverName), label: x.serverName.trim() } : null;
-  const table = (x: DetailLineInput) =>
-    x.tableLabel?.trim() ? { key: normalizeLabelKey(x.tableLabel), label: x.tableLabel.trim() } : null;
+  const service = (x: DetailLineInput) => serviceLabel(x, sp),
+    server = serverLabel,
+    table = tableOf;
   const channel = (x: DetailLineInput) =>
     x.channel ? { key: x.channel, label: CHANNEL_LABELS[x.channel] ?? x.channel } : null;
   const occurrence = (x: DetailLineInput) => `${x.establishmentId}|${x.businessDate}|${lineService(x, sp) ?? ""}`;
@@ -1340,7 +1405,7 @@ export function computeSalesDetail(input: {
   });
   const tabled = ls.filter((x) => x.tableLabel?.trim());
   const occ = new Set(tabled.map((x) => `${normalizeLabelKey(x.tableLabel!)}|${occurrence(x)}`)).size;
-  const tabTickets = new Set(tabled.map(ticketKeyOf)).size;
+  const tabTickets = new Set(tabled.map((x) => keysOf(x).ticket)).size;
   const rotation = fig(
     "tables_rotation",
     "Rotation moyenne des tables",
@@ -1350,16 +1415,6 @@ export function computeSalesDetail(input: {
     "Tickets avec table ÷ (table × jour × service) occupés",
     occ ? [] : [V2_MISSING("« table »")],
   );
-
-  const opt = (fn: (x: DetailLineInput) => { key: string; label: string } | null) =>
-    [
-      ...new Map(
-        all
-          .map(fn)
-          .filter((v): v is { key: string; label: string } => !!v)
-          .map((v) => [v.key, v.label]),
-      ).values(),
-    ].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
 
   return {
     period: input.period,
@@ -1389,11 +1444,6 @@ export function computeSalesDetail(input: {
       formula: "colonne « canal » du format v2",
       missing: V2_MISSING("« canal »"),
     }),
-    options: {
-      services: opt(service),
-      servers: input.withServerDetail ? opt(server) : [],
-      channels: [...new Set(all.map((x) => x.channel).filter((v): v is string => !!v))].sort(),
-      tables: opt(table),
-    },
+    options: salesDetailOptions(all, sp, !!input.withServerDetail),
   };
 }

@@ -78,6 +78,9 @@ describe("Tranches et comparaisons (FIN-PROFIT-004)", () => {
     expect(w[0]!.label).toMatch(/^Semaine 49 .*partielle$/);
     const m = profitBuckets({ from: "2026-01-15", to: "2026-03-31" }, "month");
     expect(m.map((b) => b.label)).toEqual(["janv. 2026 (du 15 au 31)", "févr. 2026", "mars 2026"]);
+    const one = (from: string, to: string) => profitBuckets({ from, to }, "month")[0]!.label;
+    expect(one("2026-12-01", "2026-12-24")).toBe("déc. 2026 (du 1er au 24)");
+    expect(one("2026-12-01", "2026-12-01")).toBe("déc. 2026 (le 1er)");
     expect(profitBuckets({ from: "2026-12-01", to: "2026-12-03" }, "day").map((b) => b.label)).toEqual([
       "mar. 1 déc.",
       "mer. 2 déc.",
@@ -91,6 +94,10 @@ describe("Tranches et comparaisons (FIN-PROFIT-004)", () => {
     expect(comparisonPeriod(d, "same_weekday")).toEqual({ from: "2025-12-02", to: "2025-12-02" }); // mardi aussi
     expect(comparisonPeriod(d, "same_date")).toEqual({ from: "2025-12-01", to: "2025-12-01" });
     expect(comparisonPeriod(d, "previous")).toEqual({ from: "2026-11-30", to: "2026-11-30" });
+    expect(comparisonPeriod({ from: "2026-12-19", to: "2026-12-20" }, "previous")).toEqual({
+      from: "2026-12-12",
+      to: "2026-12-13",
+    });
     expect(comparisonPeriod({ from: "2026-03-01", to: "2026-03-31" }, "previous")).toEqual({
       from: "2026-02-01",
       to: "2026-02-28",
@@ -98,6 +105,15 @@ describe("Tranches et comparaisons (FIN-PROFIT-004)", () => {
     expect(comparisonPeriod({ from: "2028-02-29", to: "2028-02-29" }, "same_date")).toEqual({
       from: "2027-02-28",
       to: "2027-02-28",
+    });
+    // Mois entiers : une fin de mois reste une fin de mois, année bissextile comprise (C19-087).
+    expect(comparisonPeriod({ from: "2029-02-01", to: "2029-02-28" }, "same_date")).toEqual({
+      from: "2028-02-01",
+      to: "2028-02-29",
+    });
+    expect(comparisonPeriod({ from: "2029-01-01", to: "2029-12-31" }, "same_date")).toEqual({
+      from: "2028-01-01",
+      to: "2028-12-31",
     });
     expect(comparisonPeriod(d, "none")).toBeNull();
   });
@@ -184,6 +200,7 @@ describe("Bénéfice d'une tranche (FIN-PROFIT-001)", () => {
     expect(l.tax).toMatchObject({ value: null, status: "missing", reliability: "none" });
     expect(l.profitAfterTax).toMatchObject({ value: null, status: "missing" });
     expect(l.tax.warnings.join(" ")).toMatch(/Taux d'impôt : Donnée manquante/);
+    expect(l.tax.formula).toMatch(/ramené à 365 jours, pas encore connu : 15 % jusqu'à 42\s500\s€ puis 25 %/);
   });
 
   it("FIN-010 : exercice partiel → seuls les jours couverts sont annualisés, fiabilité basse, avertissement", () => {
@@ -194,6 +211,7 @@ describe("Bénéfice d'une tranche (FIN-PROFIT-001)", () => {
     const l = profitLineFromResult(r, t);
     expect(l.tax.value).toBe("126.71");
     expect(l.tax.reliability).toBe("low");
+    expect(l.tax.formula).toMatch(/365 jours, soit 109\s500,00\s€ :/);
     expect(l.tax.warnings.join(" ")).toMatch(/Exercice partiel : ALTAIR n'a des ventes que depuis le 01\/12\/2026/);
     expect(effectiveTaxRate(Money.of("600.00"), 336, DEFAULT_CORPORATE_TAX, basis, basis).partial).toBe(false);
   });
@@ -290,6 +308,26 @@ describe("Détail à l'heure (FIN-PROFIT-003)", () => {
 });
 
 describe("Ventes sans heure (FIN-PROFIT-003)", () => {
+  it("aucune vente horodatée : 100 % du CA est dit sans heure (C19-149)", () => {
+    const r = computeOperatingResult({
+      period: { from: "2026-12-01", to: "2026-12-01" },
+      now: "2026-12-02T00:00:00Z",
+      isDemo: false,
+      lastSyncAt: null,
+      sales: [sale("2026-12-01", "1000.00")],
+      expenses: [exp("rent", "2026-12-01", "2026-12-01", "100.00")],
+    });
+    const h = computeHourlyProfit({
+      date: "2026-12-01",
+      day: profitLineFromResult(r, effectiveTaxRate(Money.of("200"), 1, DEFAULT_CORPORATE_TAX)),
+      salesHtByHour: Array<string | null>(24).fill(null),
+      untimedHt: "1000.00",
+      staffMinutes: staffMinutesByHour([{ start: "12:00", end: "13:00" }]),
+      taxRatePct: "15",
+    });
+    expect(h.warnings[0]).toContain("(100 % du CA)");
+  });
+
   it("gardent leur part des charges : heures + ligne « sans heure » = journée", () => {
     const period = { from: "2026-12-01", to: "2026-12-01" };
     const r = computeOperatingResult({

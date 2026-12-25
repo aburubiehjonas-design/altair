@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { TransportError, addPass, deletePass, reviewPass, sendTransportRequests } from "@/lib/services/team/transport";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -21,7 +22,7 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
     if (e instanceof TransportError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[rh/transports]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   for (const p of PATHS) revalidatePath(p);
   return { status: "success", message };
@@ -44,9 +45,7 @@ export async function addPassAction(_p: FormState, f: FormData): Promise<FormSta
         employerRatePct: str(f, "rate") || "50",
         verified: f.get("verified") === "on",
       },
-      file instanceof File && file.size
-        ? { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }
-        : null,
+      file instanceof File && file.size ? { fileName: file.name, bytes: await octetsRecus(file) } : null,
     );
     return r.duplicateFile ? "Enregistré. Attention : ce fichier avait déjà été déposé." : "Abonnement enregistré.";
   });

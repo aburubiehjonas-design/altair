@@ -68,7 +68,11 @@ describe("supervision", () => {
     });
     const c = await systemChecks(A.userId, now, PROD);
     expect(c.find((x) => x.code === "planificateur")!.status).toBe("panne");
-    expect(c.find((x) => x.code === "emails")).toMatchObject({ status: "attention" });
+    // Le restaurant dont les e-mails attendent est nommé (C14-075).
+    expect(c.find((x) => x.code === "emails")).toMatchObject({
+      status: "attention",
+      items: [{ organizationId: A.org.id, detail: expect.stringMatching(/^1 e-mail en attente depuis le /) }],
+    });
     expect(c.find((x) => x.code === "exterieur")!.status).toBe("attention");
     noteSchedulerTick(new Date(now.getTime() - 5 * 60_000), 800, null);
     const ok = await systemChecks(A.userId, now, { ...PROD, ALTAIR_HEARTBEAT_URL: "https://hc-ping.com/abc" });
@@ -80,6 +84,21 @@ describe("supervision", () => {
     const c = await systemChecks(A.userId, new Date(), { ...PROD, ALTAIR_SCHEDULER: "off", ALTAIR_WORKER: "on" });
     expect(c.find((x) => x.code === "planificateur")).toMatchObject({ status: "inconnu" });
     expect(c.find((x) => x.code === "planificateur")!.detail).toContain("worker");
+  });
+
+  it("connexion retirée avec d'anciens échecs : plus d'alerte ; connexion active en échec : signalée (C14-111)", async () => {
+    const [c] = await db
+      .insert(schema.integrationConnections)
+      .values({ organizationId: A.org.id, provider: "anthropic", status: "error", consecutiveFailures: 3 })
+      .returning();
+    const items = async () =>
+      ((await systemChecks(A.userId, new Date(), PROD)).find((x) => x.code === "connecteurs")?.items ?? []).length;
+    expect(await items()).toBe(1);
+    for (const status of ["not_configured", "disabled"] as const) {
+      await db.update(schema.integrationConnections).set({ status }).where(eq(schema.integrationConnections.id, c!.id));
+      expect(await items()).toBe(0);
+    }
+    await db.delete(schema.integrationConnections).where(eq(schema.integrationConnections.id, c!.id));
   });
 
   it("taille de la base : lue en base, alerte au-delà du seuil de sortie des fichiers (TECH-004)", async () => {

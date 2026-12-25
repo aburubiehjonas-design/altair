@@ -7,6 +7,8 @@
  * - Modèles (registre des traitements, mentions d'information) : brouillons « à valider par un professionnel ».
  * Chaque fonction : permission, filtrage organisation, établissement, audit des écritures et des exports.
  */
+import { extensionSure } from "@/lib/files/nom-fichier";
+import { pieceOuAvis } from "@/lib/files/piece-illisible";
 import { openFileData } from "@/lib/team/file-crypt";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -36,6 +38,7 @@ import { todayParis } from "@/lib/web/scope";
 import { markOf } from "@/lib/administratif/sales-steps";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 export class PrivacyError extends DomainError {}
 /** Export individuel au-delà du plafond (K-133) : rien n'est préparé ni tracé. */
@@ -44,8 +47,8 @@ export class PrivacyExportTooLargeError extends PrivacyError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const optDate = isoDate
   .optional()
   .nullable()
@@ -348,6 +351,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<
     reason:
       "copie technique du planning déjà envoyé (alerte de changement, v0.395) ; les horaires sont dans planning.csv et absences.csv",
   },
+  accident_records: { included: true, file: "accidents_benins.csv (circonstances, blessure, soins)" },
   employee_health_coverages: { included: true, file: "mutuelle.csv (adhésion ou dispense, cotisations)" },
   employee_transport_allowances: { included: true, file: "transport.csv (indemnités de transport)" },
   employee_transport_passes: {
@@ -792,6 +796,38 @@ export async function exportEmployeeData(
     ),
   );
 
+  const AR = schema.accidentRecords;
+  const accidents = await dbx.select().from(AR).where(mine(AR)).orderBy(asc(AR.occurredOn));
+  entries.push(
+    csvEntry(
+      "accidents_benins.csv",
+      [
+        "N°",
+        "Date",
+        "Heure",
+        "Lieu",
+        "Circonstances",
+        "Blessure",
+        "Soins",
+        "Soigné par",
+        "Annulé le",
+        "Motif d'annulation",
+      ],
+      accidents.map((x) => [
+        String(x.recordNo),
+        x.occurredOn,
+        x.occurredTime,
+        x.place,
+        x.circumstances,
+        x.injury,
+        x.care,
+        x.caregiver,
+        iso(x.cancelledAt),
+        x.cancelReason,
+      ]),
+    ),
+  );
+
   const NL = schema.salesServerLinks;
   const links = await dbx.select().from(NL).where(mine(NL)).orderBy(asc(NL.serverLabel));
   entries.push(
@@ -1016,6 +1052,7 @@ export async function exportEmployeeData(
       title: F.title,
       period: F.period,
       fileName: F.fileName,
+      mime: F.mime,
       size: F.size,
       visibleToEmployee: F.visibleToEmployee,
       createdAt: F.createdAt,
@@ -1055,7 +1092,7 @@ export async function exportEmployeeData(
   const fileRows: (string | number | null)[][] = [];
   for (const f of files) {
     const path = safeZipName(
-      ["fichiers", `${todayParis(f.createdAt)} ${f.title}${/\.[a-z0-9]{1,5}$/i.exec(f.fileName)?.[0] ?? ""}`],
+      ["fichiers", `${todayParis(f.createdAt)} ${f.title}${extensionSure(f.fileName, f.mime)}`],
       used,
     );
     blobs.push({ name: path, kind: "file", id: f.id });
@@ -1225,7 +1262,7 @@ export async function exportEmployeeData(
   await dbx.transaction(async (tx) => {
     await tx.insert(schema.fileDownloads).values({
       organizationId: org,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "privacy_export",
       entityId: e.id,
       fileName,
@@ -1255,17 +1292,15 @@ export async function exportEmployeeData(
             .from(F)
             .where(and(eq(F.id, b.id), mine(F)))
         )[0]?.data;
-      if (b.kind === "file" && data) data = openFileData(data);
-      else {
+      if (b.kind !== "file") {
         const [g] = await dbx
           .select({ doc: G.documentPdf, signed: G.signedPdf })
           .from(G)
           .where(and(eq(G.id, b.id), mine(G)));
-        const raw = b.kind === "doc" ? g?.doc : g?.signed;
-        data = raw ? openFileData(raw) : raw;
+        data = b.kind === "doc" ? g?.doc : g?.signed;
       }
-      if (!data) continue;
-      yield { name: b.name, bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) };
+      const piece = await pieceOuAvis(b.name, () => data && openFileData(data));
+      if (piece) yield piece;
     }
   }
   return { fileName, entries: stream(), count };
@@ -1400,7 +1435,18 @@ export async function exportCustomerData(
   const leads = await dbx
     .select()
     .from(L)
-    .where(and(eq(L.organizationId, org), eq(L.customerId, c.id)))
+    // Une demande de groupe faite en ligne n'est liée à aucune fiche : retrouvée par l'adresse e-mail du client.
+    .where(
+      and(
+        eq(L.organizationId, org),
+        or(
+          eq(L.customerId, c.id),
+          c.email
+            ? and(isNull(L.customerId), sql`lower(trim(${L.email})) = ${c.email.trim().toLowerCase()}`)
+            : undefined,
+        ),
+      ),
+    )
     .orderBy(asc(L.createdAt));
   entries.push(
     csvEntry(
@@ -1537,7 +1583,7 @@ export async function exportCustomerData(
   await dbx.transaction(async (tx) => {
     await tx.insert(schema.fileDownloads).values({
       organizationId: org,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "privacy_export",
       entityId: c.id,
       fileName,

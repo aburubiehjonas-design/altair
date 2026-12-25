@@ -1,5 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -49,7 +50,8 @@ function toView(r: OrderControlRow, multi: boolean): OrderControlView {
     orderId: r.orderId,
     status: r.status,
     label: ORDER_CONTROL_LABELS[r.status],
-    title: `${r.supplierName} · ${r.orderNumber ?? "commande"}`,
+    supplier: r.supplierName,
+    order: r.orderNumber ?? "commande",
     sub: `Livraison du ${day(r.date)}${multi ? ` · ${r.establishmentName}` : ""}`,
     gap: gap(r.gapHt),
     gapFromInvoice: r.gapSource === "facture",
@@ -124,9 +126,9 @@ export default async function OrderControlPage({
           {flash.text}
         </p>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 max-sm:[&>*]:p-4 sm:gap-4 lg:grid-cols-4">
         <Card>
-          <p className="text-meta font-medium text-muted">À récupérer</p>
+          <p className="text-meta font-medium text-muted">Écarts à réclamer</p>
           <p className={`${kpi} ${totals.toRecover.isZero() ? "text-fg" : "text-warning"}`}>
             {formatEUR(totals.toRecover)}
           </p>
@@ -199,50 +201,59 @@ export default async function OrderControlPage({
       )}
 
       <Card>
-        <AutoForm className="mb-4 flex flex-wrap items-end gap-2" label="Filtrer les commandes">
-          {multi && (
+        <PhoneFold
+          label="Choisir le fournisseur et les dates"
+          className="max-sm:mb-4"
+          open={!scope.defaulted || !!supplierId || !!scope.error}
+        >
+          <AutoForm
+            className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2 md:[&>div]:min-w-0 md:[&>div]:max-w-56 md:[&>div]:flex-1"
+            label="Filtrer les commandes"
+          >
+            {multi && (
+              <div>
+                <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
+                  Établissement
+                </label>
+                <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
+                  <option value="all">Tous</option>
+                  {scope.establishments.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div>
-              <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
-                Établissement
+              <label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg">
+                Fournisseur
               </label>
-              <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
-                <option value="all">Tous</option>
-                {scope.establishments.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
+              <Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">
+                <option value="">Tous les fournisseurs</option>
+                {suppliers.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
                   </option>
                 ))}
               </Select>
             </div>
-          )}
-          <div>
-            <label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg">
-              Fournisseur
-            </label>
-            <Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">
-              <option value="">Tous les fournisseurs</option>
-              {suppliers.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
-              Livrées du
-            </label>
-            <Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" />
-          </div>
-          <div>
-            <label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg">
-              au
-            </label>
-            <Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" />
-          </div>
-          {statut && <input type="hidden" name="statut" value={statut} />}
-          <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
-        </AutoForm>
+            <div>
+              <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
+                Livrées du
+              </label>
+              <Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" />
+            </div>
+            <div>
+              <label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg">
+                au
+              </label>
+              <Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" />
+            </div>
+            {statut && <input type="hidden" name="statut" value={statut} />}
+            <button className={buttonClass("secondary", "sm") + " h-9 max-sm:col-span-2"}>Afficher</button>
+          </AutoForm>
+        </PhoneFold>
         {scope.error && <p className="mb-3 text-sm text-danger">{scope.error}</p>}
         <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Statut du contrôle">
           {TABS.map((t) => {
@@ -265,7 +276,11 @@ export default async function OrderControlPage({
           </p>
         )}
         {!shown.length ? (
-          <EmptyState title={rows.length ? "Rien dans cet onglet" : "Aucune livraison sur la période"} />
+          <EmptyState title={rows.length ? "Rien dans cet onglet" : "Aucune livraison sur la période"}>
+            {rows.length
+              ? "Les autres onglets, juste au-dessus, disent combien de livraisons ils contiennent."
+              : "Élargissez les dates pour retrouver des livraisons plus anciennes."}
+          </EmptyState>
         ) : (
           <OrderCards rows={shown.map((r) => toView(r, multi))} canManage={canManage} />
         )}

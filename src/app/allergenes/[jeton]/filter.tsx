@@ -35,14 +35,14 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
   if (!dishes.length)
     return (
       <p className="rounded-[var(--radius-card)] border border-border bg-surface p-5 text-sm text-muted shadow-xs">
-        La carte n&apos;est pas encore renseignée : demandez au personnel.
+        La carte n&apos;est pas encore renseignée&nbsp;: demandez au personnel.
       </p>
     );
   return (
     <>
       <fieldset className="mb-6 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
-        <legend className="px-1 text-body font-semibold text-fg">Je ne mange pas :</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <legend className="float-left mb-3 w-full text-body font-semibold text-fg">Je ne mange pas&nbsp;:</legend>
+        <div className="clear-both flex flex-wrap gap-2">
           {ALLERGENS.map((a) => (
             <button
               key={a.code}
@@ -73,7 +73,7 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
                 return (
                   <li
                     key={d.id}
-                    className={`rounded-[var(--radius-card)] border bg-surface p-4 shadow-xs ${st === "non" ? "border-danger/40 opacity-60" : st === "traces" || st === "verifier" ? "border-warning/40" : "border-border"}`}
+                    className={`rounded-[var(--radius-card)] border p-4 shadow-xs ${st === "non" ? "border-danger/40 bg-surface-2" : st === "traces" || st === "verifier" ? "border-warning/40 bg-surface" : "border-border bg-surface"}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p
@@ -105,7 +105,7 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
                     <p className="mt-1 text-sm text-muted">
                       {d.contains.length ? (
                         <>
-                          Contient : <span className="text-fg">{d.contains.map(label).join(", ")}</span>
+                          Contient&nbsp;: <span className="text-fg">{d.contains.map(label).join(", ")}</span>
                         </>
                       ) : d.unverified ? (
                         ""
@@ -115,11 +115,11 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
                     </p>
                     {d.unverified && (
                       <p className="text-sm text-warning">
-                        Allergènes non vérifiés pour un ingrédient : demandez au personnel.
+                        Allergènes non vérifiés pour un ingrédient&nbsp;: demandez au personnel.
                       </p>
                     )}
                     {d.traces.length > 0 && (
-                      <p className="text-sm text-muted">Traces : {d.traces.map(label).join(", ")}</p>
+                      <p className="text-sm text-muted">Traces&nbsp;: {d.traces.map(label).join(", ")}</p>
                     )}
                   </li>
                 );

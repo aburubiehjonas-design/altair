@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
@@ -82,8 +82,8 @@ process.env.ALTAIR_REVIEW_ALERTS = "1";
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Regles");
-  B = await makeTenant("Autre");
+  A = await makeTenant("Regles", "owner", ["marketing"]);
+  B = await makeTenant("Autre", "owner", ["marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Regles SAS" });
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;
@@ -233,8 +233,38 @@ describe("alerte immédiate 1 ★", () => {
     await saveReputationPolicy(A.ctx, { establishmentId: est1, levels: {} });
   });
 
+  it("avis arrivé la nuit : l'e-mail attend 7 h, sauf si la personne a coupé ce silence (audit notifications, tour 22)", async () => {
+    const org = A.ctx.organizationId;
+    const before = new Set((await mails(org)).map((m) => m.id));
+    await db
+      .insert(schema.notificationPreferences)
+      .values({ organizationId: org, userId: u.director!, category: "nuit", channel: "push", enabled: false });
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-30T01:00:00Z") });
+    try {
+      await addReview(
+        ctxOf.manager!,
+        { establishmentId: est1, source: "google", reviewedOn: TODAY, rating: 1, author: "Nuit", text: "Froid" },
+        TODAY,
+      );
+    } finally {
+      vi.useRealTimers();
+      process.env.ALTAIR_PUSH_NIGHT = "off";
+    }
+    const added = (await mails(org)).filter((m) => !before.has(m.id));
+    expect(added.map((m) => m.nextAttemptAt?.toISOString() ?? null).sort()).toEqual(
+      [null, "2026-11-30T06:00:00.000Z"].sort(),
+    );
+    await db.delete(schema.emailOutbox).where(
+      inArray(
+        schema.emailOutbox.id,
+        added.map((m) => m.id),
+      ),
+    );
+  });
+
   it("organisation de démonstration : jamais d'e-mail", async () => {
-    const D = await makeTenant("Demo");
+    const D = await makeTenant("Demo", "owner", ["marketing"]);
     await db
       .update(schema.organizations)
       .set({ isDemo: true })
@@ -483,13 +513,21 @@ describe("mots interdits et transmission manuelle", () => {
     expect(audit).toHaveLength(2);
     // Ordre des lignes du journal non garanti (même instant) : la seconde transmission garde l'ancien destinataire.
     expect(audit.map((a) => (a.before as { assignedTo?: string } | null)?.assignedTo)).toContain(u.owner);
+    // Double appui : ni seconde notification, ni seconde ligne au journal.
+    const cloches = (await bell(u.manager!, "avis_transmis")).length;
+    await assignReview(A.ctx, r.id, u.manager!);
+    expect(await bell(u.manager!, "avis_transmis")).toHaveLength(cloches);
+    // La page montrait encore « personne » : l'avis déjà pris n'est pas repris sans le dire.
+    await expect(assignReview(A.ctx, r.id, u.owner!, undefined, undefined, "")).rejects.toThrow(/s'occupe déjà/);
+    await assignReview(A.ctx, r.id, u.owner!, undefined, undefined, u.manager!);
+    expect((await getReview(A.ctx, r.id)).review.assignedTo).toBe(u.owner);
   });
 });
 
 describe("comparatif et courbe mensuelle", () => {
   let C: Awaited<ReturnType<typeof makeTenant>>, x: string, y: string, _z: string;
   beforeAll(async () => {
-    C = await makeTenant("Cmp");
+    C = await makeTenant("Cmp", "owner", ["marketing"]);
     const co = await createCompany(C.ctx, { legalName: "Cmp SAS" });
     x = (await createEstablishment(C.ctx, { companyId: co.id, name: "A Comptoir" })).id;
     y = (await createEstablishment(C.ctx, { companyId: co.id, name: "B Terrasse" })).id;
@@ -530,7 +568,7 @@ describe("comparatif et courbe mensuelle", () => {
       "2.0",
     ]);
     expect(rx!.responseDelay).toMatchObject({ reliability: "low" });
-    expect(rx!.responseDelay.warnings[0]).toMatch(/pas la date de publication/);
+    expect(rx!.responseDelay.warnings[0]).toMatch(/enregistrée à la main/);
     expect([ry!.average.value, ry!.count.value, ry!.responseRate.value, ry!.responseDelay.value]).toEqual([
       "3.0",
       "1",
@@ -548,7 +586,7 @@ describe("comparatif et courbe mensuelle", () => {
       c.total!.responseRate.value,
       c.total!.responseDelay.value,
     ]).toEqual(["3.5", "4", "50.0", "2.0"]);
-    expect(rx!.average.sources).toEqual(["Avis saisis ou importés (module Réputation)"]);
+    expect(rx!.average.sources).toEqual(["Avis saisis ou importés à la main"]);
     expect((await reputationComparison(C.ctx, { selection: "all", preset: "90j" }, TODAY)).rows[0]!.count.value).toBe(
       "3",
     );
@@ -558,6 +596,23 @@ describe("comparatif et courbe mensuelle", () => {
     await expect(
       reputationComparison(C.ctx, { selection: "all", from: "2020-01-01", to: "2026-01-01" }, TODAY),
     ).rejects.toThrow(/3 ans/);
+  });
+
+  it("fiche Google reliée : jamais annoncée « à la main », ni la date de réponse lue chez Google (C04-084)", async () => {
+    const V = schema.reviews;
+    const mine = eq(V.establishmentId, x);
+    await db
+      .update(V)
+      .set({ externalId: sql`'g-' || ${V.fingerprint}`, replyOrigin: "google" })
+      .where(mine);
+    const c = await reputationComparison(C.ctx, { selection: "all", preset: "12m" }, TODAY);
+    expect(c.rows[0]!.average).toMatchObject({ sources: ["Avis lus sur la fiche Google reliée"], warnings: [] });
+    expect(c.rows[0]!.responseDelay.warnings).toEqual([]);
+    expect(c.rows[1]!.average.warnings).toEqual(["Avis saisis ou importés à la main."]);
+    expect(c.total!.average.warnings).toEqual(["Une partie des avis a été saisie ou importée à la main."]);
+    const months = await reputationMonthly(C.ctx, { selection: x }, TODAY);
+    expect(months.find((p) => p.month === "2026-11")!.figure.warnings).toEqual([]);
+    await db.update(V).set({ externalId: null, replyOrigin: null }).where(mine);
   });
 
   it("périmètre : accès restreint, autre organisation", async () => {
@@ -634,5 +689,59 @@ describe("automatisation « avis_negatif »", () => {
     expect((await runAutomations(A.ctx.organizationId, TODAY, 11)).notified).toBe(0);
     expect((await runAutomations(A.ctx.organizationId, "2026-12-01", 9)).notified).toBe(0);
     expect(rule.trigger).toBe("avis_negatif");
+  });
+
+  it("destinataire en congé : cloche seule pour ce qu'un collègue présent reçoit aussi (audit notifications, tour 24)", async () => {
+    const org = A.ctx.organizationId;
+    const { notifications: N, notificationDeliveries: D, pushSubscriptions: S } = schema;
+    await db.delete(schema.automationRuns);
+    await db.delete(D);
+    await db.delete(N);
+    await db.delete(S);
+    for (const id of [u.owner!, u.manager!])
+      await db.insert(S).values({
+        organizationId: org,
+        userId: id,
+        endpoint: `https://fcm.googleapis.com/fcm/send/${id}`,
+        p256dh: "B".repeat(87),
+        auth: "a".repeat(22),
+      });
+    const [e] = await db
+      .insert(schema.employees)
+      .values({
+        organizationId: org,
+        establishmentId: est1,
+        team: "Direction",
+        registryNumber: 9100,
+        firstName: "Olga",
+        birthName: "Test",
+        lastName: "Test",
+        userId: u.owner!,
+      })
+      .returning({ id: schema.employees.id });
+    await db.insert(schema.planningAbsences).values({
+      organizationId: org,
+      employeeId: e!.id,
+      date: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }),
+      kind: "conge_paye",
+      createdBy: u.owner!,
+    });
+    await runAutomations(org, TODAY, 10);
+    const bells = async (id: string) => (await bell(id, "automatisation")).map((x) => x.href!).sort();
+    const rang = async (id: string) =>
+      (
+        await db
+          .select()
+          .from(D)
+          .where(and(eq(D.userId, id), eq(D.channel, "push"), eq(D.status, "en_attente")))
+      )
+        .map((d) => (d.payload as { href: string }).href)
+        .sort();
+    const [owner, manager] = [await bells(u.owner!), await bells(u.manager!)];
+    expect(manager.length).toBeGreaterThan(0);
+    expect(await rang(u.manager!)).toEqual(manager);
+    // L'autre restaurant n'a personne d'autre : la personne en congé reste prévenue sur son téléphone.
+    expect(owner.length).toBeGreaterThan(manager.length);
+    expect(await rang(u.owner!)).toEqual(owner.filter((h) => !manager.includes(h)));
   });
 });

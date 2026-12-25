@@ -20,9 +20,11 @@ import {
   unregisterWalletDevice,
   walletPassBySerial,
   walletSerialsForDevice,
+  WALLET_MAX_DEVICES,
 } from "@/lib/services/marketing/loyalty-cards";
 import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
-import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation } from "@/lib/services/reservations/reservations";
 import { whatsappContacts } from "@/lib/services/marketing/whatsapp";
 import { appleWalletConfig } from "@/lib/wallet/config";
 import { pushPassUpdates, tokenIsDead } from "@/lib/wallet/apns";
@@ -135,6 +137,21 @@ describe("audit Marketing lot 4 (v0.584)", () => {
     expect(card!.appleWalletAt).not.toBeNull();
   });
 
+  it("C13-070 : une carte garde les appareils les plus récents, jamais une liste sans fin", async () => {
+    const auth = `ApplePass ${(await appleWalletUpdates(code))!.authenticationToken}`;
+    const R = schema.loyaltyWalletRegistrations;
+    for (let i = 0; i < WALLET_MAX_DEVICES + 3; i++) {
+      const a = { deviceLibraryId: `appareil-${i}`, passTypeId: PASS, serial, pushToken: PUSH, authorization: auth };
+      expect(await registerWalletDevice(a)).toBe(201);
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    const kept = (await db.select().from(R).where(eq(R.cardId, serial))).map((r) => r.deviceLibraryId);
+    expect(kept).toHaveLength(WALLET_MAX_DEVICES);
+    expect(kept).toContain(`appareil-${WALLET_MAX_DEVICES + 2}`);
+    expect(kept).not.toContain("appareil-0");
+    await db.delete(R);
+  });
+
   it("MK-08 : notification APNs en HTTP/2 avec le certificat de la carte, sujet = Pass Type ID, contenu {}", async () => {
     const seen: { path: string; topic: string; body: string }[] = [];
     const server = http2.createSecureServer({ key: t.key, cert: t.pem, requestCert: true, rejectUnauthorized: false });
@@ -193,6 +210,18 @@ describe("audit Marketing lot 4 (v0.584)", () => {
     await mk("Durand", "06 55 66 77 88", false);
     const rows = await whatsappContacts(A.ctx, est, { exported: true });
     expect(rows).toEqual([{ firstName: "Al", lastName: "Bernard", number: "33611223344" }]);
+    // Client avec une carte de fidélité, sans réservation : il a donné son accord ici, il doit être joignable (C04-079).
+    const card = await createCustomer(A.ctx, { lastName: "Carte", firstName: "Zoé", phone: "06 99 88 77 66" });
+    await setConsent(A.ctx, card.id, { email: false, sms: false, whatsapp: true, source: "ecrit" });
+    await db.insert(schema.loyaltyCards).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      customerId: card.id,
+      code: "WATEST1234",
+      source: "equipe",
+    });
+    const only = { ...A.ctx, establishmentIds: [est] };
+    expect((await whatsappContacts(only, est)).map((x) => x.lastName)).toEqual(["Bernard", "Carte"]);
     expect(contactsVcf(rows)).toContain("TEL;TYPE=CELL:+33611223344");
     await expect(whatsappContacts({ ...A.ctx, role: "viewer" }, est)).rejects.toThrow(/customers.view/);
     const audit = await db

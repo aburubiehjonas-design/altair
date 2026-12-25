@@ -22,12 +22,21 @@ export function GoogleReplyBadge({
   origin: string | null;
   pub?: {
     status: string;
+    googleReplyState?: string | null;
     scheduledFor: Date | null;
     nextAttemptAt: Date | null;
     lastError: string | null;
     blockedWords?: string[] | null;
   } | null;
 }) {
+  if (pub?.status === "blocked" && pub.googleReplyState === "REJECTED")
+    return (
+      <Badge tone="danger" title={pub.lastError ?? undefined}>
+        Refusée par Google
+      </Badge>
+    );
+  if (pub?.status === "published" && pub.googleReplyState === "DELETED")
+    return <Badge tone="warning">Plus sur Google</Badge>;
   if (origin === "auto" || pub?.status === "published") return <Badge tone="success">Publiée sur Google</Badge>;
   if (origin === "google") return <Badge tone="neutral">Réponse Google</Badge>;
   if (!pub) return null;

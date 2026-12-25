@@ -1,3 +1,5 @@
+import { assertNotAssistance, inAssistance } from "@/lib/services/core/assistance-guard";
+import { ADRESSE_RESERVEE, estAdresseMail, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 /**
  * Sécurité du compte de l'utilisateur connecté : mot de passe, double authentification (TOTP),
@@ -6,31 +8,38 @@ import { mfaAvailableFor } from "@/lib/auth/permissions";
  * et est inscrite au journal d'audit.
  */
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
 import { writeAudit } from "@/lib/services/core/audit";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-center";
 import {
   MFA_MAX_ATTEMPTS,
-  createSession,
+  countRecent,
+  compteInchange,
+  createVerifiedSession,
+  effacerEssais,
   hashPassword,
   hashToken,
   isThrottled,
+  passwordCheckKey,
   recordFailure,
   validatePasswordPolicy,
   verifyPassword,
 } from "@/lib/services/core/auth";
 import { logged } from "@/lib/fallback";
+import { fusionner } from "@/lib/web/saisie-fusion";
 import { DomainError } from "@/lib/errors";
+import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
 type Meta = { ip: string | null; userAgent: string | null };
 export const RECOVERY_CODE_COUNT = 10;
 
 export class AccountError extends DomainError {}
 
-async function loadUser(userId: string, dbx: DB) {
+export async function loadUser(userId: string, dbx: DB) {
   // Propre compte de la personne connectée, secrets compris (vérification du mot de passe et du code) : sous le rôle
   // propriétaire, car altair_tenant ne lit plus password_hash ni totp_secret_enc (K-644).
   const [u] = await withoutTenant(() => dbx.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1));
@@ -38,8 +47,68 @@ async function loadUser(userId: string, dbx: DB) {
   return u;
 }
 
-async function requireCurrentPassword(user: { passwordHash: string }, password: string) {
-  if (!(await verifyPassword(user.passwordHash, password))) throw new AccountError("Mot de passe actuel incorrect.");
+/** Essais du mot de passe actuel dans Mon compte (audit 360° C18-002) : 5 en 15 minutes, comme à la connexion. */
+export const PASSWORD_CHECK_MAX = 5;
+export const PASSWORD_CHECK_MINUTES = 15;
+
+/**
+ * Redemande le mot de passe actuel. Une session laissée ouverte ne permet pas de le deviner : l'essai est compté avant la
+ * vérification (des envois simultanés ne dépassent pas la limite), puis le compteur est effacé par le bon mot de passe.
+ */
+export async function requireCurrentPassword(
+  user: { id: string; passwordHash: string },
+  password: string,
+  dbx: DB = defaultDb,
+) {
+  // C18-039 : pendant une assistance, refus avant tout essai (sinon la personne se retrouve bloquée par les essais d'ALTAIR).
+  assertNotAssistance((m) => new AccountError(m));
+  const key = passwordCheckKey(user.id);
+  await withoutTenant(async () => {
+    await recordFailure(key, "account_password", dbx);
+    if ((await countRecent(key, "account_password", PASSWORD_CHECK_MINUTES, dbx)) > PASSWORD_CHECK_MAX)
+      throw new AccountError(
+        `Trop d'essais. Réessayez dans ${PASSWORD_CHECK_MINUTES} minutes, ou déconnectez-vous et choisissez « Mot de passe oublié ».`,
+      );
+    if (!(await verifyPassword(user.passwordHash, password))) throw new AccountError("Mot de passe actuel incorrect.");
+    await effacerEssais(dbx, and(eq(schema.authThrottle.ip, key), eq(schema.authThrottle.kind, "account_password")));
+  });
+}
+
+/**
+ * Mot de passe redemandé avant d'effacer un restaurant ou une société (C13-060) : le nom à retaper et l'archive protègent
+ * d'une erreur, pas d'une personne qui trouve l'ordinateur du bureau ouvert.
+ */
+export async function confirmOwnPassword(userId: string, password: string, dbx: DB = defaultDb): Promise<void> {
+  if (!password) throw new AccountError("Tapez votre mot de passe pour confirmer.");
+  await requireCurrentPassword(await loadUser(userId, dbx), password, dbx);
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Première ligne d'un geste protégé par le mot de passe : refusé si le mot de passe a changé depuis sa vérification. */
+export async function exigerInchange(tx: Tx, user: { id: string; passwordHash: string }): Promise<void> {
+  if (!(await compteInchange(tx, user.id, user.passwordHash)))
+    throw new AccountError(
+      "Votre mot de passe vient d'être changé ailleurs : rien n'a été modifié ici. Reconnectez-vous avec le nouveau.",
+    );
+}
+
+/** Écrit dans une transaction qui commence par `exigerInchange`. */
+const apresMotDePasse = <T>(user: { id: string; passwordHash: string }, dbx: DB, ecrire: (tx: Tx) => Promise<T>) =>
+  // Empreinte lisible seulement sous le rôle propriétaire (K-644) ; le geste porte sur le seul compte de la personne.
+  withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      await exigerInchange(tx, user);
+      return ecrire(tx);
+    }),
+  );
+
+/** Liens « mot de passe oublié » et invitations encore ouverts : annulés dès que le mot de passe ou l'e-mail change (C18-003). */
+async function cancelPendingLinks(tx: Tx, userId: string) {
+  await tx
+    .update(schema.accountInvites)
+    .set({ usedAt: new Date() })
+    .where(and(eq(schema.accountInvites.userId, userId), isNull(schema.accountInvites.usedAt)));
 }
 
 export async function getSecurityStatus(userId: string, dbx: DB = defaultDb) {
@@ -70,22 +139,22 @@ export async function getSecurityStatus(userId: string, dbx: DB = defaultDb) {
   };
 }
 
-/** Change le mot de passe et ferme toutes les autres sessions du compte. */
-export async function changePassword(
+/** Change le mot de passe, ferme toutes les autres sessions, coupe leurs notifications et prévient le titulaire. Rend l'organisation dont la boîte envoie l'e-mail. */
+export const changePassword = (...a: Parameters<typeof changePasswordUnscoped>) =>
+  withoutTenant(() => changePasswordUnscoped(...a));
+async function changePasswordUnscoped(
   userId: string,
-  input: { current: string; next: string; keepSessionId: string },
+  input: { current: string; next: string; keepSessionId: string; keepPushId?: string | null },
   meta: Meta,
   dbx: DB = defaultDb,
-): Promise<void> {
+): Promise<{ mailOrganizationId: string | null }> {
   const u = await loadUser(userId, dbx);
-  await requireCurrentPassword(u, input.current);
-  const policy = validatePasswordPolicy(input.next);
+  await requireCurrentPassword(u, input.current, dbx);
+  const policy = validatePasswordPolicy(input.next, u.email);
   if (policy) throw new AccountError(policy);
   if (input.next === input.current) throw new AccountError("Le nouveau mot de passe doit être différent de l'actuel.");
-  if (input.next.toLowerCase().includes(u.email.split("@")[0]!.toLowerCase()))
-    throw new AccountError("Le mot de passe ne doit pas contenir votre adresse e-mail.");
   const passwordHash = await hashPassword(input.next);
-  await dbx.transaction(async (tx) => {
+  return apresMotDePasse(u, dbx, async (tx) => {
     await tx
       .update(schema.users)
       .set({
@@ -99,6 +168,9 @@ export async function changePassword(
     await tx
       .delete(schema.sessions)
       .where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, input.keepSessionId)));
+    await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, userId));
+    await forgetPushAfterPassword(userId, input.keepPushId ?? null, tx as unknown as DB);
+    await cancelPendingLinks(tx, userId);
     await writeAudit(tx, {
       organizationId: null,
       userId,
@@ -107,6 +179,7 @@ export async function changePassword(
       entityId: userId,
       ip: meta.ip,
     });
+    return { mailOrganizationId: await noticeAccountChange(tx, userId, { kind: "mot_de_passe" }, meta) };
   });
 }
 
@@ -117,18 +190,38 @@ export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
  * Change l'e-mail et le nom d'utilisateur de connexion du compte (décision du porteur : aucun lien de validation).
  * Le mot de passe actuel est redemandé. Nom d'utilisateur vide = connexion par e-mail seulement.
  */
-export async function changeLogin(
+export const changeLogin = (...a: Parameters<typeof changeLoginUnscoped>) =>
+  // Sans isolation : l'e-mail doit être libre dans TOUT ALTAIR, pas seulement ici.
+  withoutTenant(() =>
+    changeLoginUnscoped(...a).catch((e: unknown) => {
+      // Pris par quelqu'un d'autre entre la vérification et l'enregistrement (index unique).
+      const x = e as { code?: string; cause?: { code?: string } };
+      if ((x.code ?? x.cause?.code) === "23505")
+        throw new AccountError("Cet e-mail ou ce nom d'utilisateur est déjà pris. Choisissez-en un autre.");
+      throw e;
+    }),
+  );
+async function changeLoginUnscoped(
   userId: string,
   input: { current: string; email: string; username: string },
   meta: Meta,
   dbx: DB = defaultDb,
-): Promise<{ emailChanged: boolean; usernameChanged: boolean }> {
+  /** Champs non touchés : ils gardent la valeur enregistrée entre-temps depuis un autre onglet ou appareil (C07-080). */
+  inchanges: ReadonlySet<string> = new Set(),
+): Promise<{
+  emailChanged: boolean;
+  usernameChanged: boolean;
+  mailOrganizationId: string | null;
+  /** La fiche salarié garde une autre adresse : les documents à signer y partent encore (C18-051). */
+  ficheAutreAdresse: boolean;
+}> {
   const u = await loadUser(userId, dbx);
-  await requireCurrentPassword(u, input.current);
-  const email = input.email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)
-    throw new AccountError("Adresse e-mail invalide.");
-  const username = input.username.trim().toLowerCase();
+  await requireCurrentPassword(u, input.current, dbx);
+  const saisie = fusionner({ email: input.email, username: input.username }, u, inchanges);
+  const email = saisie.email.trim().toLowerCase();
+  if (!estAdresseMail(email)) throw new AccountError("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).");
+  if (email !== u.email && estAdresseReservee(email)) throw new AccountError(ADRESSE_RESERVEE);
+  const username = saisie.username.trim().toLowerCase();
   if (username && !USERNAME_RE.test(username))
     throw new AccountError(
       "Nom d'utilisateur : 3 à 30 caractères, lettres minuscules sans accent, chiffres, point, tiret ou souligné (pas d'espace ni d'arobase).",
@@ -153,7 +246,15 @@ export async function changeLogin(
       .limit(1);
     if (taken) throw new AccountError("Ce nom d'utilisateur est déjà pris : choisissez-en un autre.");
   }
-  await dbx.transaction(async (tx) => {
+  const mailOrganizationId = await apresMotDePasse(u, dbx, async (tx) => {
+    // Prévenu AVANT le changement : l'e-mail d'alerte part à l'ancienne adresse, celle du vrai titulaire (C18-003).
+    const box = await noticeAccountChange(
+      tx,
+      userId,
+      emailChanged ? { kind: "email", newEmail: email } : { kind: "identifiant" },
+      meta,
+    );
+    if (emailChanged) await cancelPendingLinks(tx, userId);
     await tx
       .update(schema.users)
       .set({ email, username: username || null })
@@ -168,8 +269,20 @@ export async function changeLogin(
       before: { email: u.email, username: u.username },
       after: { email, username: username || null },
     });
+    return box;
   });
-  return { emailChanged, usernameChanged };
+  const fiches = emailChanged
+    ? await dbx
+        .select({ email: schema.employees.email })
+        .from(schema.employees)
+        .where(and(eq(schema.employees.userId, userId), isNotNull(schema.employees.email)))
+    : [];
+  return {
+    emailChanged,
+    usernameChanged,
+    mailOrganizationId,
+    ficheAutreAdresse: fiches.some((x) => x.email!.trim().toLowerCase() !== email),
+  };
 }
 
 /** Étape 1 : génère un secret (non actif tant qu'un code n'a pas été confirmé). */
@@ -178,17 +291,20 @@ export async function beginTotpEnrollment(userId: string, password: string, dbx:
   if (!mfaAvailableFor(u.platformAdmin))
     throw new AccountError("La double authentification n'est pas proposée dans ALTAIR.");
   if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
-  await requireCurrentPassword(u, password);
+  await requireCurrentPassword(u, password, dbx);
   const secret = generateTotpSecret();
-  await dbx
-    .update(schema.users)
-    .set({ totpSecretEnc: seal(secret), totpLastStep: null })
-    .where(eq(schema.users.id, userId));
+  await apresMotDePasse(u, dbx, (tx) =>
+    tx
+      .update(schema.users)
+      .set({ totpSecretEnc: seal(secret), totpLastStep: null })
+      .where(eq(schema.users.id, userId)),
+  );
   return { secret, uri: otpauthUri(secret, u.email) };
 }
 
-/** Secret en attente (pour réafficher le QR code tant que l'activation n'est pas confirmée). */
+/** Secret en attente (pour réafficher le QR code tant que l'activation n'est pas confirmée). Jamais montré en assistance. */
 export async function pendingTotp(userId: string, dbx: DB = defaultDb) {
+  if (inAssistance()) return null;
   const u = await loadUser(userId, dbx);
   if (!u.totpSecretEnc || u.totpEnabledAt) return null;
   const secret = open(u.totpSecretEnc);
@@ -222,6 +338,7 @@ export async function confirmTotpEnrollment(
   meta: Meta,
   dbx: DB = defaultDb,
 ): Promise<string[]> {
+  assertNotAssistance((m) => new AccountError(m));
   const u = await loadUser(userId, dbx);
   if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
   if (!u.totpSecretEnc) throw new AccountError("Commencez par générer un QR code.");
@@ -247,6 +364,7 @@ export async function confirmTotpEnrollment(
 }
 
 export async function cancelTotpEnrollment(userId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new AccountError(m));
   await dbx
     .update(schema.users)
     .set({ totpSecretEnc: null, totpLastStep: null })
@@ -256,8 +374,8 @@ export async function cancelTotpEnrollment(userId: string, dbx: DB = defaultDb) 
 export async function disableTotp(userId: string, password: string, meta: Meta, dbx: DB = defaultDb) {
   const u = await loadUser(userId, dbx);
   if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
-  await requireCurrentPassword(u, password);
-  await dbx.transaction(async (tx) => {
+  await requireCurrentPassword(u, password, dbx);
+  await apresMotDePasse(u, dbx, async (tx) => {
     await tx
       .update(schema.users)
       .set({ totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null })
@@ -277,8 +395,8 @@ export async function disableTotp(userId: string, password: string, meta: Meta, 
 export async function regenerateRecoveryCodes(userId: string, password: string, meta: Meta, dbx: DB = defaultDb) {
   const u = await loadUser(userId, dbx);
   if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
-  await requireCurrentPassword(u, password);
-  return dbx.transaction(async (tx) => {
+  await requireCurrentPassword(u, password, dbx);
+  return apresMotDePasse(u, dbx, async (tx) => {
     const codes = await replaceRecoveryCodes(tx, userId);
     await writeAudit(tx, {
       organizationId: null,
@@ -322,7 +440,9 @@ export async function completeMfaLogin(
   if (!u?.totpEnabledAt || !u.totpSecretEnc || !mfaAvailableFor(u.platformAdmin))
     return { ok: false, reason: "expired" };
 
-  const trimmed = code.trim();
+  // Code recopié ou collé « 123-456 », avec des espaces insécables… : seuls les chiffres comptent.
+  const digits = code.replace(/[\s\p{Pd}\p{Cf}]/gu, "");
+  const trimmed = /^\d{6}$/.test(digits) ? digits : code.trim();
   let usedRecoveryCode = false;
   let accepted = false;
   if (/^\d{3}\s?\d{3}$/.test(trimmed)) {
@@ -372,7 +492,12 @@ export async function completeMfaLogin(
       ? { ok: false, reason: "expired" }
       : { ok: false, reason: "invalid", attemptsLeft: MFA_MAX_ATTEMPTS - attempts };
   }
-  await dbx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.id, id));
+  // La demande a disparu : mot de passe changé pendant la saisie du code, ou même demande déjà utilisée.
+  const mine = await dbx
+    .delete(schema.mfaChallenges)
+    .where(eq(schema.mfaChallenges.id, id))
+    .returning({ id: schema.mfaChallenges.id });
+  if (!mine.length) return { ok: false, reason: "expired" };
   if (usedRecoveryCode)
     await writeAudit(dbx, {
       organizationId: null,
@@ -382,24 +507,28 @@ export async function completeMfaLogin(
       entityId: u.id,
       ip: meta.ip,
     });
-  const s = await createSession(u.id, meta, dbx);
+  const s = await createVerifiedSession(u, meta, dbx);
+  if (!s) return { ok: false, reason: "expired" };
   return { ...s, usedRecoveryCode };
 }
 
 /** Ferme toutes les sessions du compte sauf la session courante. */
 export async function revokeOtherSessions(userId: string, keepSessionId: string, meta: Meta, dbx: DB = defaultDb) {
-  const del = await dbx
-    .delete(schema.sessions)
-    .where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, keepSessionId)))
-    .returning({ id: schema.sessions.id });
-  await writeAudit(dbx, {
-    organizationId: null,
-    userId,
-    action: "account.sessions_revoked",
-    entityType: "user",
-    entityId: userId,
-    after: { count: del.length },
-    ip: meta.ip,
+  const del = await dbx.transaction(async (tx) => {
+    const del = await tx
+      .delete(schema.sessions)
+      .where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, keepSessionId)))
+      .returning({ id: schema.sessions.id });
+    await writeAudit(tx, {
+      organizationId: null,
+      userId,
+      action: "account.sessions_revoked",
+      entityType: "user",
+      entityId: userId,
+      after: { count: del.length },
+      ip: meta.ip,
+    });
+    return del;
   });
   return del.length;
 }
@@ -417,23 +546,28 @@ export async function markReleaseSeen(
   dbx: DB = defaultDb,
 ): Promise<boolean> {
   if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
-  const rows = await dbx
-    .update(schema.users)
-    .set({ seenRelease: version })
-    .where(
-      and(eq(schema.users.id, ctx.userId), or(isNull(schema.users.seenRelease), ne(schema.users.seenRelease, version))),
-    )
-    .returning({ id: schema.users.id });
-  if (!rows.length) return false;
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "user.release_seen",
-    entityType: "user",
-    entityId: ctx.userId,
-    after: { version },
+  return await dbx.transaction(async (tx) => {
+    const rows = await tx
+      .update(schema.users)
+      .set({ seenRelease: version })
+      .where(
+        and(
+          eq(schema.users.id, ctx.userId),
+          or(isNull(schema.users.seenRelease), ne(schema.users.seenRelease, version)),
+        ),
+      )
+      .returning({ id: schema.users.id });
+    if (!rows.length) return false;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "user.release_seen",
+      entityType: "user",
+      entityId: ctx.userId,
+      after: { version },
+    });
+    return true;
   });
-  return true;
 }
 
 /**

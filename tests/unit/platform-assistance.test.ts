@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  assistanceTimeLeft,
-  cleanAssistanceReason,
-  formatSiret,
-  pairAssistanceVisits,
-} from "@/lib/platform/assistance";
+import { assistanceTimeLeft, formatSiret, assistanceDuration, pairAssistanceVisits } from "@/lib/platform/assistance";
+import { cleanAssistanceReason } from "@/lib/platform/texte";
 
 /** Audit admin, lot 2 (v0.528) : temps restant, motif, historique des assistances. */
 describe("assistance ALTAIR", () => {
@@ -52,5 +48,15 @@ describe("assistance ALTAIR", () => {
     expect(formatSiret("123456789")).toBe("123 456 789");
     expect(formatSiret("12345678900012")).toBe("123 456 789 00012");
     expect(formatSiret("abc")).toBe("abc");
+  });
+});
+
+describe("durée d'une assistance (C14-052)", () => {
+  const now = new Date("2026-12-24T10:00:00Z");
+  const at = (min: number) => new Date(now.getTime() - min * 60_000);
+  it("une visite sans fin n'est dite fermée qu'après 2 h", () => {
+    expect(assistanceDuration({ startedAt: at(300), minutes: 12 }, now)).toBe("12 min");
+    expect(assistanceDuration({ startedAt: at(20), minutes: null }, now)).toContain("Pas encore quittée");
+    expect(assistanceDuration({ startedAt: at(130), minutes: null }, now)).toContain("Fermée au bout de 2 h");
   });
 });

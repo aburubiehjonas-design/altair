@@ -6,8 +6,9 @@ import {
   parseGender,
   parseSetupFile,
   personKey,
+  restorePhoneZero,
+  restorePostalZero,
 } from "@/lib/imports/setup-files";
-import { guessCourse } from "@/lib/services/account/setup-autofill";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -49,6 +50,13 @@ describe("import en masse : lecture des fichiers", () => {
     ).toEqual({ name: "Primeur", siret: "73208290200006", paymentTermsDays: "30" });
   });
 
+  it("zéros de tête perdus par Excel : téléphone et code postal complétés, le reste intact (C02-030)", () => {
+    expect(restorePhoneZero("612345678")).toBe("0612345678");
+    for (const v of ["06 12 34 56 78", "+33612345678", "12345678", ""]) expect(restorePhoneZero(v)).toBe(v);
+    expect(restorePostalZero("1000")).toBe("01000");
+    for (const v of ["75011", "", "SW1A", "123"]) expect(restorePostalZero(v)).toBe(v);
+  });
+
   it("dates : JJ/MM/AAAA, ISO, numéro de série Excel ; date impossible refusée", () => {
     expect(parseFrDate("03/02/1995")).toBe("1995-02-03");
     expect(parseFrDate("1995-02-03")).toBe("1995-02-03");
@@ -58,7 +66,7 @@ describe("import en masse : lecture des fichiers", () => {
     expect(parseFrDate("bientôt")).toBeUndefined();
   });
 
-  it("civilité, doublons sans accents ni casse, type de plat deviné", () => {
+  it("civilité, doublons sans accents ni casse", () => {
     expect([parseGender("Mme"), parseGender("Monsieur"), parseGender("H"), parseGender("?")]).toEqual([
       "F",
       "M",
@@ -66,9 +74,5 @@ describe("import en masse : lecture des fichiers", () => {
       null,
     ]);
     expect(personKey("Léa", "MARTIN")).toBe(personKey("lea", "Martin"));
-    expect(guessCourse("Boissons", "Verre de vin")).toBe("boisson");
-    expect(guessCourse(null, "Bière pression")).toBe("boisson");
-    expect(guessCourse("Desserts", "Café gourmand")).toBe("dessert");
-    expect(guessCourse("Cuisine", "Burger")).toBe("plat");
   });
 });

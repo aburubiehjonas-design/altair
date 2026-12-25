@@ -4,14 +4,16 @@ import { ChevronRight, FileDown, PenLine, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { SHEET_TEMPLATES, positionKey, templateFor } from "@/lib/administratif/job-sheets";
-import { listJobSheets, type JobSheetRow } from "@/lib/services/administratif/administratif-postes";
+import { listJobSheets, retiredSheets, type JobSheetRow } from "@/lib/services/administratif/administratif-postes";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, linkButton } from "../admin-shell";
-import { createMissingAction } from "./actions";
+import { choiceLink } from "../link-button";
+import { RetiredList } from "../retired-list";
+import { createMissingAction, restoreSheetAction } from "./actions";
 
 export const metadata: Metadata = { title: "Administratif · Fiches de poste" };
 
@@ -36,8 +38,11 @@ export default async function PostesPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
-  const { sheets, without } = await listJobSheets(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "compliance.manage");
+  const [{ sheets, without }, retired] = await Promise.all([
+    listJobSheets(s.ctx, est.id),
+    manage ? retiredSheets(s.ctx, est.id) : [],
+  ]);
   const q = `?e=${est.id}`;
   const used = new Set(sheets.flatMap((x) => [x.title, ...x.positions]).map(positionKey));
   const ready = without.filter((w) => {
@@ -115,9 +120,9 @@ export default async function PostesPage({
               <li key={x.id} className="flex items-center gap-2 pr-2" data-sheet={x.title}>
                 <Link
                   href={`/administratif/postes/${x.id}${q}`}
-                  className="grid min-h-16 min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-4 py-2.5 hover:bg-surface-2 sm:grid-cols-[minmax(0,1.3fr)_7rem_7rem_13rem_1.25rem]"
+                  className="flex min-h-16 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5 px-4 py-2.5 hover:bg-surface-2 sm:grid sm:grid-cols-[minmax(0,1.3fr)_7rem_7rem_13rem_1.25rem]"
                 >
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1 basis-40">
                     <span className="block break-words text-sm font-semibold">{x.title}</span>
                     <span className="block text-xs text-muted sm:hidden">
                       {x.team}
@@ -157,7 +162,7 @@ export default async function PostesPage({
           <ul className="flex flex-wrap gap-2">
             {templates.map((t) => (
               <li key={t.code}>
-                <Link href={`/administratif/postes/nouvelle${q}&modele=${t.code}`} className={linkButton()}>
+                <Link href={`/administratif/postes/nouvelle${q}&modele=${t.code}`} className={choiceLink()}>
                   {t.title}
                 </Link>
               </li>
@@ -165,7 +170,17 @@ export default async function PostesPage({
           </ul>
         </Card>
       )}
-      {!manage && !sheets.length && <EmptyState title="Aucune fiche de poste pour le moment" />}
+      <RetiredList
+        label="Fiches retirées"
+        rows={retired.map((r) => ({ id: r.id, name: r.title, detail: r.team, archivedAt: r.archivedAt! }))}
+        establishmentId={est.id}
+        action={restoreSheetAction}
+      />
+      {!manage && !sheets.length && (
+        <EmptyState title="Aucune fiche de poste pour le moment">
+          Votre responsable les écrit ici. Elles apparaîtront dès qu&apos;une fiche sera prête.
+        </EmptyState>
+      )}
     </AdminShell>
   );
 }

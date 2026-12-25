@@ -6,7 +6,9 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { hashToken } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
+import { moveEmployee } from "@/lib/services/team/employee-move";
 import { createShift } from "@/lib/services/team/planning";
 import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -31,7 +33,8 @@ import {
 } from "@/lib/services/team/rh-inspection";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { addMonths } from "@/lib/team/inspection-pack";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { listPayslips } from "@/lib/services/administratif/administratif-paie";
+import { abimer, makeTenant, resetTestDatabase } from "./helpers";
 
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const CUR = T.slice(0, 7),
@@ -110,7 +113,7 @@ beforeAll(async () => {
   await uploadEmployeeFile(A.ctx, karim, {
     category: "identite",
     title: "Titre fictif",
-    fileName: "titre.pdf",
+    fileName: "titre.xyz",
     bytes: pdf("titre"),
   });
   await uploadEmployeeFile(A.ctx, ana, {
@@ -178,7 +181,8 @@ describe("dossier contrôle URSSAF", () => {
     expect(names).toContain(`04 Feuilles de presence/feuille-de-presence-${PREV}.pdf`);
     expect(names.some((n) => n.startsWith("02 DPAE/Ana EXEMPLE/"))).toBe(true);
     expect(names.some((n) => n.startsWith("03 Contrats signes/Ana EXEMPLE/"))).toBe(true);
-    expect(names.some((n) => n.startsWith("05 Titres de travail/Karim FICTIF/"))).toBe(true);
+    // Déposé sous « titre.xyz » : l'extension remise dit le vrai type (C13-154).
+    expect(names).toContain("05 Titres de travail/Karim FICTIF/Titre fictif.pdf");
     expect(names).toContain("06 Affichage obligatoire/affiches-salaries.pdf");
     expect(names.join(" ")).not.toMatch(/bulletin/i);
     const csv = strFromU8(z[names.find((n) => n.endsWith(".csv"))!]!);
@@ -205,6 +209,18 @@ describe("dossier contrôle URSSAF", () => {
     await expect(rhInspectionDossier(A.ctx, est, "police", { from: PREV, to: CUR }, { author: "x" })).rejects.toThrow(
       RhInspectionError,
     );
+  });
+
+  it("un contrat illisible (clé changée) ne coupe pas le dossier du contrôleur (C13-153)", async () => {
+    const F = schema.employeeFiles;
+    const cond = and(eq(F.employeeId, ana), eq(F.category, "contrat"))!;
+    const avant = await db.select({ id: F.id, data: F.data }).from(F).where(cond);
+    await abimer(cond);
+    const out = await rhInspectionDossier(A.ctx, est, "urssaf", { from: PREV, to: CUR }, { author: "Dirigeant" });
+    const names = Object.keys(await unzip(zipStream(out.entries)));
+    for (const a of avant) await db.update(F).set({ data: a.data }).where(eq(F.id, a.id));
+    expect(names.filter((n) => n.startsWith("03 Contrats") && n.endsWith("-illisible.txt"))).toHaveLength(1);
+    expect(names.some((n) => n.startsWith("02 DPAE/Ana EXEMPLE/"))).toBe(true);
   });
 
   it("lien contrôleur : empreinte seule, vue et dossier sans suivi interne, coupé, autre portée refusée", async () => {
@@ -266,10 +282,19 @@ describe("dossier contrôle URSSAF", () => {
   });
 
   it("lien expiré ou jeton inconnu : indisponible", async () => {
+    // Mois du jour du partage : les 1er et 2 du mois, le mois en cours n'existait pas encore 48 h plus tôt (CA02-15).
     const past = new Date(Date.now() - 48 * 3_600_000);
+    const month = past.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 7);
     const r = await createRhShare(
       A.ctx,
-      { establishmentId: est, inspector: "inspection_travail", from: CUR, to: CUR, hours: 1, authorName: "Dirigeant" },
+      {
+        establishmentId: est,
+        inspector: "inspection_travail",
+        from: month,
+        to: month,
+        hours: 1,
+        authorName: "Dirigeant",
+      },
       past,
     );
     await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
@@ -350,5 +375,125 @@ describe("affichage obligatoire (RH) et affichage numérique pour le salarié", 
     expect(get("harcelement").state).toBe("prete");
     expect(harassmentContacts({ service: "S" }, {})).toBe("");
     expect(l.headcount).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("dossier de contrôle : tout le personnel de la période (C02-059, C02-060)", () => {
+  const contract = { kind: "cdi", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
+  const person = async (firstName: string, c: object) =>
+    (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Test",
+        gender: "F",
+        birthDate: "1995-04-02",
+        nationality: "marocaine",
+        contract: { ...contract, ...c } as never,
+      })
+    ).id;
+  const file = (id: string, category: string, tag: string) =>
+    uploadEmployeeFile(A.ctx, id, { category, title: tag, fileName: `${tag}.pdf`, bytes: pdf(tag) });
+  const row = async (ctx: AccessContext, e: string, id: string) =>
+    (await rhInspectionCheck(ctx, e, { from: PREV, to: CUR })).rows.find((r) => r.id === id);
+
+  it("un salarié muté reste au dossier du restaurant quitté, sans ce qui a été ajouté depuis", async () => {
+    const [{ companyId } = { companyId: "" }] = await db
+      .select({ companyId: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est));
+    const est2 = (await createEstablishment(A.ctx, { companyId, name: "Bistrot Deux" })).id;
+    const nora = await person("Nora", { startDate: `${addMonths(PREV, -2)}-01` });
+    await file(nora, "dpae", "dpae-nora");
+    await db
+      .update(schema.employeeFiles)
+      .set({ createdAt: new Date(`${PREV}-02T10:00:00Z`) })
+      .where(eq(schema.employeeFiles.employeeId, nora));
+    await db.transaction(async (tx) => {
+      await moveEmployee(tx, A.ctx, { id: nora, userId: null, establishmentId: est }, est2, `${PREV}-15`);
+      await tx.update(schema.employees).set({ establishmentId: est2 }).where(eq(schema.employees.id, nora));
+    });
+    await file(nora, "contrat", "contrat-nora-apres");
+    const left = await row(A.ctx, est, nora);
+    expect(left).toMatchObject({ leftOn: `${PREV}-14`, filesUntil: null });
+    expect(await row(A.ctx, est2, nora)).toMatchObject({ hiredOn: `${PREV}-15`, leftOn: null });
+    // Responsable du seul restaurant quitté : ni les fichiers d'après, ni titre, ni visite.
+    const here: AccessContext = { ...A.ctx, role: "admin", establishmentIds: [est] };
+    const seen = (await row(here, est, nora))!;
+    const st = Object.fromEntries(seen.pieces.map((p) => [p.code, p.status]));
+    expect(st).toMatchObject({ dpae: "ok", contrat: "manquant", titre: "reserve", visite: "reserve" });
+    const zip = await rhInspectionDossier(here, est, "inspection_travail", { from: PREV, to: CUR }, { author: "Test" });
+    const names = zip.files.join();
+    expect(names).toContain("dpae-nora");
+    expect(names).not.toContain("contrat-nora-apres");
+  });
+
+  it("deux embauches dans la période : un seul accusé ne suffit pas", async () => {
+    const lou = await person("Lou", { kind: "extra", startDate: `${PREV}-04`, endDate: `${PREV}-05`, weeklyHours: "" });
+    await addContract(A.ctx, lou, {
+      ...contract,
+      kind: "extra",
+      startDate: `${PREV}-18`,
+      endDate: `${PREV}-19`,
+      weeklyHours: "",
+    } as never);
+    const dpae = async () => (await row(A.ctx, est, lou))!.pieces.find((p) => p.code === "dpae")!;
+    expect(await dpae()).toMatchObject({ status: "manquant", detail: expect.stringContaining("2 embauches") });
+    await file(lou, "dpae", "dpae-lou-1");
+    expect(await dpae()).toMatchObject({ status: "alerte" });
+    await file(lou, "dpae", "dpae-lou-2");
+    expect(await dpae()).toMatchObject({ status: "ok" });
+    // Une seule ligne par personne dans le dossier.
+    const all = (await rhInspectionCheck(A.ctx, est, { from: PREV, to: CUR })).rows.filter((r) => r.id === lou);
+    expect(all).toHaveLength(1);
+  });
+});
+
+describe("bulletins de paie du dossier Administratif (C05-071)", () => {
+  it("un bulletin suit le restaurant du mois travaillé, pas celui d'aujourd'hui", async () => {
+    const [{ companyId } = { companyId: "" }] = await db
+      .select({ companyId: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est));
+    const arrivee = (await createEstablishment(A.ctx, { companyId, name: "Bistrot Trois" })).id;
+    const M = addMonths(CUR, -3);
+    const mois = [M, addMonths(M, 1), addMonths(M, 2)] as const;
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Mina",
+      birthName: "Mutée",
+      gender: "F",
+      birthDate: "1995-04-02",
+      nationality: "française",
+      contract: {
+        kind: "cdi",
+        position: "Serveur",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+        startDate: `${addMonths(M, -2)}-01`,
+      } as never,
+    });
+    for (const period of mois)
+      await uploadEmployeeFile(A.ctx, id, {
+        category: "bulletin",
+        title: `Bulletin ${period}`,
+        period,
+        fileName: `bulletin-${period}.pdf`,
+        bytes: pdf(period),
+      });
+    const lus = async (e: string) =>
+      (await listPayslips(A.ctx, e, { from: mois[0], to: mois[2] }))
+        .filter((x) => x.employee.includes("Mina"))
+        .map((x) => x.period);
+    expect(await lus(est)).toEqual([...mois]);
+    await db.transaction(async (tx) => {
+      await moveEmployee(tx, A.ctx, { id, userId: null, establishmentId: est }, arrivee, `${mois[1]}-15`);
+      await tx.update(schema.employees).set({ establishmentId: arrivee }).where(eq(schema.employees.id, id));
+    });
+    // Le mois de la mutation compte des deux côtés.
+    expect(await lus(est)).toEqual([mois[0], mois[1]]);
+    expect(await lus(arrivee)).toEqual([mois[1], mois[2]]);
   });
 });

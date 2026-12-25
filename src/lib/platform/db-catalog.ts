@@ -3,6 +3,7 @@
  * domaine de chaque table, colonnes personnelles et secrètes (jamais affichées en clair), règles de rangement
  * partagées avec `tests/integration/db-regles.test.ts`. Module pur : aucune lecture de la base ici.
  */
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export type DomainKey = "structure" | "rh" | "haccp" | "achats" | "finance" | "clients" | "outils" | "securite";
 
@@ -13,10 +14,10 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Comptes et sécurité",
     hint: "Connexions, appareils, journal « qui a fait quoi », conservation",
     match: [
-      /^(users|sessions|known_devices|auth_throttle|mfa_challenges|recovery_codes|account_invites|push_subscriptions|tablet_devices|clock_pins)$/,
+      /^(users|user_photos|sessions|known_devices|auth_throttle|mfa_challenges|recovery_codes|account_invites|push_subscriptions|tablet_devices|clock_pins)$/,
       /^audit_/,
       /^db_/,
-      /^(sensitive_views|file_downloads|retention_|privacy_requests)/,
+      /^(sensitive_views|file_downloads|retention_|privacy_requests|envois_uniques)/,
     ],
   },
   {
@@ -25,7 +26,8 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     hint: "Organisations, sociétés, établissements, membres, réglages",
     match: [
       /^(organizations|companies|company_holdings|establishments?|establishment_|memberships?|membership_)/,
-      /^(platform_settings|client_measures|billing_accounts|billing_einvoices|billing_payers|billing_subscriptions|billing_trials)$/,
+      /^(platform_settings|platform_costs|platform_incidents|client_measures|change_marks)$/,
+      /^billing_/,
       /^(dashboard_layouts|notification|notifications)/,
     ],
   },
@@ -44,7 +46,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "HACCP et hygiène",
     hint: "Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance",
     match: [
-      /^(lab_|haccp_|temperature_|thermometer_|cleaning_|checklist_|cooling_|oil_checks|trace_label|kitchen_labels|product_temperature|product_recalls|alimconfiance_|pest_control_|reception_control|allergen_|dish_quality|incidents|logbook_|duerp_|equipment|maintenance_|regulatory_|compliance_|inspection_shares|register_entries|posting_records|task_)/,
+      /^(lab_|haccp_|temperature_|thermometer_|cleaning_|checklist_|cooling_|oil_checks|trace_label|kitchen_labels|product_temperature|product_recalls|alimconfiance_|pest_control_|reception_control|allergen_|dish_quality|incidents|logbook_|duerp_|equipment|maintenance_|regulatory_|compliance_|inspection_shares|register_entries|safety_devices|accident_records|posting_records|task_)/,
     ],
   },
   {
@@ -93,7 +95,10 @@ const SECRET = /(_enc$|password|_hash$|^hash$|token|secret|api_key|private_key|^
  */
 const PERSONAL = new RegExp(
   [
-    "(^|_)(first|last|birth|display|full|maiden|contact|client|customer|guest|holder|account_holder)_?name$",
+    "(^|_)(first|last|birth|display|full|maiden|contact|client|customer|guest|holder)_?name$",
+    // Personnes citées dans un registre ou un document : accidenté, témoin, technicien, signataire, serveur… (C14-150).
+    "(^|_)(person|signer|signed|responsible|validator|technician|beneficiary|answered|accepted|created_by|validated_by|published_by|from|server|subject)_(name|label)$",
+    "^(account_holder|witness|author|username|contact|replaced_person|done_by|performed_by|prepared_by|recipients)$",
     "^name$",
     "^nickname$",
     "e?mail",
@@ -123,6 +128,7 @@ const PERSONAL = new RegExp(
     "image",
     "selfie",
     "(^|_)notes?$",
+    "^content_text$",
     "comment",
     "message",
     "request$",
@@ -140,6 +146,13 @@ const NAME_IS_THING =
 /** Toujours personnel, quel que soit le suffixe ou le type (titre de séjour, santé, identité). */
 const ALWAYS_PERSONAL =
   /^(gender|sex|work_permit_.*|birth_.*|nationality|social_security.*|disability|medical_.*|reinforced_medical|family_situation)$/;
+
+/**
+ * Nombres et codes qui parlent d'une seule personne : salaire, prime, acompte, motif d'absence, mutuelle, dossier rangé en
+ * « Santé », numéro au registre du personnel, note d'un candidat, niveau d'un salarié, carte de fidélité (son code ouvre la carte du client). Le type de la colonne ne les protège pas (C13-049).
+ */
+const PERSONAL_COLUMNS =
+  /^(employee_contracts\.(hourly_rate_gross|monthly_gross)|payroll_bonuses\.amount_gross|payroll_deductions\.(amount|kind)|(planning_absences|absence_requests)\.kind|employee_health_coverages\.(kind|employee_share|employer_share)|employee_files\.category|employee_transport_(allowances|passes)\.(amount|monthly_amount)|loyalty_cards\.code|employees\.registry_number|candidates\.rating|employee_skills\.level)$/;
 
 export type ColumnClass = "secret" | "personnel" | "normal";
 /** Types qui ne portent jamais une donnée personnelle à eux seuls (oui/non, nombres, identifiants, horodatages). */
@@ -160,7 +173,7 @@ const PLAIN_TYPES = new Set([
 export function classifyColumn(table: string, column: string, dataType?: string): ColumnClass {
   const c = column.toLowerCase();
   if (/_enc$/.test(c)) return "secret";
-  if (ALWAYS_PERSONAL.test(c)) return "personnel";
+  if (ALWAYS_PERSONAL.test(c) || PERSONAL_COLUMNS.test(`${table}.${c}`)) return "personnel";
   if (
     c === "id" ||
     /(_id|_at|_on|_count|_kind|_status|_type|_mime|_size|_required|_enabled|_mode|_format|_tokens|_last4)$/.test(c)
@@ -224,7 +237,12 @@ export function previewCell(table: string, column: string, value: unknown, dataT
   if (cls === "secret") return "[secret]";
   if (cls === "personnel") return "••••";
   if (!previewShowsValue(table, column, dataType)) return "[texte]";
-  if (value instanceof Date) return value.toISOString().slice(0, 16).replace("T", " ");
+  if (value instanceof Date) return fmtDateTime(value);
+  // Une lecture directe rend l'heure en texte et en UTC : l'afficher telle quelle décalait d'une ou deux heures.
+  if (typeof value === "string" && dataType?.startsWith("timestamp with time zone")) {
+    const at = new Date(value.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
+    if (!Number.isNaN(at.getTime())) return fmtDateTime(at);
+  }
   if (Buffer.isBuffer(value)) return `[binaire ${value.length} o]`;
   const s = typeof value === "object" ? JSON.stringify(value) : String(value);
   if (/^data:/.test(s)) return "[fichier]";

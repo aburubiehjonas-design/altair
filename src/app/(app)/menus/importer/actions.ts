@@ -9,6 +9,7 @@ import {
   type RecipeImportPlan,
   type RecipeImportResult,
 } from "@/lib/services/purchasing/recipe-import";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 export type RecipeImportState =
@@ -20,13 +21,13 @@ export type RecipeImportState =
 async function fileOf(f: FormData) {
   const x = f.get("file");
   if (!(x instanceof File) || !x.size) throw new RecipeFileError("Choisissez un fichier Excel (.xlsx) ou CSV.");
-  return { name: x.name, bytes: new Uint8Array(await x.arrayBuffer()) };
+  return { name: x.name, bytes: await octetsRecus(x) };
 }
 const fail = (e: unknown): RecipeImportState => {
   if (e instanceof RecipeFileError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[fiches] import", e);
-  return { status: "error", message: "Erreur technique : fichier non importé." };
+  return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };
 
 /** Lit le fichier et montre ce qui sera créé ; rien n'est enregistré. */

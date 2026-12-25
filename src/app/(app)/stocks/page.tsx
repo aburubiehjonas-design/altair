@@ -1,4 +1,6 @@
-import { trouve } from "@/lib/format/sans-accent";
+import { unitCount } from "@/lib/format/quantite";
+import { pluriel } from "@/lib/format/pluriel";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,7 +10,8 @@ import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-libra
 import { Download, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { stockLevels, productVocabulary, type StockRow } from "@/lib/services/purchasing/products";
+import { stockLevels, type StockRow } from "@/lib/services/purchasing/stocks-niveaux";
+import { productVocabulary } from "@/lib/services/purchasing/products";
 import { Money, formatEUR, formatQuantity, formatUnitPrice, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import {
@@ -21,6 +24,8 @@ import {
   buttonClass,
   tableClass,
 } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../scope-data";
 
@@ -28,6 +33,8 @@ export const metadata: Metadata = { title: "Stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const STALE_DAYS = 90;
+/** Produits par page : 210 lignes faisaient 15 600 px au téléphone (C03-022). */
+const PAGE = 30;
 
 const statusBadge = (r: StockRow) =>
   ({
@@ -42,15 +49,18 @@ function theoCell(r: StockRow) {
   const t = r.theoretical;
   if (!t) return <span className="text-xs font-normal text-muted">Donnée manquante</span>;
   // Donnée manquante d'abord : sans inventaire validé ou sans vente importée, rien n'est mesuré (ni couvert, ni non couvert).
-  if (t.consumed === null || t.quantity === null)
+  if (t.consumed === null || t.quantity === null) {
+    const reason = r.uncounted
+      ? "Case laissée vide au dernier inventaire : stock inconnu."
+      : t.since
+        ? "Aucune vente importée depuis le dernier inventaire."
+        : "Aucun inventaire validé.";
     return (
-      <span
-        className="text-xs font-normal text-muted"
-        title={t.since ? "Aucune vente importée depuis le dernier inventaire." : "Aucun inventaire validé."}
-      >
+      <span data-manque={reason} className="text-xs font-normal text-muted" title={reason}>
         Donnée manquante
       </span>
     );
+  }
   if (!t.covered)
     return (
       <span className="text-xs text-muted" title={t.warnings.join(" ")}>
@@ -58,13 +68,13 @@ function theoCell(r: StockRow) {
       </span>
     );
   const title = [
-    `Stock en continu (${formatQuantity(r.quantity!)} : dernier inventaire + entrées − pertes) − consommation théorique (${formatQuantity(t.consumed)} ${r.item.unit}) depuis l'inventaire du ${day(t.since!)}.`,
+    `Stock en continu (${formatQuantity(r.quantity!)} : dernier inventaire + entrées − pertes) − consommation théorique (${unitCount(t.consumed, r.item.unit)}) depuis l'inventaire du ${day(t.since!)}.`,
     "Estimation de gestion : ventes × fiches techniques.",
     ...t.warnings,
   ].join(" ");
   return (
     <span title={title} className={t.quantity.lt(0) ? "text-danger" : undefined}>
-      {formatQuantity(t.quantity)} {r.item.unit}
+      {unitCount(t.quantity, r.item.unit)}
       {t.warnings.length > 0 && (
         <span className="ml-1 text-xs text-warning" aria-label="Avertissement">
           !
@@ -107,8 +117,7 @@ export default async function StockPage({
   const rows = all.filter(
     (r) =>
       (!q ||
-        trouve(r.item.name, q) ||
-        trouve(r.item.supplierRef, q) ||
+        trouveMots(`${r.item.name} ${r.item.supplierRef ?? ""}`, q) ||
         (r.item.barcode ?? "") === q.replace(/\s/g, "")) &&
       (!fam || r.item.family === fam) &&
       (!zone || r.item.storageZone === zone) &&
@@ -116,10 +125,17 @@ export default async function StockPage({
         (view === "alertes" && (r.status === "rupture" || r.status === "sous_minimum")) ||
         (view === "sans-mouvement" && (!r.lastMovement || daysBetween(r.lastMovement, today) > STALE_DAYS))),
   );
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(one("p"))) || 1));
+  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
+  const pageHref = (p: number) =>
+    `/stocks?${new URLSearchParams({ e: est, q: one("q"), famille: fam, zone, vue: view, p: String(p) })}`;
   const known = all.filter((r) => r.quantity !== null);
   const totalValue = Money.sum(known.map((r) => r.value ?? Money.zero()));
   const alerts = all.filter((r) => r.status === "rupture" || r.status === "sous_minimum").length;
-  const noInventory = all.length > 0 && !known.length;
+  const uncounted = all.filter((r) => r.uncounted).length;
+  const noPrice = known.filter((r) => r.value === null && r.quantity!.gt(0)).length;
+  const noInventory = all.length > 0 && !known.length && !uncounted;
   const exportQs = new URLSearchParams({ e: est }).toString();
   const coverage = all[0]?.theoretical?.coverage ?? null;
   return (
@@ -141,19 +157,27 @@ export default async function StockPage({
           </div>
         }
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>section]:p-5">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 [&>section]:p-5">
         <Card>
           <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Valeur du stock HT</p>
-          <p className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">
+          <p
+            className={`num mt-2 font-bold ${known.length ? "whitespace-nowrap text-h2 leading-none tracking-[-0.035em]" : "text-body"}`}
+          >
             {known.length ? formatEUR(totalValue) : "Donnée manquante"}
           </p>
           <p className="mt-1 text-xs text-muted">
             {all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion
+            {uncounted > 0 && ` · hors ${pluriel(uncounted, "produit non compté", "produits non comptés")}`}
+            {noPrice > 0 && ` · hors ${pluriel(noPrice, "produit sans prix", "produits sans prix")}`}
           </p>
         </Card>
         <Card>
           <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Produits en alerte</p>
-          <p className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">{known.length ? alerts : "—"}</p>
+          <p
+            className={`num mt-2 font-bold ${known.length ? "text-h1 leading-none tracking-[-0.035em]" : "text-body"}`}
+          >
+            {known.length ? alerts : "Donnée manquante"}
+          </p>
           <p className="mt-1 text-xs text-muted">Rupture ou sous le minimum</p>
         </Card>
         <Card>
@@ -166,17 +190,17 @@ export default async function StockPage({
         ) : (
           <Card>
             <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Couverture des ventes</p>
-            <p className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">Donnée manquante</p>
+            <p className="mt-2 text-body font-bold">Donnée manquante</p>
           </Card>
         )}
       </div>
       <Card>
         <form
           method="get"
-          className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]"
+          className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]"
           aria-label="Filtrer le stock"
         >
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="s-e" className="mb-1.5 block text-meta font-medium text-fg">
               Établissement
             </label>
@@ -188,7 +212,7 @@ export default async function StockPage({
               ))}
             </Select>
           </div>
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="s-q" className="mb-1.5 block text-meta font-medium text-fg">
               Rechercher
             </label>
@@ -201,7 +225,9 @@ export default async function StockPage({
             <Select id="s-f" name="famille" defaultValue={fam} className="h-9 text-meta">
               <option value="">Toutes</option>
               {vocab.families.map((f) => (
-                <option key={f}>{f}</option>
+                <option key={f} value={f}>
+                  {f}
+                </option>
               ))}
             </Select>
           </div>
@@ -212,7 +238,9 @@ export default async function StockPage({
             <Select id="s-z" name="zone" defaultValue={zone} className="h-9 text-meta">
               <option value="">Toutes</option>
               {vocab.zones.map((z) => (
-                <option key={z}>{z}</option>
+                <option key={z} value={z}>
+                  {z}
+                </option>
               ))}
             </Select>
           </div>
@@ -241,7 +269,8 @@ export default async function StockPage({
         )}
         {noInventory && (
           <p className="mb-4 rounded-tile border border-info/25 bg-info/8 px-4 py-3 text-xs leading-relaxed text-info">
-            Aucun inventaire validé pour cet établissement : le stock part d&apos;un premier comptage.{" "}
+            Aucun inventaire validé pour cet établissement : quantités, valeur et état sont une donnée manquante. Ils
+            s&apos;affichent dès le premier comptage.{" "}
             <Link href="/stocks/inventaires" className="underline">
               Faire un inventaire
             </Link>
@@ -265,29 +294,30 @@ export default async function StockPage({
           <p className="py-6 text-center text-sm text-muted">Aucun produit ne correspond aux filtres.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS_TROIS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
               <thead>
                 <tr>
                   <th>Produit</th>
-                  <th className="text-right">En stock</th>
-                  <th
-                    className="text-right"
-                    title="Stock en continu (dernier inventaire + entrées − pertes) − consommation théorique (ventes × fiches) depuis le dernier inventaire. Estimation de gestion, ne remplace pas le stock en continu."
-                  >
-                    Théorique
-                  </th>
-                  <th className="text-right">Minimum</th>
-                  <th className="text-right">Cible</th>
-                  <th className="text-right">À commander</th>
+                  {!noInventory && <th className="text-right">En stock</th>}
+                  {!noInventory && (
+                    <th
+                      className="text-right"
+                      title="Stock en continu (dernier inventaire + entrées − pertes) − consommation théorique (ventes × fiches) depuis le dernier inventaire. Estimation de gestion, ne remplace pas le stock en continu."
+                    >
+                      Théorique
+                    </th>
+                  )}
+                  <th className="text-right">Minimum / cible</th>
+                  {!noInventory && <th className="text-right">À commander</th>}
                   <th className="text-right">Dernier prix HT</th>
-                  <th className="text-right">Valeur HT</th>
-                  <th>État</th>
+                  {!noInventory && <th className="text-right">Valeur HT</th>}
+                  {!noInventory && <th>État</th>}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {shown.map((r) => (
                   <tr key={r.item.id}>
-                    <td>
+                    <td className="case-large -order-2">
                       <span className="flex items-start gap-3">
                         <ProductThumb
                           src={productImage(r.item.name, r.item.family, r.item.category, own.get(r.item.id))}
@@ -307,24 +337,48 @@ export default async function StockPage({
                         </span>
                       </span>
                     </td>
-                    <td className="num text-right font-medium">
-                      {r.quantity === null ? (
-                        <span className="text-xs font-normal text-muted">Donnée manquante</span>
-                      ) : (
-                        `${formatQuantity(r.quantity)} ${r.item.unit}`
-                      )}
+                    {!noInventory && (
+                      <td data-label="En stock" className="num text-right font-medium">
+                        {r.quantity === null ? (
+                          <span
+                            className="text-xs font-normal text-muted"
+                            title={
+                              r.uncounted ? "Case laissée vide au dernier inventaire." : "Aucun inventaire validé."
+                            }
+                          >
+                            {r.uncounted ? "Non compté" : "Donnée manquante"}
+                          </span>
+                        ) : (
+                          unitCount(r.quantity, r.item.unit)
+                        )}
+                      </td>
+                    )}
+                    {!noInventory && (
+                      <td
+                        data-label="Théorique"
+                        className={`num text-right ${vide(r.quantity === null)}`}
+                        data-theoretical={r.item.name}
+                      >
+                        {theoCell(r)}
+                      </td>
+                    )}
+                    <td
+                      data-label="Minimum / cible"
+                      className={`num whitespace-nowrap text-right text-muted ${vide(!r.minStock && !r.targetStock)}`}
+                    >
+                      {r.minStock || r.targetStock
+                        ? `${r.minStock ? formatQuantity(r.minStock) : "—"} / ${r.targetStock ? formatQuantity(r.targetStock) : "—"}`
+                        : "—"}
                     </td>
-                    <td className="num text-right" data-theoretical={r.item.name}>
-                      {theoCell(r)}
-                    </td>
-                    <td className="num text-right text-muted">{r.minStock ? formatQuantity(r.minStock) : "—"}</td>
-                    <td className="num text-right text-muted">{r.targetStock ? formatQuantity(r.targetStock) : "—"}</td>
-                    <td className="num text-right">
-                      {r.toOrder && r.toOrder.gt(0) ? `${formatQuantity(r.toOrder)} ${r.item.unit}` : "—"}
-                    </td>
-                    <td className="num text-right">
+                    {!noInventory && (
+                      <td data-label="À commander" className={`num text-right ${vide(!r.toOrder?.gt(0))}`}>
+                        {r.toOrder && r.toOrder.gt(0) ? unitCount(r.toOrder, r.item.unit) : "—"}
+                      </td>
+                    )}
+                    <td data-label="Dernier prix HT" className="num text-right">
                       {r.price ? (
                         <span
+                          className="whitespace-nowrap"
                           title={
                             r.price.source === "catalogue"
                               ? "Prix catalogue (aucune facture)"
@@ -335,39 +389,51 @@ export default async function StockPage({
                           {r.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted">Donnée manquante</span>
-                      )}
-                    </td>
-                    <td className="num text-right">
-                      {r.value ? (
-                        <span
-                          title={
-                            r.unitCost && r.method !== "dernier_prix"
-                              ? `Coût unitaire retenu : ${formatUnitPrice(r.unitCost.toString())}`
-                              : undefined
-                          }
-                        >
-                          {formatEUR(r.value)}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td>
-                      {statusBadge(r)}
-                      {r.levelSource === "theorique" && (
-                        <span
-                          className="ml-1 text-xs text-muted"
-                          title="État et quantité à commander calculés sur le stock théorique (réglage de l'établissement)"
-                        >
-                          théo.
+                        <span data-manque="Aucun prix d'achat connu pour ce produit." className="text-xs text-muted">
+                          Donnée manquante
                         </span>
                       )}
                     </td>
+                    {!noInventory && (
+                      <td data-label="Valeur HT" className={`num text-right ${vide(r.quantity === null && !r.value)}`}>
+                        {r.value ? (
+                          <span
+                            title={
+                              r.unitCost && r.method !== "dernier_prix"
+                                ? `Coût unitaire retenu : ${formatUnitPrice(r.unitCost.toString())}`
+                                : undefined
+                            }
+                          >
+                            {formatEUR(r.value)}
+                          </span>
+                        ) : (
+                          <span
+                            data-manque="Il manque le prix ou le comptage d'un produit pour calculer sa valeur."
+                            className="text-xs text-muted"
+                          >
+                            Donnée manquante
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    {!noInventory && (
+                      <td data-label="État" className="-order-1">
+                        {statusBadge(r)}
+                        {r.levelSource === "theorique" && (
+                          <span
+                            className="ml-1 text-xs text-muted"
+                            title="État et quantité à commander calculés sur le stock théorique (réglage de l'établissement)"
+                          >
+                            théo.
+                          </span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
+            <Pager page={page} pages={pages} href={pageHref} />
             <p className="mt-3 text-xs text-muted">
               {rows.length} produit{rows.length > 1 ? "s" : ""} · stock au {day(today)} · « cat. » = prix catalogue
               saisi sur la fiche, faute de facture.

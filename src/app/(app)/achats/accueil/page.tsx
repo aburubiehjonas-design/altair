@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { draftsToFinish, orderCounts } from "@/lib/services/purchasing/orders";
+import { draftsToFinish, orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { ordersToTransmit } from "@/lib/services/purchasing/order-mail";
 import { listInventories } from "@/lib/services/purchasing/stock";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
@@ -234,16 +234,19 @@ export default async function PurchasingHome({
                 <span className={`min-w-0 flex-1 font-semibold ${st.done ? "text-muted line-through" : ""}`}>
                   {st.title}
                 </span>
-                {!st.done &&
-                  st.links.map((l) => (
-                    <Link
-                      key={l.href}
-                      href={l.href}
-                      className="rounded-btn bg-accent px-3 py-1.5 text-sm font-semibold text-white touch-manipulation"
-                    >
-                      {l.label}
-                    </Link>
-                  ))}
+                {!st.done && st.links.length > 0 && (
+                  <div className="flex gap-2 max-sm:w-full max-sm:pl-10">
+                    {st.links.map((l) => (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        className="inline-flex min-h-11 items-center rounded-btn bg-accent px-3 text-sm font-semibold text-white touch-manipulation"
+                      >
+                        {l.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </li>
             ))}
           </ol>
@@ -268,7 +271,9 @@ export default async function PurchasingHome({
                   <t.icon className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{t.title}</span>
+                  <span className="line-clamp-2 break-words font-semibold" title={t.title}>
+                    {t.title}
+                  </span>
                   {/* Tour 12 (v0.859) : un nom de restaurant de 80 caractères prenait 5 lignes ; 2 lignes au plus, texte
                       entier au survol. */}
                   <span

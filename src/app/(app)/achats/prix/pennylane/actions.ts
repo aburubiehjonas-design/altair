@@ -10,7 +10,7 @@ import {
   confirmInvoiceLabel,
   createItemFromInvoiceLabel,
 } from "@/lib/services/finance/pennylane-prices";
-import { ProductError } from "@/lib/services/purchasing/products";
+import { ProductError } from "@/lib/services/purchasing/products-commun";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 
@@ -26,7 +26,7 @@ function message(e: unknown): string {
   if (e instanceof PennylanePriceError || e instanceof ProductError || e instanceof PermissionDeniedError)
     return e.message;
   console.error("[prix pennylane]", e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }
 
 /** Relie un libellé de facture à un article (ou le marque « pas un produit stocké »). */

@@ -1,4 +1,5 @@
 import { assertPeriod, daysInPeriod, type Period } from "@/lib/finance";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const PARIS_DAY = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Paris",
@@ -48,6 +49,8 @@ export function parseScope(
   let error: string | null = null;
   try {
     assertPeriod(period);
+    // « 9999-12-31 » est une date bien écrite que les services refusent : période par défaut, pas une page en erreur.
+    if (!isCalendarDay(period.from) || !isCalendarDay(period.to)) throw new Error("Année hors limites");
     if (daysInPeriod(period) > MAX_PERIOD_DAYS) throw new Error("Période limitée à 3 ans.");
   } catch (e) {
     error = `Période invalide : ${(e as Error).message}. Période par défaut appliquée.`;

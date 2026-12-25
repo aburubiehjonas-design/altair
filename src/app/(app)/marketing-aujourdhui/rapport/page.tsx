@@ -1,11 +1,14 @@
+import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { MONTH_RE, monthTitle, previousMonth, reportLines } from "@/lib/marketing/monthly-report";
 import { marketingMonthlyReport, monthlyReportSetting } from "@/lib/services/marketing/monthly-report";
 import { ActionForm } from "@/components/ui/action-form";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { PrintButton } from "@/components/ui/print-button";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -25,6 +28,9 @@ export default async function MonthlyReportPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
+  // Ni les avis ni le marketing : page « Accès refusé » au lieu d'une erreur (chantier 13, C13-004).
+  if (!hasPermission(s.ctx, "reviews.view") && !hasPermission(s.ctx, "marketing.view"))
+    redirect("/acces-refuse?permission=marketing.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -54,9 +60,19 @@ export default async function MonthlyReportPage({
     <>
       <PageHeader
         eyebrow={`Marketing · ${est.name}`}
-        title={`Rapport de ${monthTitle(month)}`}
+        title={`Rapport ${deMois(monthTitle(month))}`}
         description={month === current ? "Mois en cours : les chiffres ne sont pas définitifs." : undefined}
-        actions={<PrintButton />}
+        actions={
+          <>
+            <EstablishmentPicker
+              action="/marketing-aujourdhui/rapport"
+              establishments={scope.establishments}
+              selected={est.id}
+              keep={{ mois: month }}
+            />
+            <PrintButton />
+          </>
+        }
       />
       <nav className="mb-4 flex flex-wrap gap-2 print:hidden" aria-label="Choisir le mois">
         <Link href={nav(previousMonth(month))} className={link}>
@@ -80,15 +96,17 @@ export default async function MonthlyReportPage({
           </Card>
         ))}
       </div>
-      <Card className="mt-4 print:hidden" data-monthly-mail={setting.by ? "on" : "off"}>
+      <Card className="mt-4 print:hidden" data-monthly-mail={setting.receives ? "on" : "off"}>
         <CardTitle hint="Le 1er de chaque mois à partir de 8 h, pour le mois écoulé. Seule la personne qui le demande le reçoit, avec ses droits.">
           Recevoir ce résumé par e-mail
         </CardTitle>
         <p className="mt-1 text-sm text-muted">
           {setting.by
-            ? setting.mine
-              ? "Vous le recevez chaque mois."
-              : `${setting.byName ?? "Une autre personne"} le reçoit chaque mois.`
+            ? !setting.receives
+              ? `${setting.byName ?? "La personne qui le recevait"} n'a plus accès à ce résumé : personne ne le reçoit.`
+              : setting.mine
+                ? "Vous le recevez chaque mois."
+                : `${setting.byName ?? "Une autre personne"} le reçoit chaque mois.`
             : "Aucun envoi pour l'instant."}
           {setting.last ? ` Dernier envoi : ${monthTitle(setting.last)}.` : ""}
         </p>

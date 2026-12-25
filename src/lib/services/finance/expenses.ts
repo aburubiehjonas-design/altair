@@ -1,6 +1,7 @@
+import { cache } from "react";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -9,6 +10,7 @@ import {
   EXPENSE_CATEGORY_CODES,
   Money,
   RECURRENCE_CODES,
+  addDays,
   dedupPurchaseWindow,
   detectDoubleCounting,
   expandExpenses,
@@ -27,17 +29,22 @@ import {
   type Period,
   type Recurrence,
 } from "@/lib/finance";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
+import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
+import { deliveredOrderOf, stockEntryDate } from "@/lib/services/purchasing/stock-entry-date";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 // Deux décimales au plus : « 1.200 » (point des milliers) devenait 1,20 € sans rien dire.
 const decimalStr = z
   .string()
@@ -76,10 +83,14 @@ export const expenseSchema = z
       .transform((v) => v?.trim() || null),
   })
   .superRefine((v, c) => {
-    const ok = (d: string | null) => d === null || /^\d{4}-\d{2}-\d{2}$/.test(d);
+    const ok = (d: string | null) => d === null || isCalendarDay(d);
     if (v.recurrence === "none") {
       if (!v.periodEnd || !ok(v.periodEnd))
-        c.addIssue({ code: "custom", message: "Date au format AAAA-MM-JJ", path: ["periodEnd"] });
+        c.addIssue({
+          code: "custom",
+          message: "Date incomplète : choisissez le jour, le mois et l'année.",
+          path: ["periodEnd"],
+        });
       else if (v.periodStart > v.periodEnd)
         c.addIssue({ code: "custom", message: "La fin de période doit suivre le début", path: ["periodEnd"] });
       if (v.recurrenceUntil)
@@ -89,7 +100,11 @@ export const expenseSchema = z
           path: ["recurrenceUntil"],
         });
     } else if (!ok(v.recurrenceUntil))
-      c.addIssue({ code: "custom", message: "Date au format AAAA-MM-JJ", path: ["recurrenceUntil"] });
+      c.addIssue({
+        code: "custom",
+        message: "Date incomplète : choisissez le jour, le mois et l'année.",
+        path: ["recurrenceUntil"],
+      });
     else if (v.recurrenceUntil && v.recurrenceUntil < v.periodStart)
       c.addIssue({
         code: "custom",
@@ -113,28 +128,32 @@ export async function createExpense(ctx: AccessContext, input: z.input<typeof ex
     from: data.periodStart,
     to: data.recurrence === "none" ? periodEnd : (data.recurrenceUntil ?? "9999-12-31"),
   });
+  const saisie = {
+    organizationId: ctx.organizationId,
+    establishmentId: data.establishmentId,
+    category: data.category,
+    label: data.label,
+    supplier: data.supplier,
+    periodStart: data.periodStart,
+    periodEnd,
+    amountHt: b.ht.toFixed(),
+    vatRate: b.rate.toFixed(4),
+    vatAmount: b.vat.toFixed(),
+    amountTtc: b.ttc.toFixed(),
+    dataStatus: data.dataStatus,
+    source: "manual" as const,
+    recurrence: data.recurrence,
+    recurrenceUntil: data.recurrence === "none" ? null : data.recurrenceUntil,
+    createdBy: ctx.userId,
+  };
   const [row] = await dbx.transaction(async (tx) => {
-    const r = await tx
-      .insert(schema.expenseEntries)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: data.establishmentId,
-        category: data.category,
-        label: data.label,
-        supplier: data.supplier,
-        periodStart: data.periodStart,
-        periodEnd,
-        amountHt: b.ht.toFixed(),
-        vatRate: b.rate.toFixed(4),
-        vatAmount: b.vat.toFixed(),
-        amountTtc: b.ttc.toFixed(),
-        dataStatus: data.dataStatus,
-        source: "manual",
-        recurrence: data.recurrence,
-        recurrenceUntil: data.recurrence === "none" ? null : data.recurrenceUntil,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    // Une charge envoyée deux fois compterait double dans le bénéfice.
+    const deja = await dejaSaisi(tx, schema.expenseEntries, `charge:${data.establishmentId}`, {
+      ...saisie,
+      deletedAt: null,
+    });
+    if (deja) return [deja];
+    const r = await tx.insert(schema.expenseEntries).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -151,8 +170,9 @@ export async function createExpense(ctx: AccessContext, input: z.input<typeof ex
 /** Suppression logique tracée : la ligne reste en base avec motif, auteur et date. */
 export async function deleteExpense(ctx: AccessContext, input: { id: string; reason: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "expenses.delete");
-  const reason = input.reason.trim();
+  const reason = motifSaisi(input.reason);
   if (reason.length < 3) throw new DomainError("Un motif de suppression est obligatoire.");
+  if (!isUuid(input.id)) throw new NotFoundError("Charge introuvable.");
   const [before] = await dbx
     .select()
     .from(schema.expenseEntries)
@@ -186,6 +206,57 @@ export async function deleteExpense(ctx: AccessContext, input: { id: string; rea
   });
 }
 
+export class StopExpenseError extends DomainError {}
+
+/**
+ * Arrête une charge récurrente (C19-047) : dernier jour compté, les échéances passées restent dans le résultat. Avant, il
+ * fallait la supprimer, ce qui l'effaçait aussi des mois passés, et c'était impossible dès qu'un mois était clôturé.
+ * Un nouveau montant (loyer révisé) : arrêter l'ancienne la veille, puis saisir la nouvelle. Seuls les jours qui changent
+ * doivent être dans des mois ouverts. Droit « expenses.delete », tracé.
+ */
+export async function stopExpense(ctx: AccessContext, input: { id: string; lastDay: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "expenses.delete");
+  const x = schema.expenseEntries;
+  if (!z.string().uuid().safeParse(input.id).success)
+    throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+  if (!isCalendarDay(input.lastDay)) throw new StopExpenseError("Indiquez le dernier jour compté.");
+  const [before] = await dbx
+    .select()
+    .from(x)
+    .where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
+  if (!before) throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, before.establishmentId, dbx);
+  if (before.recurrence === "none") throw new StopExpenseError("Cette charge ne se répète pas : rien à arrêter.");
+  if (input.lastDay < before.periodStart)
+    throw new StopExpenseError(
+      `Cette charge commence le ${before.periodStart.split("-").reverse().join("/")} : le dernier jour ne peut pas être avant. Pour l'enlever entièrement, supprimez-la.`,
+    );
+  const until = before.recurrenceUntil;
+  if (until === input.lastDay) return;
+  // Jours dont le montant change : entre l'ancienne fin et la nouvelle, à partir du lendemain de la plus proche.
+  await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, {
+    from: addDays(until !== null && until < input.lastDay ? until : input.lastDay, 1),
+    to: until === null ? "9999-12-31" : until > input.lastDay ? until : input.lastDay,
+  });
+  await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(x)
+      .set({ recurrenceUntil: input.lastDay })
+      .where(and(eq(x.id, before.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)))
+      .returning({ id: x.id });
+    if (!done.length) throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "expense.stop",
+      entityType: "expense",
+      entityId: before.id,
+      before: { recurrenceUntil: until },
+      after: { recurrenceUntil: input.lastDay },
+    });
+  });
+}
+
 /**
  * Charges actives qui touchent la fenêtre analysée : période qui la chevauche, ou charge récurrente
  * commencée avant sa fin et pas encore terminée à son début.
@@ -207,6 +278,8 @@ export async function listExpenses(
         eq(x.organizationId, ctx.organizationId),
         inArray(x.establishmentId, establishmentIds),
         isNull(x.deletedAt),
+        // Salaires et cotisations : à qui lit le coût du travail (C13-112, C13-123), ou à la personne qui les a notés.
+        seesLaborCost(ctx) ? undefined : or(ne(x.category, "payroll"), eq(x.createdBy, ctx.userId)),
         lte(x.periodStart, period.to),
         or(
           gte(x.periodEnd, period.from),
@@ -267,6 +340,7 @@ export async function expenseInputsForDedup(
 /**
  * Achats nets par pièce et par catégorie (HT signé : avoir négatif), pièces annulées exclues, datés du jour de la facture,
  * filtrés sur l'organisation. Base du coût des marchandises (FIN-RESULT-001) et du double comptage (FIN-RESULT-002).
+ * `withDeliveries` : ajoute les pièces datées hors de la période mais livrées dedans (coût des marchandises, C19-216).
  * Interne aux services : l'appelant vérifie la permission et le périmètre d'établissements.
  */
 export async function queryPurchaseLines(
@@ -274,8 +348,40 @@ export async function queryPurchaseLines(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
-): Promise<CogsPurchaseInput[]> {
+  opts: { withDeliveries?: boolean } = {},
+): Promise<readonly CogsPurchaseInput[]> {
   if (!establishmentIds.length) return [];
+  // Une période n'est relue que si une facture, une ligne ou un fournisseur a changé.
+  if (dbx !== defaultDb) return purchaseLinesUncached(ctx, establishmentIds, period, dbx, opts);
+  const org = ctx.organizationId,
+    ids = [...establishmentIds].sort();
+  return KEPT_LINES.lire(
+    `${org}|${ids.join(",")}|${period.from}|${period.to}|${opts.withDeliveries ? 1 : 0}`,
+    () => linesPrint(org, Boolean(opts.withDeliveries)),
+    () => purchaseLinesUncached(ctx, ids, period, dbx, opts),
+  );
+}
+
+/** Empreinte des achats de l'organisation (commandes : seules les reçues comptent), relue à chaque page, une seule fois par page (plusieurs périodes la demandent). */
+const linesPrint = cache((org: string, withDeliveries: boolean) =>
+  empreinteDe(defaultDb, [
+    { suivie: "purchase_invoices", org },
+    { suivie: "purchase_invoice_lines", org },
+    { suivie: "suppliers", org },
+    // Le motif d'un avoir décide de son jour d'entrée en stock (neverDelivered).
+    { table: schema.creditRequestLines, where: eq(schema.creditRequestLines.organizationId, org) },
+    ...(withDeliveries ? [{ suivie: "purchase_orders" as const, org, recues: true }] : []),
+  ]),
+);
+const KEPT_LINES = new LectureGardee<readonly CogsPurchaseInput[]>((v) => v.length, 60_000);
+
+async function purchaseLinesUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB,
+  opts: { withDeliveries?: boolean } = {},
+): Promise<CogsPurchaseInput[]> {
   const i = schema.purchaseInvoices,
     l = schema.purchaseInvoiceLines;
   const rows = await dbx
@@ -284,6 +390,7 @@ export async function queryPurchaseLines(
       establishmentId: i.establishmentId,
       kind: i.kind,
       date: i.invoiceDate,
+      stockDate: sql<string>`(${stockEntryDate()})::text`,
       status: i.dataStatus,
       category: l.category,
       lineHt: l.lineHt,
@@ -294,20 +401,28 @@ export async function queryPurchaseLines(
     .from(l)
     .innerJoin(i, eq(i.id, l.invoiceId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, i.supplierId))
+    .leftJoin(schema.purchaseOrders, deliveredOrderOf())
     .where(
       and(
         eq(i.organizationId, ctx.organizationId),
         eq(l.organizationId, ctx.organizationId),
         inArray(i.establishmentId, establishmentIds),
-        gte(i.invoiceDate, period.from),
-        lte(i.invoiceDate, period.to),
+        or(
+          and(gte(i.invoiceDate, period.from), lte(i.invoiceDate, period.to)),
+          opts.withDeliveries
+            ? and(
+                gte(schema.purchaseOrders.receivedDate, period.from),
+                lte(schema.purchaseOrders.receivedDate, period.to),
+              )
+            : undefined,
+        ),
         isNull(i.cancelledAt),
       ),
     );
   const grouped = new Map<string, CogsPurchaseInput & { total: Money }>();
   for (const r of rows) {
     const amount = r.kind === "credit_note" ? Money.of(r.lineHt).negate() : Money.of(r.lineHt);
-    const key = `${r.invoiceId}:${r.category}`;
+    const key = `${r.invoiceId}:${r.category}:${r.stockDate}`;
     const cur = grouped.get(key);
     if (cur) {
       cur.total = cur.total.add(amount);
@@ -318,6 +433,7 @@ export async function queryPurchaseLines(
       establishmentId: r.establishmentId,
       category: r.category as ExpenseCategory,
       date: r.date,
+      ...(r.stockDate !== r.date && { stockDate: r.stockDate }),
       amountHt: "0",
       supplier: r.supplier,
       status: r.status as DataStatus,
@@ -339,8 +455,25 @@ export async function purchaseDocHeaders(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
-): Promise<AltairPurchaseDoc[]> {
+): Promise<readonly AltairPurchaseDoc[]> {
   if (!establishmentIds.length) return [];
+  if (dbx !== defaultDb) return purchaseDocHeadersUncached(ctx, establishmentIds, period, dbx);
+  const org = ctx.organizationId,
+    ids = [...establishmentIds].sort();
+  // Même empreinte que les achats de la page : elle couvre les factures et les fournisseurs, sans requête de plus.
+  return KEPT_DOCS.lire(
+    `${org}|${ids.join(",")}|${period.from}|${period.to}`,
+    () => linesPrint(org, true),
+    () => purchaseDocHeadersUncached(ctx, ids, period, dbx),
+  );
+}
+const KEPT_DOCS = new LectureGardee<readonly AltairPurchaseDoc[]>((v) => v.length, 60_000);
+async function purchaseDocHeadersUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB,
+): Promise<readonly AltairPurchaseDoc[]> {
   const i = schema.purchaseInvoices;
   const rows = await dbx
     .select({
@@ -415,7 +548,8 @@ export async function setDoubleCountDecision(
     .select()
     .from(x)
     .where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
-  if (!before) throw new DoubleCountDecisionError("Charge introuvable.", { code: "introuvable" });
+  if (!before || (before.category === "payroll" && before.createdBy !== ctx.userId && !seesLaborCost(ctx)))
+    throw new DoubleCountDecisionError("Charge introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, {
     from: before.periodStart,

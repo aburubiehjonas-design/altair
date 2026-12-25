@@ -8,6 +8,12 @@ import {
   libraryMatch,
   parseAliases,
 } from "@/lib/services/purchasing/product-photo-library";
+import {
+  LIBRARY_PHOTO_MAX_BYTES,
+  PHOTO_LOT_BATCH_BYTES,
+  photoBatches,
+  photoMatchesSearch,
+} from "@/lib/services/purchasing/product-photo-lot-rules";
 
 // Noms fictifs, aucune image réelle.
 const lib = (id: string, name: string) => ({ id, words: libraryKey(name).split(" ") });
@@ -52,5 +58,24 @@ describe("photothèque : autres noms et catégories (v0.440)", () => {
     expect(parseAliases("patate, Patates ;  pdt\n, ")).toEqual(["patate", "pdt"]);
     expect(folderKey("Fruits et légumes")).toBe("fruits-et-legumes");
     expect(defaultFolderLabel("")).toBe("Sans catégorie");
+  });
+});
+
+describe("photothèque : envois et recherche (audit 360°, chantier 14)", () => {
+  const image = (n: number) => ({ bytes: new Uint8Array(n) });
+  it("chaque envoi reste sous la limite, sans perdre ni déplacer une image", () => {
+    const images = [image(LIBRARY_PHOTO_MAX_BYTES), image(LIBRARY_PHOTO_MAX_BYTES), image(10), image(20)];
+    const batches = photoBatches(images);
+    expect(batches.flat()).toEqual(images);
+    expect(batches).toHaveLength(2);
+    for (const b of batches)
+      expect(b.reduce((n, i) => n + i.bytes.length, 0)).toBeLessThanOrEqual(PHOTO_LOT_BATCH_BYTES);
+    expect(photoBatches([])).toEqual([]);
+  });
+  it("recherche par mots, dans le nom et les autres noms, sans accents", () => {
+    const photo = { name: "Pâté de campagne", aliases: ["terrine"] };
+    expect(photoMatchesSearch(photo, "campagne pate")).toBe(true);
+    expect(photoMatchesSearch(photo, " TERRINE ")).toBe(true);
+    expect(photoMatchesSearch(photo, "pate lorrain")).toBe(false);
   });
 });

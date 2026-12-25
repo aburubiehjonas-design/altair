@@ -10,10 +10,14 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D } from "@/lib/finance";
+import { D, addDays } from "@/lib/finance";
+import { allFor } from "@/lib/db/concurrency";
+import { lateSalesNotice, missingSales, salesHoles, salesHolesNotice } from "@/lib/home/late-sales";
+import { dailyActuals, enteredClosures } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getOperatingResult, loadOperatingInputs } from "@/lib/services/steering/reporting";
+import { monthsShortOfPurchases } from "@/lib/services/finance/purchases-short";
 import { monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 
@@ -194,18 +198,31 @@ export interface PeriodCloseRow {
   current: Record<SnapshotKey, string | null>;
   drift: Record<SnapshotKey, string | null>;
   changed: boolean;
+  /** Mois verrouillé depuis RH › Fin de mois : aucun chiffre Finance n'a été figé. */
+  fromHr: boolean;
 }
 
-/** Mois des 12 derniers mois : clos (instantané, calcul du jour, écart) et mois terminés encore ouverts. */
+/**
+ * Mois des 12 derniers mois : clos (instantané, calcul du jour, écart) et mois terminés encore ouverts. `older` : mois clos plus
+ * anciens, sans recalcul. Ils refusent toujours les écritures : invisibles, on ne pouvait plus les rouvrir ici (C19-102).
+ */
 export async function periodCloseOverview(
   ctx: AccessContext,
   establishmentIds: string[],
   today: string,
   dbx: DB = defaultDb,
-): Promise<{ closed: PeriodCloseRow[]; open: { establishmentId: string; month: string }[] }> {
+): Promise<{
+  closed: PeriodCloseRow[];
+  /**
+   * `salesGap` : ventes du mois pas toutes reçues. Après la clôture, leur import serait refusé (C19-137).
+   * `purchasesShort` : factures d'achat sans doute pas toutes arrivées, elles seraient refusées aussi (C19-233).
+   */
+  open: { establishmentId: string; month: string; salesGap: string | null; purchasesShort: boolean }[];
+  older: { establishmentId: string; month: string }[];
+}> {
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  if (!establishmentIds.length) return { closed: [], open: [] };
+  if (!establishmentIds.length) return { closed: [], open: [], older: [] };
   const months: string[] = [];
   const [ty, tm] = today.split("-").map(Number) as [number, number];
   for (let i = 1; i <= 12; i++) {
@@ -217,25 +234,24 @@ export async function periodCloseOverview(
     .select({ c: C, who: schema.users.displayName })
     .from(C)
     .leftJoin(schema.users, eq(schema.users.id, C.closedBy))
-    .where(
-      and(
-        eq(C.organizationId, ctx.organizationId),
-        inArray(C.establishmentId, establishmentIds),
-        inArray(C.month, months),
-      ),
-    )
+    .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds)))
     .orderBy(desc(C.month));
+  const oldest = months.at(-1)!;
+  const older = rows
+    .filter((r) => r.c.month < oldest)
+    .map((r) => ({ establishmentId: r.c.establishmentId, month: r.c.month }));
   const closed: PeriodCloseRow[] = [];
-  for (const { c, who } of rows) {
+  for (const { c, who } of rows.filter((r) => r.c.month >= oldest)) {
     const current = await snapshotOf(ctx, c.establishmentId, c.month, dbx);
     const snapshot = Object.fromEntries(SNAPSHOT_KEYS.map((k) => [k, c.snapshot[k] ?? null])) as Record<
       SnapshotKey,
       string | null
     >;
     const drift = snapshotDelta(snapshot, current);
+    const fromHr = c.snapshot.source === "rh";
     // Verrou posé depuis RH › Fin de mois (v0.630) : pas d'instantané Finance, donc pas d'écart à signaler.
     const changed =
-      c.snapshot.source !== "rh" &&
+      !fromHr &&
       SNAPSHOT_KEYS.some(
         (k) => (snapshot[k] === null) !== (current[k] === null) || (drift[k] !== null && !new D(drift[k]!).isZero()),
       );
@@ -249,11 +265,37 @@ export async function periodCloseOverview(
       current,
       drift,
       changed,
+      fromHr,
     });
   }
   const isClosed = new Set(rows.map((r) => `${r.c.establishmentId}:${r.c.month}`));
+  const period = { from: monthBounds(oldest).from, to: monthBounds(months[0]!).to };
+  const [sold, noted] = await allFor(dbx, [
+    () => dailyActuals(ctx, establishmentIds, { from: period.from, to: addDays(today, -1) }, dbx),
+    () => enteredClosures(ctx, establishmentIds, period, dbx),
+  ]);
+  const salesGap = (id: string, month: string) => {
+    // Mois sans aucune vente de caisse : chiffre du comptable ou « Donnée manquante », déjà dit ailleurs.
+    if (!sold.some((r) => r.establishmentId === id && r.date.startsWith(month))) return null;
+    const b = monthBounds(month);
+    const holes = salesHolesNotice(salesHoles(sold, [id], b, noted), new Map());
+    return (
+      [lateSalesNotice(missingSales(sold, [id], b, noted), new Map()), holes && `Aucune vente ${holes}`]
+        .filter(Boolean)
+        .join(" ") || null
+    );
+  };
+  // Un restaurant à la fois : la part d'achats habituelle est la sienne, sur les 12 mois.
+  const short = new Set<string>();
+  for (const id of establishmentIds) {
+    if (months.every((m) => isClosed.has(`${id}:${m}`))) continue;
+    const inputs = await loadOperatingInputs(ctx, [id], period, dbx);
+    for (const m of monthsShortOfPurchases(inputs, [id], months.map(monthBounds))) short.add(`${id}:${m}`);
+  }
   const open = establishmentIds.flatMap((e) =>
-    months.filter((m) => !isClosed.has(`${e}:${m}`)).map((m) => ({ establishmentId: e, month: m })),
+    months
+      .filter((m) => !isClosed.has(`${e}:${m}`))
+      .map((m) => ({ establishmentId: e, month: m, salesGap: salesGap(e, m), purchasesShort: short.has(`${e}:${m}`) })),
   );
-  return { closed, open };
+  return { closed, open, older };
 }

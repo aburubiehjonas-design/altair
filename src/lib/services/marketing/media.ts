@@ -6,13 +6,15 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
+import { connu } from "@/lib/format/dictionnaire";
 
 export class MediaError extends DomainError {}
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
@@ -52,6 +54,7 @@ function checkImage(bytes: Uint8Array) {
 
 /**
  * Ajoute une photo (ou rend celle déjà présente avec la même empreinte, complétée de ses nouveaux mots-clés).
+ * Une photo rangée dans un autre restaurant devient commune : sinon celui qui la rajoute ne la voyait jamais dans ses photos.
  * Ne vérifie pas de droit : l'appelant l'a fait (Studio, fiche technique, envoi direct). Filtre organization_id conservé.
  */
 export async function addMediaUnchecked(
@@ -71,7 +74,7 @@ export async function addMediaUnchecked(
   const title = input.title.trim().slice(0, 120) || "Photo";
   const tags = normalizeTags(input.tags ?? []);
   const [found] = await tx
-    .select({ id: M.id, tags: M.tags, recipeId: M.recipeId, archivedAt: M.archivedAt })
+    .select({ id: M.id, tags: M.tags, recipeId: M.recipeId, establishmentId: M.establishmentId })
     .from(M)
     .where(and(eq(M.organizationId, ctx.organizationId), eq(M.sha256, sha256)));
   if (found) {
@@ -80,6 +83,9 @@ export async function addMediaUnchecked(
       .set({
         tags: normalizeTags([...found.tags, ...tags]),
         archivedAt: null,
+        ...(found.establishmentId && found.establishmentId !== (input.establishmentId ?? null)
+          ? { establishmentId: null }
+          : {}),
         ...(input.recipeId && !found.recipeId ? { recipeId: input.recipeId } : {}),
       })
       .where(eq(M.id, found.id));
@@ -169,7 +175,7 @@ export async function listMedia(
           : isNull(M.establishmentId),
         opts.archived ? sql`${M.archivedAt} IS NOT NULL` : isNull(M.archivedAt),
         tag ? sql`${tag} = ANY(${M.tags})` : undefined,
-        opts.source && opts.source in MEDIA_SOURCES ? eq(M.source, opts.source) : undefined,
+        opts.source && connu(MEDIA_SOURCES, opts.source) ? eq(M.source, opts.source) : undefined,
       ),
     )
     .orderBy(desc(M.createdAt))
@@ -189,7 +195,8 @@ async function loadMedia(ctx: AccessContext, id: string, dbx: DB) {
   return m;
 }
 
-export async function readMedia(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/** Photo que la personne a le droit de voir, sans lire l'image elle-même. */
+async function visibleMedia(ctx: AccessContext, id: string, dbx: DB) {
   // Photo d'un produit (v0.208) : visible aussi des achats et du stock, sans ouvrir le reste de la médiathèque.
   if (!hasPermission(ctx, "marketing.view") && !hasPermission(ctx, "recipes.view")) {
     if (!(hasPermission(ctx, "purchases.view") || hasPermission(ctx, "stock.view")) || !isUuid(id))
@@ -200,25 +207,61 @@ export async function readMedia(ctx: AccessContext, id: string, dbx: DB = defaul
       .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
     if (!p?.itemId) throw new PermissionDeniedError("marketing.view");
   } else canView(ctx);
-  const m = await loadMedia(ctx, id, dbx);
+  return loadMedia(ctx, id, dbx);
+}
+
+const mediaBytes = async (ctx: AccessContext, id: string, dbx: DB) => {
   const [d] = await dbx
     .select({ data: M.data })
     .from(M)
-    .where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
-  return { data: d!.data, mime: m.mime };
+    .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
+  return d!.data;
+};
+
+export async function readMedia(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const m = await visibleMedia(ctx, id, dbx);
+  return { data: await mediaBytes(ctx, m.id, dbx), mime: m.mime };
+}
+
+const MEDIA_THUMB_WIDTH = 480;
+/** Environ 25 Ko chacune : 10 Mo de mémoire au plus. L'image d'une photo ne change jamais, son identifiant suffit. */
+const mediaThumbs = thumbnailCache(400);
+/** Miniatures en cours : une grille ouverte deux fois ne décode pas deux fois la même photo. */
+const thumbsRunning = new Map<string, Promise<Buffer | null>>();
+
+/**
+ * Miniature WebP d'une photo (480 px de large) pour les grilles de choix : 24 photos pesaient 28 Mo et demandaient 24 s en
+ * 4G dans l'appli MARKETING (audit du 23/12). Mêmes droits que la photo entière. null si l'image est illisible.
+ */
+export async function readMediaThumb(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const m = await visibleMedia(ctx, id, dbx);
+  const kept = mediaThumbs.get(m.id);
+  if (kept) return { data: kept, mime: "image/webp" };
+  let run = thumbsRunning.get(m.id);
+  if (!run) {
+    run = (async () => {
+      const t = await makeThumbnail(await mediaBytes(ctx, m.id, dbx), m.mime, MEDIA_THUMB_WIDTH);
+      if (t) mediaThumbs.set(m.id, t);
+      return t;
+    })().finally(() => thumbsRunning.delete(m.id));
+    thumbsRunning.set(m.id, run);
+  }
+  const made = await run;
+  return made ? { data: made, mime: "image/webp" } : null;
 }
 
 export async function updateMedia(
   ctx: AccessContext,
   id: string,
-  input: { title: string; tags: string },
+  /** `tags` absent : les étiquettes ne bougent pas. */
+  input: { title: string; tags?: string },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "marketing.manage");
   const m = await loadMedia(ctx, id, dbx);
   const title = input.title.trim().slice(0, 120);
   if (!title) throw new MediaError("Donnez un titre à la photo.");
-  const tags = normalizeTags(input.tags);
+  const tags = input.tags === undefined ? m.tags : normalizeTags(input.tags);
   await dbx.transaction(async (tx) => {
     await tx
       .update(M)
@@ -234,6 +277,26 @@ export async function updateMedia(
       after: { title, tags },
     });
   });
+}
+
+/** Photos retirées de « Mes photos », la dernière retirée d'abord : un geste de trop se rattrape (appli MARKETING, tour 22). */
+export async function removedPhotos(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: M.id, title: M.title })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        isNotNull(M.archivedAt),
+        ne(M.source, "produit"),
+        inArray(M.mime, ["image/jpeg", "image/png", "image/webp"]),
+        or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)),
+      ),
+    )
+    .orderBy(desc(M.archivedAt))
+    .limit(30);
 }
 
 /** Archive (ou rétablit) une photo : elle n'est plus proposée, les visuels qui l'utilisent gardent leur copie. */

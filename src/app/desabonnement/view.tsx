@@ -1,6 +1,6 @@
 "use client";
 import { GESTE_COUPURE, estCoupureReseau } from "@/lib/web/coupure-reseau";
-import { PublicLinkInvalid } from "@/components/brand/public-link";
+import { PublicLinkInvalid, PublicLinkOffline } from "@/components/brand/public-link";
 import { useEffect, useState, useTransition } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert, Button } from "@/components/ui/primitives";
@@ -23,10 +23,25 @@ export function UnsubscribeView() {
   const [done, setDone] = useState(false);
   const [untracked, setUntracked] = useState(false);
   const [failed, setFailed] = useState<false | "erreur" | "coupure">(false);
+  const [illisible, setIllisible] = useState(false);
+  const [essai, setEssai] = useState(0);
   const [pending, start] = useTransition();
   useEffect(() => {
-    if (token) void unsubscribeInfoAction(token).then(setInfo);
-  }, [token]);
+    if (token)
+      unsubscribeInfoAction(token).then(
+        (r) => (r === "erreur" ? setIllisible(true) : setInfo(r)),
+        () => setIllisible(true),
+      );
+  }, [token, essai]);
+  if (illisible)
+    return (
+      <PublicLinkOffline
+        onRetry={() => {
+          setIllisible(false);
+          setEssai((n) => n + 1);
+        }}
+      />
+    );
   if (info === undefined)
     return (
       <p role="status" className="text-sm text-muted">
@@ -43,7 +58,7 @@ export function UnsubscribeView() {
   if (done || info.done)
     return (
       <Alert tone="success" title="C'est fait : vous ne recevrez plus nos e-mails d'information.">
-        {info.establishment} a été prévenu. Vous pouvez toujours réserver comme d&apos;habitude.
+        Votre choix est enregistré pour {info.establishment}. Vous pouvez toujours réserver comme d&apos;habitude.
       </Alert>
     );
   return (
@@ -54,7 +69,7 @@ export function UnsubscribeView() {
         Vous ne recevrez plus nos nouvelles par e-mail. Les e-mails liés à vos réservations (confirmation) ne sont pas
         concernés.
       </p>
-      {info.measured && (
+      {info.measured && !untracked && (
         <p className="text-sm text-muted">
           Vous aviez accepté que nous mesurions l&apos;ouverture de nos e-mails et les clics. Vous pouvez arrêter
           seulement cette mesure.

@@ -10,25 +10,50 @@ import { addMonths, categorize, type BankCategory } from "./rules";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Catégories Pennylane fréquentes → catégorie de trésorerie ALTAIR (mots du libellé de la catégorie). */
+/**
+ * Catégories Pennylane fréquentes → catégorie de trésorerie ALTAIR (mots entiers du libellé, singulier ou pluriel).
+ * C19-020 : la recherche se faisait au milieu des mots. « Frais de paiement » contient « paie » et devenait un salaire,
+ * « Fournitures de bureau » contient « eau » et devenait de l'énergie.
+ */
 const PENNYLANE_CATEGORY_WORDS: { words: string[]; category: BankCategory }[] = [
+  { words: ["cfe", "cotisation fonciere", "taxe sur les salaires", "taxe sur salaire"], category: "impots_tva" },
   {
-    words: ["urssaf", "charges sociales", "cotisation", "retraite", "mutuelle", "prevoyance"],
+    words: ["urssaf", "charge sociale", "cotisation", "retraite", "mutuelle", "prevoyance"],
     category: "charges_sociales",
   },
-  { words: ["salaire", "remuneration du personnel", "paie"], category: "salaires" },
-  { words: ["tva", "impot", "taxe", "cfe", "dgfip"], category: "impots_tva" },
+  { words: ["salaire", "remuneration du personnel", "paie", "paye"], category: "salaires" },
+  { words: ["tva", "impot", "taxe", "dgfip"], category: "impots_tva" },
   { words: ["loyer", "location immobiliere"], category: "loyer" },
   { words: ["electricite", "energie", "gaz", "eau"], category: "energie" },
-  { words: ["frais bancaire", "commission", "agios"], category: "frais_bancaires" },
+  { words: ["frais bancaire", "frais de paiement", "commission", "agio"], category: "frais_bancaires" },
   { words: ["emprunt", "pret"], category: "emprunt" },
-  { words: ["achat de marchandise", "matiere premiere", "marchandise", "fournisseur"], category: "fournisseurs" },
+  { words: ["matiere premiere", "marchandise", "fournisseur"], category: "fournisseurs" },
   { words: ["entretien", "reparation", "maintenance"], category: "entretien" },
-  { words: ["assurance", "telephone", "logiciel", "abonnement", "honoraire"], category: "frais_generaux" },
+  {
+    words: ["assurance", "telephone", "telephonie", "internet", "logiciel", "abonnement", "honoraire"],
+    category: "frais_generaux",
+  },
   { words: ["immobilisation", "investissement", "materiel"], category: "investissement" },
   { words: ["virement interne", "transfert interne"], category: "virement_interne" },
   { words: ["vente", "chiffre d'affaires", "encaissement"], category: "ventes_autres" },
 ];
+const plain = (s: string) =>
+  fold(s)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+const PENNYLANE_CATEGORY_RULES = PENNYLANE_CATEGORY_WORDS.map(({ words, category }) => ({
+  category,
+  re: new RegExp(
+    `\\b(${words
+      .map((w) =>
+        plain(w)
+          .split(" ")
+          .map((x) => `${x}[sx]?`)
+          .join(" "),
+      )
+      .join("|")})\\b`,
+  ),
+}));
 
 export type CategorySource = "pennylane" | "rule" | "invoice" | "sales" | null;
 
@@ -39,8 +64,8 @@ export function classifyTransaction(
 ): { category: string | null; source: CategorySource } {
   const inflow = !Money.of(tx.amount).isNegative();
   for (const c of tx.categories) {
-    const l = fold(c);
-    const hit = PENNYLANE_CATEGORY_WORDS.find((x) => x.words.some((w) => l.includes(w)));
+    const l = plain(c);
+    const hit = PENNYLANE_CATEGORY_RULES.find((x) => x.re.test(l));
     if (hit && (hit.category === "virement_interne" || hit.category.startsWith("ventes") === inflow))
       return { category: hit.category, source: "pennylane" };
   }
@@ -71,6 +96,38 @@ const words = (s: string | null) =>
   fold(s ?? "")
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 3 && !["sas", "sarl", "eurl", "facture", "les", "des", "the"].includes(w));
+/** Numéro de facture entier dans le libellé : la facture « 12 » n'est pas dans « CB 1234 » (C19-064). */
+const quotes = (label: string, number: string) => {
+  const n = fold(number).trim();
+  if (!n) return false;
+  for (let i = label.indexOf(n); i >= 0; i = label.indexOf(n, i + 1))
+    if (!/[a-z0-9]/.test(label[i - 1] ?? "") && !/[a-z0-9]/.test(label[i + n.length] ?? "")) return true;
+  return false;
+};
+/** Montant arrondi, en clé de recherche (0 et -0 sont le même montant). */
+const amountKey = (m: Money) => {
+  const r = m.round();
+  return r.isZero() ? "0" : r.toFixed();
+};
+
+/** Factures rangées par sens et par montant exact (C12-033) : un gros restaurant en a des milliers, relues pour chaque transaction. */
+export interface InvoiceIndex {
+  /** Entrées d'argent (factures client) puis sorties (factures fournisseur). */
+  inflow: Map<string, InvoiceCandidate[]>;
+  outflow: Map<string, InvoiceCandidate[]>;
+}
+export function indexInvoices(invoices: readonly InvoiceCandidate[]): InvoiceIndex {
+  const out: InvoiceIndex = { inflow: new Map(), outflow: new Map() };
+  for (const c of invoices) {
+    const side = c.source === "pennylane_customer" ? out.inflow : out.outflow;
+    const key = amountKey(Money.of(c.amount));
+    const same = side.get(key);
+    if (same) same.push(c);
+    else side.set(key, [c]);
+  }
+  return out;
+}
+
 const daysBetween = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
 /**
@@ -82,28 +139,23 @@ const daysBetween = (a: string, b: string) => Math.abs(Date.parse(a) - Date.pars
  */
 export function matchTransaction(
   tx: { amount: string; date: string; label: string | null; category: string | null },
-  invoices: InvoiceCandidate[],
+  invoices: readonly InvoiceCandidate[] | InvoiceIndex,
   sales: SalesDay[],
   used: Set<string>,
 ): TxMatch | null {
   const amt = Money.of(tx.amount).round();
   const inflow = !amt.isNegative();
-  const want = (c: InvoiceCandidate) => (c.source === "pennylane_customer") === inflow;
-  const cands = invoices.filter(
-    (c) =>
-      !used.has(c.ref) &&
-      want(c) &&
-      Money.of(c.amount)
-        .round()
-        .equals(inflow ? amt : amt.negate()) &&
-      (!c.date || c.date <= addDays(tx.date, 5)),
+  const index = "inflow" in invoices ? invoices : indexInvoices(invoices);
+  const latest = addDays(tx.date, 5);
+  const cands = (inflow ? index.inflow.get(amountKey(amt)) : index.outflow.get(amountKey(amt.negate())))?.filter(
+    (c) => !used.has(c.ref) && (!c.date || c.date <= latest),
   );
-  if (cands.length) {
+  if (cands?.length) {
     const label = fold(tx.label ?? "");
     const scored = cands
       .map((c) => {
         let s = 0;
-        if (c.number && label.includes(fold(c.number))) s += 2;
+        if (c.number && quotes(label, c.number)) s += 2;
         if (words(c.thirdParty ?? c.label).some((w) => label.includes(w))) s += 1;
         if (c.dueDate && daysBetween(c.dueDate, tx.date) <= 3) s += 1;
         return { c, s };

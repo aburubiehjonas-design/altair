@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { CONTROLS, controlByCode } from "@/lib/administratif/catalogue";
@@ -10,7 +10,14 @@ import { collectStream, zipStream, type ZipEntry } from "@/lib/files/zip";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { adminBoard, lastMonths } from "@/lib/services/administratif/administratif-board";
 import { depositPiece, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
-import { adminDossier, printableDossier } from "@/lib/services/administratif/administratif-dossier";
+import { POST as openPiece } from "@/app/controle/pieces/route";
+import { addHygieneProof } from "@/lib/services/haccp/haccp-personnel";
+import {
+  adminDossier,
+  opensAsPdf,
+  printableDossier,
+  singleFile,
+} from "@/lib/services/administratif/administratif-dossier";
 import {
   createAdminShare,
   listAdminShares,
@@ -205,6 +212,16 @@ describe("activité", () => {
     expect((await piece("terr")).state).toBe("manquant");
     await expect(saveActivity(as("rh"), est, answers)).rejects.toThrow(PermissionDeniedError);
   });
+
+  it("seule la réponse changée est enregistrée : celles d'un collègue restent (C05-073)", async () => {
+    await saveActivity(A.ctx, est, { kind: "rapide", terrace: "oui", alcohol: "non", cameras: "non", fryer: "oui" });
+    await saveActivity(A.ctx, est, { music: "oui" });
+    const b = await adminBoard(A.ctx, est);
+    expect(b.establishment.kind).toBe("rapide");
+    expect(b.activity).toEqual({ terrace: true, alcohol: false, music: true, cameras: false, fryer: true });
+    await saveActivity(A.ctx, est, { music: "" });
+    expect((await adminBoard(A.ctx, est)).activity).toMatchObject({ terrace: true, music: null });
+  });
 });
 
 describe("dossier et accès du contrôleur", () => {
@@ -238,6 +255,34 @@ describe("dossier et accès du contrôleur", () => {
     expect(audits).toHaveLength(2);
   });
 
+  it("attestation d'hygiène en WebP, prénom abrégé : le fichier garde son extension et s'imprime (C05-083)", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const companyId = (await createCompany(A.ctx, { legalName: "Attestation SAS" })).id;
+    const place = (await createEstablishment(A.ctx, { companyId, name: "Bistrot Attestation" })).id;
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: place,
+      team: "Cuisine",
+      firstName: "Lou",
+      birthName: "J.Paul",
+    });
+    await addHygieneProof(
+      A.ctx,
+      { establishmentId: place, employeeId: id, proof: "formation_14h", doneOn: "2025-03-10" },
+      { fileName: "photo.webp", bytes: new Uint8Array(await createCanvas(40, 20).encode("webp", 90)) },
+    );
+    const out = () =>
+      adminDossier(A.ctx, {
+        establishmentId: place,
+        pieces: ["hyg"],
+        period,
+        control: controlByCode("hygiene")!,
+        author: "D",
+        bare: true,
+      });
+    expect(Object.keys(await unzip((await out()).entries))[0]).toMatch(/J\.Paul\.webp$/);
+    expect(await singleFile((await out()).entries)).toMatchObject({ mime: "image/webp" });
+  });
+
   it("chaque contrôle s'ouvre sans erreur", async () => {
     for (const c of CONTROLS) {
       const b = await adminBoard(A.ctx, est, { only: c.pieces });
@@ -251,6 +296,75 @@ describe("dossier et accès du contrôleur", () => {
       yield { name: "02/b.pdf", bytes: new TextEncoder().encode("%PDF-1.4 abîmé") };
     }
     expect((await PDFDocument.load(await printableDossier(list(), "Test"))).getPageCount()).toBe(2);
+  });
+
+  it("impression : une image PNG reçue incomplète ne bloque pas le serveur", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const c = createCanvas(300, 200);
+    const g = c.getContext("2d");
+    for (let i = 0; i < 300; i++) {
+      g.fillStyle = `rgba(${(i * 37) % 256}, ${(i * 91) % 256}, ${(i * 53) % 256}, 0.7)`;
+      g.fillRect(i, (i * 13) % 150, 40, 50);
+    }
+    const whole = await c.encode("png");
+    async function* list(): AsyncGenerator<ZipEntry> {
+      yield { name: "01/coupe.png", bytes: whole.subarray(0, Math.floor(whole.length / 2)) };
+      yield { name: "02/entiere.png", bytes: whole };
+    }
+    expect((await PDFDocument.load(await printableDossier(list(), "Test"))).getPageCount()).toBe(2);
+  });
+
+  it("impression : photo de téléphone couchée redressée, WebP imprimé (C05-029)", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const c = createCanvas(40, 20);
+    const g = c.getContext("2d");
+    g.fillStyle = "#c00";
+    g.fillRect(0, 0, 40, 20);
+    const jpeg = await c.encode("jpeg", 90);
+    // En-tête Exif minimal : sens 6, photo tenue debout.
+    const tiff = [0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+    const app1 = [0xff, 0xe1, 0, 8 + tiff.length, 0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+    const photo = Buffer.concat([jpeg.subarray(0, 2), Buffer.from(app1), jpeg.subarray(2)]);
+    async function* list(): AsyncGenerator<ZipEntry> {
+      yield { name: "01/photo.jpg", bytes: photo };
+      yield { name: "02/carte.webp", bytes: await c.encode("webp", 90) };
+    }
+    const doc = await PDFDocument.load(await printableDossier(list(), "Test"));
+    const sizes = doc.context
+      .enumerateIndirectObjects()
+      .flatMap(([, o]) =>
+        o instanceof PDFRawStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of("Image")
+          ? [`${o.dict.get(PDFName.of("Width"))}x${o.dict.get(PDFName.of("Height"))}`]
+          : [],
+      );
+    expect(sizes.sort()).toEqual(["20x40", "40x20"]);
+  });
+
+  it("le contrôleur ouvre une pièce de plusieurs fichiers en un seul PDF, le dossier entier reste un ZIP (C05-060)", async () => {
+    const place = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Plusieurs SAS" })).id,
+        name: "Bistrot Plusieurs",
+      })
+    ).id;
+    for (const fileName of ["loyer.pdf", "energie.pdf"])
+      await depositPiece(
+        A.ctx,
+        { establishmentId: place, piece: "fact" },
+        { fileName, bytes: new Uint8Array([...realPdf, ...new TextEncoder().encode(`\n% ${fileName}\n`)]) },
+      );
+    const { token } = await share({ establishmentId: place, pieces: ["fact"] });
+    const ask = (more: Record<string, string>) =>
+      openPiece(
+        new Request(`${ORIGIN}/controle/pieces`, { method: "POST", body: new URLSearchParams({ token, ...more }) }),
+      );
+    const one = await ask({ piece: "fact" });
+    expect(one.headers.get("content-type")).toBe("application/pdf");
+    expect(one.headers.get("content-disposition")).toMatch(/^inline;.*\.pdf/);
+    expect((await PDFDocument.load(await one.arrayBuffer())).getPageCount()).toBe(2);
+    expect((await ask({})).headers.get("content-type")).toBe("application/zip");
+    // Un tableau CSV n'a pas de page : la pièce reste en ZIP, rien n'est caché.
+    expect(opensAsPdf({ files: ["01/registre.pdf", "01/registre.csv"], given: [] })).toBe(false);
   });
 
   it("le contrôleur voit seulement les pièces disponibles ; ouvertures comptées ; coupure immédiate", async () => {
@@ -290,7 +404,7 @@ describe("dossier et accès du contrôleur", () => {
 
   it("e-mail : refusé sans boîte d'envoi (aucun accès créé), mis en file avec, à l'adresse écrite", async () => {
     const before = (await listAdminShares(A.ctx, est)).length;
-    await expect(share({ email: "pas-une-adresse" })).rejects.toThrow(/e-mail invalide/);
+    await expect(share({ email: "pas-une-adresse" })).rejects.toThrow(/e-mail incomplète ou mal écrite/);
     await expect(share({ email: "controleur@exemple.test" })).rejects.toThrow(/boîte d'envoi/);
     expect((await listAdminShares(A.ctx, est)).length).toBe(before);
     await saveMailSettings(
@@ -308,5 +422,35 @@ describe("dossier et accès du contrôleur", () => {
       );
     expect(m).toMatchObject({ toEmail: "controleur@exemple.test" });
     expect(m!.text).toContain(r.link);
+  });
+});
+
+// En dernier : ses dépôts ne changent pas les dossiers comptés plus haut.
+describe("jour du dépôt", () => {
+  it("fichier remplacé : le jour du nouveau dépôt, jamais pris pour la date du document (C05-093, C05-094)", async () => {
+    const { id } = await deposit("statuts", "statuts-v1");
+    const B1 = schema.businessDocuments;
+    await db
+      .update(B1)
+      .set({ createdAt: new Date("2020-03-01T10:00:00Z") })
+      .where(eq(B1.id, id));
+    expect((await piece("statuts")).docs[0]!.createdOn).toBe("2020-03-01");
+    await deposit("statuts", "statuts-v2", { mode: "remplacer" });
+    expect((await piece("statuts")).docs[0]!.createdOn).toBe(T);
+    const files = async () =>
+      (
+        await adminDossier(A.ctx, {
+          establishmentId: est,
+          pieces: ["statuts"],
+          period,
+          control: controlByCode("urssaf")!,
+          author: "D",
+        })
+      ).files.filter((f) => !f.startsWith("00-"));
+    expect(await files()).toEqual([expect.stringMatching(new RegExp(`déposé le ${T}`))]);
+    await setDocumentDates(A.ctx, id, { issuedOn: "2019-06-01" });
+    expect(await files()).toEqual([expect.stringMatching(/ 2019-06-01/)]);
+    // Faute de frappe sur l'année d'un Kbis : refusée, sinon il resterait « Prêt » pendant des années.
+    await expect(deposit("kbis", "kbis-futur", { issuedOn: "2062-01-01" })).rejects.toThrow(/dans le futur/);
   });
 });

@@ -17,13 +17,28 @@ export const TOOL_CATEGORIES: { code: ToolCategory; label: string; icon: string 
   { code: "comparer", label: "Comparer", icon: "GitCompare" },
 ];
 
-export type OptionSpec =
+/** Une option peut n'avoir de sens que pour un choix précis (« Taille cible » seulement si c'est le niveau choisi). */
+export type OptionSpec = (
   | { key: string; label: string; type: "select"; choices: { value: string; label: string }[]; default: string }
   | { key: string; label: string; type: "text"; placeholder?: string; default?: string; max?: number }
-  | { key: string; label: string; type: "number"; min: number; max: number; default: number; unit?: string }
+  | {
+      key: string;
+      label: string;
+      type: "number";
+      min: number;
+      max: number;
+      default: number;
+      unit?: string;
+      step?: number;
+    }
   | { key: string; label: string; type: "password"; optional?: boolean }
   | { key: string; label: string; type: "checkbox"; default: boolean }
-  | { key: string; label: string; type: "pages" };
+  | { key: string; label: string; type: "pages" }
+) & { when?: { key: string; value: string } };
+
+/** Option à montrer avec ces réglages ? */
+export const optionShown = (o: OptionSpec, values: Record<string, string>) =>
+  !o.when || values[o.when.key] === o.when.value;
 
 export interface ToolDef {
   id: string;
@@ -41,8 +56,12 @@ export interface ToolDef {
   keywords: string;
   /** La page montre les miniatures et permet le glisser-déposer des pages (ordre). */
   pageOrder?: boolean;
+  /** Images envoyées avec le document (ajoutées ou remplacées dans « Modifier »), en plus de `maxFiles`. */
+  extraImages?: number;
   /** Éditeur sur la page (outil « Modifier ») : les ajouts sont posés à la souris ou au doigt. */
   editor?: boolean;
+  /** Lecture à l'écran : rien n'est produit. */
+  reader?: boolean;
 }
 
 const LANGS = [
@@ -65,13 +84,25 @@ export const TOOLS: ToolDef[] = [
     id: "modifier",
     category: "organiser",
     label: "Modifier",
-    hint: "Corriger le texte, écrire, surligner, signer",
+    hint: "Texte, images, notes, formulaire, signature",
     icon: "Pencil",
     ...PDF1,
     options: [],
     keywords:
-      "éditer editer annoter annotation écrire texte ajouter surligner signer signature dessiner remplir corriger modifier remplacer prix police",
+      "image photo logo formulaire champ note commentaire éditer editer annoter annotation écrire texte ajouter surligner signer signature dessiner remplir corriger modifier remplacer prix police",
     editor: true,
+    extraImages: 20,
+  },
+  {
+    id: "lire",
+    category: "ocr",
+    label: "Lire un PDF",
+    hint: "Ouvrir, faire défiler, agrandir",
+    icon: "BookOpen",
+    ...PDF1,
+    options: [],
+    keywords: "ouvrir voir afficher visionner lecteur lecture consulter zoom",
+    reader: true,
   },
   {
     id: "fusionner",
@@ -92,7 +123,35 @@ export const TOOLS: ToolDef[] = [
     hint: "Un PDF en plusieurs",
     icon: "Scissors",
     ...PDF1,
-    options: [{ key: "taille", label: "Pages par fichier", type: "number", min: 1, max: 1000, default: 1 }],
+    options: [
+      {
+        key: "decoupe",
+        label: "Découper",
+        type: "select",
+        choices: [
+          { value: "taille", label: "Toutes les N pages" },
+          { value: "plages", label: "En morceaux choisis" },
+        ],
+        default: "taille",
+      },
+      {
+        key: "taille",
+        label: "Pages par fichier",
+        type: "number",
+        min: 1,
+        max: 1000,
+        default: 1,
+        when: { key: "decoupe", value: "taille" },
+      },
+      {
+        key: "plages",
+        label: "Morceaux, séparés par ;",
+        type: "text",
+        placeholder: "1-3 ; 4-8 ; 9-fin",
+        max: 400,
+        when: { key: "decoupe", value: "plages" },
+      },
+    ],
     keywords: "séparer couper découper split",
   },
   {
@@ -112,8 +171,11 @@ export const TOOLS: ToolDef[] = [
     hint: "Retirer les pages choisies",
     icon: "FileMinus",
     ...PDF1,
-    options: [{ key: "pages", label: "Pages à retirer", type: "pages" }],
-    keywords: "enlever retirer effacer pages",
+    options: [
+      { key: "pages", label: "Pages à retirer", type: "pages" },
+      { key: "blanches", label: "Retirer les pages blanches (scan recto verso)", type: "checkbox", default: false },
+    ],
+    keywords: "enlever retirer effacer pages blanches vides scan recto verso",
   },
   {
     id: "organiser",
@@ -173,6 +235,7 @@ export const TOOLS: ToolDef[] = [
         type: "select",
         choices: [
           { value: "bas-centre", label: "En bas, au centre" },
+          { value: "bas-gauche", label: "En bas, à gauche" },
           { value: "bas-droite", label: "En bas, à droite" },
           { value: "haut-droite", label: "En haut, à droite" },
         ],
@@ -189,6 +252,8 @@ export const TOOLS: ToolDef[] = [
         ],
         default: "n/t",
       },
+      { key: "premier", label: "Premier numéro", type: "number", min: 1, max: 9999, default: 1 },
+      { key: "pages", label: "Pages à numéroter (toutes si vide)", type: "pages" },
     ],
     keywords: "numéros pagination pied de page",
   },
@@ -202,6 +267,7 @@ export const TOOLS: ToolDef[] = [
     options: [
       { key: "texte", label: "Texte", type: "text", placeholder: "COPIE", default: "COPIE", max: 60 },
       { key: "opacite", label: "Opacité", type: "number", min: 5, max: 60, default: 15, unit: "%" },
+      { key: "pages", label: "Pages (toutes si vide)", type: "pages" },
     ],
     keywords: "tampon marque copie confidentiel watermark",
   },
@@ -213,7 +279,7 @@ export const TOOLS: ToolDef[] = [
     icon: "Crop",
     ...PDF1,
     options: [
-      { key: "marge", label: "Marge à rogner", type: "number", min: 1, max: 80, default: 10, unit: "mm" },
+      { key: "marge", label: "Marge à rogner", type: "number", min: 1, max: 80, default: 10, unit: "mm", step: 0.5 },
       { key: "pages", label: "Pages (toutes si vide)", type: "pages" },
     ],
     keywords: "rogner marges couper bords crop",
@@ -316,18 +382,61 @@ export const TOOLS: ToolDef[] = [
     accepts: "office",
     minFiles: 1,
     maxFiles: 20,
-    options: [],
+    options: [
+      {
+        key: "feuilles",
+        label: "Feuilles Excel trop larges",
+        type: "select",
+        choices: [
+          { value: "page", label: "Ramener à la largeur de la page" },
+          { value: "origine", label: "Imprimer comme dans le fichier" },
+        ],
+        default: "page",
+      },
+    ],
     keywords: "word excel powerpoint docx xlsx pptx doc xls ppt odt ods odp rtf csv txt convertir pdf libreoffice",
   },
   {
     id: "pdf-vers-word",
     category: "convertir",
     label: "PDF en Word",
-    hint: "Texte modifiable, mise en page approchée",
+    hint: "Textes et tableaux modifiables, scans compris",
     icon: "FileType",
     ...PDF1,
-    options: [],
+    options: [
+      {
+        key: "rendu",
+        label: "Résultat",
+        type: "select",
+        choices: [
+          { value: "modifiable", label: "Facile à modifier (vrais tableaux)" },
+          { value: "identique", label: "Même mise en page (cadres fixes)" },
+        ],
+        default: "modifiable",
+      },
+    ],
     keywords: "word docx modifier éditable convertir",
+  },
+  {
+    id: "pdf-vers-excel",
+    category: "convertir",
+    label: "PDF en Excel",
+    hint: "Tableaux, montants et dates",
+    icon: "Table",
+    ...PDF1,
+    options: [
+      {
+        key: "feuilles",
+        label: "Feuilles",
+        type: "select",
+        choices: [
+          { value: "page", label: "Une feuille par page" },
+          { value: "une", label: "Tout sur une feuille" },
+        ],
+        default: "page",
+      },
+    ],
+    keywords: "tableur xlsx tableau colonnes extraire tableaux chiffres csv releve bancaire",
   },
   {
     id: "pdf-vers-powerpoint",
@@ -497,7 +606,17 @@ export const TOOLS: ToolDef[] = [
         ],
         default: "equilibre",
       },
-      { key: "cible", label: "Taille cible", type: "number", min: 1, max: 100, default: 2, unit: "Mo" },
+      {
+        key: "cible",
+        label: "Taille cible",
+        type: "number",
+        min: 0.1,
+        step: 0.1,
+        max: 100,
+        default: 2,
+        unit: "Mo",
+        when: { key: "niveau", value: "cible" },
+      },
     ],
     keywords: "réduire alléger poids taille optimiser compresser",
   },

@@ -2,14 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { TeamError } from "@/lib/services/team/team-commun";
 import {
-  TeamError,
   addContract,
   correctContract,
-  createEmployee,
   deleteContract,
+  endContract,
   recordDpae,
-} from "@/lib/services/team/team";
+} from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -61,6 +62,30 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "contract.correct")));
     expect(log!.reason).toBe("mauvaise date de début");
+  });
+
+  it("fin de contrat saisie par erreur puis corrigée : le salarié revient dans les effectifs (C02-081)", async () => {
+    const cdd = { ...base, kind: "cdd", cddReason: "accroissement" } as const;
+    const id = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Noé",
+        birthName: "Exemple",
+        contract: { ...cdd, startDate: "2025-01-06", endDate: "2199-01-31" },
+      })
+    ).id;
+    const archived = async () =>
+      (await db.select().from(schema.employees).where(eq(schema.employees.id, id)))[0]!.archivedAt;
+    const [c] = await contractsOf(id);
+    await endContract(A.ctx, c!.id, { endDate: "2025-12-31", endReason: "fin_cdd" });
+    expect(await archived()).not.toBeNull();
+    // Une correction qui laisse le contrat terminé ne le fait pas revenir.
+    const fix = { ...cdd, startDate: "2025-01-06", reason: "mauvaise date de fin" };
+    await correctContract(A.ctx, c!.id, { ...fix, endDate: "2026-01-31" });
+    expect(await archived()).not.toBeNull();
+    await correctContract(A.ctx, c!.id, { ...fix, endDate: "2199-01-31" });
+    expect(await archived()).toBeNull();
   });
 
   it("avenant : la version précédente se termine la veille de la date corrigée ; l'avenant reste après le contrat", async () => {
@@ -139,7 +164,7 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
 
 describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
   it("nouveau contrat Serveur après un contrat en Cuisine : l'équipe passe en Salle ; avenant futur appliqué le jour venu ; poste hors liste : équipe gardée", async () => {
-    const { endContract, syncTeamsFromContracts } = await import("@/lib/services/team/team");
+    const { endContract, syncTeamsFromContracts } = await import("@/lib/services/team/team-contrats");
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     const id = (
       await createEmployee(A.ctx, {
@@ -173,5 +198,48 @@ describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
     expect(await team()).toBe("Plonge");
     await syncTeamsFromContracts("2099-01-01", { organizationId: A.org.id, daily: true });
     expect(await team()).toBe("Bar");
+  });
+
+  it("C02-037 : fin refusée tant qu'un avenant suit, ou si elle recouvre le contrat suivant", async () => {
+    const id = (
+      await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Fin", birthName: "Avenant" })
+    ).id;
+    const root = await addContract(A.ctx, id, { ...base, startDate: "2098-01-05" });
+    const av = await addContract(A.ctx, id, { ...base, startDate: "2098-03-01", amendsId: root.id });
+    for (const endDate of ["2098-02-10", "2098-04-30"])
+      await expect(endContract(A.ctx, root.id, { endDate, endReason: "demission" })).rejects.toThrow(
+        /avenant prend effet le 01\/03\/2098/,
+      );
+    await endContract(A.ctx, av.id, { endDate: "2098-04-30", endReason: "demission" });
+    await addContract(A.ctx, id, { ...base, startDate: "2098-06-01" });
+    await expect(endContract(A.ctx, av.id, { endDate: "2098-06-01", endReason: "demission" })).rejects.toThrow(
+      /autre contrat commence le 01\/06\/2098/,
+    );
+    await endContract(A.ctx, av.id, { endDate: "2098-05-31", endReason: "demission" });
+  });
+});
+
+describe("DPAE enregistrée pendant la correction (C12-045)", () => {
+  it("la remarque de la DPAE est gardée, et la date changée demande de vérifier la déclaration", async () => {
+    const autre = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Noa",
+      birthName: "Fictif",
+      contract: { ...base, startDate: "2027-04-02" },
+    });
+    const [c] = await contractsOf(autre.id);
+    let correction: Promise<unknown> | null = null;
+    await db.transaction(async (tx) => {
+      await tx
+        .update(C)
+        .set({ dpaeStatus: "enregistree", dpaeDeclaredOn: "2027-03-20", dpaeNote: "Accusé reçu" })
+        .where(eq(C.id, c!.id));
+      correction = correctContract(A.ctx, c!.id, { ...base, startDate: "2027-04-01", reason: "mauvaise date" });
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await correction;
+    const [apres] = await contractsOf(autre.id);
+    expect(apres!.dpaeNote).toMatch(/vérifiez la déclaration auprès de l'URSSAF.*Accusé reçu/);
   });
 });

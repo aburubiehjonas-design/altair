@@ -3,15 +3,16 @@
  * - Chiffres de la fiche (vues Maps/Recherche, appels, itinéraires, site, réservations), recherches, infos : relevés par la
  *   synchronisation Google (API Performance et Information, au plus toutes les 12 h). Sans accès Google : « Donnée manquante ».
  * - Avis du mois face au mois dernier, répartition des étoiles, taux de réponse : avis Google enregistrés dans ALTAIR.
- * - Compteur « vers la note suivante » : note exacte (somme des avis lus quand ALTAIR les a tous, sinon note et total de Google).
+ * - Compteur « vers la note suivante » : note exacte (somme des avis lus quand ALTAIR les a tous, sinon note et total de Google,
+ *   y compris quand Google a supprimé des avis encore présents dans ALTAIR).
  * Lecture seule : `reviews.view`, établissement vérifié, aucune écriture.
  */
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { countFigure, missingFigure, percentFigure, type FigureOpts } from "@/lib/reports/closing";
 import type { Figure } from "@/lib/finance";
-import { addMonths, type GoogleInsights, type PerfTotals } from "@/lib/google/insights";
+import { addMonths, insightsEnd, type GoogleInsights, type PerfTotals } from "@/lib/google/insights";
 import {
   addDaysIso,
   ficheCompleteness,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/reputation/fiche";
 import {
   establishmentConnection,
+  establishmentConnections,
   isConnected,
   locationOf,
   orgConnection,
@@ -34,7 +36,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 const V = schema.reviews;
 export const PERF_SOURCE = "Google Business Profile, API Performance (vues, appels, itinéraires, clics)";
 export const REVIEWS_SOURCE = "Avis Google lus par ALTAIR (API Business Profile)";
-export const WAITING = "En attente de l'accès Google (API Business Profile, demande en cours d'examen chez Google).";
+export const WAITING = "Première lecture des chiffres Google en cours.";
 
 type Kpi = "views" | "interactions" | "calls" | "directions" | "website" | "bookings";
 const KPI_LABEL: Record<Kpi, string> = {
@@ -59,7 +61,13 @@ export interface FicheKpi {
   trend: number | null;
 }
 
-export async function getGoogleFiche(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+export async function getGoogleFiche(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [est] = await dbx
@@ -84,7 +92,8 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
   const insights: GoogleInsights | null = location ? (cfg.insights ?? null) : null;
 
   // Performance (28 jours glissants, fin = veille) ; absent = « Donnée manquante ».
-  const end = addDaysIso(today, -1);
+  // Les chiffres s'arrêtent au dernier jour compté par Google : un relevé ancien n'est jamais daté d'hier.
+  const end = insights ? insightsEnd(insights) : addDaysIso(today, -1);
   const perfPeriod = insights ? { from: addDaysIso(end, -27), to: end } : { from: addDaysIso(today, -28), to: end };
   const reason = !connected
     ? "Compte Google non relié (Connexion Google)."
@@ -131,8 +140,8 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
         gte(V.reviewedOn, since),
       ),
     );
-  const allGoogle = await dbx
-    .select({ rating: V.rating })
+  const [read] = await dbx
+    .select({ n: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${V.rating}), 0)::int` })
     .from(V)
     .where(
       and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId), eq(V.source, "google")),
@@ -149,13 +158,13 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
   ).length;
 
   // Note exacte : la somme des avis quand ALTAIR les a tous lus ; sinon la note et le total relevés chez Google.
-  const dbSum = allGoogle.reduce((a, r) => a + r.rating, 0);
+  const { n: readCount, sum: readSum } = read!;
   const g = location ? (cfg.rating ?? null) : null;
   const rating =
-    g && g.total > allGoogle.length
+    g && g.total !== readCount
       ? { average: g.average, total: g.total, source: "google" as const, at: g.at }
-      : allGoogle.length
-        ? { average: dbSum / allGoogle.length, total: allGoogle.length, source: "altair" as const, at: null }
+      : readCount
+        ? { average: readSum / readCount, total: readCount, source: "altair" as const, at: null }
         : null;
   const counter = rating ? ratingCounter(rating.average, rating.total, monthRatings, fiveLast30) : null;
 
@@ -211,7 +220,16 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
     insights,
     insightsError: location ? (cfg.insightsError ?? null) : null,
     missingReason: reason,
+    /** Chiffres affichés mais plus relevés depuis un jour : la raison donnée par Google. */
+    staleReason:
+      insights && cfg.insightsError && now.getTime() - Date.parse(insights.fetchedAt) > READING_LATE_HOURS * 3_600_000
+        ? cfg.insightsError
+        : null,
+    /** Chiffres lus, mais pas les coordonnées de la fiche. */
+    infoReason: insights && !insights.info ? "Google n'a pas encore renvoyé les informations de la fiche." : reason,
     kpis,
+    /** Dernier jour compté dans les chiffres de la fiche. */
+    perfEnd: insights ? end : null,
     months: insights?.months ?? [],
     keywords: insights?.keywords ?? [],
     keywordsMonth: insights?.keywordsMonth ?? null,
@@ -226,4 +244,60 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
     responseRate,
     completeness: ficheCompleteness(items),
   };
+}
+
+/** Sans lecture réussie depuis ce délai, l'écran le dit (une coupure passagère de Google ne doit pas inquiéter). */
+export const READING_LATE_HOURS = 24;
+export interface ReadingProblem {
+  id: string;
+  name: string;
+  /** Dernière lecture réussie connue. */
+  since: string | null;
+  reason: string;
+}
+/**
+ * Fiches reliées qu'ALTAIR ne lit plus (accès retiré, fiche refusée, lecture en échec depuis un jour) : sans ce message, les
+ * avis et les chiffres affichés passent pour à jour. Une fiche jamais reliée, ou déliée exprès, n'est pas un problème.
+ */
+export async function googleReadingProblems(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<ReadingProblem[]> {
+  assertPermission(ctx, "reviews.view");
+  const ids = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!ids.length) return [];
+  const linked = (await establishmentConnections(ctx.organizationId, dbx)).filter(
+    (c) => locationOf(c) && ids.includes(c.establishmentId!),
+  );
+  if (!linked.length) return [];
+  const E = schema.establishments;
+  const [org, names] = await Promise.all([
+    orgConnection(ctx.organizationId, dbx),
+    dbx
+      .select({ id: E.id, name: E.name })
+      .from(E)
+      .where(
+        and(
+          eq(E.organizationId, ctx.organizationId),
+          inArray(
+            E.id,
+            linked.map((c) => c.establishmentId!),
+          ),
+        ),
+      ),
+  ]);
+  const nameOf = new Map(names.map((n) => [n.id, n.name]));
+  return linked.flatMap((c) => {
+    const cfg = (c.publicConfig ?? {}) as GoogleEstConfig;
+    const since = cfg.rating?.at ?? null;
+    const late = !since || now.getTime() - Date.parse(since) > READING_LATE_HOURS * 3_600_000;
+    const reason = !isConnected(org)
+      ? (org?.lastError ?? "Compte Google à relier de nouveau.")
+      : c.lastError && (late || cfg.accessAlertAt)
+        ? c.lastError
+        : null;
+    return reason ? [{ id: c.establishmentId!, name: nameOf.get(c.establishmentId!) ?? "", since, reason }] : [];
+  });
 }

@@ -1,0 +1,623 @@
+/**
+ * AltairPDF, « PDF en Word » : une page du PDF remise en paragraphes, tableaux et images (chantier 20, tour 10). Règles pures.
+ *
+ * L'ordre de lecture et les blocs viennent de Poppler (`-bbox-layout`), les tableaux des traits dessinés (`ruled.ts`) ou de
+ * l'alignement des mots (`tables.ts`), la police et la couleur de `pdftohtml`. Aucun mot n'est jamais laissé de côté.
+ */
+import type { Raster } from "./page-raster";
+import { readablePlaces } from "./right-to-left";
+import { numeric, toRows, type Grid, type GridRow, type PlacedWord, type Row } from "./rows";
+import { plainXml } from "./parse";
+import type { Panel } from "./drawings";
+import { ruledTables, type Rules } from "./ruled";
+import { columnOf, columnsOf, rowGroups } from "./tables";
+import type { Align, Item, Para, Picture, Run, Table, TableCell } from "./docx";
+
+export type Style = Omit<Run, "text">;
+export type StyledZone = { x0: number; y0: number; x1: number; y1: number; style: Style };
+export type PlacedImage = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  bytes: Uint8Array;
+  ext: Picture["ext"];
+  alt?: string;
+};
+export type WordPage = {
+  w: number;
+  h: number;
+  blocks: PlacedWord[][][];
+  zones: StyledZone[];
+  images: PlacedImage[];
+  panels?: Panel[];
+  /** Page lue par OCR. */
+  scan?: boolean;
+};
+
+const attr = (s: string, k: string) => Number(new RegExp(`\\b${k}="(-?[\\d.]+)"`).exec(s)?.[1] ?? NaN);
+
+/** Pages de `pdftotext -bbox-layout` : blocs, lignes et mots, dans l'ordre de lecture. */
+export function parseLayout(html: string): { w: number; h: number; blocks: PlacedWord[][][] }[] {
+  return html
+    .split("<page ")
+    .slice(1)
+    .map((page) => ({
+      w: attr(page, "width"),
+      h: attr(page, "height"),
+      blocks: page
+        .split("<block ")
+        .slice(1)
+        .map((b) =>
+          b
+            .split("<line ")
+            .slice(1)
+            .map((l) =>
+              readablePlaces(
+                [...l.matchAll(/<word ([^>]*)>([^<]*)<\/word>/g)].map((m) => ({
+                  x0: attr(m[1]!, "xMin"),
+                  y0: attr(m[1]!, "yMin"),
+                  x1: attr(m[1]!, "xMax"),
+                  y1: attr(m[1]!, "yMax"),
+                  text: plainXml(m[2]!),
+                })),
+              ),
+            )
+            .filter((l) => l.length),
+        )
+        .filter((b) => b.length),
+    }));
+}
+
+const FAMILIES: [RegExp, string][] = [
+  [/^(arial|helvetica|nimbussans|liberationsans(?!narrow))/, "Arial"],
+  [/^(times|nimbusroman|liberationserif)/, "Times New Roman"],
+  [/^(courier|nimbusmono|liberationmono)/, "Courier New"],
+  [/^(calibri|carlito)/, "Calibri"],
+  [/^(cambria|caladea)/, "Cambria"],
+];
+
+/** Nom de police d'un PDF (« ABCDEF+OpenSans-BoldItalic ») → police Word, gras et italique. */
+export function fontOf(name: string): { font: string; bold: boolean; italic: boolean } {
+  const base = name.replace(/^[A-Z]{6}\+/, "");
+  const family = base.split(/[-,]/)[0]!.replace(/(PSMT|PS|MT)$/, "");
+  const known = FAMILIES.find(([re]) => re.test(family.toLowerCase().replace(/\s/g, "")))?.[1];
+  const bare = family.replace(/(Semi|Extra|Ultra)?(Bold|Black|Heavy|Italic|Oblique|Regular|Light|Medium)+$/, "");
+  return {
+    font: known ?? ((bare || family).replace(/([a-z])([A-Z])/g, "$1 $2").trim() || "Arial"),
+    bold: /bold|black|heavy/i.test(base),
+    italic: /italic|oblique/i.test(base),
+  };
+}
+
+/** Pages de `pdftohtml -xml` : style de chaque morceau de texte, en points. */
+export function parseStyles(xml: string, zoom: number): StyledZone[][] {
+  const fonts = new Map<string, Style>();
+  return xml
+    .split("<page ")
+    .slice(1)
+    .map((page) => {
+      for (const m of page.matchAll(/<fontspec id="(\d+)" size="(-?[\d.]+)" family="([^"]*)" color="#([0-9a-f]{6})"/gi))
+        fonts.set(m[1]!, { ...fontOf(plainXml(m[3]!)), size: Number(m[2]) / zoom, color: m[4]!.toLowerCase() });
+      const box = (s: string) => {
+        const [x, y, w, h] = ["left", "top", "width", "height"].map((k) => attr(s, k) / zoom) as [
+          number,
+          number,
+          number,
+          number,
+        ];
+        return { x, y, w, h };
+      };
+      const zones: StyledZone[] = [];
+      for (const m of page.matchAll(/<text ([^>]*)>(.*?)<\/text>/gs)) {
+        const style = fonts.get(/font="(\d+)"/.exec(m[1]!)?.[1] ?? "");
+        if (!style) continue;
+        const { x, y, w, h } = box(m[1]!);
+        const link = /<a href="([^"]*)"/.exec(m[2]!)?.[1];
+        zones.push({ x0: x, y0: y, x1: x + w, y1: y + h, style: link ? { ...style, link: plainXml(link) } : style });
+      }
+      return zones;
+    });
+}
+
+const cx = (b: { x0: number; x1: number }) => (b.x0 + b.x1) / 2;
+const cy = (b: { y0: number; y1: number }) => (b.y0 + b.y1) / 2;
+const boxOf = (words: PlacedWord[]) => ({
+  x0: Math.min(...words.map((w) => w.x0)),
+  y0: Math.min(...words.map((w) => w.y0)),
+  x1: Math.max(...words.map((w) => w.x1)),
+  y1: Math.max(...words.map((w) => w.y1)),
+});
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+
+/** Débuts et fins de mots composés : le trait d'union en fin de ligne est alors gardé. */
+const COMPOUND_START =
+  /(^|[^\p{L}])(sous|sur|peut|rendez|vis|non|mi|demi|semi|ex|vice|après|avant|contre|celui|celle|ceux|celles|moi|toi|lui|elle|eux|nous|vous|grand|petit|haut|bas|bien|chef|porte|tout|self|e)-$/iu;
+const COMPOUND_END =
+  /^(là|ci|même|mêmes|il|ils|elle|elles|on|vous|nous|je|tu|le|la|les|y|en|moi|toi|dessus|dessous|vous)\b/iu;
+
+/** Deux bouts de ligne à la suite : une espace, rien après un trait d'union, et le mot coupé recollé. */
+export function joinLines(before: string, after: string): { before: string; glue: string } {
+  if (!/\p{L}-$/u.test(before)) return { before, glue: " " };
+  if (!/^\p{Ll}/u.test(after) || COMPOUND_START.test(before) || COMPOUND_END.test(after)) return { before, glue: "" };
+  return { before: before.slice(0, -1), glue: "" };
+}
+
+const sameStyle = (a: Style, b: Style) =>
+  a.font === b.font &&
+  a.size === b.size &&
+  a.bold === b.bold &&
+  a.italic === b.italic &&
+  a.color === b.color &&
+  a.link === b.link;
+
+/** Couleur dominante d'une zone de la page, null si elle est blanche ou presque. */
+function shadeOf(
+  page: Raster | undefined,
+  scale: number,
+  b: { x0: number; y0: number; x1: number; y1: number },
+  scan = false,
+) {
+  if (!page || page.per !== 3) return null;
+  const count = new Map<number, number>();
+  const [x0, x1] = [Math.max(0, Math.ceil(b.x0 * scale)), Math.min(page.width - 1, Math.floor(b.x1 * scale))];
+  const [y0, y1] = [Math.max(0, Math.ceil(b.y0 * scale)), Math.min(page.height - 1, Math.floor(b.y1 * scale))];
+  let total = 0;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x += 2) {
+      const i = (y * page.width + x) * 3;
+      let c = (page.data[i]! << 16) | (page.data[i + 1]! << 8) | page.data[i + 2]!;
+      // Le papier d'un scan n'est jamais uni : teintes regroupées seize par seize.
+      if (scan) c = (c & 0xf0f0f0) | 0x080808;
+      count.set(c, (count.get(c) ?? 0) + 1);
+      total++;
+    }
+  const [color, n] = [...count].sort((a, b) => b[1] - a[1])[0] ?? [0xffffff, 0];
+  const light = Math.min(color >> 16, (color >> 8) & 255, color & 255);
+  return n > total * 0.4 && light < (scan ? 200 : 250) ? color.toString(16).padStart(6, "0") : null;
+}
+
+/** Couleur du papier d'une page rendue en petit ; null si elle est blanche ou sans couleur dominante. Règle pure. */
+export const paperOf = (page: Raster | undefined) =>
+  page ? shadeOf(page, 1, { x0: 0, y0: 0, x1: page.width, y1: page.height }) : null;
+
+const PICTOS = /^([•◦▪●○■□–—*·‣➢✓-]|\(?(\d{1,2}|[a-zA-Z])[.)])$/;
+
+/** Une page en éléments Word, posés entre `left` et `right` (marges de la page). */
+export function pageItems(
+  page: WordPage,
+  rules: Rules | undefined,
+  raster: { image: Raster; scale: number; paper: string | null } | undefined,
+  margin: { left: number; right: number; top: number },
+): Item[] {
+  const words = page.blocks.flat(2);
+  const body = median(words.map((w) => w.y1 - w.y0));
+  const fallback: Style = {
+    font: "Arial",
+    size: Math.max(6, body * 0.85),
+    bold: false,
+    italic: false,
+    color: "000000",
+  };
+  const styleAt = (w: PlacedWord): Style => {
+    let best: StyledZone | undefined;
+    let far = Infinity;
+    for (const z of page.zones) {
+      if (cx(w) < z.x0 - 2 || cx(w) > z.x1 + 2) continue;
+      const d = Math.abs(cy(z) - cy(w));
+      if (d < far && d < (w.y1 - w.y0) * 0.8) [best, far] = [z, d];
+    }
+    return best?.style ?? fallback;
+  };
+  const styles = new Map(words.map((w) => [w, styleAt(w)]));
+  const usual = median(words.map((w) => styles.get(w)!.size));
+  const shade = (b: { x0: number; y0: number; x1: number; y1: number }) => {
+    const color = shadeOf(raster?.image, raster?.scale ?? 1, b, page.scan);
+    return color === raster?.paper ? null : color;
+  };
+
+  const runsOf = (lines: PlacedWord[][]): Run[] => {
+    const runs: Run[] = [];
+    const add = (text: string, style: Style) => {
+      const last = runs.at(-1);
+      if (last && sameStyle(last, style)) last.text += text;
+      else runs.push({ ...style, text });
+    };
+    lines.forEach((line, li) =>
+      line.forEach((w, wi) => {
+        const last = runs.at(-1);
+        let glue = "";
+        if (last && wi) glue = " ";
+        else if (last && li) {
+          const j = joinLines(last.text, w.text);
+          [last.text, glue] = [j.before, j.glue];
+        }
+        if (glue && last) last.text += glue;
+        add(w.text, styles.get(w)!);
+      }),
+    );
+    return runs;
+  };
+
+  /** Un paragraphe posé dans une colonne qui va de `from` à `to`. */
+  const paragraph = (lines: PlacedWord[][], from: number, to: number, inTable: boolean): Para => {
+    const boxes = lines.map(boxOf);
+    const all = boxOf(lines.flat());
+    const tall = Math.max(...boxes.map((b) => b.y1 - b.y0));
+    const pitch = boxes.length > 1 ? median(boxes.slice(1).map((b, i) => b.y0 - boxes[i]!.y0)) : tall;
+    const near = (values: number[]) => Math.max(...values) - Math.min(...values) < 2.5;
+    const [gapLeft, gapRight] = [all.x0 - from, to - all.x1];
+    const rest = boxes.slice(0, -1);
+    let align: Align = "left";
+    if (boxes.length > 2 && near(rest.map((b) => b.x1)) && near(boxes.slice(1).map((b) => b.x0))) align = "both";
+    else if (boxes.length > 1) {
+      if (!near(boxes.map((b) => b.x0)))
+        align = near(boxes.map((b) => b.x1)) ? "right" : near(boxes.map(cx)) ? "center" : "left";
+    } else if (gapLeft > 6 && Math.abs(gapLeft - gapRight) < Math.max(4, (to - from) * 0.03)) align = "center";
+    else if (gapLeft > 6 && gapRight < (inTable ? gapLeft / 2 : 4)) align = "right";
+    const hang = boxes.length > 1 && align !== "center" && align !== "right" ? boxes[0]!.x0 - boxes[1]!.x0 : 0;
+    const free = align === "center" || align === "right";
+    const text = lines.flat();
+    const size = median(text.map((w) => styles.get(w)!.size));
+    const bold = text.every((w) => styles.get(w)!.bold);
+    const short = text.map((w) => w.text).join(" ").length < 120 && lines.length < 3;
+    return {
+      kind: "para",
+      runs: runsOf(lines),
+      align,
+      line: Math.max(pitch, tall * 0.95),
+      before: 0,
+      left: free ? 0 : Math.max(0, (boxes[1] ?? all).x0 - from),
+      right: align === "both" ? Math.max(0, gapRight) : 0,
+      first: Math.abs(hang) > 2 ? hang : 0,
+      title:
+        inTable || !short
+          ? 0
+          : size >= usual * 1.45
+            ? 1
+            : size >= usual * 1.18 && (bold || size >= usual * 1.3)
+              ? 2
+              : 0,
+      shade: null,
+    };
+  };
+
+  /** Lignes d'un bloc réparties en paragraphes : puce, retrait, ligne courte, changement de taille ou saut plus grand. */
+  const split = (lines: PlacedWord[][]): PlacedWord[][][] => {
+    if (lines.length < 2) return [lines];
+    const boxes = lines.map(boxOf);
+    const right = Math.max(...boxes.map((b) => b.x1));
+    const width = right - Math.min(...boxes.map((b) => b.x0));
+    const centered = Math.max(...boxes.map(cx)) - Math.min(...boxes.map(cx)) < 3 && width > 40;
+    const pitch = median(boxes.slice(1).map((b, i) => b.y0 - boxes[i]!.y0));
+    const out: PlacedWord[][][] = [[lines[0]!]];
+    for (let i = 1; i < lines.length; i++) {
+      const [a, b, line] = [boxes[i - 1]!, boxes[i]!, lines[i]!];
+      const room = right - a.x1;
+      const next = line[0]!.x1 - line[0]!.x0;
+      const size = (l: PlacedWord[]) => median(l.map((w) => styles.get(w)!.size));
+      const starts =
+        PICTOS.test(line[0]!.text) ||
+        (room > next + 0.06 * width && !centered) ||
+        (b.x0 - a.x0 > 6 && !centered && !PICTOS.test(out.at(-1)![0]![0]!.text) && Math.abs(b.x1 - a.x1) > 2.5) ||
+        Math.abs(size(line) - size(lines[i - 1]!)) > 1 ||
+        b.y0 - a.y0 > pitch * 1.35;
+      if (starts) out.push([line]);
+      else out.at(-1)!.push(line);
+    }
+    return out;
+  };
+
+  /** Alignement d'une colonne : le bord que partagent le plus de ses textes ; seul, un nombre va à droite. */
+  const columnAlign = (cells: PlacedWord[][], from: number, to: number): Align => {
+    const boxes = cells.flatMap((c) => toRows(c).map((l) => boxOf(l.cells.flatMap((x) => x.words))));
+    if (boxes.length > 1) {
+      const votes = (pick: (b: (typeof boxes)[number]) => number) => {
+        const m = median(boxes.map(pick));
+        return boxes.filter((b) => Math.abs(pick(b) - m) < 1.5).length;
+      };
+      const [l, c, e] = [votes((b) => b.x0), votes(cx), votes((b) => b.x1)];
+      return l >= Math.max(c, e) ? "left" : e >= c ? "right" : "center";
+    }
+    const text = cells[0]?.map((w) => w.text).join(" ") ?? "";
+    return numeric(text.replace(/[€%]/g, "")) && cx(boxes[0]!) > (from + to) / 2 ? "right" : "left";
+  };
+  /** Un intitulé centré au-dessus d'une colonne calée à gauche garde son propre alignement. */
+  const cellAlign = (words: PlacedWord[], from: number, to: number, column: Align): Align => {
+    if (!words.length || column === "center") return column;
+    const b = boxOf(words);
+    const [l, r] = [b.x0 - from, to - b.x1];
+    return Math.min(l, r) > 5 && Math.abs(l - r) < 2 ? "center" : column;
+  };
+  const cellOf = (words: PlacedWord[], from: number, to: number, top: number, align: Align): Para[] => {
+    if (!words.length) return [];
+    let bottom = top;
+    return split(toRows(words).map((l) => l.cells.flatMap((c) => c.words))).map((lines) => {
+      const p = paragraph(lines, from, to, true);
+      const box = boxOf(lines.flat());
+      const before = Math.max(0, box.y0 - bottom);
+      bottom = box.y1;
+      // 1,5 point : la marge intérieure des cases.
+      const left = align === "left" ? Math.max(0, box.x0 - from - 1.5) : 0;
+      const right = align === "right" ? Math.max(0, to - box.x1 - 1.5) : 0;
+      // Une ligne seule le reste : un rien de largeur en plus évite « 1 » puis « 234,50 » en dessous.
+      const spare =
+        lines.length === 1
+          ? { left: align === "right" ? -4 : left, right: align === "left" ? -4 : right }
+          : { left, right };
+      return { ...p, align, first: 0, before, ...spare };
+    });
+  };
+  const tableOf = (g: Grid, borders: boolean): Table => {
+    // Trait doublé : la bande vide entre les deux n'est pas une ligne.
+    const lines = g.rows.filter((x, i) => {
+      const goesOn = (col: number) => g.rows[i + 1]?.cells.find((n) => n.col === col)?.start === false;
+      return x.y1 - x.y0 > body * 0.5 || x.cells.some((c) => c.words.length || (c.start && goesOn(c.col)));
+    });
+    const continues = (r: number, col: number) => {
+      const next = lines[r + 1]?.cells.find((c) => c.col === col);
+      return !!next && !next.start;
+    };
+    const aligns = g.xs.slice(1).map((to, col) => {
+      const own = g.rows.flatMap((x) => x.cells).filter((c) => c.col === col && c.span === 1 && c.words.length);
+      return own.length
+        ? columnAlign(
+            own.map((c) => c.words),
+            g.xs[col]!,
+            to,
+          )
+        : "left";
+    });
+    const rows = lines.map((row: GridRow, r) => ({
+      height: Math.max(4, row.y1 - row.y0),
+      cells: row.cells.map((c): TableCell => {
+        const [x0, x1] = [g.xs[c.col]!, g.xs[c.col + c.span]!];
+        const column = c.span === 1 ? aligns[c.col]! : c.words.length ? columnAlign([c.words], x0, x1) : "left";
+        const align = borders ? cellAlign(c.words, x0, x1, column) : column;
+        return {
+          span: c.span,
+          down: !c.start ? "more" : continues(r, c.col) ? "start" : null,
+          content: cellOf(c.words, x0, x1, row.y0, align),
+          shade: shade({ x0: x0 + 1, y0: row.y0 + 1, x1: x1 - 1, y1: row.y1 - 1 }),
+        };
+      }),
+    }));
+    const left = Math.max(0, g.xs[0]! - margin.left);
+    return { kind: "table", left, cols: g.xs.slice(1).map((x, i) => x - g.xs[i]!), rows, borders, before: 0 };
+  };
+
+  type Placed = { y0: number; y1: number; x0: number; x1: number; item: Item };
+  const grids = (rules ? ruledTables(words, rules) : []).map((g) => ({ g: narrow(g), borders: true }));
+  const taken = new Set(grids.flatMap(({ g }) => [...g.words]));
+  grids.push(
+    ...looseTables(
+      words.filter((w) => !taken.has(w)),
+      page.w - margin.right,
+    ).map((g) => ({ g: narrow(g), borders: false })),
+  );
+  for (const { g } of grids) for (const w of g.words) taken.add(w);
+
+  const placed: Placed[] = [];
+  for (const block of page.blocks) {
+    const lines = block.map((l) => l.filter((w) => !taken.has(w))).filter((l) => l.length);
+    if (!lines.length) continue;
+    // Colonne de journal : le texte reprend toute la largeur, ses retraits ne sont pas ceux de la page.
+    const at = boxOf(lines.flat());
+    const beside = page.blocks.some((o) => {
+      if (o === block) return false;
+      const b = boxOf(o.flat());
+      return (
+        Math.min(b.y1, at.y1) - Math.max(b.y0, at.y0) > 0.5 * Math.min(b.y1 - b.y0, at.y1 - at.y0) &&
+        (b.x0 > at.x1 || b.x1 < at.x0)
+      );
+    });
+    for (const p of split(lines)) {
+      const box = boxOf(p.flat());
+      const [from, to] = beside ? [at.x0, at.x1] : [margin.left, page.w - margin.right];
+      placed.push({ ...box, item: { ...paragraph(p, from, to, false), shade: shade(box) } });
+    }
+  }
+  const insert = (p: Placed) => {
+    const i = placed.findIndex((o) => cy(o) > p.y0 && o.y0 >= p.y0 - 2);
+    placed.splice(i < 0 ? placed.length : i, 0, p);
+  };
+  for (const { g, borders } of grids)
+    insert({ x0: g.xs[0]!, x1: g.xs.at(-1)!, y0: g.y0, y1: g.y1, item: tableOf(g, borders) });
+  for (const m of page.images) {
+    const room = page.w - margin.left - margin.right;
+    const fit = Math.min(1, room / m.w, (page.h * 0.95 - margin.top) / m.h);
+    const [l, r] = [m.x - margin.left, page.w - margin.right - m.x - m.w];
+    const align: Align = Math.abs(l - r) < room * 0.05 ? "center" : r < l / 3 ? "right" : "left";
+    const item: Picture = {
+      kind: "image",
+      bytes: m.bytes,
+      alt: m.alt,
+      ext: m.ext,
+      w: m.w * fit,
+      h: m.h * fit,
+      align,
+      left: align === "left" && fit === 1 ? Math.max(0, l) : 0,
+      before: 0,
+    };
+    const at = { x0: m.x, x1: m.x + m.w, y0: m.y, y1: m.y + m.h };
+    const beside = placed.filter(
+      (o) => o.item.kind === "para" && cy(o) > at.y0 && cy(o) < at.y1 && (o.x0 >= at.x1 - 2 || o.x1 <= at.x0 + 2),
+    );
+    const onLeft = beside.filter((o) => o.x1 <= at.x0 + 2);
+    const onRight = beside.filter((o) => o.x0 >= at.x1 - 2);
+    const side = onRight.length ? onRight : onLeft;
+    if (!side.length) {
+      insert({ ...at, item });
+      continue;
+    }
+    // Logo à côté d'un titre : les deux restent côte à côte, dans un tableau sans trait.
+    for (const o of side) placed.splice(placed.indexOf(o), 1);
+    const [start, end] = [margin.left, page.w - margin.right];
+    const cut =
+      side === onRight
+        ? (at.x1 + Math.min(...side.map((o) => o.x0))) / 2
+        : (at.x0 + Math.max(...side.map((o) => o.x1))) / 2;
+    const top = Math.min(at.y0, ...side.map((o) => o.y0));
+    const [from, to] = side === onRight ? [cut, end] : [start, cut];
+    let low = top;
+    const texts = side.map((o): Para => {
+      const p = o.item as Para;
+      const before = Math.max(0, o.y0 - low);
+      low = o.y1;
+      return { ...p, before, align: "left", left: Math.max(0, o.x0 - from - 1.5), right: 0, first: 0 };
+    });
+    const wide = to - from;
+    const cell = (content: TableCell["content"]): TableCell => ({ span: 1, down: null, content, shade: null });
+    const image = cell([
+      {
+        ...item,
+        align: "left",
+        left: Math.max(0, at.x0 - (side === onRight ? start : cut) - 1.5),
+        before: at.y0 - top,
+      },
+    ]);
+    const y1 = Math.max(at.y1, ...side.map((o) => o.y1));
+    const cells = side === onRight ? [image, cell(texts)] : [cell(texts), image];
+    const cols = side === onRight ? [cut - start, wide] : [wide, end - cut];
+    const table: Table = {
+      kind: "table",
+      left: 0,
+      cols,
+      rows: [{ height: y1 - top, cells }],
+      borders: false,
+      before: 0,
+    };
+    insert({ x0: start, x1: end, y0: top, y1, item: table });
+  }
+  for (const f of page.panels ?? []) {
+    const held = placed.filter((o) => cx(o) > f.x0 && cx(o) < f.x1 && cy(o) > f.y0 && cy(o) < f.y1);
+    const lone = held.every((o, i) => o.item.kind !== "table" && (!i || o.y0 > held[i - 1]!.y1 - 3));
+    const only = held.length === 1 ? held[0]!.item : null;
+    if (only?.kind === "table" && !only.borders && only.rows.length === 1 && f.shade) {
+      // Logo et titre côte à côte sur un bandeau.
+      const [row, top] = [only.rows[0]!, held[0]!.y0 - f.y0];
+      row.height = f.y1 - f.y0;
+      row.cells = row.cells.map((c) => ({
+        ...c,
+        shade: f.shade,
+        content: c.content.map((x, i) => ({
+          ...x,
+          before: i ? x.before : x.before + top,
+          ...(x.kind === "para" ? { shade: null } : {}),
+        })),
+      }));
+      Object.assign(held[0]!, { y0: f.y0, y1: f.y1 });
+      continue;
+    }
+    // Le cadre de toute une page, ou d'un tableau, n'est pas un encadré.
+    if (!held.length || !lone || f.y1 - f.y0 > page.h * 0.6) continue;
+    let low = f.y0;
+    const content = held.map((o) => {
+      const item = o.item as Para | Picture;
+      const spare = item.kind === "para" ? Math.max(0, item.line - (o.y1 - o.y0)) / 2 : 0;
+      const before = Math.max(0, o.y0 - low - spare);
+      low = o.y1;
+      const [left, right] =
+        item.align === "center" ? [0, 0] : [Math.max(0, o.x0 - f.x0 - 1.5), Math.max(0, f.x1 - o.x1 - 1.5)];
+      if (item.kind === "image") return { ...item, before, left: item.align === "left" ? left : 0 };
+      const first = Math.min(0, item.first);
+      return {
+        ...item,
+        ...{ before, first, shade: null, left: left - first },
+        right: item.align === "both" || item.align === "right" ? right : 0,
+      };
+    });
+    const at = placed.indexOf(held[0]!);
+    for (const o of held) placed.splice(placed.indexOf(o), 1);
+    placed.splice(at, 0, {
+      ...f,
+      item: {
+        kind: "table",
+        left: Math.max(0, f.x0 - margin.left),
+        cols: [f.x1 - f.x0],
+        rows: [{ height: f.y1 - f.y0, cells: [{ span: 1, down: null, content, shade: f.shade }] }],
+        borders: f.framed,
+        before: 0,
+      },
+    });
+  }
+  // L'espace d'origine entre deux éléments, sauf quand la lecture remonte (colonne suivante).
+  let bottom = margin.top;
+  for (const p of placed) {
+    const gap = p.y0 - bottom;
+    const spare = p.item.kind === "para" ? Math.max(0, p.item.line - (p.y1 - p.y0)) / 2 : 0;
+    p.item.before = gap > 0 ? Math.max(0, gap - spare) : gap < -20 ? 8 : 0;
+    bottom = p.y1;
+  }
+  return placed.map((p) => p.item);
+}
+
+/** Word refuse d'ouvrir un tableau de plus de 63 colonnes : les dernières se partagent la même. */
+function narrow(g: Grid): Grid {
+  const last = 62;
+  if (g.xs.length <= last + 2) return g;
+  const rows = g.rows.map((r): GridRow => {
+    const kept = r.cells.filter((c) => c.col < last).map((c) => ({ ...c, span: Math.min(c.span, last - c.col) }));
+    const words = r.cells.filter((c) => c.col >= last).flatMap((c) => c.words);
+    return { ...r, cells: [...kept, { col: last, span: 1, start: true, words }] };
+  });
+  return { ...g, xs: [...g.xs.slice(0, last + 1), g.xs.at(-1)!], rows };
+}
+
+/** Suites de lignes à plusieurs cases d'un groupe : une ligne de prose les sépare, un intitulé court non. */
+function runs(group: Row[]): Row[][] {
+  const out: Row[][] = [];
+  const wide = Math.max(...group.map((r) => r.cells.at(-1)!.x1 - r.cells[0]!.x0));
+  // Une puce et son texte, ou une ligne de prose.
+  const prose = (r: Row) =>
+    (r.cells.length === 2 && PICTOS.test(r.cells[0]!.text)) ||
+    r.cells.some((c) => c.text.length > 60 || (r.cells.length === 1 && c.x1 - c.x0 > 0.55 * wide));
+  let run: Row[] = [];
+  const close = () => {
+    const first = run.findIndex((r) => r.cells.length > 1);
+    if (first >= 0) out.push(run.slice(first, run.findLastIndex((r) => r.cells.length > 1) + 1));
+    run = [];
+  };
+  for (const r of group)
+    if (prose(r)) close();
+    else run.push(r);
+  close();
+  return out;
+}
+
+/** Tableaux sans trait : lignes dont les cases s'alignent, à textes courts. Deux colonnes de journal n'en sont pas un. */
+export function looseTables(words: PlacedWord[], right: number): Grid[] {
+  const out: Grid[] = [];
+  const multi = (r: Row) => r.cells.length > 1;
+  for (const g of rowGroups(words).flatMap(runs)) {
+    const { cols, clash } = columnsOf(g);
+    const cells = g.flatMap((r) => r.cells);
+    if (cols.length < 2 || clash || g.filter(multi).length < 0.6 * g.length) continue;
+    if (median(cells.map((c) => c.text.length)) > 28) continue;
+    if (g.length === 1 && g[0]!.cells.some((c, i, all) => i && c.x0 - all[i - 1]!.x1 < 2 * (g[0]!.y1 - g[0]!.y0)))
+      continue;
+    const xs = cols.map(([a], i) => (i ? (cols[i - 1]![1] + a) / 2 : a - 2));
+    xs.push(Math.max(right, cols.at(-1)![1] + 2));
+    const rows = g.map((r, i): GridRow => {
+      const row: GridRow = { y0: r.y0, y1: g[i + 1]?.y0 ?? r.y1, cells: [] };
+      const start = r.cells.map((c) => columnOf(c, cols));
+      for (let c = 0; c < cols.length;) {
+        const at = start.indexOf(c);
+        const cell = r.cells[at];
+        // Un texte plus large que sa colonne prend les cases vides qui suivent.
+        let span = 1;
+        while (cell && c + span < cols.length && !start.includes(c + span) && cell.x1 > cols[c + span]![0]) span++;
+        row.cells.push({
+          col: c,
+          span,
+          start: true,
+          words: r.cells.filter((_, k) => start[k] === c).flatMap((x) => x.words),
+        });
+        c += span;
+      }
+      return row;
+    });
+    out.push({ xs, y0: g[0]!.y0, y1: g.at(-1)!.y1, rows, words: new Set(cells.flatMap((c) => c.words)) });
+  }
+  return out;
+}

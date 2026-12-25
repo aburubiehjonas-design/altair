@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BASE, PW, acceptNextConfirm } from "../lib.mjs";
+import { BASE, PW, acceptNextConfirm, setCentralPurchasing } from "../lib.mjs";
 
 /** Parcours e2e › RH et mobile : rôles, congés, notifications, 320 px. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
@@ -8,11 +8,28 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForURL(BASE + "/");
     // Audit Réglages lot 2 : un seul écran d'accès par personne, le réglage fin replié dessous.
     await g.page.goto(BASE + "/administration/membres");
+    // Contrôle de nuit du 25/12 : au téléphone, « Gérer l'accès » se réduisait à une flèche de 16 px.
+    const ecran = g.page.viewportSize();
+    await g.page.setViewportSize({ width: 390, height: 844 });
+    const cible = await g.page.locator("[data-manage-access]").first().boundingBox();
+    assert.ok(
+      cible && Math.min(cible.width, cible.height) >= 44,
+      `« Gérer l'accès » trop petit au téléphone : ${cible?.width}×${cible?.height}`,
+    );
+    if (ecran) await g.page.setViewportSize(ecran);
     await g.page.locator('[data-member="demo.gerant@altair.local"] [data-manage-access]').click();
     await g.page.waitForURL(/\/administration\/membres\//);
     await g.page.waitForLoadState("networkidle");
     if ((await g.page.locator("[data-fine-access]").getAttribute("open")) === null)
       await g.page.locator("[data-custom-access]").click();
+    // Audit 360°, chantier 11 : ouvert, le réglage fin poussait la page de 200 px (liste des profils au libellé très long).
+    const taille = g.page.viewportSize();
+    await g.page.setViewportSize({ width: 1024, height: 768 });
+    const deborde = await g.page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(deborde <= 1, `le réglage fin déborde de ${deborde} px`);
+    if (taille) await g.page.setViewportSize(taille);
     const box = g.page.locator('[data-permission="bank.view"] input');
     assert.equal(await box.isChecked(), false);
     await box.check();
@@ -87,6 +104,13 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await shot(g.page, "73-notifications-preferences");
     await g.page.goto(BASE + "/notifications");
     await g.page.getByText("Notification d'essai").first().waitFor();
+    // v0.901 : la cloche suit la lecture sans recharger, une ligne se supprime seule, « Mon espace » a la même liste.
+    await g.page.locator('[data-bell="0"]').first().waitFor();
+    const lines = g.page.locator("[data-notif]", { hasText: "Notification d'essai" });
+    await lines.first().locator("[data-notif-delete]").click();
+    await lines.first().waitFor({ state: "detached" });
+    await g.page.goto(BASE + "/mon-planning/notifications/reglages");
+    await g.page.getByLabel("La nuit, seulement les urgences").waitFor();
     // v0.569 : « Historique des envois » et « Modèles » retirés ; les anciennes adresses mènent aux préférences (Mon compte).
     await g.page.goto(BASE + "/notifications/modeles");
     await g.page.waitForURL(/\/notifications\/preferences$/);
@@ -104,6 +128,39 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(scrollW <= 392, `défilement horizontal : ${scrollW}px`);
     await shot(p, "09-mobile");
+    // Audit 360°, chantier 11 : le bandeau du haut reste en place au défilement (il partait depuis la v0.753).
+    await p.goto(BASE + "/achats/catalogue");
+    await p.evaluate(() => window.scrollTo(0, 600));
+    await p.waitForFunction(() => window.scrollY > 200);
+    const haut = await p.evaluate(() => document.querySelector("header.brand-stripe").getBoundingClientRect().top);
+    assert.equal(haut, 0, "le bandeau du haut reste visible au défilement");
+    // Audit 360°, chantier 11 : texte du téléphone réglé à 200 %, aucune page ne glisse de côté.
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+    for (const u of ["/", "/achats/accueil", "/administratif/objectif", "/menus/nouvelle", "/altair-pdf"]) {
+      await p.goto(BASE + u);
+      const large = await p.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(large <= 392, `${u}, texte à 200 % : défilement horizontal (${large}px)`);
+    }
+    // Audit 360°, chantier 17 : petit iPhone, texte au maximum (160 %, posé sur la page par la mise en page racine).
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16, fixed: 13 } });
+    await p.setViewportSize({ width: 320, height: 568 });
+    await p.addInitScript(() => {
+      const grossir = () => document.documentElement?.style.setProperty("font-size", "25.6px");
+      grossir();
+      document.addEventListener("DOMContentLoaded", grossir);
+    });
+    await p.goto(BASE + "/haccp/releves");
+    const page320 = await p.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(page320 <= 321, `petit iPhone, texte à 160 % : défilement horizontal (${page320}px)`);
+    await p.click("[data-help-trigger=line]");
+    await p.waitForSelector("[data-page-guides]");
+    const croix = await p.locator("[data-page-help] button[aria-label^=Fermer]").boundingBox();
+    assert.ok(croix.x + croix.width <= 321, "la croix du volet d'aide reste dans l'écran");
+    // La phrase d'en-tête, coupée ou masquée au téléphone, se lit en entier dans le volet.
+    const phrase = (await p.locator("[data-page-desc]").first().textContent()).trim();
+    assert.equal((await p.locator("[data-page-intro]").textContent()).trim(), phrase);
     await ctx.close();
   });
 
@@ -140,6 +197,21 @@ export default async function parcours({ browser, step, shot, loginAs }) {
         const away = await p.goto(BASE + (code === "commande" ? "/haccp" : "/achats/accueil"));
         assert.equal(new URL(p.url()).pathname, "/hors-application", `${code} : page d'un autre module`);
         assert.ok(away && away.status() < 400, `${code} : /hors-application répond ${away?.status()}`);
+        if (code === "haccp") {
+          // C18-043 : Mon compte n'avait qu'un encadré vide sous « Mon établissement », et plus de fermeture du compte.
+          // Propriétaire ordinaire : le compte de démonstration quitte l'équipe achats ALTAIR le temps du contrôle.
+          await setCentralPurchasing(false);
+          try {
+            await p.goto(BASE + "/profil");
+            await p.locator("[data-my-data-group]").waitFor();
+            assert.equal(await p.locator("[data-establishment-group]").count(), 0, "aucun groupe vide");
+            assert.equal(await p.locator("[data-install-card]").count(), 0, "déjà dans l'application");
+            await p.locator("[data-close-account]").click();
+            await p.waitForURL((u) => u.pathname === "/hors-application" && !!u.searchParams.get("page"));
+          } finally {
+            await setCentralPurchasing(true);
+          }
+        }
         assert.deepEqual(errors, [], `${code} : réponses en erreur`);
         await ctx.close();
       }
@@ -151,6 +223,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     async () => {
       const ctx = await browser.newContext({
         viewport: { width: 320, height: 720 },
+        hasTouch: true,
         userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AltairApp/commande",
       });
       const p = await ctx.newPage();
@@ -171,6 +244,18 @@ export default async function parcours({ browser, step, shot, loginAs }) {
           `libellé coupé : ${await el.textContent()}`,
         );
       await shot(p, "09b-achats-320");
+      // Tour 25 : « retour » ferme le menu ouvert au lieu de quitter la page ; une page choisie dans le menu le ferme.
+      const menu = p.locator("#nav-toggle:checked");
+      await p.locator("[data-module-more]").click();
+      await menu.waitFor({ state: "attached" });
+      await p.waitForFunction(() => window.history.state?.fenetreOuverte);
+      await p.evaluate(() => window.history.back());
+      await menu.waitFor({ state: "detached" });
+      assert.equal(new URL(p.url()).pathname, "/achats/accueil", "retour : la page reste ouverte");
+      await p.locator("[data-module-more]").click();
+      await p.locator('aside a[href="/fournisseurs"]').first().click();
+      await p.waitForURL((u) => u.pathname === "/fournisseurs");
+      await menu.waitFor({ state: "detached" });
       await ctx.close();
       const m = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const q = await m.newPage();
@@ -184,6 +269,12 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       const fw = await q.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(fw <= 390, `Mes fichiers : défilement horizontal ${fw}px`);
       await shot(q, "09c-mes-fichiers-telephone");
+      // Audit 360°, chantier 11 : la cloche ajoutée à « Mon espace » poussait « Déconnexion » hors d'un écran de 320 px.
+      await q.setViewportSize({ width: 320, height: 640 });
+      await q.goto(BASE + "/mon-planning/heures");
+      await q.locator("[data-deconnexion] button:visible").waitFor();
+      const ew = await q.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(ew <= 320, `Mon espace : défilement horizontal ${ew}px`);
       await m.close();
     },
   );

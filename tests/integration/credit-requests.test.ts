@@ -4,8 +4,11 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
-import { createProduct, stockLevels } from "@/lib/services/purchasing/products";
-import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import {
   closeCreditRequest,
   createCreditRequest,
@@ -288,6 +291,36 @@ describe("Retrait du stock (retour fournisseur)", () => {
       "Demande d'avoir DA-2026-0002",
     ]);
     await closeCreditRequest(A.ctx, r.id, "cancelled", "Fournisseur repasse demain");
+    expect(await level(oeufs)).toBe("120");
+  });
+
+  it("mois clôturé : ni retrait du stock, ni retour en stock ; la demande seule reste possible (C19-146)", async () => {
+    const input = (removeFromStock: boolean) => ({
+      establishmentId: est,
+      supplierId: other,
+      requestDate: "2026-11-22",
+      removeFromStock,
+      lines: [
+        { itemId: oeufs, label: "Œufs", unit: "pièce", reason: "abime" as const, quantity: "10", unitPriceHt: "0.25" },
+      ],
+    });
+    const before = await createCreditRequest(A.ctx, input(true));
+    const P = schema.periodCloses;
+    const [lock] = await db
+      .insert(P)
+      .values({ organizationId: A.ctx.organizationId, establishmentId: est, month: "2026-11", snapshot: {} })
+      .returning();
+    try {
+      await expect(createCreditRequest(A.ctx, input(true))).rejects.toThrow(/clôturé.*sans retirer les produits/);
+      await expect(closeCreditRequest(A.ctx, before.id, "cancelled", "Erreur de saisie")).rejects.toThrow(/clôturé/);
+      expect((await getCreditRequest(A.ctx, before.id))!.req.status).toBe("open");
+      expect(await level(oeufs)).toBe("110");
+      const alone = await createCreditRequest(A.ctx, input(false));
+      await closeCreditRequest(A.ctx, alone.id, "cancelled", "Erreur de saisie");
+    } finally {
+      await db.delete(P).where(eq(P.id, lock!.id));
+    }
+    await closeCreditRequest(A.ctx, before.id, "cancelled", "Erreur de saisie");
     expect(await level(oeufs)).toBe("120");
   });
 

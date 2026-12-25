@@ -43,34 +43,65 @@ const plain = (t: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
-/** Nombres d'une ligne au format français (« 1 234,56 », « -300,00 », « 151.67 »), dans l'ordre. */
-export function numbersOf(line: string): D[] {
-  const out: D[] = [];
-  const re = /(-?)\s?(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[,.](\d+))?/g;
+/**
+ * Nombres d'une ligne au format français, dans l'ordre : « 1 234,56 », « 1.234,56 », « -300,00 », « 300,00- », « 151.67 ».
+ */
+export const numbersOf = (line: string): D[] => numbersRead(line).map((n) => n.v);
+
+/** Les mêmes, avec le nombre de décimales écrites : « 13,3430 » en a quatre, ce que la valeur seule ne dit plus. */
+type Read = {
+  v: D;
+  decimals: number;
+  /** Deux colonnes collées par une espace : « 12 187,65 » peut être 12 187,65 ou 12 puis 187,65 (CA02-18). */
+  split?: [D, D];
+};
+function numbersRead(line: string): Read[] {
+  const out: Read[] = [];
+  const re =
+    /(-?)\s?(?:(\d{1,3}(?:\.\d{3})+)(?=,\d)|(\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d))|(\d+))(?:[,.](\d+)(-(?=\s|$))?)?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(line))) {
-    const int = m[2]!.replace(/[ \u00a0\u202f]/g, "");
-    const raw = `${m[1] === "-" ? "-" : ""}${int}${m[3] ? `.${m[3]}` : ""}`;
-    out.push(toDecimal(raw, "nombre du bulletin"));
+    const int = (m[2] ?? m[3] ?? m[4])!.replace(/[ .\u00a0\u202f]/g, "");
+    const raw = `${m[1] === "-" || m[6] ? "-" : ""}${int}${m[5] ? `.${m[5]}` : ""}`;
+    const cols =
+      m[3] && !m[1] && !m[6] ? /^(\d{1,3})[ \u00a0\u202f](\d{3}(?:[ \u00a0\u202f]\d{3})*)$/.exec(m[3]) : null;
+    out.push({
+      v: toDecimal(raw, "nombre du bulletin"),
+      decimals: m[5]?.length ?? 0,
+      ...(cols && {
+        split: [toDecimal(cols[1]!), toDecimal(`${cols[2]!.replace(/\D/g, "")}${m[5] ? `.${m[5]}` : ""}`)] as [D, D],
+      }),
+    });
   }
   return out;
 }
+
+/** Totaux, cumuls et rappels : ils répètent une ligne déjà lue, quel que soit le point. */
+const REPEATS = /\b(total|totaux|cumul\w*|dont|avant)\b|net a payer/;
+/**
+ * Lignes de cotisations et totaux qui parlent d'heures sans en donner le nombre (C02-124) : « Réductions salariales sur heures
+ * supplémentaires », « Montant net des heures compl/suppl exonérées » (libellé de l'arrêté du 31/01/2023), repos acquis.
+ */
+const HOURS_AMOUNT =
+  /reduc|exon|defisc|alleg|deduc|cotis|montant|imposable|\brepos\b|compensat|mutuelle|prevoyance|sante/;
 
 /** Une ligne du bulletin compte pour un point si son libellé correspond, sans les faux amis (taxe transport, etc.). */
 const RULES: { key: CheckKey; match: RegExp; not?: RegExp; take: "quantite" | "montant" }[] = [
   {
     key: "repas",
-    match: /\b(avantages?|av\.?|a\.?n\.?)\s*(en\s+nature\s*)?(nourriture|repas)\b/,
-    not: /indemnite|compensatrice/,
+    match:
+      /\b(avantages?|av|a\.?n)\b[^\d]*\b(nourriture|repas)\b|^(nourriture|repas)\b|^(nb|nbre|nombre)\.?\s+(de\s+|d')?repas\b/,
+    // Reprise en bas de bulletin (« Déduction avantage repas ») : ce qui avait été ajouté au brut est retiré du net.
+    not: /indemnite|compensat|deduc|repris|retenue|titre|ticket|panier|prime|frais/,
     take: "quantite",
   },
   {
     key: "transport",
     match: /transport|navigo|imagine\s*r|velib|forfait\s+mobilit|titre\s+de\s+transport|abonnement/,
-    not: /versement|taxe|cotisation|contribution/,
+    not: /versement|taxe|cotisation|contribution|regional|non\s+soumis/,
     take: "montant",
   },
-  { key: "acompte", match: /\bacomptes?\b/, take: "montant" },
+  { key: "acompte", match: /\bacomptes?\b|\bavances?\s+(sur|de)\s+salaires?\b/, take: "montant" },
   {
     key: "primes",
     match: /\b(primes?|gratification|bonus)\b/,
@@ -79,44 +110,123 @@ const RULES: { key: CheckKey; match: RegExp; not?: RegExp; take: "quantite" | "m
   },
   {
     key: "heuresSup",
-    match: /\b(heures?|hres?|h)\.?\s*sup|\bhs\b/,
-    not: /compl/,
+    match: /\b(heures?|hres?|h)\.?\s*(sup|major)|\bh\.?s\b/,
+    not: new RegExp(`compl|${HOURS_AMOUNT.source}`),
     take: "quantite",
   },
-  { key: "heuresComp", match: /\b(heures?|hres?|h)\.?\s*compl|\bhc\b/, take: "quantite" },
+  {
+    key: "heuresComp",
+    match: /\b(heures?|hres?|h)\.?\s*compl|\bh\.?c\b/,
+    not: HOURS_AMOUNT,
+    take: "quantite",
+  },
 ];
 
 /** Ligne sans ses taux ni ses dates (pour ne pas confondre « 25 % » ou « 01/11 » avec une quantité). */
 const withoutRates = (line: string) =>
   line.replace(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/g, " ").replace(/\d+(?:[,.]\d+)?\s*%/g, " ");
 
+/** Ligne d'heures : « 17h20 » devient « 17,33 », et les rangs (« de 36 à 39h », « 36e à 39e heure ») sont retirés. */
+const withoutHourRanks = (line: string) =>
+  line
+    .replace(/\b(\d+)(\s?)[h:]\2([0-5]\d)\b(?![,.]\d)/gi, (_, h: string, _sep: string, min: string) =>
+      toDecimal(min).div(60).plus(toDecimal(h)).toFixed(2).replace(".", ","),
+    )
+    .replace(
+      /\b(?:de|du)\s+(?:la\s+)?\d+\s*(?:h|e|è?me)?\s*(?:à|a|au)\s+(?:la\s+)?\d+\s*(?:heures?|h|e|è?me)?(?![\wè,.])/gi,
+      " ",
+    )
+    .replace(/\b\d+\s*(?:e|è?me)\s*(?:à|a|au|-)\s*\d+\s*(?:e|è?me)(?![\wè])/gi, " ")
+    .replace(/\b(?:delà|dela)\s+de\s+(?:la\s+)?\d+\s*(?:heures?|h|e|è?me)?(?![\wè,.])/gi, " ");
+
+const MAJORATIONS = ["10", "20", "25", "50", "110", "120", "125", "150"];
+const near = (a: D, b: D) => a.minus(b).abs().lessThanOrEqualTo("0.05");
+
 /**
- * Lecture d'un bulletin. `text` : texte du PDF (une ligne par ligne visuelle). Une ligne lue donne sa quantité (premier
- * nombre) ou son montant (dernier nombre, colonne « à payer » ou « à déduire »), en valeur absolue.
+ * Quantité d'une ligne. Le nombre qui, multiplié par le taux, donne le montant est sûr, quel que
+ * soit l'ordre des colonnes ; un nombre de repas est celui des deux qui est entier, et un nombre à quatre décimales est un taux
+ * horaire, pas des heures (CA02-17). Sinon le premier nombre, sans le code
+ * de majoration du libellé (« HS 110 17,33 »). `null` : rien d'assez clair, le point reste « non reconnu ».
+ */
+function quantityOf(read: Read[], hours: boolean): D | null {
+  const nums = read.map((n) => n.v);
+  const isRate = (i: number) => read[i]!.decimals >= 4;
+  // Montant cherché de droite à gauche : la dernière colonne d'abord, la première en dernier recours.
+  for (let k = nums.length - 1; k >= 0 && nums.length > 2; k--)
+    for (let i = 0; i < nums.length - 1; i++)
+      for (let j = i + 1; j < nums.length; j++) {
+        const [a, b, amount] = [nums[i]!, nums[j]!, nums[k]!];
+        if (i === k || j === k || a.isZero() || amount.isZero() || !near(a.times(b).abs(), amount.abs())) continue;
+        return (hours ? isRate(i) && !isRate(j) : !a.isInteger() && b.isInteger()) ? b : a;
+      }
+  // Taux suivi du nombre et du montant collés : « 15,63750 12 187,65 » = 12 heures à 15,6375 € (CA02-18).
+  for (let i = 1; i < read.length; i++) {
+    const cols = read[i]!.split;
+    if (cols && !cols[0].isZero() && near(cols[0].times(nums[i - 1]!), cols[1])) return cols[0];
+  }
+  const rest = hours && nums.length > 1 && MAJORATIONS.includes(nums[0]!.toFixed()) ? nums.slice(1) : nums;
+  const q = rest[0]!;
+  // Un taux horaire à côté d'autres nombres sans calcul qui le confirme : « non reconnu » plutôt que des heures fausses.
+  if (hours && rest.length > 1 && isRate(nums.length - rest.length)) return null;
+  // Un montant seul n'est pas une quantité : des centimes pour des repas, plus de 100 h supplémentaires dans le mois.
+  if (rest.length === 1 && (hours ? q.abs().greaterThan(100) : !q.isInteger())) return null;
+  return q;
+}
+
+/** Bornes de lecture : un PDF anormal (ligne sans fin, centaines de nombres) ne ralentit pas la page. */
+const MAX_LINE = 400;
+const MAX_NUMBERS = 12;
+
+type Entry = { v: D; line: string; label: string; alone: boolean };
+/** Un point lu deux fois sur le bulletin (repas repris à l'identique, majoration à part des heures) ne compte qu'une fois. */
+function withoutDoubles(key: CheckKey, entries: Entry[]): Entry[] {
+  if (key === "repas") {
+    // Un nombre seul à côté d'une ligne complète est le montant repris (« Avantages nourriture 96,00 »).
+    const full = entries.some((e) => !e.alone);
+    return entries.filter((e, i) => !(full && e.alone) && entries.findIndex((x) => x.line === e.line) === i);
+  }
+  if (key !== "heuresSup" && key !== "heuresComp") return entries;
+  const isMaj = (e: Entry) => /majoration/.test(e.label);
+  return entries.filter((e) => !isMaj(e) || !entries.some((x) => !isMaj(x) && x.v.equals(e.v)));
+}
+
+/**
+ * Lecture d'un bulletin. `text` : texte du PDF (une ligne par ligne visuelle). Une ligne lue donne sa quantité ou son
+ * montant (dernier nombre, colonne « à payer » ou « à déduire »), en valeur absolue.
  */
 export function readPayslip(text: string): PayslipReading {
   const lines = text
     .split(/\r?\n/)
-    .map((l) => l.replace(/\s+/g, " ").trim())
+    .map((l) => l.replace(/\s+/g, " ").trim().slice(0, MAX_LINE))
     .filter(Boolean);
   const readable = text.replace(/\s+/g, "").length >= 80;
   const found: PayslipReading["found"] = {};
   if (!readable) return { readable, found };
+  const entries = new Map<CheckKey, Entry[]>();
   for (const line of lines) {
     const p = plain(line);
+    if (REPEATS.test(p)) continue;
     for (const r of RULES) {
-      if (!r.match.test(p) || (r.not && r.not.test(p))) continue;
-      const nums = numbersOf(withoutRates(line));
+      if (!r.match.test(p) || r.not?.test(p)) continue;
+      const hours = r.key === "heuresSup" || r.key === "heuresComp";
+      const all = numbersRead(withoutRates(hours ? withoutHourRanks(line) : line));
+      const nums =
+        r.take === "quantite" ? [...all.slice(0, MAX_NUMBERS - 1), ...all.slice(MAX_NUMBERS - 1).slice(-1)] : all;
       if (!nums.length) continue;
-      const v = (r.take === "quantite" ? nums[0]! : nums.at(-1)!).abs();
-      if (v.isZero()) continue;
-      const cur = found[r.key];
-      found[r.key] = {
-        total: (cur ? toDecimal(cur.total).plus(v) : v).toFixed(2),
-        lines: [...(cur?.lines ?? []), line.slice(0, 160)],
-      };
+      // Reprise des repas : même libellé que l'ajout au brut, montant négatif (« Avantages nourriture - 90,20 »).
+      if (r.key === "repas" && nums.at(-1)!.v.isNegative()) continue;
+      const v = r.take === "quantite" ? quantityOf(nums, hours) : nums.at(-1)!.v;
+      if (!v || v.isZero()) continue;
+      entries.set(r.key, [...(entries.get(r.key) ?? []), { v: v.abs(), line, label: p, alone: nums.length === 1 }]);
       break;
     }
+  }
+  for (const [key, all] of entries) {
+    const kept = withoutDoubles(key, all);
+    found[key] = {
+      total: kept.reduce((t, e) => t.plus(e.v), toDecimal("0")).toFixed(2),
+      lines: kept.map((e) => e.line.slice(0, 160)),
+    };
   }
   return { readable, found };
 }

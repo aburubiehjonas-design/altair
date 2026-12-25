@@ -3,6 +3,7 @@
  * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
  * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
  */
+import { unitCount } from "@/lib/format/quantite";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -12,18 +13,18 @@ import { assertPermission, hasPermission, PermissionDeniedError, type AccessCont
 import { D, Money, addDays, compatibleUnits, convertQuantity, exitUnitCost, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class StockTransferError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-const fmtQ = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
 const inScope = (ctx: AccessContext, id: string) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id);
 const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -71,8 +72,8 @@ export const transferSchema = z.object({
   toEstablishmentId: z.string().uuid("Établissement d'arrivée obligatoire"),
   transferDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-    .refine(isCalendarDay, "Date invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
   comment: z
     .string()
     .trim()
@@ -99,7 +100,20 @@ export const transferSchema = z.object({
 });
 export type TransferInput = z.input<typeof transferSchema>;
 
+/**
+ * Enregistre un transfert. Un seul à la fois par établissement de départ : deux personnes qui transfèrent en même temps les
+ * dernières bouteilles sont contrôlées l'une après l'autre, la deuxième voit le stock déjà sorti.
+ */
 export async function createTransfer(ctx: AccessContext, input: TransferInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const { fromEstablishmentId } = transferSchema.parse(input);
+  return dbx.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`stock-transfer:${fromEstablishmentId}`}))`);
+    return createTransferLocked(ctx, input, tx);
+  });
+}
+
+async function createTransferLocked(ctx: AccessContext, input: TransferInput, dbx: DB) {
   assertPermission(ctx, "stock.manage");
   const data = transferSchema.parse(input);
   if (data.fromEstablishmentId === data.toEstablishmentId)
@@ -118,20 +132,22 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
       await dbx
         .select()
         .from(schema.purchaseItems)
-        .where(
-          and(
-            eq(schema.purchaseItems.organizationId, ctx.organizationId),
-            inArray(schema.purchaseItems.id, ids),
-            isNull(schema.purchaseItems.archivedAt),
-          ),
-        )
+        .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids)))
     ).map((i) => [i.id, i]),
   );
-  if (items.size !== ids.length)
-    throw new StockTransferError("Produit introuvable ou archivé.", { code: "introuvable" });
+  if (items.size !== ids.length) throw new StockTransferError("Produit introuvable.", { code: "introuvable" });
+  // Archivé pendant la saisie : le nommer, sinon il fallait deviner lequel retirer.
+  const gone = [...items.values()].find((i) => i.archivedAt);
+  if (gone) throw new StockTransferError(`« ${gone.name} » est archivé : retirez-le du transfert, ou réactivez-le.`);
   const levels = new Map(
     (await stockLevels(ctx, from.id, { asOf: data.transferDate }, dbx)).map((r) => [r.item.id, r]),
   );
+  // Transfert daté d'hier ou d'avant : ce qui est sorti depuis compte aussi, sinon le stock d'aujourd'hui passerait sous zéro.
+  const now = today();
+  const current =
+    data.transferDate < now
+      ? new Map((await stockLevels(ctx, from.id, { asOf: now }, dbx)).map((r) => [r.item.id, r.quantity]))
+      : null;
   const method = await getValuationMethod(ctx, dbx);
   const lines = data.lines.map((l, i) => {
     const it = items.get(l.itemId)!;
@@ -146,10 +162,15 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
     if (!data.allowBeyondStock && (known === null || known.lt(quantity))) {
       throw new StockTransferError(
         known === null
-          ? `« ${it.name} » : stock inconnu à ${from.name} (aucun inventaire validé). Cochez « dépasser le stock connu » pour confirmer.`
-          : `« ${it.name} » : ${fmtQ(quantity)} ${it.unit} demandés pour ${fmtQ(known)} ${it.unit} en stock à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
+          ? `« ${it.name} » : stock inconnu à ${from.name} (${row?.uncounted ? "non compté au dernier inventaire" : "aucun inventaire validé"}). Cochez « dépasser le stock connu » pour confirmer.`
+          : `« ${it.name} » : ${unitCount(quantity, it.unit)} demandés pour ${unitCount(known, it.unit)} en stock à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
       );
     }
+    const left = current?.get(it.id) ?? null;
+    if (!data.allowBeyondStock && left !== null && left.lt(quantity))
+      throw new StockTransferError(
+        `« ${it.name} » : ${unitCount(quantity, it.unit)} demandés le ${frDate(data.transferDate)}, mais il n'en reste que ${unitCount(left, it.unit)} aujourd'hui à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
+      );
     const cost = row ? exitUnitCost(method, known, quantity, row.valuationInput) : null;
     if (cost === null)
       throw new StockTransferError(
@@ -247,7 +268,7 @@ export async function cancelTransfer(ctx: AccessContext, id: string, reason: str
   await requireEstablishment(ctx, t.toEstablishmentId, dbx);
   for (const e of [t.fromEstablishmentId, t.toEstablishmentId])
     await assertStockPeriodOpen(dbx, ctx.organizationId, e, t.transferDate, (m) => new StockTransferError(m));
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new StockTransferError("Indiquez le motif de l'annulation.");
   if (t.cancelledAt) throw new StockTransferError("Transfert déjà annulé.");
   await dbx.transaction(async (tx) => {

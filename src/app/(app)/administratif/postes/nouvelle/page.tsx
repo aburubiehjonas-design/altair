@@ -1,18 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Check } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { SHEET_TEMPLATES, positionKey, templateByCode, type SheetSections } from "@/lib/administratif/job-sheets";
 import { getJobSheet } from "@/lib/services/administratif/administratif-postes";
 import { Card, CardTitle, EmptyState } from "@/components/ui/primitives";
-import { cn } from "@/components/ui/cn";
 import { logged } from "@/lib/fallback";
 import { loadScope } from "../../../scope-data";
 import { pickEstablishment } from "../../../rh/rh-shell";
-import { AdminShell, linkButton } from "../../admin-shell";
+import { AdminShell } from "../../admin-shell";
+import { choiceLink } from "../../link-button";
 import { formChoices } from "../form-data";
 import { SheetForm, type SheetDraft } from "../sheet-form";
 
 export const metadata: Metadata = { title: "Administratif · Nouvelle fiche de poste" };
+
+const KITCHEN = ["Cuisine", "Plonge"];
+const MODELS = [
+  { label: "En salle", list: SHEET_TEMPLATES.filter((x) => !KITCHEN.includes(x.team)) },
+  { label: "En cuisine", list: SHEET_TEMPLATES.filter((x) => KITCHEN.includes(x.team)) },
+];
 
 /** Nouvelle fiche (v0.801) : depuis un modèle (?modele=), une fiche existante (?copie=), un poste (?poste=) ou un PDF (?mode=pdf). */
 export default async function NewSheetPage({
@@ -60,22 +67,31 @@ export default async function NewSheetPage({
     >
       {!pdf && !copy && (
         <Card className="mb-5">
-          <CardTitle>Partir d&apos;un modèle</CardTitle>
-          <ul className="flex flex-wrap gap-2">
-            {SHEET_TEMPLATES.map((x) => (
-              <li key={x.code}>
-                <Link
-                  href={`/administratif/postes/nouvelle${q}&modele=${x.code}`}
-                  aria-current={x.code === t?.code ? "true" : undefined}
-                  className={cn(linkButton(), x.code === t?.code && "border-accent text-accent")}
-                >
-                  {x.title}
-                </Link>
-              </li>
+          <CardTitle hint="La fiche se remplit toute seule, vous corrigez ensuite.">Partir d&apos;un modèle</CardTitle>
+          <div className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
+            {MODELS.map(({ label, list }) => (
+              <div key={label}>
+                <h3 className="mb-1.5 text-meta font-medium text-muted">{label}</h3>
+                <ul className="flex flex-wrap gap-2">
+                  {list.map((x) => (
+                    <li key={x.code}>
+                      <Link
+                        href={`/administratif/postes/nouvelle${q}&modele=${x.code}#fiche`}
+                        aria-current={x.code === t?.code ? "true" : undefined}
+                        className={choiceLink(x.code === t?.code)}
+                      >
+                        {x.code === t?.code && <Check className="h-4 w-4" aria-hidden />}
+                        {x.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </Card>
       )}
+      <div id="fiche" className="scroll-mt-24" />
       <SheetForm
         key={`${est.id}-${one("mode")}-${t?.code ?? ""}-${copy?.id ?? ""}-${position}`}
         draft={draft}

@@ -4,7 +4,19 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createExpense } from "@/lib/services/finance/expenses";
-import { applyBudgetFromHistory, budgetFromHistory, budgetYear, saveBudget } from "@/lib/services/finance/budget";
+import { profitability } from "@/lib/services/finance/forecast";
+import {
+  applyBudgetFromHistory,
+  budgetFromHistory,
+  budgetVsActual,
+  budgetYear,
+  saveBudget,
+} from "@/lib/services/finance/budget";
+import { withSideRatios } from "@/lib/services/team/my-money";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { compareEstablishments } from "@/lib/services/account/establishment-comparison";
+import { seuil } from "@/lib/services/steering/ialtair-finance";
+import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -126,5 +138,138 @@ describe("objectifs automatiques depuis l'historique", () => {
     const y = await budgetYear(A.ctx, est, 2026);
     expect(y[10]!.budget).toBeNull();
     expect(y[11]!.budget?.revenueHt).toBe("2100.0000");
+  });
+
+  it("coût nourriture et boissons visés sur leur propre CA, comme le réalisé en face (C19-094)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Familles SAS" });
+    const e2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar à manger" })).id;
+    const day = (d: string) => [`${d};F-${d};Cuisine;1100,00;10;20`, `${d};B-${d};Boissons;1200,00;20;0`];
+    const imp = await importSalesFile(A.ctx, {
+      establishmentId: e2,
+      fileName: "familles.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        ...day("2025-10-07"),
+        ...day("2026-10-06"),
+        "2026-10-31;Z;Cuisine;0,00;10;0",
+      ].join("\n"),
+      today: "2026-11-29",
+    });
+    expect(imp.ok).toBe(true);
+    for (const y of ["2025", "2026"])
+      for (const [category, amountHt] of [
+        ["food", "300"],
+        ["beverage", "200"],
+      ] as const)
+        await createExpense(A.ctx, {
+          establishmentId: e2,
+          category,
+          label: `Achats ${category}`,
+          periodStart: `${y}-10-01`,
+          periodEnd: `${y}-10-31`,
+          amountHt,
+          vatRate: "5.5",
+          dataStatus: "real_unvalidated",
+        });
+    const p = await budgetFromHistory(A.ctx, e2, "2026-10", "last_year", "0");
+    // 300 ÷ 1 000 de nourriture et 200 ÷ 1 000 de boissons ; sur le CA total, 15 % et 10 %.
+    expect(p.targets).toMatchObject({ foodCostPct: "30.00", beverageCostPct: "20.00" });
+    await applyBudgetFromHistory(A.ctx, { establishmentId: e2, month: "2026-10", basis: "last_year", growthPct: "0" });
+    const b = await budgetVsActual(A.ctx, [e2], "2026-10", "2026-11-29");
+    const gapOf = (k: string) => b.lines.find((l) => l.key === k)!;
+    expect(gapOf("foodCostPct")).toMatchObject({ gapPts: "0.00", favourable: true });
+    expect(gapOf("beverageCostPct")).toMatchObject({ gapPts: "0.00", favourable: true });
+    // L'alerte lit le même ratio : 30 % n'alerte pas à 30, alerte à 29 (sur le CA total, 15 % ne l'aurait jamais fait).
+    const alert = async (thresholdPct?: string) =>
+      (
+        await computedSituations(
+          A.ctx,
+          { trigger: "food_cost", params: thresholdPct ? { thresholdPct } : {} },
+          [e2],
+          // Les 5 premiers jours, l'alerte parle du mois terminé (C19-122).
+          "2026-11-02",
+          new Date("2026-11-02T12:00:00Z"),
+        )
+      ).items.map((i) => i.title);
+    expect(await alert()).toEqual([]);
+    expect(await alert("29")).toEqual(["Bar à manger : coût nourriture 30 % (objectif 29 %)"]);
+    // Même chiffre dans le comparatif des restaurants et chez IA.LTAIR (C19-099).
+    const oct = { from: "2026-10-01", to: "2026-10-31" };
+    const cmp = await compareEstablishments(A.ctx, oct, "2026-11-29");
+    expect(cmp.rows.find((r) => r.establishmentId === e2)!.figures.foodCost.value).toBe("30.00");
+    const op = await getOperatingResult(A.ctx, [e2], oct);
+    expect(op.foodCostRatio.value).toBe("15.00");
+    expect(await withSideRatios(A.ctx, [e2], oct, op)).toMatchObject({
+      foodCostRatio: { value: "30.00" },
+      beverageCostRatio: { value: "20.00" },
+      foodBaseHt: "1000.00",
+      foodOnSide: true,
+    });
+  });
+
+  it("seuil de rentabilité d'un mois en cours : charges et ventes des jours écoulés (C19-096)", async () => {
+    const month = { from: "2025-12-01", to: "2025-12-31" };
+    const p = await profitability(A.ctx, [est], month, {}, db, "2025-12-11");
+    expect(p).toMatchObject({ inProgress: true, period: { from: "2025-12-01", to: "2025-12-10" } });
+    // Loyer 900 × 10 ÷ 31.
+    expect(p.breakEven.fixedCharges.value).toBe("290.32");
+    // C19-132 : le 1er du mois, la seule journée connue est celle qui commence.
+    expect((await profitability(A.ctx, [est], month, {}, db, "2025-12-01")).period.to).toBe("2025-12-01");
+    // Dernier jour du mois : la journée en cours n'est pas encore comptée.
+    expect((await profitability(A.ctx, [est], month, {}, db, "2025-12-31")).period.to).toBe("2025-12-30");
+    const past = await profitability(A.ctx, [est], month, {}, db, "2026-01-05");
+    expect(past).toMatchObject({ inProgress: false, period: month });
+    expect(past.breakEven.fixedCharges.value).toBe("900.00");
+    // Aucune année de comparaison en 2024 : rien à conclure.
+    expect(past.purchasesGap).toBeNull();
+  });
+
+  it("achats bien plus bas que l'an dernier : le seuil est annoncé trop bas (C19-098)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Achats en retard SAS" });
+    const e3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Retard" })).id;
+    await importSalesFile(A.ctx, {
+      establishmentId: e3,
+      fileName: "retard.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        "2025-10-07;R1;Cuisine;1100,00;10;20",
+        "2026-10-06;R2;Cuisine;1100,00;10;20",
+      ].join("\n"),
+      today: "2026-11-29",
+    });
+    for (const [y, amountHt] of [
+      ["2025", "300"],
+      ["2026", "20"],
+    ] as const)
+      await createExpense(A.ctx, {
+        establishmentId: e3,
+        category: "food",
+        label: `Achats ${y}`,
+        periodStart: `${y}-10-01`,
+        periodEnd: `${y}-10-31`,
+        amountHt,
+        vatRate: "5.5",
+        dataStatus: "real_unvalidated",
+      });
+    const p = await profitability(A.ctx, [e3], { from: "2026-10-01", to: "2026-10-31" }, {}, db, "2026-11-29");
+    expect(p.purchasesGap).toEqual({ currentPct: "2.0", usualPct: "30.0", missingHt: "280.00" });
+    // C19-132 : dernière vente le 6, le mois n'est pas complet.
+    expect(p.salesLate).toMatchObject([{ id: e3, until: "2026-10-06" }]);
+    // Même avertissement dans la réponse d'IA.LTAIR.
+    const bloc = await seuil({
+      ctx: A.ctx,
+      sites: [{ id: e3, name: "Retard" }],
+      ids: [e3],
+      total: 1,
+      today: "2026-10-20",
+      now: new Date("2026-10-20T10:00:00Z"),
+      texte: "seuil de rentabilite",
+      ecrit: "seuil de rentabilite",
+      periode: null,
+      contre: null,
+      packs: [],
+      isDemo: false,
+    });
+    expect(JSON.stringify(bloc)).toContain("Ventes pas toutes reçues (dernière journée le");
   });
 });

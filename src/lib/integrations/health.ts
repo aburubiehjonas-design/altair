@@ -10,22 +10,22 @@ export type SyncOutcome = "success" | "partial" | "error";
 export const HEALTH_LABEL: Record<Health, string> = {
   not_configured: "Non connecté",
   disabled: "Déconnecté",
-  never_synced: "Jamais synchronisé",
+  never_synced: "Jamais lu",
   healthy: "En bonne santé",
   stale: "Données anciennes",
   failing: "En erreur, nouvel essai prévu",
-  suspended: "En erreur, reprise suspendue",
+  suspended: "En erreur, un essai par jour",
 };
 export const HEALTH_HELP: Record<Health, string> = {
   not_configured: "Aucun accès n'a été enregistré pour ce service.",
   disabled: "Le service a été déconnecté : accès et données lues effacés.",
   never_synced: "L'accès est enregistré mais aucune lecture n'a encore réussi.",
   healthy: "La dernière lecture a réussi et elle est récente.",
-  stale: "La dernière lecture réussie est trop ancienne : lancez une synchronisation.",
+  stale: "La dernière lecture réussie est trop ancienne : relancez la lecture.",
   failing:
     "La dernière lecture a échoué. ALTAIR réessaiera automatiquement, avec un délai qui s'allonge à chaque échec.",
   suspended:
-    "Après 6 échecs consécutifs, la synchronisation automatique est suspendue : corrigez l'accès puis relancez à la main.",
+    "Six essais de suite ont échoué. ALTAIR réessaie une fois par jour : vérifiez l'accès, ou relancez à la main.",
 };
 export const HEALTH_TONE: Record<Health, "success" | "warning" | "danger" | "neutral"> = {
   not_configured: "neutral",
@@ -37,7 +37,7 @@ export const HEALTH_TONE: Record<Health, "success" | "warning" | "danger" | "neu
   suspended: "danger",
 };
 
-/** Nombre d'échecs consécutifs au-delà duquel la synchronisation automatique s'arrête (plus de nouvel essai). */
+/** Nombre d'échecs consécutifs à partir duquel ALTAIR ne réessaie plus qu'une fois par jour (C07-051). */
 export const MAX_AUTO_FAILURES = 6;
 /** Premier délai avant un nouvel essai après un échec (minutes), doublé à chaque échec, plafonné à l'intervalle normal. */
 export const FIRST_RETRY_MINUTES = 15;
@@ -71,7 +71,8 @@ export function connectionHealth(c: ConnectionState | null, now: Date): Health {
 /**
  * Prochaine lecture automatique après une lecture terminée.
  * Succès (complet ou partiel) : maintenant + intervalle. Échec : 15 min, 30 min, 1 h, 2 h… (plafonné à l'intervalle),
- * puis null (suspendue) à partir de MAX_AUTO_FAILURES échecs consécutifs. Sans synchronisation automatique : null.
+ * puis une fois par jour à partir de MAX_AUTO_FAILURES échecs : une panne d'une nuit chez l'éditeur arrêtait la lecture
+ * jusqu'à ce que quelqu'un la relance (C07-051). Sans synchronisation automatique : null.
  */
 export function nextSyncAfter(
   now: Date,
@@ -81,10 +82,16 @@ export function nextSyncAfter(
 ): Date | null {
   if (!autoSync) return null;
   if (failuresAfterRun <= 0) return new Date(now.getTime() + intervalHours * HOUR);
-  if (failuresAfterRun >= MAX_AUTO_FAILURES) return null;
+  if (failuresAfterRun >= MAX_AUTO_FAILURES) return new Date(now.getTime() + Math.max(24, intervalHours) * HOUR);
   const minutes = Math.min(FIRST_RETRY_MINUTES * 2 ** (failuresAfterRun - 1), intervalHours * 60);
   return new Date(now.getTime() + minutes * 60_000);
 }
+
+/** Panne passagère chez l'éditeur (injoignable, trop de demandes, serveur en erreur) : l'accès n'est pas en cause. */
+export const pannePassagere = (status: number | null) =>
+  status !== null && (status === INJOIGNABLE || status === 429 || status >= 500);
+/** Code des erreurs de réseau, quand l'éditeur n'a pas répondu du tout. */
+export const INJOIGNABLE = 0;
 
 /** Résultat global d'une lecture faite catégorie par catégorie. */
 export function syncOutcome(parts: readonly { error: string | null }[]): SyncOutcome {

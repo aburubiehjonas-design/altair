@@ -15,9 +15,10 @@
  *   nom         obligatoire
  *   prenom, telephone, email, demande  optionnelles
  */
-import Papa from "papaparse";
+import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { normalizeHeader, parseDate } from "./sales-csv";
 import { partnerBookingSchema, type PartnerBooking } from "@/lib/reservations/partners";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const PARTNER_CSV_HEADERS = [
   "plateforme",
@@ -135,12 +136,11 @@ export function parsePartnerBookingsCsv(content: string): PartnerCsvResult {
   const text = content.replace(/^﻿/, "");
   if (Buffer.byteLength(text, "utf8") > MAX_PARTNER_CSV_BYTES)
     return { rows: [], errors: [{ line: 0, message: "Fichier trop volumineux (2 Mo maximum)." }] };
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t"],
-    transformHeader: (h) => ALIASES[key(h)] ?? `__inconnu__${key(h)}`,
+    transformHeader: (h) => valeurDe(ALIASES, key(h)) ?? `__inconnu__${key(h)}`,
   });
+  if (!parsed) return { rows: [], errors };
   for (const e of parsed.errors) errors.push({ line: (e.row ?? 0) + 2, message: `Structure CSV : ${e.message}` });
   const fields = parsed.meta.fields ?? [];
   for (const req of ["plateforme", "reference", "date", "heure", "couverts", "nom"] as const) {
@@ -154,7 +154,7 @@ export function parsePartnerBookingsCsv(content: string): PartnerCsvResult {
   parsed.data.forEach((r, i) => {
     const line = i + 2;
     const g = (c: Col) => (r[c] ?? "").trim();
-    const partner = PLATFORM[key(g("plateforme"))];
+    const partner = valeurDe(PLATFORM, key(g("plateforme")));
     if (!partner) {
       errors.push({
         line,
@@ -163,7 +163,7 @@ export function parsePartnerBookingsCsv(content: string): PartnerCsvResult {
       });
       return;
     }
-    const state = STATE[key(g("statut"))];
+    const state = valeurDe(STATE, key(g("statut")));
     if (!state) {
       errors.push({
         line,

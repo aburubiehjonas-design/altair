@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -13,12 +14,18 @@ function fail(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof FeeRuleError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[commissions]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 export async function saveFeeRuleAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("expenses.create");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "fee_rule", entityId: str(f, "id"), action: "fee_rule.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
     await saveFeeRule(s.ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),

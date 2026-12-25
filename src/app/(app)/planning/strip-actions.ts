@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { saveDayBudgets, savePlanningObjectives } from "@/lib/services/team/planning-strip";
 import type { FormState } from "@/components/ui/action-form";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm, asText } from "@/lib/web/action-args";
 
 type Result = { ok: true } | { ok: false; message: string };
@@ -13,7 +14,7 @@ const fail = (e: unknown, tag: string): Result => {
     return { ok: false, message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof PermissionDeniedError) return { ok: false, message: e.message };
   console.error(tag, e);
-  return { ok: false, message: "Erreur technique : rien n'a été enregistré." };
+  return { ok: false, message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 };
 
 /** Panneau du planning (v0.357) : ventes budgétées de la semaine saisies directement dans la case du jour. */
@@ -65,7 +66,11 @@ export async function savePlanningObjectivesAction(
 export async function saveObjectivesFormAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
-  const g = (k: string) => String(f.get(k) ?? "");
+  // Case non touchée : non envoyée, l'objectif en vigueur reste, même changé entre-temps par une autre personne (C07-091).
+  // Une autre semaine de départ est choisie exprès : toutes les cases affichées valent alors à partir d'elle.
+  const lus = champsInchanges(f);
+  const g = (k: string) =>
+    lus.has("from") && lus.has(k) && k !== "from" && k !== "establishmentId" ? "" : String(f.get(k) ?? "");
   try {
     await savePlanningObjectives(s.ctx, g("establishmentId"), g("from"), {
       maxCostPct: g("maxCostPct"),

@@ -12,12 +12,12 @@ import { siteSignupOpen } from "@/lib/site/signup";
 export const metadata: Metadata = sitePageMeta({
   title: "Tarifs du logiciel de restaurant",
   description:
-    "69 € HT par module ou 249 € HT pour tous les modules, par mois et par établissement, sans engagement. 6 mois gratuits pour les 10 premiers membres.",
+    "249 € HT par mois et par restaurant, tous les modules compris, engagement d'un an. 6 mois gratuits pour les 10 premiers membres, puis 2 mois d'essai.",
   path: "/decouvrir/tarifs",
 });
 export const dynamic = "force-dynamic";
 
-/** Tarifs (offre payante, décision du porteur du 21/12/2026) : places de lancement réelles, deux formules, groupes. */
+/** Tarifs (décisions du porteur des 21 et 25/12/2026) : places de lancement réelles, formule unique, groupes. */
 export default async function PricingPage() {
   const [signupOpen, places] = await Promise.all([siteSignupOpen(), siteLaunchPlaces()]);
   return (
@@ -27,10 +27,10 @@ export default async function PricingPage() {
         eyebrow="Tarifs"
         title={
           <>
-            Un prix simple. <span className="st-grad">Sans engagement.</span>
+            Un seul prix. <span className="st-grad">Tous les modules.</span>
           </>
         }
-        lead="Payez un module ou prenez-les tous. Le prix est le même pour tous les restaurants, quel que soit le nombre de salariés."
+        lead="Le même prix pour tous les restaurants, quel que soit le nombre de salariés. Vous essayez d'abord, gratuitement."
       />
       <section className="st-wrap pt-16 sm:pt-20">
         <LaunchPlaces places={places} />

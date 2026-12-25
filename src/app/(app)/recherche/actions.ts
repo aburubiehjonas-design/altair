@@ -1,30 +1,58 @@
 "use server";
+import { isQuestion } from "@/lib/search/phrase";
+import { peutDemander } from "@/lib/ialtair/droits";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { canSearch } from "@/lib/shell/navigation";
 import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
-import { isPlanningOnly } from "@/lib/team/access-parts";
+import { searchSuggestion } from "@/lib/services/core/search-suggest";
+import { logged } from "@/lib/fallback";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
-import { menuCategories } from "../menu-categories";
+import { helpGroup, missingAnswer } from "@/lib/help";
+import { guidesOf } from "@/lib/help/access";
+import { searchSettings, withSettings } from "@/lib/shell/settings-index";
+import { menuCategories, settingEntries } from "../menu-categories";
 import { asText } from "@/lib/web/action-args";
 
 /**
- * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (« dashboard.view », organisation et
- * établissements de la personne). Rien pour une tablette, un compte « Mon planning seulement » ou une session expirée.
+ * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (`canSearch`, organisation et
+ * établissements de la personne). Rien pour une tablette ou un compte « Mon planning seulement » ; une session expirée est
+ * dite (`expired`), jamais « Aucun résultat » (tour 32).
  */
-export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
+export async function quickSearchAction(raw: string): Promise<{
+  groups: SearchGroup[];
+  incomplete: boolean;
+  expired?: boolean;
+  suggestion?: string | null;
+  answer?: string | null;
+  ask?: boolean;
+}> {
   raw = asText(raw);
   const s = await routeSession();
-  if (!s?.ctx || !s.org || s.tablet || isPlanningOnly(s.ctx) || !hasPermission(s.ctx, "dashboard.view")) return [];
+  if (!s) return { groups: [], incomplete: false, expired: true };
+  if (!s.ctx || !s.org || s.tablet || !canSearch(s.ctx)) return { groups: [], incomplete: false };
   const ctx = s.ctx;
-  const { q, groups } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
+  const { q, groups, incomplete } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
   // Tour 2 (pages communes 100/100) : comme /recherche, les pages qui ne sont pas dans la colonne du menu (onglets RH,
   // écrans HACCP) et les mots courants (« fiche de paie », « frigo ») ; la fenêtre retire celles qu'elle montre déjà.
-  const pages = searchPages(menuCategories({ ...s, ctx, org: s.org }), q, (permission) =>
+  const session = { ...s, ctx, org: s.org };
+  const pages = searchPages(menuCategories(session), q, (permission) =>
     hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
   );
-  return openSearchGroups(pages ? [pages, ...groups] : groups, viewOf(s.org), isCentralPurchasing(s.user));
+  const help = helpGroup(q, await guidesOf(session));
+  const open = openSearchGroups(
+    [...withSettings(pages, searchSettings(settingEntries(session), q), groups, q), ...(help ? [help] : [])],
+    viewOf(s.org),
+    isCentralPurchasing(s.user),
+  );
+  // Rien d'autre que des guides d'aide : le mot connu le plus proche, comme sur la page Recherche.
+  const suggestion =
+    incomplete || open.some((g) => g.key !== help?.key)
+      ? null
+      : await searchSuggestion(ctx, q, todayParis()).catch(logged("recherche-proposition", null));
+  return { groups: open, incomplete, suggestion, answer: missingAnswer(q), ask: isQuestion(q) && peutDemander(ctx) };
 }

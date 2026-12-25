@@ -16,18 +16,6 @@ export function assistanceTimeLeft(
   return { label, soon: minutes <= 10, over: false };
 }
 
-export const ASSISTANCE_REASON_MAX = 200;
-
-/** Motif saisi avant de se connecter : une ligne, espaces réduits, 200 caractères au plus ; vide → null. */
-export function cleanAssistanceReason(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const v = raw
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return v ? v.slice(0, ASSISTANCE_REASON_MAX) : null;
-}
-
 /** Durée maximale d'une session d'assistance (2 h) et une minute de marge. */
 const ASSISTANCE_MAX_MS = 2 * 3_600_000 + 60_000;
 
@@ -84,6 +72,14 @@ export function pairAssistanceVisits(rows: AssistanceLogRow[]): AssistanceVisit[
     }
   }
   return visits.reverse();
+}
+
+/** Durée affichée. Sans « Quitter » au journal, une visite de moins de 2 h peut encore être ouverte : ne pas la dire fermée. */
+export function assistanceDuration(v: Pick<AssistanceVisit, "startedAt" | "minutes">, now: Date = new Date()): string {
+  if (v.minutes !== null) return `${v.minutes} min`;
+  return now.getTime() - v.startedAt.getTime() < ASSISTANCE_MAX_MS
+    ? "Pas encore quittée (2 h au plus)"
+    : "Fermée au bout de 2 h (sans « Quitter »)";
 }
 
 /** SIREN (9 chiffres) ou SIRET (14 chiffres) lisible : « 123 456 789 » ou « 123 456 789 00012 » ; autre forme rendue telle quelle. */

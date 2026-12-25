@@ -1,5 +1,9 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { hasPermission } from "@/lib/auth/permissions";
+import { LoansCard } from "./loans";
 import { requirePage } from "@/lib/auth/session";
 import { Money, SIG_ROWS, formatEUR, yearLabel, type Figure, type Period, type Sig } from "@/lib/finance";
 import { accountingView, type AccountingView } from "@/lib/services/finance/accounting-balance";
@@ -7,6 +11,7 @@ import { Alert, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
+import { lateSalesNotice, salesHolesNotice } from "@/lib/home/late-sales";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Chiffres du comptable" };
@@ -66,10 +71,13 @@ export default async function AccountantPage({
 }) {
   const s = await requirePage("accounting.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { closedDays: true });
   const v: AccountingView | null = scope.error
     ? null
     : await accountingView(s.ctx, scope.establishmentIds, scope.period);
+  const names = new Map(scope.establishments.map((e) => [e.id, e.name]));
+  const holes = v && salesHolesNotice(v.sales.holes, names);
+  const missing = [v && lateSalesNotice(v.sales.late, names), holes && `Aucune vente : ${holes}`].filter(Boolean);
   const y1 = v ? yearLabel(v.previousPeriod) : "",
     y2 = v ? yearLabel(v.previousPeriod2) : "";
   const card = (key: keyof Sig, label: string, emphasis = false) =>
@@ -99,6 +107,7 @@ export default async function AccountantPage({
         description="Lus dans Pennylane. Le bilan officiel reste chez l'expert-comptable."
         actions={
           <ScopeFilter
+            closedDays
             action="/finance/comptable"
             establishments={scope.establishments}
             selected={scope.selection}
@@ -131,6 +140,7 @@ export default async function AccountantPage({
       {v?.sig && (
         <>
           <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="sig-cards">
+            <h2 className="sr-only">Chiffres clés</h2>
             {card("chiffreAffaires", "Chiffre d'affaires")}
             {card("ebe", "EBE")}
             {card("rcai", "Résultat avant impôt")}
@@ -144,7 +154,7 @@ export default async function AccountantPage({
                 Soldes intermédiaires de gestion
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Solde</th>
@@ -168,7 +178,7 @@ export default async function AccountantPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </Card>
 
@@ -177,10 +187,12 @@ export default async function AccountantPage({
                 Comptable et ALTAIR
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
-                      <th />
+                      <th>
+                        <span className="sr-only">Poste</span>
+                      </th>
                       <th className="text-right">Comptable</th>
                       <th className="text-right">ALTAIR</th>
                       <th className="text-right">Écart</th>
@@ -196,8 +208,24 @@ export default async function AccountantPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
+              {missing.length > 0 && (
+                <p className="mt-2 text-sm" data-missing-sales>
+                  <strong className="text-warning">Ventes pas toutes reçues dans ALTAIR.</strong> {missing.join(" ")}{" "}
+                  Une partie de l&apos;écart peut venir de là.{" "}
+                  <Link className="font-medium text-accent hover:underline" href="/ventes">
+                    Importer les ventes
+                  </Link>
+                </p>
+              )}
+              {v.sharedBooks > 0 && (
+                <p className="mt-2 text-sm" data-shared-books>
+                  La comptabilité lue comprend aussi {pluriel(v.sharedBooks, "autre restaurant", "autres restaurants")}{" "}
+                  de la même société, absent{v.sharedBooks > 1 ? "s" : ""} de la colonne ALTAIR : une partie de
+                  l&apos;écart vient de là.
+                </p>
+              )}
               {v.compare
                 .filter((c) => c.diff !== null && !Money.of(c.diff).isZero())
                 .slice(0, 2)
@@ -210,8 +238,8 @@ export default async function AccountantPage({
                 ))}
               {v.notLinked > 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  {pluriel(v.notLinked, "établissement")} sans Pennylane laissé{v.notLinked > 1 ? "s" : ""} hors de la
-                  comparaison.
+                  {pluriel(v.notLinked, "établissement")} sans Pennylane lisible laissé{v.notLinked > 1 ? "s" : ""} hors
+                  de la comparaison.
                 </p>
               )}
               <p className="mt-3 text-xs">
@@ -225,6 +253,16 @@ export default async function AccountantPage({
             </Card>
           </div>
         </>
+      )}
+      {v?.connected && (
+        <Suspense fallback={<p className="mt-6 text-sm text-muted">Lecture des emprunts…</p>}>
+          <LoansCard
+            ctx={s.ctx}
+            establishmentIds={scope.establishmentIds}
+            to={scope.period.to}
+            canBank={hasPermission(s.ctx, "bank.view")}
+          />
+        </Suspense>
       )}
       {v?.connected && !v.sig && !v.companies.some((c) => c.error) && (
         <Alert tone="info" title="Aucune écriture dans Pennylane sur la période." />

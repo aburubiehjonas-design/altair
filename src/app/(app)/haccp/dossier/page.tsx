@@ -41,7 +41,7 @@ export default async function DossierPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Dossier HACCP"
-        description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, listes de contrôle, traçabilité, allergènes de la carte, nuisibles et actions correctives."
+        description="Tout ce que vous avez noté sur une période, dans un seul PDF à montrer lors d'un contrôle : températures, réceptions, huiles, nettoyage, listes de contrôle, traçabilité, allergènes, nuisibles et actions correctives. Le PDF est scellé : une modification se voit."
       />
       {archives > 0 && (
         <p className="mb-4 text-sm">
@@ -53,108 +53,121 @@ export default async function DossierPage({
       {!scope.establishments.length ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <Card className="max-w-xl">
-          <CardTitle>Éditer le dossier</CardTitle>
-          {refus && (
-            <div className="mb-4">
-              <Alert tone="danger" title="PDF non téléchargé">
-                {refus}
-              </Alert>
-            </div>
-          )}
-          <form method="get" action="/haccp/dossier/pdf" className="space-y-4">
-            <div>
-              <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
-                Établissement
-              </label>
-              <select id="d-e" name="e" defaultValue={scope.selection ?? scope.establishments[0]!.id} className={input}>
-                {scope.establishments.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="d-f" className="mb-1.5 block text-meta font-medium text-fg">
-                  Du
-                </label>
-                <input
-                  id="d-f"
-                  name="from"
-                  type="date"
-                  required
-                  defaultValue={isDay(sp.from) && sp.from <= today ? sp.from : minus(today, 30)}
-                  max={today}
-                  className={input}
-                />
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+          <Card>
+            <CardTitle>Éditer le dossier</CardTitle>
+            {refus && (
+              <div className="mb-4">
+                <Alert tone="danger" title="PDF non téléchargé">
+                  {refus}
+                </Alert>
               </div>
+            )}
+            <form method="get" action="/haccp/dossier/pdf" className="space-y-4">
               <div>
-                <label htmlFor="d-t" className="mb-1.5 block text-meta font-medium text-fg">
-                  Au
+                <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
+                  Établissement
                 </label>
-                <input
-                  id="d-t"
-                  name="to"
-                  type="date"
-                  required
-                  defaultValue={isDay(sp.to) && sp.to <= today ? sp.to : today}
-                  max={today}
+                <select
+                  id="d-e"
+                  name="e"
+                  defaultValue={scope.selection ?? scope.establishments[0]!.id}
                   className={input}
-                />
-              </div>
-            </div>
-            <p className="text-xs text-muted">
-              Un an au maximum ; pour une période très chargée (plus de 20 000 enregistrements dans une rubrique), le
-              téléchargement est refusé avec un message : découpez alors la période en plusieurs dossiers. Les
-              enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent consultables dans
-              Traçabilité.
-            </p>
-            <button
-              type="submit"
-              className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong shadow-accent"
-            >
-              Télécharger le PDF
-            </button>
-          </form>
-          <p className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
-            <strong className="text-fg">Dossier scellé.</strong> Chaque PDF porte un numéro et un QR code de
-            vérification. ALTAIR garde l&apos;empreinte du fichier : l&apos;inspecteur scanne le QR, dépose le PDF et
-            voit tout de suite s&apos;il a été modifié après son édition.
-          </p>
-        </Card>
-      )}
-      {sealed.length > 0 && (
-        <Card className="mt-6 max-w-xl">
-          <CardTitle>Dernières éditions scellées</CardTitle>
-          <ul className="divide-y divide-border text-sm">
-            {sealed.map(({ s: x, by }) => (
-              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-fg">
-                <span>
-                  Du {fr(x.periodFrom)} au {fr(x.periodTo)}{" "}
-                  <span className="text-muted">
-                    · édité le{" "}
-                    {x.createdAt.toLocaleString("fr-FR", {
-                      timeZone: "Europe/Paris",
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    })}{" "}
-                    par {by}
-                  </span>
-                </span>
-                <a
-                  href={`/verifier/${x.verifyToken}`}
-                  className="font-medium text-accent underline underline-offset-2"
-                  target="_blank"
-                  rel="noopener"
                 >
-                  Vérifier
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Card>
+                  {scope.establishments.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="d-f" className="mb-1.5 block text-meta font-medium text-fg">
+                    Du
+                  </label>
+                  <input
+                    id="d-f"
+                    name="from"
+                    type="date"
+                    required
+                    defaultValue={isDay(sp.from) && sp.from <= today ? sp.from : minus(today, 30)}
+                    max={today}
+                    className={input}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="d-t" className="mb-1.5 block text-meta font-medium text-fg">
+                    Au
+                  </label>
+                  <input
+                    id="d-t"
+                    name="to"
+                    type="date"
+                    required
+                    defaultValue={isDay(sp.to) && sp.to <= today ? sp.to : today}
+                    max={today}
+                    className={input}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted">
+                Un an au maximum&nbsp;; pour une période très chargée (plus de 20 000 enregistrements dans une
+                rubrique), le téléchargement est refusé avec un message&nbsp;: découpez alors la période en plusieurs
+                dossiers. Les enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent
+                consultables dans Traçabilité.
+              </p>
+              <button
+                type="submit"
+                className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong shadow-accent"
+              >
+                Télécharger le PDF
+              </button>
+            </form>
+            <p className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
+              <strong className="text-fg">Dossier scellé.</strong> Chaque PDF porte un numéro et un QR code de
+              vérification. ALTAIR garde l&apos;empreinte du fichier&nbsp;: l&apos;inspecteur scanne le QR, dépose le
+              PDF et voit tout de suite s&apos;il a été modifié après son édition.
+            </p>
+          </Card>
+          <Card>
+            <CardTitle>Dernières éditions scellées</CardTitle>
+            {!sealed.length ? (
+              <p className="text-sm text-muted">
+                Aucun dossier édité pour l&apos;instant. Chaque PDF téléchargé s&apos;ajoute ici, avec son lien de
+                vérification.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border text-sm">
+                {sealed.map(({ s: x, by }) => (
+                  <li key={x.id} className="flex items-center justify-between gap-3 py-2.5 text-fg">
+                    <span>
+                      Du {fr(x.periodFrom)} au {fr(x.periodTo)}{" "}
+                      <span className="text-muted">
+                        · édité le{" "}
+                        {x.createdAt.toLocaleString("fr-FR", {
+                          timeZone: "Europe/Paris",
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })}{" "}
+                        par {by}
+                      </span>
+                    </span>
+                    <a
+                      href={`/verifier/${x.verifyToken}`}
+                      className="inline-flex min-h-11 shrink-0 items-center font-medium text-accent underline underline-offset-2"
+                      target="_blank"
+                      rel="noopener"
+                      aria-label={`Vérifier le dossier du ${fr(x.periodFrom)} au ${fr(x.periodTo)}`}
+                    >
+                      Vérifier
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
       )}
     </>
   );

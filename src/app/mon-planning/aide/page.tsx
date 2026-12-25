@@ -1,0 +1,128 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { foundText, guidesForPage, salarieHelp, searchHelp, type HelpGuide } from "@/lib/help";
+import { isPlanningOnly } from "@/lib/team/access-parts";
+import { Fold } from "@/components/help/fold";
+import { mySpacePage } from "@/components/help/open";
+import { HelpSearch } from "@/components/help/search-box";
+import { UnknownWords } from "@/components/help/unknown-words";
+import { GuideSteps } from "@/components/help/steps";
+import { buttonClass } from "@/components/ui/primitives";
+import { BackLink } from "@/components/team/my-space/back-link";
+
+/** Le titre suit la question : c'est lui que lit un lecteur d'écran quand la page de réponses s'ouvre. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const { q } = await searchParams;
+  return { title: typeof q === "string" && q.trim() ? `Réponses à « ${q.trim().slice(0, 100)} »` : "Aide" };
+}
+
+/**
+ * Aide du salarié, dans Mon espace (audit 360° du 23/12/2026) : un compte « Mon planning » seul n'ouvre pas la page Aide
+ * d'ALTAIR. Ses gestes à lui, en phrases courtes, puis à qui demander.
+ */
+export default async function MyHelpPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("self.view");
+  const help = salarieHelp(!isPlanningOnly(s.ctx));
+  const sp = await searchParams;
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
+  // Audit 360° (tour 6) : la recherche manquait ici, il fallait lire tous les titres.
+  const hits = q ? searchHelp(q, help.guides, 4, help.answers) : null;
+  // Tour 35 : ouverte depuis une page de Mon espace, l'aide commence par les gestes de cette page.
+  const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
+  const here = from && !hits ? guidesForPage(from, help.guides) : [];
+  const guides = hits ? hits.guides.slice(0, hits.sure) : help.guides.filter((g) => !here.includes(g));
+  // Tour 54 : les guides seulement voisins viennent après, sous leur propre titre.
+  const also = hits?.sure === undefined ? [] : hits.guides.slice(hits.sure);
+  const maybe = hits?.maybe ?? [];
+  const list = (items: readonly HelpGuide[], opens = !hits?.maybe) =>
+    items.map((g, i) => (
+      <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0 && opens}>
+        <GuideSteps guide={g} />
+        {g.href !== from && (
+          <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
+            Ouvrir « {g.open} »
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        )}
+      </Fold>
+    ));
+  const box = "divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs";
+  const ask = `/idees?${new URLSearchParams({ depuis: "/mon-planning/aide", type: "question", ...(q ? { sujet: q } : {}) })}`;
+  return (
+    <div className="max-w-2xl">
+      <BackLink href={from ?? "/mon-planning/moi"}>{from ? "Retour" : "Moi"}</BackLink>
+      <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Aide</h1>
+      <HelpSearch q={q} action="/mon-planning/aide" placeholder="Ex. poser un congé" found={hits && foundText(hits)} />
+      {hits?.missing && (
+        <p
+          className="rounded-2xl border border-border bg-surface px-4 py-4 text-body text-fg shadow-xs"
+          data-help-missing
+        >
+          {hits.missing}
+        </p>
+      )}
+      {here.length > 0 && (
+        <section aria-labelledby="aide-ici" className="mb-6">
+          <h2 id="aide-ici" className="mb-2 text-body font-bold text-fg">
+            Sur la page où vous étiez
+          </h2>
+          <div className={box} data-my-help-here>
+            {list(here)}
+          </div>
+        </section>
+      )}
+      {guides.length > 0 && (
+        <section aria-label="Guides">
+          {hits && <UnknownWords words={hits.unknown} />}
+          {here.length > 0 && <h2 className="mb-2 text-body font-bold text-fg">Tous les autres guides</h2>}
+          {hits && <h2 className="mb-2 text-body font-bold text-fg">Comment faire</h2>}
+          <div className={box} data-my-help>
+            {list(guides)}
+          </div>
+          {also.length > 0 && (
+            <>
+              <h2 className="mb-2 mt-4 text-body font-bold text-fg">Peut-être aussi</h2>
+              <div className={box} data-help-also>
+                {list(also, false)}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+      {maybe.length > 0 && (
+        <section aria-labelledby="aide-peut-etre" data-help-maybe>
+          <h2 id="aide-peut-etre" className="mb-2 text-body font-bold text-fg">
+            Rien de sûr. Peut-être l&apos;un de ces guides ?
+          </h2>
+          <div className={box}>{list(maybe)}</div>
+        </section>
+      )}
+      <section className="mt-4 rounded-2xl border border-border bg-surface px-4 py-4 text-sm shadow-xs">
+        <h2 className="mb-1 text-body font-bold text-fg">Votre question n&apos;est pas ici ?</h2>
+        <p className="leading-relaxed text-muted">
+          {hits && !guides.length && !maybe.length && !hits.missing && `Rien trouvé pour « ${q} ». `}
+          Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
+          l&apos;application, écrivez à ALTAIR.
+        </p>
+        <Link href={ask} className={`${buttonClass("secondary")} mt-3 w-full sm:w-auto`}>
+          Écrire à ALTAIR
+        </Link>
+        {q && (
+          <Link href="/mon-planning/aide" className={`${buttonClass("ghost")} mt-3 w-full sm:w-auto`}>
+            Voir toute l&apos;aide
+          </Link>
+        )}
+      </section>
+    </div>
+  );
+}

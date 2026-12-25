@@ -1,7 +1,9 @@
 import { clientIpFrom } from "@/lib/web/request-ip";
 import "server-only";
 import { isPlanningOnly } from "@/lib/team/access-parts";
+import { PHONE_PUNCH, PLANNING_APP, planningOnlyPath } from "@/lib/team/planning-only";
 import { loginUrlFor } from "./return-path";
+import { pageReturnPath } from "@/lib/notify/company-link";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
@@ -26,13 +28,15 @@ import {
   type TabletSession,
 } from "@/lib/services/account/tablets";
 import { bindTenant } from "@/lib/db/tenant";
-import { verifiedPath } from "./trusted-path";
+import { SEARCH_HEADER, verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
 import { assistanceAdmin, type PlatformAccess } from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
-import { accountBillingState } from "@/lib/services/billing/offer";
+import { accountBillingState } from "@/lib/services/billing/accounts";
 import { type BillingState } from "@/lib/billing/state";
 import { todayParis } from "@/lib/web/scope";
+import { VEILLE_COOKIE } from "@/lib/haccp/ecran-a-jour";
+import { REFUS_PRENOM, noteRefusal } from "@/lib/actions/refusal";
 
 const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
@@ -112,6 +116,8 @@ export async function setDeviceCookie(token: string) {
 /* Jeton de notification de l'application des stores enregistré par ce téléphone (APP-05) : oublié à la déconnexion. */
 const PUSH_DEVICE_COOKIE = PROD ? "__Host-altair_push_device" : "altair_push_device";
 export async function setPushDeviceCookie(id: string) {
+  // Inchangé : ne rien écrire, un témoin posé par une action fait redessiner toute la page.
+  if ((await cookies()).get(PUSH_DEVICE_COOKIE)?.value === id) return;
   (await cookies()).set(PUSH_DEVICE_COOKIE, id, {
     httpOnly: true,
     secure: PROD,
@@ -120,12 +126,36 @@ export async function setPushDeviceCookie(id: string) {
     maxAge: 400 * 86400,
   });
 }
+/** Identifiant du jeton de ce téléphone, sans l'effacer (« Déconnecter mes autres appareils » garde celui-ci). */
+export async function readPushDeviceCookie(): Promise<string | null> {
+  return (await cookies()).get(PUSH_DEVICE_COOKIE)?.value ?? null;
+}
 /** Lit puis efface le témoin : rend l'identifiant du jeton à oublier, ou null. */
 export async function takePushDeviceCookie(): Promise<string | null> {
   const c = await cookies();
   const v = c.get(PUSH_DEVICE_COOKIE)?.value ?? null;
   if (v) c.delete(PUSH_DEVICE_COOKIE);
   return v;
+}
+
+/* Navigateur retiré par la déconnexion (v0.901) : la personne dont il était l'appareil, pour le lui remettre à sa prochaine
+   connexion. Le bouton « Retirer » n'en laisse pas : un appareil retiré à la main ne revient jamais tout seul. */
+const PUSH_BACK_COOKIE = PROD ? "__Host-altair_push_back" : "altair_push_back";
+export async function setPushBackCookie(userId: string) {
+  (await cookies()).set(PUSH_BACK_COOKIE, userId, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 90 * 86400,
+  });
+}
+/** Vrai une seule fois si la déconnexion de cette personne a retiré ce navigateur. */
+export async function takePushBack(userId: string): Promise<boolean> {
+  const c = await cookies();
+  if (c.get(PUSH_BACK_COOKIE)?.value !== userId) return false;
+  c.delete(PUSH_BACK_COOKIE);
+  return true;
 }
 
 /* Tablette appairée (borne de pointage, tablette HACCP) : jeton longue durée, et jeton court du salarié identifié par PIN. */
@@ -150,10 +180,28 @@ export async function clearTabletOperatorCookie() {
   (await cookies()).delete(TABLET_OPERATOR_COOKIE);
 }
 
+/** Module d'un appareil qui n'est plus appairé (témoin encore là, refusé par la base) ; null si un compte était ouvert ici. */
+async function modeAppareilRetire(path: string): Promise<TabletMode | null> {
+  if (await readSessionToken()) return null;
+  const c = await cookies();
+  return TABLET_MODES.find((m) => c.has(tabletCookieName(m)) && tabletOwnsPath(m, path)) ?? null;
+}
+/** Connexion avec un compte : les témoins d'un appareil retiré ne servent plus et ne ramènent plus à l'appairage. */
+export async function oublierAppareilRetire() {
+  if (await currentTablet()) return;
+  const c = await cookies();
+  for (const nom of [...TABLET_MODES.map(tabletCookieName), TABLET_COOKIE]) if (c.has(nom)) c.delete(nom);
+}
+
 /** Chemin de la requête, seulement s'il a été signé par le proxy (sinon "" : aucune page autorisée). */
 export async function requestPath(): Promise<string> {
   const h = await headers();
   return verifiedPath((n) => h.get(n));
+}
+
+/** La page demandée avec ses paramètres : le lot, le registre ou les dates que le lien visait. */
+export async function requestPathAndSearch(): Promise<string> {
+  return (await requestPath()) + ((await headers()).get(SEARCH_HEADER) ?? "");
 }
 
 /** Tablette appairée à ce navigateur (mémoïsée par requête) ; null sinon. */
@@ -165,12 +213,13 @@ export const currentTablet = cache(async (): Promise<TabletSession | null> => {
   );
   if (tokens.length === 0) return null;
   const op = c.get(TABLET_OPERATOR_COOKIE)?.value ?? null;
+  const veille = c.get(VEILLE_COOKIE)?.value === "1";
   const path = await requestPath();
   // Plusieurs appairages (un par module) : celui dont le module ouvre la page demandée, sinon le premier valide
   // (la page est alors refusée comme avant : retour à /tablette, puis à l'accueil de son module).
   let first: TabletSession | null = null;
   for (const token of tokens) {
-    const t = await loadTabletSession(token, op);
+    const t = await loadTabletSession(token, op, undefined, undefined, !veille);
     if (!t) continue;
     if (
       tabletAllowedPath(t.device.mode, !!t.operator, path) &&
@@ -194,7 +243,8 @@ export const currentSession = cache(async () => {
     if (ts) return ts;
   }
   const token = await readSessionToken();
-  const s = token ? await getSession(token) : null;
+  const veille = (await cookies()).get(VEILLE_COOKIE)?.value === "1";
+  const s = token ? await getSession(token, undefined, veille) : null;
   if (!s) return null;
   // Session d'assistance (/plateforme) : valable seulement si son auteur est toujours administrateur ALTAIR.
   // `expiresAt` : fin de la session d'assistance (2 h), affichée dans le bandeau (audit admin AD-13).
@@ -203,7 +253,7 @@ export const currentSession = cache(async () => {
     const a = await assistanceAdmin(s.session.impersonatorUserId);
     if (!a) return null;
     assistance = { ...a, expiresAt: s.session.expiresAt };
-    markAssistanceRequest();
+    markAssistanceRequest(a.adminId);
   }
   // Assistance : liée à la société ouverte par l'administrateur, jamais aux autres sociétés du membre
   // (audit ChatGPT SEC-02, v0.563). Une autre société demande une nouvelle ouverture, journalisée.
@@ -225,6 +275,7 @@ export const currentSession = cache(async () => {
       mfaEnabled: !!s.user.totpEnabledAt,
       platformAdmin: s.user.platformAdmin && !assistance,
       platformPurchasing: s.user.platformPurchasing && !assistance,
+      photoAt: assistance ? null : s.user.photoAt,
     },
     sessionId: s.session.id,
     orgs,
@@ -255,6 +306,7 @@ async function tabletAsSession() {
       mfaEnabled: true,
       platformAdmin: false,
       platformPurchasing: false,
+      photoAt: null,
     },
     sessionId: `tablet:${t.device.id}`,
     orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }],
@@ -317,14 +369,6 @@ export async function tabletStopped(t: TabletSession): Promise<boolean> {
 }
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
-/** Application salarié « Mon planning » (v0.235). */
-export const PLANNING_APP = "/mon-planning";
-/** Pointage du salarié depuis son téléphone (QR code de la borne ou pointage direct). */
-export const PHONE_PUNCH = "/moi/pointer";
-/** Pages ouvertes à un compte « Mon planning seulement » : son planning et son pointage. */
-/** « /idees » (v0.800) : tout compte, même « Mon planning » seul, peut écrire à l'équipe ALTAIR. */
-const PLANNING_ONLY_PATHS = [PLANNING_APP, PHONE_PUNCH, "/idees"] as const;
-
 /** Où va « / » quand le témoin de session ne correspond plus à rien : le site public. */
 export const STALE_HOME = "/decouvrir";
 
@@ -340,6 +384,17 @@ async function needsTabletPerson(t: TabletSession | null, permission: Permission
   return (await haccpPeople(t, todayParis())).length > 0;
 }
 
+/**
+ * Même contrôle que `requirePage`, pour une action qui sait rendre un message : rien n'est enregistré, l'écran demande le
+ * prénom et la page reste montée derrière (`BehindGate`). null : la personne est connue, continuer.
+ */
+export async function refusPrenom(permission: Permission): Promise<string | null> {
+  const s = await currentSession();
+  if (!s || !(await needsTabletPerson(s.tablet, permission))) return null;
+  await noteRefusal(REFUS_PRENOM);
+  return REFUS_PRENOM;
+}
+
 export async function requirePage(permission?: Permission, opts?: { horsLigne?: boolean } & AccessOptions) {
   const s = await currentSession();
   // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
@@ -352,7 +407,12 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
     // à un compte connecté et n'a pas affiché le site public. On y envoie le visiteur au lieu de l'enfermer sur la
     // connexion, d'où « / » ramenait toujours à la connexion (v0.317).
     if (!t && path === "/") redirect(STALE_HOME);
-    redirect(t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path)) ? "/tablette" : loginUrlFor(path));
+    // Appareil retiré par un responsable, ou lien perdu : l'équipe n'a ni e-mail ni mot de passe à taper (appli HACCP, tour 22).
+    const retire = t ? null : await modeAppareilRetire(path);
+    if (retire) redirect(`/tablette?retire=${retire}`);
+    if (t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path))) redirect("/tablette");
+    // Notification touchée avec une session fermée : la connexion ramène au jour ou à la fiche visés, pas seulement à la page.
+    redirect(loginUrlFor(pageReturnPath(path, (await headers()).get(SEARCH_HEADER))));
   }
   if (!s.ctx || !s.org) redirect("/sans-organisation");
   // Compte « Mon planning seulement » (v0.235) : l'application salarié et son pointage au téléphone (QR code de la borne,
@@ -360,9 +420,10 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
   // Mon planning : le salarié y restait bloqué sur « page d'un autre module », audit du 17/12/2026, APP-02).
   if (!s.tablet && isPlanningOnly(s.ctx)) {
     const path = await requestPath();
-    if (!PLANNING_ONLY_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
+    const open = planningOnlyPath(path);
+    if (open !== path) {
       const app = storeAppFromUserAgent((await headers()).get("user-agent"));
-      redirect(app?.code === "pointeuse" ? PHONE_PUNCH : PLANNING_APP);
+      redirect(app?.code === "pointeuse" ? PHONE_PUNCH : (open ?? PLANNING_APP));
     }
   }
   if (await accessCut(s)) {
@@ -395,7 +456,13 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
   }
   if (permission && !hasPermission(s.ctx, permission))
     redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
-  if (!opts?.horsLigne && (await needsTabletPerson(s.tablet, permission))) redirect(await requestPath());
+  if (!opts?.horsLigne && (await needsTabletPerson(s.tablet, permission))) {
+    // Appli HACCP, tour 12 : sans témoin modifié, Next garde la mise en page affichée. Après 30 minutes sur la même page,
+    // le prénom restait allumé et chaque envoi vidait le formulaire sans rien enregistrer ni rien dire.
+    await noteRefusal(REFUS_PRENOM);
+    // C01-092 : la même page, avec ses paramètres. « Avec le produit » revenait sur la rafale, la saisie était perdue.
+    redirect(await requestPathAndSearch());
+  }
   // Page protégée par un droit sensible : consultation tracée (journal des consultations, ADR-182), jamais bloquante.
   if (isSensitive(permission) && !s.tablet) {
     const path = await requestPath();

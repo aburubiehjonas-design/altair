@@ -5,7 +5,7 @@
  * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
-import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -16,6 +16,7 @@ import {
   reviewAlertsEnabled,
   REVIEW_SOURCES,
   buildReplyDraft,
+  signatureFor,
   establishmentReviewStats,
   findForbiddenWords,
   isReplyAction,
@@ -43,10 +44,12 @@ import {
   ratingFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
-import { sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
+import { draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
+import { nightWait } from "@/lib/services/core/notification-center";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import {
   isValidAssignee,
@@ -56,8 +59,11 @@ import {
 } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
+import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
+import { garder } from "@/lib/web/saisie-fusion";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class ReviewError extends DomainError {}
 const V = schema.reviews;
@@ -79,8 +85,8 @@ export const reviewSchema = z.object({
   }),
   reviewedOn: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-    .refine(isCalendarDay, "Date invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
   rating: z
     .union([z.number(), z.string()])
     .transform((v) => Number(v))
@@ -287,6 +293,7 @@ export async function applyReviewRules(
         const publishNote = auto
           ? "La publication automatique des réponses sur Google est activée pour certaines notes : vérifiez dans ALTAIR la réponse prévue (modifiable ou annulable avant publication)."
           : "ALTAIR ne publie rien : la réponse se prépare dans ALTAIR puis se copie sur la plateforme.";
+        const wait = await nightWait(tx, ctx.organizationId, "avis_alerte");
         for (const p of people) {
           // Minimisation : ni le texte de l'avis ni son auteur dans l'e-mail.
           const what = one
@@ -298,6 +305,7 @@ export async function applyReviewRules(
             {
               kind: "avis_alerte",
               to: p.email,
+              notBefore: wait(p.id),
               subject: title,
               text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${what}\nÀ consulter et à traiter : ${cfg.appUrl}${one ? `/reputation/${one.id}` : listHref}\n\n${publishNote}\n\nPour modifier les règles de réponse ou ne plus recevoir ces e-mails : ${cfg.appUrl}/reputation/reponses\n\n${cfg.senderName}`,
             },
@@ -449,18 +457,37 @@ export async function importReviews(
   });
 }
 
-/** Réponse publiée sur la plateforme (copiée depuis ALTAIR) : on la garde avec sa date. Vide = réponse retirée. */
+const REPLY_MAX = 5000;
+const NOTE_MAX = 2000;
+/** Texte trop long : refusé avec ce qu'il y a à enlever. Avant, la fin était coupée et l'écran disait « enregistrée ». */
+function withinLimit(text: string, max: number, what: string): string {
+  const t = text.replace(/\r\n?/g, "\n").trim();
+  if (t.length > max)
+    throw new ReviewError(
+      `${what} trop longue : ${t.length.toLocaleString("fr-FR")} caractères, ${max.toLocaleString("fr-FR")} au plus. Rien n'est enregistré, raccourcissez-la.`,
+    );
+  return t;
+}
+
+/**
+ * Réponse publiée sur la plateforme (copiée depuis ALTAIR) : on la garde avec sa date. Vide = réponse retirée.
+ * `vue` : empreinte de la réponse affichée ; celle qu'un collègue vient d'enregistrer n'est jamais remplacée sans être lue.
+ */
 export async function saveReply(
   ctx: AccessContext,
   id: string,
   replyText: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  vue = "",
 ) {
   assertPermission(ctx, "reviews.manage");
   const before = await load(ctx, id, dbx);
-  const text = replyText.trim().slice(0, 5000);
+  const text = withinLimit(replyText, REPLY_MAX, "Réponse");
   if (text && text.length < 5) throw new ReviewError("Réponse trop courte.");
+  // Rien à retirer : l'écran répondait « Réponse retirée » à une personne qui avait oublié d'écrire.
+  if (!text && !before.repliedAt && !before.replyText)
+    throw new ReviewError("La réponse est vide : écrivez-la avant de l'enregistrer.");
   if (text) {
     const words = (await reputationPolicyFor(ctx, [before.establishmentId], dbx)).get(
       before.establishmentId,
@@ -485,6 +512,9 @@ export async function saveReply(
       throw new ReviewError(
         "Une réponse automatique est en cours de publication sur Google : rechargez la page dans une minute.",
       );
+    const [actuel] = await tx.select({ replyText: V.replyText }).from(V).where(eq(V.id, id)).for("update");
+    if (vue && ![vue, versionTexte(text)].includes(versionTexte(actuel?.replyText ?? null)))
+      throw new ReviewError(CHANGE_AVANT_SAISIE);
     await tx
       .update(V)
       .set({
@@ -518,13 +548,18 @@ export async function saveReply(
   });
 }
 
-export async function saveNote(ctx: AccessContext, id: string, note: string, dbx: DB = defaultDb) {
+/** `vue` : empreinte de la note affichée ; celle qu'un collègue vient d'écrire n'est jamais remplacée sans être lue. */
+export async function saveNote(ctx: AccessContext, id: string, note: string, dbx: DB = defaultDb, vue = "") {
   assertPermission(ctx, "reviews.manage");
   await load(ctx, id, dbx);
+  const text = withinLimit(note, NOTE_MAX, "Note");
   await dbx.transaction(async (tx) => {
+    const [now] = await tx.select({ note: V.internalNote }).from(V).where(eq(V.id, id)).for("update");
+    if (vue && ![vue, versionTexte(note)].includes(versionTexte(now?.note ?? null)))
+      throw new ReviewError(CHANGE_AVANT_SAISIE);
     await tx
       .update(V)
-      .set({ internalNote: note.trim().slice(0, 2000) || null })
+      .set({ internalNote: text || null })
       .where(eq(V.id, id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -552,11 +587,74 @@ export async function deleteReview(ctx: AccessContext, id: string, dbx: DB = def
   });
 }
 
-export const REVIEW_FILTERS = ["a_repondre", "negatifs", "tous", "transmis"] as const;
+export const REVIEW_FILTERS = ["a_repondre", "a_relire", "negatifs", "tous", "transmis"] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+
+/**
+ * Avis Google qui attendent une personne : réponse ou correction retenue (1-2 ★, sensible, autre langue, mot interdit) ;
+ * réponse que Google n'a pas prise et qui ne repartira plus seule (30 jours, hors avis supprimé) ; avis 1-2 ★ des 30
+ * derniers jours sans réponse prévue. À joindre à un filtre d'organisation et d'établissement.
+ */
+export function needsPerson(today: string, now: Date) {
+  const P = schema.reviewPublications;
+  const monthAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+  const publication = (where?: SQL) =>
+    sql`EXISTS (SELECT 1 FROM ${P} WHERE ${and(eq(P.reviewId, V.id), eq(P.organizationId, V.organizationId), where)})`;
+  return and(
+    eq(V.source, "google"),
+    or(
+      // Correction retenue d'une réponse déjà en ligne : elle attend aussi une personne.
+      publication(and(eq(P.status, "blocked"), or(isNull(V.replyText), isNotNull(P.replaces)))),
+      publication(
+        and(
+          isNull(V.replyText),
+          eq(P.status, "failed"),
+          isNull(P.nextAttemptAt),
+          gte(P.updatedAt, new Date(now.getTime() - 30 * 86_400_000)),
+          sql`${P.lastError} IS DISTINCT FROM ${REVIEW_GONE}`,
+        ),
+      ),
+      and(
+        isNull(V.replyText),
+        lte(V.rating, 2),
+        gte(V.reviewedOn, monthAgo),
+        sql`NOT ${publication(notInArray(P.status, ["cancelled", "skipped"]))}`,
+      ),
+    ),
+  );
+}
 
 /** « Voir tout » : au plus ce nombre d'avis sur une page. */
 export const REVIEWS_SHOW_ALL_MAX = 1000;
+
+/** Avis visibles pour une sélection : organisation et établissements ouverts à la personne ; null sans établissement. */
+async function reviewScope(ctx: AccessContext, selection: string, dbx: DB) {
+  assertPermission(ctx, "reviews.view");
+  const ests = await resolveEstablishmentScope(ctx, selection, dbx);
+  return ests.length ? and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests)) : null;
+}
+
+/** Avis sans réponse, dont 1 ou 2 étoiles : deux nombres pour l'accueil, sans relire les avis (C10-056). */
+export async function unansweredReviews(ctx: AccessContext, selection: string, dbx: DB = defaultDb) {
+  const scope = await reviewScope(ctx, selection, dbx);
+  if (!scope) return { count: 0, low: 0 };
+  const [r] = await dbx
+    .select({ count: sql<number>`count(*)::int`, low: sql<number>`(count(*) filter (where ${V.rating} <= 2))::int` })
+    .from(V)
+    .where(and(scope, isNull(V.repliedAt)));
+  return r!;
+}
+
+/** Note moyenne, nombre et retards : les chiffres de la page Avis, sans la liste ni les textes (C10-056). */
+export async function reviewFigures(ctx: AccessContext, selection: string, today: string, dbx: DB = defaultDb) {
+  const scope = await reviewScope(ctx, selection, dbx);
+  return reviewStats(scope ? await reviewDates(scope, dbx) : [], today);
+}
+const reviewDates = (scope: SQL | undefined, dbx: DB) =>
+  dbx
+    .select({ rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt, source: V.source })
+    .from(V)
+    .where(scope);
 
 /**
  * Avis du périmètre. Audit Marketing MK-10 (v0.583) : les chiffres sont calculés sur des colonnes légères (note, dates,
@@ -575,6 +673,8 @@ export async function listReviews(
     perPage?: number;
     /** « Voir tout » : jusqu'à REVIEWS_SHOW_ALL_MAX avis. */
     all?: boolean;
+    /** false : la liste seule, sans relire tous les avis pour des chiffres que l'écran n'affiche pas (appli MARKETING). */
+    statistics?: boolean;
   },
   today: string,
   dbx: DB = defaultDb,
@@ -586,16 +686,16 @@ export async function listReviews(
     return { rows: [], total: 0, stats: reviewStats([], today), themes: themeStats([]), themeTrend: [], isDemo };
   const scope = and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests));
   const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
-  const [light, yearTexts] = await Promise.all([
-    dbx
-      .select({ rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt, source: V.source })
-      .from(V)
-      .where(scope),
-    dbx
-      .select({ rating: V.rating, text: V.text, reviewedOn: V.reviewedOn })
-      .from(V)
-      .where(and(scope, sql`${V.reviewedOn} > ${yearAgo}`)),
-  ]);
+  const [light, yearTexts] =
+    opts.statistics === false
+      ? [[], []]
+      : await Promise.all([
+          reviewDates(scope, dbx),
+          dbx
+            .select({ rating: V.rating, text: V.text, reviewedOn: V.reviewedOn })
+            .from(V)
+            .where(and(scope, sql`${V.reviewedOn} > ${yearAgo}`)),
+        ]);
   const stats = reviewStats(light, today);
   const f = opts.filter ?? "tous";
   const theme = opts.theme && isTheme(opts.theme) ? opts.theme : null;
@@ -607,12 +707,19 @@ export async function listReviews(
         ? lte(V.rating, 2)
         : f === "transmis"
           ? and(eq(V.assignedTo, ctx.userId), isNull(V.repliedAt))
-          : undefined,
+          : f === "a_relire"
+            ? needsPerson(today, new Date())
+            : undefined,
     opts.source ? eq(V.source, opts.source) : undefined,
+    // Même période que le nombre affiché à côté du thème (« 12 avis » puis 40 dans la liste).
+    theme ? sql`${V.reviewedOn} > ${yearAgo}` : undefined,
   );
   const perPage = opts.all ? REVIEWS_SHOW_ALL_MAX : (opts.perPage ?? 300);
-  const page = Math.max(1, Math.floor(opts.page ?? 1));
-  const offset = opts.all ? 0 : (page - 1) * perPage;
+  // Dernière page vidée par les réponses qu'on vient d'envoyer : la nouvelle dernière page, jamais « Rien à traiter ».
+  const offsetFor = (n: number) =>
+    opts.all
+      ? 0
+      : (Math.min(Math.max(1, Math.floor(opts.page ?? 1)), Math.max(1, Math.ceil(n / perPage))) - 1) * perPage;
   const base = () =>
     dbx
       .select({ r: V, est: schema.establishments.name })
@@ -628,17 +735,14 @@ export async function listReviews(
     // Les thèmes viennent du texte (mots-clés) : filtrés ici, sur les avis du filtre choisi.
     const matching = enrich(await base()).filter((r) => r.themes.includes(theme));
     total = matching.length;
-    rows = matching.slice(offset, offset + perPage);
+    rows = matching.slice(offsetFor(total), offsetFor(total) + perPage);
   } else {
-    const [list, [count]] = await Promise.all([
-      base().limit(perPage).offset(offset),
-      dbx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(V)
-        .where(where),
-    ]);
-    rows = enrich(list);
+    const [count] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(V)
+      .where(where);
     total = count?.n ?? 0;
+    rows = enrich(await base().limit(perPage).offset(offsetFor(total)));
   }
   return { rows, total, stats, themes: themeStats(yearTexts), themeTrend: themeTrend(yearTexts, today), isDemo };
 }
@@ -654,14 +758,16 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const name = est?.name ?? "notre établissement";
   const policy = (await reputationPolicyFor(ctx, [r.establishmentId], dbx)).get(r.establishmentId)!;
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
+  // Même langue que la publication automatique : un avis en espagnol reçoit une proposition en espagnol.
+  const { language, template } = draftLanguage(splitTranslation(r.text).original, level.template, policy.language);
   const built = buildReplyDraft(r, {
     establishment: name,
-    signature: settings.signature || `L'équipe de ${name}`,
+    signature: signatureFor(settings.signature, name, language),
     action: level.action,
-    template: level.template,
+    template,
     keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),
     tone: policy.tone,
-    language: policy.language,
+    language,
     forbiddenWords: policy.forbiddenWords,
   });
   const [assignee] = r.assignedTo
@@ -680,7 +786,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
     ruleAction: isReplyAction(r.ruleAction) ? r.ruleAction : null,
     action: level.action,
     tone: policy.tone,
-    language: policy.language,
+    language,
     forbiddenWords: policy.forbiddenWords,
     assignee: assignee ?? null,
     /** Assistant IA non branché sur les réponses (clé absente, K-152) : brouillons par modèle seulement. */
@@ -695,6 +801,8 @@ export async function assignReview(
   userId: string | null,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Responsable affiché au moment du geste (« » = personne) : un avis pris entre-temps par un collègue n'est pas repris sans le dire. */
+  vu?: string,
 ) {
   assertPermission(ctx, "reviews.manage");
   const before = await load(ctx, id, dbx);
@@ -705,6 +813,20 @@ export async function assignReview(
       throw new ReviewError("Responsable invalide : il doit pouvoir gérer les avis et accéder à cet établissement.");
   }
   await dbx.transaction(async (tx) => {
+    const [cur] = await tx
+      .select({ to: V.assignedTo, name: schema.users.displayName })
+      .from(V)
+      .leftJoin(schema.users, eq(schema.users.id, V.assignedTo))
+      .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)))
+      .for("update", { of: V });
+    // Déjà fait (double appui) : ni seconde notification, ni seconde ligne au journal.
+    if (cur && cur.to === userId) return;
+    if (vu !== undefined && cur && (cur.to ?? "") !== vu)
+      throw new ReviewError(
+        cur.to
+          ? `${cur.name ?? "Un collègue"} s'occupe déjà de cet avis. Rechargez la page pour le voir.`
+          : "La transmission de cet avis vient d'être retirée. Rechargez la page, puis choisissez.",
+      );
     await tx
       .update(V)
       .set(
@@ -731,7 +853,7 @@ export async function assignReview(
       action: "review.assign",
       entityType: "review",
       entityId: id,
-      before: { assignedTo: before.assignedTo },
+      before: { assignedTo: cur?.to ?? null },
       after: { assignedTo: userId },
     });
   });
@@ -741,7 +863,7 @@ export async function getSettings(ctx: AccessContext, establishmentId: string, d
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [s] = await dbx
-    .select()
+    .select(sansFichiers(schema.reputationSettings))
     .from(schema.reputationSettings)
     .where(eq(schema.reputationSettings.establishmentId, establishmentId));
   // Fiche Google reliée : son lien « laisser un avis » est repris tel quel (v0.303) ; le lien collé à la main sert sinon.
@@ -757,12 +879,17 @@ export async function getSettings(ctx: AccessContext, establishmentId: string, d
 export async function saveSettings(
   ctx: AccessContext,
   establishmentId: string,
-  input: { reviewUrl?: string | null; signature?: string | null },
+  input: {
+    reviewUrl?: string | null;
+    signature?: string | null;
+    /** Champs que la personne n'a pas touchés : la valeur enregistrée entre-temps par un collègue est gardée. */
+    inchanges?: ReadonlySet<string>;
+  },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "reviews.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const v = z
+  const saisie = z
     .object({
       reviewUrl: httpsUrl,
       signature: z
@@ -775,6 +902,13 @@ export async function saveSettings(
     })
     .parse(input);
   await dbx.transaction(async (tx) => {
+    const T = schema.reputationSettings;
+    const [cur] = await tx
+      .select({ reviewUrl: T.reviewUrl, signature: T.signature })
+      .from(T)
+      .where(and(eq(T.establishmentId, establishmentId), eq(T.organizationId, ctx.organizationId)))
+      .for("update");
+    const v = garder(saisie, cur, input.inchanges ?? new Set());
     await tx
       .insert(schema.reputationSettings)
       .values({ establishmentId, organizationId: ctx.organizationId, ...v, updatedBy: ctx.userId })
@@ -863,9 +997,26 @@ export async function immediateReviewAlerts(
 
 /* ───────── Analyse : comparatif entre établissements et courbe mensuelle (Figures) ───────── */
 
-const SOURCES = ["Avis saisis ou importés (module Réputation)"];
-const MANUAL_WARNING = "Google et Meta ne sont pas connectés : avis saisis ou importés à la main.";
-const DELAY_WARNING = "Date d'enregistrement de la réponse dans ALTAIR, pas la date de publication sur la plateforme.";
+/**
+ * D'où viennent vraiment les avis comptés (C04-084) : lus chez Google (identifiant Google), ou saisis et importés à la main.
+ * L'avertissement « à la main » restait affiché alors que la fiche Google était reliée et lue.
+ */
+function reviewOrigins(rows: { fromGoogle: boolean }[]) {
+  const google = rows.some((r) => r.fromGoogle),
+    manual = rows.some((r) => !r.fromGoogle);
+  return {
+    sources: [
+      ...(google ? ["Avis lus sur la fiche Google reliée"] : []),
+      ...(manual || !google ? ["Avis saisis ou importés à la main"] : []),
+    ],
+    warnings: manual
+      ? [google ? "Une partie des avis a été saisie ou importée à la main." : "Avis saisis ou importés à la main."]
+      : [],
+  };
+}
+const FROM_GOOGLE = sql<boolean>`${V.externalId} IS NOT NULL`;
+const DELAY_WARNING =
+  "Réponse enregistrée à la main : c'est la date d'enregistrement dans ALTAIR qui compte, pas celle de la plateforme.";
 
 async function orgIsDemo(organizationId: string, dbx: DB) {
   const [o] = await dbx
@@ -883,7 +1034,8 @@ export function comparisonPeriod(
   if (opts.from || opts.to) {
     const from = opts.from ?? "",
       to = opts.to ?? "";
-    if (!isIsoDay(from) || !isIsoDay(to)) throw new ReviewError("Période invalide (dates AAAA-MM-JJ).");
+    if (!isIsoDay(from) || !isIsoDay(to))
+      throw new ReviewError("Période incomplète : choisissez une date de début et une date de fin.");
     if (from > to) throw new ReviewError("Période invalide : la date de début est après la date de fin.");
     if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 1096 * 86_400_000)
       throw new ReviewError("Période trop longue (3 ans au plus).");
@@ -923,7 +1075,14 @@ export async function reputationComparison(
     .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, ests)))
     .orderBy(schema.establishments.name);
   const all = await dbx
-    .select({ establishmentId: V.establishmentId, rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt })
+    .select({
+      establishmentId: V.establishmentId,
+      rating: V.rating,
+      reviewedOn: V.reviewedOn,
+      repliedAt: V.repliedAt,
+      replyOrigin: V.replyOrigin,
+      fromGoogle: FROM_GOOGLE,
+    })
     .from(V)
     .where(
       and(
@@ -933,10 +1092,10 @@ export async function reputationComparison(
         lte(V.reviewedOn, period.to),
       ),
     );
-  const o: FigureOpts = {
+  const base: FigureOpts = {
     period: { from: period.from, to: period.to },
-    sources: SOURCES,
-    warnings: [MANUAL_WARNING],
+    sources: [],
+    warnings: [],
     reliability: "medium",
     isDemo: await orgIsDemo(ctx.organizationId, dbx),
     missingReason: "Aucun avis sur la période.",
@@ -944,6 +1103,8 @@ export async function reputationComparison(
   };
   const line = (establishmentId: string | null, name: string, rows: typeof all) => {
     const st = establishmentReviewStats(rows, period);
+    const o: FigureOpts = { ...base, ...reviewOrigins(rows) };
+    const typed = rows.some((r) => r.repliedAt && r.replyOrigin !== "google" && r.replyOrigin !== "auto");
     return {
       establishmentId,
       name,
@@ -962,8 +1123,8 @@ export async function reputationComparison(
       responseDelay: averageDaysFigure("reviews.cmp.response_days", "Délai moyen de réponse (jours)", st.delays, {
         ...o,
         reliability: "low",
-        formula: "moyenne (date d'enregistrement de la réponse, heure de Paris − date de l'avis), en jours entiers",
-        warnings: [DELAY_WARNING, MANUAL_WARNING],
+        formula: "moyenne (date de la réponse, heure de Paris − date de l'avis), en jours entiers",
+        warnings: [...(typed ? [DELAY_WARNING] : []), ...(o.warnings ?? [])],
         missingReason: st.count ? "Aucune réponse enregistrée sur la période." : "Aucun avis sur la période.",
       }),
     };
@@ -1005,7 +1166,7 @@ export async function reputationMonthly(
   const from = `${points[0]!.month}-01`;
   const rows = ests.length
     ? await dbx
-        .select({ rating: V.rating, reviewedOn: V.reviewedOn })
+        .select({ rating: V.rating, reviewedOn: V.reviewedOn, fromGoogle: FROM_GOOGLE })
         .from(V)
         .where(
           and(
@@ -1025,8 +1186,7 @@ export async function reputationMonthly(
       count: p.count,
       figure: ratingFigure("reviews.monthly.average", "Note moyenne du mois (sur 5)", p.ratings, {
         period: { from: `${p.month}-01`, to: last < today ? last : today },
-        sources: SOURCES,
-        warnings: [MANUAL_WARNING],
+        ...reviewOrigins(rows.filter((r) => r.reviewedOn.startsWith(p.month))),
         reliability: "medium",
         isDemo,
         formula: "somme des notes ÷ nombre d'avis du mois (1 décimale)",

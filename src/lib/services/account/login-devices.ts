@@ -14,6 +14,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { hashToken } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -23,9 +24,10 @@ const K = schema.knownDevices;
 /** Au-delà, les appareils les plus anciens sont oubliés (un compte partagé sur des tablettes ne grossit pas sans fin). */
 export const MAX_DEVICES_PER_USER = 30;
 
-/** « Chrome sur Windows », « Safari sur iPhone »… à partir de l'en-tête User-Agent (lecture approximative, jamais bloquante). */
+/** « Chrome sur Windows », « ALTAIR - HACCP sur iPhone »… à partir de l'en-tête User-Agent (lecture approximative, jamais bloquante). */
 export function deviceLabel(ua: string | null | undefined): string {
   const s = ua ?? "";
+  const app = storeAppFromUserAgent(s);
   const browser = /Edg\//.test(s)
     ? "Edge"
     : /OPR\/|Opera/.test(s)
@@ -54,6 +56,8 @@ export function deviceLabel(ua: string | null | undefined): string {
               : /Linux/.test(s)
                 ? "Linux"
                 : null;
+  // Une application des stores : son nom plutôt que celui du navigateur caché dedans. Un iPad s'y présente comme un Mac.
+  if (app) return `${app.storeName} sur ${os === "Mac" ? "iPad" : (os ?? "téléphone")}`;
   if (browser && os) return `${browser} sur ${os}`;
   return browser ?? os ?? "Appareil inconnu";
 }
@@ -149,7 +153,7 @@ export async function noteLoginDevice(
       category: "securite",
       kind: "connexion_nouvel_appareil",
       title: `Nouvelle connexion à votre compte : ${label}`,
-      body: `Connexion le ${when}${where}. Si c'était vous, rien à faire. Sinon, changez votre mot de passe dans Mon profil : les autres connexions se ferment aussitôt.`,
+      body: `Connexion le ${when}${where}. Si c'était vous, rien à faire. Sinon, changez votre mot de passe dans Mon compte : les autres connexions se ferment aussitôt.`,
       href: "/profil",
       email: ({ firstName, cfg }) => ({
         subject: "Nouvelle connexion à votre compte ALTAIR",
@@ -159,7 +163,7 @@ export async function noteLoginDevice(
           `Votre compte ALTAIR vient d'être ouvert depuis un appareil jamais utilisé : ${label}, le ${when}${where}.`,
           "",
           "Si c'était vous, il n'y a rien à faire.",
-          "Si ce n'était pas vous : changez tout de suite votre mot de passe dans Mon profil, les autres connexions se ferment aussitôt :",
+          "Si ce n'était pas vous : changez tout de suite votre mot de passe dans Mon compte, les autres connexions se ferment aussitôt :",
           `${cfg.appUrl}/profil`,
           "",
           "Pour votre sécurité, ALTAIR ne vous demandera jamais votre mot de passe par e-mail.",
@@ -208,19 +212,22 @@ export async function forgetKnownDevice(
   dbx: DB = defaultDb,
 ): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(deviceId)) return false;
-  const del = await dbx
-    .delete(K)
-    .where(and(eq(K.id, deviceId), eq(K.userId, userId)))
-    .returning({ label: K.label });
-  if (del.length)
-    await writeAudit(dbx, {
-      organizationId: null,
-      userId,
-      action: "account.device_forgotten",
-      entityType: "user",
-      entityId: userId,
-      ip: meta.ip,
-      after: { device: del[0]!.label },
-    });
+  const del = await dbx.transaction(async (tx) => {
+    const del = await tx
+      .delete(K)
+      .where(and(eq(K.id, deviceId), eq(K.userId, userId)))
+      .returning({ label: K.label });
+    if (del.length)
+      await writeAudit(tx, {
+        organizationId: null,
+        userId,
+        action: "account.device_forgotten",
+        entityType: "user",
+        entityId: userId,
+        ip: meta.ip,
+        after: { device: del[0]!.label },
+      });
+    return del;
+  });
   return del.length > 0;
 }

@@ -1,10 +1,13 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarCheck, MapPin, Phone, UtensilsCrossed } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { publicRestaurantPage, publicRestaurantUrl } from "@/lib/services/marketing/visibility";
 import { directionsUrl, publicRestaurantLd } from "@/lib/seo/public-page";
 import { DAYS, DAY_LABELS } from "@/lib/google/fiche-edit";
+import { slotLabel } from "@/lib/seo/opening-ld";
 import { LINK_KEYS } from "@/lib/seo/rules";
 import { siteUrl } from "@/lib/site/url";
 
@@ -14,6 +17,15 @@ type Props = { params: Promise<{ slug: string }> };
 /** « +33123456789 » → « 01 23 45 67 89 » (numéro français) ; autre format laissé tel quel. */
 const showPhone = (p: string) => (/^\+33\d{9}$/.test(p) ? `0${p.slice(3)}`.replace(/(\d{2})(?=\d)/g, "$1 ") : p);
 
+/** « vendredi 25 décembre ». */
+const showDay = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
+    .format(new Date(`${iso}T12:00:00Z`))
+    .replace(/ 1 /, " 1er ");
+
+/** Description pour les moteurs : 200 caractères au plus, coupée entre deux mots. */
+const clip = (s: string) => (s.length <= 200 ? s : `${s.slice(0, 199).replace(/[\s,;:]+\S*$/, "")}…`);
+
 /** Une page en ligne est ouverte aux moteurs ; une page retirée répond 404. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -21,10 +33,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!r) return { title: "Restaurant", robots: { index: false, follow: false } };
   const where = r.city ? ` à ${r.city}` : "";
   const what = r.cuisines.length ? `Restaurant ${r.cuisines.slice(0, 2).join(", ")}${where}` : `Restaurant${where}`;
-  const description = (
+  const kitchen = r.cuisines.length ? `, cuisine ${r.cuisines.slice(0, 2).join(", ").toLocaleLowerCase("fr-FR")}` : "";
+  const description = clip(
     r.description ??
-    `${r.name}, ${what.toLowerCase()} : carte, horaires, adresse${r.bookingToken ? " et réservation en ligne" : ""}.`
-  ).slice(0, 200);
+      `${r.name}, restaurant${where}${kitchen} : carte, horaires, adresse${r.bookingToken ? " et réservation en ligne" : ""}.`,
+  );
   const url = publicRestaurantUrl(r.slug);
   return {
     title: { absolute: `${r.name} · ${what}` },
@@ -52,6 +65,9 @@ export default async function RestaurantPage({ params }: Props) {
     publicRestaurantUrl(r.slug),
   );
   const hasHours = !!r.hours && DAYS.some((d) => r.hours![d].length > 0);
+  // Au doigt : 44 px de haut (« Allergènes » n'en faisait que 17).
+  const lien =
+    "text-accent hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center";
   const pill = "inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold";
 
   return (
@@ -106,7 +122,11 @@ export default async function RestaurantPage({ params }: Props) {
       <section className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
           <h2 className="text-lead font-semibold">Horaires</h2>
-          {hasHours ? (
+          {r.closed ? (
+            <p className="mt-2 text-sm font-medium text-fg" data-closed>
+              {r.closed === "definitif" ? "Fermé définitivement." : "Fermé temporairement."}
+            </p>
+          ) : hasHours ? (
             <table className="mt-2 w-full text-sm" data-hours>
               <tbody>
                 {DAYS.map((d) => (
@@ -116,9 +136,12 @@ export default async function RestaurantPage({ params }: Props) {
                     </th>
                     <td className="py-0.5">
                       {r.hours![d].length
-                        ? r
-                            .hours![d].map((s) => `${s.open.replace(":", " h ")} – ${s.close.replace(":", " h ")}`)
-                            .join(", ")
+                        ? r.hours![d].map((s, n) => (
+                            <Fragment key={s.open}>
+                              {n > 0 && ", "}
+                              <span className="whitespace-nowrap">{slotLabel(s)}</span>
+                            </Fragment>
+                          ))
                         : "Fermé"}
                     </td>
                   </tr>
@@ -128,50 +151,78 @@ export default async function RestaurantPage({ params }: Props) {
           ) : (
             <p className="mt-2 text-sm text-muted">Horaires sur demande.</p>
           )}
+          {!r.closed && r.specialDays.length > 0 && (
+            <div className="mt-3 border-t border-border pt-3 text-sm" data-special-days>
+              <h3 className="font-semibold">Jours particuliers</h3>
+              <ul className="mt-1 space-y-0.5">
+                {r.specialDays.map((d) => (
+                  <li key={d.date}>
+                    <span className="inline-block text-muted first-letter:uppercase">{showDay(d.date)}</span> :{" "}
+                    {d.slots.length
+                      ? d.slots.map((s, n) => (
+                          <Fragment key={s.open}>
+                            {n > 0 && ", "}
+                            <span className="whitespace-nowrap">{slotLabel(s)}</span>
+                          </Fragment>
+                        ))
+                      : "Fermé"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
-        <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs text-sm">
-          <h2 className="font-semibold">Adresse et contact</h2>
-          {address && <p className="mt-2">{address}</p>}
-          {r.phone && (
-            <p className="mt-1">
-              <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="text-accent hover:underline">
-                {showPhone(r.phone)}
-              </a>
-            </p>
-          )}
-          {r.website && (
-            <p className="mt-1 break-all">
-              <a href={r.website} rel="noopener" className="text-accent hover:underline">
-                {r.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
-              </a>
-            </p>
-          )}
-          {r.links.length > 0 && (
-            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-              {r.links.map(([k, u]) => (
-                <a key={k} href={u} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                  {LINK_KEYS.find((l) => l.code === k)?.label.replace(/^Lien /, "") ?? k}
+        {(address || r.phone || r.website || r.links.length > 0) && (
+          <div
+            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs text-sm"
+            data-contact
+          >
+            <h2 className="text-lead font-semibold">Adresse et contact</h2>
+            {address && <p className="mt-2">{address}</p>}
+            {r.phone && (
+              <p className="mt-1">
+                <a href={`tel:${r.phone.replace(/\s/g, "")}`} className={lien}>
+                  {showPhone(r.phone)}
                 </a>
-              ))}
-            </p>
-          )}
-        </div>
+              </p>
+            )}
+            {r.website && (
+              <p className="mt-1 break-all">
+                <a href={r.website} rel="noopener" className={lien}>
+                  {r.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                </a>
+              </p>
+            )}
+            {r.links.length > 0 && (
+              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                {r.links.map(([k, u]) => (
+                  <a key={k} href={u} target="_blank" rel="noopener noreferrer" className={lien}>
+                    {LINK_KEYS.find((l) => l.code === k)?.label.replace(/^Lien /, "") ?? k}
+                  </a>
+                ))}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {r.allergenToken && (
         <p className="mt-6 text-sm">
-          <a href={`/allergenes/${r.allergenToken}`} className="text-accent hover:underline" data-allergens>
+          <a href={`/allergenes/${r.allergenToken}`} className={lien} data-allergens>
             Allergènes
           </a>
         </p>
       )}
 
       <p className="mt-10 flex items-center gap-2 text-xs text-muted">
-        <AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec{" "}
-        <a href="/decouvrir" className="font-semibold text-fg hover:underline" data-propulse>
-          ALTAIR, le système des restaurants
-        </a>
-        .
+        <AltairMark className="h-4 w-4 shrink-0" />
+        <span>
+          Page tenue à jour par le restaurant avec{" "}
+          <Link href="/decouvrir" prefetch={false} className="font-semibold text-fg hover:underline" data-propulse>
+            ALTAIR, le système des restaurants
+          </Link>
+          .
+        </span>
       </p>
     </main>
   );

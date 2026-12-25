@@ -3,6 +3,7 @@
  * Chaque chiffre vient d'une donnée lue ; absent = « Donnée manquante », jamais 0 inventé. Rien n'est une promesse de
  * classement Google : les vues sont celles que Google annonce pour la fiche.
  */
+import { deMois } from "@/lib/home/dates";
 import { monthLabel } from "@/lib/reputation/trend";
 import { sourceLabel } from "@/lib/reservations/rules";
 import { linkPlacementLabel } from "@/lib/reservations/channels";
@@ -31,6 +32,8 @@ export const monthTitle = (month: string) => `${monthLabel(month)} ${month.slice
 export interface MonthlyReport {
   establishment: string;
   month: string;
+  /** Mois en cours : pas de pourcentage face à un mois entier. */
+  ongoing?: boolean;
   reviews: {
     count: number;
     previous: number;
@@ -43,11 +46,24 @@ export interface MonthlyReport {
     themes?: { label: string; positive: number; negative: number }[];
     sensitive?: number;
   } | null;
-  fiche: { views: number; calls: number; directions: number; website: number; bookings: number } | null;
+  fiche: {
+    views: number;
+    calls: number;
+    directions: number;
+    website: number;
+    bookings: number;
+    /** Dernier jour compté par Google (« AAAA-MM-JJ ») quand le mois n'est pas complet (2 à 3 jours de retard). */
+    until?: string | null;
+  } | null;
+  /** Accès Google coupé alors que la fiche était reliée : à relier de nouveau. */
+  googleLost?: boolean;
   /** Fiche Google reliée mais mois absent du relevé Google. */
   ficheMissing: boolean;
+  /** Mois plus ancien que ce qu'ALTAIR garde du relevé Google (6 mois et le mois en cours) : il n'arrivera plus. */
+  ficheTooOld?: boolean;
   social: { published: number; failed: number } | null;
-  customers: { created: number; emailConsent: number } | null;
+  /** `restaurants` : nombre de restaurants qui partagent ce fichier clients (il est commun à l'organisation). */
+  customers: { created: number; emailConsent: number; restaurants?: number } | null;
   /** Réservations par origine et clics « Réserver » (v0.636, estimation) ; null sans le droit Réservations. */
   bookings?: {
     bySource: Record<string, number>;
@@ -82,11 +98,11 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
   const out: { title: string; lines: string[] }[] = [];
   if (r.reviews) {
     const v = r.reviews;
-    const diff = v.previous ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
+    const diff = v.previous && !r.ongoing ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
     out.push({
       title: "Avis",
       lines: [
-        `${plural(v.count, "avis reçu", "avis reçus")}${diff !== null ? ` (${diff >= 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${v.previous})` : ""}`,
+        `${plural(v.count, "avis reçu", "avis reçus")}${diff !== null ? ` (${diff >= 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${v.previous})` : r.ongoing ? ` (mois d'avant, en entier : ${v.previous})` : ""}`,
         `Note moyenne du mois : ${v.average ? v.average.replace(".", ",") + " / 5" : MISSING}`,
         `Réponses : ${v.replied} sur ${v.count}`,
         `Avis 1 ou 2 étoiles : ${v.low}`,
@@ -104,7 +120,9 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
           ? [`${plural(v.sensitive, "avis sensible", "avis sensibles")} (hygiène, allergie, facturation…) à lire`]
           : []),
         v.complete === null
-          ? "Fiche Google non reliée : avis peut-être incomplets."
+          ? r.googleLost
+            ? "Connexion Google coupée : avis peut-être incomplets."
+            : "Fiche Google non reliée : avis peut-être incomplets."
           : v.complete
             ? "Tous les avis annoncés par Google sont lus."
             : "Lecture des avis Google pas encore complète : chiffres à confirmer.",
@@ -117,11 +135,18 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
       ? [
           `Vues de la fiche : ${r.fiche.views}`,
           `Appels : ${r.fiche.calls} · Itinéraires : ${r.fiche.directions} · Clics vers le site : ${r.fiche.website} · Réservations : ${r.fiche.bookings}`,
+          ...(r.fiche.until
+            ? [
+                `Chiffres comptés jusqu'au ${r.fiche.until.slice(8, 10)}/${r.fiche.until.slice(5, 7)} : Google publie les derniers jours avec 2 à 3 jours de retard.`,
+              ]
+            : []),
         ]
       : [
           r.ficheMissing
-            ? `Vues de la fiche : ${MISSING} (mois pas encore relevé par Google)`
-            : "Fiche Google non reliée.",
+            ? `Vues de la fiche : ${MISSING} (${r.ficheTooOld ? "ALTAIR garde les 6 derniers mois de Google" : "mois pas encore relevé par Google"})`
+            : r.googleLost
+              ? `Vues de la fiche : ${MISSING} (connexion Google coupée : reliez à nouveau le compte)`
+              : "Fiche Google non reliée.",
         ],
   });
   if (r.social)
@@ -138,6 +163,9 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
       title: "Clients",
       lines: [
         `${plural(r.customers.created, "nouvelle fiche client", "nouvelles fiches clients")}, dont ${r.customers.emailConsent} d'accord pour les e-mails`,
+        ...((r.customers.restaurants ?? 1) > 1
+          ? [`Fichier clients commun à vos ${r.customers.restaurants} restaurants : ce chiffre les compte tous.`]
+          : []),
       ],
     });
   return out;
@@ -152,8 +180,8 @@ export function reportMailText(
     .map((s) => `${s.title}\n${s.lines.map((l) => `- ${l}`).join("\n")}`)
     .join("\n\n");
   return {
-    subject: `Marketing de ${monthTitle(r.month)} · ${r.establishment}`,
-    text: `Bonjour,\n\nVoici le résumé marketing de ${monthTitle(r.month)} pour ${r.establishment}.\n\n${body}\n\n${
+    subject: `Marketing ${deMois(monthTitle(r.month))} · ${r.establishment}`,
+    text: `Bonjour,\n\nVoici le résumé marketing ${deMois(monthTitle(r.month))} pour ${r.establishment}.\n\n${body}\n\n${
       link ? `Le détail : ${link}\n\n` : ""
     }Pour ne plus recevoir ce résumé : Marketing › Aujourd'hui › Rapport du mois.\n\n${sender}\n— Envoyé avec ALTAIR.`,
   };

@@ -4,25 +4,15 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  BankError,
-  addRule,
-  deleteAccount,
-  deleteImport,
-  archivePlanItem,
-  createDefaultRules,
-  importStatement,
-  matchInvoice,
-  removeRule,
-  saveAccount,
-  savePlanItem,
-  setAccountArchived,
-  setCategory,
-  setInvoicePaid,
-  unmatchInvoice,
-} from "@/lib/services/finance/bank";
+import { BankError } from "@/lib/services/finance/bank-commun";
+import { addRule, createDefaultRules, removeRule, saveAccount, setAccountArchived } from "@/lib/services/finance/bank";
+import { deleteAccount, deleteImport, importStatement } from "@/lib/services/finance/bank-releves";
+import { archivePlanItem, savePlanItem } from "@/lib/services/finance/bank-tresorerie";
+import { matchInvoice, setCategory, setInvoicePaid, unmatchInvoice } from "@/lib/services/finance/bank-mouvements";
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { CashError, saveCashSettings } from "@/lib/services/finance/cash-position";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asText } from "@/lib/web/action-args";
@@ -34,7 +24,7 @@ function fail(e: unknown): FormState {
   if (e instanceof BankError || e instanceof CashError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[banque]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const refresh = () => {
   revalidatePath("/banque", "layout");
@@ -95,7 +85,7 @@ export async function importAction(_p: ImportResult, f: FormData): Promise<Impor
   if (file.size > MAX_STATEMENT_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo au plus)." };
   if (!/\.(csv|txt|ofx|qfx)$/i.test(file.name))
     return { status: "error", message: "Format attendu : CSV ou OFX (téléchargé depuis votre banque en ligne)." };
-  const bytes = Buffer.from(await file.arrayBuffer());
+  const bytes = Buffer.from(await octetsRecus(file));
   let content: string;
   try {
     content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -213,6 +203,7 @@ export async function paidAction(_p: FormState, f: FormData): Promise<FormState>
   } catch (e) {
     return fail(e);
   }
+  if (str(f, "kind") === "avoir") return done("Avoir marqué utilisé : il n'est plus déduit des factures à payer.");
   return done(str(f, "paidAt") ? "Facture marquée payée." : "Facture remise à payer.");
 }
 
@@ -283,11 +274,12 @@ export async function cashSettingsAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
-    await saveCashSettings(s.ctx, str(f, "establishmentId"), {
+    const input = {
       vatRegime: str(f, "vatRegime") as "monthly" | "quarterly" | "",
       vatDueDay: str(f, "vatDueDay"),
       alertThreshold: str(f, "alertThreshold"),
-    });
+    };
+    await saveCashSettings(s.ctx, str(f, "establishmentId"), input, undefined, champsInchanges(f));
   } catch (e) {
     return fail(e);
   }

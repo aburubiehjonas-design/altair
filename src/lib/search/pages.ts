@@ -5,23 +5,91 @@
  */
 import type { NavCategory } from "@/lib/shell/categories";
 import type { SearchGroup } from "@/lib/services/core/search";
+import { withoutPeriod } from "@/lib/search/phrase";
+import { subPagesOf } from "@/lib/search/sub-pages";
 
-/** Accents, casse et pluriel simple ignorés. */
+/** Accents, casse, « œ » et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
 export const searchKey = (v: string) =>
+  typedWords(v)
+    .map((w) => (w.length > 3 ? w.replace(/s$|(u)x$/, "$1") : w))
+    .join(" ");
+
+/** Les mêmes mots, avec leur « s » ou leur « x » final. */
+const typedWords = (v: string) =>
   v
+    .replace(/œ/gi, "oe")
+    .replace(/æ/gi, "ae")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .split(" ")
-    .map((w) => (w.length > 3 ? w.replace(/(s|x)$/, "") : w))
-    .join(" ");
+    .split(" ");
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
 export const PAGE_WORDS: Record<string, readonly string[]> = {
+  "/planning": ["horaires", "shift", "emploi du temps", "jours fériés", "météo"],
+  "/equipe": [
+    "salarié",
+    "employé",
+    "personnel",
+    "contrat",
+    "dpae",
+    "départ",
+    "démission",
+    "licenciement",
+    "solde de tout compte",
+    "mutuelle",
+    "rupture conventionnelle",
+    "renvoyer",
+    "stagiaire",
+    "apprenti",
+    "saisonnier",
+    "médecine du travail",
+    "visite médicale",
+    "titre de séjour",
+  ],
+  "/equipe/nouveau": [
+    "embauche",
+    "embaucher",
+    "stagiaire",
+    "apprenti",
+    "saisonnier",
+    "embaucher un salarié",
+    "ajouter un salarié",
+    "nouveau salarié",
+    "dpae",
+  ],
+  "/equipe/demandes": ["demande de congé", "vacances", "congé à accepter"],
+  "/pointeuse": ["pointage", "badgeuse", "heures", "retard"],
+  "/altair-pdf": ["pdf"],
+  "/achats/receptions": ["livraison", "colis", "réception", "bon de livraison"],
+  "/rh/bande-heures": ["heures supplémentaires", "heures sup"],
+  "/rh/fin-de-mois": ["export comptable", "envoyer les heures", "variables de paie", "heures sup"],
+  "/ventes": ["chiffre d'affaires", "ca", "caisse", "ticket"],
+  "/ventes/analyse": ["plus vendu", "moins vendu", "meilleures ventes", "couverts"],
+  "/ventes/historique": ["espèces", "chèque", "carte bancaire", "moyen de paiement"],
+  "/banque/comptes": ["iban", "rib"],
+  "/banque": ["banque", "tva", "solde", "compte bancaire", "virement"],
+  "/menus": ["recette", "plat", "menu", "coût matière", "food cost", "marge"],
+  "/stocks/produits/nouveau": ["code barre"],
+  "/stocks/ratio-matiere": ["food cost", "coût matière"],
+  "/stocks/pertes": ["perte", "casse", "gaspillage"],
+  "/reputation": ["avis", "avis négatif", "mauvais avis", "avis client", "note google", "répondre aux avis"],
+  "/reservations-google": ["réserver une table", "couverts"],
+  "/haccp/actions-correctives": ["écart", "anomalie", "non conformité"],
+  "/finance/mon-argent": ["bénéfice", "résultat", "chiffre d'affaires", "ca", "marge"],
+  "/finance/benefice": ["impôt", "rentabilité"],
+  "/finance/resultat": ["résultat opérationnel estimé", "bénéfice", "perte", "marge"],
+  "/finance/budget": ["objectif"],
+  "/finance/previsions": ["chiffre d'affaires prévu", "ca prévu"],
+  "/finance/simulations": ["simuler", "hausse de prix"],
+  "/finance/pre-bilan": ["bilan", "exercice comptable"],
+  "/finance/comptable": ["comptabilité", "pennylane"],
+  "/finance/commissions": ["redevance", "uber", "deliveroo"],
+  "/finance/a-payer": ["facture impayée", "facture à payer", "retard de paiement", "échéance"],
   "/finance/charges-fixes": ["loyer", "bail", "électricité", "gaz", "eau", "assurance"],
-  "/finance/masse-salariale": ["salaires", "paie", "charges patronales"],
+  "/finance/masse-salariale": ["salaires", "prime", "coût du personnel", "paie", "charges patronales"],
   "/finance/abonnements": ["logiciel", "téléphone", "abonnement"],
   "/finance/factures": ["facture", "pennylane"],
   "/achats/factures": ["facture", "fournisseur"],
@@ -29,7 +97,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/equipements": ["frigo", "congélateur", "chambre froide", "équipement"],
   "/haccp/allergenes": ["allergène", "allergie"],
   "/haccp/tracabilite": ["lot", "étiquette", "traçabilité", "dlc"],
-  "/haccp/nettoyage": ["ménage", "plan de nettoyage"],
+  "/haccp/nettoyage": ["ménage", "nettoyer", "plan de nettoyage"],
   "/haccp/receptions": ["livraison", "réception"],
   "/haccp/etiquettes": ["dlc", "étiquette", "étiqueteuse", "imprimante"],
   "/haccp/temperatures-produit": ["température", "plat", "remise en température", "cuisson"],
@@ -39,6 +107,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/pms": ["pms", "plan de maîtrise sanitaire"],
   "/haccp/personnel": ["formation", "hygiène", "visite médicale"],
   "/haccp/nuisibles": ["rat", "souris", "cafard", "dératisation", "désinsectisation"],
+  "/haccp/alerte": ["intoxication", "tiac", "clients malades", "rappel fournisseur", "lot rappelé"],
   "/haccp/laboratoire": ["analyse", "prélèvement", "labo"],
   "/haccp/historique": ["registre", "historique"],
   "/rh/bulletins": ["bulletin", "fiche de paie", "paie", "salaire"],
@@ -47,8 +116,35 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/rh/absences": ["absence", "maladie", "arrêt"],
   "/rh/presence": ["présence", "émargement", "signature"],
   "/rh/controle": ["urssaf", "inspection du travail"],
+  "/administratif": ["administratif"],
+  "/achats/accueil": ["achats"],
   "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
   "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
+  "/administratif/securite": [
+    "epi",
+    "chaussures de securite",
+    "attestation de vigilance",
+    "registre",
+    "incendie",
+    "extincteur",
+    "evacuation",
+    "accident",
+    "alarme",
+    "document unique",
+  ],
+  "/administratif/pannes": [
+    "panne",
+    "maintenance",
+    "entretien",
+    "reparation",
+    "depanneur",
+    "reparateur",
+    "fuite",
+    "fuit",
+    "en panne",
+    "devis",
+    "cout des reparations",
+  ],
   "/administratif/affichage": ["affiches", "affichage"],
   "/administratif/annuaire": [
     "prestataire",
@@ -74,7 +170,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/administratif/postes": ["fiche de poste", "mission", "poste", "maitre d'hotel", "chef de rang"],
   "/rh/transports": ["navigo", "transport"],
   "/rh/trames": ["contrat", "cdi", "cdd", "extra"],
-  "/rh/duerp": ["duerp", "risques"],
+  "/rh/duerp": ["duerp", "document unique", "risques"],
 };
 
 /**
@@ -98,6 +194,7 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/haccp/huiles", label: "Huiles de friture", permission: "haccp.view" },
     { href: "/haccp/checklists", label: "Listes de contrôle", permission: "haccp.view" },
     { href: "/haccp/rappels", label: "Rappels de produits", permission: "haccp.view" },
+    { href: "/haccp/alerte", label: "Alerte sanitaire", permission: "haccp.record" },
     { href: "/haccp/pms", label: "Plan de maîtrise sanitaire", permission: "haccp.view" },
     { href: "/haccp/personnel", label: "Personnel et hygiène", permission: "haccp.view" },
     { href: "/haccp/nuisibles", label: "Nuisibles", permission: "haccp.view" },
@@ -111,6 +208,8 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/administratif/controles", label: "Contrôles", permission: "compliance.view" },
     { href: "/administratif/documents", label: "Documents du restaurant", permission: "compliance.view" },
     { href: "/administratif/affichage", label: "Affichage obligatoire", permission: "compliance.view" },
+    { href: "/administratif/securite", label: "Registre de sécurité", permission: "compliance.view" },
+    { href: "/administratif/pannes", label: "Pannes et entretien", permission: "maintenance.view" },
     { href: "/administratif/annuaire", label: "Annuaire des prestataires", permission: "compliance.view" },
     { href: "/administratif/postes", label: "Fiches de poste", permission: "compliance.view" },
     { href: "/administratif/ventes", label: "Étapes de vente", permission: "compliance.view" },
@@ -120,8 +219,26 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/administratif/objectif/semaine", label: "Point de la semaine", permission: "sales.view" },
     { href: "/administratif/objectif/bilan", label: "Bilan du mois", permission: "sales.view" },
   ],
+  // Pages Finance ouvertes par les onglets ou l'accueil : « budget » et « prévisions » ne donnaient aucune page (tour 12).
+  "/finance/mon-argent": [
+    { href: "/finance/benefice", label: "Bénéfice avant et après impôt", permission: "finance.view" },
+    { href: "/finance/resultat", label: "Résultat estimé", permission: "finance.view" },
+    { href: "/finance/masse-salariale", label: "Masse salariale", permission: "finance.view" },
+    { href: "/finance/previsions", label: "Prévisions", permission: "finance.view" },
+    { href: "/finance/budget", label: "Budget mensuel", permission: "finance.view" },
+    { href: "/finance/simulations", label: "Simulations", permission: "finance.view" },
+    { href: "/finance/comptable", label: "Chiffres du comptable", permission: "accounting.view" },
+    { href: "/finance/pre-bilan", label: "Pré-bilan de l'exercice", permission: "finance.view" },
+    { href: "/finance/commissions", label: "Commissions et redevances", permission: "finance.view" },
+    { href: "/finance/abonnements", label: "Abonnements", permission: "finance.view" },
+  ],
+  "/equipe": [
+    { href: "/equipe/demandes", label: "Demandes d'absence", permission: "team.view" },
+    { href: "/equipe/nouveau", label: "Nouveau salarié", permission: "team.manage" },
+  ],
   "/rh": [
     { href: "/rh/bulletins", label: "Bulletins de paie", permission: "team.sensitive" },
+    { href: "/rh/fin-de-mois", label: "Fin de mois", permission: "team.sensitive" },
     { href: "/rh/acomptes", label: "Acomptes", permission: "team.sensitive" },
     { href: "/rh/conges", label: "Congés payés", permission: "team.view" },
     { href: "/rh/absences", label: "Absences", permission: "team.view" },
@@ -131,7 +248,6 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/rh/transports", label: "Navigo et transports", permission: "team.view" },
     { href: "/rh/trames", label: "Trames de contrat", permission: "team.view" },
     { href: "/rh/objectifs", label: "Objectifs", permission: "team.view" },
-    { href: "/rh/entretiens", label: "Entretiens professionnels", permission: "team.manage" },
     { href: "/rh/duerp", label: "DUERP", permission: "compliance.view" },
   ],
 };
@@ -140,48 +256,143 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
 export function nearWord(a: string, b: string): boolean {
   if (a === b) return true;
   if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  // Quatre lettres : une lettre changée donne souvent un autre mot (« pain » et « paie », « lait » et « fait »).
+  const short = a.length === 4 && b.length === 4;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
   const rest = (x: string, n: number) => x.slice(i + n);
   return (
-    rest(a, 1) === rest(b, 1) ||
+    (!short && rest(a, 1) === rest(b, 1)) ||
     rest(a, 1) === rest(b, 0) ||
     rest(a, 0) === rest(b, 1) ||
     (a[i] === b[i + 1] && a[i + 1] === b[i] && rest(a, 2) === rest(b, 2))
   );
 }
 
+/** Petits mots qui ne disent rien de la page cherchée (« faire le planning », « demande de congé »), sans accent. */
+const SMALL_WORDS = new Set(
+  "a ai au aux avec comment d de des du en est et faire j je l la le les ma mes mon nos notre ou pour quel quelle sont sur trouver un une voir vos votre".split(
+    " ",
+  ),
+);
+
+/** Du plus sûr au moins sûr ; à partir de `WEAK`, ce n'est qu'une ressemblance. */
+const WEAK = 4;
+
+/**
+ * Proximité entre la recherche (déjà passée par `searchKey`) et une page, null sans rapport :
+ * -1 titre tapé en entier (« Contrôles » n'arrivait qu'en cinquième) ; 0 début d'un mot du titre ; 1 mot courant entier ; 2 début d'un mot courant ; 3 la recherche contient un mot de la page
+ * (« facture altair ») ; 4 une faute de frappe près ; 5 au milieu d'un mot (« gélateur »), dès 4 lettres : « congé »
+ * proposait « Décongélation » avant « Congés payés ».
+ * Un pluriel tapé en entier est un mot fini : « congés » ne commence pas « congélateur » (`raw` : la recherche avec ses « s »).
+ */
+export function matchRank(label: string, otherWords: readonly string[], q: string, raw = q): number | null {
+  const title = searchKey(label);
+  const others = otherWords.map(searchKey);
+  const all = [title, ...others];
+  const typed = q.split(" ");
+  const useful = typed.filter((w) => !SMALL_WORDS.has(w));
+  const words = useful.length ? useful : typed;
+  // Tous les mots tapés commencent un mot du même texte, dans n'importe quel ordre.
+  const plurals = new Map(typedWords(raw).map((w) => [searchKey(w), w]));
+  const begins = (text: string, w: string) => {
+    const plural = plurals.get(w) ?? w;
+    return plural === w
+      ? ` ${text}`.includes(` ${w}`)
+      : ` ${text} `.includes(` ${w} `) || ` ${text}`.includes(` ${plural}`);
+  };
+  const starts = (text: string) => words.every((w) => begins(text, w));
+  if (title === q) return -1;
+  if (starts(title)) return 0;
+  if (others.some((w) => ` ${w} `.includes(` ${q} `))) return 1;
+  if (others.some(starts)) return 2;
+  // Le mot de la page qui couvre le plus la phrase d'abord : « plat le plus vendu » parle des ventes, pas des fiches.
+  const cited = Math.max(0, ...all.filter((w) => w.length >= 4 && ` ${q} `.includes(` ${w} `)).map((w) => w.length));
+  if (cited) return 3.9 - (0.9 * cited) / q.length;
+  // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
+  const long = words.filter((x) => x.length >= 4);
+  const tokens = all.flatMap((w) => w.split(" "));
+  if (long.length && long.every((x) => tokens.some((t) => begins(t, x) || nearWord(x, t)))) return WEAK;
+  return q.length >= 4 && !words.some((w) => plurals.get(w) !== w) && all.some((w) => w.includes(q)) ? WEAK + 1 : null;
+}
+
+/**
+ * Rang d'une page absente du menu : devant si son titre est tapé en entier, sinon après les pages du menu qui répondent
+ * vraiment. « horaires » ouvre d'abord le planning, pas « Idées de publications et horaires ».
+ */
+const subRank = (rank: number) =>
+  rank < 0 || rank >= WEAK ? rank : rank < 3 ? Math.min(rank + 1.5, 3.4) : rank + 0.05;
+
+/**
+ * Les plus proches d'abord ; une simple ressemblance ne sort que si rien de plus sûr n'existe. `loose` : la recherche ne fait
+ * que commencer un mot courant de la page (« Eva » et « évacuation »), ou en contient un.
+ */
+export function bestMatches<T>(
+  list: readonly { item: T; rank: number }[],
+  limit: number,
+): { items: T[]; weak: boolean; loose: boolean; exact: boolean } {
+  const best = Math.min(...list.map((x) => x.rank));
+  const kept = list.filter((x) => (best < WEAK ? x.rank < WEAK : x.rank === best)).sort((a, b) => a.rank - b.rank);
+  return {
+    items: kept.slice(0, limit).map((x) => x.item),
+    weak: best >= WEAK,
+    loose: best === 2 || best >= 3,
+    exact: best < 0,
+  };
+}
+
+/** Pages qui répondent à la recherche ; à défaut de vraie réponse, la même recherche sans sa période (« congés août »). */
 export function searchPages(
   categories: readonly NavCategory[],
   rawQuery: string,
   can: (permission: string) => boolean = () => false,
   limit = 6,
 ): SearchGroup | null {
+  const whole = rankPages(categories, rawQuery, can);
+  const best = (found: typeof whole) => Math.min(...found.map((f) => f.rank));
+  const short = best(whole) < 3 ? null : withoutPeriod(rawQuery);
+  const other = short ? rankPages(categories, short, can) : [];
+  // Sans la période, seule une vraie réponse compte : pas une ressemblance à un mot que la personne n'a pas tapé seul.
+  const shortened = best(other) < Math.min(WEAK, best(whole));
+  const found = shortened ? other : whole;
+  return found.length
+    ? { key: "pages", label: "Pages", ...bestMatches(found, limit), ...(shortened ? { shortened, exact: false } : {}) }
+    : null;
+}
+
+function rankPages(
+  categories: readonly NavCategory[],
+  rawQuery: string,
+  can: (permission: string) => boolean,
+): { item: SearchGroup["items"][number]; rank: number }[] {
   const q = searchKey(rawQuery);
-  if (q.length < 2) return null;
+  if (q.length < 2) return [];
   const seen = new Set<string>();
-  const items: SearchGroup["items"] = [];
-  const near: SearchGroup["items"] = [];
-  const consider = (href: string, label: string, where: string) => {
+  const found: { item: SearchGroup["items"][number]; rank: number }[] = [];
+  const consider = (href: string, label: string, where: string, sub?: readonly string[]) => {
     const path = href.split("?")[0]!;
-    if (seen.has(path)) return;
-    const words = [label, ...(PAGE_WORDS[path] ?? [])].map(searchKey);
-    const exact = words.some((w) => w.includes(q) || (q.length >= 4 && q.includes(w) && w.length >= 4));
-    // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
-    const long = q.split(" ").filter((x) => x.length >= 4);
-    const tokens = words.flatMap((w) => w.split(" "));
-    const typo = !exact && long.length > 0 && long.every((x) => tokens.some((t) => t.includes(x) || nearWord(x, t)));
-    if (!exact && !typo) return;
-    seen.add(path);
-    (exact ? items : near).push({ id: `page:${path}`, title: label, detail: where, href });
-  };
-  for (const c of categories)
-    for (const e of c.entries) {
-      const under = e.label === c.label ? c.label : `${c.label} › ${e.label}`;
-      consider(e.href, e.label, c.label);
-      for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
-      for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
+    const match = matchRank(label, [...(PAGE_WORDS[path] ?? []), ...(sub ?? [])], q, rawQuery);
+    if (seen.has(path)) {
+      // Même page sous un autre nom, tapé en entier (« Commandes fournisseurs ») : elle garde son nom du menu, mais en tête.
+      const same = match === -1 ? found.find((f) => f.item.href === href) : null;
+      if (same) same.rank = -1;
+      return;
     }
-  const all = [...items, ...near];
-  return all.length ? { key: "pages", label: "Pages", items: all.slice(0, limit) } : null;
+    if (match === null) return;
+    seen.add(path);
+    found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank: sub ? subRank(match) : match });
+  };
+  const entries = categories.flatMap((c) =>
+    c.entries.map((e) => ({ c, e, under: e.label === c.label ? c.label : `${c.label} › ${e.label}` })),
+  );
+  // Le menu d'abord : « Objectif et analyses » gardait sinon le nom de l'onglet, et ne se trouvait pas sous le sien.
+  for (const { c, e, under } of entries) {
+    consider(e.href, e.label, c.label);
+    for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
+  }
+  for (const { e, under } of entries)
+    for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
+  // Après toutes les pages du menu : une page présente des deux côtés garde son nom du menu.
+  for (const c of categories) for (const p of subPagesOf(c, can)) consider(p.href, p.label, c.label, p.words ?? []);
+  return found;
 }

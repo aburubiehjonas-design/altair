@@ -676,6 +676,8 @@ export const reviews = pgTable(
     externalUpdatedAt: timestamp("external_updated_at", { withTimezone: true }),
     /** Origine de la réponse : saisie dans ALTAIR, lue chez Google, ou publiée automatiquement par ALTAIR. */
     replyOrigin: text("reply_origin"),
+    /** Photos jointes à l'avis chez Google (`reviewMediaItems`) : adresses des miniatures, relues à chaque synchronisation. */
+    photos: jsonb("photos").$type<{ url: string; label: string | null; video: boolean }[]>(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -975,6 +977,8 @@ export const reviewPublications = pgTable(
      * même si la publication automatique de cette note est désactivée ; null = publication automatique des nouveaux avis.
      */
     requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
+    /** Réponse déjà en ligne qu'une personne a demandé de remplacer : seule cette réponse-là peut être écrasée chez Google. */
+    replaces: text("replaces"),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1448,6 +1452,24 @@ export const socialSettings = pgTable(
     autoPhotos: boolean("auto_photos").notNull().default(false),
     photosPerWeek: integer("photos_per_week").notNull().default(3),
     photoTime: text("photo_time").notNull().default("12:00"),
+    /**
+     * Publications automatiques (v0.2510), comme les actualités Google : `auto_photos` est l'interrupteur, `photos_per_week`
+     * et `photo_time` le rythme, `auto_weekdays` les jours précis (vide : répartis par ALTAIR). Réseaux choisis à part de
+     * ceux gardés par l'écran Programmer.
+     */
+    autoNetworks: text("auto_networks")
+      .array()
+      .notNull()
+      .default(sql`ARRAY['instagram','facebook']::text[]`),
+    autoWeekdays: integer("auto_weekdays")
+      .array()
+      .notNull()
+      .default(sql`'{}'::integer[]`),
+    srcPhotos: boolean("src_photos").notNull().default(true),
+    srcClosures: boolean("src_closures").notNull().default(true),
+    srcBestSellers: boolean("src_best_sellers").notNull().default(true),
+    srcSeasonal: boolean("src_seasonal").notNull().default(true),
+    srcReviews: boolean("src_reviews").notNull().default(false),
     /** Comptes Instagram comparés (v0.699) : 5 noms de comptes professionnels publics au plus, sans @. */
     competitors: text("competitors")
       .array()
@@ -1466,6 +1488,10 @@ export const socialSettings = pgTable(
     check(
       "social_settings_times_ck",
       sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+    check(
+      "social_settings_auto_ck",
+      sql`${t.autoNetworks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.autoNetworks}) >= 1 AND ${t.autoWeekdays} <@ ARRAY[1,2,3,4,5,6,7]::integer[]`,
     ),
     check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
     check("social_settings_days_ck", sql`${t.closureDaysBefore} BETWEEN 0 AND 14`),
@@ -1562,6 +1588,14 @@ export const xiaohongshuProfiles = pgTable(
     autoSince: timestamp("auto_since", { withTimezone: true }),
     remindPublish: boolean("remind_publish").notNull().default(true),
     remindComments: boolean("remind_comments").notNull().default(true),
+    /** Rythme des publications avec photo (v0.2510) : jours (1 = lundi) et heure de Paris. */
+    autoWeekdays: integer("auto_weekdays")
+      .array()
+      .notNull()
+      .default(sql`ARRAY[2,5]::integer[]`),
+    autoTime: text("auto_time").notNull().default("18:30"),
+    /** Préparée sans validation : elle passe tout de suite « Prête » et le téléphone sonne à l'heure. */
+    autoReady: boolean("auto_ready").notNull().default(false),
     menuZh: boolean("menu_zh").notNull().default(false),
     alipay: boolean("alipay").notNull().default(false),
     /** Noms chinois écrits par le restaurant pour ses plats (nom normalisé → chinois). */
@@ -1576,6 +1610,10 @@ export const xiaohongshuProfiles = pgTable(
     index("xiaohongshu_profiles_org_idx").on(t.organizationId),
     index("xiaohongshu_profiles_linked_by_idx").on(t.linkedBy),
     index("xiaohongshu_profiles_updated_by_idx").on(t.updatedBy),
+    check(
+      "xiaohongshu_profiles_auto_ck",
+      sql`cardinality(${t.autoWeekdays}) BETWEEN 1 AND 7 AND ${t.autoWeekdays} <@ ARRAY[1,2,3,4,5,6,7]::integer[] AND ${t.autoTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
     check("xiaohongshu_profiles_link_ck", sql`(${t.accountKey} IS NULL) = (${t.accountName} IS NULL)`),
   ],
 );
@@ -1699,9 +1737,11 @@ export const socialPosts = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
-    /** Identifiants et liens rendus par Meta, par réseau. */
+    /** Identifiants et liens rendus par Meta, par réseau ; `at` : heure d'un envoi en cours, noté avant l'appel (C12-051). */
     external: jsonb("external")
-      .$type<Record<string, { id: string; permalink?: string | null }>>()
+      .$type<
+        Record<string, { id: string; permalink?: string | null; at?: string; legende?: string; compte?: string }>
+      >()
       .notNull()
       .default({}),
     /** Statistiques lues chez Meta, par réseau (chaînes d'entiers) ; vide tant que rien n'a été lu. */
@@ -1721,7 +1761,7 @@ export const socialPosts = pgTable(
     uniqueIndex("social_posts_token_uq").on(t.publicToken),
     check(
       "social_posts_source_ck",
-      sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo', 'campagne')`,
+      sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo', 'campagne', 'meilleures_ventes', 'saison')`,
     ),
     check(
       "social_posts_kind_ck",
@@ -2111,6 +2151,43 @@ export const mediaAssets = pgTable(
     check("media_assets_mime_ck", sql`${t.mime} IN ('image/jpeg', 'image/png', 'image/webp')`),
     check("media_assets_size_ck", sql`${t.size} BETWEEN 1 AND 5242880`),
     check("media_assets_title_ck", sql`char_length(${t.title}) BETWEEN 1 AND 120`),
+  ],
+);
+
+/** Photos envoyées par une personne dans la galerie de la fiche Google (`accounts.locations.media`) : une ligne par photo et par fiche. */
+export const googleListingPhotos = pgTable(
+  "google_listing_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    mediaId: uuid("media_id")
+      .notNull()
+      .references(() => mediaAssets.id, { onDelete: "cascade" }),
+    /** Fiche Google visée (« accounts/…/locations/… ») : une photo se renvoie si la fiche change. */
+    locationName: text("location_name").notNull(),
+    category: text("category").notNull(),
+    status: text("status").notNull(),
+    googleName: text("google_name"),
+    lastError: text("last_error"),
+    sentBy: uuid("sent_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("google_listing_photos_uq").on(t.establishmentId, t.locationName, t.mediaId),
+    index("google_listing_photos_org_idx").on(t.organizationId),
+    index("google_listing_photos_media_idx").on(t.mediaId),
+    index("google_listing_photos_sent_by_idx").on(t.sentBy),
+    check("google_listing_photos_status_ck", sql`${t.status} IN ('envoi', 'envoyee', 'echec')`),
+    check(
+      "google_listing_photos_category_ck",
+      sql`${t.category} IN ('FOOD_AND_DRINK', 'MENU', 'INTERIOR', 'EXTERIOR', 'AT_WORK', 'TEAMS', 'ADDITIONAL')`,
+    ),
   ],
 );
 

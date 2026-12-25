@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { receptionChoices } from "@/lib/services/haccp/haccp";
-import { UNIDENTIFIED_TRACE_LABEL, listTraces } from "@/lib/services/haccp/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL, tracePage } from "@/lib/services/haccp/haccp-trace";
 import { TRACE_USAGES, traceUsageLabel } from "@/lib/haccp/rules";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
+import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { fmtLabelTime } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
 import { TraceForm } from "./trace-form";
 import { TracePhotos } from "./photo-picker";
@@ -21,6 +24,9 @@ export const metadata: Metadata = { title: "Traçabilité" };
 const minus = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Une page à la fois : un mois de photos dépasse vite la centaine de lignes (audit 360° C01-060). */
+const PAGE_SIZE = 50;
 
 export default async function TracePage({
   searchParams,
@@ -36,19 +42,16 @@ export default async function TracePage({
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const today = todayParis();
   const period = { from: minus(today, q ? 3 * 365 : 30), to: today };
-  const [rows, choices] = est
+  const completerId = typeof sp.completer === "string" ? sp.completer : null;
+  const [registre, choices] = est
     ? await Promise.all([
-        listTraces(s.ctx, [est.id], period, { search: q || null }),
+        tracePage(s.ctx, est.id, period, { search: q || null, page: sp.p, size: PAGE_SIZE, completeId: completerId }),
         canRecord ? receptionChoices(s.ctx) : null,
       ])
-    : [[], null];
+    : [null, null];
   // H-08 (audit v0.429) : la rafale d'abord, la photo tout de suite ; le détail se complète plus tard.
   const mode = sp.mode === "detaillee" ? "detaillee" : "rafale";
-  const completerId = typeof sp.completer === "string" ? sp.completer : null;
-  const toComplete = completerId
-    ? (rows.find((t) => t.id === completerId && t.productLabel === UNIDENTIFIED_TRACE_LABEL) ?? null)
-    : null;
-  const pending = rows.filter((t) => !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL).length;
+  const { rows: shown = [], total = 0, pending = 0, page = 1, pages = 1, toComplete = null } = registre ?? {};
   const tab = (m: string, label: string) => (
     <Link
       href={`/haccp/tracabilite?e=${est?.id}&mode=${m}`}
@@ -89,7 +92,7 @@ export default async function TracePage({
               {toComplete ? (
                 <>
                   <CardTitle
-                    hint={`Photographiée le ${fmtDateTime(toComplete.takenAt)} par ${toComplete.by}`}
+                    hint={`Photographiée le ${fmtLabelTime(toComplete.takenAt)} par ${toComplete.by}`}
                     action={
                       <Link
                         href={`/haccp/tracabilite?e=${est.id}`}
@@ -133,9 +136,13 @@ export default async function TracePage({
               )}
             </Card>
           )}
-          <Card className="min-w-0 xl:self-start">
+          <Card id="registre" className="scroll-mt-20 min-w-0 xl:self-start">
             <CardTitle
-              hint={q ? "3 dernières années" : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`}
+              hint={
+                q
+                  ? `3 dernières années${total ? ` · ${pluriel(total, "étiquette")}` : ""}`
+                  : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`
+              }
             >
               {q ? `Recherche « ${q} »` : "Étiquettes enregistrées"}
             </CardTitle>
@@ -143,6 +150,7 @@ export default async function TracePage({
               <input type="hidden" name="e" value={est.id} />
               <input
                 name="q"
+                {...SEARCH_INPUT}
                 defaultValue={q}
                 maxLength={80}
                 aria-label="Rechercher un produit ou un lot"
@@ -156,69 +164,98 @@ export default async function TracePage({
                 Rechercher
               </button>
             </form>
-            {!rows.length ? (
+            {!total ? (
               <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette enregistrée"}>
                 Rien pour l&apos;instant.
               </EmptyState>
             ) : (
-              <ul className="divide-y divide-border">
-                {rows.map((t) => (
-                  <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "opacity-50" : ""}`}>
-                    <div className="min-w-0 flex-1 text-sm">
-                      <p className="font-medium">
-                        {t.productLabel}
-                        {t.brand && <span className="font-normal text-muted"> · {t.brand}</span>}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {[
-                          t.lotNumber && `Lot ${t.lotNumber}`,
-                          t.dlc && `DLC ${frDate(t.dlc)}`,
-                          t.supplierName,
-                          t.weight,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "Lot et DLC : donnée manquante"}
-                      </p>
-                      <p className="mt-1 flex flex-wrap gap-1">
-                        <Badge>{traceUsageLabel(t.usage)}</Badge>
-                        {t.productionName && <Badge tone="accent">{t.productionName}</Badge>}
-                        {(t.allergens ?? []).map((a) => (
-                          <Badge key={a} tone="warning">
-                            {allergenLabel(a)}
-                          </Badge>
-                        ))}
-                      </p>
-                      <p className="mt-1 text-xs text-muted">
-                        {fmtDateTime(t.takenAt)} · {t.by}
-                        {t.comment && ` · ${t.comment}`}
-                      </p>
-                      {t.cancelledAt && (
-                        <p className="text-xs">
-                          <Badge>annulé</Badge> {t.cancelReason}
+              <PhoneMore key={page} count={shown.length} partout>
+                <ul className="divide-y divide-border">
+                  {shown.map((t) => (
+                    <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "ligne-annulee" : ""}`}>
+                      <div className="min-w-0 flex-1 text-sm">
+                        <p className="font-medium">
+                          {t.productLabel}
+                          {t.brand && <span className="font-normal text-muted"> · {t.brand}</span>}
                         </p>
-                      )}
-                      <TracePhotos
-                        id={t.id}
-                        photoIds={t.photoIds}
-                        label={t.productLabel}
-                        canEdit={canRecord && !t.cancelledAt}
-                      />
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
-                        <Link
-                          href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
-                          className="inline-flex h-11 items-center rounded-btn border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
-                        >
-                          Compléter
-                        </Link>
-                      )}
-                      {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                        <p className="text-xs text-muted">
+                          {[
+                            t.lotNumber && `Lot ${t.lotNumber}`,
+                            t.dlc && `DLC ${frDate(t.dlc)}`,
+                            t.supplierName,
+                            t.weight,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "Lot et DLC : donnée manquante"}
+                        </p>
+                        <p className="mt-1 flex flex-wrap gap-1">
+                          <Badge>{traceUsageLabel(t.usage)}</Badge>
+                          {t.productionName && <Badge tone="accent">{t.productionName}</Badge>}
+                          {(t.allergens ?? []).map((a) => (
+                            <Badge key={a} tone="warning">
+                              {allergenLabel(a)}
+                            </Badge>
+                          ))}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          {fmtLabelTime(t.takenAt)} · {t.by}
+                          {t.comment && ` · ${t.comment}`}
+                        </p>
+                        {t.cancelledAt && (
+                          <p className="text-xs">
+                            <Badge>Annulé</Badge> {t.cancelReason}
+                          </p>
+                        )}
+                        {t.photoIds.length > 0 && (
+                          <TracePhotos
+                            id={t.id}
+                            photoIds={t.photoIds}
+                            label={t.productLabel}
+                            canEdit={canRecord && !t.cancelledAt}
+                          />
+                        )}
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-x-3 sm:flex-row-reverse sm:items-center">
+                        {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
+                          <Link
+                            href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
+                            aria-label={`Compléter la photo du ${fmtLabelTime(t.takenAt)}`}
+                            className="inline-flex h-11 items-center rounded-btn border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
+                          >
+                            Compléter
+                          </Link>
+                        )}
+                        {canManage && !t.cancelledAt && (
+                          <CancelForm
+                            id={t.id}
+                            action={cancelTraceAction}
+                            quoi={`${t.productLabel}, ${fmtLabelTime(t.takenAt)}`}
+                          />
+                        )}
+                        {/* Sans photo, le bouton « + Photo » se range à droite : la ligne perd un tiers de sa hauteur (C01-036). */}
+                        {!t.photoIds.length && (
+                          <TracePhotos
+                            id={t.id}
+                            photoIds={[]}
+                            label={t.productLabel}
+                            canEdit={canRecord && !t.cancelledAt}
+                          />
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </PhoneMore>
             )}
+            <Pager
+              className="mt-4"
+              page={page}
+              pages={pages}
+              label="Pages du registre"
+              href={(n) =>
+                `/haccp/tracabilite?${new URLSearchParams({ e: est.id, ...(q ? { q } : {}), ...(n > 1 ? { p: String(n) } : {}) })}#registre`
+              }
+            />
           </Card>
         </div>
       )}

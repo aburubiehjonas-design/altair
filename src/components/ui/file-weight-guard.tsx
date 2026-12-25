@@ -1,12 +1,14 @@
 "use client";
 import { useEffect } from "react";
 import { showToast } from "@/components/ui/toast";
+import { anneeRefusee } from "@/lib/web/date-saisie";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
 
 /**
  * Tous les formulaires d'ALTAIR : un envoi trop lourd est arrêté avant de partir, avec un message. Posé une fois dans la mise
  * en page racine. Non concernés : un formulaire marqué `data-gros-fichiers` (il découpe ou réduit lui-même ses fichiers) et un
  * champ dont le nom finit par `Input` (simple choix de photo : la page envoie une copie réduite, contrôlée par `sansCoupure`).
+ * Une date dont l'année est impossible (« 0026 ») est arrêtée de la même façon.
  * Les photos sont réduites et nettoyées dès leur choix (`preparePhotos`) ; un envoi demandé avant la fin attend.
  */
 const concerne = (x: Element): x is HTMLInputElement =>
@@ -25,9 +27,8 @@ export function FileWeightGuard() {
       // Après les gestes de la page : un écran qui réduit lui-même ses photos garde sa propre taille.
       window.setTimeout(() => {
         // Chargé au premier choix d'un fichier : aucune page n'en porte le poids.
-        void (
-          x.dataset.photoReduite ? Promise.resolve() : import("@/lib/web/shrink-photo").then((m) => m.preparePhotos(x))
-        )
+        void import("@/lib/web/shrink-photo")
+          .then((m) => (x.dataset.photoReduite ? m.reductionEnCours(x) : m.preparePhotos(x)))
           .catch(() => {})
           .finally(() => {
             const n = (enCours.get(form) ?? 1) - 1;
@@ -45,7 +46,18 @@ export function FileWeightGuard() {
     };
     const verifier = (e: SubmitEvent) => {
       const form = e.target;
-      if (!(form instanceof HTMLFormElement) || form.hasAttribute("data-gros-fichiers")) return;
+      if (!(form instanceof HTMLFormElement)) return;
+      for (const x of form.elements) {
+        const refus =
+          x instanceof HTMLInputElement && /^date/.test(x.type) && !x.disabled ? anneeRefusee(x.value) : null;
+        if (!refus) continue;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        showToast(refus, "erreur");
+        (x as HTMLInputElement).focus();
+        return;
+      }
+      if (form.hasAttribute("data-gros-fichiers")) return;
       if (enCours.has(form)) {
         e.preventDefault();
         e.stopImmediatePropagation();

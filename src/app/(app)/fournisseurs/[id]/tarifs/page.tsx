@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -63,10 +64,12 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
         <Card>
           <CardTitle hint="12 derniers mois">Historique des prix</CardTitle>
           {!history.length ? (
-            <EmptyState title="Aucun changement de prix enregistré pour ce fournisseur" />
+            <EmptyState title="Aucun changement de prix enregistré pour ce fournisseur">
+              Importez son tarif ci-dessus : les prix suivants seront comparés à celui-là.
+            </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} ${PHONE_CARDS}`}>
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -80,39 +83,43 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
                 <tbody>
                   {history.map(({ c, item, variation }) => (
                     <tr key={c.id}>
-                      <td className="num">{day(c.effectiveDate)}</td>
+                      <td data-label="Date" className="num">
+                        {day(c.effectiveDate)}
+                      </td>
                       <td>
                         <Link href={`/stocks/produits/${item.id}`} className="hover:text-accent">
                           {item.name}
                         </Link>
                       </td>
-                      <td className="num text-right text-muted">
+                      <td data-label="Ancien" className="num text-right text-muted">
                         {c.oldPriceHt ? formatUnitPrice(c.oldPriceHt) : "—"}
                       </td>
-                      <td className="num text-right">
+                      <td data-label="Nouveau" className="num text-right">
                         {formatUnitPrice(c.newPriceHt)} / {item.unit}
                       </td>
-                      <td className="num text-right">
-                        {variation ? (
-                          <Badge
-                            tone={
-                              isPriceRise(variation, threshold)
-                                ? "danger"
-                                : variation.gt(0)
-                                  ? "warning"
-                                  : variation.lt(0)
-                                    ? "success"
-                                    : "neutral"
-                            }
-                          >
-                            {variation.gt(0) ? "+" : variation.lt(0) ? "−" : ""}
-                            {variation.abs().toString().replace(".", ",")} %
-                          </Badge>
-                        ) : (
-                          "—"
-                        )}
+                      <td data-label="Variation" className="num text-right">
+                        <div className="min-w-0 max-md:text-right">
+                          {variation ? (
+                            <Badge
+                              tone={
+                                isPriceRise(variation, threshold)
+                                  ? "danger"
+                                  : variation.gt(0)
+                                    ? "warning"
+                                    : variation.lt(0)
+                                      ? "success"
+                                      : "neutral"
+                              }
+                            >
+                              {variation.gt(0) ? "+" : variation.lt(0) ? "−" : ""}
+                              {variation.abs().toString().replace(".", ",")} %
+                            </Badge>
+                          ) : (
+                            "—"
+                          )}
+                        </div>
                       </td>
-                      <td className="text-xs text-muted">
+                      <td data-label="Origine" className="text-xs text-muted">
                         {c.source === "import" ? `Import${c.fileName ? ` · ${c.fileName}` : ""}` : "Saisie manuelle"}
                       </td>
                     </tr>

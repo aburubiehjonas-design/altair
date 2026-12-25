@@ -105,6 +105,10 @@ describe("refroidissement rapide : courbe mesurée", () => {
       ),
     ).toBe("12:00 75,0 °C → 12:30 40,0 °C (passage en cellule) → 13:35 8,0 °C · sous 10 °C en 1 h 35 (à 13:35)");
     expect(dangerExitText({ ...row, dangerMinutes: null, dangerExitAt: null })).toBe("jamais mesuré sous 10 °C");
+    // Refroidissement noté en deux mesures (températures produit) : la fin sous 10 °C n'est plus dite « jamais mesurée ».
+    expect(dangerExitText({ ...row, dangerMinutes: null, dangerExitAt: null, endTemp: "8.0" })).toBe(
+      "sous 10 °C à la dernière mesure (13:35)",
+    );
   });
 });
 
@@ -117,6 +121,10 @@ describe("HACCP-14 : délai jugé à la seconde", () => {
     ];
     expect(analyseCooling(curve(7229), { finished: true }).conform).toBe(false);
     expect(analyseCooling(curve(7200), { finished: true }).conform).toBe(true);
+    // C01-206 : le motif ne se contredit pas (« en 2 h (plus de 2 h) »).
+    expect(analyseCooling(curve(7229), { finished: true }).problems).toEqual([
+      "zone de danger quittée après plus de 2 h",
+    ]);
     expect(
       analyseCooling([{ at: t0, temp: "70", kind: "debut" }], { finished: false, now: sec(7229) }).problems,
     ).toHaveLength(1);

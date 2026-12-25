@@ -3,6 +3,7 @@ import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronDown, X } from "lucide-react";
+import { cesure } from "@/lib/format/cesure";
 import { cn } from "@/components/ui/cn";
 
 /** Pastille d'icône à la couleur du module RH. */
@@ -58,8 +59,8 @@ export function KeyValues({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="divide-y divide-border rounded-2xl border border-border">
       {rows.map(([k, v]) => (
-        <div key={k} className="grid grid-cols-2 gap-3 px-5 py-3.5 text-sm">
-          <dt className="text-fg">{k}</dt>
+        <div key={k} className="grid grid-cols-2 gap-3 px-4 py-3.5 text-sm sm:px-5">
+          <dt className="text-fg">{cesure(k)}</dt>
           <dd>{v ?? <span className="text-muted">Non renseigné</span>}</dd>
         </div>
       ))}
@@ -90,7 +91,7 @@ export function Menu({
         <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div
-        className="absolute right-0 z-20 mt-2 min-w-[15rem] rounded-2xl border border-border bg-surface p-1.5 shadow-float"
+        className="absolute right-0 z-20 mt-2 min-w-60 rounded-2xl border border-border bg-surface p-1.5 shadow-float"
         role="menu"
       >
         {items.map((it) => (

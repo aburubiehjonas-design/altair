@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import {
   periodBounds,
@@ -12,7 +11,9 @@ import {
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState, PageHeader } from "@/components/ui/primitives";
+import { PeriodNav } from "@/components/ui/period-nav";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
+import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { sendForSignatureAction, setSignatureAutoAction } from "./actions";
@@ -22,6 +23,7 @@ export const metadata: Metadata = { title: "Envoyer à signer" };
 
 const isDate = (v: unknown): v is string => typeof v === "string" && isCalendarDay(v);
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const short = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const pill = "inline-block rounded-full px-2 py-0.5 text-xs font-semibold";
 function StateBadge({ st, reason }: { st: SignatureState; reason: string | null }) {
   if (reason) return <span className={cn(pill, "bg-ko-soft text-ko")}>{reason}</span>;
@@ -97,6 +99,10 @@ export default async function SendSignaturePage({
   if (!options.some((o) => o.start === start)) options.push({ start, label });
   options.sort((a, b) => b.start.localeCompare(a.start));
   const q = (p: string, d?: string) => `/planning/signatures?e=${est.id}&periode=${p}${d ? `&debut=${d}` : ""}`;
+  const near = (n: -1 | 1) =>
+    period === "semaine"
+      ? addDays(start, 7 * n)
+      : periodBounds("mois", n < 0 ? addDays(start, -1) : addDays(start, 32)).start;
   const toggle = (on: boolean) =>
     cn(
       "flex-1 rounded-xl border px-3 py-2.5 text-center",
@@ -107,18 +113,19 @@ export default async function SendSignaturePage({
   const auto = await signatureAutoSetting(s.ctx, est.id);
   const checkable = candidates.filter((c) => c.canSign && c.state.status !== "signe");
   return (
-    <div className="mx-auto max-w-xl">
-      <Link
-        href={`/planning?e=${est.id}&semaine=${period === "semaine" ? start : mondayOf(start)}`}
-        className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-accent"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Planning
-      </Link>
+    <div className="max-w-2xl">
       <PageHeader
         eyebrow={est.name}
         title="Envoyer à signer"
         description="Chaque salarié reçoit un e-mail avec un lien pour signer ses horaires dans Mon planning."
+        actions={
+          <Link
+            href={`/planning?e=${est.id}&semaine=${period === "semaine" ? start : mondayOf(start)}`}
+            className="text-sm text-muted hover:text-fg"
+          >
+            Voir au planning
+          </Link>
+        }
       />
       <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">Période</p>
       <div className="mb-4 flex gap-2" data-period-toggle>
@@ -137,26 +144,32 @@ export default async function SendSignaturePage({
           Un mois<span className="block text-xs font-normal text-muted">1er → fin du mois</span>
         </Link>
       </div>
-      <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-        {period === "semaine" ? "Semaine" : "Mois"}
-      </p>
-      <div className="mb-5 flex flex-wrap gap-1.5" data-period-pick>
-        {options.map((o) => (
-          <Link
-            key={o.start}
-            href={q(period, o.start)}
-            aria-current={o.start === start ? "page" : undefined}
-            className={cn(
-              "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 first-letter:uppercase",
-              o.start === start
-                ? "border-accent/40 bg-accent-soft font-semibold text-accent"
-                : "border-border bg-surface text-fg hover:bg-surface-2",
-            )}
+      {/* Une ligne au lieu de onze boutons : la liste des salariés arrivait sous l'écran (C02-159). */}
+      <form method="get" action="/planning/signatures" className="mb-5" data-period-pick>
+        <input type="hidden" name="e" value={est.id} />
+        <input type="hidden" name="periode" value={period} />
+        <PeriodNav prev={q(period, near(-1))} next={q(period, near(1))} unit={period}>
+          <Select
+            key={start}
+            name="debut"
+            defaultValue={start}
+            aria-label={period === "semaine" ? "Semaine" : "Mois"}
+            className="h-10 w-full"
           >
-            {o.label}
-          </Link>
-        ))}
-      </div>
+            {options.map((o) => (
+              <option key={o.start} value={o.start}>
+                {period === "semaine"
+                  ? `Du ${short(o.start)} au ${short(addDays(o.start, 6))}/${addDays(o.start, 6).slice(0, 4)}`
+                  : o.label.charAt(0).toUpperCase() + o.label.slice(1)}
+              </option>
+            ))}
+          </Select>
+        </PeriodNav>
+        <SubmitOnChange />
+        <button type="submit" className={buttonClass("secondary", "sm") + " mt-2"}>
+          Afficher
+        </button>
+      </form>
       <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
         Salariés (ceux qui ont travaillé sur la période)
       </p>
@@ -169,7 +182,7 @@ export default async function SendSignaturePage({
           key={period + start}
           action={sendForSignatureAction}
           hidden={{ establishmentId: est.id, periode: period, debut: start }}
-          submit={checkable.length ? "Envoyer à signer aux salariés cochés" : "Tout le monde a signé"}
+          submit={checkable.length ? "Envoyer à signer aux salariés cochés" : null}
           pending="Envoi…"
           className="space-y-4"
           buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
@@ -193,9 +206,9 @@ export default async function SendSignaturePage({
                       disabled={!can}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span className="min-w-32 flex-1 font-medium text-fg">
+                    <span className="min-w-0 flex-1 basis-40 font-medium text-fg">
                       {c.name}
-                      {c.email && <span className="ml-2 text-xs font-normal text-muted">{c.email}</span>}
+                      {c.email && <span className="block break-words text-xs font-normal text-muted">{c.email}</span>}
                     </span>
                     <StateBadge st={c.state} reason={c.reason} />
                   </label>
@@ -203,6 +216,14 @@ export default async function SendSignaturePage({
               );
             })}
           </ul>
+          {/* Sans adresse e-mail, le bouton annonçait à tort « Tout le monde a signé » (C02-160). */}
+          {!checkable.length && (
+            <p className="text-sm text-muted" data-signature-none>
+              {candidates.every((c) => c.state.status === "signe")
+                ? "Tout le monde a signé."
+                : "Aucun envoi possible pour l'instant : corrigez ce qui est indiqué en rouge pour chaque salarié."}
+            </p>
+          )}
         </ActionForm>
       )}
       <section className="mt-6 rounded-tile border border-border bg-surface p-4" data-signature-auto>
@@ -235,8 +256,10 @@ export default async function SendSignaturePage({
                   defaultChecked={(auto ?? "aucun") === v}
                   className="h-4 w-4 accent-[var(--accent)]"
                 />
-                <span className="font-medium text-fg">{l}</span>
-                {h && <span className="text-xs text-muted">{h}</span>}
+                <span className="font-medium text-fg">
+                  {l}
+                  {h && <span className="block text-xs font-normal text-muted">{h}</span>}
+                </span>
               </label>
             ))}
           </div>

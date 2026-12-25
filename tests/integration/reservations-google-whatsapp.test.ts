@@ -11,7 +11,12 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
-import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import {
+  closeDays,
+  createDefaultServices,
+  listServices,
+  saveService,
+} from "@/lib/services/reservations/reservations-services";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton, placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations } from "@/lib/services/reservations/reservations-google";
@@ -193,7 +198,10 @@ describe("bouton « Réserver » de la fiche Google", () => {
     expect(await getGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).toMatchObject({ placed: true });
 
     const writes = gCalls.filter((c) => !c.startsWith("GET")).length;
-    expect((await placeGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).action).toBe("ok");
+    // Nouvel appui une heure plus tard : rien à faire, « posé le… » garde sa vraie date (C21-128).
+    const later = new Date(T0.getTime() + 3_600_000);
+    expect((await placeGoogleButton(A.ctx, est, ORIGIN, db, fake, later)).action).toBe("ok");
+    expect(await getGoogleButton(A.ctx, est, ORIGIN, db, fake, later)).toMatchObject({ placedAt: T0 });
     expect(gCalls.filter((c) => !c.startsWith("GET")).length).toBe(writes);
 
     links = links.map((l) =>
@@ -203,6 +211,116 @@ describe("bouton « Réserver » de la fiche Google", () => {
     expect(gCalls.at(-1)).toBe("PATCH /v1/locations/10/placeActionLinks/altair");
     expect(await getGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).toMatchObject({ placed: true });
   });
+
+  it("double appui : le lien créé par le premier est repris ; lien désactivé et verrouillé chez Google : dit clairement", async () => {
+    const before = links;
+    links = links.filter((l) => l.name !== "locations/10/placeActionLinks/altair");
+    const twice: GoogleFetcher = async (url, init) => {
+      const r = await fake(url, init);
+      return init.method === "POST" && url.includes("placeActionLinks") ? res(409, {}) : r;
+    };
+    expect((await placeGoogleButton(A.ctx, est, ORIGIN, db, twice, T0)).link.name).toBe(
+      "locations/10/placeActionLinks/altair",
+    );
+    links = links.map((l) =>
+      l.name === "locations/10/placeActionLinks/altair" ? { ...l, isDisabled: true, isEditable: false } : l,
+    );
+    await expect(placeGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).rejects.toThrow(/désactivé sur Google/);
+    links = before;
+  });
+
+  it("bouton posé : la page dit où il mène vraiment (page fermée, autre plateforme choisie)", async () => {
+    const online = (enabled: boolean) =>
+      saveOnlineSettings(A.ctx, {
+        establishmentId: est,
+        enabled,
+        maxCovers: 8,
+        autoConfirm: true,
+        leadMinutes: 60,
+        days: 30,
+        message: "",
+      });
+    const state = () => getGoogleButton(A.ctx, est, ORIGIN, db, fake, T0);
+    const target = (googleTarget: string, theforkUrl: string | null) =>
+      db
+        .update(schema.bookingChannels)
+        .set({ googleTarget, theforkUrl })
+        .where(eq(schema.bookingChannels.establishmentId, est));
+    expect(await state()).toMatchObject({ placed: true, leadsTo: "altair" });
+    try {
+      await target("thefork", "https://www.thefork.fr/restaurant/essai-r1");
+      expect(await state()).toMatchObject({ placed: true, leadsTo: "thefork" });
+      await target("altair", null);
+      await online(false);
+      expect(await state()).toMatchObject({ placed: true, leadsTo: null });
+    } finally {
+      await target("altair", null);
+      await online(true);
+    }
+  });
+});
+
+it("page fermée par un collègue : enregistrer un autre réglage ne la rouvre pas", async () => {
+  const form = (extra: Record<string, unknown>) => ({
+    establishmentId: est,
+    enabled: true,
+    maxCovers: 8,
+    autoConfirm: true,
+    leadMinutes: 60,
+    days: 30,
+    message: "",
+    ...extra,
+  });
+  await saveOnlineSettings(A.ctx, form({ enabled: false }));
+  const lu = new Set(["enabled", "maxCovers", "autoConfirm", "leadMinutes", "days"]);
+  expect(await saveOnlineSettings(A.ctx, form({ message: "Terrasse ouverte" }), { inchanges: lu })).toMatchObject({
+    onlineEnabled: false,
+    onlineMessage: "Terrasse ouverte",
+  });
+  expect(await saveOnlineSettings(A.ctx, form({}))).toMatchObject({ onlineEnabled: true, onlineMessage: null });
+});
+
+it("page ouverte : un service ne peut pas perdre sa limite de couverts", async () => {
+  const [midi] = await listServices(A.ctx, est);
+  const service = (extra: Record<string, unknown>) =>
+    ({
+      establishmentId: est,
+      name: midi!.name,
+      weekdays: midi!.weekdays,
+      firstTime: midi!.firstTime,
+      lastTime: midi!.lastTime,
+      slotMinutes: String(midi!.slotMinutes),
+      slotCapacity: "",
+      serviceCapacity: "500",
+      durationMinutes: String(midi!.durationMinutes),
+      active: true,
+      ...extra,
+    }) as never;
+  await expect(saveService(A.ctx, midi!.id, service({ serviceCapacity: "" }))).rejects.toThrow(/nombre de couverts/);
+  await expect(saveService(A.ctx, null, service({ name: "Brunch", serviceCapacity: "" }))).rejects.toThrow(/Brunch/);
+  expect(await saveService(A.ctx, midi!.id, service({}))).toMatchObject({ serviceCapacity: 500 });
+  // Un collègue passe à 400 couverts, sans le dimanche ; l'autre, page ouverte avant, ne change que la dernière arrivée.
+  const jours = midi!.weekdays.filter((d) => d !== 7);
+  await saveService(A.ctx, midi!.id, service({ serviceCapacity: "400", weekdays: jours }));
+  const lu = new Set(["name", "weekdays", "firstTime", "slotCapacity", "serviceCapacity", "active"]);
+  expect(await saveService(A.ctx, midi!.id, service({ lastTime: "14:30" }), undefined, lu)).toMatchObject({
+    lastTime: "14:30",
+    serviceCapacity: 400,
+    weekdays: jours,
+  });
+  await saveService(A.ctx, midi!.id, service({}));
+});
+
+it("deux personnes en même temps : services et fermetures créés une seule fois", async () => {
+  const co = await createCompany(A.ctx, { legalName: "Double SAS" });
+  const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Double" })).id;
+  const twice = await Promise.allSettled([1, 2].map(() => createDefaultServices(A.ctx, e, { serviceCapacity: 40 })));
+  expect(twice.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(await listServices(A.ctx, e)).toHaveLength(2);
+  const closed = await Promise.all(
+    [1, 2].map(() => closeDays(A.ctx, { establishmentId: e, from: "2026-12-30", to: "2026-12-31" }, "2026-12-20")),
+  );
+  expect(closed.map((c) => c.closed).sort()).toEqual([0, 2]);
 });
 
 describe("accords pris en réservant et réservations à venir", () => {

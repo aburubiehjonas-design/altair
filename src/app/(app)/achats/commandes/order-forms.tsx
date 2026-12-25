@@ -1,10 +1,19 @@
 "use client";
-import { trouve } from "@/lib/format/sans-accent";
+import { HolidayDelivery } from "./holiday-delivery";
+import { stillToMeasure } from "@/lib/purchasing/reception-temperatures";
+import { pluriel } from "@/lib/format/pluriel";
+import { unitCount } from "@/lib/format/quantite";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
-import { startTransition, useActionState, useMemo, useRef, useState } from "react";
+import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { receptionDoubt } from "@/lib/purchasing/typing-doubts";
+import { useChanged } from "@/lib/react/use-changed";
+import { useDraft } from "@/lib/react/use-draft";
+import { parseOrderDraft, type OrderDraft } from "@/lib/purchasing/form-drafts";
 import { AlertTriangle, Check, Printer } from "lucide-react";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import {
@@ -16,24 +25,42 @@ import {
   scanDeliveryNoteAction,
   type OrderState,
 } from "./actions";
-import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
+import { Alert, Badge, Button, CODE_INPUT, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
-import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
+import { frNum, frPrice, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { OpenedSince } from "@/components/ui/opened-since";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
+import { useStored, writeStored } from "@/lib/react/use-stored";
+import { PhotoButtons } from "@/components/purchasing/photo-buttons";
+import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { isRedirect } from "@/lib/purchasing/offline-send";
+import {
+  parseReceptionDraft,
+  type ReceptionDraft,
+  type ReceptionExtra as Extra,
+} from "@/lib/purchasing/reception-draft";
+import { ReceptionMoment } from "./reception-moment";
+import { NumberFault, numberFault } from "@/components/purchasing/number-fault";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 
 const idle: OrderState = { status: "idle", message: null };
-const Result = ({ s }: { s: OrderState }) => (
+/** `className` : marge quand le message est posé dans la barre collée en bas (invisible sinon, sous toute la liste). */
+const Result = ({ s, className }: { s: OrderState; className?: string }) => (
   <div aria-live="polite">
-    {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+    {s.message && (
+      <div className={className}>
+        <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />
+      </div>
+    )}
   </div>
 );
 const norm = normNum;
 const okNum = isNum;
 const fmtQ = frNum;
 /** Colonnes de la liste de commande sur ordinateur ; sur téléphone chaque produit devient une carte. */
-const GRID = "lg:grid-cols-[minmax(0,2fr)_6rem_6rem_7rem_13rem_8rem_7rem]";
+const GRID = "xl:grid-cols-[minmax(0,2fr)_6rem_6rem_7rem_13rem_8rem_7rem]";
 
 export function NewOrderForm({
   establishments,
@@ -41,13 +68,17 @@ export function NewOrderForm({
   defaults,
 }: {
   establishments: { id: string; name: string }[];
-  suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[];
+  /** `delivery` : première livraison possible selon ses jours, son délai et son heure limite. */
+  suppliers: { id: string; name: string; cutoff: string | null; lead: number | null; delivery: string }[];
   defaults: { establishmentId: string; supplierId: string; expectedDate: string; today: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createOrderAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createOrderAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
+  // Date proposée d'après les jours de livraison et le délai du fournisseur choisi, tant que la personne n'a pas tapé la sienne.
+  const [typedDate, setTypedDate] = useState<string | null>(null);
+  const date = typedDate ?? cur?.delivery ?? defaults.expectedDate;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -55,7 +86,8 @@ export function NewOrderForm({
           <Label htmlFor="o-sup" required>
             Fournisseur
           </Label>
-          <Select id="o-sup" name="supplierId" value={sup} onChange={(e) => setSup(e.target.value)}>
+          <Select id="o-sup" name="supplierId" required value={sup} onChange={(e) => setSup(e.target.value)}>
+            <option value="">Choisir un fournisseur…</option>
             {suppliers.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -90,10 +122,12 @@ export function NewOrderForm({
             id="o-date"
             type="date"
             name="expectedDate"
-            defaultValue={defaults.expectedDate}
+            value={date}
+            onChange={(e) => setTypedDate(e.target.value)}
             min={defaults.today}
             required
           />
+          <HolidayDelivery date={date} />
         </div>
         <div>
           <Label htmlFor="o-comment">Commentaire pour le fournisseur</Label>
@@ -182,6 +216,9 @@ export function otherRow(o: OtherItem, supplierName: string): CatalogRow {
   };
 }
 
+/** Produits dessinés d'un coup dans un brouillon de commande. */
+const ORDER_STEP = 40;
+
 export function OrderEditor({
   orderId,
   catalog,
@@ -190,14 +227,17 @@ export function OrderEditor({
   supplier,
   group,
   today,
+  draftKey = null,
 }: {
+  /** Saisie gardée sur l'appareil sous cette clé jusqu'à l'enregistrement du bon. */
+  draftKey?: string | null;
   /** Jour de Paris : pas de date de livraison passée (AC-05). */
   today?: string;
   orderId: string;
   catalog: CatalogRow[];
   others: OtherItem[];
-  /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée. */
-  group?: { href: string; number: string | null } | null;
+  /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée (sans accès : `href` null). */
+  group?: { href: string | null; number: string | null } | null;
   initial: { expectedDate: string; comment: string; lines: { itemId: string; amount: string; unitPriceHt: string }[] };
   supplier: {
     name: string;
@@ -207,23 +247,38 @@ export function OrderEditor({
     email?: string | null;
   };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveOrderAction), idle);
+  const send = useMemo(
+    () => async (prev: OrderState, f: FormData) => {
+      try {
+        return await saveOrderAction(prev, f);
+      } catch (e) {
+        if (draftKey && isRedirect(e)) writeStored(draftKey, null);
+        throw e;
+      }
+    },
+    [draftKey],
+  );
+  const [s, a, p] = useActionState(sansCoupure(send), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({ expectedDate: initial.expectedDate, comment: initial.comment });
   const startRows = useMemo(() => {
     const extra = others
       .filter((o) => initial.lines.some((l) => l.itemId === o[0]))
       .map((o) => otherRow(o, supplier.name));
-    return [...catalog, ...extra];
+    // Produits déjà commandés en tête (appli Commande) : avec 200 produits au catalogue, ils se perdaient dans la liste.
+    const ordered = new Set(initial.lines.map((l) => l.itemId));
+    const all = [...catalog, ...extra];
+    return [...all.filter((r) => ordered.has(r.itemId)), ...all.filter((r) => !ordered.has(r.itemId))];
   }, [catalog, others, initial.lines, supplier.name]);
   const [rows, setRows] = useState<CatalogRow[]>(startRows);
   const [values, setValues] = useState<Record<string, { amount: string; price: string }>>(() =>
     Object.fromEntries([
-      ...startRows.map((r) => [r.itemId, { amount: "", price: r.price ? fmtQ(r.price) : "" }]),
-      ...initial.lines.map((l) => [l.itemId, { amount: fmtQ(l.amount), price: fmtQ(l.unitPriceHt) }]),
+      ...startRows.map((r) => [r.itemId, { amount: "", price: r.price ? frPrice(r.price) : "" }]),
+      ...initial.lines.map((l) => [l.itemId, { amount: fmtQ(l.amount), price: frPrice(l.unitPriceHt) }]),
     ]),
   );
   const [q, setQ] = useState("");
+  const [limit, setLimit] = useState(ORDER_STEP);
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [toAdd, setToAdd] = useState("");
   const [showOthers, setShowOthers] = useState(false);
@@ -258,10 +313,11 @@ export function OrderEditor({
     : null;
   const below = fst ? !fst.ok : false;
   const progress = group || !fst ? null : fst.progress;
-  const invalid = rows.some((r) => {
+  const faulty = rows.filter((r) => {
     const v = values[r.itemId];
     return v && v.amount !== "" && (!okNum(v.amount) || !okNum(v.price));
   });
+  const invalid = faulty.length > 0;
   const payload = JSON.stringify({
     ...head,
     lines: rows
@@ -275,31 +331,93 @@ export function OrderEditor({
         itemId: r.itemId,
         amount: norm(values[r.itemId]!.amount),
         unitPriceHt: norm(values[r.itemId]!.price || "0"),
+        shown: { unit: r.unit, packSize: r.packSize },
       })),
   });
-  const shown = rows.filter((r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r)));
+  const shown = rows.filter(
+    (r) =>
+      (!q || trouveMots(`${r.name} ${r.supplierRef ?? ""}`, q)) && (!onlyFilled || lineHt(r) || faulty.includes(r)),
+  );
+  // Liste ouverte par pas (appli Commande) : 40 produits, les autres à la demande ; une ligne remplie reste toujours visible.
+  const drawn = shown.filter((r, i) => i < limit || !!values[r.itemId]?.amount);
   const loadSuggestions = () =>
     setValues((v) => {
       const n = { ...v };
       for (const r of rows)
         if (r.suggested && !n[r.itemId]?.amount)
-          n[r.itemId] = { amount: fmtQ(r.suggested), price: n[r.itemId]?.price || (r.price ? fmtQ(r.price) : "") };
+          n[r.itemId] = { amount: fmtQ(r.suggested), price: n[r.itemId]?.price || (r.price ? frPrice(r.price) : "") };
       return n;
     });
   const addOther = () => {
     const found = others.find((x) => x[0] === toAdd);
     if (!found || rows.some((r) => r.itemId === found[0])) return;
     const o = otherRow(found, supplier.name);
-    setRows((rs) => [...rs, o]);
-    set(o.itemId, { amount: "", price: o.price ? fmtQ(o.price) : "" });
+    setRows((rs) => [o, ...rs]);
+    set(o.itemId, { amount: "", price: o.price ? frPrice(o.price) : "" });
     setToAdd("");
   };
   const suggestions = rows.filter((r) => r.suggested).length;
 
+  // Bon quitté sans enregistrer (appel, appli fermée) : seules les lignes changées sont gardées sur l'appareil.
+  const base = JSON.stringify(initial);
+  /** Dernière saisie enregistrée : au départ celle du bon, puis celle du dernier « Enregistrer » réussi. */
+  const [saved, setSaved] = useState({ head, values });
+  const [sent, setSent] = useState(saved);
+  if (useChanged(s) && s.status === "success") setSaved(sent);
+  const changed = Object.entries(values).filter(([id, v]) => {
+    const was = saved.values[id];
+    return v.amount !== (was?.amount ?? "") || (was ? v.price !== was.price : false);
+  });
+  /** Unité et colis montrés pour un produit, sur le bon ou encore à ajouter. */
+  const unitOf = (id: string) => {
+    const other = others.find((o) => o[0] === id);
+    const r = rows.find((x) => x.itemId === id) ?? (other && otherRow(other, supplier.name));
+    return r ? `${r.unit}|${r.packSize ?? 1}` : null;
+  };
+  const draft = useDraft(
+    draftKey,
+    JSON.stringify({
+      base,
+      head,
+      values: Object.fromEntries(changed),
+      units: Object.fromEntries(changed.map(([id]) => [id, unitOf(id) ?? ""])),
+    } satisfies OrderDraft),
+    changed.length > 0 || head.expectedDate !== saved.head.expectedDate || head.comment !== saved.head.comment,
+  );
+  const found = parseOrderDraft(draft.found, base, unitOf);
+  const resume = () => {
+    if (!found) return;
+    const missing = Object.keys(found.values).filter((id) => !rows.some((r) => r.itemId === id));
+    setRows((rs) => [...others.filter((o) => missing.includes(o[0])).map((o) => otherRow(o, supplier.name)), ...rs]);
+    setHead(found.head);
+    setValues((v) => ({ ...v, ...found.values }));
+  };
+
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-5">
+    <form
+      data-brouillon={draftKey ? "" : undefined}
+      action={a}
+      onSubmit={(e) => {
+        setSent({ head, values });
+        aSubmit(e);
+      }}
+      className="space-y-5"
+    >
+      {found && (
+        <Alert tone="warning" title="Des changements non enregistrés ont été retrouvés sur cet appareil">
+          <div className="mt-2 flex flex-wrap gap-2" data-order-draft>
+            <Button type="button" size="sm" onClick={resume}>
+              Reprendre
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={draft.drop}>
+              Effacer
+            </Button>
+          </div>
+        </Alert>
+      )}
       <input type="hidden" name="id" value={orderId} />
       <input type="hidden" name="payload" value={payload} />
+      <OpenedSince />
       <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
         <div>
           <Label htmlFor="e-date" required>
@@ -312,6 +430,7 @@ export function OrderEditor({
             value={head.expectedDate}
             onChange={(e) => setHead({ ...head, expectedDate: e.target.value })}
           />
+          <HolidayDelivery date={head.expectedDate} />
         </div>
         <div>
           <Label htmlFor="e-comment">Commentaire pour le fournisseur</Label>
@@ -319,16 +438,17 @@ export function OrderEditor({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={loadSuggestions}
-          disabled={!suggestions}
-          title="Stock cible − stock − en cours de livraison, arrondi au colis"
-        >
-          Charger les recommandations ({suggestions})
-        </Button>
+        {suggestions > 0 && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={loadSuggestions}
+            title="Stock cible − stock − en cours de livraison, arrondi au colis"
+          >
+            Charger les recommandations ({suggestions})
+          </Button>
+        )}
         <Button type="button" variant="secondary" size="sm" onClick={() => setOnlyFilled((x) => !x)}>
           {onlyFilled ? "Afficher tous les produits" : "Masquer les produits sans quantité"}
         </Button>
@@ -337,7 +457,7 @@ export function OrderEditor({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Rechercher un produit"
-          className="h-9 w-56 text-meta"
+          className="h-9 w-56 text-meta max-sm:order-first max-sm:w-full"
         />
       </div>
       {!rows.length && (
@@ -348,7 +468,7 @@ export function OrderEditor({
       {rows.length > 0 && (
         <div className="rounded-xl border border-border">
           <div
-            className={`${GRID} hidden rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted lg:grid`}
+            className={`${GRID} hidden gap-x-3 rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted xl:grid`}
             aria-hidden
           >
             <span>Produit</span>
@@ -359,23 +479,31 @@ export function OrderEditor({
             <span>Prix HT / unité</span>
             <span className="text-right">Montant HT</span>
           </div>
+          {!shown.length && (
+            <p className="px-3 py-4 text-sm text-muted" role="status">
+              {q ? `Aucun produit ne correspond à « ${q} ».` : "Aucune quantité saisie pour l'instant."}
+            </p>
+          )}
           <ul className="divide-y divide-border/60">
-            {shown.map((r) => {
+            {drawn.map((r) => {
               const v = values[r.itemId] ?? { amount: "", price: "" };
               const ht = lineHt(r);
-              const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${fmtQ(r.packSize)} ${r.unit}` : r.unit;
+              const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${unitCount(r.packSize, r.unit)}` : r.unit;
+              // « kg », « L » : au téléphone et sur iPad, l'unité se lit à côté du prix (« €/kg ») au lieu de prendre une ligne.
+              const shortUnit = orderUnit.length <= 2;
               const bad = v.amount !== "" && !okNum(v.amount);
               return (
                 <li
                   key={r.itemId}
-                  className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/8" : ""}`}
+                  data-ligne={r.itemId}
+                  className={`${GRID} flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 xl:grid ${ht ? "bg-success/8" : ""}`}
                 >
-                  <div className="order-1 min-w-0 lg:order-none">
+                  <div className="order-1 min-w-0 flex-1 basis-40 xl:order-none">
                     <span className="font-medium">{r.name}</span>
                     {r.supplierRef && <span className="ml-2 text-xs text-muted">{r.supplierRef}</span>}
-                    {r.family && <p className="text-xs text-muted">{r.family}</p>}
-                    <p className="text-xs text-muted lg:hidden">
-                      Stock :{" "}
+                    {r.family && <p className="hidden text-xs text-muted xl:block">{r.family}</p>}
+                    <p className="text-xs text-muted xl:hidden">
+                      {r.family && `${r.family} · `}Stock :{" "}
                       {r.stock === null ? (
                         "inconnu"
                       ) : (
@@ -384,26 +512,28 @@ export function OrderEditor({
                             r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""
                           }
                         >
-                          {fmtQ(r.stock)} {r.unit}
+                          {unitCount(r.stock, r.unit)}
                         </span>
                       )}
-                      {!new D(r.incoming).isZero() && ` · en livraison ${fmtQ(r.incoming)} ${r.unit}`}
+                      {!new D(r.incoming).isZero() && ` · en livraison ${unitCount(r.incoming, r.unit)}`}
                       {r.suggested && (
                         <>
-                          {" "}
-                          · conseillé{" "}
-                          <button
-                            type="button"
-                            className="font-medium text-accent underline underline-offset-2"
-                            onClick={() => set(r.itemId, { amount: fmtQ(r.suggested!) })}
-                          >
-                            {fmtQ(r.suggested)} {r.packSize ? (r.packLabel ?? "colis") : r.unit}
-                          </button>
+                          {" · "}
+                          <span className="-my-3 inline-flex items-center gap-1 whitespace-nowrap">
+                            conseillé
+                            <button
+                              type="button"
+                              className="font-medium text-accent underline underline-offset-2"
+                              onClick={() => set(r.itemId, { amount: fmtQ(r.suggested!) })}
+                            >
+                              {fmtQ(r.suggested)} {r.packSize ? (r.packLabel ?? "colis") : r.unit}
+                            </button>
+                          </span>
                         </>
                       )}
                     </p>
                   </div>
-                  <span className="num hidden text-right lg:block">
+                  <span className="num hidden text-right xl:block">
                     {r.stock === null ? (
                       <span className="text-xs text-muted">inconnu</span>
                     ) : (
@@ -412,53 +542,70 @@ export function OrderEditor({
                           r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""
                         }
                       >
-                        {fmtQ(r.stock)} {r.unit}
+                        {unitCount(r.stock, r.unit)}
                       </span>
                     )}
                   </span>
-                  <span className="num hidden text-right text-muted lg:block">
-                    {new D(r.incoming).isZero() ? "—" : `${fmtQ(r.incoming)} ${r.unit}`}
+                  <span className="num hidden text-right text-muted xl:block">
+                    {new D(r.incoming).isZero() ? "—" : unitCount(r.incoming, r.unit)}
                   </span>
-                  <span className="num hidden text-right lg:block">
+                  <span className="num hidden text-right xl:block">
                     {r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? (r.packLabel ?? "colis") : r.unit}` : "—"}
                   </span>
-                  <div className="order-3 min-w-0 lg:order-none">
+                  <div className="order-3 min-w-0 xl:order-none">
                     <Stepper
                       label={`Quantité ${r.name}`}
                       value={v.amount}
                       onChange={(x) => set(r.itemId, { amount: x })}
                       invalid={bad}
                     />
-                    <p className="mt-0.5 text-xs text-muted">{orderUnit}</p>
+                    <p className={`mt-0.5 text-xs text-muted ${shortUnit ? "max-xl:hidden" : ""}`}>{orderUnit}</p>
                   </div>
-                  <div className="order-4 flex items-center justify-end gap-1 lg:order-none lg:justify-start">
+                  <div className="order-4 flex grow items-center justify-end gap-1 xl:order-none xl:justify-start">
                     <Input
                       aria-label={`Prix ${r.name}`}
                       value={v.price}
                       onChange={(e) => set(r.itemId, { price: e.target.value })}
                       inputMode="decimal"
-                      className="h-11 w-20! text-right lg:h-8 lg:w-24!"
+                      aria-invalid={(v.amount !== "" && !okNum(v.price)) || undefined}
+                      className="h-11 w-20! text-right aria-[invalid=true]:border-danger xl:h-8 xl:w-24!"
                       placeholder="0,00"
                     />
-                    {r.priceSource && (
-                      <span
-                        className={`text-xs ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`}
-                        title={r.priceHint ?? undefined}
-                      >
-                        {PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}
-                      </span>
-                    )}
+                    <span className="text-xs text-muted">
+                      {shortUnit && <span className="block xl:hidden">€/{r.unit}</span>}
+                      {r.priceSource && (
+                        <span
+                          className={`text-xs ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`}
+                          title={r.priceHint ?? undefined}
+                        >
+                          {PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}
+                        </span>
+                      )}
+                    </span>
                   </div>
-                  <span className="num order-2 self-start text-right text-sm font-medium lg:order-none lg:self-auto lg:font-normal">
+                  <span className="num order-2 self-start text-right text-sm font-medium empty:hidden xl:order-none xl:self-auto xl:font-normal">
                     {ht ? formatEUR(ht) : ""}
                   </span>
                 </li>
               );
             })}
           </ul>
+          {shown.length > drawn.length && (
+            <div className="border-t border-border p-3">
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={() => setLimit((n) => n + ORDER_STEP)}
+                data-order-more
+              >
+                Afficher plus de produits ({shown.length - drawn.length})
+              </Button>
+            </div>
+          )}
           <p className="border-t border-border px-3 py-2 text-xs text-muted">
             Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »),
-            sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.
+            sinon prix catalogue (« cat. »).
           </p>
         </div>
       )}
@@ -492,7 +639,25 @@ export function OrderEditor({
           </Button>
         </div>
       )}
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
+      {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
+      <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
+        <Result s={s} className="mb-3" />
+        {faulty[0] && (
+          <NumberFault
+            id={faulty[0].itemId}
+            name={faulty[0].name}
+            why={
+              okNum(values[faulty[0].itemId]!.amount)
+                ? numberFault(values[faulty[0].itemId]!.price, "prix")
+                : numberFault(values[faulty[0].itemId]!.amount, "quantité")
+            }
+            others={faulty.length - 1}
+            reveal={() => setQ("")}
+          />
+        )}
+        {!invalid && !filled.length && !group && (
+          <p className="mb-2 text-xs text-muted">Notez la quantité d&apos;au moins un produit pour valider.</p>
+        )}
         {progress && franco && <MinimumBar progress={progress} min={franco.min} unit={franco.unit} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl
@@ -549,12 +714,14 @@ export function OrderEditor({
               Enregistrer
             </Button>
             {group ? (
-              <a
-                href={group.href}
-                className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-              >
-                Commande groupée{group.number ? ` ${group.number}` : ""} →
-              </a>
+              group.href && (
+                <a
+                  href={group.href}
+                  className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                >
+                  Commande groupée{group.number ? ` ${group.number}` : ""} →
+                </a>
+              )
             ) : (
               <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>
                 Valider la commande
@@ -563,13 +730,9 @@ export function OrderEditor({
           </div>
         </div>
       </div>
-      {invalid && <p className="text-xs text-danger">Une quantité ou un prix est invalide (ex. 2,5).</p>}
-      <Result s={s} />
     </form>
   );
 }
-
-type Extra = { note?: string; kind?: string; dlc?: string; lot?: string };
 
 export function ReceptionForm({
   orderId,
@@ -590,7 +753,13 @@ export function ReceptionForm({
     packs: string | null;
     packLabel: string | null;
     /** Contrôle HACCP (v0.250) : catégorie devinée et température maximale (°C) ; null = produit sans température. */
-    temp?: { category: string; label: string; max: string } | null;
+    temp?: {
+      category: string;
+      label: string;
+      max: string;
+      /** Produit non reconnu : la température est proposée, seulement s'il est frais (CA01-03). */
+      doubt?: boolean;
+    } | null;
   }[];
   /** Relever les températures (droit d'enregistrer en HACCP) : elles partent au registre des contrôles à réception. */
   haccp?: boolean;
@@ -598,8 +767,23 @@ export function ReceptionForm({
   prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null;
   deliveryNoteNumber?: string | null;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(receiveOrderAction), idle);
   const offline = useOfflineQueue(`reception.${orderId}`, receiveOrderAction);
+  const { guard } = offline;
+  // Brouillon de réception (chantier appli Commande, 23/12/2026) : appli fermée au milieu d'une livraison de 30 produits,
+  // tout était à refaire. La saisie reste sur l'appareil jusqu'à l'enregistrement.
+  const draftKey = `altair.reception.${orderId}`;
+  const send = useMemo(() => {
+    const guarded = guard(receiveOrderAction);
+    return async (prev: OrderState, f: FormData) => {
+      try {
+        return await guarded(prev, f);
+      } catch (e) {
+        if (isRedirect(e)) writeStored(draftKey, null);
+        throw e;
+      }
+    };
+  }, [guard, draftKey]);
+  const [s, a, p] = useEnvoiGarde(send, idle);
   const aSubmit = useKeptSubmit(s, a);
   const lines = rawLines.map(inPacks);
   const [vals, setVals] = useState(() =>
@@ -639,12 +823,49 @@ export function ReceptionForm({
     return okNum(v.q) && new D(norm(v.q)).lt(l.quantity);
   });
   const [backorder, setBackorder] = useState(false);
+  const [backorderDate, setBackorderDate] = useState("");
+  const [visual, setVisual] = useState("");
   const [temps, setTemps] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<Record<string, Extra>>({});
   const [done, setDone] = useState<Set<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
+  const storedDraft = useStored(draftKey);
+  const [draftSeen, setDraftSeen] = useState(false);
+  const found = useMemo(
+    () =>
+      draftSeen
+        ? null
+        : parseReceptionDraft(
+            storedDraft,
+            rawLines.map((l) => l.id),
+          ),
+    [draftSeen, storedDraft, rawLines],
+  );
+  /** Garde la saisie d'un produit (à la fermeture de sa fenêtre). */
+  const keepDraft = (doneIds: Set<string>) => {
+    setDraftSeen(true);
+    writeStored(draftKey, JSON.stringify({ vals, temps, extra, done: [...doneIds] } satisfies ReceptionDraft));
+  };
   const openLine = lines.find((l) => l.id === openId) ?? null;
-  const cold = haccp ? lines.filter((l) => l.temp) : [];
+  /** Saisie d'avant l'ouverture de la fenêtre : « Annuler » la remet (avant, une quantité tapée puis annulée restait un écart). */
+  const [before, setBefore] = useState<{ v: { q: string; p: string }; t?: string; x?: Extra } | null>(null);
+  const openWindow = (id: string) => {
+    setBefore({ v: vals[id]!, t: temps[id], x: extra[id] });
+    setOpenId(id);
+  };
+  const cancelWindow = () => {
+    if (openId && before) {
+      setVals((y) => ({ ...y, [openId]: before.v }));
+      setTemps((y) => ({ ...y, [openId]: before.t ?? "" }));
+      setExtra((y) => ({ ...y, [openId]: before.x ?? {} }));
+    }
+    setOpenId(null);
+  };
+  /** Températures encore à relever : ni les produits déjà mesurés, ni ceux qui ne sont pas arrivés. */
+  const toMeasure = haccp ? stillToMeasure(lines, vals, temps) : [];
+  const measured = haccp ? lines.filter((l) => temps[l.id]?.trim()).length : 0;
+  const cold = toMeasure.filter((l) => !l.temp!.doubt);
+  const unsure = toMeasure.filter((l) => l.temp!.doubt);
   /** Surgelés et glaces : la valeur saisie est négative (clavier du téléphone sans signe moins). */
   const signedTemp = (l: (typeof lines)[number], v: string) => {
     const t = v.replace(",", ".").trim();
@@ -654,51 +875,69 @@ export function ReceptionForm({
     const t = signedTemp(l, temps[l.id] ?? "");
     return t !== null && l.temp && /^[+-]?\d+(\.\d+)?$/.test(t) && Number(t) > Number(l.temp.max);
   };
-  const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(
-    new Date(),
-  );
-  const quarter = (() => {
-    const [h, m] = now.split(":").map(Number);
-    const mm = Math.floor((m ?? 0) / 15) * 15;
-    return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
-  })();
   return (
     <form
+      data-brouillon
       action={a}
       onSubmit={(e) => {
-        if (!offline.keepIfOffline(e)) aSubmit(e);
+        const go = (ev: FormEvent<HTMLFormElement>) => {
+          if (!offline.keepIfOffline(ev)) aSubmit(ev);
+        };
+        const message = receptionDoubt(
+          lines.flatMap((l) => {
+            const v = vals[l.id]!;
+            if (!okNum(v.q) || !okNum(v.p)) return [];
+            return [
+              {
+                name: l.name,
+                unit: l.unit,
+                ordered: l.quantity,
+                received: norm(v.q),
+                orderedPrice: l.unitPriceHt,
+                receivedPrice: norm(v.p),
+              },
+            ];
+          }),
+        );
+        if (message) confirmSubmit(e, { message, confirmLabel: "Oui, enregistrer", danger: false }, go);
+        else go(e);
       }}
       className="space-y-4"
     >
       <OfflineNotice queue={offline} what="la réception" />
+      {found && !offline.waiting && (
+        <Alert tone="warning" title="Une réception commencée a été retrouvée sur cet appareil">
+          <div className="mt-2 flex flex-wrap gap-2" data-reception-draft>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setVals((v) => ({ ...v, ...found.vals }));
+                setTemps(found.temps);
+                setExtra(found.extra);
+                setDone(new Set(found.done));
+                setDraftSeen(true);
+              }}
+            >
+              Reprendre
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                writeStored(draftKey, null);
+                setDraftSeen(true);
+              }}
+            >
+              Recommencer
+            </Button>
+          </div>
+        </Alert>
+      )}
       <input type="hidden" name="id" value={orderId} />
       {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
-      <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>
-        <summary className="cursor-pointer py-1 font-medium text-muted">
-          Reçue aujourd&apos;hui à {quarter}
-          {deliveryNoteNumber ? ` · BL ${deliveryNoteNumber}` : ""} · modifier
-        </summary>
-        <div className="mt-2 grid gap-4 pb-2 sm:grid-cols-4">
-          <div>
-            <Label htmlFor="r-date" required>
-              Date de réception
-            </Label>
-            <Input id="r-date" type="date" name="receivedDate" defaultValue={today} max={today} required />
-          </div>
-          <div>
-            <Label htmlFor="r-time">Heure</Label>
-            <Input id="r-time" type="time" name="receivedTime" step={900} defaultValue={quarter} />
-          </div>
-          <div>
-            <Label htmlFor="r-bl">N° de bon de livraison</Label>
-            <Input id="r-bl" name="deliveryNoteNumber" defaultValue={deliveryNoteNumber ?? undefined} maxLength={60} />
-          </div>
-          <div>
-            <Label htmlFor="r-comment">Commentaire</Label>
-            <Input id="r-comment" name="comment" />
-          </div>
-        </div>
-      </details>
+      <ReceptionMoment today={today} deliveryNoteNumber={deliveryNoteNumber} />
       {prefill && (
         <Alert tone="info" title="Quantités et prix préremplis depuis le bon de livraison lu.">
           Vérifiez d&apos;un coup d&apos;œil puis validez : un produit absent du bon est à 0.
@@ -715,6 +954,7 @@ export function ReceptionForm({
           const bad = less || (okNum(v.p) && new D(norm(v.p)).gt(l.unitPriceHt)) || tooWarm(l);
           return (
             <li key={l.id}>
+              <input type="hidden" name={`ro:${l.id}`} value={l.base.quantity} />
               <input type="hidden" name={`rq:${l.id}`} value={sentQ(l, v.q)} />
               <input type="hidden" name={`rp:${l.id}`} value={sentP(l, v.p)} />
               <input type="hidden" name={`rn:${l.id}`} value={x.note ?? ""} />
@@ -729,7 +969,7 @@ export function ReceptionForm({
               )}
               <button
                 type="button"
-                onClick={() => setOpenId(l.id)}
+                onClick={() => openWindow(l.id)}
                 data-reception-line={l.name}
                 data-state={bad ? "ecart" : done.has(l.id) ? "conforme" : "a_valider"}
                 className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left touch-manipulation ${bad ? "border-danger/50 bg-danger/5" : done.has(l.id) ? "border-success/40 bg-success/5" : "border-border bg-surface hover:border-accent"}`}
@@ -737,15 +977,17 @@ export function ReceptionForm({
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{l.name}</span>
                   <span className="num block text-xs text-muted">
-                    Commandé {fmtQ(l.quantity)} {l.unit}
-                    {l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {formatUnitPrice(l.unitPriceHt)} HT
-                    {l.size && ` le ${l.unit}`}
+                    Commandé {unitCount(l.quantity, l.unit)}
+                    {l.size && ` de ${unitCount(l.size.toString(), l.base.unit)}`} · {formatUnitPrice(l.unitPriceHt)} HT
+                    {l.size && ` le ${l.unit.toLowerCase()}`}
                     {(gap || priceGap) && (
                       <>
                         {" "}
-                        · reçu {v.q} {l.unit} à {v.p} €
+                        · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
+                        {priceGap && ` à ${okNum(v.p) ? formatUnitPrice(norm(v.p)) : `${v.p.trim() || "…"} €`}`}
                       </>
                     )}
+                    {temps[l.id]?.trim() && <> · {signedTemp(l, temps[l.id]!)!.replace(".", ",")} °C</>}
                     {x.note && <> · « {x.note} »</>}
                   </span>
                 </span>
@@ -767,14 +1009,22 @@ export function ReceptionForm({
         })}
       </ul>
       {/* Audit ChatGPT OPS-01 (v0.563) : le contrôle visuel est déclaré, jamais supposé conforme par le logiciel. */}
-      <div className="max-w-sm" data-reception-visual>
-        <Label htmlFor="r-visual">Emballages et étiquettes</Label>
-        <Select id="r-visual" name="rpk" defaultValue="">
-          <option value="">Non vérifiés</option>
-          <option value="ok">Vérifiés : intacts et lisibles</option>
-          <option value="ko">Problème constaté (emballage ou étiquette)</option>
-        </Select>
-      </div>
+      {haccp && (
+        <div className="max-w-sm" data-reception-visual>
+          <Label htmlFor="r-visual">Emballages et étiquettes</Label>
+          <Select id="r-visual" name="rpk" value={visual} onChange={(e) => setVisual(e.target.value)}>
+            <option value="">Non vérifiés</option>
+            <option value="ok">Vérifiés : intacts et lisibles</option>
+            <option value="ko">Problème constaté (emballage ou étiquette)</option>
+          </Select>
+          {visual === "ko" && (
+            <p className="mt-1.5 text-xs text-muted" role="status">
+              Un écart sera ouvert au registre HACCP et les responsables seront prévenus. Touchez le produit concerné
+              ci-dessus pour écrire ce que vous avez vu.
+            </p>
+          )}
+        </div>
+      )}
       {openLine &&
         (() => {
           const l = openLine,
@@ -796,7 +1046,7 @@ export function ReceptionForm({
               aria-label={l.name}
               data-reception-modal
               onClick={(e) => {
-                if (e.target === e.currentTarget) setOpenId(null);
+                if (e.target === e.currentTarget) cancelWindow();
               }}
             >
               <DialogKeyboard />
@@ -804,15 +1054,14 @@ export function ReceptionForm({
                 <h3 className="text-lg font-bold">{l.name}</h3>
                 <p className="mb-4 text-xs text-muted">
                   {l.size
-                    ? `Reçu en ${l.unit} de ${fmtQ(l.size.toString())} ${l.base.unit}, prix du ${l.unit}`
+                    ? `Reçu par ${l.unit.toLowerCase()} de ${unitCount(l.size.toString(), l.base.unit)}, prix par ${l.unit.toLowerCase()}`
                     : `unité : ${l.unit}`}
                 </p>
-                <div className="grid grid-cols-2 gap-2.5">
+                {/* Sous 360 px, le nombre reçu n'avait plus de place entre « − » et « + » (C01-067). */}
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-[2fr_3fr] gap-2.5">
                   <div className="rounded-2xl border border-border p-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-muted">Quantité commandée</p>
-                    <p className="num mt-1.5 text-xl font-extrabold">
-                      {fmtQ(l.quantity)} {l.unit}
-                    </p>
+                    <p className="num mt-1.5 text-xl font-extrabold">{unitCount(l.quantity, l.unit)}</p>
                   </div>
                   <div
                     className={`rounded-2xl border p-3 ${diffQ?.lt(0) ? "border-danger bg-danger/8" : "border-border"}`}
@@ -827,7 +1076,7 @@ export function ReceptionForm({
                         type="button"
                         onClick={() => step(-1)}
                         aria-label="Moins"
-                        className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent touch-manipulation"
                       >
                         −
                       </button>
@@ -836,27 +1085,46 @@ export function ReceptionForm({
                         inputMode="decimal"
                         value={v.q}
                         onChange={(e) => setV({ q: e.target.value })}
-                        className={`num w-16 bg-transparent text-center text-xl font-extrabold outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-accent ${diffQ?.lt(0) ? "text-danger" : ""}`}
+                        className={`num w-full min-w-0 bg-transparent text-center text-xl font-extrabold outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-accent ${diffQ?.lt(0) ? "text-danger" : ""}`}
                       />
                       <button
                         type="button"
                         onClick={() => step(1)}
                         aria-label="Plus"
-                        className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent touch-manipulation"
                       >
                         +
                       </button>
                     </div>
                   </div>
                 </div>
+                {q && !q.isZero() ? (
+                  <button
+                    type="button"
+                    onClick={() => setV({ q: "0" })}
+                    className="mt-1 min-h-11 text-sm font-semibold text-danger touch-manipulation"
+                    data-reception-none
+                  >
+                    Pas livré du tout
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setV({ q: fmtQ(l.quantity) })}
+                    className="mt-1 min-h-11 text-sm font-semibold text-accent touch-manipulation"
+                    data-reception-all
+                  >
+                    Tout est arrivé
+                  </button>
+                )}
                 {diffQ && !diffQ.isZero() && (
                   <p
                     className={`mt-1.5 flex items-center gap-1 text-xs font-semibold ${diffQ.lt(0) ? "text-danger" : "text-info"}`}
                   >
                     {diffQ.lt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}
                     {diffQ.lt(0)
-                      ? `${fmtQ(diffQ.abs().toString())} ${l.unit} en moins : ajouté à la demande d'avoir`
-                      : `${fmtQ(diffQ.toString())} ${l.unit} en plus`}
+                      ? `${unitCount(diffQ.abs().toString(), l.unit)} en moins : ajouté à la demande d'avoir`
+                      : `${unitCount(diffQ.toString(), l.unit)} en plus`}
                   </p>
                 )}
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
@@ -890,12 +1158,15 @@ export function ReceptionForm({
                   >
                     {diffP.gt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}
                     {diffP.gt(0)
-                      ? `${formatUnitPrice(diffP.toString())} de plus par ${l.unit} : ajouté à la demande d'avoir`
-                      : `${formatUnitPrice(diffP.abs().toString())} de moins par ${l.unit}`}
+                      ? `${formatUnitPrice(diffP.toString())} de plus par ${l.size ? l.unit.toLowerCase() : l.unit} : ajouté à la demande d'avoir`
+                      : `${formatUnitPrice(diffP.abs().toString())} de moins par ${l.size ? l.unit.toLowerCase() : l.unit}`}
                   </p>
                 )}
                 {haccp && l.temp && (
-                  <div className="mt-3 flex items-center gap-2 text-sm" data-reception-temp={l.name}>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" data-reception-temp={l.name}>
+                    {l.temp.doubt && (
+                      <p className="basis-full text-xs text-muted">Produit non reconnu. S&apos;il est frais :</p>
+                    )}
                     <span className="text-muted" title={l.temp.label}>
                       Température (≤ {l.temp.max.replace(".", ",")} °C)
                     </span>
@@ -948,6 +1219,7 @@ export function ReceptionForm({
                     <Input
                       aria-label={`Numéro de lot ${l.name}`}
                       maxLength={60}
+                      {...CODE_INPUT}
                       value={x.lot ?? ""}
                       onChange={(e) => setX({ lot: e.target.value })}
                       placeholder="N° de lot"
@@ -955,15 +1227,29 @@ export function ReceptionForm({
                     />
                   </div>
                 </details>
+                {(!okNum(v.q) || !okNum(v.p)) && (
+                  <p className="mt-3 text-sm text-danger" role="status" data-reception-fault>
+                    Pour enregistrer :{" "}
+                    {!okNum(v.q) && !v.q.trim()
+                      ? "indiquez la quantité reçue, ou 0 si rien n'est arrivé."
+                      : !okNum(v.q)
+                        ? numberFault(v.q, "quantité")
+                        : !v.p.trim()
+                          ? "indiquez le prix reçu (celui de la commande s'il n'a pas changé)."
+                          : numberFault(v.p, "prix")}
+                  </p>
+                )}
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  <Button type="button" variant="secondary" onClick={() => setOpenId(null)} data-dialog-close>
+                  <Button type="button" variant="secondary" onClick={cancelWindow} data-dialog-close>
                     Annuler
                   </Button>
                   <Button
                     type="button"
                     disabled={!okNum(v.q) || !okNum(v.p)}
                     onClick={() => {
-                      setDone((d) => new Set(d).add(l.id));
+                      const next = new Set(done).add(l.id);
+                      setDone(next);
+                      keepDraft(next);
                       setOpenId(null);
                     }}
                     data-reception-save
@@ -979,15 +1265,28 @@ export function ReceptionForm({
             </div>
           );
         })()}
-      {cold.length > 0 && (
+      {measured > 0 && cold.length + unsure.length === 0 && (
+        <p className="text-sm font-medium text-success" role="status" data-reception-measured>
+          <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" />{" "}
+          {pluriel(measured, "température relevée", "températures relevées")}
+        </p>
+      )}
+      {cold.length + unsure.length > 0 && (
         <div
           className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm"
           data-reception-haccp
         >
           <p className="min-w-60 flex-1 text-muted">
-            <span className="font-medium text-fg">Températures HACCP</span> : relevez celles des {cold.length} produit
-            {cold.length > 1 ? "s" : ""} frais ou surgelé{cold.length > 1 ? "s" : ""}. Elles vont directement au
-            registre des contrôles à réception.
+            <span className="font-medium text-fg">Températures HACCP</span> :{" "}
+            {cold.length > 0 &&
+              `relevez ${cold.length > 1 ? `celles des ${cold.length} produits frais ou surgelés` : "celle du produit frais ou surgelé"}. `}
+            {unsure.length > 0 && (
+              <span data-reception-doubt>
+                {unsure.length > 3 ? `${unsure.length} produits non reconnus` : unsure.map((l) => l.name).join(", ")} :
+                relevez aussi la température si c&apos;est un produit frais.{" "}
+              </span>
+            )}
+            Tout va directement au registre des contrôles à réception.
           </p>
         </div>
       )}
@@ -1013,35 +1312,48 @@ export function ReceptionForm({
           {backorder && (
             <div className="mt-2 pl-8">
               <Label htmlFor="r-bo-date">Livraison du reliquat prévue le</Label>
-              <Input id="r-bo-date" type="date" name="backorderDate" min={today} className="h-11 w-44! lg:h-9" />
+              <Input
+                id="r-bo-date"
+                type="date"
+                name="backorderDate"
+                min={today}
+                value={backorderDate}
+                onChange={(e) => setBackorderDate(e.target.value)}
+                className="h-11 w-44! lg:h-9"
+              />
+              <HolidayDelivery date={backorderDate} />
+              <p className="mt-1 text-xs text-muted">Sans date : le prochain jour de livraison du fournisseur.</p>
             </div>
           )}
         </div>
       )}
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
-        <p className="text-sm">
-          Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT{" "}
-          <span className="text-muted">· commandé {formatEUR(ordered)}</span>
-          {!total.equals(ordered) && (
-            <Badge tone="warning" className="ml-2">
-              écart {formatEUR(total.sub(ordered))}
-            </Badge>
-          )}
-        </p>
-        <Button type="submit" disabled={p} className="w-full sm:w-auto" data-reception-submit>
-          {p
-            ? "Enregistrement…"
-            : anyGap || lines.some((l) => tooWarm(l))
-              ? "Valider la réception"
-              : "Tout est conforme"}
-        </Button>
+      {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
+      <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
+        <Result s={s} className="mb-3" />
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <p className="text-sm">
+            Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT{" "}
+            <span className="text-muted">· commandé {formatEUR(ordered)}</span>
+            {!total.equals(ordered) && (
+              <Badge tone="warning" className="ml-2">
+                écart {formatEUR(total.sub(ordered))}
+              </Badge>
+            )}
+          </p>
+          <Button type="submit" disabled={p} className="w-full sm:w-auto" data-reception-submit>
+            {p
+              ? "Enregistrement…"
+              : anyGap || visual === "ko" || lines.some((l) => tooWarm(l))
+                ? "Valider la réception"
+                : "Tout est conforme"}
+          </Button>
+        </div>
       </div>
       <p className="text-xs text-muted">
         Mettez 0 pour un produit non livré (ou la quantité réellement reçue pour une livraison partielle). La réception
         entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent
         l&apos;alerte de péremption (Inventaire › Dates limites).
       </p>
-      <Result s={s} />
     </form>
   );
 }
@@ -1087,7 +1399,8 @@ export function PrintButton() {
 
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
-  const [s, action, pending] = useActionState(sansCoupure(reorderAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(reorderAction, { uneFois: true }), idle);
+  const [date, setDate] = useState(defaultDate);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>
@@ -1096,7 +1409,16 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
         <Label htmlFor="ro-date" required>
           Livraison souhaitée
         </Label>
-        <Input id="ro-date" name="expectedDate" type="date" required min={today} defaultValue={defaultDate} />
+        <Input
+          id="ro-date"
+          name="expectedDate"
+          type="date"
+          required
+          min={today}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <HolidayDelivery date={date} />
       </div>
       <Button type="submit" variant="secondary" size="sm" disabled={pending}>
         {pending ? "Préparation…" : "Commander à nouveau"}
@@ -1106,63 +1428,70 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
   );
 }
 
-/** Réduit une photo dans le navigateur (2 000 px, JPEG) : envoi rapide, sous la limite de 5 Mo, lecture moins coûteuse. */
-async function shrink(file: File): Promise<Blob> {
-  if (!file.type.startsWith("image/")) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * scale);
-    c.height = Math.round(bmp.height * scale);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    return await new Promise<Blob>((ok) => c.toBlob((b) => ok(b ?? file), "image/jpeg", 0.85));
-  } catch {
-    return file;
-  }
-}
+const NOTE_PHOTO = { maxSide: 2000, quality: 0.85 };
+/** Photo prise de travers : redressée sur l'appareil, puis relue une seule fois. Coupure de réseau : voir `sansCoupure`. */
+const readNote = (p: OrderState, f: FormData): Promise<OrderState> =>
+  scanDeliveryNoteAction(p, f).then(async (r) => {
+    const photo = f.get("file");
+    if (!r?.turn || !(photo instanceof File)) return r;
+    const upright = await shrinkPhoto(photo, { ...NOTE_PHOTO, turn: r.turn });
+    // Navigateur incapable de la tourner : elle part telle quelle, et le refus est enregistré comme d'habitude.
+    if (upright !== photo)
+      f.set("file", new File([upright], photo.name, { type: "image/jpeg", lastModified: photo.lastModified }));
+    f.set("redressee", "1");
+    return scanDeliveryNoteAction(p, f);
+  });
 
-export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
-  const [s, a, p] = useActionState(sansCoupure(scanDeliveryNoteAction), idle);
+export function DeliveryNoteForm({
+  orderId,
+  hasScan,
+  nextPage = false,
+}: {
+  orderId: string;
+  hasScan: boolean;
+  /** Ajoute une page au bon déjà lu au lieu de le remplacer. */
+  nextPage?: boolean;
+}) {
+  const [s, a, p] = useActionState(sansCoupure(readNote, { uneFois: true }), idle);
   const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
+  const onFile = async (f: File) => {
     setBusy(true);
-    const blob = await shrink(f);
+    const blob = f.type.startsWith("image/") ? await shrinkPhoto(f, NOTE_PHOTO) : f;
     const fd = new FormData();
     fd.set("id", orderId);
-    fd.set("file", new File([blob], blob === f ? f.name : "bon-de-livraison.jpg", { type: blob.type || f.type }));
+    if (nextPage) fd.set("page", "suivante");
+    fd.set(
+      "file",
+      blob === f ? f : new File([blob], "bon-de-livraison.jpg", { type: blob.type, lastModified: f.lastModified }),
+    );
     startTransition(() => a(fd));
     setBusy(false);
-    if (input.current) input.current.value = "";
   };
   return (
     <div className="space-y-2" data-delivery-note-form>
-      <label className="inline-flex cursor-pointer">
-        <span className={`${buttonClass(p || busy ? "secondary" : "primary", "sm")} ${p || busy ? "opacity-70" : ""}`}>
-          {p || busy
-            ? "Lecture en cours…"
+      <PhotoButtons
+        main={!hasScan}
+        onFile={(f) => void onFile(f)}
+        busy={p || busy ? "Lecture en cours…" : null}
+        message={s.message}
+        take={
+          nextPage
+            ? "Photographier la page suivante"
             : hasScan
-              ? "Reprendre une photo du bon"
-              : "Photographier le bon de livraison"}
-        </span>
-        <input
-          ref={input}
-          type="file"
-          name="file"
-          accept="image/jpeg,image/png,image/webp,application/pdf"
-          capture="environment"
-          className="sr-only"
-          disabled={p || busy}
-          aria-label="Photo ou PDF du bon de livraison"
-          onChange={(e) => void onFile(e.target.files?.[0])}
-        />
-      </label>
-      <p className="text-xs text-muted">
-        Photo à plat, en entier et nette, ou PDF. ALTAIR lit chaque ligne et la compare à la commande : manquants,
-        quantités et prix au centime.
-      </p>
+              ? "Reprendre le bon depuis le début"
+              : "Photographier le bon de livraison"
+        }
+        choose={
+          nextPage ? "Ajouter une page" : hasScan ? "Remplacer par un autre fichier" : "Choisir une photo ou un PDF"
+        }
+        accept="image/jpeg,image/png,image/webp,application/pdf"
+      />
+      {!hasScan && (
+        <p className="text-xs text-muted">
+          Photo à plat, en entier et nette, ou PDF. ALTAIR lit chaque ligne et la compare à la commande : manquants,
+          quantités et prix au centime. Un bon de plusieurs pages se photographie page après page.
+        </p>
+      )}
       <Result s={s} />
     </div>
   );

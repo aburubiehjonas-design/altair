@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPms, type PmsInput } from "@/lib/haccp/pms";
+import { pmsFingerprint } from "@/lib/services/haccp/haccp-pms";
 
 const empty: PmsInput = {
   establishment: {
@@ -97,13 +98,52 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
         "/haccp/nettoyage",
         "/haccp/nuisibles",
         "/haccp/pms#reglages",
-        "/haccp/refroidissement",
-        "/haccp/etiquettes/conservation",
+        "/haccp/receptions",
       ]),
     );
     expect(p.counts.manquant).toBeGreaterThan(0);
     // Aucun lien vers un module masqué (Conformité).
     expect(all).not.toContain("/conformite");
+  });
+
+  it("C01-179 : sans fiche technique ni refroidissement, le plan se valide ; il reste à confirmer, avec le lien", () => {
+    const p = buildPms({
+      ...full,
+      coolingMethods: [],
+      shelfLife: { recipes: [], items: [] },
+      suppliers: [],
+      receptionSuppliers: ["Primeur Exemple"],
+    });
+    expect(p.counts.manquant).toBe(0);
+    expect(p.todo).toEqual([]);
+    const links = p.sections.flatMap((s) => s.blocks).flatMap((b) => (b.kind === "verify" && b.href ? [b.href] : []));
+    expect(links).toEqual(["/haccp/refroidissement", "/haccp/etiquettes/conservation"]);
+    expect(JSON.stringify(p.sections)).toContain("Primeur Exemple");
+  });
+
+  it("C01-179 : une cellule de refroidissement sans méthode reste une donnée manquante", () => {
+    const cellule = { ...full.equipment[0]!, name: "Cellule", kind: "cellule" };
+    const p = buildPms({ ...full, coolingMethods: [], equipment: [...full.equipment, cellule] });
+    expect(p.todo.map((t) => t.href)).toContain("/haccp/refroidissement");
+  });
+
+  it("C01-179 : ni une nouvelle fiche sans durée ni une livraison ne font revalider le plan", () => {
+    const r = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ name: `Plat ${i}`, days: null, storageNote: null }));
+    const print = (n: number, noted: string[]) =>
+      pmsFingerprint(
+        buildPms({ ...full, shelfLife: { recipes: r(n), items: [] }, receptionSuppliers: noted }).sections,
+      );
+    expect(print(1, [])).toBe(print(9, ["Primeur Exemple", "Marée Exemple"]));
+  });
+
+  it("C01-180 : « Autre (préciser) » sans précision est un manque ; avec, le plan écrit la précision", () => {
+    const eau = (waterNote: string | null) =>
+      buildPms({ ...full, profile: { ...full.profile!, waterSource: "autre", waterNote } });
+    expect(eau(null).todo.map((t) => t.href)).toEqual(["/haccp/pms#reglages"]);
+    expect(JSON.stringify(eau(null).sections)).not.toContain("(préciser)");
+    expect(JSON.stringify(eau("Citerne livrée").sections)).toContain("Eau : Citerne livrée.");
+    expect(eau("Citerne livrée").todo).toEqual([]);
   });
 
   it("établissement réglé : les réglages sont repris, les textes types restent « à valider »", () => {
@@ -143,5 +183,21 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
     expect(p.todo.map((t) => t.href)).toEqual(
       expect.arrayContaining(["/haccp/nuisibles", "/haccp/actions-correctives"]),
     );
+  });
+
+  it("C01-118 : une action corrective ouverte ne rend pas le plan incomplet et ne demande pas de revalider", () => {
+    const calme = buildPms(full);
+    const p = buildPms({ ...full, corrective: { total: 3, open: 2 } });
+    expect(p.counts).toEqual(calme.counts);
+    expect(p.todo.map((t) => t.href)).toEqual(["/haccp/actions-correctives"]);
+    expect(p.todo[0]!.text).toBe("2 actions correctives encore à traiter.");
+    expect(pmsFingerprint(p.sections)).toBe(pmsFingerprint(calme.sections));
+  });
+
+  it("C01-119 : contrat de laboratoire terminé, le plan le dit", () => {
+    const p = buildPms({ ...full, lab: { provider: "Labo Fictif", visitsPerYear: 4, endsOn: "2026-01-01" } });
+    const s = p.sections.find((x) => x.id === "enregistrements")!;
+    expect(JSON.stringify(s.blocks)).toContain("(Labo Fictif) terminé le 01/01/2026");
+    expect(JSON.stringify(s.blocks)).not.toContain("contrat jusqu'au");
   });
 });

@@ -82,6 +82,8 @@ jobs:
         run: |
           PG=$(docker ps -q --filter ancestor=mirror.gcr.io/library/postgres:16-alpine)
           docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          # Base jetable : ne pas attendre le disque à chaque écriture (disque lent = 15 min dépassées, tour 31). Jamais en production.
+          for r in fsync full_page_writes synchronous_commit; do docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET $r = off"; done
           docker restart "$PG"
           for i in $(seq 1 30); do docker exec "$PG" pg_isready -U altair && exit 0; sleep 1; done; exit 1
       # Modèle de détourage des photos (v0.239), testé pour de vrai : téléchargé depuis GitHub, empreinte vérifiée.
@@ -137,7 +139,7 @@ jobs:
       - name: Moteurs PDF (mêmes paquets que l'image du serveur)
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fontconfig \
+          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fonts-droid-fallback fonts-nanum fonts-tlwg-garuda-ttf fontconfig libheif-examples \
             libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui
           soffice --version; qpdf --version | head -1; gs --version; tesseract --version | head -1; pdftoppm -v 2>&1 | head -1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -212,7 +214,8 @@ jobs:
     needs: deja-teste
     if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 40 minutes d'attente au plus avant minuit (étape « Pas de parcours à cheval sur minuit »), puis 10 à 15 de parcours.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -272,6 +275,8 @@ jobs:
         run: |
           PG=$(docker ps -q --filter ancestor=mirror.gcr.io/library/postgres:16-alpine)
           docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          # Base jetable : ne pas attendre le disque à chaque écriture (disque lent = 15 min dépassées, tour 31). Jamais en production.
+          for r in fsync full_page_writes synchronous_commit; do docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET $r = off"; done
           docker restart "$PG"
           for i in $(seq 1 30); do docker exec "$PG" pg_isready -U altair && exit 0; sleep 1; done; exit 1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -304,7 +309,13 @@ jobs:
       - run: pnpm build
       - name: Démarrer l'application
         run: |
-          DATABASE_URL=postgres://altair_app:ci_only_app_password_0123456789@localhost:5432/altair_e2e nohup pnpm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          # Le serveur autonome, comme dans l'image de production : `next start` voit tout node_modules et cachait une
+          # bibliothèque absente de l'image (lecture des PDF, C12-124).
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public versions .next/standalone/
+          mkdir -p .next/standalone/drizzle/meta && cp drizzle/meta/_journal.json .next/standalone/drizzle/meta/
+          cp scripts/cluster-server.cjs .next/standalone/cluster.cjs
+          (cd .next/standalone && NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 DATABASE_URL=postgres://altair_app:ci_only_app_password_0123456789@localhost:5432/altair_e2e nohup node cluster.cjs > "$RUNNER_TEMP/server.log" 2>&1 &)
           for i in $(seq 1 60); do curl -sf -o /dev/null "$BASE_URL/login" && exit 0; sleep 2; done
           cat "$RUNNER_TEMP/server.log"; exit 1
       - name: Parcours e2e
@@ -429,7 +440,7 @@ jobs:
       - name: Copier la configuration de déploiement
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/Caddyfile.edge deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/restore.sh deploy/demenagement.sh deploy/watchdog.sh deploy/worker.sh deploy/backup-public.pem deploy/activer-http2.sh \
+            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/Caddyfile.edge deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/restore.sh deploy/demenagement.sh deploy/watchdog.sh deploy/worker.sh deploy/antivirus.sh deploy/backup-public.pem deploy/activer-http2.sh \
             "altair@${{ secrets.VPS_HOST }}:/opt/altair/"
       - name: Déployer
         env:
@@ -467,11 +478,6 @@ jobs:
           APPLE_WALLET_WWDR: ${{ secrets.APPLE_WALLET_WWDR }}
           GOOGLE_WALLET_ISSUER_ID: ${{ secrets.GOOGLE_WALLET_ISSUER_ID }}
           GOOGLE_WALLET_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_WALLET_SERVICE_ACCOUNT }}
-          # Abonnement des membres (Stripe), facultatif : sans les deux clés réelles, le paiement reste fermé et personne n'est coupé.
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
-          # Facture électronique des abonnements : jeton du Pennylane d'AJM, facultatif.
-          PENNYLANE_BILLING_TOKEN: ${{ secrets.PENNYLANE_BILLING_TOKEN }}
           # Suivi des erreurs (Sentry, v0.806), facultatif.
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
@@ -479,14 +485,12 @@ jobs:
           # gardées à la place de l'ancienne application Canva retirée (audit APP-12, l'ordre des lignes ne change pas), notifications des stores, clé Healthchecks, application Meta, copie hors serveur et DPAE, facultatives) :
           # ils n'apparaissent ni dans la ligne de commande ni dans les journaux.
           b64() { [ -n "$1" ] && printf '%s' "$1" | base64 -w0 || true; }
-          printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "" "" \
+          printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "" "" \
             "$(b64 "$FCM_SERVICE_ACCOUNT")" "$(b64 "$APNS_KEY_P8")" "$APNS_KEY_ID" "$(if [ -n "$APNS_KEY_P8" ]; then printf '%s' "$APNS_TEAM_ID"; fi)" "$HEALTHCHECKS_PING_KEY" "$META_APP_ID" "$META_APP_SECRET" "$BACKUP_R2_ENDPOINT" "$BACKUP_R2_BUCKET" "$BACKUP_R2_ACCESS_KEY" "$BACKUP_R2_SECRET_KEY" \
             "$DPAE_URSSAF_SIRET" "$(b64 "$DPAE_URSSAF_NOM")" "$(b64 "$DPAE_URSSAF_PRENOM")" "$(b64 "$DPAE_URSSAF_MOTDEPASSE")" "$DPAE_URSSAF_MODE" \
             "$(printf '%s' "$APPLE_WALLET_PASS_TYPE_ID" | tr -d ' \t\r\n')" "$(if [ -n "$APPLE_WALLET_P12" ]; then printf '%s' "$APPLE_WALLET_TEAM_ID"; fi)" "$(printf '%s' "$APPLE_WALLET_P12" | tr -d ' \r\n')" "$(b64 "$APPLE_WALLET_P12_PASSWORD")" "$(b64 "$APPLE_WALLET_WWDR")" \
-            "$(printf '%s' "$GOOGLE_WALLET_ISSUER_ID" | tr -d ' \t\r\n')" "$(b64 "$GOOGLE_WALLET_SERVICE_ACCOUNT")" "$(printf '%s' "$SENTRY_DSN" | tr -d ' \t\r\n')" \
-            "$(printf '%s' "$STRIPE_SECRET_KEY" | tr -d ' \t\r\n')" "$(printf '%s' "$STRIPE_WEBHOOK_SECRET" | tr -d ' \t\r\n')" \
-            "$(printf '%s' "$PENNYLANE_BILLING_TOKEN" | tr -d ' \t\r\n')" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
-            "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/restore.sh /opt/altair/demenagement.sh /opt/altair/watchdog.sh /opt/altair/worker.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"
+            "$(printf '%s' "$GOOGLE_WALLET_ISSUER_ID" | tr -d ' \t\r\n')" "$(b64 "$GOOGLE_WALLET_SERVICE_ACCOUNT")" "$(printf '%s' "$SENTRY_DSN" | tr -d ' \t\r\n')" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
+            "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/restore.sh /opt/altair/demenagement.sh /opt/altair/watchdog.sh /opt/altair/worker.sh /opt/altair/antivirus.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"
 
   # Une étiquette vX.Y.Z par version mise en ligne (audit d'architecture ARC-04, v0.619) : retrouver le code exact d'une
   # version en production, comparer deux versions, revenir à l'une d'elles. Job séparé : seul lui peut écrire dans le dépôt.

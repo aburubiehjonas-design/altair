@@ -10,11 +10,15 @@
  * - Chaque changement recalcule les accès des gérants concernés (`syncManager`), ferme leurs sessions dans les comptes
  *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
  */
+import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
+import { uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { closeInvites } from "@/lib/services/account/close-invites";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { withoutTenant } from "@/lib/db/tenant";
 import { groupAccessMail, memberInvitationMail } from "@/lib/mail/messages";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
@@ -25,11 +29,17 @@ import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 
 /** `demande` : qui a demandé l'accès (AA-02, v0.602), obligatoire dès qu'un gérant reçoit ou élargit un accès dans un compte client. */
-type Meta = { ip: string | null; demande?: string | null; onMailQueued?: (organizationId: string) => void };
+type Meta = {
+  ip: string | null;
+  demande?: string | null;
+  onMailQueued?: (organizationId: string) => void;
+  /** Geste qui ne fait que retirer : aucun accès n'est donné ni élargi, donc aucun « Demandé par » à fournir (C14-105). */
+  removeOnly?: boolean;
+};
 
 /** Saisie « Demandé par » nettoyée (5 à 200 caractères), ou null. */
 export function cleanDemande(v: string | null | undefined): string | null {
-  const t = (v ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const t = uneLigne(v ?? "").slice(0, 200);
   return t.length >= 5 ? t : null;
 }
 const DEMANDE_REQUIRED =
@@ -57,10 +67,22 @@ export type EstablishmentGroup = {
 export type GroupableClient = { id: string; name: string; establishments: { id: string; name: string }[] };
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const nameSchema = z.string().trim().min(2, "Nom du groupe obligatoire (2 caractères au moins)").max(120);
+const nameSchema = z
+  .string()
+  .transform(uneLigne)
+  .pipe(z.string().min(2, "Nom du groupe obligatoire (2 caractères au moins)").max(120));
 export const groupManagerSchema = z.object({
-  name: z.string().trim().min(2, "Nom obligatoire").max(120),
-  email: z.string().trim().toLowerCase().email("E-mail invalide").max(200),
+  name: z.string().transform(uneLigne).pipe(z.string().min(2, "Nom obligatoire").max(120)),
+  email: z
+    .string()
+    .transform((v) => uneLigne(v).toLowerCase())
+    .pipe(
+      z
+        .string()
+        .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
+        .max(200)
+        .refine((v) => !estAdresseReservee(v), ADRESSE_RESERVEE),
+    ),
 });
 
 function parse<T>(s: z.ZodType<T>, v: unknown): T {
@@ -113,6 +135,22 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
     .from(schema.memberships)
     .where(eq(schema.memberships.userId, userId))
     .for("update");
+  if (meta.removeOnly)
+    // L'accès propre d'un gérant a pu être retiré par le restaurant : le recréer ici irait contre lui, et l'exiger bloquait
+    // le retrait du gérant ou la suppression du groupe avec « Indiquez qui a demandé cet accès ».
+    for (const [org, set] of byOrg) {
+      const m = current.find((x) => x.org === org);
+      if (m && !m.viaGroup) continue;
+      const has = m
+        ? await tx
+            .select({ id: schema.membershipEstablishments.establishmentId })
+            .from(schema.membershipEstablishments)
+            .where(eq(schema.membershipEstablishments.membershipId, m.id))
+        : [];
+      const left = has.map((h) => h.id).filter((id) => set.has(id));
+      if (left.length) byOrg.set(org, new Set(left));
+      else byOrg.delete(org);
+    }
   const changed: string[] = [];
   const closeSessions = (org: string) =>
     tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.organizationId, org)));
@@ -158,7 +196,7 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
       continue;
     }
     // Gérants ajoutés en Directeur avant la v0.534 : passés Administrateur (choix de Jonas du 17/12).
-    if (m.role !== GROUP_MANAGER_ROLE) {
+    if (m.role !== GROUP_MANAGER_ROLE && !meta.removeOnly) {
       if (!demande) throw new PlatformActionError(DEMANDE_REQUIRED);
       await tx.update(schema.memberships).set({ role: GROUP_MANAGER_ROLE }).where(eq(schema.memberships.id, m.id));
       await closeSessions(org);
@@ -364,18 +402,21 @@ async function listGroupableUnscoped(adminUserId: string, dbx: DB = defaultDb): 
     })
     .from(schema.establishments)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
-    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false)))
+    .where(
+      and(
+        isNull(schema.organizations.deletedAt),
+        eq(schema.organizations.isDemo, false),
+        ne(schema.organizations.name, PURGED_SIGNUP_NAME),
+      ),
+    )
     .orderBy(asc(schema.organizations.name), asc(schema.establishments.name));
-  const out: GroupableClient[] = [];
+  const byOrg = new Map<string, GroupableClient>();
   for (const r of rows) {
-    let c = out.find((x) => x.id === r.orgId);
-    if (!c) {
-      c = { id: r.orgId, name: r.orgName, establishments: [] };
-      out.push(c);
-    }
+    const c = byOrg.get(r.orgId) ?? { id: r.orgId, name: r.orgName, establishments: [] };
     c.establishments.push({ id: r.id, name: r.name });
+    byOrg.set(r.orgId, c);
   }
-  return out;
+  return [...byOrg.values()];
 }
 
 /** Noms des groupes dont une personne est gérante (sélecteur sous le logo). */
@@ -391,10 +432,21 @@ async function managedGroupNamesUnscoped(userId: string, dbx: DB = defaultDb): P
 
 /* ───────────── Écriture (super-administrateur) ───────────── */
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/**
+ * Une seule écriture de groupe à la fois. Les accès d'un gérant se calculent sur tous ses groupes : deux gestes simultanés
+ * (deux onglets, double appui) se perdaient l'un l'autre et pouvaient laisser un accès en trop ou en moins.
+ */
+const inGroups = <T>(dbx: DB, run: (tx: Tx) => Promise<T>): Promise<T> =>
+  dbx.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('establishment-groups'))`);
+    return run(tx);
+  });
+
 async function createGroupUnscoped(adminUserId: string, name: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);
   const n = parse(nameSchema, name);
-  return dbx.transaction(async (tx) => {
+  return inGroups(dbx, async (tx) => {
     const [dup] = await tx
       .select({ id: schema.establishmentGroups.id })
       .from(schema.establishmentGroups)
@@ -424,8 +476,8 @@ async function renameGroupUnscoped(
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
   const n = parse(nameSchema, name);
-  const g = await loadGroup(dbx, groupId);
-  await dbx.transaction(async (tx) => {
+  await inGroups(dbx, async (tx) => {
+    const g = await loadGroup(tx, groupId);
     const [dup] = await tx
       .select({ id: schema.establishmentGroups.id })
       .from(schema.establishmentGroups)
@@ -437,6 +489,7 @@ async function renameGroupUnscoped(
       )
       .limit(1);
     if (dup) throw new PlatformActionError("Un groupe porte déjà ce nom.");
+    if (g.name === n) return;
     await tx.update(schema.establishmentGroups).set({ name: n }).where(eq(schema.establishmentGroups.id, g.id));
     await writeAudit(tx, {
       organizationId: null,
@@ -451,26 +504,56 @@ async function renameGroupUnscoped(
   });
 }
 
-/** Établissements du groupe (remplace la sélection) ; les accès des gérants suivent aussitôt. */
+/**
+ * Établissements du groupe ; les accès des gérants suivent aussitôt. `seen` : ceux du groupe à l'ouverture de la page. Seuls les
+ * changements faits sur cette page s'appliquent : un établissement ajouté entre-temps depuis la fiche d'un client était retiré
+ * sans un mot, et le gérant perdait son accès (C14-072). Sans `seen`, la sélection remplace tout.
+ */
 async function setGroupEstablishmentsUnscoped(
   adminUserId: string,
   groupId: string,
   establishmentIds: readonly string[],
-  meta: Meta = { ip: null },
+  meta: Meta & { seen?: readonly string[] } = { ip: null },
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const g = await loadGroup(dbx, groupId);
-  const ids = [...new Set(establishmentIds.filter(isUuid))];
-  const kept = ids.length
+  return inGroups(dbx, async (tx) => {
+    const g = await loadGroup(tx, groupId);
+    const before = await establishmentsOf(tx, g.id);
+    const { seen } = meta;
+    const wanted = seen
+      ? [
+          // Coché et déjà là à l'ouverture, mais retiré entre-temps ailleurs : reste retiré.
+          ...establishmentIds.filter((id) => !seen.includes(id) || before.includes(id)),
+          ...before.filter((id) => !seen.includes(id)),
+        ]
+      : establishmentIds;
+    const kept = await assertGroupable(tx, wanted);
+    return replaceEstablishments(tx, adminUserId, g.id, before, kept, meta);
+  });
+}
+
+const establishmentsOf = async (tx: Tx, groupId: string) =>
+  (
+    await tx
+      .select({ id: schema.establishmentGroupEstablishments.establishmentId })
+      .from(schema.establishmentGroupEstablishments)
+      .where(eq(schema.establishmentGroupEstablishments.groupId, groupId))
+  ).map((r) => r.id);
+
+/** Établissements choisis, tous ouverts et réels ; sinon refus. */
+async function assertGroupable(tx: Tx, establishmentIds: readonly string[]): Promise<string[]> {
+  const ids = [...new Set(establishmentIds)];
+  const valid = ids.filter(isUuid);
+  const kept = valid.length
     ? (
-        await dbx
+        await tx
           .select({ id: schema.establishments.id })
           .from(schema.establishments)
           .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
           .where(
             and(
-              inArray(schema.establishments.id, ids),
+              inArray(schema.establishments.id, valid),
               isNull(schema.organizations.deletedAt),
               eq(schema.organizations.isDemo, false),
             ),
@@ -478,37 +561,73 @@ async function setGroupEstablishmentsUnscoped(
       ).map((r) => r.id)
     : [];
   if (kept.length !== ids.length) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
-  return dbx.transaction(async (tx) => {
-    const t = tx;
-    const before = (
-      await tx
-        .select({ id: schema.establishmentGroupEstablishments.establishmentId })
-        .from(schema.establishmentGroupEstablishments)
-        .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
-    ).map((r) => r.id);
+  return kept;
+}
+
+async function replaceEstablishments(
+  tx: Tx,
+  adminUserId: string,
+  groupId: string,
+  before: string[],
+  kept: string[],
+  meta: Meta,
+): Promise<string[]> {
+  // Sélection inchangée : aucune ligne de journal, mais les accès des gérants sont quand même remis d'accord.
+  const same = before.length === kept.length && kept.every((id) => before.includes(id));
+  if (!same) {
     await tx
       .delete(schema.establishmentGroupEstablishments)
-      .where(eq(schema.establishmentGroupEstablishments.groupId, g.id));
+      .where(eq(schema.establishmentGroupEstablishments.groupId, groupId));
     if (kept.length)
       await tx
         .insert(schema.establishmentGroupEstablishments)
-        .values(kept.map((establishmentId) => ({ groupId: g.id, establishmentId })));
+        .values(kept.map((establishmentId) => ({ groupId, establishmentId })));
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
       action: "platform.group_establishments",
       entityType: "establishment_group",
-      entityId: g.id,
+      entityId: groupId,
       before: { establishments: before },
       after: { establishments: kept },
       ip: meta.ip,
     });
-    for (const u of await managersOf(t, g.id)) await syncManager(t, adminUserId, u, meta);
-    return kept;
-  });
+  }
+  const removeOnly = !same && kept.every((id) => before.includes(id));
+  for (const u of await managersOf(tx, groupId)) await syncManager(tx, adminUserId, u, { ...meta, removeOnly });
+  return kept;
 }
 
-export type GroupInvite = { created: boolean; token: string | null; emailed: boolean; organizationId: string };
+export type GroupInvite = {
+  created: boolean;
+  token: string | null;
+  emailed: boolean;
+  organizationId: string;
+  /** Établissements du groupe que son accès propre chez un client ne lui ouvre pas (le groupe n'y touche jamais). */
+  notOpened: string[];
+};
+
+/** Accès propre limité à d'autres établissements : l'écran annonçait à tort « voit tous les établissements » (C14-107). */
+async function notOpenedFor(tx: Tx, groupId: string, userId: string): Promise<string[]> {
+  const E = schema.establishments,
+    M = schema.memberships,
+    GE = schema.establishmentGroupEstablishments;
+  const rows = await tx
+    .select({ name: E.name })
+    .from(GE)
+    .innerJoin(E, eq(E.id, GE.establishmentId))
+    .innerJoin(M, and(eq(M.organizationId, E.organizationId), eq(M.userId, userId)))
+    .where(
+      and(
+        eq(GE.groupId, groupId),
+        eq(M.viaGroup, false),
+        eq(M.allEstablishments, false),
+        sql`not exists (select 1 from ${schema.membershipEstablishments} me where me.membership_id = ${M.id} and me.establishment_id = ${E.id})`,
+      ),
+    )
+    .orderBy(asc(E.name));
+  return rows.map((r) => r.name);
+}
 
 /**
  * Ajoute un gérant au groupe. Adresse inconnue : compte créé et lien pour choisir son mot de passe (envoyé par e-mail si une
@@ -524,20 +643,22 @@ async function addGroupManagerUnscoped(
 ): Promise<GroupInvite> {
   await assertPlatformAdmin(adminUserId, dbx);
   const d = parse(groupManagerSchema, input);
-  const g = await loadGroup(dbx, groupId);
-  const [first] = await dbx
-    .select({ org: schema.establishments.organizationId })
-    .from(schema.establishmentGroupEstablishments)
-    .innerJoin(
-      schema.establishments,
-      eq(schema.establishments.id, schema.establishmentGroupEstablishments.establishmentId),
-    )
-    .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
-    .orderBy(asc(schema.establishments.name))
-    .limit(1);
-  if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
-  return dbx.transaction(async (tx) => {
+  return inGroups(dbx, async (tx) => {
     const t = tx;
+    const g = await loadGroup(tx, groupId);
+    const [first] = await tx
+      .select({ org: schema.establishments.organizationId, suspendedAt: schema.organizations.suspendedAt })
+      .from(schema.establishmentGroupEstablishments)
+      .innerJoin(
+        schema.establishments,
+        eq(schema.establishments.id, schema.establishmentGroupEstablishments.establishmentId),
+      )
+      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
+      .where(and(eq(schema.establishmentGroupEstablishments.groupId, g.id), isNull(schema.organizations.deletedAt)))
+      // Invitation rattachée à un client ouvert : les e-mails d'un client suspendu ne partent pas (C14-057).
+      .orderBy(sql`${schema.organizations.suspendedAt} IS NOT NULL`, asc(schema.establishments.name))
+      .limit(1);
+    if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
     let [u] = await tx
       .select(userColumns)
       .from(schema.users)
@@ -576,7 +697,7 @@ async function addGroupManagerUnscoped(
         createdBy: adminUserId,
       });
       const cfg = await teamMailConfig(first.org, t);
-      if (cfg)
+      if (cfg && !first.suspendedAt)
         emailed = await enqueueMail(
           tx,
           first.org,
@@ -604,8 +725,21 @@ async function addGroupManagerUnscoped(
       after: { userId: user.id, created, invite: !!token, emailed },
       ip: meta.ip,
     });
-    return { created, token, emailed, organizationId: first.org };
+    return { created, token, emailed, organizationId: first.org, notOpened: await notOpenedFor(tx, g.id, user.id) };
   });
+}
+
+/**
+ * Gérant invité par erreur puis retiré : sans aucun accès restant, son lien d'invitation ne doit plus ouvrir de compte (C14-058).
+ */
+async function closeInviteWithoutAccess(tx: Tx, userId: string) {
+  const [left] = await tx
+    .select({ id: schema.memberships.id })
+    .from(schema.memberships)
+    .where(eq(schema.memberships.userId, userId))
+    .limit(1);
+  if (left) return;
+  await closeInvites(tx, userId);
 }
 
 /** Retire un gérant du groupe : ses accès venus de ce groupe disparaissent (ceux d'autres groupes et du restaurant restent). */
@@ -617,9 +751,9 @@ async function removeGroupManagerUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const g = await loadGroup(dbx, groupId);
   if (!isUuid(userId)) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
-  await dbx.transaction(async (tx) => {
+  await inGroups(dbx, async (tx) => {
+    const g = await loadGroup(tx, groupId);
     const del = await tx
       .delete(schema.establishmentGroupManagers)
       .where(
@@ -627,7 +761,8 @@ async function removeGroupManagerUnscoped(
       )
       .returning();
     if (!del.length) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
-    await syncManager(tx, adminUserId, userId, meta);
+    await syncManager(tx, adminUserId, userId, { ...meta, removeOnly: true });
+    await closeInviteWithoutAccess(tx, userId);
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
@@ -648,12 +783,15 @@ async function deleteGroupUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const g = await loadGroup(dbx, groupId);
-  await dbx.transaction(async (tx) => {
+  await inGroups(dbx, async (tx) => {
     const t = tx;
+    const g = await loadGroup(tx, groupId);
     const users = await managersOf(t, g.id);
     await tx.delete(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, g.id));
-    for (const u of users) await syncManager(t, adminUserId, u, meta);
+    for (const u of users) {
+      await syncManager(t, adminUserId, u, { ...meta, removeOnly: true });
+      await closeInviteWithoutAccess(tx, u);
+    }
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
@@ -691,16 +829,15 @@ async function setEstablishmentInGroupUnscoped(
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
   if (!isUuid(establishmentId)) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
-  const g = await loadGroup(dbx, groupId);
-  const current = (
-    await dbx
-      .select({ id: schema.establishmentGroupEstablishments.establishmentId })
-      .from(schema.establishmentGroupEstablishments)
-      .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
-  ).map((r) => r.id);
-  if (current.includes(establishmentId) === inGroup) return current;
-  const next = inGroup ? [...current, establishmentId] : current.filter((id) => id !== establishmentId);
-  return setGroupEstablishmentsUnscoped(adminUserId, g.id, next, meta, dbx);
+  return inGroups(dbx, async (tx) => {
+    const g = await loadGroup(tx, groupId);
+    const current = await establishmentsOf(tx, g.id);
+    if (current.includes(establishmentId) === inGroup) return current;
+    const next = inGroup
+      ? [...current, ...(await assertGroupable(tx, [establishmentId]))]
+      : current.filter((id) => id !== establishmentId);
+    return replaceEstablishments(tx, adminUserId, g.id, current, next, meta);
+  });
 }
 
 export const setGroupEstablishments = (...a: Parameters<typeof setGroupEstablishmentsUnscoped>) =>

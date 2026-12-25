@@ -13,12 +13,13 @@ import { GUIDES, guidePath } from "@/lib/site/guides";
 import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { APP_ID, breadcrumb } from "@/lib/site/schema";
 import { siteUrl } from "@/lib/site/url";
+import { frShown } from "@/lib/site/typo";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = moduleBySlug((await params).slug);
-  if (!m) return {};
+  if (!m) return { title: "Page introuvable", robots: { index: false, follow: false } };
   return sitePageMeta({
     title: m.seoTitle,
     description: m.seoDescription,
@@ -98,11 +99,11 @@ export default async function ModulePage({ params }: Props) {
         <Captured />
       </div>
 
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap st-serre py-24 sm:py-32">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:items-center">
           <div>
             <p className="st-eyebrow" data-reveal>
-              Avant ALTAIR
+              Ce qui change
             </p>
             <h2 className="st-h2 mt-4 !text-[clamp(1.9rem,4vw,3.2rem)]" data-reveal style={delay(80)}>
               {m.title}
@@ -135,21 +136,23 @@ export default async function ModulePage({ params }: Props) {
         </div>
       </section>
 
-      <section className="border-y border-border bg-bg py-24 sm:py-32">
+      <section className="st-serre border-y border-border bg-bg py-24 sm:py-32">
         <div className="st-wrap">
           <SectionHead
             eyebrow="Fonctionnalités"
-            title={`Tout ce que fait ${m.name}.`}
+            title={`Tout ce que fait le module ${m.name}.`}
             lead="Chaque fonction ci-dessous est en service aujourd'hui."
           />
-          <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul
+            className={`st-bloc st-fonctions mt-14 grid gap-4 sm:grid-cols-2 ${m.features.length % 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
+          >
             {m.features.map((f, i) => (
               <li key={f.title} className="st-card st-spot st-tilt p-6" data-reveal style={delay((i % 3) * 90)}>
                 <span className="num font-display text-sm font-bold" style={{ color: m.color }}>
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <h3 className="mt-3 font-display text-lg font-bold tracking-[-0.02em]">{f.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{f.text}</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{frShown(f.text)}</p>
               </li>
             ))}
           </ul>
@@ -157,32 +160,35 @@ export default async function ModulePage({ params }: Props) {
       </section>
 
       {m.shots.extra.length > 0 && (
-        <section className="st-wrap space-y-24 py-24 sm:space-y-32 sm:py-32">
-          {m.shots.extra.map((s, i) => (
-            <div
-              key={s.src}
-              className={`grid items-center gap-10 ${i % 2 ? "lg:grid-cols-[1.7fr_1fr] lg:[&>*:first-child]:order-2" : "lg:grid-cols-[1fr_1.7fr]"}`}
-            >
-              <div data-reveal={i % 2 ? "right" : "left"}>
-                <p className="st-eyebrow">Dans l&apos;application</p>
-                <p className="st-h3 mt-3 font-display">{s.alt}.</p>
+        <section className="st-wrap st-serre py-24 sm:py-32">
+          {/* Au téléphone, les écrans se glissent du doigt au lieu de s'empiler : la zone se prend aussi au clavier. */}
+          <div className="st-ecrans space-y-24 sm:space-y-32" tabIndex={0} role="region" aria-label="Écrans du module">
+            {m.shots.extra.map((s, i) => (
+              <div
+                key={s.src}
+                className={`grid items-center gap-10 ${i % 2 ? "lg:grid-cols-[1.7fr_1fr] lg:[&>*:first-child]:order-2" : "lg:grid-cols-[1fr_1.7fr]"}`}
+              >
+                <div data-reveal={i % 2 ? "right" : "left"}>
+                  <p className="st-eyebrow">Dans l&apos;application</p>
+                  <p className="st-h3 mt-3 font-display">{s.alt}.</p>
+                </div>
+                <div className="relative" data-reveal="scale">
+                  <div
+                    aria-hidden
+                    className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
+                    style={{ background: m.soft }}
+                  />
+                  <AdaptiveShot shot={s} />
+                </div>
               </div>
-              <div className="relative" data-reveal="scale">
-                <div
-                  aria-hidden
-                  className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
-                  style={{ background: m.soft }}
-                />
-                <AdaptiveShot shot={s} />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
           <Captured />
         </section>
       )}
 
       {m.moments && (
-        <section className="py-24 sm:py-32">
+        <section className="st-serre py-24 sm:py-32">
           <div className="st-wrap">
             <SectionHead eyebrow="Sur le terrain" title="Pensé pour les vraies journées d'une cuisine." />
             <ul className="mt-14 grid gap-4 sm:grid-cols-2">
@@ -194,7 +200,7 @@ export default async function ModulePage({ params }: Props) {
                   style={delay(i * 100)}
                 >
                   <h3 className="font-display text-xl font-bold text-fg">{x.title}</h3>
-                  <p className="mt-2 text-body leading-relaxed text-muted">{x.text}</p>
+                  <p className="mt-2 text-body leading-relaxed text-muted">{frShown(x.text)}</p>
                 </li>
               ))}
             </ul>
@@ -202,19 +208,21 @@ export default async function ModulePage({ params }: Props) {
         </section>
       )}
 
-      <section className="ink st-night py-24 sm:py-32">
+      <section className="ink st-night st-serre py-24 sm:py-32">
         <div aria-hidden className="st-aurora" />
         <div aria-hidden className="st-stars" />
         <div className="st-wrap">
           <SectionHead eyebrow="Au quotidien" title="Concrètement, dans votre restaurant." />
-          <ol className="mt-14 grid gap-4 md:grid-cols-3">
+          <ol
+            className={`mt-14 grid gap-4 ${m.useCases.length === 2 ? "mx-auto max-w-4xl md:grid-cols-2" : "md:grid-cols-3"}`}
+          >
             {m.useCases.map((u, i) => (
               <li key={u.who} className="st-glass st-spot rounded-sheet p-7" data-reveal style={delay(i * 120)}>
                 <p className="font-display text-5xl font-extrabold text-white/20" aria-hidden>
                   {i + 1}
                 </p>
                 <h3 className="mt-3 font-display text-xl font-bold">{u.who}</h3>
-                <p className="mt-2 text-body leading-relaxed text-white/70">{u.text}</p>
+                <p className="mt-2 text-body leading-relaxed text-white/70">{frShown(u.text)}</p>
               </li>
             ))}
           </ol>
@@ -245,12 +253,12 @@ export default async function ModulePage({ params }: Props) {
       <section className="border-t border-border bg-bg py-20">
         <div className="st-wrap">
           <p className="text-center font-display text-2xl font-bold tracking-[-0.02em]">Continuer la visite</p>
-          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((o) => (
               <li key={o.slug}>
                 <Link
                   href={`/decouvrir/modules/${o.slug}`}
-                  className="st-card st-spot st-tilt flex h-full items-center gap-4 p-5"
+                  className="st-card st-spot st-tilt st-ligne flex h-full items-center gap-4 p-5"
                 >
                   <span
                     className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white"

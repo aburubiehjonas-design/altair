@@ -1,17 +1,15 @@
 /**
  * Mot de passe oublié.
  * - Demande publique par e-mail : réponse identique que le compte existe ou non (pas d'énumération), limitation par adresse IP
- *   et 3 demandes par heure et par compte ; lien valable 1 heure, envoyé par la boîte Gmail de son organisation : la seule dont elle est
- *   membre, ou celle dont elle est propriétaire. Jamais par la boîte d'une autre organisation de restaurant (qui lirait le lien dans
- *   ses « Envoyés »).
- * - Seule exception : un restaurant qui n'a pas sa propre boîte Gmail fait envoyer le lien par la boîte de la plateforme,
- *   UNIQUEMENT si cette boîte appartient à une organisation de test (`is_test`, la société qui exploite ALTAIR : ses
- *   administrateurs sont déjà les administrateurs de la plateforme). Pour un compte du restaurant déjà utilisé (salariés
- *   compris depuis v0.376), sans nom dans l'e-mail, au plus PLATFORM_RESET_MAX_PER_ORG_HOUR envois par heure et par
- *   restaurant et PLATFORM_RESET_MAX_PER_HOUR en tout dans cette boîte. Le lien n'est jamais lisible par l'organisation de test :
- *   le texte de l'e-mail est effacé de la file dès l'envoi ou l'échec définitif (au plus tard 2 heures après), et Équipe › E-mails
- *   ne montre que le destinataire et l'objet ; Gmail en garde toutefois une copie dans « Envoyés » de cette boîte (K-090, ADR-071).
- * - Lien donné par l'administrateur depuis Administration › Membres (valable 24 heures), quand l'e-mail n'est pas configuré.
+ *   et 3 demandes par heure et par compte ; lien valable 1 heure.
+ * - Boîte qui envoie (C13-079) : celle de la plateforme d'abord, UNIQUEMENT si elle appartient à une organisation de test
+ *   (`is_test`, la société qui exploite ALTAIR). Un lien personnel ne laisse pas de copie dans une
+ *   boîte partagée. Texte fixe, sans nom, au plus PLATFORM_RESET_MAX_PER_ORG_HOUR envois
+ *   par heure et par restaurant et PLATFORM_RESET_MAX_PER_HOUR en tout ; le texte est effacé de la file dès l'envoi ou l'échec
+ *   définitif (au plus tard 2 heures après) ; Gmail en garde une copie dans « Envoyés » de cette boîte (K-090, ADR-071).
+ * - À défaut (pas de boîte de la plateforme, compte jamais utilisé), la boîte de son organisation : la seule dont la personne est
+ *   membre, ou celle dont elle est propriétaire. Jamais celle d'une autre organisation de restaurant.
+ * - Lien donné par l'administrateur depuis Réglages › Équipe et accès (valable 24 heures), quand l'e-mail n'est pas configuré.
  * Le nouveau mot de passe ferme toutes les sessions ; on se reconnecte ensuite (double authentification comprise). Aucune connexion automatique.
  */
 import { randomBytes } from "node:crypto";
@@ -19,7 +17,9 @@ import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { passwordResetMail } from "@/lib/mail/messages";
+import { eraseSignupDetails } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-center";
 import {
   clearAccountFailures,
   hashPassword,
@@ -31,6 +31,8 @@ import {
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { platformMail } from "@/lib/services/core/mail";
 import { DomainError } from "@/lib/errors";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
 export class ResetError extends DomainError {}
 export const RESET_EMAIL_MINUTES = 60;
@@ -39,6 +41,9 @@ export const RESET_MAX_PER_HOUR = 3;
 /** Limite globale des liens envoyés par la boîte de la plateforme (protège cette boîte contre l'envoi en masse). */
 export const PLATFORM_RESET_MAX_PER_HOUR = 30;
 type Meta = { ip: string | null; userAgent: string | null };
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/** Une demande à la fois quand la boîte d'ALTAIR compte ce qu'elle a déjà envoyé. */
+export const BOITE_PLATEFORME = "boite-plateforme";
 
 /**
  * Les comptes sont communs à toutes les organisations : un lien qui fixe le mot de passe (invitation, lien donné par un
@@ -84,18 +89,17 @@ async function releasePendingSignup(
     return false;
   const now = new Date();
   for (const o of outside) {
-    await dbx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
-    await dbx
-      .update(schema.organizations)
-      .set({ name: "Inscription non confirmée (effacée)" })
-      .where(eq(schema.organizations.id, o.orgId));
-    await writeAudit(dbx, {
-      organizationId: o.orgId,
-      userId: null,
-      action: "auth.signup_released",
-      entityType: "user",
-      entityId: user.id,
-      after: { reason: "adresse invitée par une autre organisation avant toute confirmation", by: organizationId },
+    await dbx.transaction(async (tx) => {
+      await tx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
+      await eraseSignupDetails(tx, o.orgId);
+      await writeAudit(tx, {
+        organizationId: o.orgId,
+        userId: null,
+        action: "auth.signup_released",
+        entityType: "user",
+        entityId: user.id,
+        after: { reason: "adresse invitée par une autre organisation avant toute confirmation", by: organizationId },
+      });
     });
   }
   await dbx
@@ -147,12 +151,14 @@ export async function assertAttachable(
  * organisation ; les invitations d'une autre organisation ne sont pas touchées.
  */
 export async function createResetToken(
-  tx: DB,
+  tx: Tx,
   organizationId: string,
   userId: string,
   createdBy: string,
   ttlMs: number,
 ) {
+  // Deux liens demandés au même instant : le second attend et annule le premier (C13-128).
+  await unSeulGeste(tx, `lien-compte:${userId}`);
   await tx
     .update(schema.accountInvites)
     .set({ usedAt: new Date() })
@@ -194,36 +200,42 @@ export async function requestPasswordReset(
     await recordFailure(meta.ip, "login", dbx);
     return { ok: true, sent: false };
   }
-  const [recent] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(schema.accountInvites)
-    .where(
-      and(
-        eq(schema.accountInvites.userId, user.id),
-        eq(schema.accountInvites.purpose, "reset"),
-        gt(schema.accountInvites.createdAt, new Date(Date.now() - 3_600_000)),
-      ),
-    );
-  if ((recent?.n ?? 0) >= RESET_MAX_PER_HOUR) return { ok: true, sent: false };
-  const orgs = await dbx
-    .select({ organizationId: schema.memberships.organizationId, role: schema.memberships.role })
-    .from(schema.memberships)
-    .where(eq(schema.memberships.userId, user.id))
-    .orderBy(asc(schema.memberships.createdAt), asc(schema.memberships.id));
-  // Une seule boîte possible : celle de sa seule organisation, sinon celle d'une organisation dont la personne est propriétaire.
-  // Sinon rien n'est envoyé (la personne demande un lien à son administrateur).
-  const home = orgs.length === 1 ? orgs[0] : orgs.find((o) => o.role === "owner");
-  if (home) {
-    const { organizationId } = home;
-    // Boîte de son organisation ; à défaut, pour un restaurant inscrit en ligne, la boîte de la plateforme si elle appartient à
-    // l'exploitant (organisation de test). Jamais la boîte d'un autre restaurant, qui pourrait lire le lien dans ses « Envoyés ».
-    const own = await activeMailConfig(organizationId, dbx);
-    const box: { organizationId: string; cfg: MailConfig; kind: string; via: "organisation" | "plateforme" } | null =
-      own
-        ? { organizationId, cfg: own, kind: "invitation", via: "organisation" }
-        : await platformResetMailbox(dbx, organizationId, user);
-    if (!box) return { ok: true, sent: false };
-    const sent = await dbx.transaction(async (tx) => {
+  // Limites par compte, par restaurant et de la boîte d'ALTAIR : tenues même si les demandes arrivent ensemble (C13-128).
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `lien-compte:${user.id}`);
+    const [recent] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.accountInvites)
+      .where(
+        and(
+          eq(schema.accountInvites.userId, user.id),
+          eq(schema.accountInvites.purpose, "reset"),
+          gt(schema.accountInvites.createdAt, new Date(Date.now() - 3_600_000)),
+        ),
+      );
+    if ((recent?.n ?? 0) >= RESET_MAX_PER_HOUR) return { ok: true, sent: false };
+    const orgs = await tx
+      .select({ organizationId: schema.memberships.organizationId, role: schema.memberships.role })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.userId, user.id))
+      .orderBy(asc(schema.memberships.createdAt), asc(schema.memberships.id));
+    // Une seule boîte possible : celle de sa seule organisation, sinon celle d'une organisation dont la personne est propriétaire.
+    // Sinon rien n'est envoyé (la personne demande un lien à son administrateur).
+    const home = orgs.length === 1 ? orgs[0] : orgs.find((o) => o.role === "owner");
+    if (home) {
+      const { organizationId } = home;
+      // Propriétaire ou administrateur : la boîte d'ALTAIR seulement, tant qu'elle existe (limite de l'heure comprise).
+      const direction = home.role === "owner" || home.role === "admin";
+      const platform = await platformResetMailbox(tx, organizationId, user, direction);
+      if (platform === "limite" && direction) return { ok: true, sent: false };
+      const own = platform && platform !== "limite" ? null : await activeMailConfig(organizationId, tx);
+      const box: { organizationId: string; cfg: MailConfig; kind: string; via: "organisation" | "plateforme" } | null =
+        platform && platform !== "limite"
+          ? platform
+          : own
+            ? { organizationId, cfg: own, kind: "invitation", via: "organisation" }
+            : null;
+      if (!box) return { ok: true, sent: false };
       const { token, expiresAt } = await createResetToken(
         tx,
         organizationId,
@@ -259,18 +271,17 @@ export async function requestPasswordReset(
           ...(box.via === "plateforme" ? { via: "plateforme", mailOrganizationId: box.organizationId } : {}),
         },
       });
-      return ok;
-    });
-    return { ok: true, sent, organizationId: box.organizationId };
-  }
-  return { ok: true, sent: false };
+      return { ok: true, sent: ok, organizationId: box.organizationId };
+    }
+    return { ok: true, sent: false };
+  });
 }
 
 /** Liens de nouveau mot de passe envoyés par la boîte de la plateforme pour un même restaurant, par heure (v0.376). */
 export const PLATFORM_RESET_MAX_PER_ORG_HOUR = 10;
 
 /**
- * Boîte de la plateforme pour le lien de nouveau mot de passe d'un compte dont le restaurant n'a pas de Gmail à lui, ou null.
+ * Boîte de la plateforme pour le lien de nouveau mot de passe, null si elle ne convient pas, « limite » si elle a trop envoyé.
  * v0.376 (demande du porteur, 12/12/2026 : « les salariés modifient leur mot de passe avec un lien reçu par e-mail ») : ouvert
  * aux comptes créés par le restaurant (Membres, accès salarié) et plus seulement au compte qui a fait l'inscription.
  * Conditions : compte appartenant à ce restaurant (créé par lui, aucune autre organisation : vérifié par l'appelant) et déjà
@@ -279,9 +290,10 @@ export const PLATFORM_RESET_MAX_PER_ORG_HOUR = 10;
  * PLATFORM_RESET_MAX_PER_ORG_HOUR liens par heure pour un même restaurant et PLATFORM_RESET_MAX_PER_HOUR en tout.
  * L'e-mail a un texte fixe sans aucun texte choisi par le restaurant (ni nom, « Bonjour, ») : un restaurant qui saisirait
  * l'adresse d'un tiers ne peut lui faire envoyer qu'un lien ALTAIR, au plus 3 fois par heure (limite par compte).
+ * Direction : un compte déjà connecté suffit, même créé par une autre organisation (propriétaire de plusieurs sociétés).
  */
 async function platformResetMailbox(
-  dbx: DB,
+  dbx: Tx,
   organizationId: string,
   user: {
     id: string;
@@ -289,8 +301,10 @@ async function platformResetMailbox(
     createdByOrganizationId: string | null;
     lastLoginAt: Date | null;
   },
+  direction: boolean,
 ) {
-  if (user.emailVerificationPending || user.createdByOrganizationId !== organizationId) return null;
+  if (user.emailVerificationPending) return null;
+  if (user.createdByOrganizationId !== organizationId && !(direction && user.lastLoginAt)) return null;
   if (!user.lastLoginAt) {
     const [proof] = await dbx
       .select({ id: schema.auditLog.id })
@@ -313,6 +327,7 @@ async function platformResetMailbox(
   if (!org || org.isDemo || org.suspendedAt) return null;
   const mail = await platformMail(dbx);
   if (!mail || !mail.isTest || mail.organizationId === organizationId) return null;
+  await unSeulGeste(dbx, BOITE_PLATEFORME);
   const hourAgo = new Date(Date.now() - 3_600_000);
   const [perOrg] = await dbx
     .select({ n: sql<number>`count(*)::int` })
@@ -325,7 +340,7 @@ async function platformResetMailbox(
         sql`${schema.auditLog.after}->>'via' = 'plateforme'`,
       ),
     );
-  if ((perOrg?.n ?? 0) >= PLATFORM_RESET_MAX_PER_ORG_HOUR) return null;
+  if ((perOrg?.n ?? 0) >= PLATFORM_RESET_MAX_PER_ORG_HOUR) return "limite" as const;
   const [r] = await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.emailOutbox)
@@ -336,7 +351,7 @@ async function platformResetMailbox(
         gt(schema.emailOutbox.createdAt, hourAgo),
       ),
     );
-  if ((r?.n ?? 0) >= PLATFORM_RESET_MAX_PER_HOUR) return null;
+  if ((r?.n ?? 0) >= PLATFORM_RESET_MAX_PER_HOUR) return "limite" as const;
   return { organizationId: mail.organizationId, cfg: mail.cfg, kind: PLATFORM_RESET_KIND, via: "plateforme" as const };
 }
 
@@ -359,13 +374,26 @@ export async function resetInfo(token: string, dbx: DB = defaultDb) {
   return r ? { name: r.user.displayName, email: r.user.email } : null;
 }
 
-export async function completePasswordReset(token: string, password: string, meta: Meta, dbx: DB = defaultDb) {
-  const policy = validatePasswordPolicy(password);
-  if (policy) throw new ResetError(policy);
+export async function completePasswordReset(
+  token: string,
+  password: string,
+  meta: Meta,
+  dbx: DB = defaultDb,
+  /** Notifications de l'appareil d'où part la demande : gardées s'il était déjà celui de la personne. */
+  keepPushId: string | null = null,
+) {
   const r = await loadReset(token, dbx);
   if (!r) throw new ResetError("Ce lien n'est plus valable. Refaites une demande de nouveau mot de passe.");
+  const policy = validatePasswordPolicy(password, r.user.email);
+  if (policy) throw new ResetError(policy);
   const passwordHash = await hashPassword(password);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    // Le compte d'abord, puis ses liens : même ordre que Mon compte, sinon deux gestes simultanés se bloquent.
+    await tx
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.id, r.user.id))
+      .for("no key update");
     const [used] = await tx
       .update(schema.accountInvites)
       .set({ usedAt: new Date() })
@@ -387,6 +415,8 @@ export async function completePasswordReset(token: string, password: string, met
       })
       .where(eq(schema.users.id, r.user.id));
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, r.user.id));
+    await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, r.user.id));
+    await forgetPushAfterPassword(r.user.id, keepPushId, tx as unknown as DB);
     // Audit sécurité S-02 : le compte protégé après des essais depuis plusieurs IP se rouvre avec le nouveau mot de passe.
     await clearAccountFailures(r.user.id, tx, [r.user.email, r.user.username]);
     await writeAudit(tx, {
@@ -397,5 +427,6 @@ export async function completePasswordReset(token: string, password: string, met
       entityId: r.user.id,
       ip: meta.ip,
     });
+    return { mailOrganizationId: await noticeAccountChange(tx, r.user.id, { kind: "mot_de_passe" }, meta) };
   });
 }

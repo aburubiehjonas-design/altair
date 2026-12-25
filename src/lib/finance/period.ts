@@ -1,10 +1,12 @@
 import { D } from "./decimal";
 import { FinancialInputError } from "./decimal";
 import type { Period } from "./data-status";
+import { memoize } from "@/lib/cache/memo";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-function toUTCDay(iso: string): number {
+/** Jour (nombre de jours depuis 1970) d'une date AAAA-MM-JJ vérifiée ; gardé en mémoire (audit vitesse du 23/12/2026). */
+const toUTCDay = memoize((iso: string): number => {
   if (!ISO.test(iso)) throw new FinancialInputError(`Date invalide « ${iso} » (attendu AAAA-MM-JJ)`);
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
   const t = Date.UTC(y, m - 1, d);
@@ -13,7 +15,7 @@ function toUTCDay(iso: string): number {
     throw new FinancialInputError(`Date inexistante « ${iso} »`);
   }
   return t / 86_400_000;
-}
+});
 
 export function assertPeriod(p: Period): void {
   if (toUTCDay(p.from) > toUTCDay(p.to))
@@ -42,11 +44,12 @@ export function prorataFactor(charge: Period, window: Period): D {
   return new D(overlapDays(charge, window)).div(total);
 }
 
+const isoOfDay = memoize((t: number): string => new Date(t * 86_400_000).toISOString().slice(0, 10));
+
 export function eachDay(p: Period): string[] {
   assertPeriod(p);
   const out: string[] = [];
-  for (let t = toUTCDay(p.from); t <= toUTCDay(p.to); t++) {
-    out.push(new Date(t * 86_400_000).toISOString().slice(0, 10));
-  }
+  const last = toUTCDay(p.to);
+  for (let t = toUTCDay(p.from); t <= last; t++) out.push(isoOfDay(t));
   return out;
 }

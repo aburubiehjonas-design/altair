@@ -1,3 +1,7 @@
+import { pourquoiManque } from "@/lib/help/manques";
+import { OpenedSince } from "@/components/ui/opened-since";
+import { lateSalesNotice } from "@/lib/home/late-sales";
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -6,11 +10,20 @@ import {
   budgetFromHistory,
   budgetVsActual,
   budgetYear,
+  budgetYearGoal,
   BudgetError,
   type BudgetLine,
   type HistoryPreview,
 } from "@/lib/services/finance/budget";
-import { BUDGET_BASES, BUDGET_BASIS_LABEL, Money, formatEUR, isBudgetBasis, type BudgetBasis } from "@/lib/finance";
+import {
+  BUDGET_BASES,
+  BUDGET_BASIS_LABEL,
+  Money,
+  formatEUR,
+  isBudgetBasis,
+  type BudgetBasis,
+  allMissing,
+} from "@/lib/finance";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { StatusBadge, formatFigure } from "@/components/finance/figure";
@@ -77,7 +90,8 @@ export default async function BudgetPage({
   const scope = await loadScope(s.ctx, sp);
   const today = todayParis();
   const rawM = typeof sp.m === "string" ? sp.m : "";
-  const month = isMonthKey(rawM) ? rawM : today.slice(0, 7);
+  // Un budget se saisit de 2000 à 2100 : une autre année dans l'adresse ouvre le mois en cours, pas une page d'erreur.
+  const month = isMonthKey(rawM) && /^(20|2100)/.test(rawM) ? rawM : today.slice(0, 7);
   const canEdit = hasPermission(s.ctx, "budget.manage");
   const b = await budgetVsActual(s.ctx, scope.establishmentIds, month, today);
   const single =
@@ -87,6 +101,7 @@ export default async function BudgetPage({
         ? scope.establishments[0]
         : undefined;
   const year = single ? await budgetYear(s.ctx, single.id, Number(month.slice(0, 4))) : null;
+  const goal = await budgetYearGoal(s.ctx, scope.establishmentIds, Number(month.slice(0, 4)), today);
   const hb: BudgetBasis = isBudgetBasis(sp.hb) ? sp.hb : "last_year";
   const hg = typeof sp.hg === "string" ? sp.hg : "";
   let preview: HistoryPreview | null = null;
@@ -154,7 +169,9 @@ export default async function BudgetPage({
         <CardTitle
           hint={
             b.current
-              ? `Mois en cours : ${pluriel(b.elapsed, "jour")} sur ${b.daysInMonth}. Les objectifs en montant et en couverts sont ramenés à la date du jour.`
+              ? b.elapsed
+                ? `Mois en cours : ${pluriel(b.elapsed, "jour terminé", "jours terminés")} sur ${b.daysInMonth}. Réalisé et objectif à date s'arrêtent à hier.`
+                : "Le mois commence aujourd'hui : la comparaison démarre demain, avec une première journée terminée."
               : "Mois complet."
           }
           action={
@@ -191,6 +208,19 @@ export default async function BudgetPage({
             </Alert>
           </div>
         )}
+        {b.salesLate.length > 0 && (
+          <div className="mb-3" data-late-sales>
+            <Alert tone="warning" title="Ventes pas toutes reçues : pas de retard annoncé">
+              {lateSalesNotice(
+                b.salesLate,
+                new Map(
+                  scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),
+                ),
+              )}{" "}
+              Le réalisé est trop bas et les coûts en % du CA trop hauts.
+            </Alert>
+          </div>
+        )}
         {b.purchasesGap && (
           <div className="mb-3" data-purchases-gap>
             <Alert tone="warning" title="Achats sans doute incomplets : les coûts paraissent trop bas">
@@ -202,65 +232,71 @@ export default async function BudgetPage({
             </Alert>
           </div>
         )}
-        <div className="overflow-x-auto">
-          <table className={tableClass}>
-            <thead>
-              <tr>
-                <th>Indicateur</th>
-                <th className="text-right">Objectif du mois</th>
-                {b.current && <th className="text-right">Objectif à date</th>}
-                <th className="text-right">Réalisé</th>
-                <th className="text-right">Écart</th>
-                <th>Statut</th>
-              </tr>
-            </thead>
-            <tbody>
-              {b.lines.map((l) => (
-                <tr key={l.key} data-budget-line={l.key}>
-                  <td>{l.label}</td>
-                  <td className="num text-right">{fmtTarget(l, l.target)}</td>
-                  {b.current && (
-                    <td className="num text-right text-muted">
-                      {l.unit === "percent" ? "—" : fmtTarget(l, l.targetToDate)}
-                    </td>
-                  )}
-                  <td className="num text-right">
-                    {l.actual.value === null ? (
-                      <span className="text-muted">Donnée manquante</span>
-                    ) : (
-                      formatFigure(l.actual)
-                    )}
-                  </td>
-                  <td
-                    className={`num text-right font-medium ${l.favourable === true ? "text-success" : l.favourable === false ? "text-danger" : "text-muted"}`}
-                    data-gap
-                  >
-                    {l.unit === "percent"
-                      ? l.gapPts === null
-                        ? "—"
-                        : `${l.gapPts.startsWith("-") ? "" : "+"}${l.gapPts.replace(".", ",")} pt`
-                      : l.attainment === null
-                        ? "—"
-                        : `${l.attainment.replace(".", ",")} % de l'objectif`}
-                  </td>
-                  <td>
-                    <StatusBadge status={l.actual.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-2 text-xs text-muted">
-          Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Coût
-          nourriture en % du CA nourriture et boissons en % du CA boissons (comme Mon argent) quand la caisse les
-          distingue, sinon du CA HT ; personnel en % du CA HT ; écart en points.
-        </p>
+        {(b.budgeted > 0 || !allMissing(b.lines.map((l) => l.actual))) && (
+          <>
+            <div className="overflow-x-auto">
+              <PhoneTable className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>Indicateur</th>
+                    <th className="text-right">Objectif du mois</th>
+                    {b.current && <th className="text-right">Objectif à date</th>}
+                    <th className="text-right">Réalisé</th>
+                    <th className="text-right">Écart</th>
+                    <th>Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.lines.map((l) => (
+                    <tr key={l.key} data-budget-line={l.key}>
+                      <td>{l.label}</td>
+                      <td className="num text-right">{fmtTarget(l, l.target)}</td>
+                      {b.current && (
+                        <td className="num text-right text-muted">
+                          {l.unit === "percent" ? "—" : fmtTarget(l, l.targetToDate)}
+                        </td>
+                      )}
+                      <td className="num text-right">
+                        {l.actual.value === null ? (
+                          <span data-manque={pourquoiManque(l.actual)} className="text-muted">
+                            Donnée manquante
+                          </span>
+                        ) : (
+                          formatFigure(l.actual)
+                        )}
+                      </td>
+                      <td
+                        className={`num text-right font-medium ${l.favourable === true ? "text-success" : l.favourable === false ? "text-danger" : "text-muted"}`}
+                        data-gap
+                      >
+                        {l.unit === "percent"
+                          ? l.gapPts === null
+                            ? "—"
+                            : `${l.gapPts.startsWith("-") ? "" : "+"}${l.gapPts.replace(".", ",")} pt`
+                          : l.attainment === null
+                            ? "—"
+                            : `${l.attainment.replace(".", ",")} % de l'objectif`}
+                      </td>
+                      <td>
+                        <StatusBadge status={l.actual.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </PhoneTable>
+            </div>
+            <p className="mt-2 text-xs text-muted">
+              Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Coût
+              nourriture en % du CA nourriture et boissons en % du CA boissons (comme Mon argent) quand la caisse les
+              distingue, sinon du CA HT ; personnel en % du CA HT ; écart en points.
+            </p>
+          </>
+        )}
       </Card>
 
       {single && (
         <Card className="mt-6" data-budget-history>
-          <CardTitle hint="ALTAIR part de votre historique (ventes, achats, charges, masse salariale) et applique le pourcentage choisi. Les charges variables (food, beverage, salaires) suivent le chiffre d'affaires ; les autres charges restent au niveau de la base.">
+          <CardTitle hint="ALTAIR part de vos chiffres passés et applique le pourcentage choisi. Les produits et les salaires montent avec les ventes ; les autres charges ne bougent pas.">
             Objectifs automatiques depuis l&apos;historique — {monthLabel(month)}
           </CardTitle>
           <form
@@ -325,7 +361,7 @@ export default async function BudgetPage({
                 )}
               </p>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Indicateur</th>
@@ -357,7 +393,7 @@ export default async function BudgetPage({
                       label="Coût nourriture"
                       base={
                         preview.base.food &&
-                        `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA)` : ""}`
+                        `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA${preview.base.foodRevenueHt ? " nourriture" : ""})` : ""}`
                       }
                       target={preview.targets.foodCostPct && pctFr(preview.targets.foodCostPct)}
                     />
@@ -366,7 +402,7 @@ export default async function BudgetPage({
                       label="Coût boissons"
                       base={
                         preview.base.beverage &&
-                        `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA)` : ""}`
+                        `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA${preview.base.drinksRevenueHt ? " boissons" : ""})` : ""}`
                       }
                       target={preview.targets.beverageCostPct && pctFr(preview.targets.beverageCostPct)}
                     />
@@ -380,12 +416,13 @@ export default async function BudgetPage({
                       target={preview.targets.laborCostPct && pctFr(preview.targets.laborCostPct)}
                     />
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               {preview.targets.chargesHt && (
                 <p className="text-xs text-muted">
                   Charges visées = charges fixes {eur(preview.targets.fixedChargesHt!)} + charges variables{" "}
-                  {eur(preview.targets.variableChargesHt!)} (food, beverage et salaires au même ratio que la base).
+                  {eur(preview.targets.variableChargesHt!)} (nourriture, boissons et salaires au même ratio que la
+                  base).
                 </p>
               )}
               {preview.targets.missing.length > 0 && (
@@ -422,7 +459,7 @@ export default async function BudgetPage({
                   </p>
                 )}
                 <div className="mt-2 overflow-x-auto">
-                  <table className={tableClass}>
+                  <PhoneTable className={tableClass}>
                     <thead>
                       <tr>
                         <th>Jour</th>
@@ -440,7 +477,9 @@ export default async function BudgetPage({
                             {d.baseRevenueHt ? (
                               eur(d.baseRevenueHt)
                             ) : (
-                              <span className="text-muted">Donnée manquante</span>
+                              <span data-manque="Aucune vente connue le jour comparé." className="text-muted">
+                                Donnée manquante
+                              </span>
                             )}
                           </td>
                           <td className="num text-right font-medium">
@@ -449,7 +488,7 @@ export default async function BudgetPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
               </details>
               <p className="text-xs text-muted">
@@ -457,6 +496,44 @@ export default async function BudgetPage({
                 officielle reste Pennylane.
               </p>
             </div>
+          )}
+        </Card>
+      )}
+
+      {goal.any && (
+        <Card className="mt-6" data-budget-goal-year={goal.year}>
+          <CardTitle hint="Le total de vos objectifs du mois. Le mois en cours compte seulement les jours terminés. Le réalisé est l'estimation d'ALTAIR.">
+            Objectif de chiffre d&apos;affaires {goal.year}
+          </CardTitle>
+          <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
+            {(
+              [
+                ["Objectif de l'année", goal.target && eur(goal.target)],
+                ["Objectif à hier", goal.targetToDate && eur(goal.targetToDate)],
+                ["Réalisé estimé", goal.actual?.value ? eur(goal.actual.value) : null],
+                ["Objectif atteint", goal.attainment && pctFr(goal.attainment)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-muted">{label}</dt>
+                <dd className="num mt-0.5 text-lg font-semibold">
+                  {value ?? <span className="text-sm font-normal text-muted">Donnée manquante</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {goal.unknownMonths.length > 0 && (
+            <p className="mt-3 text-sm text-warning" data-goal-unknown>
+              Aucune vente connue en{" "}
+              {goal.unknownMonths.map((m) => MONTHS[Number(m.slice(5, 7)) - 1]!.toLowerCase()).join(", ")} : le réalisé
+              est incomplet, le pourcentage atteint n&apos;est pas calculé.
+            </p>
+          )}
+          {goal.missingMonths.length > 0 && (
+            <p className="mt-3 text-sm text-muted" data-goal-missing>
+              Objectif à compléter :{" "}
+              {goal.missingMonths.map((m) => MONTHS[Number(m.slice(5, 7)) - 1]!.toLowerCase()).join(", ")}.
+            </p>
           )}
         </Card>
       )}
@@ -487,7 +564,7 @@ export default async function BudgetPage({
                       ? [
                           y.budget.revenueHt && `CA ${eur(y.budget.revenueHt)}`,
                           y.budget.covers !== null && `${y.budget.covers} couverts`,
-                          y.budget.foodCostPct && `food ${pctFr(input(y.budget.foodCostPct))}`,
+                          y.budget.foodCostPct && `nourriture ${pctFr(input(y.budget.foodCostPct))}`,
                         ]
                           .filter(Boolean)
                           .join(" · ") || "Objectif partiel"
@@ -501,6 +578,7 @@ export default async function BudgetPage({
                     submit="Enregistrer"
                     className="mt-3 space-y-3"
                   >
+                    <OpenedSince />
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                       <div>
                         <Label htmlFor={`rv-${y.month}`}>CA HT (€)</Label>

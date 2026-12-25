@@ -1,3 +1,5 @@
+import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
+import { versionActualite } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,7 +17,10 @@ import {
   type GooglePostStatus,
   type PostFacts,
 } from "@/lib/google-posts/rules";
-import { GooglePostError, accessState, getGooglePost, publishReadiness } from "@/lib/services/marketing/google-posts";
+import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { getGooglePost } from "@/lib/services/marketing/google-posts";
+import { postStateLabel } from "@/lib/google/moderation";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -43,6 +48,8 @@ const stamp = (d: Date) =>
     hour: "2-digit",
     minute: "2-digit",
   });
+
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
 export default async function GooglePostPage({
   params,
@@ -76,23 +83,27 @@ export default async function GooglePostPage({
               {p.status === "brouillon" && (
                 <ActionForm
                   action={approveGooglePostAction}
-                  hidden={{ id: p.id }}
+                  hidden={{ id: p.id, vue: versionActualite(p) }}
                   submit="Valider"
                   pending="Validation…"
                   buttonClass={small}
                   className="space-y-0"
-                />
+                >
+                  <EnregistrerDabord zone="modifier-actualite" vue={versionActualite(p)} />
+                </ActionForm>
               )}
               {(p.status === "brouillon" || p.status === "planifie") &&
                 (ready.ready ? (
                   <ActionForm
                     action={publishGooglePostNowAction}
-                    hidden={{ id: p.id }}
+                    hidden={{ id: p.id, vue: versionActualite(p) }}
                     submit="Publier maintenant"
                     pending="…"
                     buttonClass={small}
                     className="space-y-0"
-                  />
+                  >
+                    <EnregistrerDabord zone="modifier-actualite" vue={versionActualite(p)} />
+                  </ActionForm>
                 ) : (
                   <button type="button" disabled className={small} title={ready.text} data-disabled-reason={ready.code}>
                     Publier maintenant
@@ -101,7 +112,8 @@ export default async function GooglePostPage({
               {(p.status === "brouillon" || p.status === "bloque") && p.source !== "manuel" && (
                 <ActionForm
                   action={regenerateGooglePostAction}
-                  hidden={{ id: p.id }}
+                  hidden={{ id: p.id, vue: versionActualite(p) }}
+                  confirm="Proposer un autre texte ? Celui qui est affiché sera remplacé, avec vos corrections."
                   submit="Régénérer le texte"
                   pending="Rédaction…"
                   buttonClass={small}
@@ -116,7 +128,9 @@ export default async function GooglePostPage({
                   pending="…"
                   buttonClass={small}
                   className="space-y-0"
-                />
+                >
+                  <EnregistrerDabord zone="modifier-actualite" vue={versionActualite(p)} />
+                </ActionForm>
               )}
               {editable && (
                 <ActionForm
@@ -137,7 +151,7 @@ export default async function GooglePostPage({
                     hidden={{ id: p.id }}
                     submit="Retirer de Google"
                     pending="…"
-                    confirm="Retirer cette actualité de votre fiche Google ?"
+                    confirm="Retirer cette actualité de votre fiche Google ? Vos clients ne la verront plus."
                     buttonClass={`${small} text-danger`}
                     className="space-y-0"
                   />
@@ -182,18 +196,20 @@ export default async function GooglePostPage({
       )}
       {p.blockedWords?.length ? (
         <div className="mb-4">
-          <Alert
-            tone="danger"
-            title={`Mot interdit : « ${p.blockedWords.join(" », « ")} ». Corrigez le texte (mots interdits : Réputation › Règles de réponse).`}
-          />
+          <Alert tone="danger" title={`Mot interdit : « ${p.blockedWords.join(" », « ")} ». Corrigez le texte.`} />
         </div>
       ) : null}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
+        <Card id="modifier-actualite">
           <CardTitle>{editable ? "Modifier" : "Contenu"}</CardTitle>
           {editable ? (
-            <ActionForm action={updateGooglePostAction} hidden={{ id: p.id }} submit="Enregistrer">
-              <PostFields v={{ ...p, scheduledFor: `${p.day}T${p.time}` }} />
+            <ActionForm
+              action={updateGooglePostAction}
+              hidden={{ id: p.id, vue: versionActualite(p) }}
+              submit="Enregistrer"
+            >
+              {/* Texte régénéré : le champ le reprend, sinon « Enregistrer » remettait l'ancien. */}
+              <PostFields key={versionActualite(p)} v={{ ...p, scheduledFor: `${p.day}T${p.time}` }} />
             </ActionForm>
           ) : (
             <p className="whitespace-pre-wrap text-sm" data-gpost-summary>
@@ -216,8 +232,8 @@ export default async function GooglePostPage({
             {p.eventTitle && <p className="text-sm font-semibold">{p.eventTitle}</p>}
             {p.eventStartDate && (
               <p className="text-xs text-muted">
-                Du {p.eventStartDate}
-                {p.eventStartTime ? ` ${p.eventStartTime}` : ""} au {p.eventEndDate}
+                Du {frDay(p.eventStartDate)}
+                {p.eventStartTime ? ` ${p.eventStartTime}` : ""} au {p.eventEndDate ? frDay(p.eventEndDate) : ""}
                 {p.eventEndTime ? ` ${p.eventEndTime}` : ""}
               </p>
             )}
@@ -237,7 +253,7 @@ export default async function GooglePostPage({
             {p.publishedAt && (
               <p className="mt-3 text-xs">
                 Publiée le {stamp(p.publishedAt)}
-                {p.googleState ? ` (état Google : ${p.googleState})` : ""}.
+                {postStateLabel(p.googleState) ? ` (${postStateLabel(p.googleState)})` : ""}.
                 {p.searchUrl && (
                   <>
                     {" "}

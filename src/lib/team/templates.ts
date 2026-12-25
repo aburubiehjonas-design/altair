@@ -3,14 +3,19 @@
  * automatiquement avec la société (Mentions employeur) et le salarié (fiche et contrat) : aucune donnée réelle
  * n'est écrite dans ce fichier. Fonctions pures, testées. À faire relire une fois par l'expert-comptable.
  */
+import { secteurParDefaut } from "./secteur-mobilite";
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
+import { CDI_TRIAL_MONTHS, afterMonths } from "./contract-checks";
 import { timesheetBlocks, monthLabel, type TimesheetDay } from "./timesheet";
 import {
   frDate,
   legalWording,
   monthlyPay,
+  isPartTime,
   partTimeChanges,
+  partTimeClause,
+  trialRenewalBlocked,
   type ContractData,
   type Employer,
   type Person,
@@ -332,17 +337,11 @@ const classification = (c: ContractData) =>
 
 const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-/** Date + n mois (le jour est ramené au dernier jour du mois si besoin). */
-function addMonths(isoDate: string, n: number): string {
-  const [y, m, d] = isoDate.split("-").map(Number) as [number, number, number];
-  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
-  return iso(new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))));
-}
 const minusDay = (isoDate: string) => iso(new Date(Date.parse(`${isoDate}T00:00:00Z`) - DAY));
 
 /** Durée de la période d'essai : « 2 mois » si la fin tombe la veille d'un même quantième, sinon en jours. */
 export function trialLength(start: string, end: string): string {
-  for (let n = 1; n <= 12; n++) if (minusDay(addMonths(start, n)) === end) return `${n} mois`;
+  for (let n = 1; n <= 12; n++) if (minusDay(afterMonths(start, n)) === end) return `${n} mois`;
   return `${Math.round((Date.parse(end) - Date.parse(start)) / DAY) + 1} jours`;
 }
 
@@ -351,8 +350,34 @@ export function renewedTrialEnd(start: string, end: string): string {
   const len = trialLength(start, end);
   const n = Number.parseInt(len, 10);
   return len.endsWith("mois")
-    ? minusDay(addMonths(start, 2 * n))
+    ? minusDay(afterMonths(start, 2 * n))
     : iso(new Date(Date.parse(`${end}T00:00:00Z`) + n * DAY));
+}
+
+/**
+ * Fin réelle de l'essai après un renouvellement signé le `signedOn` (C02-155). Sans effet si la signature vient après la fin de
+ * l'essai (L1221-23), ou si la date du contrat dépasse déjà la durée d'un essai initial : elle compte alors le renouvellement.
+ */
+export function effectiveTrialEnd(
+  c: { kind: string; category: string; startDate: string; trialEndDate: string | null },
+  signedOn: string,
+): string | null {
+  const end = c.trialEndDate;
+  if (!end || c.kind !== "cdi" || signedOn > end) return end;
+  return end >= afterMonths(c.startDate, CDI_TRIAL_MONTHS[c.category] ?? 2) ? end : renewedTrialEnd(c.startDate, end);
+}
+
+/**
+ * Délai de prévenance quand l'employeur met fin à l'essai (L1221-25, lu le 25/12/2026) : 24 h avant 8 jours de présence,
+ * 48 h jusqu'à 1 mois, 2 semaines après 1 mois, 1 mois après 3 mois. `until` = dernier jour du délai (C02-156).
+ */
+export function trialNotice(start: string, today: string): { label: string; until: string } {
+  const plus = (n: number) => iso(new Date(Date.parse(`${today}T00:00:00Z`) + n * DAY));
+  if (today >= afterMonths(start, 3)) return { label: "1 mois", until: minusDay(afterMonths(plus(1), 1)) };
+  if (today >= afterMonths(start, 1)) return { label: "2 semaines", until: plus(14) };
+  return today >= iso(new Date(Date.parse(`${start}T00:00:00Z`) + 8 * DAY))
+    ? { label: "48 heures", until: plus(2) }
+    : { label: "24 heures", until: plus(1) };
 }
 
 /* ── Contrat à durée indéterminée ──────────────────────────────────────── */
@@ -406,7 +431,9 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   if (c.trialEndDate) {
     const len = trialLength(c.startDate, c.trialEndDate);
     para("Toutefois cet engagement ne sera définitif qu'à l'issue d'une période d'essai.");
-    para(`La période d'essai sera d'une durée de ${len}, renouvelable 1 fois pour ${len} supplémentaires.`);
+    para(
+      `La période d'essai sera d'une durée de ${len}${trialRenewalBlocked(c) ? "" : `, renouvelable 1 fois pour ${len} supplémentaires`}.`,
+    );
     para(
       "Pendant la période d'essai, il pourra être mis fin au contrat par volonté de l'une ou l'autre des parties, sans indemnité, en observant un préavis :",
     );
@@ -512,7 +539,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   art("LIEU DE TRAVAIL");
   para(`${N} exerce ses fonctions ${em.address ?? `à l'établissement ${em.establishmentName}`}.`);
   para(
-    `D'une part, il est expressément entendu que le lieu de travail de ${N} pourra être modifié de manière définitive à l'intérieur du secteur géographique d'implantation de la Société, soit ${x.mobilityArea ?? "la commune de Paris et la petite couronne (Hauts-de-Seine, Seine-Saint-Denis et Val-de-Marne)"} dans le respect des critères énoncés par le droit du travail et la jurisprudence en vigueur.`,
+    `D'une part, il est expressément entendu que le lieu de travail de ${N} pourra être modifié de manière définitive à l'intérieur du secteur géographique d'implantation de la Société, soit ${x.mobilityArea || em.mobilityDefault || secteurParDefaut(null, em.city)} dans le respect des critères énoncés par le droit du travail et la jurisprudence en vigueur.`,
   );
   para(
     `D'autre part, ${N} pourra être ${g(p, "amené", "amenée")}, avec son accord, à exercer ses fonctions au sein d'un autre établissement du Groupe auquel appartient la Société. Cette mise à disposition justifiée par des nécessités de service restera ponctuelle et n'entraînera pas de changement dans le lien de subordination existant entre ${N} et l'Employeur. La Société s'engage à informer ${N} de sa décision le plus rapidement possible.`,
@@ -888,6 +915,7 @@ export function hoursAmendmentDoc(
       kind: "list",
       items: [`Ancienne durée du travail : ${dur(prev, pp)}`, `Nouvelle durée du travail : ${dur(next, np)}`],
     },
+    ...(isPartTime(next) ? [{ kind: "para" as const, text: partTimeClause(next, N) }] : []),
     {
       kind: "para",
       text: "Cette nouvelle durée du travail est fixée conformément aux dispositions de la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997, notamment en matière de majoration des heures supplémentaires.",
@@ -1088,7 +1116,15 @@ export function warningDoc(em: Employer, p: Person, w: WarningInput, now: Date):
   ];
 }
 
-export function trialEndDoc(em: Employer, p: Person, root: ContractData, endDate: string, now: Date): Block[] {
+export function trialEndDoc(
+  em: Employer,
+  p: Person,
+  root: ContractData,
+  endDate: string,
+  now: Date,
+  renewedUntil: string | null = null,
+): Block[] {
+  const notice = trialNotice(root.startDate, now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }));
   const contract = root.kind === "cdi" ? "à durée indéterminée" : "à durée déterminée";
   return [
     ...letterHead(em, p, "Rupture de la période d'essai", now),
@@ -1100,7 +1136,7 @@ export function trialEndDoc(em: Employer, p: Person, root: ContractData, endDate
       ? [
           {
             kind: "para" as const,
-            text: `Votre période d'essai, d'une durée de ${trialLength(root.startDate, root.trialEndDate)}, devait initialement prendre fin le ${frDate(root.trialEndDate)}.`,
+            text: `Votre période d'essai, d'une durée de ${trialLength(root.startDate, root.trialEndDate)}, devait initialement prendre fin le ${frDate(root.trialEndDate)}.${renewedUntil ? ` Elle a été renouvelée, avec votre accord, jusqu'au ${frDate(renewedUntil)}.` : ""}`,
           },
         ]
       : []),
@@ -1110,7 +1146,10 @@ export function trialEndDoc(em: Employer, p: Person, root: ContractData, endDate
     },
     {
       kind: "para",
-      text: `Conformément au délai de prévenance applicable, prévu par l'article L1221-25 du Code du travail, votre période d'essai prendra fin le ${frDate(endDate)} au soir, sans que cela ait pour effet de prolonger la période d'essai au-delà de son terme initial.`,
+      text:
+        endDate < notice.until
+          ? `Votre période d'essai prendra fin le ${frDate(endDate)} au soir. Le délai de prévenance de ${notice.label} prévu par l'article L1221-25 du Code du travail n'étant pas entièrement respecté, vous percevrez une indemnité compensatrice égale aux salaires et avantages que vous auriez perçus jusqu'au ${frDate(notice.until)}, indemnité de congés payés comprise.`
+          : `Conformément au délai de prévenance applicable, prévu par l'article L1221-25 du Code du travail, votre période d'essai prendra fin le ${frDate(endDate)} au soir, sans que cela ait pour effet de prolonger la période d'essai au-delà de son terme initial.`,
     },
     { kind: "para", text: "En conséquence, votre contrat de travail prendra fin à cette même date." },
     {
@@ -1252,11 +1291,11 @@ export function advanceRequestDoc(
     },
     {
       kind: "para",
-      text: `Cet acompte, s'il est accordé, sera déduit de la prochaine échéance de paie ${g(p, "du Salarié", "de la Salariée", "du Salarié")}, conformément aux dispositions légales et conventionnelles applicables.`,
+      text: `Cet acompte, une fois versé, sera déduit de la prochaine échéance de paie ${g(p, "du Salarié", "de la Salariée", "du Salarié")}, conformément aux dispositions légales et conventionnelles applicables.`,
     },
     {
       kind: "para",
-      text: "La présente demande est soumise à l'accord de la Direction et ne constitue pas un droit acquis.",
+      text: "Un salarié mensualisé a droit, sur demande à partir de la seconde quinzaine du mois, à un acompte égal à la moitié de son salaire mensuel (article L3242-1 du Code du travail). Tout autre montant est soumis à l'accord de la Direction.",
     },
     { kind: "space", size: 12 },
     {
@@ -1361,7 +1400,7 @@ export function timesheetDoc(
   p: Person,
   month: string,
   days: readonly TimesheetDay[],
-  info: { contractLabel: string | null; position: string | null },
+  info: { contractLabel: string | null; position: string | null; until?: string | null },
   now: Date,
 ): Block[] {
   return [
@@ -1373,7 +1412,7 @@ export function timesheetDoc(
       text: `${em.companyName} · ${em.establishmentName}${em.address ? `, ${em.address}` : ""}`,
       size: 9,
     },
-    ...timesheetBlocks(month, days, { contractLabel: info.contractLabel }),
+    ...timesheetBlocks(month, days, { contractLabel: info.contractLabel, until: info.until }),
     ...signatures(em, p, { hr: true, mention: "(« Relevé conforme »)", esign: esignNote(p, "relevé") }),
   ];
 }

@@ -7,12 +7,13 @@
     "tests/e2e/*.mjs",
     "tests/e2e/parcours/*.mjs",
     "mobile/scripts/*.mjs",
-    "public/sw.js"
+    "public/sw.js",
+    "tests/aides/*.cjs"
   ],
   "project": [
     "src/**/*.{ts,tsx}",
     "scripts/**/*.{ts,mjs,cjs}",
-    "tests/**/*.{ts,mjs}",
+    "tests/**/*.{ts,mjs,cjs}",
     "loadtest/**/*.{ts,mjs}"
   ],
   "ignoreExportsUsedInFile": true,
@@ -22,6 +23,6 @@
   "ignoreBinaries": ["soffice", 
     "qpdf",
     "pdftotext",
-    "pdftoppm"
+    "pdftoppm", "tesseract"
   ]
 }

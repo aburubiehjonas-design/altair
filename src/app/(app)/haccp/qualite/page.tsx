@@ -1,7 +1,13 @@
+import { StagedRows } from "@/components/ui/staged-rows";
+import { serviceDay } from "@/lib/haccp/service-time";
+import { PhoneFileInput } from "@/components/team/phone-file-input";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { DEFAULT_TOLERANCE_PCT, VERDICT_LABEL, deltaText, weightVerdict } from "@/lib/quality/dish";
 import { dishStats, dishTargets, listDishChecks } from "@/lib/services/compliance/dish-quality";
@@ -21,8 +27,11 @@ import {
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtDateTime } from "@/lib/format/date-heure";
-import { recordDishCheckAction, setDishTargetAction } from "./actions";
+import { recordDishCheckAction } from "./actions";
+import { DishTargets } from "./dish-targets";
 import { pluriel } from "@/lib/format/pluriel";
+import { PhoneFold } from "@/components/ui/phone-fold";
+import { PhoneMore } from "@/components/ui/phone-more";
 
 export const metadata: Metadata = { title: "Contrôle qualité des plats" };
 const minus = (iso: string, n: number) =>
@@ -30,8 +39,6 @@ const minus = (iso: string, n: number) =>
 const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 const radio =
   "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-btn border border-border px-3 py-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft";
-const small =
-  "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function QualitePage({
   searchParams,
@@ -50,9 +57,7 @@ export default async function QualitePage({
     ? await Promise.all([dishTargets(s.ctx), listDishChecks(s.ctx, est.id, from, today)])
     : [[], []];
   const stats = dishStats(checks);
-  const todayChecks = checks.filter(
-    (c) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(c.checkedAt) === today,
-  );
+  const todayChecks = checks.filter((c) => serviceDay(c.checkedAt) === serviceDay(new Date()));
   return (
     <>
       <PageHeader
@@ -69,14 +74,14 @@ export default async function QualitePage({
         <EmptyState
           title="Aucune fiche technique"
           action={
-            canTarget ? (
+            canTarget && !pathHidden("/menus", viewOf(s.org!)) ? (
               <Link href="/menus" className="text-sm text-accent hover:underline">
                 Créer les fiches techniques
               </Link>
             ) : undefined
           }
         >
-          Les plats contrôlés viennent des fiches techniques (Menus).
+          {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
@@ -87,6 +92,7 @@ export default async function QualitePage({
                   Contrôler une assiette
                 </CardTitle>
                 <ActionForm
+                  uneFois
                   action={recordDishCheckAction}
                   hidden={{ establishmentId: est.id }}
                   submit="Enregistrer le contrôle"
@@ -121,7 +127,7 @@ export default async function QualitePage({
                   </div>
                   <fieldset>
                     <legend className="mb-1.5 text-meta font-medium text-fg">
-                      Dressage conforme ? <span className="text-danger">*</span>
+                      Dressage conforme&nbsp;? <span className="text-danger">*</span>
                     </legend>
                     <div className="flex gap-2">
                       <label className={radio}>
@@ -133,8 +139,10 @@ export default async function QualitePage({
                     </div>
                   </fieldset>
                   <fieldset>
-                    <legend className="mb-1.5 text-meta font-medium text-fg">Température de service conforme ?</legend>
-                    <div className="flex gap-2">
+                    <legend className="mb-1.5 text-meta font-medium text-fg">
+                      Température de service conforme&nbsp;?
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
                       <label className={radio}>
                         <input type="radio" name="temperatureOk" value="oui" /> Oui
                       </label>
@@ -159,91 +167,45 @@ export default async function QualitePage({
                   </div>
                   <div>
                     <Label htmlFor="q-p">Photo de l&apos;assiette</Label>
-                    <input
+                    <PhoneFileInput
                       id="q-p"
                       name="photo"
-                      type="file"
                       accept="image/jpeg,image/png,image/webp"
                       capture="environment"
-                      className="block w-full text-sm"
+                      required={false}
+                      title="Prendre l'assiette en photo"
+                      hint="Facultatif"
                     />
                   </div>
                 </ActionForm>
               </Card>
             )}
             {canTarget && (
-              <Card className="min-w-0">
-                <CardTitle hint="poids d'une portion servie, tolérance et dressage attendu">Cibles par plat</CardTitle>
-                <ul className="divide-y divide-border text-sm">
-                  {dishes.map((d) => (
-                    <li key={d.id} className="py-2">
-                      <details>
-                        <summary className="flex cursor-pointer flex-wrap justify-between gap-2">
-                          <span className="font-medium">{d.name}</span>
-                          <span className="text-xs text-muted">
-                            {d.portionWeightG
-                              ? `${d.portionWeightG} g ± ${d.tolerancePct ?? DEFAULT_TOLERANCE_PCT} %`
-                              : "Pas de poids cible"}
-                          </span>
-                        </summary>
-                        <ActionForm
-                          action={setDishTargetAction}
-                          hidden={{ recipeId: d.id }}
-                          submit="Enregistrer"
-                          buttonClass={small}
-                          className="mt-2 space-y-2"
-                        >
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <Label htmlFor={`t-w-${d.id}`}>Poids (g)</Label>
-                              <Input
-                                id={`t-w-${d.id}`}
-                                name="portionWeightG"
-                                type="number"
-                                min={1}
-                                max={20000}
-                                defaultValue={d.portionWeightG ?? ""}
-                              />
-                            </div>
-                            <div>
-                              <Label htmlFor={`t-t-${d.id}`}>Tolérance (%)</Label>
-                              <Input
-                                id={`t-t-${d.id}`}
-                                name="tolerancePct"
-                                type="number"
-                                min={1}
-                                max={50}
-                                placeholder={String(DEFAULT_TOLERANCE_PCT)}
-                                defaultValue={d.tolerancePct ?? ""}
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <Label htmlFor={`t-p-${d.id}`}>Dressage attendu</Label>
-                            <Input
-                              id={`t-p-${d.id}`}
-                              name="platingStandard"
-                              maxLength={500}
-                              defaultValue={d.platingStandard ?? ""}
-                              placeholder="Ex. assiette creuse, viande à gauche, sauce à part"
-                            />
-                          </div>
-                        </ActionForm>
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+              <PhoneFold label={`Cibles par plat (${dishes.length})`}>
+                <Card className="min-w-0">
+                  <CardTitle hint="Poids d'une portion servie, tolérance et dressage attendu">
+                    Cibles par plat
+                  </CardTitle>
+                  <DishTargets dishes={dishes} />
+                </Card>
+              </PhoneFold>
             )}
           </div>
           <div className="min-w-0 space-y-6">
             <Card>
-              <CardTitle hint="30 derniers jours, les plats les moins réguliers d'abord">Régularité par plat</CardTitle>
+              <CardTitle
+                hint={`${pluriel(checks.length, "contrôle")} en 30 jours, ${pluriel(checks.filter((c) => c.conform).length, "conforme")}. Les plats les moins réguliers d'abord.`}
+              >
+                Régularité par plat
+              </CardTitle>
               {!stats.length ? (
-                <EmptyState title="Aucun contrôle sur 30 jours">Rien pour l&apos;instant.</EmptyState>
+                <EmptyState title="Aucun contrôle sur 30 jours">
+                  Dès le premier contrôle, ce tableau montre les assiettes trop légères, trop lourdes ou mal dressées,
+                  plat par plat.
+                </EmptyState>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className={tableClass} data-testid="dish-stats">
+                  <table data-cartes className={tableClass} data-testid="dish-stats">
                     <thead>
                       <tr>
                         <th>Plat</th>
@@ -251,85 +213,122 @@ export default async function QualitePage({
                         <th className="text-right">Conformes</th>
                         <th className="text-right">Trop légères</th>
                         <th className="text-right">Trop lourdes</th>
-                        <th className="text-right">Dressage KO</th>
+                        <th className="text-right">Dressage à revoir</th>
                         <th className="text-right">Écart moyen</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {stats.map((r) => (
-                        <tr key={r.recipeId}>
-                          <td>{r.recipeName}</td>
-                          <td className="num text-right">{r.count}</td>
-                          <td className="num text-right">
-                            <Badge
-                              tone={
-                                r.conform === r.count ? "success" : r.conform * 10 >= r.count * 8 ? "warning" : "danger"
-                              }
-                            >
-                              {r.conform} / {r.count}
-                            </Badge>
-                          </td>
-                          <td className="num text-right">{r.light}</td>
-                          <td className="num text-right">{r.heavy}</td>
-                          <td className="num text-right">{r.platingKo}</td>
-                          <td className="num text-right">
-                            {r.avgDeltaG === null
-                              ? "—"
-                              : `${r.avgDeltaG > 0 ? "+" : r.avgDeltaG < 0 ? "−" : ""}${Math.abs(r.avgDeltaG)} g`}
-                          </td>
-                        </tr>
-                      ))}
+                      <StagedRows
+                        first={30}
+                        rows={stats.map((r) => (
+                          <tr key={r.recipeId}>
+                            <td className="font-medium">{r.recipeName}</td>
+                            <td data-label="Contrôles" className="num text-right">
+                              {r.count}
+                            </td>
+                            <td data-label="Conformes" className="num text-right">
+                              <Badge
+                                tone={
+                                  r.conform === r.count
+                                    ? "success"
+                                    : r.conform * 10 >= r.count * 8
+                                      ? "warning"
+                                      : "danger"
+                                }
+                              >
+                                {r.conform} / {r.count}
+                              </Badge>
+                            </td>
+                            <td data-label="Trop légères" className="num text-right">
+                              {r.light}
+                            </td>
+                            <td data-label="Trop lourdes" className="num text-right">
+                              {r.heavy}
+                            </td>
+                            <td data-label="Dressage à revoir" className="num text-right">
+                              {r.platingKo}
+                            </td>
+                            <td data-label="Écart moyen" className="num text-right">
+                              {r.avgDeltaG === null
+                                ? "—"
+                                : `${r.avgDeltaG > 0 ? "+" : r.avgDeltaG < 0 ? "−" : ""}${Math.abs(r.avgDeltaG)} g`}
+                            </td>
+                          </tr>
+                        ))}
+                      />
                     </tbody>
                   </table>
+                  <MotsDuTableau
+                    mots={{
+                      "Trop légères": "Les assiettes plus légères que le poids prévu, au-delà de la marge acceptée.",
+                      "Trop lourdes":
+                        "Les assiettes plus lourdes que le poids prévu : ce sont des ingrédients donnés en trop.",
+                      "Dressage à revoir": "Les assiettes dont la présentation ne convenait pas.",
+                      "Écart moyen": "De combien l'assiette s'éloigne du poids prévu, en moyenne. « + » : trop lourde.",
+                    }}
+                  />
                 </div>
               )}
             </Card>
             <Card>
-              <CardTitle hint="30 derniers jours">Derniers contrôles</CardTitle>
+              <CardTitle
+                hint={checks.length > 100 ? `les 100 derniers sur ${checks.length} en 30 jours` : "30 derniers jours"}
+              >
+                Derniers contrôles
+              </CardTitle>
               {!checks.length ? (
-                <EmptyState title="Aucun contrôle">Rien pour l&apos;instant.</EmptyState>
+                <EmptyState title="Aucun contrôle">
+                  Les assiettes contrôlées s&apos;affichent ici, avec leur photo.
+                </EmptyState>
               ) : (
-                <ul className="divide-y divide-border text-sm" data-testid="dish-checks">
-                  {checks.slice(0, 100).map((c) => {
-                    const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
-                    return (
-                      <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
-                        <div className="min-w-0">
-                          <p className="font-medium">
-                            {c.recipeName}{" "}
-                            <span className="text-xs font-normal text-muted">
-                              · {fmtDateTime(c.checkedAt)} · {c.by}
-                            </span>
-                          </p>
-                          <p className="text-xs">
-                            {c.weightG ? `${c.weightG} g${c.targetWeightG ? ` pour ${c.targetWeightG} g` : ""} · ` : ""}
-                            {VERDICT_LABEL[w.verdict]}
-                            {w.deltaG !== null && w.verdict !== "conforme"
-                              ? ` (${deltaText(w.deltaG, w.deltaPermille)})`
-                              : ""}
-                            {" · "}dressage {c.platingOk ? "conforme" : "non conforme"}
-                            {c.temperatureOk === false ? " · température non conforme" : ""}
-                          </p>
-                          {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {c.hasPhoto && (
-                            <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
-                              <Img
-                                src={`/haccp/qualite/photo?id=${c.id}`}
-                                alt={`Assiette ${c.recipeName}`}
-                                className="h-14 w-20 rounded-xl border border-border object-cover"
-                              />
-                            </a>
-                          )}
-                          <Badge tone={c.conform ? "success" : "danger"}>
-                            {c.conform ? "Conforme" : "Non conforme"}
-                          </Badge>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <PhoneMore count={Math.min(checks.length, 100)} step={10} partout>
+                  <ul className="divide-y divide-border text-sm" data-testid="dish-checks">
+                    <StagedRows
+                      first={30}
+                      rows={checks.slice(0, 100).map((c) => {
+                        const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
+                        return (
+                          <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                            <div className="min-w-0">
+                              <p className="font-medium">
+                                {c.recipeName}{" "}
+                                <span className="text-xs font-normal text-muted">
+                                  · {fmtDateTime(c.checkedAt)} · {c.by}
+                                </span>
+                              </p>
+                              <p className="text-xs">
+                                {c.weightG
+                                  ? `${c.weightG} g${c.targetWeightG ? ` pour ${c.targetWeightG} g` : ""} · `
+                                  : ""}
+                                {VERDICT_LABEL[w.verdict]}
+                                {w.deltaG !== null && w.verdict !== "conforme"
+                                  ? ` : ${deltaText(w.deltaG, w.deltaPermille)}`
+                                  : ""}
+                                {" · "}dressage {c.platingOk ? "conforme" : "non conforme"}
+                                {c.temperatureOk === false ? " · température non conforme" : ""}
+                              </p>
+                              {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {c.hasPhoto && (
+                                <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
+                                  <Img
+                                    src={`/haccp/qualite/photo?id=${c.id}&taille=miniature`}
+                                    alt={`Assiette ${c.recipeName}`}
+                                    className="h-14 w-20 rounded-xl border border-border object-cover"
+                                  />
+                                </a>
+                              )}
+                              <Badge tone={c.conform ? "success" : "danger"}>
+                                {c.conform ? "Conforme" : "Non conforme"}
+                              </Badge>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    />
+                  </ul>
+                </PhoneMore>
               )}
             </Card>
           </div>

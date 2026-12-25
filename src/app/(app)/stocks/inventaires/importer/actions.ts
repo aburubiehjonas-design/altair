@@ -13,7 +13,8 @@ import {
   type ImportPreviewRow,
 } from "@/lib/services/purchasing/inventory-import";
 import { StockError } from "@/lib/services/purchasing/stock";
-import { ProductError } from "@/lib/services/purchasing/products";
+import { ProductError } from "@/lib/services/purchasing/products-commun";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 export type ImportState =
@@ -39,7 +40,7 @@ const fail = (e: unknown): string => {
   )
     return e.message;
   console.error("[import inventaire]", e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 };
 
 export async function previewInventoryImportAction(_p: ImportState, f: FormData): Promise<ImportState> {
@@ -51,7 +52,7 @@ export async function previewInventoryImportAction(_p: ImportState, f: FormData)
   if (file.size > MAX_INVENTORY_FILE_BYTES)
     return { status: "error", message: "Fichier trop volumineux (5 Mo maximum)." };
   try {
-    const parsed = await readInventoryFile(file.name, new Uint8Array(await file.arrayBuffer()));
+    const parsed = await readInventoryFile(file.name, await octetsRecus(file));
     return {
       status: "preview",
       fileName: file.name,

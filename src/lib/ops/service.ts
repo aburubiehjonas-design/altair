@@ -22,5 +22,7 @@ export function parseEuro(input: string | null | undefined, label: string): stri
   const s = typedNumber(input ?? "");
   if (!s) return null;
   if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new RangeError(`${label} : montant invalide (ex. 150,00)`);
+  // Au-delà, la base refuse le nombre et l'écran répondait « Erreur technique » (audit du 23/12, tour 41).
+  if (/^\d{10}/.test(s.replace(/^0+/, ""))) throw new RangeError(`${label} : montant trop grand.`);
   return toDecimal(s, label).toDecimalPlaces(2).toFixed(2);
 }

@@ -1,9 +1,11 @@
 /**
  * Garde des mois clos (FIN-004), sans dépendance vers le calcul du résultat : importable depuis tout service d'écriture.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, lt, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
+import { employeeTransfers, homesBetween } from "@/lib/services/team/employee-homes";
 
 /** Écriture refusée dans un mois clôturé (Finance › Clôtures) : code « mois_clos ». */
 export class PeriodClosedError extends DomainError {
@@ -99,19 +101,21 @@ export async function stockIntervalOf(
     eq(I.establishmentId, establishmentId),
     eq(I.status, "validated"),
   );
-  const [[prev], [next]] = await Promise.all([
-    dbx
-      .select({ d: I.countDate })
-      .from(I)
-      .where(and(base, lt(I.countDate, date)))
-      .orderBy(desc(I.countDate))
-      .limit(1),
-    dbx
-      .select({ d: I.countDate })
-      .from(I)
-      .where(and(base, gte(I.countDate, date)))
-      .orderBy(asc(I.countDate))
-      .limit(1),
+  const [[prev], [next]] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ d: I.countDate })
+        .from(I)
+        .where(and(base, lt(I.countDate, date)))
+        .orderBy(desc(I.countDate))
+        .limit(1),
+    () =>
+      dbx
+        .select({ d: I.countDate })
+        .from(I)
+        .where(and(base, gte(I.countDate, date)))
+        .orderBy(asc(I.countDate))
+        .limit(1),
   ]);
   const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   // Sans inventaire suivant, aucune chaîne ne couvre la date : seule elle bouge (les achats comptent au jour de leur date).
@@ -162,42 +166,49 @@ export async function assertStockPeriodOpen(
 
 /**
  * Garde des heures d'un salarié sur une plage : tous les établissements où il a des shifts ou des pointages dans la plage
- * (la paie suit l'établissement du shift), plus `extra` (son établissement de rattachement).
+ * (la paie suit l'établissement du shift), plus son établissement de rattachement. `homes` : le rattachement actuel ; après une
+ * mutation, chaque restaurant n'est contrôlé que pour la période où il était le sien (CA02-13).
  */
 export async function assertEmployeePeriodOpen(
   dbx: DB,
   organizationId: string,
   employeeId: string,
   range: { from: string; to: string },
-  extra: string[],
+  homes: string[],
   toError: (message: string) => Error = (m) => new PeriodClosedError(m),
 ) {
   const S = schema.shifts,
     C = schema.clockEvents;
-  const [a, b] = await Promise.all([
-    dbx
-      .selectDistinct({ e: S.establishmentId })
-      .from(S)
-      .where(
-        and(
-          eq(S.organizationId, organizationId),
-          eq(S.employeeId, employeeId),
-          gte(S.date, range.from),
-          lte(S.date, range.to),
+  const [a, b, transfers] = await allFor(dbx, [
+    () =>
+      dbx
+        .selectDistinct({ e: S.establishmentId })
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, organizationId),
+            eq(S.employeeId, employeeId),
+            gte(S.date, range.from),
+            lte(S.date, range.to),
+          ),
         ),
-      ),
-    dbx
-      .selectDistinct({ e: C.establishmentId })
-      .from(C)
-      .where(
-        and(
-          eq(C.organizationId, organizationId),
-          eq(C.employeeId, employeeId),
-          gte(C.day, range.from),
-          lte(C.day, range.to),
+    () =>
+      dbx
+        .selectDistinct({ e: C.establishmentId })
+        .from(C)
+        .where(
+          and(
+            eq(C.organizationId, organizationId),
+            eq(C.employeeId, employeeId),
+            gte(C.day, range.from),
+            lte(C.day, range.to),
+          ),
         ),
-      ),
+    () => employeeTransfers(organizationId, dbx, employeeId),
   ]);
-  for (const e of new Set([...extra, ...a.map((x) => x.e), ...b.map((x) => x.e)]))
+  for (const e of new Set([...a.map((x) => x.e), ...b.map((x) => x.e)]))
     await assertPeriodOpen(dbx, organizationId, e, range, toError);
+  for (const home of homes)
+    for (const h of homesBetween(transfers, { id: employeeId, establishmentId: home }, range))
+      await assertPeriodOpen(dbx, organizationId, h.establishmentId, { from: h.from, to: h.to }, toError);
 }

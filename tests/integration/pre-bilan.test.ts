@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createExpense } from "@/lib/services/finance/expenses";
-import { getPreBilan } from "@/lib/services/finance/pre-bilan";
+import { currentFiscalYear, fiscalPeriod, fiscalYearEnd, getPreBilan } from "@/lib/services/finance/pre-bilan";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import { D, toDecimal } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -105,6 +106,15 @@ describe("pré-bilan de l'exercice (FIN-PREBILAN-001)", () => {
     expect(p.finished).toBe(false);
     expect(p.checks.find((c) => c.text.startsWith("Mois sans vente"))!.ok).toBe(false);
     expect(p.checks.find((c) => c.text.includes("Inventaire"))!.ok).toBeNull();
+    // Novembre a des ventes et aucun achat : signalé ; mars a ses achats (C19-108).
+    const short = p.checks.find((c) => c.text.startsWith("Achats bien plus bas"))!;
+    expect(short.ok).toBe(false);
+    expect(short.text).toMatch(/nov/i);
+    expect(short.text).not.toMatch(/mars/i);
+    // Dernière vente le 10 novembre : la fin de l'exercice manque (C19-138).
+    const late = p.checks.find((c) => c.text.startsWith("Ventes à vérifier"))!;
+    expect(late.ok).toBe(false);
+    expect(late.text).toContain("Dernière vente reçue le 10/11/2026");
     // FIN-018 : méthode de valorisation du stock final signalée (dernier prix : à revoir ; CUMP : à confirmer).
     expect(p.checks.find((c) => c.text.startsWith("Stock valorisé"))).toMatchObject({ ok: false });
     await setValuationMethod(A.ctx, "cump");
@@ -114,6 +124,40 @@ describe("pré-bilan de l'exercice (FIN-PREBILAN-001)", () => {
       text: expect.stringContaining("coût moyen pondéré"),
     });
     await setValuationMethod(A.ctx, "dernier_prix");
+  });
+
+  it("exercice décalé : clôture fin juin, puis sociétés aux clôtures différentes (C19-018)", async () => {
+    // Bornes connues, année bissextile comprise.
+    expect(fiscalPeriod(2028, 2, "2030-01-01")).toEqual({ from: "2027-03-01", to: "2028-02-29", end: "2028-02-29" });
+    expect(fiscalPeriod(2026, 12, "2026-12-01").to).toBe("2026-12-01");
+    expect([currentFiscalYear("2026-06-30", 6), currentFiscalYear("2026-07-01", 6)]).toEqual([2026, 2027]);
+
+    const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, est));
+    const close = (month: number | null) =>
+      db
+        .update(schema.companies)
+        .set({ calendarSettings: { fiscalYearEndMonth: month, corporateTax: null, dsnDay: null } })
+        .where(eq(schema.companies.id, e!.companyId));
+    await close(6);
+    const revenue = (p: Awaited<ReturnType<typeof getPreBilan>>) => p.lines.find((x) => x.key === "revenue")!;
+    const past = await getPreBilan(A.ctx, [est], 2026, TODAY);
+    expect([past.period, past.prevPeriod, past.finished]).toEqual([
+      { from: "2025-07-01", to: "2026-06-30" },
+      { from: "2024-07-01", to: "2025-06-30" },
+      true,
+    ]);
+    // Mars 2026 (3 000 €) seulement ; novembre 2026 est dans l'exercice suivant. Avant : mars 2025.
+    expect(revenue(past)).toMatchObject({ current: "3000.00", previous: "2000.00" });
+    expect(past.checks.some((c) => c.text.includes("30/06/2026"))).toBe(true);
+    const current = await getPreBilan(A.ctx, [est], 2027, TODAY);
+    expect([current.period, current.finished]).toEqual([{ from: "2026-07-01", to: "2026-12-01" }, false]);
+    expect(revenue(current).current).toBe("1000.00");
+
+    const co = (await createCompany(A.ctx, { legalName: "Civile SAS" })).id;
+    const other = (await createEstablishment(A.ctx, { companyId: co, name: "Annexe" })).id;
+    expect(await fiscalYearEnd(A.ctx, [est, other])).toEqual({ month: 12, known: false, mixed: true });
+    await close(null);
+    expect(await fiscalYearEnd(A.ctx, [est])).toEqual({ month: 12, known: false, mixed: false });
   });
 
   it("année future et autre organisation refusées", async () => {

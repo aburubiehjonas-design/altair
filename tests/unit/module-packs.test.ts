@@ -114,7 +114,9 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
     const rh = viewFor(["rh"], hidden);
     expect(pathHidden("/moi", rh)).toBe(false);
     expect(pathHidden("/moi/pointer", rh)).toBe(false);
-    expect(pathHidden("/maintenance/panne", rh)).toBe(true);
+    // Audit 360° (chantier 06) : signaler et suivre une panne s'ouvre depuis Administratif, l'ancien module reste retiré.
+    for (const p of ["/maintenance/panne", "/maintenance/pannes/1"]) expect(pathHidden(p, rh), p).toBe(false);
+    for (const p of ["/maintenance", "/maintenance/couts"]) expect(pathHidden(p, rh), p).toBe(true);
     // Développement de l'équipe masqué (demande du porteur, 05/12/2026) ; la liste des salariés reste.
     expect(pathHidden("/equipe", rh)).toBe(false);
     for (const p of [

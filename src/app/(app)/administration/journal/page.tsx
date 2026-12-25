@@ -1,5 +1,7 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ActionForm } from "@/components/ui/action-form";
 import { verifyAuditChainAction } from "../member-actions";
@@ -25,13 +27,24 @@ export const metadata: Metadata = { title: "Journal et données" };
 
 const field = "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
 const label = "mb-1.5 block text-meta font-medium text-fg";
-const SOURCE_LABEL: Record<string, string> = { web: "Écran", systeme: "Automatique", assistance: "Assistance ALTAIR" };
+const SOURCE_LABEL: Record<string, string> = {
+  web: "Écran",
+  systeme: "Automatique",
+  planificateur: "Automatique",
+  tablette: "Tablette",
+  assistance: "Assistance ALTAIR",
+};
 
-const when = (d: Date) => SHORT.format(d);
-// Format créé une fois (PERF-13) : `toLocaleString` le recréait pour chacune des lignes affichées.
+// Formats créés une fois (PERF-13) : `toLocaleString` les recréait pour chacune des lignes affichées.
 const SHORT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full" });
+const HOUR = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", timeStyle: "short" });
 const author = (r: ReadableAuditRow) => auditAuthor(r);
 const place = (r: ReadableAuditRow) => r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : null);
+
+const source = (r: ReadableAuditRow) => (r.source ? (SOURCE_LABEL[r.source] ?? r.source) : null);
+/** Jour de la ligne, en titre au-dessus des événements de ce jour. */
+const jour = (r: ReadableAuditRow | undefined) => (r ? DAY.format(r.createdAt) : null);
 
 /** Ce qui s'est passé, en mots : action, objet nommé, informations changées. */
 function What({ r }: { r: ReadableAuditRow }) {
@@ -90,81 +103,78 @@ export default async function AuditJournalPage({
   const restricted = s.ctx.establishmentIds !== null;
   const activeFilters = [f.from, f.to, f.establishmentId, f.userId, f.entityType, f.action].filter(Boolean).length;
   // Mes données (AUTONOMIE-001/004, v0.416) : rangées ici depuis le lot 2 de l'audit Réglages (« Journal et données »).
+  const avecLieu = res.rows.some((r) => place(r) !== null);
   const mayDelete = await canDeleteStructure(s.ctx);
   return (
     <>
       <PageHeader
         eyebrow="Réglages"
         title="Journal et données"
-        description="Qui a fait quoi, quand, où et pourquoi. Journal en ajout seul et chaîné : aucune ligne ne peut être modifiée ni supprimée. Les données personnelles y sont masquées."
+        description="Qui a fait quoi, quand et pourquoi. Aucune ligne ne peut être modifiée ni supprimée."
       />
-      {mayDelete && (
-        <Card className="mb-4" data-my-data>
-          <p className="mb-3 text-body font-semibold text-fg">
-            Mes données{" "}
-            <span className="text-meta font-normal text-muted">· toutes vos données, photos et documents compris</span>
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="/administration/donnees/export"
-              download
-              className={buttonClass("secondary", "sm")}
-              data-export-all
-            >
-              Tout télécharger (ZIP)
-            </a>
-            <Link
-              href="/administration/donnees/conservation"
-              className={buttonClass("secondary", "sm")}
-              data-retention-link
-            >
-              Durées de conservation
-            </Link>
-            {s.ctx.role === "owner" && !s.org.isTest && (
-              <Link
-                href="/administration/fermer"
-                className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
-                data-close-account
+      <div className={`mb-4 grid gap-4 ${mayDelete ? "xl:grid-cols-2" : ""}`}>
+        {mayDelete && (
+          <Card data-my-data>
+            <p className="mb-3 text-body font-semibold text-fg">
+              Mes données{" "}
+              <span className="text-meta font-normal text-muted">
+                · toutes vos données, photos et documents compris
+              </span>
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="/administration/donnees/export"
+                download
+                className={buttonClass("secondary", "sm")}
+                data-export-all
               >
-                {s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}
+                Tout télécharger (ZIP)
+              </a>
+              <Link
+                href="/administration/donnees/conservation"
+                className={buttonClass("secondary", "sm")}
+                data-retention-link
+              >
+                Durées de conservation
               </Link>
-            )}
-          </div>
-        </Card>
-      )}
-      <ActionForm
-        action={verifyAuditChainAction}
-        submit="Vérifier l'intégrité du journal"
-        pending="Vérification…"
-        className="mb-4"
-        buttonClass="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-      />
-      <p className="-mt-2 mb-4 text-xs text-muted" data-audit-night={night ? (night.ok ? "ok" : "ko") : "none"}>
-        {!night ? (
-          "Contrôle automatique chaque nuit : pas encore fait."
-        ) : night.ok ? (
-          <>
-            Contrôle de la nuit du{" "}
-            {night.checkedAt.toLocaleString("fr-FR", {
-              timeZone: "Europe/Paris",
-              dateStyle: "short",
-              timeStyle: "short",
-            })}{" "}
-            : chaîne intacte, {pluriel(night.lines.toLocaleString("fr-FR"), "ligne")}.
-          </>
-        ) : (
-          <span className="font-semibold text-danger">
-            Contrôle de la nuit du{" "}
-            {night.checkedAt.toLocaleString("fr-FR", {
-              timeZone: "Europe/Paris",
-              dateStyle: "short",
-              timeStyle: "short",
-            })}{" "}
-            : {night.reason}
-            {night.brokenSeq !== null ? ` (ligne n° ${night.brokenSeq})` : ""}. Prévenez l&apos;exploitant.
-          </span>
+              {s.ctx.role === "owner" && !s.org.isTest && (
+                <Link
+                  href="/administration/fermer"
+                  className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
+                  data-close-account
+                >
+                  {s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}
+                </Link>
+              )}
+            </div>
+          </Card>
         )}
-      </p>
+        <Card data-audit-integrity>
+          <p className="text-body font-semibold text-fg">Contrôle du journal</p>
+          <p className="mb-3 text-meta text-muted" data-audit-night={night ? (night.ok ? "ok" : "ko") : "none"}>
+            {!night ? (
+              "Contrôle automatique chaque nuit : pas encore fait."
+            ) : night.ok ? (
+              <>
+                Contrôle de la nuit du {SHORT.format(night.checkedAt)} : chaîne intacte,{" "}
+                {pluriel(night.lines.toLocaleString("fr-FR"), "ligne")}.
+              </>
+            ) : (
+              <span className="font-semibold text-danger">
+                Contrôle de la nuit du {SHORT.format(night.checkedAt)} : {night.reason}
+                {night.brokenSeq !== null ? ` (ligne n° ${night.brokenSeq})` : ""}. Prévenez l&apos;exploitant.
+              </span>
+            )}
+          </p>
+          <ActionForm
+            action={verifyAuditChainAction}
+            submit="Vérifier l'intégrité du journal"
+            pending="Vérification…"
+            className="space-y-3"
+            buttonClass={buttonClass("secondary", "sm")}
+          />
+        </Card>
+      </div>
       {restricted && (
         <div className="mb-4">
           <Alert tone="info" title="Vous voyez les événements de vos établissements uniquement.">
@@ -210,14 +220,23 @@ export default async function AuditJournalPage({
         })}
       </nav>
       <Card className="mb-4">
-        <details open={activeFilters > 0} data-audit-filters-panel>
-          <summary className="cursor-pointer text-body font-semibold text-fg" data-audit-filters-open>
-            Filtrer ou exporter
-            {activeFilters > 0 && (
-              <Badge className="ml-2" tone="neutral">
-                {pluriel(activeFilters, "filtre")}
-              </Badge>
-            )}
+        <details className="group" open={activeFilters > 0} data-audit-filters-panel>
+          <summary
+            className="flex cursor-pointer list-none items-center gap-3 text-body font-semibold text-fg [&::-webkit-details-marker]:hidden"
+            data-audit-filters-open
+          >
+            <span className="min-w-0 flex-1">
+              Filtrer ou exporter
+              {activeFilters > 0 && (
+                <Badge className="ml-2" tone="neutral">
+                  {pluriel(activeFilters, "filtre")}
+                </Badge>
+              )}
+            </span>
+            <ChevronDown
+              aria-hidden
+              className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+            />
           </summary>
           <form method="get" className="mt-3 flex flex-wrap items-end gap-3" data-audit-filters>
             {f.entityId && <input type="hidden" name="ligne" value={f.entityId} />}
@@ -296,7 +315,9 @@ export default async function AuditJournalPage({
       </Card>
       <Card>
         {res.total === 0 ? (
-          <EmptyState title="Aucun événement ne correspond aux filtres." />
+          <EmptyState title="Aucun événement ne correspond aux filtres.">
+            Élargissez les dates ou retirez un filtre dans « Filtrer ou exporter ».
+          </EmptyState>
         ) : (
           <>
             <p className="mb-2 text-xs text-muted" data-audit-total={res.total}>
@@ -310,18 +331,21 @@ export default async function AuditJournalPage({
             </p>
             <PhoneMore count={res.rows.length} step={10}>
               <ul className="divide-y divide-border md:hidden" data-audit-cards>
-                {res.rows.map((r) => (
+                {res.rows.map((r, n) => (
                   <li key={r.id} className="py-3" data-audit-card={r.action} data-audit-row={r.action}>
-                    <p className="text-body leading-snug">
-                      <What r={r} />
-                    </p>
+                    {jour(r) !== jour(res.rows[n - 1]) && (
+                      <p className="mb-2 text-meta font-semibold text-muted first-letter:uppercase" data-audit-day>
+                        {jour(r)}
+                      </p>
+                    )}
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="min-w-0 text-body leading-snug">
+                        <What r={r} />
+                      </p>
+                      <span className="num shrink-0 text-meta text-muted">{HOUR.format(r.createdAt)}</span>
+                    </div>
                     <p className="mt-1 text-meta text-muted">
-                      {author(r)} · {when(r.createdAt)}
-                      {place(r) ? ` · ${place(r)}` : ""}
-                    </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-1">
-                      <Badge tone="neutral">{r.moduleLabel}</Badge>
-                      {r.source && <Badge tone="neutral">{SOURCE_LABEL[r.source] ?? r.source}</Badge>}
+                      {[author(r), place(r), r.moduleLabel, source(r)].filter(Boolean).join(" · ")}
                     </p>
                     {r.reason && <p className="mt-1 text-meta">Motif : {r.reason}</p>}
                     <div className="mt-1">
@@ -335,38 +359,42 @@ export default async function AuditJournalPage({
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Auteur</th>
+                    <th scope="col">Heure</th>
                     <th scope="col">Ce qui s&apos;est passé</th>
-                    <th scope="col">Établissement</th>
-                    <th scope="col">Motif</th>
+                    <th scope="col">Auteur</th>
+                    {avecLieu && <th scope="col">Établissement</th>}
                     <th scope="col">Détail</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {res.rows.map((r) => (
-                    <tr key={r.id} data-audit-row={r.action} className="align-top">
-                      <td className="num whitespace-nowrap text-xs">{when(r.createdAt)}</td>
-                      <td className="text-sm">
-                        {author(r)}
-                        {r.source && (
-                          <Badge className="ml-1" tone="neutral">
-                            {SOURCE_LABEL[r.source] ?? r.source}
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="max-w-md text-sm">
-                        <What r={r} />
-                        <span className="mt-1 block">
-                          <Badge tone="neutral">{r.moduleLabel}</Badge>
-                        </span>
-                      </td>
-                      <td className="text-xs">{place(r) ?? "—"}</td>
-                      <td className="max-w-56 text-xs">{r.reason ?? "—"}</td>
-                      <td className="min-w-40">
-                        <TechDetail id={r.id} />
-                      </td>
-                    </tr>
+                  {res.rows.map((r, n) => (
+                    <Fragment key={r.id}>
+                      {jour(r) !== jour(res.rows[n - 1]) && (
+                        <tr data-audit-day>
+                          <th scope="colgroup" colSpan={avecLieu ? 5 : 4}>
+                            <span className="inline-block first-letter:uppercase">{jour(r)}</span>
+                          </th>
+                        </tr>
+                      )}
+                      <tr data-audit-row={r.action} className="align-top">
+                        <td className="num whitespace-nowrap text-muted">{HOUR.format(r.createdAt)}</td>
+                        <td className="max-w-md">
+                          <What r={r} />
+                          <span className="block text-meta text-muted">
+                            {r.moduleLabel}
+                            {r.reason && <> · Motif : {r.reason}</>}
+                          </span>
+                        </td>
+                        <td>
+                          {author(r)}
+                          {source(r) && <span className="block text-meta text-muted">{source(r)}</span>}
+                        </td>
+                        {avecLieu && <td>{place(r) ?? "—"}</td>}
+                        <td className="min-w-40">
+                          <TechDetail id={r.id} />
+                        </td>
+                      </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

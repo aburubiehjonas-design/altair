@@ -1,9 +1,11 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ClipboardList } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { consumptionBetween, listInventories, listItems, StockError } from "@/lib/services/purchasing/stock";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
+import { consumptionBetween, listInventories, listItems } from "@/lib/services/purchasing/stock";
 import { ModalButton } from "@/components/ui/modal-button";
 import { EXPENSE_CATEGORIES, Money, formatEUR, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -13,6 +15,7 @@ import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { loadScope } from "../../scope-data";
 import { NewInventoryForm, ValuationForm } from "../forms";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
+import { raisonLisible } from "@/lib/errors";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -57,7 +60,7 @@ export default async function StocksPage({
     if (scope.selection !== "all") p.set("e", scope.selection);
     return `/stocks/inventaires${p.size ? `?${p}` : ""}`;
   };
-  const canSetMethod = hasPermission(s.ctx, "structure.manage");
+  const canSetMethod = hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
   const method = await getValuationMethod(s.ctx);
   const a = typeof sp.debut === "string" ? sp.debut : validated[1]?.inv.id;
   const b = typeof sp.fin === "string" ? sp.fin : validated[0]?.inv.id;
@@ -67,7 +70,7 @@ export default async function StocksPage({
     try {
       calc = await consumptionBetween(s.ctx, a, b);
     } catch (e) {
-      calcError = e instanceof StockError ? e.message : "Calcul impossible.";
+      calcError = raisonLisible(e, "Calcul impossible pour le moment : rechargez la page.");
     }
   }
   return (
@@ -153,6 +156,13 @@ export default async function StocksPage({
                               {inv.label ?? `Inventaire du ${day(inv.countDate)}`}
                             </span>
                             <span className="block text-sm text-muted">{establishmentName}</span>
+                            {done && inv.totalValue && (
+                              <span className="num mt-1 block text-xs leading-relaxed text-muted" data-inventory-groups>
+                                Liquide {formatEUR(Money.of(liquide ?? "0"))} · Solide alim.{" "}
+                                {formatEUR(Money.of(solideAlimentaire ?? "0"))} · Non alim.{" "}
+                                {formatEUR(Money.of(solideNonAlimentaire ?? "0"))}
+                              </span>
+                            )}
                           </span>
                           <span className="w-full shrink-0 sm:w-48">
                             <span className="block text-meta font-semibold">
@@ -175,15 +185,8 @@ export default async function StocksPage({
                                   ? "Valeur : Donnée manquante"
                                   : "Valeur calculée à la validation"}
                             </span>
-                            {done && inv.totalValue && (
-                              <span className="num mt-1 block text-xs leading-relaxed text-muted" data-inventory-groups>
-                                Liquide {formatEUR(Money.of(liquide ?? "0"))} · Solide alim.{" "}
-                                {formatEUR(Money.of(solideAlimentaire ?? "0"))} · Non alim.{" "}
-                                {formatEUR(Money.of(solideNonAlimentaire ?? "0"))}
-                              </span>
-                            )}
                           </span>
-                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-meta font-semibold">
+                          <span className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-2 text-meta font-semibold sm:w-52">
                             {done ? "Voir l'inventaire" : "Consulter le brouillon"}
                             <ArrowRight className="h-4 w-4" aria-hidden />
                           </span>
@@ -250,7 +253,7 @@ export default async function StocksPage({
               {calcError && <Alert tone="warning" title={calcError} />}
               {calc && (
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <table className={`${tableClass} ${PHONE_CARDS}`}>
                     <thead>
                       <tr>
                         <th>Catégorie</th>
@@ -264,18 +267,34 @@ export default async function StocksPage({
                       {calc.byCategory.map((c) => (
                         <tr key={c.category}>
                           <td>{catLabel(c.category)}</td>
-                          <td className="num text-right">{formatEUR(c.opening)}</td>
-                          <td className="num text-right">{formatEUR(c.purchases)}</td>
-                          <td className="num text-right">{formatEUR(c.closing)}</td>
-                          <td className="num text-right font-medium">{formatEUR(c.consumption)}</td>
+                          <td data-label="Stock initial" className="num text-right">
+                            {formatEUR(c.opening)}
+                          </td>
+                          <td data-label="+ Achats" className="num text-right">
+                            {formatEUR(c.purchases)}
+                          </td>
+                          <td data-label="− Stock final" className="num text-right">
+                            {formatEUR(c.closing)}
+                          </td>
+                          <td data-label="= Consommation" className="num text-right font-medium">
+                            {formatEUR(c.consumption)}
+                          </td>
                         </tr>
                       ))}
                       <tr className="font-semibold">
                         <td>Total</td>
-                        <td className="num text-right">{formatEUR(calc.total.opening)}</td>
-                        <td className="num text-right">{formatEUR(calc.total.purchases)}</td>
-                        <td className="num text-right">{formatEUR(calc.total.closing)}</td>
-                        <td className="num text-right">{formatEUR(calc.total.consumption)}</td>
+                        <td data-label="Stock initial" className="num text-right">
+                          {formatEUR(calc.total.opening)}
+                        </td>
+                        <td data-label="+ Achats" className="num text-right">
+                          {formatEUR(calc.total.purchases)}
+                        </td>
+                        <td data-label="− Stock final" className="num text-right">
+                          {formatEUR(calc.total.closing)}
+                        </td>
+                        <td data-label="= Consommation" className="num text-right">
+                          {formatEUR(calc.total.consumption)}
+                        </td>
                       </tr>
                     </tbody>
                   </table>

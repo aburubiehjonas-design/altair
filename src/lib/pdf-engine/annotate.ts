@@ -24,6 +24,14 @@ export type Edit =
   | ({ t: "forme"; p: number; c: EditColor; e: number } & Box)
   | ({ t: "masquer"; p: number } & Box)
   | { t: "dessin"; p: number; c: EditColor; e: number; pts: [number, number][][] }
+  /** Note à l'écran (annotation PDF standard). */
+  | { t: "note"; p: number; x: number; y: number; c: EditColor; v: string }
+  /** Image ajoutée : `i` = rang parmi les images envoyées avec le document. */
+  | ({ t: "image"; p: number; i: number } & Box)
+  /** Image du document (`k` = son rang sur la page) déplacée ou redimensionnée, remplacée (`i`) ou retirée (`d`). */
+  | ({ t: "image-doc"; p: number; k: number; i?: number; d?: boolean } & Box)
+  /** Champ de formulaire rempli (`n` = nom du champ ; case cochée = « 1 »). */
+  | { t: "champ"; p: number; n: string; v: string }
   /** Ligne déjà écrite dans le PDF, réécrite dans sa police (`f` = police, `o` = texte d'origine, `k` = couleur). */
   | ({ t: "remplacer"; p: number; v: string; o: string; f: string; s: number; k: string; a: "g" | "c" | "d" } & Box);
 
@@ -88,6 +96,40 @@ export function parseEdits(json: string, pages: number): Edit[] {
         }
         if (points > EDIT_LIMITS.points) throw new PdfEngineError("Dessin trop détaillé : simplifiez-le.");
         out.push({ t: "dessin", p, c: o.c, e: o.e as number, pts: strokes });
+        break;
+      }
+      case "note": {
+        const v = typeof o.v === "string" ? o.v.replace(/\r\n?/g, "\n").slice(0, EDIT_LIMITS.text) : "";
+        if (!v.trim() || !frac(o.x) || !frac(o.y) || !color(o.c)) throw bad();
+        out.push({ t: "note", p, x: o.x as number, y: o.y as number, c: o.c, v });
+        break;
+      }
+      case "image":
+      case "image-doc": {
+        const box = { x: o.x as number, y: o.y as number, w: o.w as number, h: o.h as number };
+        const rank = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 10_000;
+        if (o.t === "image") {
+          if (!fracBox(o) || !rank(o.i)) throw bad();
+          out.push({ t: "image", p, i: o.i, ...box });
+          break;
+        }
+        // Une image du document peut dépasser de la page (fond à bords perdus) : son cadre n'est pas borné à 0-1.
+        const near = (v: unknown) => num(v, -20, 20);
+        if (!rank(o.k) || !near(o.x) || !near(o.y) || !num(o.w, 0.001, 40) || !num(o.h, 0.001, 40)) throw bad();
+        if (o.i !== undefined && !rank(o.i)) throw bad();
+        out.push({
+          t: "image-doc",
+          p,
+          k: o.k,
+          ...(o.i !== undefined ? { i: o.i as number } : {}),
+          ...(o.d === true ? { d: true } : {}),
+          ...box,
+        });
+        break;
+      }
+      case "champ": {
+        if (typeof o.n !== "string" || !o.n || o.n.length > 300 || typeof o.v !== "string") throw bad();
+        out.push({ t: "champ", p, n: o.n, v: o.v.replace(/\r\n?/g, "\n").slice(0, 2000) });
         break;
       }
       case "remplacer": {

@@ -22,13 +22,25 @@ export interface NapRecord {
   hours: WeekHours | null;
 }
 
-const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("fr-FR");
+const plain = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("fr-FR")
+    // « Cœur » et « Coeur », « Café & Co » et « Café et Co » : la même chose pour un client.
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
+    .replace(/&/g, " et ");
 
 export function normName(s: string | null | undefined): string {
-  return plain(s ?? "")
-    .replace(/[’'`]/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  return (
+    plain(s ?? "")
+      .replace(/[’'`]/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim()
+      // « Le St-Paul » et « Le Saint-Paul » : le même restaurant.
+      .replace(/\bst(e?)\b/g, "saint$1")
+  );
 }
 
 const ABBR: Record<string, string> = {
@@ -55,22 +67,24 @@ const ABBR: Record<string, string> = {
 };
 /** Adresse comparable : sans accents ni ponctuation, abréviations développées (« bd » → boulevard), sans « France ». */
 export function normAddress(s: string | null | undefined): string {
-  return plain(s ?? "")
-    .replace(/[’'`]/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .split(" ")
-    .filter((w) => w && w !== "france")
-    .map((w) => ABBR[w] ?? w)
-    .join(" ");
+  return (
+    plain(s ?? "")
+      .replace(/[’'`]/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim()
+      .split(" ")
+      .filter((w) => w && w !== "france")
+      .map((w) => ABBR[w] ?? w)
+      .join(" ")
+      // « 12 bis » et « 12bis ».
+      .replace(/(\d) (bis|ter|quater)\b/g, "$1$2")
+  );
 }
 
 /** Téléphone comparable : chiffres seuls, +33 / 0033 ramenés à 0. */
 export function normPhone(s: string | null | undefined): string {
-  let d = (s ?? "").replace(/\D/g, "");
-  if (d.startsWith("0033")) d = `0${d.slice(4)}`;
-  else if (d.startsWith("33") && d.length === 11) d = `0${d.slice(2)}`;
-  return d;
+  // « +33 (0)1 40… » : le zéro entre parenthèses ne se compose pas.
+  return (s ?? "").replace(/\D/g, "").replace(/^(?:00)?330?(\d{9})$/, "0$1");
 }
 
 /** Site comparable : sans http(s), www, barre finale ni paramètres de suivi. */
@@ -81,6 +95,7 @@ export function normWebsite(s: string | null | undefined): string {
     .replace(/^https?:\/\//, "")
     .replace(/^www\./, "")
     .replace(/[?#].*$/, "")
+    .replace(/\/index\.(?:html?|php)$/, "")
     .replace(/\/+$/, "");
 }
 
@@ -109,6 +124,48 @@ export function weekFromServices(hours: readonly { day: number; opens: string; c
   }
   for (const d of DAYS) w[d].sort((a, b) => a.open.localeCompare(b.open));
   return w;
+}
+
+/** Semaine Google → horaires par jour (jour 1 = lundi). */
+export const hoursFromWeek = (w: WeekHours) =>
+  DAYS.flatMap((d, i) => w[d].map((s) => ({ day: i + 1, opens: s.open, closes: s.close })));
+
+/**
+ * Horaires montrés aux clients : ceux de la fiche Google reliée, sinon ceux déduits des services de réservation (première
+ * arrivée à dernière arrivée + durée d'une table : une estimation, qui ne remplace jamais les vrais horaires).
+ */
+export function shownHours(
+  google: WeekHours | null | undefined,
+  fromServices: readonly { day: number; opens: string; closes: string }[],
+) {
+  return google && hasHours(google) ? hoursFromWeek(google) : [...fromServices];
+}
+
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+/**
+ * Jours où la fiche Google contredit les services de réservation : fermé d'un côté et ouvert de l'autre, ou une arrivée
+ * possible en dehors des heures d'ouverture. Une fin de service estimée différente n'est pas une erreur.
+ */
+export function bookingConflicts(
+  services: readonly { weekdays: readonly number[]; firstTime: string; lastTime: string }[],
+  google: WeekHours,
+): Day[] {
+  return DAYS.filter((d, i) => {
+    const day = services.filter((s) => s.weekdays.includes(i + 1));
+    if (!day.length || !google[d].length) return day.length > 0 !== google[d].length > 0;
+    const open = google[d].map((s) => {
+      const from = minutes(s.open),
+        to = minutes(s.close);
+      return { from, to: to <= from ? to + 1440 : to };
+    });
+    // Dernière arrivée après minuit (« 00:30 » pour une soirée jusqu'à 2 h) : elle appartient à la soirée commencée la veille.
+    const inside = (t: number) => open.some((o) => t >= o.from && t <= o.to);
+    return day.some((s) => {
+      const first = minutes(s.firstTime),
+        last = minutes(s.lastTime);
+      return !inside(first) || !inside(last < first ? last + 1440 : last);
+    });
+  });
 }
 
 /** Jours où les horaires diffèrent. */

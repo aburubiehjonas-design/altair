@@ -30,11 +30,9 @@ export function AuthShell({
   return (
     <main
       data-auth
-      className="brand-stripe flex min-h-dvh flex-col bg-canvas px-5 pt-[max(env(safe-area-inset-top),1rem)]"
+      className="texte-courant brand-stripe flex min-h-dvh flex-col bg-canvas px-5 pt-[max(env(safe-area-inset-top),1rem)]"
     >
-      <div
-        className={`mx-auto flex w-full flex-1 flex-col justify-center py-10 ${wide ? "max-w-md" : "max-w-[22rem]"}`}
-      >
+      <div className={`mx-auto flex w-full flex-1 flex-col justify-center py-10 ${wide ? "max-w-md" : "max-w-88"}`}>
         <Link href="/decouvrir" aria-label="ALTAIR, accueil du site" className="mx-auto w-fit rounded-xl">
           {/* Audit design D-19 (v0.753) : logo complet (aigle et nom), plus lisible que l'aigle seul. */}
           <AltairWordmark className="scale-125" />

@@ -1,30 +1,38 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useCallback, useRef, useState } from "react";
 import { addTracePhotosAction, removeTracePhotoAction } from "../actions";
 import type { FormState } from "@/components/ui/action-form";
-import { LABEL_PHOTO, shrinkPhoto } from "@/lib/web/shrink-photo";
+import { LABEL_PHOTO, photoFile, preparerPhotos } from "@/lib/web/shrink-photo";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 /** Photos par envoi : réduites à ~300 Ko chacune, elles tiennent dans la limite d'envoi du serveur (5 Mo). Ajouter ensuite pour aller au-delà. */
 export const MAX_PER_SEND = 8;
-type Shot = { blob: Blob; url: string };
+type Shot = { blob: Blob; url: string; takenAt: number };
 
 /** Photos choisies sur l'appareil, réduites avant l'envoi (v0.249 : plusieurs par étiquette). */
 export function usePhotoPicker() {
   const [photos, setPhotos] = useState<Shot[]>([]);
-  const add = useCallback(async (files: FileList | File[] | null) => {
-    const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/") || !f.type);
-    const shots = await Promise.all(
-      list.map(async (f) => {
-        const blob = await shrinkPhoto(f, LABEL_PHOTO);
-        return { blob, url: URL.createObjectURL(blob) };
-      }),
-    );
-    setPhotos((p) => [...p, ...shots].slice(0, MAX_PER_SEND));
-  }, []);
+  // Photos illisibles ou en trop : dites, jamais écartées en silence (tour 16).
+  const [problem, setProblem] = useState<string | null>(null);
+  const count = photos.length;
+  const add = useCallback(
+    async (files: FileList | null) => {
+      setProblem(null);
+      // Chaque photo s'affiche dès qu'elle est prête.
+      setProblem(
+        await preparerPhotos(files, {
+          taille: LABEL_PHOTO,
+          places: MAX_PER_SEND - count,
+          prete: (blob, f) =>
+            setPhotos((p) => [...p, { blob, url: URL.createObjectURL(blob), takenAt: f.lastModified }]),
+        }),
+      );
+    },
+    [count],
+  );
   const remove = useCallback(
     (i: number) =>
       setPhotos((p) => {
@@ -41,7 +49,7 @@ export function usePhotoPicker() {
       }),
     [],
   );
-  return { photos, add, remove, clear };
+  return { photos, problem, add, remove, clear };
 }
 export type PhotoPickerState = ReturnType<typeof usePhotoPicker>;
 
@@ -78,7 +86,7 @@ export function PhotoPicker({
           onFiles(e.target.files);
           e.target.value = "";
         }}
-        disabled={full}
+        disabled={full || busy}
       />
       <input
         id="tr-gallery"
@@ -91,7 +99,7 @@ export function PhotoPicker({
           onFiles(e.target.files);
           e.target.value = "";
         }}
-        disabled={full}
+        disabled={full || busy}
         data-gallery
       />
       {picker.photos.length > 0 && (
@@ -136,9 +144,14 @@ export function PhotoPicker({
           </label>
         </div>
       )}
+      {picker.problem && (
+        <p role="alert" className="text-sm font-medium text-danger" data-photo-probleme>
+          {picker.problem}
+        </p>
+      )}
       <p className="text-xs text-muted">
         {picker.photos.length ? `${pluriel(picker.photos.length, "photo prête")}. ` : ""}Jusqu&apos;à {MAX_PER_SEND}{" "}
-        photos par envoi ; vous pourrez en ajouter ou en retirer ensuite.
+        photos par envoi&nbsp;; vous pourrez en ajouter ou en retirer ensuite.
       </p>
     </div>
   );
@@ -158,28 +171,37 @@ export function TracePhotos({
   label: string;
   canEdit: boolean;
 }) {
-  const [s, add, adding] = useActionState(sansCoupure(addTracePhotosAction), idle);
+  const [s, add, adding] = useActionState(sansCoupure(addTracePhotosAction, { uneFois: true }), idle);
   const [r, remove, removing] = useActionState(sansCoupure(removeTracePhotoAction), idle);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (s.status === "success" && input.current) input.current.value = "";
-  }, [s]);
   const send = async (files: FileList | null) => {
-    const list = Array.from(files ?? []).slice(0, MAX_PER_SEND);
-    if (!list.length) return;
+    const list = Array.from(files ?? []);
+    // Vidé tout de suite : après un refus, choisir la même photo ne déclenchait plus rien.
+    if (input.current) input.current.value = "";
+    if (!list.length || busy || adding) return;
     setBusy(true);
     const fd = new FormData();
     fd.set("id", id);
-    for (const [i, f] of list.entries())
-      fd.append("photo", await shrinkPhoto(f, LABEL_PHOTO), `etiquette-${i + 1}.jpg`);
+    let n = 0;
+    setProblem(
+      await preparerPhotos(list, {
+        taille: LABEL_PHOTO,
+        places: MAX_PER_SEND,
+        prete: (blob, f) => fd.append("photo", photoFile(blob, `etiquette-${++n}.jpg`, f.lastModified)),
+      }),
+    );
     setBusy(false);
-    startTransition(() => add(fd));
+    if (n) startTransition(() => add(fd));
   };
-  const msg = s.status === "error" ? s.message : r.status === "error" ? r.message : null;
+  const msg =
+    [problem, s.status === "error" ? s.message : null, r.status === "error" ? r.message : null]
+      .filter(Boolean)
+      .join(" ") || null;
   return (
-    <div className="mt-2" data-trace-photos={id}>
+    <div className={photoIds.length ? "mt-2" : undefined} data-trace-photos={id}>
       <ul className="flex flex-wrap gap-2">
         {photoIds.map((p, i) => (
           <li key={p} className="relative">
@@ -233,6 +255,7 @@ export function TracePhotos({
                 type="file"
                 accept="image/*"
                 multiple
+                disabled={busy || adding}
                 className="sr-only"
                 onChange={(e) => void send(e.target.files)}
               />

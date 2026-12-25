@@ -4,7 +4,7 @@
  * Aucun envoi pour l'organisation de démonstration ; aucun envoi sans boîte Gmail configurée.
  */
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -18,6 +18,7 @@ import {
   campaignText,
   inSegment,
   isSegment,
+  mergeContacts,
   personalize,
 } from "@/lib/marketing/rules";
 import { Money, type Figure } from "@/lib/finance";
@@ -26,9 +27,13 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { hashToken } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionCampagne } from "@/lib/marketing/version-vue";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
+import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
+import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
@@ -52,7 +57,7 @@ export const campaignSchema = z.object({
 });
 export type CampaignInput = z.input<typeof campaignSchema>;
 
-/** Clients d'accord de l'établissement, avec leur historique de visites (réservations honorées dans cet établissement). */
+/** Clients d'accord de l'établissement, avec leur historique de visites (réservations honorées et tampons dans cet établissement). */
 async function audience(
   ctx: AccessContext,
   establishmentId: string,
@@ -66,7 +71,9 @@ async function audience(
   const st = dbx
     .select({
       customerId: r.customerId,
-      visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee'))::int`.as("visits"),
+      visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee') and ${visitNotStamped})::int`.as(
+        "visits",
+      ),
       firstVisit: sql<string | null>`min(${r.day}) filter (where ${r.status} in ('arrivee','terminee'))`.as(
         "first_visit",
       ),
@@ -84,12 +91,19 @@ async function audience(
     )
     .groupBy(r.customerId)
     .as("st");
-  // Une fiche sans aucune réservation (saisie à la main) n'est visible que d'une personne qui a accès à tous les établissements.
-  const anywhere = sql`exists (select 1 from ${r} where ${r.customerId} = ${c.id})`;
+  // Carte tamponnée sans réservation : c'est une visite aussi (C04-071).
+  const sp = stampVisits(dbx, ctx.organizationId, [establishmentId]);
+  const lc = schema.loyaltyCards;
+  // Client d'ici : une réservation ou une carte de fidélité dans cet établissement. Une fiche sans rien nulle part (saisie à
+  // la main) n'est visible que d'une personne qui a accès à tous les établissements.
+  const cardHere = sql`exists (select 1 from ${lc} where ${lc.customerId} = ${c.id} and ${lc.establishmentId} = ${establishmentId})`;
+  const here = sql`(${st.customerId} is not null or ${cardHere})`;
+  const anywhere = sql`(exists (select 1 from ${r} where ${r.customerId} = ${c.id}) or exists (select 1 from ${lc} where ${lc.customerId} = ${c.id}))`;
   const reach =
     channel === "email"
       ? and(eq(c.consentEmail, true), sql`coalesce(${c.email}, '') <> ''`)
-      : and(eq(c.consentSms, true), sql`coalesce(${c.phone}, '') <> ''`);
+      : // Un fixe français (01 à 05, 08, 09) ou un numéro incomplet ne reçoit pas de SMS : l'envoi serait payé pour rien.
+        and(eq(c.consentSms, true), sql`${c.phone} ~ '^[+](33[67][0-9]{8}|(?!33)[1-9][0-9]{7,14})$'`);
   const rows = await dbx
     .select({
       id: c.id,
@@ -100,33 +114,32 @@ async function audience(
       vip: c.vip,
       tags: c.tags,
       birthday: c.birthday,
-      visits: st.visits,
-      firstVisit: st.firstVisit,
-      lastVisit: st.lastVisit,
+      visits: sql<number>`coalesce(${st.visits}, 0) + coalesce(${sp.n}, 0)`,
+      firstVisit: sql<string | null>`least(${st.firstVisit}, ${sp.first})`,
+      lastVisit: sql<string | null>`greatest(${st.lastVisit}, ${sp.last})`,
     })
     .from(c)
     .leftJoin(st, eq(st.customerId, c.id))
+    .leftJoin(sp, eq(sp.customerId, c.id))
     .where(
       and(
         eq(c.organizationId, ctx.organizationId),
         reach,
+        notRefusedElsewhere(channel === "email" ? "email" : "sms"),
         isNull(c.anonymizedAt),
-        ctx.establishmentIds === null
-          ? sql`(${st.customerId} is not null or not ${anywhere})`
-          : sql`${st.customerId} is not null`,
+        ctx.establishmentIds === null ? sql`(${here} or not ${anywhere})` : here,
       ),
-    );
-  const seen = new Set<string>();
+    )
+    // Même adresse sur deux fiches : la plus ancienne qui porte un prénom sert au message, jamais l'ordre de la base.
+    .orderBy(sql`(coalesce(${c.firstName}, '') = '')`, c.createdAt, c.id);
   // Fidélité : seulement si l'établissement a un programme actif ; un client sans visite part de zéro.
   const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx);
   const loyaltyOf = (id: string) =>
     loyalty ? (loyalty.states.get(id) ?? { available: 0, toNext: loyalty.program.visitsPerReward }) : null;
-  return rows
-    .map((x) => ({ ...x, email: (x.email ?? "").toLowerCase(), visits: x.visits ?? 0, loyalty: loyaltyOf(x.id) }))
-    .filter((x) => {
-      const key = channel === "email" ? x.email : x.phone!;
-      return inSegment(segment, x, today) && !seen.has(key) && seen.add(key);
-    });
+  return mergeContacts(
+    rows.map((x) => ({ ...x, email: (x.email ?? "").toLowerCase(), loyalty: loyaltyOf(x.id) })),
+    (x) => (channel === "email" ? x.email : x.phone!),
+  ).filter((x) => inSegment(segment, x, today));
 }
 
 /** Nombre de destinataires par segment (pour choisir avant d'écrire). */
@@ -162,42 +175,71 @@ export async function createCampaign(ctx: AccessContext, input: CampaignInput, d
   assertPermission(ctx, "marketing.manage");
   const v = campaignSchema.parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
-  const [row] = await dbx
-    .insert(schema.marketingCampaigns)
-    .values({ organizationId: ctx.organizationId, ...v, createdBy: ctx.userId })
-    .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "campaign.create",
-    entityType: "campaign",
-    entityId: row!.id,
-    after: { title: v.title, segment: v.segment },
+  const saisie = { organizationId: ctx.organizationId, ...v, createdBy: ctx.userId };
+  return dbx.transaction(async (tx) => {
+    // Seulement un brouillon : une campagne déjà partie n'est jamais rendue à la place de la nouvelle.
+    const deja = await dejaSaisi(tx, schema.marketingCampaigns, `campagne:${v.establishmentId}`, {
+      ...saisie,
+      status: "brouillon",
+    });
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.marketingCampaigns).values(saisie).returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "campaign.create",
+      entityType: "campaign",
+      entityId: row!.id,
+      after: { title: v.title, segment: v.segment },
+    });
+    return row!;
   });
-  return row!;
 }
 
-export async function updateCampaign(ctx: AccessContext, id: string, input: CampaignInput, dbx: DB = defaultDb) {
+/** Rien n'a bougé depuis la lecture `lu` (à la milliseconde : la précision des dates JavaScript). */
+const inchangee = (lu: Date) => sql`date_trunc('milliseconds', ${schema.marketingCampaigns.updatedAt}) = ${lu}`;
+
+export async function updateCampaign(
+  ctx: AccessContext,
+  id: string,
+  input: CampaignInput,
+  dbx: DB = defaultDb,
+  vue?: string,
+) {
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon")
     throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
   const v = campaignSchema.parse(input);
   if (v.establishmentId !== c.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
-  const [done] = await dbx
-    .update(schema.marketingCampaigns)
-    .set({ ...v, updatedAt: new Date() })
-    .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon")))
-    .returning({ id: schema.marketingCampaigns.id });
-  if (!done) throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "campaign.update",
-    entityType: "campaign",
-    entityId: id,
-    before: { title: c.title, segment: c.segment },
-    after: { title: v.title, segment: v.segment },
+  if (vue && vue !== versionCampagne(c)) {
+    // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
+    if (versionCampagne(v) === versionCampagne(c)) return;
+    throw new CampaignError(CHANGE_AVANT_SAISIE);
+  }
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(schema.marketingCampaigns)
+      .set({ ...v, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.marketingCampaigns.id, id),
+          eq(schema.marketingCampaigns.status, "brouillon"),
+          vue ? inchangee(c.updatedAt) : undefined,
+        ),
+      )
+      .returning({ id: schema.marketingCampaigns.id });
+    if (!done && vue && (await load(ctx, id, tx)).status === "brouillon") throw new CampaignError(CHANGE_AVANT_SAISIE);
+    if (!done) throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "campaign.update",
+      entityType: "campaign",
+      entityId: id,
+      before: { title: c.title, segment: c.segment },
+      after: { title: v.title, segment: v.segment },
+    });
   });
 }
 
@@ -222,14 +264,21 @@ export async function deleteCampaign(ctx: AccessContext, id: string, dbx: DB = d
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon") throw new CampaignError("Une campagne envoyée reste dans l'historique.");
-  await dbx.delete(schema.marketingCampaigns).where(eq(schema.marketingCampaigns.id, id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "campaign.delete",
-    entityType: "campaign",
-    entityId: id,
-    before: { title: c.title },
+  await dbx.transaction(async (tx) => {
+    // Envoyée entre-temps par quelqu'un d'autre (C12-018) : elle garde ses destinataires et ses résultats.
+    const [supprimee] = await tx
+      .delete(schema.marketingCampaigns)
+      .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon")))
+      .returning({ id: schema.marketingCampaigns.id });
+    if (!supprimee) throw new CampaignError("Une campagne envoyée reste dans l'historique.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "campaign.delete",
+      entityType: "campaign",
+      entityId: id,
+      before: { title: c.title },
+    });
   });
 }
 
@@ -247,7 +296,7 @@ export interface Results {
   honoredCovers: number;
 }
 
-/** Résultats : désabonnements et réservations des destinataires dans les 30 jours suivant l'envoi (corrélation, pas preuve). */
+/** Résultats : désabonnements et réservations (hors annulées) des destinataires dans les 30 jours suivant l'envoi (corrélation, pas preuve). */
 async function results(ids: string[], dbx: DB) {
   if (!ids.length) return new Map<string, Results>();
   const cr = schema.campaignRecipients,
@@ -282,6 +331,7 @@ async function results(ids: string[], dbx: DB) {
           eq(r.establishmentId, mc.establishmentId),
           sql`${r.createdAt} >= ${mc.sentAt}`,
           sql`${r.createdAt} < ${mc.sentAt} + make_interval(days => ${RESULT_DAYS})`,
+          ne(r.status, "annulee"),
         ),
       )
       .where(inArray(cr.campaignId, ids))
@@ -298,6 +348,7 @@ async function results(ids: string[], dbx: DB) {
           eq(r.establishmentId, mc.establishmentId),
           sql`${r.createdAt} >= ${cr.clickedAt}`,
           sql`${r.createdAt} < ${mc.sentAt} + make_interval(days => ${RESULT_DAYS})`,
+          ne(r.status, "annulee"),
         ),
       )
       .where(and(inArray(cr.campaignId, ids), sql`${cr.clickedAt} is not null`))
@@ -347,6 +398,32 @@ export async function listCampaigns(ctx: AccessContext, selection: string | "all
   return rows.map((r) => ({ ...r.c, establishment: r.establishment, results: res.get(r.c.id) ?? null }));
 }
 
+/**
+ * Où en est l'envoi : e-mails encore en file et e-mails refusés. La campagne et sa file sont écrites dans la même transaction,
+ * donc à la même heure exacte : c'est ce qui les relie. Une fois la file purgée (règle de conservation), il ne reste que zéro.
+ */
+async function delivery(id: string, organizationId: string, dbx: DB): Promise<{ pending: number; failed: number }> {
+  const cr = schema.campaignRecipients,
+    o = schema.emailOutbox;
+  const [r] = await dbx
+    .select({
+      pending: sql<number>`count(*) filter (where ${o.status} = 'en_attente')::int`,
+      failed: sql<number>`count(*) filter (where ${o.status} = 'echec')::int`,
+    })
+    .from(cr)
+    .innerJoin(
+      o,
+      and(
+        eq(o.organizationId, organizationId),
+        eq(o.kind, "campagne"),
+        eq(o.createdAt, cr.createdAt),
+        sql`${o.toEmail} = lower(${cr.email})`,
+      ),
+    )
+    .where(and(eq(cr.organizationId, organizationId), eq(cr.campaignId, id)));
+  return { pending: r?.pending ?? 0, failed: r?.failed ?? 0 };
+}
+
 export async function getCampaign(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const c = await load(ctx, id, dbx);
@@ -366,6 +443,7 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
     audienceCount: pending,
     smsAudienceCount,
     results: res,
+    delivery: c.status === "envoyee" ? await delivery(c.id, ctx.organizationId, dbx) : null,
     preview: campaignText(c.body, "Camille", {
       establishment: est?.name ?? "",
       unsubscribe: "(lien personnel de désabonnement)",
@@ -379,7 +457,7 @@ export async function sendTest(ctx: AccessContext, id: string, to: string, dbx: 
   const c = await load(ctx, id, dbx);
   if (!z.string().email().safeParse(to.trim()).success) throw new CampaignError("Adresse de test invalide.");
   const cfg = await activeMailConfig(ctx.organizationId, dbx);
-  if (!cfg) throw new CampaignError("Boîte d'envoi non configurée (Équipe › E-mails).");
+  if (!cfg) throw new CampaignError("Boîte d'envoi non configurée (Réglages › Connexions).");
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -413,17 +491,20 @@ export async function sendCampaign(
   id: string,
   today: string,
   dbx: DB = defaultDb,
+  vue?: string,
 ): Promise<{ recipients: number }> {
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon") throw new CampaignError("Campagne déjà envoyée.");
+  if (vue && vue !== versionCampagne(c)) throw new CampaignError(CHANGE_AVANT_ENVOI);
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, ctx.organizationId));
   if (org?.isDemo) throw new CampaignError("Organisation de démonstration : aucun e-mail n'est envoyé à des clients.");
   const cfg = await activeMailConfig(ctx.organizationId, dbx);
-  if (!cfg) throw new CampaignError("Boîte d'envoi non configurée (Équipe › E-mails) : aucun e-mail ne peut partir.");
+  if (!cfg)
+    throw new CampaignError("Boîte d'envoi non configurée (Réglages › Connexions) : aucun e-mail ne peut partir.");
   const list = await audience(ctx, c.establishmentId, c.segment, today, dbx);
   if (!list.length) throw new CampaignError("Aucun client d'accord dans ce segment.");
   if (list.length > MAX_PER_CAMPAIGN)
@@ -431,35 +512,49 @@ export async function sendCampaign(
       `${list.length} destinataires : ${MAX_PER_CAMPAIGN} au plus par campagne (limite de Gmail). Choisissez un segment plus précis.`,
     );
   const cr = schema.campaignRecipients;
-  // Audit Marketing MK-13 (v0.583) : toute la file d'e-mails de la boîte du restaurant sur 24 h compte (confirmations de
-  // réservation, bons de commande, campagnes…), pas seulement les campagnes ; une réserve reste pour les e-mails de service.
-  const ob = schema.emailOutbox;
-  const [{ n: sentToday } = { n: 0 }] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(ob)
-    .where(
-      and(
-        eq(ob.organizationId, ctx.organizationId),
-        isNull(ob.via),
-        gte(ob.createdAt, sql`now() - interval '24 hours'`),
-      ),
-    );
-  if (sentToday + list.length > MAX_MARKETING_PER_DAY)
-    throw new CampaignError(
-      `Limite d'envoi de Gmail : ${pluriel(Math.max(0, MAX_MARKETING_PER_DAY - sentToday), "destinataire possible", "destinataires possibles")} d'ici demain (${pluriel(sentToday, "e-mail déjà parti", "e-mails déjà partis")} en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
-    );
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, c.establishmentId));
 
   await dbx.transaction(async (tx) => {
+    // Deux campagnes envoyées au même instant : la seconde attend, puis compte aussi les e-mails de la première.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`campagne-envoi:${ctx.organizationId}`}))`);
+    // Exactement le texte lu plus haut : une modification au même instant n'est ni perdue ni envoyée sans relecture.
     const claimed = await tx
       .update(schema.marketingCampaigns)
       .set({ status: "envoyee", sentAt: new Date(), recipientsCount: list.length, updatedAt: new Date() })
-      .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon")))
+      .where(
+        and(
+          eq(schema.marketingCampaigns.id, id),
+          eq(schema.marketingCampaigns.status, "brouillon"),
+          inchangee(c.updatedAt),
+        ),
+      )
       .returning({ id: schema.marketingCampaigns.id });
-    if (!claimed.length) throw new CampaignError("Campagne déjà envoyée.");
+    if (!claimed.length)
+      throw new CampaignError(
+        (await load(ctx, id, tx as unknown as DB)).status === "brouillon"
+          ? CHANGE_AVANT_ENVOI
+          : "Campagne déjà envoyée.",
+      );
+    // Audit Marketing MK-13 (v0.583) : toute la file d'e-mails de la boîte du restaurant sur 24 h compte (confirmations de
+    // réservation, bons de commande, campagnes…), pas seulement les campagnes ; une réserve reste pour les e-mails de service.
+    const ob = schema.emailOutbox;
+    const [{ n: sentToday } = { n: 0 }] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(ob)
+      .where(
+        and(
+          eq(ob.organizationId, ctx.organizationId),
+          isNull(ob.via),
+          gte(ob.createdAt, sql`now() - interval '24 hours'`),
+        ),
+      );
+    if (sentToday + list.length > MAX_MARKETING_PER_DAY)
+      throw new CampaignError(
+        `Limite d'envoi de Gmail : ${pluriel(Math.max(0, MAX_MARKETING_PER_DAY - sentToday), "destinataire possible", "destinataires possibles")} d'ici demain (${pluriel(sentToday, "e-mail déjà parti", "e-mails déjà partis")} en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
+      );
     for (const p of list) {
       const token = randomBytes(24).toString("base64url");
       // Mesure seulement pour les clients qui l'ont acceptée (accord séparé, CNIL) : pixel + liens suivis.
@@ -508,7 +603,8 @@ export async function unsubscribeInfo(token: string, dbx: DB = defaultDb) {
   const cr = schema.campaignRecipients;
   const [row] = await dbx
     .select({
-      done: cr.unsubscribedAt,
+      // Le client a pu redonner son accord depuis : l'ancien lien doit alors le désabonner, pas dire « c'est fait ».
+      done: sql<boolean>`${cr.unsubscribedAt} is not null and not coalesce(${schema.customers.consentEmail}, false)`,
       establishment: schema.establishments.name,
       measured: sql<boolean>`${cr.trackTokenHash} is not null and coalesce(${schema.customers.consentEmailTracking}, false)`,
     })

@@ -4,6 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
+import { setPreference } from "@/lib/services/core/notification-center";
 import { seal } from "@/lib/auth/secret-box";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -74,5 +75,39 @@ describe("Résumé HACCP du lundi (H-14)", () => {
       .from(schema.notifications)
       .where(and(eq(schema.notifications.organizationId, B.org.id), eq(schema.notifications.kind, "resume_haccp")));
     expect(other).toHaveLength(0);
+  });
+
+  const mails = async () =>
+    (
+      await db
+        .select({ id: schema.emailOutbox.id })
+        .from(schema.emailOutbox)
+        .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "resume_haccp")))
+    ).length;
+  const later = new Date("2026-12-14T09:15:00Z");
+
+  it("notification supprimée : le résumé ne repart pas (il repartait toutes les 15 minutes)", async () => {
+    const n = await mails();
+    await db.delete(schema.notifications).where(eq(schema.notifications.organizationId, A.org.id));
+    expect(await runWeeklyHaccpDigest(later)).toEqual({ organizations: 0, recipients: 0 });
+    expect(await mails()).toBe(n);
+  });
+
+  it("cloche coupée, e-mail gardé : un seul e-mail", async () => {
+    await db.delete(schema.notificationDeliveries);
+    await db.delete(schema.emailOutbox);
+    await setPreference(A.ctx, { category: "resume_haccp", channel: "in_app", enabled: false });
+    expect(await runWeeklyHaccpDigest(NOW)).toEqual({ organizations: 1, recipients: 1 });
+    expect(await runWeeklyHaccpDigest(later)).toEqual({ organizations: 0, recipients: 0 });
+    expect(await mails()).toBe(1);
+  });
+
+  it("module HACCP fermé : aucun résumé", async () => {
+    await db.delete(schema.notificationDeliveries);
+    await db
+      .update(schema.organizations)
+      .set({ modulePacks: ["rh"] })
+      .where(eq(schema.organizations.id, A.org.id));
+    expect(await runWeeklyHaccpDigest(NOW)).toEqual({ organizations: 0, recipients: 0 });
   });
 });

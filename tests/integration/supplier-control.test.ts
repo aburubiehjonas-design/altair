@@ -4,19 +4,25 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { listItems } from "@/lib/services/purchasing/stock";
-import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { cancelOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { AI_PROVIDER, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
 import {
+  MAX_NOTE_PAGES,
   SupplierControlError,
   acknowledgeSupplierGaps,
   deliveryNoteControl,
   pennylaneInvoiceControl,
+  deliveryNotePages,
   readDeliveryNoteFile,
   scanDeliveryNote,
+  removeDeliveryNoteScan,
   supplierGaps,
 } from "@/lib/services/purchasing/supplier-control";
+import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { matches } from "@/lib/automations/rules";
@@ -209,7 +215,7 @@ describe("Bon de livraison photographié", () => {
     const lineOf = (n: string) => o.lines.find((l) => l.name === n)!.line.id;
     expect(c.prefill).toEqual({
       [lineOf("Tomates grappe")]: { quantity: "10", unitPriceHt: "2.9" },
-      [lineOf("Salade batavia")]: { quantity: "10", unitPriceHt: "0.95" },
+      [lineOf("Salade batavia")]: { quantity: "10", unitPriceHt: null },
       [lineOf("Citrons")]: { quantity: "0", unitPriceHt: null },
     });
     expect(c.number).toBe("BL-4521");
@@ -227,6 +233,10 @@ describe("Bon de livraison photographié", () => {
     ).toHaveLength(0);
     expect((await readDeliveryNoteFile(V.ctx, po, r.scanId))!.mime).toBe("image/png");
     expect(await readDeliveryNoteFile(B.ctx, po, r.scanId).catch(() => null)).toBeNull();
+    // Photos montrées dans la commande (Jonas, 25/12) : jamais celles d'une autre société.
+    const shown = { id: r.scanId, orderId: po, extracted: null };
+    expect(await deliveryNotePages(V.ctx, shown)).toEqual([{ id: r.scanId, pdf: false }]);
+    expect(await deliveryNotePages(B.ctx, shown).catch(() => [])).toEqual([]);
     expect(Number(await aiMonthSpend(A.ctx.organizationId, new Date(), db))).toBeGreaterThan(0);
     const audit = await db
       .select()
@@ -247,9 +257,119 @@ describe("Bon de livraison photographié", () => {
     await scanDeliveryNote(A.ctx, po, note(BL));
   });
 
+  it("bon de deux pages : la seconde s'ajoute, une page illisible ou déjà lue ne change rien (C03-204)", async () => {
+    const page = (p: unknown) => scanDeliveryNote(A.ctx, po, note(p), undefined, undefined, false, true);
+    const first = (await deliveryNoteControl(A.ctx, po)).scan!;
+    await expect(page({ lignes: [] })).rejects.toThrow("Les pages déjà lues sont gardées");
+    await expect(page(BL)).rejects.toThrow("Cette page est déjà lue");
+    expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
+    const r = await page({
+      ...BL,
+      numero: null,
+      lignes: [{ libelle: "Citrons", quantite: "2", unite: "kg", prix_unitaire_ht: "3,00", montant_ht: "6,00" }],
+    });
+    const c = await deliveryNoteControl(A.ctx, po);
+    expect(c.scan!.extracted!.pages).toEqual([first.id]);
+    expect(c.number).toBe("BL-4521");
+    const by = (n: string) => c.match!.lines.find((l) => l.expected?.name === n)!;
+    expect(by("Citrons").gaps).toEqual([]);
+    expect(by("Tomates grappe").gaps).toEqual(["prix"]);
+    // Page retirée : retour au bon d'une page.
+    await removeDeliveryNoteScan(A.ctx, po, r.scanId);
+    expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
+  });
+
+  it("ligne photographiée sur deux pages comptée une fois ; deux téléphones en même temps, aucune page perdue", async () => {
+    const page = (...noms: string[]) =>
+      scanDeliveryNote(
+        A.ctx,
+        po,
+        note({ ...BL, lignes: noms.map((libelle) => ({ ...BL.lignes[2], libelle })) }),
+        undefined,
+        undefined,
+        false,
+        true,
+      );
+    const labels = async () => (await deliveryNoteControl(A.ctx, po)).scan!.extracted!.lines.map((l) => l.label);
+    const start = await labels();
+    const a = await page("Persil plat", "Menthe");
+    expect(await labels()).toEqual([...start, "Menthe"]);
+    const both = await Promise.all([page("Aneth"), page("Cerfeuil")]);
+    expect((await labels()).sort()).toEqual([...start, "Menthe", "Aneth", "Cerfeuil"].sort());
+    for (const s of [...both, a]) await removeDeliveryNoteScan(A.ctx, po, s.scanId);
+    expect(await labels()).toEqual(start);
+  });
+
+  it("15 pages au plus pour un même bon (C13-129)", async () => {
+    const page = (nom: string) =>
+      scanDeliveryNote(
+        A.ctx,
+        po,
+        note({
+          ...BL,
+          lignes: [{ libelle: nom, quantite: "2", unite: "kg", prix_unitaire_ht: "3,00", montant_ht: "6,00" }],
+        }),
+        undefined,
+        undefined,
+        false,
+        true,
+      );
+    const first = (await deliveryNoteControl(A.ctx, po)).scan!;
+    await page("Poireaux");
+    const S = schema.deliveryNoteScans;
+    const deux = (await deliveryNoteControl(A.ctx, po)).scan!;
+    await db
+      .update(S)
+      .set({ extracted: { ...deux.extracted!, pages: Array.from({ length: MAX_NOTE_PAGES - 1 }, () => first.id) } })
+      .where(eq(S.id, deux.id));
+    await expect(page("Radis")).rejects.toThrow("15 pages au plus");
+    await removeDeliveryNoteScan(A.ctx, po, deux.id);
+    expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
+  });
+
+  it("page ajoutée : une seule alerte non lue, celle du bon complet", async () => {
+    const unread = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "ecart_fournisseur"))).filter(
+        (n) => n.userId === M.userId && !n.readAt,
+      );
+    const first = await scanDeliveryNote(A.ctx, po, note({ ...BL, lignes: BL.lignes.slice(0, 1) }));
+    expect((await unread()).map((n) => n.body)).toEqual([expect.stringContaining("2 manquants")]);
+    const second = await scanDeliveryNote(
+      A.ctx,
+      po,
+      note({ ...BL, lignes: BL.lignes.slice(1) }),
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+    expect((await unread()).map((n) => n.body)).toEqual([expect.stringContaining("1 manquant,")]);
+    for (const s of [second, first]) await removeDeliveryNoteScan(A.ctx, po, s.scanId);
+    expect(await unread()).toEqual([]);
+  });
+
+  it("page suivante sans première page : refusée", async () => {
+    const o = (await getOrder(A.ctx, po))!;
+    const other = (
+      await createOrder(A.ctx, { establishmentId: est, supplierId: o.order.supplierId, expectedDate: TODAY })
+    ).id;
+    await saveOrderDraft(A.ctx, other, {
+      expectedDate: TODAY,
+      lines: [{ itemId: o.lines[0]!.line.itemId, amount: "1", unitPriceHt: "2.80" }],
+    });
+    await sendOrder(A.ctx, other);
+    await expect(scanDeliveryNote(A.ctx, other, note(BL), undefined, undefined, false, true)).rejects.toThrow(
+      "première page",
+    );
+    await cancelOrder(A.ctx, other, "essai");
+  });
+
   it("alerte « écart fournisseur », déclencheur d'automatisation, écarts vus et traités", async () => {
     const gaps = await supplierGaps(A.ctx, [est]);
     expect(gaps.map((g) => [g.source, g.gapCount])).toEqual([["bon_de_livraison", 4]]);
+    // Un produit manquant ne vient pas en déduction de ce qui est facturé en trop (C03-172).
+    expect(gaps[0]!.impactHt.toFixed()).toBe("-5.70");
+    expect(gaps[0]!.overchargedHt.toFixed()).toBe("2.20"); // +1,00 tomates +1,20 persil
     const alerts = (await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.kind === "ecart_fournisseur");
     expect(alerts).toHaveLength(1);
     expect(alerts[0]!.detail).toMatch(/1 manquant, 1 quantité différente, 1 prix différent, 1 produit non commandé/);
@@ -257,10 +377,7 @@ describe("Bon de livraison photographié", () => {
     await expect(acknowledgeSupplierGaps(V.ctx, po)).rejects.toThrow(PermissionDeniedError);
     await acknowledgeSupplierGaps(M.ctx, po);
     expect(await supplierGaps(A.ctx, [est])).toEqual([]);
-    await db
-      .update(schema.purchaseOrders)
-      .set({ supplierGapsAckAt: null, supplierGapsAckBy: null })
-      .where(eq(schema.purchaseOrders.id, po));
+    // Laissé « traité » exprès : la facture arrive ensuite avec un prix trop haut (C03-203).
   });
 });
 
@@ -294,11 +411,31 @@ describe("Facture Pennylane comparée à la commande", () => {
       ["Citrons", []],
     ]);
     expect(c.match!.impactHt.toFixed()).toBe("1.00");
+    // Écarts du bon traités avant l'arrivée de la facture : son prix trop haut est signalé quand même (C03-203).
+    expect((await supplierGaps(A.ctx, [est])).map((g) => g.source)).toEqual(["pennylane"]);
+    const board = async () => (await orderControlBoard(A.ctx, [est], { from: TODAY, to: TODAY })).rows[0]!.status;
+    expect(await board()).toBe("ecart");
+    // Commande reçue : le bouton « vus et traités » marche, et rien d'autre ne peut y être modifié (C03-205).
+    await acknowledgeSupplierGaps(M.ctx, po);
+    expect(await supplierGaps(A.ctx, [est])).toEqual([]);
+    expect(await board()).toBe("traite");
+    const O = schema.purchaseOrders;
+    await expect(db.update(O).set({ comment: "autre" }).where(eq(O.id, po))).rejects.toThrow();
+    await expect(db.update(O).set({ supplierGapsAckAt: null, comment: "autre" }).where(eq(O.id, po))).rejects.toThrow();
+    await db
+      .update(O)
+      .set({ supplierGapsAckAt: null, supplierGapsAckBy: null, supplierGapsAckInvoice: null })
+      .where(eq(O.id, po));
     const gaps = await supplierGaps(A.ctx, [est]);
     expect(gaps.map((g) => g.source).sort()).toEqual(["bon_de_livraison", "pennylane"]);
     expect(gaps.find((g) => g.source === "pennylane")!.summary).toBe(
       "Facture PF-77 : 1 prix différent · incidence +1,00 € HT",
     );
+    // La facture fait foi : le surcoût n'est pas compté une deuxième fois par le bon de livraison (C03-173).
+    expect(gaps.map((g) => [g.source, g.overchargedHt.toFixed()]).sort()).toEqual([
+      ["bon_de_livraison", "0.00"],
+      ["pennylane", "1.00"],
+    ]);
   });
 
   it("demande d'avoir préremplie : écart de prix repris de la facture Pennylane, jamais en double", async () => {

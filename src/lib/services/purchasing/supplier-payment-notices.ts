@@ -17,12 +17,14 @@
  * depuis la boîte du restaurant ou, sans elle, la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR »).
  * En tests et en développement (ALTAIR_MAIL_TRANSPORT=log), aucun e-mail ne part réellement.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { servedOrg } from "@/lib/db/served";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { isUuid, requireAllEstablishments } from "@/lib/services/core/scope";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { enqueueMailId, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
+import { untilMorning } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 
@@ -220,6 +222,7 @@ export async function getPaymentNoticeSettings(ctx: AccessContext, dbx: DB = def
 /** Interrupteur général. Rallumé, l'historique est de nouveau rangé sans e-mail (rien n'est rattrapé d'un coup). */
 export async function setPaymentNoticesEnabled(ctx: AccessContext, enabled: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "pennylane.write");
+  await requireAllEstablishments(ctx, dbx);
   await dbx.transaction(async (tx) => {
     const T = schema.supplierPaymentNoticeSettings;
     const now = new Date();
@@ -248,6 +251,8 @@ export async function setSupplierPaymentNotice(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "pennylane.write");
+  await requireAllEstablishments(ctx, dbx);
+  if (!isUuid(supplierId)) throw new PaymentNoticeError("Fournisseur introuvable.", { code: "introuvable" });
   const S = schema.suppliers;
   const [s] = await dbx
     .select({ id: S.id, enabled: S.paymentNoticeEnabled })
@@ -278,6 +283,16 @@ export async function paymentNoticeSuppliers(ctx: AccessContext, dbx: DB = defau
     .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.archivedAt), isNull(S.deletedAt)))
     .orderBy(S.name);
   return rows.map((r) => ({ id: r.id, name: r.name, enabled: r.enabled, to: recipientOf(r) }));
+}
+
+/** État affiché d'un fournisseur : « Prévenu » seulement si l'e-mail peut vraiment partir (C19-226). */
+export function supplierNoticeState(
+  noticesOn: boolean,
+  supplier: { enabled: boolean; to: string | null },
+): { label: string; tone: "success" | "neutral" | "warning" } {
+  if (!supplier.enabled) return { label: "Exclu", tone: "neutral" };
+  if (!supplier.to) return { label: "E-mail manquant", tone: "warning" };
+  return noticesOn ? { label: "Prévenu", tone: "success" } : { label: "Envoi éteint", tone: "neutral" };
 }
 
 /** Journal des avis (les plus récents d'abord), sur les établissements visibles par la personne. */
@@ -536,14 +551,21 @@ export async function runPaymentNoticesFor(
       orderEmail: S.orderEmail,
       enabled: S.paymentNoticeEnabled,
       deletedAt: S.deletedAt,
+      archivedAt: S.archivedAt,
     })
     .from(S)
     .where(eq(S.organizationId, organizationId));
   const usable = suppliers.filter((s) => !s.deletedAt);
+  const active = usable.filter((s) => !s.archivedAt);
+  // Fiche en service d'abord : une ancienne fiche archivée au même nom rendait le nom ambigu, et le fournisseur n'était
+  // jamais prévenu (« absent d'ALTAIR »).
+  const supplierOf = (name: string | null) => matchSupplier(name, active) ?? matchSupplier(name, usable);
   let emails = 0,
     invoices = 0,
     archived = 0;
   const baseline = new Set(settings.baselineEstablishments);
+  // Un restaurant en échec n'empêche pas les suivants de prévenir leurs fournisseurs (C12-102).
+  const suite = chacun("avis de paiement");
   for (const est of ests) {
     const r = await dbx
       .transaction(async (tx) => {
@@ -574,17 +596,20 @@ export async function runPaymentNoticesFor(
           toEmail: extra.toEmail ?? null,
           emailOutboxId: extra.emailOutboxId ?? null,
         });
-        // Première passe de cet établissement depuis l'activation : l'historique est rangé, sans aucun e-mail.
-        if (!baseline.has(est.id)) {
-          if (found.length)
+        // Par paquets : PostgreSQL refuse plus de 65 535 valeurs dans une requête, soit environ 4 300 factures. Un restaurant
+        // avec quelques années d'historique échouait chaque nuit, et aucun fournisseur n'était jamais prévenu (C12-095).
+        const ranger = async (lignes: ReturnType<typeof row>[]) => {
+          for (let i = 0; i < lignes.length; i += 500)
             await tx
               .insert(N)
-              .values(
-                found.map((f) =>
-                  row(f, { status: "historique", supplierId: matchSupplier(f.supplierName, usable)?.id ?? null }),
-                ),
-              )
+              .values(lignes.slice(i, i + 500))
               .onConflictDoNothing();
+        };
+        // Première passe de cet établissement depuis l'activation : l'historique est rangé, sans aucun e-mail.
+        if (!baseline.has(est.id)) {
+          await ranger(
+            found.map((f) => row(f, { status: "historique", supplierId: supplierOf(f.supplierName)?.id ?? null })),
+          );
           await tx
             .update(schema.supplierPaymentNoticeSettings)
             .set({
@@ -605,7 +630,7 @@ export async function runPaymentNoticesFor(
         const settled: ReturnType<typeof row>[] = [];
         for (const f of found) {
           const key = `${normalizeName(f.supplierName)}|${(f.number ?? "").trim().toLowerCase()}`;
-          const sup = matchSupplier(f.supplierName, usable);
+          const sup = supplierOf(f.supplierName);
           if (f.historic || (f.number && sentKeys.has(key))) {
             settled.push(row(f, { status: "historique", supplierId: sup?.id }));
             continue;
@@ -631,7 +656,7 @@ export async function runPaymentNoticesFor(
           g.items.push(f);
           groups.set(sup.id, g);
         }
-        if (settled.length) await tx.insert(N).values(settled).onConflictDoNothing();
+        await ranger(settled);
         let e = 0,
           n = 0;
         if (groups.size) {
@@ -658,7 +683,14 @@ export async function runPaymentNoticesFor(
             const outboxId = await enqueueMailId(
               tx,
               organizationId,
-              { kind: PAYMENT_NOTICE_KIND, to: g.to, subject: mail.subject, text: mail.text },
+              {
+                kind: PAYMENT_NOTICE_KIND,
+                to: g.to,
+                subject: mail.subject,
+                text: mail.text,
+                // Paiement lu en banque pendant la nuit : le fournisseur ne reçoit pas un e-mail à 3 h.
+                notBefore: untilMorning(PAYMENT_NOTICE_KIND, now),
+              },
               cfg,
             );
             if (!outboxId) continue;
@@ -699,13 +731,16 @@ export async function runPaymentNoticesFor(
       })
       .catch((err) => {
         if (err instanceof PaymentNoticeError) return { emails: 0, invoices: 0, archived: 0 };
-        throw err;
+        suite.rater(`établissement ${est.id}`, err);
+        return null;
       });
+    if (!r) continue;
     baseline.add(est.id);
     emails += r.emails;
     invoices += r.invoices;
     archived += r.archived;
   }
+  suite.conclure();
   return { emails, invoices, archived };
 }
 
@@ -719,17 +754,19 @@ export async function runSupplierPaymentNotices(
     .select({ id: T.organizationId })
     .from(T)
     .innerJoin(schema.organizations, eq(schema.organizations.id, T.organizationId))
-    .where(and(eq(T.enabled, true), eq(schema.organizations.isDemo, false), servedOrg()));
+    .where(and(eq(T.enabled, true), eq(schema.organizations.isDemo, false), isNull(schema.organizations.suspendedAt)));
   let emails = 0,
     invoices = 0;
+  const suite = chacun("avis de paiement");
   for (const o of orgs) {
     try {
       const r = await runPaymentNoticesFor(o.id, now, dbx);
       emails += r.emails;
       invoices += r.invoices;
     } catch (e) {
-      console.error("[avis de paiement]", o.id, e);
+      suite.rater(`organisation ${o.id}`, e);
     }
   }
+  suite.conclure();
   return { emails, invoices, organizations: orgs.length };
 }

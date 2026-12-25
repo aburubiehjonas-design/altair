@@ -2,7 +2,8 @@ import { SiteLink as Link } from "@/components/site/link";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { StoreBadges } from "@/components/site/stores";
-import { GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
+import { frNode } from "@/lib/site/typo";
+import { CONTACT, GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 
 /** Pied de page du site public : plan complet, mentions de marque (© 2021, origine) (jamais le numéro de version). */
 export function SiteFooter({
@@ -14,7 +15,7 @@ export function SiteFooter({
   socials?: { key: string; label: string; url: string }[];
 }) {
   const cols: { title: string; links: { href: string; label: string }[] }[] = [
-    { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
+    { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ialtair, PAGES.ecosysteme] },
     {
       title: "Solutions",
       links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration, PAGES.conseils],
@@ -26,6 +27,7 @@ export function SiteFooter({
         PAGES.pourquoi,
         PAGES.securite,
         PAGES.faq,
+        CONTACT,
         { href: "/login", label: "Connexion" },
         ...(signupOpen ? [{ href: "/inscription", label: "Inscription" }] : []),
         { href: "/mentions-legales", label: "Mentions légales" },
@@ -66,18 +68,23 @@ export function SiteFooter({
             </ul>
           )}
         </div>
-        <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
-          {cols.map((c) => (
-            <div key={c.title}>
+        <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+          {cols.map((c, i) => (
+            // Téléphone : la troisième colonne passe seule à la ligne, ses liens se rangent alors sur deux colonnes.
+            <div key={c.title} className={i === 2 ? "col-span-2 sm:col-span-1" : undefined}>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{c.title}</p>
-              <ul className="mt-3 space-y-0.5">
+              <ul
+                className={
+                  i === 2 ? "mt-3 grid grid-cols-2 gap-x-8 gap-y-0.5 sm:block sm:space-y-0.5" : "mt-3 space-y-0.5"
+                }
+              >
                 {c.links.map((l) => (
                   <li key={l.href}>
                     <Link
                       href={l.href}
                       className="inline-flex min-h-9 items-center pointer-coarse:min-h-11 text-sm text-white/75 hover:text-white"
                     >
-                      {l.label}
+                      {frNode(l.label)}
                     </Link>
                   </li>
                 ))}

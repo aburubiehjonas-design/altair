@@ -41,6 +41,9 @@ export interface BudgetBase {
   food: string | null;
   beverage: string | null;
   payroll: string | null;
+  /** CA HT nourriture et boissons de la base quand la caisse les distingue (C19-094) ; sinon le CA total sert de base. */
+  foodRevenueHt?: string | null;
+  drinksRevenueHt?: string | null;
   days: number;
 }
 
@@ -65,15 +68,22 @@ export function targetsFromBase(base: BudgetBase, targetDays: number, growthPct:
     throw new Error("Nombre de jours invalide");
   const g = toDecimal(growthPct, "évolution").div(100);
   const f = new D(targetDays).div(base.days);
-  const k = f.times(g.plus(1));
+  // Multiplier avant de diviser : 31 ÷ 30 est périodique, et 2 557,5 couverts devenaient 2 557,4999… arrondis à 2 557.
+  const byDays = (x: D) => x.times(targetDays).div(base.days);
+  const grown = (x: D) => byDays(x.times(g.plus(1)));
   const rev = dec(base.revenueHt, "CA de base");
   const revOk = rev !== null && rev.gt(0);
-  const revenueHt = revOk ? rev.times(k).toDecimalPlaces(2) : null;
-  const covers =
-    base.covers === null ? null : toDecimal(base.covers, "couverts").times(k).toDecimalPlaces(0).toNumber();
-  const ratio = (v: string | null, label: string) => {
+  const revenueHt = revOk ? grown(rev).toDecimalPlaces(2) : null;
+  const covers = base.covers === null ? null : grown(toDecimal(base.covers, "couverts")).toDecimalPlaces(0).toNumber();
+  const ratio = (v: string | null, label: string, sideHt: string | null = null) => {
     const x = dec(v, label);
-    return x === null || !revOk ? null : x.div(rev).times(100).toDecimalPlaces(2).toFixed(2);
+    if (x === null || !revOk) return null;
+    const side = dec(sideHt, "CA de la famille");
+    return x
+      .div(side?.gt(0) ? side : rev)
+      .times(100)
+      .toDecimalPlaces(2)
+      .toFixed(2);
   };
   const variable = [base.food, base.beverage, base.payroll].reduce<D>(
     (a, v) => (v === null ? a : a.plus(toDecimal(v, "charge variable"))),
@@ -81,19 +91,19 @@ export function targetsFromBase(base: BudgetBase, targetDays: number, growthPct:
   );
   const charges = dec(base.chargesHt, "charges de base");
   const fixed = charges === null ? null : D.max(charges.minus(variable), 0);
-  const chargesHt = fixed === null ? null : fixed.times(f).plus(variable.times(k)).toDecimalPlaces(2);
+  const chargesHt = fixed === null ? null : byDays(fixed).plus(grown(variable)).toDecimalPlaces(2);
   const t = {
     revenueHt: revenueHt?.toFixed(2) ?? null,
     covers,
     chargesHt: chargesHt?.toFixed(2) ?? null,
-    foodCostPct: ratio(base.food, "food"),
-    beverageCostPct: ratio(base.beverage, "beverage"),
+    foodCostPct: ratio(base.food, "food", base.foodRevenueHt),
+    beverageCostPct: ratio(base.beverage, "beverage", base.drinksRevenueHt),
     laborCostPct: ratio(base.payroll, "salaires"),
   };
   return {
     ...t,
-    fixedChargesHt: fixed === null ? null : fixed.times(f).toDecimalPlaces(2).toFixed(2),
-    variableChargesHt: charges === null ? null : variable.times(k).toDecimalPlaces(2).toFixed(2),
+    fixedChargesHt: fixed === null ? null : byDays(fixed).toDecimalPlaces(2).toFixed(2),
+    variableChargesHt: charges === null ? null : grown(variable).toDecimalPlaces(2).toFixed(2),
     dayFactor: f.toDecimalPlaces(4).toFixed(4),
     missing: (Object.keys(t) as (keyof typeof t)[]).filter((x) => t[x] === null),
   };

@@ -1,3 +1,5 @@
+import { memoize } from "@/lib/cache/memo";
+
 /**
  * Horaires de service (FIN-SALES-003) : une plage [début, fin[ en heures d'horloge « HH:MM », qui peut passer minuit
  * (22:00 → 02:00). Sert à déduire le service d'une vente horodatée quand le fichier ne le donne pas. Fonctions pures.
@@ -15,10 +17,19 @@ export function isClock(v: string): boolean {
 }
 
 /** « HH:MM » ou « HH:MM:SS » → minutes depuis minuit. */
-export function clockMinutes(v: string): number {
+export const clockMinutes = memoize((v: string): number => {
   const m = /^(\d{2}):(\d{2})/.exec(v);
   if (!m) throw new Error(`heure invalide « ${v} »`);
   return Number(m[1]) * 60 + Number(m[2]);
+});
+
+/** Une vente entre minuit et 5 h appartient à la soirée de la veille (même journée de service que la pointeuse). */
+export const SERVICE_DAY_START_HOUR = 5;
+
+/** Minutes depuis le début de la journée de service : 00:30 vient après 23:50, pas avant l'ouverture. */
+export function serviceMinutes(v: string): number {
+  const m = clockMinutes(v);
+  return m < SERVICE_DAY_START_HOUR * 60 ? m + 1440 : m;
 }
 
 /** Intervalles en minutes sur [0, 1440[ couverts par la plage (deux morceaux si elle passe minuit). */

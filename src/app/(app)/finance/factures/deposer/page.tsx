@@ -1,7 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -21,10 +20,13 @@ const PL: Record<string, string> = {
   fichier: "Choisissez un PDF ou une photo (JPEG, PNG).",
   trop_gros: "Fichier trop lourd : 5 Mo au plus.",
   fournisseur: "Choisissez le fournisseur.",
-  droit: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+  droit: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   pas_pret: "Pennylane prépare encore le fichier : réessayez dans une minute.",
   refusee: "Pennylane refuse cette facture : vérifiez les dates et le montant.",
-  erreur: "Pennylane n'a pas répondu. Rien n'a été envoyé, réessayez.",
+  deja_fait: "Cette facture vient déjà d'être déposée dans Pennylane : rien n'a été renvoyé.",
+  interrompu:
+    "Un envoi identique a été interrompu : la facture est peut-être déjà dans Pennylane. Vérifiez-y avant de recommencer.",
+  erreur: "Pennylane n'a pas répondu. Réessayez : ALTAIR vous dira si la facture est peut-être déjà partie.",
 };
 const field = "h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg";
 const VAT = [
@@ -67,15 +69,6 @@ export default async function DepositPage({
         description={
           op ? `Justificatif de « ${op.record.label ?? "l'opération"} ».` : "Le fichier part dans Pennylane."
         }
-        actions={
-          <Link
-            href="/finance/factures"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-fg"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            Factures
-          </Link>
-        }
       />
       {pl && (
         <div className="mb-4" aria-live="polite">
@@ -92,7 +85,9 @@ export default async function DepositPage({
                 </option>
               ))}
             </select>
-            <button className="h-10 rounded-lg border border-border px-3 text-sm font-semibold">Changer</button>
+            <button className="h-10 shrink-0 rounded-lg border border-border px-3 text-sm font-semibold">
+              Changer
+            </button>
           </form>
         )}
         {!est || suppliers === null ? (
@@ -161,7 +156,7 @@ export default async function DepositPage({
                   ))}
                 </select>
               </div>
-              <details className="sm:col-span-2" data-second-rate>
+              <details className="col-span-2" data-second-rate>
                 <summary className="cursor-pointer text-sm font-medium text-muted">Facture à deux taux de TVA</summary>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   <div>

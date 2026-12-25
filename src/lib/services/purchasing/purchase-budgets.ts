@@ -10,6 +10,7 @@
  *   fournisseur comme d'habitude) ou la refuse avec un motif (elle redevient un brouillon modifiable).
  * - Pas de budget réglé pour un poste = aucune jauge ni validation pour ce poste (rien ne change par rapport à avant).
  */
+import { allFor } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -60,32 +61,39 @@ export async function weekSpendUnchecked(
   const { monday, sunday } = weekBounds(todayParis(now));
   const o = O();
   const orderedDay = sql`(${o.orderedAt} at time zone 'Europe/Paris')::date`;
-  const amount = sql<string>`coalesce(sum(case when ${o.status} = 'received' then coalesce(${o.receivedHt}, ${o.totalHt}) else ${o.totalHt} end), 0)::text`;
-  const [spentRows, pendingRows] = await Promise.all([
-    dbx
-      .select({ c: o.costCenter, ht: amount, n: sql<number>`count(*)::int` })
-      .from(o)
-      .where(
-        and(
-          eq(o.organizationId, organizationId),
-          eq(o.establishmentId, establishmentId),
-          inArray(o.status, ["sent", "confirmed", "received"]),
-          sql`${orderedDay} between ${monday}::date and ${sunday}::date`,
-        ),
-      )
-      .groupBy(o.costCenter),
-    dbx
-      .select({ c: o.costCenter, ht: sql<string>`coalesce(sum(${o.totalHt}), 0)::text`, n: sql<number>`count(*)::int` })
-      .from(o)
-      .where(
-        and(
-          eq(o.organizationId, organizationId),
-          eq(o.establishmentId, establishmentId),
-          eq(o.status, "draft"),
-          isNotNull(o.approvalRequestedAt),
-        ),
-      )
-      .groupBy(o.costCenter),
+  // Même règle que `orderAmountHt` : les frais de livraison restent comptés une fois la commande reçue (C03-185).
+  const amount = sql<string>`coalesce(sum(case when ${o.status} = 'received' then coalesce(${o.receivedHt} + case when ${o.receivedHt} = 0 then 0 else ${o.deliveryFeeHt} end, ${o.totalHt}) else ${o.totalHt} end), 0)::text`;
+  const [spentRows, pendingRows] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ c: o.costCenter, ht: amount, n: sql<number>`count(*)::int` })
+        .from(o)
+        .where(
+          and(
+            eq(o.organizationId, organizationId),
+            eq(o.establishmentId, establishmentId),
+            inArray(o.status, ["sent", "confirmed", "received"]),
+            sql`${orderedDay} between ${monday}::date and ${sunday}::date`,
+          ),
+        )
+        .groupBy(o.costCenter),
+    () =>
+      dbx
+        .select({
+          c: o.costCenter,
+          ht: sql<string>`coalesce(sum(${o.totalHt}), 0)::text`,
+          n: sql<number>`count(*)::int`,
+        })
+        .from(o)
+        .where(
+          and(
+            eq(o.organizationId, organizationId),
+            eq(o.establishmentId, establishmentId),
+            eq(o.status, "draft"),
+            isNotNull(o.approvalRequestedAt),
+          ),
+        )
+        .groupBy(o.costCenter),
   ]);
   const spent = new Map<CostCenter | null, Money>(
     spentRows.map((r) => [isCostCenter(r.c) ? r.c : null, Money.of(r.ht)]),

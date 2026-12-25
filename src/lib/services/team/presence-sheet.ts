@@ -8,10 +8,16 @@
  * Lecture seule : rien n'est modifié ici. Droit « team.view » ; photos et signatures de borne seulement avec
  * « clock.manage » (comme l'émargement).
  */
+import { lirePreuve } from "@/lib/services/team/preuves-pointage";
+import { withVisibleKinds } from "@/lib/team/absence-privacy";
+import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lte, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { mapLimit } from "@/lib/db/concurrency";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { buildSessions, parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { addDays, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
@@ -36,10 +42,11 @@ export const isPresenceView = (v: unknown): v is PresenceView => v === "mois" ||
 /**
  * Preuve du jour : « emarge » (pointé avec photo et signature sur la borne), « pointe » (pointé, sans photo ni signature
  * gardée : téléphone, saisie du responsable, ou plus de 31 jours), « valide » (heures validées sans pointage),
- * « absent » (noté « pas venu »), « manquant » (prévu, jour passé, aucun pointage), « a_venir » (prévu, pas encore passé),
+ * « absent » (noté « pas venu »), « a_valider » (pointé hors ligne, le responsable n'a pas encore accepté), « manquant » (prévu, jour passé, aucun pointage), « a_venir » (prévu, pas encore passé),
  * « absence » (absence posée), « aucun » (rien ce jour-là).
  */
-export type PresenceProof = "emarge" | "pointe" | "valide" | "absent" | "manquant" | "a_venir" | "absence" | "aucun";
+export type PresenceProof =
+  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "repos" | "aucun";
 
 export interface PresencePunch {
   id: string;
@@ -56,6 +63,8 @@ export interface PresenceDay {
   arrival: PresencePunch | null;
   departure: PresencePunch | null;
   punches: PresencePunch[];
+  /** Pointages faits hors ligne qui attendent l'accord du responsable : montrés, jamais comptés en heures. */
+  pending: { kind: ClockKind; time: string }[];
   /** Minutes prévues au planning (pauses déduites). */ plannedMin: number;
   /** Minutes réalisées : validées à l'émargement, sinon pointées ; null sans donnée. */ workedMin: number | null;
   breakMin: number | null;
@@ -108,11 +117,22 @@ export function shiftAnchor(view: PresenceView, anchor: string, n: number): stri
   return d.toISOString().slice(0, 10);
 }
 
+/** Repos et jour férié chômé : le salarié n'était pas attendu, ce n'est pas une absence. */
+const REST_KINDS: ReadonlySet<string> = new Set([
+  "repos_hebdo",
+  "recuperation",
+  "repos_comp_nuit",
+  "recup_ferie",
+  "recup_bande",
+  "ferie",
+]);
+
 /** Classement de la preuve d'une journée (pur, testé). */
 export function dayProof(input: {
   planned: number;
-  absences: number;
+  absences: readonly string[];
   punches: PresencePunch[];
+  pending: number;
   validated: boolean;
   noShow: boolean;
   date: string;
@@ -123,8 +143,11 @@ export function dayProof(input: {
   if (input.punches.length) return "pointe";
   if (input.noShow) return "absent";
   if (input.validated) return "valide";
+  // Le salarié a pointé, sans réseau : écrire « aucun pointage » sur une feuille de contrôle serait faux (AP-101).
+  if (input.pending) return "a_valider";
   if (input.planned) return input.date < input.today ? "manquant" : "a_venir";
-  if (input.absences) return "absence";
+  // Un repos n'est pas une absence : la feuille part à l'inspection du travail (C02-116).
+  if (input.absences.length) return input.absences.every((k) => REST_KINDS.has(k)) ? "repos" : "absence";
   return "aucun";
 }
 
@@ -133,9 +156,11 @@ export const PROOF_LABELS: Record<PresenceProof, string> = {
   pointe: "Pointé",
   valide: "Heures validées sans pointage",
   absent: "Pas venu",
+  a_valider: "Pointage à valider",
   manquant: "Prévu, aucun pointage",
   a_venir: "À venir",
   absence: "Absence posée",
+  repos: "Repos",
   aucun: "",
 };
 
@@ -149,6 +174,35 @@ const SIGN_LABELS: Record<MonthSignatureStatus | SignatureStatus, string> = {
   non_envoye: "Non envoyé",
 };
 
+/**
+ * Absences posées pendant que le salarié était dans cet établissement : après une mutation, celles d'avant restent à la feuille
+ * du restaurant quitté (C02-067).
+ */
+async function absencesHere(org: string, establishmentId: string, start: string, end: string, dbx: DB) {
+  const PA = schema.planningAbsences,
+    E = schema.employees;
+  const transfers = await employeeTransfers(org, dbx);
+  const left = [...new Set(transfers.filter((t) => t.from === establishmentId).map((t) => t.employeeId))];
+  const rows = await dbx
+    .select({ employeeId: PA.employeeId, date: PA.date, kind: PA.kind, part: PA.part, home: E.establishmentId })
+    .from(PA)
+    .innerJoin(E, eq(E.id, PA.employeeId))
+    .where(
+      and(
+        eq(PA.organizationId, org),
+        left.length
+          ? or(eq(E.establishmentId, establishmentId), inArray(PA.employeeId, left))
+          : eq(E.establishmentId, establishmentId),
+        gte(PA.date, start),
+        lte(PA.date, end),
+        absenceWhileEmployed(),
+      ),
+    );
+  return rows
+    .filter((a) => homeOn(transfers, { id: a.employeeId, establishmentId: a.home }, a.date) === establishmentId)
+    .map(({ employeeId, date, kind, part }) => ({ employeeId, date, kind, part }));
+}
+
 /** Feuille de présence d'un établissement pour la vue choisie. */
 export async function presenceSheet(
   ctx: AccessContext,
@@ -160,22 +214,27 @@ export async function presenceSheet(
 ): Promise<PresenceSheet> {
   assertPermission(ctx, "team.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  if (!isCalendarDay(anchor)) throw new Error("Date invalide");
+  if (!isCalendarDay(anchor)) throw new Error("Date incomplète : choisissez le jour, le mois et l'année.");
   const { start, end } = presenceBounds(view, anchor);
   const today = serviceDay(now);
   const canSeeProof = hasPermission(ctx, "clock.manage");
   const org = ctx.organizationId;
   const S = schema.shifts,
     CE = schema.clockEvents,
-    PA = schema.planningAbsences,
     E = schema.employees;
 
-  const [shifts, events, absences] = await Promise.all([
+  const [shifts, allEvents, allAbsences] = await Promise.all([
     dbx
       .select()
       .from(S)
       .where(
-        and(eq(S.organizationId, org), eq(S.establishmentId, establishmentId), gte(S.date, start), lte(S.date, end)),
+        and(
+          eq(S.organizationId, org),
+          eq(S.establishmentId, establishmentId),
+          gte(S.date, start),
+          lte(S.date, end),
+          expectedShift(),
+        ),
       )
       .orderBy(asc(S.date), asc(S.startTime)),
     dbx
@@ -187,22 +246,19 @@ export async function presenceSheet(
           eq(CE.establishmentId, establishmentId),
           gte(CE.day, start),
           lte(CE.day, end),
-          eq(CE.status, "ok"),
+          ne(CE.status, "annule"),
         ),
       )
       .orderBy(asc(CE.at)),
-    dbx
-      .select({ employeeId: PA.employeeId, date: PA.date, kind: PA.kind, part: PA.part })
-      .from(PA)
-      .innerJoin(E, eq(E.id, PA.employeeId))
-      .where(
-        and(eq(PA.organizationId, org), eq(E.establishmentId, establishmentId), gte(PA.date, start), lte(PA.date, end)),
-      ),
+    absencesHere(org, establishmentId, start, end, dbx),
   ]);
+  const absences = withVisibleKinds(ctx, allAbsences);
+  const events = allEvents.filter((e) => e.status === "ok"),
+    waiting = allEvents.filter((e) => e.status === "a_valider");
   const ids = [
     ...new Set([
       ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])),
-      ...events.map((e) => e.employeeId),
+      ...allEvents.map((e) => e.employeeId),
       ...absences.map((a) => a.employeeId),
     ]),
   ];
@@ -233,14 +289,18 @@ export async function presenceSheet(
   const hasPhoto = new Set(photos.map((p) => p.id)),
     hasSign = new Set(signatures.map((p) => p.id));
 
+  // Audit vitesse du 23/12/2026 : rangés une fois par salarié et par jour (avant : tout le mois refiltré pour chaque case).
+  const cell = (employeeId: string | null, date: string) => `${employeeId}|${date}`;
+  const shiftsBy = groupBy(shifts, (s) => cell(s.employeeId, s.date)),
+    absencesBy = groupBy(absences, (a) => cell(a.employeeId, a.date)),
+    eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day)),
+    waitingBy = groupBy(waiting, (e) => cell(e.employeeId, e.day));
   const rows: PresenceRow[] = [];
   for (const p of people) {
     const days: PresenceDay[] = dates.map((date) => {
-      const sh = shifts.filter((s) => s.employeeId === p.id && s.date === date);
-      const ab = absences
-        .filter((a) => a.employeeId === p.id && a.date === date)
-        .map((a) => ({ kind: a.kind, part: a.part }));
-      const ev = events.filter((e) => e.employeeId === p.id && e.day === date);
+      const sh = shiftsBy.get(cell(p.id, date)) ?? [];
+      const ab = (absencesBy.get(cell(p.id, date)) ?? []).map((a) => ({ kind: a.kind, part: a.part }));
+      const ev = eventsBy.get(cell(p.id, date)) ?? [];
       const punches: PresencePunch[] = ev.map((e) => ({
         id: e.id,
         kind: e.kind as ClockKind,
@@ -248,6 +308,10 @@ export async function presenceSheet(
         source: e.source,
         photo: hasPhoto.has(e.id),
         signature: hasSign.has(e.id),
+      }));
+      const pending = (waitingBy.get(cell(p.id, date)) ?? []).map((e) => ({
+        kind: e.kind as ClockKind,
+        time: parisHHMM(e.at),
       }));
       const { sessions } = buildSessions(ev.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
       const closed = sessions.filter((x) => x.end);
@@ -263,6 +327,12 @@ export async function presenceSheet(
         workedMin = closed.reduce((t, x) => t + (x.workedMinutes ?? 0), 0);
         breakMin = closed.reduce((t, x) => t + x.breakMinutes, 0);
       } else if (validated) workedMin = 0;
+      else if (worked.some((s) => s.validatedAt)) {
+        // Coupure validée à moitié, sans pointage : les heures déjà validées comptent, comme pour la paie (C02-064).
+        const done = worked.filter((s) => s.validatedAt);
+        workedMin = done.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
+        breakMin = done.reduce((t, s) => t + (s.actualBreakMinutes ?? s.breakMinutes), 0);
+      }
       const plannedMin = worked.reduce((t, s) => t + workedMinutes(s), 0);
       const lastOut = [...punches].reverse().find((x) => x.kind === "out") ?? null;
       return {
@@ -272,14 +342,16 @@ export async function presenceSheet(
         arrival: punches.find((x) => x.kind === "in") ?? null,
         departure: lastOut,
         punches,
+        pending,
         plannedMin,
         workedMin,
         breakMin,
         validated,
         proof: dayProof({
           planned: sh.length,
-          absences: ab.length,
+          absences: ab.map((a) => a.kind),
           punches,
+          pending: pending.length,
           validated,
           noShow: sh.length > 0 && sh.every((s) => s.noShow),
           date,
@@ -310,6 +382,106 @@ export async function presenceSheet(
       a.employee.team.localeCompare(b.employee.team, "fr") || a.employee.name.localeCompare(b.employee.name, "fr"),
   );
   return { view, start, end, today, establishment: { id: est.id, name: est.name }, dates, rows, canSeeProof };
+}
+
+/** Un mois d'un salarié, pour le dossier de contrôle : signature du planning et jours prévus sans aucun pointage. */
+export interface PresenceMonth {
+  month: string;
+  signature: MonthSignatureStatus;
+  daysMissing: number;
+  /** Des heures au planning ou une absence posée. */ planned: boolean;
+}
+
+/**
+ * Mêmes réponses que `presenceSheet` en vue mois (signature, jours manquants, mois prévu), sans construire les feuilles :
+ * le dossier de contrôle les calculait mois par mois, avec chaque pointage, photo et signature, pour n'en garder que ces
+ * trois valeurs (audit vitesse 360°, C10-019). `months` : mois qui se suivent, du plus ancien au plus récent.
+ */
+export async function presenceMonths(
+  ctx: AccessContext,
+  establishmentId: string,
+  months: readonly string[],
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<Map<string, PresenceMonth[]>> {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const out = new Map<string, PresenceMonth[]>();
+  if (!months.length) return out;
+  const start = presenceBounds("mois", `${months[0]!}-01`).start,
+    end = presenceBounds("mois", `${months.at(-1)!}-01`).end;
+  const today = serviceDay(now);
+  const org = ctx.organizationId;
+  const S = schema.shifts,
+    CE = schema.clockEvents;
+  const [shifts, punched, absences] = await Promise.all([
+    dbx
+      .select({
+        employeeId: S.employeeId,
+        date: S.date,
+        startTime: S.startTime,
+        endTime: S.endTime,
+        breakMinutes: S.breakMinutes,
+        noShow: S.noShow,
+        validated: isNotNull(S.validatedAt).mapWith(Boolean),
+      })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, org),
+          eq(S.establishmentId, establishmentId),
+          gte(S.date, start),
+          lte(S.date, end),
+          expectedShift(),
+        ),
+      ),
+    dbx
+      .selectDistinct({ employeeId: CE.employeeId, date: CE.day })
+      .from(CE)
+      .where(
+        and(
+          eq(CE.organizationId, org),
+          eq(CE.establishmentId, establishmentId),
+          gte(CE.day, start),
+          lte(CE.day, end),
+          ne(CE.status, "annule"),
+        ),
+      ),
+    absencesHere(org, establishmentId, start, end, dbx),
+  ]);
+  const cell = (x: { employeeId: string | null; date: string }) => `${x.employeeId}|${x.date}`;
+  const punchedOn = new Set(punched.map(cell));
+  // Les signatures de tous les mois sont lues ensemble : un dossier d'un an attendait douze lectures à la suite.
+  const byMonth = await mapLimit(dbx, months, 4, async (month) => {
+    const inMonth = (x: { date: string }) => x.date.startsWith(month);
+    const mine = shifts.filter((s) => s.employeeId && inMonth(s)),
+      off = absences.filter(inMonth);
+    const ids = [...new Set([...mine, ...punched.filter(inMonth), ...off].map((x) => x.employeeId!))];
+    return { month, mine, off, ids, signatures: await monthSignatures(ctx, ids, month, dbx) };
+  });
+  for (const { month, mine, off, ids, signatures } of byMonth) {
+    const planned = new Set(off.map((a) => a.employeeId));
+    const missing = new Map<string, number>();
+    for (const [key, day] of groupBy(mine, cell)) {
+      const id = day[0]!.employeeId!,
+        date = day[0]!.date;
+      if (day.some((s) => !s.noShow && workedMinutes(s) > 0)) planned.add(id);
+      // Même règle que `dayProof` : ni pointé (même hors ligne), ni noté « pas venu », ni validé, et le jour est passé.
+      if (date >= today || punchedOn.has(key) || day.every((s) => s.noShow) || day.every((s) => s.validated)) continue;
+      missing.set(id, (missing.get(id) ?? 0) + 1);
+    }
+    for (const id of ids)
+      out.set(id, [
+        ...(out.get(id) ?? []),
+        {
+          month,
+          signature: signatures.get(id)?.status ?? "aucun",
+          daysMissing: missing.get(id) ?? 0,
+          planned: planned.has(id),
+        },
+      ]);
+  }
+  return out;
 }
 
 /** Signature du planning par salarié : celle du mois (vue mois), sinon celle de la semaine qui contient la période. */
@@ -424,7 +596,11 @@ export async function presenceSheetPdf(
             inArray(schema.clockEventSignatures.eventId, part),
           ),
         );
-      for (const r of rows) if (r.mime === "image/png") kioskSignatures.set(r.id, new Uint8Array(r.data));
+      for (const r of rows) {
+        if (r.mime !== "image/png") continue;
+        const data = await lirePreuve("signature", ctx.organizationId, r.id, r.data);
+        if (data) kioskSignatures.set(r.id, new Uint8Array(data));
+      }
     }
   }
   const generatedAt = new Intl.DateTimeFormat("fr-FR", {

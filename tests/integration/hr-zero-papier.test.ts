@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { and, eq, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee, endContract } from "@/lib/services/team/team";
+import { addContract, endContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import {
   HrDocumentError,
@@ -38,6 +39,10 @@ const outbox = (kind: string) =>
     .select()
     .from(schema.emailOutbox)
     .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind)));
+const readText = async (bytes: Uint8Array) => {
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
+};
 const pdfText = async (b: Uint8Array) => (await PDFDocument.load(b)).getPageCount();
 
 beforeAll(async () => {
@@ -181,6 +186,51 @@ describe("Relevé d'heures mensuel", () => {
       .where(eq(schema.signatureRequests.id, oct));
     expect(again!.status).toBe("annule");
   });
+
+  it("mois en cours : arrêté au jour même, sans les services à venir (C02-072)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-05T18:00:00Z") });
+    try {
+      const r = await generateHrDocument(A.ctx, emp, "releve_heures", null, undefined, { month: "2026-10" });
+      const text = await readText(r.bytes);
+      expect(text).toContain("relevé arrêté au 05/10/2026");
+      expect(text).toContain("lun. 05/10");
+      expect(text).not.toContain("mar. 06/10");
+      expect(text).toMatch(/Total du mois\s+4 h 00\s+4 h 00/);
+    } finally {
+      vi.useRealTimers();
+    }
+    const done = await generateHrDocument(A.ctx, emp, "releve_heures", null, undefined, { month: "2026-10" });
+    const text = await readText(done.bytes);
+    expect(text).toContain("mar. 06/10");
+    expect(text).not.toContain("relevé arrêté");
+  });
+
+  it("après une réembauche, un ancien mois garde le contrat de l'époque (C02-073)", async () => {
+    const contract = { kind: "cdi" as const, hourlyRateGross: "13" };
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Noé",
+      birthName: "Fictif",
+      contract: { ...contract, startDate: "2026-01-05", position: "Commis", weeklyHours: "24" },
+    });
+    const [first] = await db
+      .select({ id: schema.employeeContracts.id })
+      .from(schema.employeeContracts)
+      .where(eq(schema.employeeContracts.employeeId, id));
+    await endContract(A.ctx, first!.id, { endDate: "2026-03-31", endReason: "demission" });
+    await addContract(A.ctx, id, {
+      ...contract,
+      startDate: "2026-09-01",
+      position: "Serveur",
+      weeklyHours: "39",
+    } as never);
+    const of = async (month: string) =>
+      readText((await generateHrDocument(A.ctx, id, "releve_heures", null, undefined, { month })).bytes);
+    expect(await of("2026-02")).toMatch(/24 h par semaine/);
+    expect(await of("2026-06")).not.toMatch(/h par semaine/);
+    expect(await of("2026-10")).toMatch(/39 h par semaine/);
+  });
 });
 
 describe("Départ : solde de tout compte signé avec signature tracée", () => {
@@ -242,9 +292,21 @@ describe("Relances automatiques", () => {
           and(eq(schema.signatureRequests.organizationId, A.org.id), eq(schema.signatureRequests.status, "en_attente")),
         )
     ).length;
+    // Salarié avec un compte : la relance arrive aussi dans sa cloche, à la place de la demande (audit notifications, tour 23).
+    await db.update(schema.employees).set({ userId: A.userId }).where(eq(schema.employees.id, emp));
+    const bell = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, A.userId))).filter(
+        (n) => n.kind === "document_a_signer" && !n.readAt,
+      );
+    expect(await bell()).toHaveLength(0);
     expect((await runSignatureReminders(new Date(t0 + 4 * 86_400_000), 10)).sent).toBe(pending);
+    const told = await bell();
+    expect(told.length).toBeGreaterThan(0);
+    expect(told[0]!.body).toMatch(/^Rappel : /);
     expect((await runSignatureReminders(new Date(t0 + 4 * 86_400_000 + 3_600_000), 10)).sent).toBe(0);
     expect((await runSignatureReminders(new Date(t0 + 8 * 86_400_000), 10)).sent).toBe(pending);
+    expect(await bell()).toHaveLength(told.length);
+    await db.update(schema.employees).set({ userId: null }).where(eq(schema.employees.id, emp));
     expect((await runSignatureReminders(new Date(t0 + 12 * 86_400_000), 10)).sent).toBe(0);
     const mails = await outbox("signature_relance");
     expect(mails).toHaveLength(pending * 2);
@@ -273,5 +335,13 @@ describe("Dossier salarié numérique", () => {
     expect(by().dpae).toBe("ok");
     expect((await employeeDossier(as("manager"), emp)).items.find((i) => i.code === "visite")?.status).toBe("reserve");
     await expect(employeeDossier(B.ctx, emp)).rejects.toThrow();
+    // Titre de travail : la fiche le cache à qui n'a pas les données sensibles, le dossier aussi (C02-132).
+    await db.execute(
+      sql`update employees set work_permit_type = 'Titre fictif', work_permit_expiry = '2030-01-10' where id = ${emp}`,
+    );
+    const permit = async (ctx: AccessContext) =>
+      (await employeeDossier(ctx, emp)).items.find((i) => i.code === "titre")?.detail;
+    expect(await permit(A.ctx)).toContain("10/01/2030");
+    for (const role of ["chef", "controller", "manager"] as const) expect(await permit(as(role))).toBeUndefined();
   });
 });

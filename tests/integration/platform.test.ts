@@ -16,11 +16,13 @@ import {
   reactivateOrganization,
   setPlatformMailOrganization,
   setSignupOpen,
+  signupChangedOn,
   suspendOrganization,
 } from "@/lib/services/platform/platform";
 import { seal } from "@/lib/auth/secret-box";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { activeMailConfig, deliverOutbox, enqueueMail } from "@/lib/services/core/mail";
+import { adminJournal } from "@/lib/services/platform/admin-journal";
 import { signupAvailability } from "@/lib/services/account/signup";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -69,7 +71,6 @@ describe("console de la plateforme : accès", () => {
     const list = await listPlatformOrganizations(A.userId);
     expect(Object.keys(list[0]!).sort()).toEqual([
       "activeMembers",
-      "billing",
       "cities",
       "closureRequestedAt",
       "createdAt",
@@ -77,6 +78,7 @@ describe("console de la plateforme : accès", () => {
       "emailVerified",
       "establishments",
       "groups",
+      "hasActiveOwner",
       "hasPlatformAdmin",
       "id",
       "kind",
@@ -104,6 +106,16 @@ describe("console de la plateforme : accès", () => {
     await db.delete(schema.organizations).where(eq(schema.organizations.id, demo!.id));
   });
 
+  it("sans propriétaire actif, « Se connecter » n'est pas proposé (C14-068)", async () => {
+    const one = async () => (await listPlatformOrganizations(A.userId)).find((o) => o.id === R.org.id)!;
+    expect((await one()).hasActiveOwner).toBe(true);
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, R.userId));
+    expect((await one()).hasActiveOwner).toBe(false);
+    await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, R.userId));
+    // Le propriétaire est un administrateur ALTAIR : son compte ne s'ouvre jamais en assistance.
+    expect((await listPlatformOrganizations(A.userId)).find((o) => o.id === A.org.id)!.hasActiveOwner).toBe(false);
+  });
+
   it("inscription publique : adresse confirmée ou non", async () => {
     await db
       .update(schema.organizations)
@@ -123,7 +135,10 @@ describe("inscriptions ouvertes ou fermées", () => {
     expect(await signupAvailability()).toEqual({ open: false, reason: "closed" });
     await setSignupOpen(A.userId, true, { ip: META.ip });
     expect((await getPlatformSettings()).signupOpen).toBe(true);
+    // Déjà ouvertes (autre onglet) : aucune ligne de journal de plus (C14-090).
+    expect(await setSignupOpen(A.userId, true, { ip: META.ip })).toEqual({ signupOpen: true, changed: false });
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, A.userId));
+    expect(audit.filter((x) => x.action === "platform.signup_open")).toHaveLength(1);
     expect(audit.map((x) => x.action)).toEqual(
       expect.arrayContaining(["platform.signup_close", "platform.signup_open"]),
     );
@@ -138,8 +153,8 @@ describe("suspension d'une organisation", () => {
     expect(sess.ok).toBe(true);
 
     const r = await suspendOrganization(A.userId, R.org.id, { ip: META.ip });
-    expect(r).toEqual({ suspended: true, changed: true });
-    expect(await suspendOrganization(A.userId, R.org.id)).toEqual({ suspended: true, changed: false });
+    expect(r).toEqual({ suspended: true, changed: true, emailed: 0 });
+    expect(await suspendOrganization(A.userId, R.org.id)).toEqual({ suspended: true, changed: false, emailed: 0 });
 
     expect(await login(email, PW, META)).toEqual({ ok: false, reason: "suspended" });
     expect(await login(email, "mauvais-mot-de-passe-1", META)).toEqual({ ok: false, reason: "invalid" });
@@ -196,6 +211,55 @@ describe("suspension d'une organisation", () => {
     });
     await reactivateOrganization(A.userId, G.org.id);
     expect(await activeMailConfig(G.org.id)).not.toBeNull();
+  });
+
+  it("prévenir le propriétaire : l'annonce part vraiment, seule, et jamais après la réactivation (C14-049)", async () => {
+    const G = await makeTenant("Auberge");
+    const O = schema.emailOutbox;
+    await db.insert(schema.integrationConnections).values({
+      organizationId: G.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "g@example.com", senderName: "G", appUrl: "https://altair.example" },
+    });
+    await db
+      .insert(O)
+      .values({ organizationId: G.org.id, kind: "campagne", toEmail: "client@test.local", subject: "s", text: "t" });
+    const states = async () =>
+      Object.fromEntries(
+        (await db.select().from(O).where(eq(O.organizationId, G.org.id)).orderBy(O.createdAt)).map((m) => [
+          m.kind,
+          m.status,
+        ]),
+      );
+    let queued = "";
+    const r = await suspendOrganization(A.userId, G.org.id, {
+      ip: null,
+      notify: true,
+      onMailQueued: (id) => void (queued = id),
+    });
+    expect(r.emailed).toBe(1);
+    expect(queued).toBe(G.org.id);
+    // Ce que fait le site juste après la réponse (deliverAfterResponse).
+    expect(await deliverOutbox(G.org.id)).toEqual({ sent: 1, failed: 0 });
+    expect(await states()).toEqual({ campagne: "en_attente", suspension: "envoye" });
+    // Annonce pas encore partie quand le client est réactivé : elle ne part plus, le reste de la file reprend.
+    await db.update(O).set({ status: "en_attente" }).where(eq(O.kind, "suspension"));
+    await reactivateOrganization(A.userId, G.org.id);
+    expect(await states()).toEqual({ campagne: "en_attente", suspension: "echec" });
+    expect(await deliverOutbox(G.org.id)).toEqual({ sent: 1, failed: 0 });
+    expect(await states()).toEqual({ campagne: "envoye", suspension: "echec" });
+  });
+
+  it("contact du client : un propriétaire encore actif passe avant un propriétaire désactivé (C14-052)", async () => {
+    const K = await makeTenant("Kiosque");
+    const N = await makeTenant("Relais");
+    await db.insert(schema.memberships).values({ userId: N.userId, organizationId: K.org.id, role: "owner" });
+    const email = async () => (await listPlatformOrganizations(A.userId)).find((o) => o.id === K.org.id)!.ownerEmail;
+    expect(await email()).toMatch(/^kiosque-/);
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, K.userId));
+    expect(await email()).toMatch(/^relais-/);
   });
 
   it("un compte membre d'une autre organisation active garde l'accès à celle-ci", async () => {
@@ -282,10 +346,35 @@ describe("boîte d'envoi de la plateforme", () => {
       after: { mailOrganizationId: A.org.id },
     });
 
+    // Boîte coupée après coup : le choix reste enregistré, l'enregistrer à nouveau ne le retire pas (C14-073).
+    await db
+      .update(schema.integrationConnections)
+      .set({ status: "error" })
+      .where(eq(schema.integrationConnections.organizationId, A.org.id));
+    expect((await listPlatformMailboxes(A.userId))[0]!.active).toBe(false);
+    expect(await setPlatformMailOrganization(A.userId, A.org.id)).toMatchObject({ changed: false });
+    expect((await getPlatformSettings()).mailOrganizationId).toBe(A.org.id);
+    await db
+      .update(schema.integrationConnections)
+      .set({ status: "connected" })
+      .where(eq(schema.integrationConnections.organizationId, A.org.id));
+
+    // Date des inscriptions : celle du journal, que la boîte d'envoi ne change pas (C14-074).
+    await setSignupOpen(A.userId, true);
+    const at = await signupChangedOn(A.userId);
+    await setPlatformMailOrganization(A.userId, null);
+    expect(at).toBeInstanceOf(Date);
+    expect(await signupChangedOn(A.userId)).toEqual(at);
+    await expect(signupChangedOn(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
+    await setPlatformMailOrganization(A.userId, A.org.id);
+
     // Retrait : l'inscription se ferme (aucun compte qui ne pourrait pas être confirmé).
     await setPlatformMailOrganization(A.userId, null);
     expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
     await setPlatformMailOrganization(A.userId, A.org.id);
+    // Le journal nomme la boîte, au lieu d'une ligne muette (C14-101).
+    const [line] = (await adminJournal(A.userId, { kind: "site" })).lines;
+    expect([line!.label, line!.detail]).toEqual(["Boîte d'envoi d'ALTAIR changée", `Aucune → ${A.org.name}`]);
   });
 });
 

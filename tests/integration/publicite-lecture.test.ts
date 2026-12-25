@@ -4,12 +4,12 @@
  * Google Ads affiché « non relié », droits et isolation. Faux Meta injecté : aucune requête réseau.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import type { MetaFetcher } from "@/lib/social/meta";
-import { finishMetaConnect } from "@/lib/services/marketing/social";
+import { finishMetaConnect } from "@/lib/services/marketing/social-connexion";
 import {
   adsOverview,
   adsReadRange,
@@ -114,6 +114,16 @@ describe("publicité en lecture", () => {
     await chooseMetaAdAccount(A.ctx, est, "act_111111");
   });
 
+  it("autre compte choisi pendant la lecture : les dépenses de l'ancien ne sont pas gardées (C12-050)", async () => {
+    const pendant: MetaFetcher = async (url, init) => {
+      if (url.includes("act_111111")) await chooseMetaAdAccount(A.ctx, est, "act_222222");
+      return fake(url, init);
+    };
+    expect(await syncAdSpend(TODAY, NOW, undefined, pendant)).toEqual({ read: 0, failed: 0 });
+    expect(await db.$count(schema.adSpendDays)).toBe(0);
+    await chooseMetaAdAccount(A.ctx, est, "act_111111");
+  });
+
   it("lit les dépenses jour par jour, uniquement en GET, au plus toutes les 6 h", async () => {
     calls.length = 0;
     expect(await syncAdSpend(TODAY, NOW, undefined, fake)).toEqual({ read: 1, failed: 0 });
@@ -152,6 +162,80 @@ describe("publicité en lecture", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "ads.budget")));
     expect(audit.length).toBe(4);
+  });
+
+  it("budget prévu : une notification à 80 %, une au dépassement, réglée si le budget est relevé (C16-116)", async () => {
+    const N = schema.notifications;
+    const bell = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.kind, "publicite_budget"), isNull(N.readAt)));
+    let h = 0;
+    const read = () => syncAdSpend(TODAY, new Date(NOW.getTime() + (h += 7) * 3_600_000), undefined, fake);
+    await db.update(schema.organizations).set({ modulePacks: ["haccp", "marketing"] });
+    await setAdBudget(A.ctx, est, "meta", "900");
+    // C16-131 : sujet coupé par tous, rien n'est noté ; rallumé, l'alerte part.
+    const P = schema.notificationPreferences;
+    await db.insert(P).values(
+      (["in_app", "push", "email"] as const).map((channel) => ({
+        organizationId: A.org.id,
+        userId: A.ctx.userId,
+        category: "publicite",
+        channel,
+        enabled: false,
+      })),
+    );
+    await read();
+    expect(await bell()).toHaveLength(0);
+    await db.delete(P).where(eq(P.category, "publicite"));
+    await read();
+    await read();
+    const [n, ...others] = await bell();
+    expect(others).toHaveLength(0);
+    expect(n).toMatchObject({
+      title: "Publicité Meta : 80 % du budget dépensés",
+      href: `/marketing-aujourdhui/publicite?e=${est}`,
+      organizationId: A.org.id,
+    });
+    await setAdBudget(A.ctx, est, "meta", "700");
+    await read();
+    await read();
+    expect((await bell()).map((x) => x.title)).toEqual(["Publicité Meta : budget du mois dépassé"]);
+    await setAdBudget(A.ctx, est, "meta", "2000");
+    await read();
+    expect(await bell()).toHaveLength(0);
+    expect(await db.$count(N, eq(N.kind, "publicite_budget"))).toBe(2);
+    await setAdBudget(A.ctx, est, "meta", "");
+  });
+
+  it("autre compte choisi : ses jours remplacent ceux de l'ancien ; un mois sans publicité est un vrai zéro", async () => {
+    await db
+      .update(schema.integrationConnections)
+      .set({ publicConfig: { accounts, accountId: null } })
+      .where(eq(schema.integrationConnections.provider, "meta_ads"));
+    await chooseMetaAdAccount(A.ctx, est, "act_222222");
+    // Le nouveau compte n'a tourné qu'un jour : 12,50 €, pas 12,50 € en plus des 760 € de l'ancien compte.
+    const one: MetaFetcher = async () => ({
+      status: 200,
+      text: async () =>
+        JSON.stringify({ data: [{ date_start: "2026-12-10", spend: "12.50", impressions: "10", clicks: "1" }] }),
+    });
+    const at = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+    expect(await syncAdSpend(TODAY, at(1), undefined, one)).toEqual({ read: 1, failed: 0 });
+    let m = (await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta;
+    expect(m.spend?.toFixed()).toBe("12.50");
+    expect(m.impressions).toBe(10);
+    // Lu avec succès, aucun jour rendu : zéro dépensé, avec la date de lecture (et non « Donnée manquante »).
+    const none: MetaFetcher = async () => ({ status: 200, text: async () => JSON.stringify({ data: [] }) });
+    await syncAdSpend(TODAY, at(8), undefined, none);
+    m = (await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta;
+    expect(m.spend?.toFixed()).toBe("0.00");
+    expect(m).toMatchObject({ currency: "EUR", lastReadAt: at(8) });
+    // Mois suivant, pas encore relu : la donnée manque.
+    expect((await adsOverview(A.ctx, est, "2027-01-01", undefined, NOW)).meta.spend).toBeNull();
+    // Compte de nouveau lu pour la suite.
+    await db.update(schema.integrationConnections).set({ lastSyncAt: null });
   });
 
   it("accès refusé par Meta : arrêt et message ; isolation ; retrait de l'accès", async () => {

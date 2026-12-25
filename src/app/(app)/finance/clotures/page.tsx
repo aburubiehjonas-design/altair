@@ -1,4 +1,6 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { pluriel } from "@/lib/format/pluriel";
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -25,6 +27,31 @@ const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Pa
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 const signed = (v: string | null) => (v === null ? "—" : `${v.startsWith("-") ? "" : "+"}${formatEUR(Money.of(v))}`);
 
+/** Rouvrir un mois : motif obligatoire, inscrit au journal. */
+function ReopenForm({ establishmentId, month }: { establishmentId: string; month: string }) {
+  return (
+    <ActionForm
+      action={reopenPeriodAction}
+      hidden={{ establishmentId, month }}
+      submit="Rouvrir le mois"
+      pending="…"
+      buttonClass={buttonClass("secondary", "sm")}
+      className="mt-3 flex flex-wrap items-end gap-2 space-y-0"
+    >
+      <label className="block min-w-64 flex-1 text-xs">
+        Motif de la réouverture (obligatoire, inscrit au journal)
+        <Input
+          name="reason"
+          required
+          minLength={5}
+          maxLength={500}
+          placeholder="Ex. facture fournisseur de septembre reçue en décembre"
+        />
+      </label>
+    </ActionForm>
+  );
+}
+
 /** Clôture mensuelle (FIN-004) : mois figés, écritures refusées dans un mois clos, écart avec le calcul du jour toujours visible. */
 export default async function PeriodClosesPage({
   searchParams,
@@ -43,7 +70,7 @@ export default async function PeriodClosesPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Clôtures"
-        description="Clôturer un mois fige ses chiffres (chiffre d'affaires, coût des marchandises, masse salariale, charges, résultat estimé). Ensuite, aucune facture, charge, vente, inventaire, shift, absence ou contrat ne peut être saisi ou modifié dans ce mois sans le rouvrir avec un motif. Tout est inscrit au journal d'audit. Ce sont des chiffres de gestion estimés : la comptabilité officielle reste celle de Pennylane."
+        description="Clôturer un mois fige ses chiffres. Ensuite, plus rien ne peut y être ajouté ou changé (facture, vente, inventaire, planning, contrat) sans le rouvrir en donnant un motif. Chaque clôture est notée au journal. Ce sont des estimations : la comptabilité officielle reste Pennylane."
       />
       {drifting.length > 0 && (
         <div className="mb-4">
@@ -74,7 +101,10 @@ export default async function PeriodClosesPage({
           Mois clôturés ({o.closed.length})
         </CardTitle>
         {o.closed.length === 0 ? (
-          <EmptyState title="Aucun mois clôturé pour l'instant." />
+          <EmptyState title="Aucun mois clôturé pour l'instant.">
+            Quand un mois est terminé et complet, clôturez-le dans « Mois à clôturer », plus bas : ses chiffres ne
+            bougent plus.
+          </EmptyState>
         ) : (
           <div className="space-y-4">
             {o.closed.map((c) => (
@@ -86,7 +116,9 @@ export default async function PeriodClosesPage({
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{monthLabel(c.month)}</span>
                   <span className="text-sm text-muted">{name(c.establishmentId)}</span>
-                  {c.changed ? (
+                  {c.fromHr ? (
+                    <Badge tone="info">Verrouillé depuis RH</Badge>
+                  ) : c.changed ? (
                     <Badge tone="warning">Écart depuis la clôture</Badge>
                   ) : (
                     <Badge tone="success">Inchangé</Badge>
@@ -97,8 +129,14 @@ export default async function PeriodClosesPage({
                     {c.note ? ` · ${c.note}` : ""}
                   </span>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                {c.fromHr && (
+                  <p className="mb-2 text-sm text-muted">
+                    Verrouillé depuis RH › Fin de mois : aucun chiffre n&apos;a été figé. Pour en figer, rouvrez le mois
+                    puis clôturez-le ici.
+                  </p>
+                )}
+                <div className="overflow-x-auto" hidden={c.fromHr}>
+                  <PhoneTable className={tableClass}>
                     <thead>
                       <tr>
                         <th scope="col">Chiffre</th>
@@ -123,34 +161,35 @@ export default async function PeriodClosesPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
-                {canEdit && (
-                  <ActionForm
-                    action={reopenPeriodAction}
-                    hidden={{ establishmentId: c.establishmentId, month: c.month }}
-                    submit="Rouvrir le mois"
-                    pending="…"
-                    buttonClass={buttonClass("secondary", "sm")}
-                    className="mt-3 flex flex-wrap items-end gap-2 space-y-0"
-                  >
-                    <label className="block min-w-[16rem] flex-1 text-xs">
-                      Motif de la réouverture (obligatoire, inscrit au journal)
-                      <Input
-                        name="reason"
-                        required
-                        minLength={5}
-                        maxLength={500}
-                        placeholder="Ex. facture fournisseur de septembre reçue en décembre"
-                      />
-                    </label>
-                  </ActionForm>
-                )}
+                {canEdit && <ReopenForm establishmentId={c.establishmentId} month={c.month} />}
               </div>
             ))}
           </div>
         )}
       </Card>
+
+      {o.older.length > 0 && (
+        <Card className="mt-6" data-section="older-periods">
+          <CardTitle hint="Clôturés il y a plus d'un an : toujours fermés aux écritures.">
+            Mois plus anciens ({o.older.length})
+          </CardTitle>
+          <ul className="divide-y divide-border">
+            {o.older.map((c) => (
+              <li key={`${c.establishmentId}:${c.month}`} className="py-2 text-sm" data-older-month={c.month}>
+                <strong>{monthLabel(c.month)}</strong> <span className="text-muted">{name(c.establishmentId)}</span>
+                {canEdit && (
+                  <details>
+                    <summary className="cursor-pointer py-1 text-accent">Rouvrir</summary>
+                    <ReopenForm establishmentId={c.establishmentId} month={c.month} />
+                  </details>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card className="mt-6" data-section="open-periods">
         <CardTitle hint="Mois terminés pas encore clôturés. La clôture recalcule le mois et fige ses chiffres.">
@@ -160,7 +199,7 @@ export default async function PeriodClosesPage({
           <p className="text-sm text-muted">Tous les mois terminés sont clôturés.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th scope="col">Mois</th>
@@ -174,25 +213,43 @@ export default async function PeriodClosesPage({
               </thead>
               <tbody>
                 {o.open.map((m) => (
-                  <tr key={`${m.establishmentId}:${m.month}`} data-open-month={m.month}>
-                    <td>{monthLabel(m.month)}</td>
-                    <td>{name(m.establishmentId)}</td>
-                    {canEdit && (
-                      <td>
-                        <ActionForm
-                          action={closePeriodAction}
-                          hidden={{ establishmentId: m.establishmentId, month: m.month }}
-                          submit="Clôturer"
-                          pending="…"
-                          buttonClass={buttonClass("secondary", "sm")}
-                          confirm={`Clôturer ${monthLabel(m.month)} ? Plus aucune écriture de ce mois ne sera possible sans le rouvrir avec un motif.`}
-                        />
-                      </td>
+                  <Fragment key={`${m.establishmentId}:${m.month}`}>
+                    <tr data-open-month={m.month}>
+                      <td>{monthLabel(m.month)}</td>
+                      <td>{name(m.establishmentId)}</td>
+                      {canEdit && (
+                        <td>
+                          <ActionForm
+                            action={closePeriodAction}
+                            hidden={{ establishmentId: m.establishmentId, month: m.month }}
+                            submit="Clôturer"
+                            pending="…"
+                            className="space-y-0"
+                            buttonClass={buttonClass("secondary", "sm")}
+                            confirm={`${m.salesGap ? `Ventes à vérifier. ${m.salesGap} Après la clôture, leur import sera refusé. ` : ""}${m.purchasesShort ? "Factures d'achat sans doute manquantes : après la clôture, elles seront refusées. " : ""}Clôturer ${monthLabel(m.month)} ? Plus aucune écriture de ce mois ne sera possible sans le rouvrir avec un motif.`}
+                          />
+                        </td>
+                      )}
+                    </tr>
+                    {m.purchasesShort && (
+                      <tr data-purchases-short>
+                        <td colSpan={canEdit ? 3 : 2} className="text-xs text-warning">
+                          Factures d&apos;achat à vérifier avant de clôturer {monthLabel(m.month)} : les achats sont
+                          bien plus bas que d&apos;habitude, le résultat figé serait trop beau.
+                        </td>
+                      </tr>
                     )}
-                  </tr>
+                    {m.salesGap && (
+                      <tr data-sales-gap>
+                        <td colSpan={canEdit ? 3 : 2} className="text-xs text-warning">
+                          Ventes à vérifier avant de clôturer {monthLabel(m.month)}. {m.salesGap}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

@@ -1,3 +1,5 @@
+import { readLimitedText } from "@/lib/http/limited-body";
+
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -11,9 +13,8 @@ const MAX_BODY = 16_384;
  */
 export async function POST(req: Request) {
   try {
-    if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return new Response(null, { status: 200 });
-    const raw = await req.text();
-    if (raw.length > MAX_BODY) return new Response(null, { status: 200 });
+    const raw = await readLimitedText(req, MAX_BODY);
+    if (raw === null) return new Response(null, { status: 200 });
     const body = JSON.parse(raw) as { logs?: unknown };
     const logs = Array.isArray(body.logs)
       ? body.logs.slice(0, 20).map((l) =>

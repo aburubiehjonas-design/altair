@@ -7,8 +7,9 @@
  * l'écran dit « en attente ».
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
@@ -24,17 +25,21 @@ import {
   validToken,
   type CashpadAccess,
   type CashpadLive,
+  type CashpadClosure,
   type Fetcher,
 } from "@/lib/cashpad/client";
-import { archiveToCsv, parisDateTime } from "@/lib/cashpad/convert";
-import { parseSalesImport } from "@/lib/imports/sales-format";
-import { nextSyncAfter } from "@/lib/integrations/health";
+import { archiveToCsv, cashpadRef, parisDateTime, ticketKey } from "@/lib/cashpad/convert";
+import { parEtapes } from "@/lib/imports/par-etapes";
+import { etapesSalesImport } from "@/lib/imports/sales-format";
+import { nextSyncAfter, pannePassagere } from "@/lib/integrations/health";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { importParsedSales } from "@/lib/services/finance/sales";
 import { Money, type Figure } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export { CASHPAD_PROVIDER, CashpadError };
 
@@ -43,6 +48,10 @@ export const FIRST_SYNC_DAYS = 60;
 /** Clôtures lues au plus par passage : la suite au passage suivant (toutes les heures). */
 export const CLOSURES_PER_RUN = 40;
 const ISSUES_KEPT = 30;
+/** Clôtures refusées gardées en plus des dernières, jusqu'à ce qu'elles soient relues. */
+const PENDING_KEPT = 100;
+/** Clôtures refusées relues toutes seules, au plus, à chaque passage (une fois par jour chacune). */
+const RETRIES_PER_RUN = 5;
 
 export interface ClosureLog {
   sequentialId: number;
@@ -52,7 +61,14 @@ export interface ClosureLog {
   /** imported = ventes enregistrées ; skipped = rien à importer ou déjà présent ; refused = refusée (raison). */
   result: "imported" | "skipped" | "refused";
   note: string | null;
+  /** Tickets de la clôture qui ne sont pas dans les ventes. */
+  missed?: number;
+  /** Jour (Paris) de la dernière lecture. */
+  triedAt?: string;
 }
+
+/** Clôture à relire : refusée en entier, ou dont un ticket au moins manque dans les ventes. */
+export const closurePending = (l: Pick<ClosureLog, "result" | "missed">) => l.result === "refused" || !!l.missed;
 
 export interface CashpadConfig {
   baseUrl: string;
@@ -82,7 +98,14 @@ const accessOf = (c: Connection): CashpadAccess => {
   const cfg = cfgOf(c);
   if (!c.secretEnc || !cfg.installationId || !cfg.email)
     throw new CashpadError("Cashpad n'est pas relié pour cet établissement.");
-  return { baseUrl: cfg.baseUrl ?? "", installationId: cfg.installationId, email: cfg.email, token: open(c.secretEnc) };
+  let token: string;
+  try {
+    token = open(c.secretEnc);
+  } catch (e) {
+    console.error("[cashpad] clé enregistrée illisible", (e as Error).message);
+    throw new CashpadError("Accès Cashpad enregistré illisible par ALTAIR : reliez la caisse de nouveau.");
+  }
+  return { baseUrl: cfg.baseUrl ?? "", installationId: cfg.installationId, email: cfg.email, token };
 };
 
 async function connection(ctx: AccessContext, establishmentId: string, dbx: DB) {
@@ -100,12 +123,36 @@ async function connection(ctx: AccessContext, establishmentId: string, dbx: DB) 
   return c ?? null;
 }
 
+const CLOSURE_FILE = /^Cashpad clôture n° (\d+)(?: |$)/;
+/** Clôtures dont l'import a été annulé dans Ventes › Import, sans autre lot depuis : elles peuvent être relues. */
+async function revertedClosures(ctx: AccessContext, establishmentId: string, logs: ClosureLog[], dbx: DB) {
+  const days = logs.flatMap((l) => (l.day ? [l.day] : []));
+  if (!days.length) return new Set<number>();
+  const B = schema.salesImportBatches;
+  const rows = await dbx
+    .select({ file: B.fileName, status: B.status })
+    .from(B)
+    .where(
+      and(
+        eq(B.organizationId, ctx.organizationId),
+        eq(B.establishmentId, establishmentId),
+        eq(B.source, CASHPAD_PROVIDER),
+        inArray(B.periodFrom, [...new Set(days)]),
+      ),
+    );
+  const ids = (done: boolean) =>
+    rows.flatMap((r) => ((r.status === "completed") === done ? [Number(CLOSURE_FILE.exec(r.file)?.[1])] : []));
+  const present = new Set(ids(true));
+  return new Set(ids(false).filter((n) => !present.has(n)));
+}
+
 /** Réglages affichables : jamais la clé, seulement ses 4 derniers caractères. */
 export async function getCashpadSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
   const c = await connection(ctx, establishmentId, dbx);
   const cfg = cfgOf(c);
   const linked = !!c?.secretEnc && c.status !== "disabled";
+  const reverted = await revertedClosures(ctx, establishmentId, cfg.closures ?? [], dbx);
   return {
     status: c?.status ?? "not_configured",
     linked,
@@ -118,7 +165,10 @@ export async function getCashpadSettings(ctx: AccessContext, establishmentId: st
     lastSyncAt: c?.lastSyncAt ?? null,
     lastError: c?.lastError ?? null,
     nextSyncAt: c?.nextSyncAt ?? null,
-    closures: cfg.closures ?? [],
+    closures: (cfg.closures ?? []).map((l) => ({
+      ...l,
+      absent: l.result === "imported" && reverted.has(l.sequentialId),
+    })),
   };
 }
 
@@ -126,7 +176,8 @@ export async function getCashpadSettings(ctx: AccessContext, establishmentId: st
  * Enregistre les accès Cashpad d'un établissement (clé chiffrée), puis les essaie aussitôt par un vrai appel.
  * Dès que Cashpad répond, les ventes arrivent (montants lus × 1 000, selon la documentation officielle de Cashpad).
  */
-export async function saveCashpadAccess(
+export const saveCashpadAccess = recommenceSiDoublon(saveCashpadAccessUneFois);
+async function saveCashpadAccessUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { baseUrl: string; installationId: string; email: string; token: string },
@@ -148,8 +199,23 @@ export async function saveCashpadAccess(
   if (!keep && !validToken(token))
     throw new CashpadError("Clé API Cashpad invalide : copiez-la en entier, sans espace.");
   if (!encryptionAvailable())
-    throw new CashpadError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+    throw new CashpadError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const old = cfgOf(existing);
+  // Une faute de frappe ne coupe pas une caisse qui marche (C07-044) : les nouveaux accès sont essayés avant de remplacer.
+  if (existing?.secretEnc && existing.status === "connected") {
+    try {
+      await listClosures(
+        { baseUrl, installationId, email, token: keep ? open(existing.secretEnc) : token },
+        null,
+        fetcher,
+      );
+    } catch (e) {
+      if (!(e instanceof DomainError)) throw e;
+      throw new CashpadError(`Rien n'a changé, la caisse reste reliée avec les anciens accès. ${e.message}`);
+    }
+  }
   // Autre installation : on repart de zéro (curseur, unité, journal).
   const same = old.installationId === installationId && old.baseUrl === baseUrl;
   const config: CashpadConfig = {
@@ -227,9 +293,10 @@ export async function testCashpad(
         lastError: null,
         consecutiveFailures: 0,
         nextSyncAt: new Date(),
-        publicConfig: { ...cfg, sample: sample ?? cfg.sample ?? null },
+        // Seul l'exemple change : une lecture en cours garde sa dernière clôture et son journal (C19-060).
+        ...(sample ? { publicConfig: sql`${IC.publicConfig} || ${JSON.stringify({ sample })}::jsonb` } : {}),
       })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
+      .where(connexionInchangee(c));
     const shown = sample ?? cfg.sample ?? null;
     return {
       ok: true,
@@ -239,10 +306,9 @@ export async function testCashpad(
     };
   } catch (e) {
     if (!(e instanceof DomainError)) throw e;
-    await dbx
-      .update(IC)
-      .set({ status: "error", lastError: e.message })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
+    // Cashpad en panne une minute : la caisse reliée le reste, la lecture automatique continue (C07-052).
+    if (!(c.status === "connected" && e instanceof CashpadError && pannePassagere(e.status)))
+      await dbx.update(IC).set({ status: "error", lastError: e.message }).where(connexionInchangee(c));
     return { ok: false, error: e.message, closures: 0, sample: null };
   }
 }
@@ -257,7 +323,22 @@ export async function syncCashpad(ctx: AccessContext, establishmentId: string, d
   return runCashpadSync(c, { userId: ctx.userId, trigger: "manual" }, dbx, fetcher);
 }
 
-const RUNNING = new Set<string>();
+/** Relit une clôture déjà lue (refusée, ou import annulé) : seuls les tickets absents des ventes sont ajoutés. */
+export async function rereadClosure(
+  ctx: AccessContext,
+  establishmentId: string,
+  sequentialId: number,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  assertPermission(ctx, "sales.import");
+  const c = await connection(ctx, establishmentId, dbx);
+  if (!c?.secretEnc || c.status === "disabled")
+    throw new CashpadError("Cashpad n'est pas relié pour cet établissement.");
+  if (!cfgOf(c).closures?.some((l) => l.sequentialId === sequentialId))
+    throw new CashpadError("Clôture introuvable dans les dernières lectures : rechargez la page.");
+  return runCashpadSync(c, { userId: ctx.userId, trigger: "manual", only: sequentialId }, dbx, fetcher);
+}
 
 export interface CashpadSyncResult {
   closures: number;
@@ -267,6 +348,13 @@ export interface CashpadSyncResult {
   error: string | null;
 }
 
+interface SyncBy {
+  userId: string | null;
+  trigger: "manual" | "auto";
+  /** Une seule clôture à relire (bouton « Relire ») : aucune nouvelle clôture n'est lue. */
+  only?: number;
+}
+
 /**
  * Lecture d'une connexion chargée (manuelle ou planificateur). Chaque clôture devient un lot de ventes « Caisse
  * Cashpad » qui passe par tous les contrôles d'un import : un ticket déjà importé (fichier ou caisse) n'est jamais
@@ -274,29 +362,145 @@ export interface CashpadSyncResult {
  */
 export async function runCashpadSync(
   c: Connection,
-  by: { userId: string | null; trigger: "manual" | "auto" },
+  by: SyncBy,
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
   now: Date = new Date(),
 ): Promise<CashpadSyncResult> {
   if (!c.secretEnc || !c.establishmentId || c.provider !== CASHPAD_PROVIDER)
     throw new CashpadError("Cashpad n'est pas relié pour cet établissement.");
-  if (RUNNING.has(c.id)) {
-    if (by.trigger === "manual")
-      throw new CashpadError("Une lecture Cashpad est déjà en cours : rechargez la page dans une minute.");
-    return { closures: 0, imported: 0, tickets: 0, refused: 0, error: null };
-  }
-  RUNNING.add(c.id);
-  try {
-    return await runLocked(c, by, dbx, fetcher, now);
-  } finally {
-    RUNNING.delete(c.id);
-  }
+  // Verrou en base, vu par toutes les copies du serveur (C12-003).
+  const r = await siLibre(`cashpad:${c.id}`, () => runLocked(c, by, dbx, fetcher, now));
+  if (r.pris) return r.valeur;
+  if (by.trigger === "manual")
+    throw new CashpadError("Une lecture Cashpad est déjà en cours : rechargez la page dans une minute.");
+  return { closures: 0, imported: 0, tickets: 0, refused: 0, error: null };
 }
+
+/** Dernières clôtures lues, une ligne par clôture ; celles à relire restent, même anciennes. */
+function mergeLogs(read: ClosureLog[], before: ClosureLog[]): ClosureLog[] {
+  const byId = new Map([...before, ...read].map((l) => [l.sequentialId, l]));
+  const all = [...byId.values()].sort((a, b) => b.sequentialId - a.sequentialId);
+  const old = all.slice(ISSUES_KEPT).filter(closurePending).slice(0, PENDING_KEPT);
+  return [...all.slice(0, ISSUES_KEPT), ...old];
+}
+
+/** Tickets de la clôture déjà dans les ventes, avec leur total TTC. */
+async function knownTickets(c: Connection, establishmentId: string, refs: string[], dbx: DB) {
+  const S = schema.salesEntries;
+  const known = new Map<string, string>();
+  for (let i = 0; i < refs.length; i += 1000)
+    for (const x of await dbx
+      .select({ date: S.businessDate, ref: S.ticketRef, ttc: sql<string>`sum(${S.amountTtc})::text` })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, c.organizationId),
+          eq(S.establishmentId, establishmentId),
+          inArray(S.ticketRef, refs.slice(i, i + 1000)),
+        ),
+      )
+      .groupBy(S.businessDate, S.ticketRef))
+      known.set(ticketKey(x.date, x.ref), x.ttc);
+  return known;
+}
+
+/** Lit une clôture et ajoute aux ventes ses tickets qui n'y sont pas encore. */
+async function readClosure(
+  at: { c: Connection; establishmentId: string; author: string; access: CashpadAccess; today: string },
+  cl: CashpadClosure,
+  dbx: DB,
+  fetcher?: Fetcher,
+): Promise<{ log: ClosureLog; added: number } | null> {
+  const base = { sequentialId: cl.sequentialId, triedAt: at.today };
+  let a;
+  try {
+    a = await fetchArchive(at.access, cl.sequentialId, fetcher);
+  } catch (e) {
+    // C19-058 : Cashpad ne rend pas cette clôture-là ; les suivantes ne doivent pas l'attendre.
+    if (!(e instanceof CashpadError) || e.status !== 400) throw e;
+    const day = parisDateTime(cl.beginsAt)?.date ?? (cl.beginsAt || null);
+    return { log: { ...base, day, tickets: 0, totalTtc: "0.00", result: "refused", note: e.message }, added: 0 };
+  }
+  // Caisse déconnectée ou reliée autrement pendant la lecture (C12-017) : plus aucune vente ajoutée.
+  if (!(await dbx.$count(IC, connexionInchangee(at.c)))) return null;
+  a.beginsAt ??= cl.beginsAt;
+  const refs = [...new Set(a.receipts.map((r) => cashpadRef(r.ref)))];
+  const conv = archiveToCsv(a, await knownTickets(at.c, at.establishmentId, refs, dbx));
+  const day = parisDateTime(a.beginsAt)?.date ?? null;
+  const notes: string[] = [];
+  if (conv.cancelled) notes.push(`${pluriel(conv.cancelled, "ticket annulé ignoré")}`);
+  if (conv.staff) notes.push(`${conv.staff} repas du personnel hors chiffre d'affaires`);
+  if (conv.spread) notes.push(`${pluriel(conv.spread, "ticket")} avec formule ou remise répartie sur les plats`);
+  if (conv.summarized) notes.push(`${pluriel(conv.summarized, "ticket")} sans détail des produits`);
+  if (conv.unpaid)
+    notes.push(`${pluriel(conv.unpaid, "ticket")} sans moyen de paiement (total des paiements différent)`);
+  if (conv.refused.length) notes.push(...conv.refused.slice(0, 5));
+  if (conv.refused.length > 5)
+    notes.push(`et ${pluriel(conv.refused.length - 5, "autre ticket refusé", "autres tickets refusés")}`);
+  let result: ClosureLog["result"] = "skipped";
+  let added = 0;
+  if (conv.csv) {
+    const refuse = (why: string) => {
+      result = "refused";
+      notes.unshift(why);
+    };
+    const parsed = await parEtapes(etapesSalesImport(conv.csv, { today: at.today, format: "v2" }));
+    if (parsed.errors.length) refuse(`Contrôle des ventes : ${parsed.errors[0]!.message}`);
+    else {
+      try {
+        const out = await importParsedSales(
+          {
+            organizationId: at.c.organizationId,
+            establishmentId: at.establishmentId,
+            userId: at.author,
+            fileName: `Cashpad clôture n° ${cl.sequentialId}${day ? ` du ${frDay(day)}` : ""}`,
+            source: CASHPAD_PROVIDER,
+          },
+          parsed,
+          dbx,
+        );
+        if (out.ok) {
+          result = "imported";
+          added = conv.tickets;
+        } else refuse(out.errors[0]?.message ?? "Ventes refusées.");
+      } catch (e) {
+        if (!(e instanceof DomainError)) throw e;
+        refuse(e.message);
+      }
+    }
+  } else if (conv.known) notes.unshift("Déjà dans vos ventes");
+  else if (conv.refused.length) result = "refused";
+  else notes.unshift("Aucune vente dans cette clôture.");
+  // Rapprochement avec le total de Cashpad : un écart se voit, il n'est jamais corrigé en silence.
+  const read = conv.totalTtc.plus(conv.knownTtc);
+  if (a.totalWithTaxes !== null && !conv.refused.length) {
+    const official = toEuros(a.totalWithTaxes);
+    if (!official.eq(read)) {
+      notes.unshift(`Total Cashpad ${euro(official)}, tickets lus ${euro(read)}`);
+      if (!a.receipts.length) result = "refused";
+    }
+  }
+  const lost = conv.refused.length + (result === "refused" ? conv.tickets : 0);
+  const inSales = result === "refused" ? conv.knownTtc : read;
+  return {
+    log: {
+      ...base,
+      day,
+      tickets: conv.known + (result === "refused" ? 0 : conv.tickets),
+      totalTtc: inSales.toFixed(2),
+      result,
+      note: notes.join(" · ").slice(0, 500) || null,
+      ...(lost ? { missed: lost } : {}),
+    },
+    added,
+  };
+}
+const euro = (v: { toFixed(n: number): string }) => `${v.toFixed(2).replace(".", ",")} €`;
 
 async function runLocked(
   c: Connection,
-  by: { userId: string | null; trigger: "manual" | "auto" },
+  by: SyncBy,
   dbx: DB,
   fetcher: Fetcher | undefined,
   now: Date,
@@ -312,67 +516,38 @@ async function runLocked(
     try {
       const access = accessOf(c);
       const today = parisDay(now);
-      let list = await listClosures(access, cursor, fetcher);
+      let list = by.only === undefined ? await listClosures(access, cursor, fetcher) : [];
       if (cursor === null) {
         const from = addDays(today, -FIRST_SYNC_DAYS);
         list = list.filter((x) => (parisDateTime(x.beginsAt)?.date ?? today) >= from);
       }
+      const read = async (cl: CashpadClosure) => {
+        const r = await readClosure({ c, establishmentId, author, access, today }, cl, dbx, fetcher);
+        if (!r) return null;
+        logs.push(r.log);
+        if (r.log.result === "imported") {
+          res.imported++;
+          res.tickets += r.added;
+        }
+        return r.log;
+      };
       for (const cl of list.slice(0, CLOSURES_PER_RUN)) {
-        const a = await fetchArchive(access, cl.sequentialId, fetcher);
-        const conv = archiveToCsv(a);
-        const day = parisDateTime(a.beginsAt ?? cl.beginsAt)?.date ?? null;
-        const log: ClosureLog = {
-          sequentialId: cl.sequentialId,
-          day,
-          tickets: conv.tickets,
-          totalTtc: conv.totalTtc.toFixed(2),
-          result: "skipped",
-          note: null,
-        };
-        const notes: string[] = [];
-        if (conv.cancelled) notes.push(`${pluriel(conv.cancelled, "ticket annulé ignoré")}`);
-        if (conv.staff) notes.push(`${conv.staff} repas du personnel hors chiffre d'affaires`);
-        if (conv.spread) notes.push(`${pluriel(conv.spread, "ticket")} avec formule ou remise répartie sur les plats`);
-        if (conv.summarized) notes.push(`${pluriel(conv.summarized, "ticket")} sans détail des produits`);
-        if (conv.refused.length) notes.push(...conv.refused.slice(0, 5));
-        res.refused += conv.refused.length;
-        if (conv.csv) {
-          const parsed = parseSalesImport(conv.csv, { today, format: "v2" });
-          if (parsed.errors.length) {
-            log.result = "refused";
-            notes.unshift(`Contrôle des ventes : ${parsed.errors[0]!.message}`);
-          } else {
-            try {
-              const out = await importParsedSales(
-                {
-                  organizationId: c.organizationId,
-                  establishmentId,
-                  userId: author,
-                  fileName: `Cashpad clôture n° ${cl.sequentialId}${day ? ` du ${frDay(day)}` : ""}`,
-                  source: CASHPAD_PROVIDER,
-                },
-                parsed,
-                dbx,
-              );
-              if (out.ok) {
-                log.result = "imported";
-                res.imported++;
-                res.tickets += conv.tickets;
-              } else {
-                log.result = "skipped";
-                notes.unshift(`Déjà dans ALTAIR : ${out.errors[0]?.message ?? "ventes déjà importées"}`);
-              }
-            } catch (e) {
-              if (!(e instanceof DomainError)) throw e;
-              log.result = "refused";
-              notes.unshift(e.message);
-            }
-          }
-        } else notes.unshift("Aucune vente dans cette clôture.");
-        log.note = notes.join(" · ").slice(0, 500) || null;
-        logs.push(log);
+        const log = await read(cl);
+        if (!log) break;
+        res.refused += log.missed ?? 0;
         cursor = cl.sequentialId;
         res.closures++;
+      }
+      // C19-057 : une clôture refusée (mois clôturé, ticket illisible) n'était jamais relue, ses ventes restaient absentes.
+      const again = (cfg.closures ?? []).filter((l) =>
+        by.only !== undefined
+          ? l.sequentialId === by.only
+          : closurePending(l) && l.triedAt !== today && (!l.day || l.day >= addDays(today, -FIRST_SYNC_DAYS)),
+      );
+      for (const l of again.slice(0, RETRIES_PER_RUN)) {
+        const log = await read({ sequentialId: l.sequentialId, beginsAt: l.day, endsAt: null });
+        if (!log) break;
+        if (by.only !== undefined) res.refused += log.missed ?? 0;
       }
     } catch (e) {
       if (!(e instanceof DomainError)) throw e;
@@ -383,15 +558,16 @@ async function runLocked(
   const failures = okAny ? 0 : c.consecutiveFailures + 1;
   const finished = new Date();
   await dbx.transaction(async (tx) => {
-    const [fresh] = await tx.select({ cfg: IC.publicConfig }).from(IC).where(eq(IC.id, c.id));
-    const cur = (fresh?.cfg ?? c.publicConfig) as Partial<CashpadConfig>;
+    const fresh = await connexionTenue(tx, c);
+    if (!fresh) return;
+    const cur = fresh.publicConfig as Partial<CashpadConfig>;
     await tx
       .update(IC)
       .set({
         publicConfig: {
           ...cur,
           lastSequentialId: cursor,
-          closures: [...logs.reverse(), ...(cur.closures ?? [])].slice(0, ISSUES_KEPT),
+          closures: mergeLogs(logs, cur.closures ?? []),
         },
         consecutiveFailures: failures,
         nextSyncAt: nextSyncAfter(now, c.autoSync, c.syncIntervalHours, failures),

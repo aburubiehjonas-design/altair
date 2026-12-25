@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { savePmsCcpAnswers, savePmsFamilies, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { parseFamilyAnswers } from "@/lib/haccp/ccp";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
 
 export type PmsFormState = { status: "idle" | "success" | "error"; message: string | null };
@@ -14,7 +15,7 @@ function fail(e: unknown): PmsFormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
   if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[haccp pms]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Réglages du plan : responsable, activité, eau, déchets. */
@@ -22,7 +23,7 @@ export async function savePmsSettingsAction(_p: PmsFormState, f: FormData): Prom
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
-    await savePmsSettings(s.ctx, {
+    const input = {
       establishmentId: str(f, "establishmentId"),
       responsibleName: str(f, "responsibleName"),
       onSite: str(f, "onSite"),
@@ -31,7 +32,8 @@ export async function savePmsSettingsAction(_p: PmsFormState, f: FormData): Prom
       waterSource: str(f, "waterSource"),
       waterNote: str(f, "waterNote"),
       wasteNote: str(f, "wasteNote"),
-    } as Parameters<typeof savePmsSettings>[1]);
+    } as Parameters<typeof savePmsSettings>[1];
+    await savePmsSettings(s.ctx, input, undefined, champsInchanges(f));
   } catch (e) {
     return fail(e);
   }
@@ -49,7 +51,7 @@ export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<
     return {
       status: "success",
       message: r.missing
-        ? `Plan validé (version ${r.version}). Il reste ${r.missing} donnée${r.missing > 1 ? "s" : ""} manquante${r.missing > 1 ? "s" : ""} à compléter.`
+        ? `Plan validé (version ${r.version}). Des actions correctives restent à traiter.`
         : `Plan validé (version ${r.version}).`,
     };
   } catch (e) {

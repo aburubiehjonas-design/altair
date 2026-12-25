@@ -1,7 +1,7 @@
 "use client";
-import { useEffect } from "react";
-import { useReportWebVitals } from "next/web-vitals";
+import { useEffect, useState, type ComponentType } from "react";
 import { signalerErreur } from "@/lib/web/signaler-erreur";
+import { whenIdle } from "@/lib/web/au-repos";
 
 /**
  * Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : LCP, INP, CLS, FCP, TTFB et erreurs du navigateur
@@ -33,15 +33,30 @@ function push(i: Item) {
   if (queue.length >= 30) flush();
 }
 
+type Metric = { name: string; value: number };
+function onMetric(m: Metric) {
+  if (m.name === "LCP" || m.name === "INP" || m.name === "CLS" || m.name === "FCP" || m.name === "TTFB")
+    push({
+      metric: m.name,
+      path: location.pathname,
+      value: Math.round(m.value * (m.name === "CLS" ? 1000 : 1)) / (m.name === "CLS" ? 1000 : 1),
+    });
+}
+
 export function VitalsReporter() {
-  useReportWebVitals((m) => {
-    if (m.name === "LCP" || m.name === "INP" || m.name === "CLS" || m.name === "FCP" || m.name === "TTFB")
-      push({
-        metric: m.name,
-        path: location.pathname,
-        value: Math.round(m.value * (m.name === "CLS" ? 1000 : 1)) / (m.name === "CLS" ? 1000 : 1),
-      });
-  });
+  // Le code de mesure (4 Ko) arrive après l'affichage : le navigateur garde les mesures déjà faites et les lui remet
+  // (audit vitesse 23/12/2026, chantier 10). L'écoute des erreurs, elle, est posée tout de suite.
+  const [Measure, setMeasure] = useState<ComponentType<{ onMetric: (m: Metric) => void }> | null>(null);
+  useEffect(
+    () =>
+      whenIdle(() => {
+        import("./vitals-measure").then(
+          (m) => setMeasure(() => m.VitalsMeasure),
+          () => undefined,
+        );
+      }),
+    [],
+  );
   useEffect(() => {
     const onError = (e: ErrorEvent) =>
       signalerErreur(e.error ?? e.message, e.filename ? ` (${e.filename.split("/").pop()}:${e.lineno})` : "");
@@ -60,5 +75,5 @@ export function VitalsReporter() {
       window.removeEventListener("pagehide", flush);
     };
   }, []);
-  return null;
+  return Measure ? <Measure onMetric={onMetric} /> : null;
 }

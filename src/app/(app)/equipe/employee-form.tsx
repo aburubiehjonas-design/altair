@@ -6,6 +6,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { ContractFields } from "./contract-fields";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { ChampsLus } from "@/components/ui/champs-lus";
 import { AddressField } from "./address-field";
 import { CountryField } from "@/components/ui/country-field";
 import { WorkPermitsField } from "./work-permits-field";
@@ -44,16 +45,42 @@ export type EmployeeValues = Partial<
   >
 > & { disability?: boolean; reinforcedMedical?: boolean; workPermits?: WorkPermit[] | null };
 
+/** Cases qu'un autre écran peut changer pendant que la fiche est ouverte (Mon espace, contrat, dossier). */
+const CHAMPS_FUSIONNES = [
+  "team",
+  "gender",
+  "firstName",
+  "birthName",
+  "lastName",
+  "birthDate",
+  "birthPlace",
+  "birthCountry",
+  "birthDepartment",
+  "nationality",
+  "familySituation",
+  "email",
+  "phone",
+  "addressLine",
+  "postalCode",
+  "city",
+  "emergencyContact",
+  "emergencyPhone",
+  "bic",
+  "accountHolder",
+  "medicalVisitDate",
+  "medicalVisitNextDue",
+] as const;
+
 const FAMILY = ["Célibataire", "Marié(e)", "Pacsé(e)", "Concubinage", "Divorcé(e)", "Veuf / veuve"];
 
 function Section({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
   return (
     <fieldset className="space-y-3 border-0 p-0">
-      <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg [&+*]:clear-both">
+      <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
         {title}
       </legend>
-      {hint && <p className="text-xs text-muted">{hint}</p>}
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      {hint && <p className="clear-both text-xs text-muted">{hint}</p>}
+      <div className="clear-both grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
@@ -96,12 +123,18 @@ export function EmployeeForm({
     <form action={a} onSubmit={aSubmit} className="space-y-8">
       {employee && <input type="hidden" name="id" value={employee.id} />}
       {employee && <OpenedSince />}
+      {employee && (
+        <ChampsLus reponse={s} valeurs={Object.fromEntries(CHAMPS_FUSIONNES.map((k) => [k, employee[k]]))} />
+      )}
+      {/* Suit la liste ci-dessous : les deux repartent ensemble quand l'établissement enregistré change. */}
+      {employee && <input type="hidden" name="etablissementVu" value={employee.establishmentId ?? ""} />}
       <Section title="Affectation">
         <div>
           <Label htmlFor="e-establishmentId" required>
             Établissement
           </Label>
           <Select
+            key={employee?.establishmentId}
             id="e-establishmentId"
             name="establishmentId"
             defaultValue={v("establishmentId") || establishments[0]?.id}
@@ -112,6 +145,11 @@ export function EmployeeForm({
               </option>
             ))}
           </Select>
+          {employee && establishments.length > 1 && (
+            <p className="mt-1 text-xs text-muted">
+              En changer vaut mutation à la date du jour (registre du personnel, accès, acomptes et saisies).
+            </p>
+          )}
         </div>
         <div>
           <Label htmlFor="e-team" required>
@@ -194,7 +232,9 @@ export function EmployeeForm({
           <Select id="e-familySituation" name="familySituation" defaultValue={v("familySituation")}>
             <option value="">Non renseignée</option>
             {FAMILY.map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {x}
+              </option>
             ))}
           </Select>
         </div>
@@ -257,6 +297,7 @@ export function EmployeeForm({
                 id="e-ss"
                 name="socialSecurity"
                 autoComplete="off"
+                data-secret
                 placeholder={masked?.socialSecurity ?? "15 caractères"}
                 aria-invalid={!!fe.socialSecurity}
               />
@@ -272,6 +313,7 @@ export function EmployeeForm({
                 id="e-iban"
                 name="iban"
                 autoComplete="off"
+                data-secret
                 placeholder={masked?.iban ?? "FR76…"}
                 aria-invalid={!!fe.iban}
               />
@@ -318,10 +360,10 @@ export function EmployeeForm({
       </Section>
       {!employee && (
         <fieldset className="space-y-3 border-0 p-0">
-          <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg [&+*]:clear-both">
+          <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
             Contrat de travail
           </legend>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="clear-both flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               name="withContract"

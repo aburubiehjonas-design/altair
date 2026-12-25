@@ -42,13 +42,29 @@ export const DEFAULT_RULES: { keyword: string; direction: "in" | "out" | "any"; 
   { keyword: "edf", direction: "out", category: "energie" },
   { keyword: "engie", direction: "out", category: "energie" },
   { keyword: "commission", direction: "out", category: "frais_bancaires" },
-  { keyword: "frais", direction: "out", category: "frais_bancaires" },
+  // « frais » seul rangeait « METRO PRODUITS FRAIS » en frais bancaires (C19-020).
+  { keyword: "frais bancaire", direction: "out", category: "frais_bancaires" },
+  { keyword: "frais de tenue", direction: "out", category: "frais_bancaires" },
+  { keyword: "frais tenue", direction: "out", category: "frais_bancaires" },
+  { keyword: "frais virement", direction: "out", category: "frais_bancaires" },
   { keyword: "salaire", direction: "out", category: "salaires" },
   { keyword: "loyer", direction: "out", category: "loyer" },
   { keyword: "echeance pret", direction: "out", category: "emprunt" },
 ];
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * Le mot est-il dans le libellé ? Un mot court (moins de 5 lettres) doit commencer un mot : « eau » rangeait
+ * « BUREAU VALLEE » dans l'énergie (C19-064).
+ */
+function hasKeyword(label: string, keyword: string): boolean {
+  if (!keyword) return false;
+  if (keyword.length >= 5) return label.includes(keyword);
+  for (let i = label.indexOf(keyword); i >= 0; i = label.indexOf(keyword, i + 1))
+    if (i === 0 || !/[a-z]/.test(label[i - 1]!) || !/[a-z]/.test(keyword[0]!)) return true;
+  return false;
+}
 
 /** Première règle qui s'applique (les mots les plus longs d'abord : « remise carte » avant « carte »). */
 export function categorize(
@@ -62,9 +78,30 @@ export function categorize(
   for (const r of sorted) {
     if (r.direction === "in" && out) continue;
     if (r.direction === "out" && !out) continue;
-    if (l.includes(fold(r.keyword).trim())) return r.category;
+    if (hasKeyword(l, fold(r.keyword).trim())) return r.category;
   }
   return null;
+}
+
+/** Montant attendu en banque pour une facture : une sortie d'argent, une rentrée pour un avoir. */
+const expectedAmount = (inv: { totalTtc: string; kind: string }) =>
+  inv.kind === "credit_note" ? Money.of(inv.totalTtc).round() : Money.of(inv.totalTtc).round().negate();
+
+/**
+ * Factures dont le montant attendu est celui d'une opération, rangées une fois : comparer 5 000 opérations à 2 000 factures une
+ * à une bloquait le serveur 6 secondes, pour tout le monde (C12-119). Les autres factures ont de toute façon la note 0.
+ */
+export function invoicesByAmount<T extends { totalTtc: string; kind: string }>(
+  invoices: readonly T[],
+): (amount: string) => readonly T[] {
+  const byCents = new Map<bigint, T[]>();
+  for (const inv of invoices) {
+    const cents = expectedAmount(inv).toMinor();
+    const list = byCents.get(cents);
+    if (list) list.push(inv);
+    else byCents.set(cents, [inv]);
+  }
+  return (amount) => byCents.get(Money.of(amount).toMinor()) ?? [];
 }
 
 /**
@@ -75,9 +112,7 @@ export function matchScore(
   tx: { amount: string; bookingDate: string; label: string },
   inv: { totalTtc: string; kind: string; invoiceDate: string; dueDate: string | null; supplier: string },
 ): number {
-  const expected =
-    inv.kind === "credit_note" ? Money.of(inv.totalTtc).round() : Money.of(inv.totalTtc).round().negate();
-  if (!Money.of(tx.amount).round().equals(expected)) return 0;
+  if (!Money.of(tx.amount).round().equals(expectedAmount(inv))) return 0;
   const target = inv.dueDate ?? inv.invoiceDate;
   const days = Math.abs((Date.parse(tx.bookingDate) - Date.parse(target)) / 86_400_000);
   if (tx.bookingDate < addDays(inv.invoiceDate, -5)) return 0;

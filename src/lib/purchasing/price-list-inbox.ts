@@ -60,26 +60,43 @@ export function attachmentKind(a: Pick<MailAttachment, "fileName" | "mime">): Pr
   return null;
 }
 
+/** Pièces lues au plus par e-mail (photos de plusieurs pages, une mercuriale par famille). */
+export const INBOX_MAX_FILES = 6;
+const isImage = (a: Pick<MailAttachment, "mime">) => a.mime.toLowerCase().startsWith("image/");
+
 /**
- * Pièce jointe à lire : un tableau d'abord (plus fiable qu'une lecture de PDF), puis un PDF, puis une photo ; les petites images
- * (logos, signatures de moins de 20 Ko) sont ignorées. null : aucune mercuriale dans l'e-mail.
+ * Pièces jointes à lire, rangées par sorte : les tableaux d'abord (plus fiables qu'une lecture de PDF), puis les PDF, puis les
+ * photos ; les petites images (logos, signatures de moins de 20 Ko) sont ignorées. Une sorte ne sert que si la précédente n'a
+ * rien donné : le même tarif joint en Excel et en PDF n'est lu qu'une fois. Un tableau joint en Excel et en CSV aussi.
  */
-export function pickPriceListAttachment<T extends MailAttachment>(list: T[]): T | null {
-  const ok = list.filter(
-    (a) =>
-      a.size > 0 &&
-      a.size <= INBOX_MAX_ATTACHMENT_BYTES &&
-      attachmentKind(a) !== null &&
-      !(a.mime.startsWith("image/") && a.size < 20_000),
-  );
-  const rank = (a: T) =>
-    attachmentKind(a) === "table" ? 0 : /pdf/i.test(a.mime) || /\.pdf$/i.test(a.fileName) ? 1 : 2;
-  return ok.sort((x, y) => rank(x) - rank(y))[0] ?? null;
+export function priceListAttachments<T extends MailAttachment>(list: T[]): T[][] {
+  const ranks: T[][] = [[], [], []];
+  const tables = new Set<string>();
+  for (const a of list) {
+    const kind = attachmentKind(a);
+    if (!kind || a.size <= 0 || a.size > INBOX_MAX_ATTACHMENT_BYTES || (isImage(a) && a.size < 20_000)) continue;
+    if (kind === "table") {
+      const base = a.fileName.replace(/\.[^.]*$/, "").toLowerCase();
+      if (tables.has(base)) continue;
+      tables.add(base);
+      ranks[0]!.push(a);
+    } else ranks[/pdf/i.test(a.mime) || /\.pdf$/i.test(a.fileName) ? 1 : 2]!.push(a);
+  }
+  return ranks.filter((r) => r.length).map((r) => r.slice(0, INBOX_MAX_FILES));
 }
+
+/** Pièce illisible qui ressemble à une mercuriale : un tableau, un PDF ou une vraie photo, pas l'image d'une signature. */
+export const looksLikePriceList = (a: MailAttachment) => !isImage(a) || a.size >= 100_000;
+
+/** Pièce d'une sorte lisible mais au-dessus de la limite de poids. */
+export const tooHeavyPriceList = (a: MailAttachment) =>
+  a.size > INBOX_MAX_ATTACHMENT_BYTES && attachmentKind(a) !== null;
 
 /** Adresse e-mail seule, en minuscules (« Pêcherie Martin <commandes@peche.fr> » → « commandes@peche.fr »). */
 export function bareEmail(s: string | null | undefined): string | null {
-  const m = /([^\s<>"]+@[^\s<>"]+)/.exec(s ?? "");
+  const t = (s ?? "").slice(0, 1000);
+  // L'adresse entre chevrons d'abord : « "commandes@fournisseur.fr" <x@autre.fr> » vient de autre.fr, le nom se tape librement.
+  const m = /<([^\s<>"]+@[^\s<>"]+)>\s*$/.exec(t) ?? /([^\s<>"]+@[^\s<>"]+)/.exec(t);
   return m ? m[1]!.toLowerCase() : null;
 }
 
@@ -126,7 +143,7 @@ export function supplierFromSender<T extends { id: string; email: string | null;
 }
 
 export type AutoDecision =
-  "appliquer" | "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau" | "non_verifie";
+  "appliquer" | "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "unite" | "nouveau" | "non_verifie";
 
 /**
  * Ligne lue appliquée seule ? Oui si le produit est reconnu, le prix lisible et l'écart avec le dernier prix connu d'au plus
@@ -144,6 +161,8 @@ export function autoDecision(l: {
   if (l.status === "non_reconnu" || !l.itemId) return "non_reconnu";
   if (l.status === "prix_illisible" || !l.newPrice) return "prix_illisible";
   if (l.status === "sans_colis") return "sans_colis";
+  // Prix au carton d'un produit suivi au kilo : jamais appliqué seul (C03-220).
+  if (l.status === "unite_differente") return "unite";
   // Audit sécurité du 21/12/2026 : rien ne s'applique seul si l'expéditeur n'est pas le fournisseur, prouvé par Gmail.
   if (l.status === "identique") return "appliquer"; // prix inchangé : rien n'est écrit
   if (l.trusted === false) return "non_verifie";
@@ -157,33 +176,49 @@ export const PENDING_REASON_LABEL: Record<Exclude<AutoDecision, "appliquer">, st
   prix_illisible: "Prix illisible",
   ecart: `Écart de plus de ${AUTO_APPLY_MAX_VARIATION_PCT} %`,
   sans_colis: "Colis inconnu",
+  unite: "Unité à vérifier",
   nouveau: "Nouveau produit",
   non_verifie: "Expéditeur non vérifié",
 };
+
+/** Résultats écrits par Gmail, un par contrôle ; vide si l'en-tête n'est pas de lui ou paraît fabriqué. */
+function resultatsGmail(entete: string | null | undefined): string[] {
+  const h = (entete ?? "")
+    .slice(0, 5000)
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+    .replace(/ header\.b="[a-z0-9+/=]{0,200}"/g, "");
+  if (/["\\]/.test(h)) return [];
+  const [serveur, ...parts] = h.replace(/\([^()]*\)/g, " ").split(";");
+  // Une parenthèse qui reste : commentaire mal fermé, donc fabriqué.
+  return /^mx\.google\.com\s*$/.test(serveur!) && !parts.some((p) => /[()]/.test(p)) ? parts : [];
+}
 
 /**
  * Expéditeur prouvé (audit sécurité du 21/12/2026) : l'adresse « De » d'un e-mail se tape librement. Gmail écrit en tête de
  * chaque e-mail reçu un en-tête « Authentication-Results: mx.google.com; … » ; seul le PREMIER de ces en-têtes (le plus haut,
  * ajouté par Gmail à la réception) compte, un expéditeur peut en glisser d'autres plus bas. L'expéditeur est prouvé si DMARC
  * passe pour le domaine de « De », ou si DKIM ou SPF passent pour ce même domaine (ou un de ses sous-domaines).
+ * Gmail recopie dans cet en-tête l'adresse d'envoi, que l'expéditeur choisit : commentaires retirés, et rien n'est prouvé dès
+ * qu'un texte entre guillemets autre que le début de la signature (`header.b="…"`) s'y trouve (C13-145).
  */
 export function senderAuthenticated(firstAuthResults: string | null | undefined, from: string | null): boolean {
   const addr = bareEmail(from);
   const fromDomain = addr?.split("@")[1] ?? null;
-  const h = (firstAuthResults ?? "").replace(/\s+/g, " ").trim().toLowerCase();
-  if (!fromDomain || !/^mx\.google\.com\s*;/.test(h)) return false;
+  if (!fromDomain) return false;
   const aligned = (d: string | undefined) => {
     const x = (d ?? "").replace(/^@/, "").split("@").pop() ?? "";
     if (!x.includes(".")) return false;
     return x === fromDomain || fromDomain.endsWith(`.${x}`) || x.endsWith(`.${fromDomain}`);
   };
-  for (const part of h.split(";").slice(1)) {
+  for (const part of resultatsGmail(firstAuthResults)) {
     const p = part.trim();
     const res = /^(dmarc|dkim|spf)=(\w+)/.exec(p);
     if (!res || res[2] !== "pass") continue;
-    if (res[1] === "dmarc" && aligned(/header\.from=([^\s;]+)/.exec(p)?.[1])) return true;
-    if (res[1] === "dkim" && aligned(/header\.(?:d|i)=([^\s;]+)/.exec(p)?.[1])) return true;
-    if (res[1] === "spf" && aligned(/smtp\.mailfrom=([^\s;]+)/.exec(p)?.[1])) return true;
+    if (res[1] === "dmarc" && aligned(/ header\.from=([^\s;]+)/.exec(p)?.[1])) return true;
+    if (res[1] === "dkim" && aligned(/ header\.(?:d|i)=([^\s;]+)/.exec(p)?.[1])) return true;
+    if (res[1] === "spf" && aligned(/ smtp\.mailfrom=([^\s;]+)/.exec(p)?.[1])) return true;
   }
   return false;
 }

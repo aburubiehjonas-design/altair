@@ -1,0 +1,328 @@
+import { inArray, sql, type SQL } from "drizzle-orm";
+import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
+import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
+import type { CorrectiveSource } from "@/lib/haccp/automation";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { dropWaiting } from "@/lib/services/core/notification-waiting";
+
+/**
+ * Alertes dont le problème est réglé (audit 360°, chantier 16, tour 9) : elles passent à « lue » chez tous ceux qui les ont
+ * reçues et restent dans la liste. Avant, une livraison reçue, un document signé ou un pointage fait laissait son rappel « non
+ * lu » : la cloche comptait du travail déjà terminé. Passe du planificateur, avant l'envoi des push gardés pour le matin.
+ *
+ * Règle prudente : une alerte ne se règle que si plus rien du même genre n'attend dans son restaurant (dans toute la société
+ * quand son lien ne nomme pas de restaurant). Une décision prise dans ALTAIR règle déjà la sienne tout de suite, voir
+ * `settleNotifications`.
+ */
+const N = sql`n`;
+const HREF = sql`coalesce(n.href, '')`;
+/** Même société, et même restaurant quand le lien de l'alerte le nomme (`?e=`). */
+const sameScope = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id
+  and (${HREF} !~ '[?&]e=' or ${HREF} ~ ('[?&]e=' || ${t}.establishment_id::text))`;
+
+/** Salarié à qui l'alerte s'adresse. */
+const mine = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id and ${t}.user_id = ${N}.user_id`;
+
+/** Alertes HACCP qui ouvrent un écart au registre : réglées quand plus aucun écart de cette origine n'est ouvert. */
+const FROM_CORRECTIVE: readonly (readonly [kind: string, ...sources: CorrectiveSource[]])[] = [
+  ["temperature_hors_plage", "releve_hors_plage", "sonde_hors_plage"],
+  ["sonde_muette", "sonde_muette"],
+  ["huile_non_conforme", "huile"],
+  ["temperature_produit_non_conforme", "temperature_produit"],
+  ["refroidissement_non_conforme", "refroidissement"],
+  ["liste_controle_non_conforme", "liste_controle"],
+  ["rappel_produit", "rappel_produit"],
+  ["rappel_fournisseur", "rappel_fournisseur"],
+  ["tiac", "tiac"],
+  ["nuisibles_activite", "nuisibles"],
+];
+
+const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
+  ...FROM_CORRECTIVE.map(([kind, ...sources]) => ({
+    kinds: [kind],
+    open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null
+      and x.source in (${sql.join(
+        sources.map((c) => sql`${c}`),
+        sql`, `,
+      )}) and ${sameScope(sql`x`)}`,
+  })),
+  {
+    // Planning à signer : signé depuis l'envoi, pour la semaine demandée ou pour le mois qui la contient.
+    kinds: ["planning"],
+    open: sql`select 1 where ${HREF} not like '/mon-planning/signer?%' or not exists (
+      select 1 from ${schema.planningSignatures} x join ${schema.employees} e on e.id = x.employee_id
+      where ${mine(sql`e`)} and x.signed_at >= ${N}.created_at
+        and (x.period = 'mois' or ${HREF} like '%periode=' || x.period || '%')
+        and substring(${HREF} from 'debut=([0-9-]{10})') between x.week_start::text and coalesce(x.period_end, x.week_start + 6)::text)`,
+  },
+  {
+    // Le salarié a déposé un titre de transport, ou répondu qu'il n'en a pas, depuis la demande.
+    kinds: ["justificatif_transport"],
+    open: sql`select 1 where not exists (select 1 from ${schema.employeeTransportPasses} x
+        join ${schema.employees} e on e.id = x.employee_id where ${mine(sql`e`)} and x.created_at >= ${N}.created_at)
+      and not exists (select 1 from ${schema.employeeTransportRequests} x
+        join ${schema.employees} e on e.id = x.employee_id where ${mine(sql`e`)} and x.answered_at >= ${N}.created_at)`,
+  },
+  {
+    // Brouillon préparé par ALTAIR : réglé une fois envoyé, annulé, ou remis à un responsable pour validation.
+    kinds: ["commande_recurrente"],
+    open: sql`select 1 where ${HREF} like '/achats/commandes/recurrentes%' or exists (
+      select 1 from ${schema.purchaseOrders} x where x.organization_id = ${N}.organization_id and x.status = 'draft'
+        and x.approval_requested_at is null and ${HREF} like '/achats/commandes/' || x.id::text || '%')`,
+  },
+  {
+    kinds: ["mercuriale_recue"],
+    open: sql`select 1 from ${schema.priceListMailResults} x where x.organization_id = ${N}.organization_id
+      and x.reviewed_at is null and ${HREF} like '%#r-' || x.id::text || '%'`,
+  },
+  {
+    kinds: ["automatisation"],
+    open: sql`select 1 where ${HREF} not like '/automatisations/brouillons/%' or exists (
+      select 1 from ${schema.automationDrafts} x where x.organization_id = ${N}.organization_id and x.status = 'pending'
+        and ${HREF} like '/automatisations/brouillons/' || x.id::text || '%')`,
+  },
+  {
+    // Le titre nomme le salarié sorti : réglé quand cette personne n'a plus d'accès.
+    kinds: ["acces_conserve"],
+    open: sql`select 1 from ${schema.memberships} x join ${schema.employees} e
+        on e.user_id = x.user_id and e.organization_id = x.organization_id
+      where x.organization_id = ${N}.organization_id
+        and ${N}.title like '%' || trim(e.first_name || ' ' || coalesce(nullif(e.last_name, ''), e.birth_name))`,
+  },
+  {
+    // Équipe ALTAIR : demande d'un restaurant déjà traitée (elle appartient à la société qui l'a écrite).
+    kinds: ["feedback_nouveau"],
+    open: sql`select 1 from ${schema.feedbackItems} x where x.first_response_at is null
+      and ${HREF} like '/plateforme/demandes/' || x.id::text || '%'`,
+  },
+  {
+    // Lien vers une seule commande : elle seule compte. Sinon, toutes celles du restaurant attendues à ce jour.
+    kinds: ["livraison_du_jour", "livraison_en_retard"],
+    open: sql`select 1 from ${schema.purchaseOrders} x where x.status in ('sent', 'confirmed')
+      and case when ${HREF} like '/achats/commandes/%' then ${HREF} like '/achats/commandes/' || x.id::text || '%' and x.organization_id = ${N}.organization_id
+        else x.expected_date <= (now() at time zone 'Europe/Paris')::date and ${sameScope(sql`x`)} end`,
+  },
+  {
+    kinds: ["ecart_ouvert", "ecart_en_retard"],
+    open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}`,
+  },
+  {
+    kinds: ["google_post_a_valider"],
+    open: sql`select 1 from ${schema.googlePosts} x where x.status in ('brouillon', 'bloque') and ${sameScope(sql`x`)}`,
+  },
+  {
+    kinds: ["social_a_valider"],
+    open: sql`select 1 from ${schema.socialPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
+  },
+  {
+    kinds: ["xiaohongshu_a_valider"],
+    open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
+  },
+  {
+    // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.
+    kinds: ["social_echec"],
+    open: sql`select 1 from ${schema.socialPosts} x where x.organization_id = ${N}.organization_id
+      and x.status in ('echec', 'partiel') and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')`,
+  },
+  {
+    // « C'est l'heure de publier » : fait, ou publication annulée.
+    kinds: ["xiaohongshu_publier"],
+    open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.organization_id = ${N}.organization_id
+      and x.status = 'prete' and ${HREF} like '/xiaohongshu/publier/' || x.id::text || '%'`,
+  },
+  {
+    kinds: ["transport_depose"],
+    open: sql`select 1 from ${schema.employeeTransportPasses} p join ${schema.employees} x on x.id = p.employee_id
+      where p.review = 'a_verifier' and ${sameScope(sql`x`)}`,
+  },
+  {
+    // Délai de signature passé : le salarié ne peut plus signer, un nouvel envoi le préviendra.
+    kinds: ["document_a_signer"],
+    open: sql`select 1 from ${schema.signatureRequests} x join ${schema.employees} e on e.id = x.employee_id
+      where x.status = 'en_attente' and x.expires_at > now() and x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id`,
+  },
+  {
+    kinds: ["automatisation_a_valider"],
+    open: sql`select 1 from ${schema.automationApprovals} x
+      where x.status = 'pending' and x.organization_id = ${N}.organization_id and x.approver_id = ${N}.user_id`,
+  },
+  {
+    // Compte Google à relier de nouveau : réglé quand plus aucune liaison Google n'est en erreur.
+    // Un avis précis (C16-108) : réglé quand quelqu'un y a répondu depuis l'alerte, ou quand l'avis n'existe plus.
+    kinds: ["avis_alerte", "avis_transmis"],
+    open: sql`select 1 where case
+      when ${HREF} like '/administration/connexions%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.organization_id = ${N}.organization_id
+          and x.provider in (${GOOGLE_LISTING_PROVIDER}, ${GOOGLE_ACCOUNT_PROVIDER}) and x.last_error is not null)
+      when ${HREF} ~ '^/reputation/[0-9a-f-]{36}' then exists (
+        select 1 from ${schema.reviews} x where x.organization_id = ${N}.organization_id
+          and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at))
+      else true end`,
+  },
+  {
+    // Formation hygiène renouvelée, ou date de rappel repoussée ou retirée.
+    kinds: ["formation_hygiene"],
+    open: sql`select 1 from ${schema.employeeTrainings} t join ${schema.employees} x on x.id = t.employee_id
+      where t.category = 'hygiene' and t.status = 'realisee' and t.valid_until <= current_date and x.archived_at is null
+        and ${sameScope(sql`x`)} and not exists (select 1 from ${schema.employeeTrainings} r where r.employee_id = t.employee_id
+          and r.category = 'hygiene' and r.status = 'realisee' and r.id <> t.id and (r.done_on, r.created_at) > (t.done_on, t.created_at))`,
+  },
+  {
+    // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).
+    kinds: ["connexion_coupee"],
+    open: sql`select 1 from ${schema.integrationConnections} x where (x.status = 'error' or x.consecutive_failures > 0) and ${sameScope(sql`x`)}
+      and x.provider = case when ${HREF} like '/equipe/emails%' then 'gmail' when ${HREF} like '/ventes/caisse%' then 'cashpad'
+        when ${HREF} like '/groupes%' then 'club_groupes' when ${HREF} like '/marketing-aujourdhui%' then 'meta_ads' else 'pennylane' end`,
+  },
+  {
+    // Page de réservation coupée (C21-129) : réglée dès que ses réglages sont enregistrés de nouveau, ou la page fermée exprès.
+    kinds: ["page_reservation_coupee"],
+    open: sql`select 1 from ${schema.reservationSettings} x where x.organization_id = ${N}.organization_id and x.online_enabled
+      and x.updated_at < ${N}.created_at and ${HREF} = '/reservations-google?e=' || x.establishment_id::text`,
+  },
+  {
+    // C16-134 : demande de groupe déjà rappelée, chiffrée, gagnée ou perdue.
+    kinds: ["groupe_en_ligne"],
+    open: sql`select 1 from ${schema.leads} x where x.organization_id = ${N}.organization_id and x.stage = 'nouveau'
+      and ${HREF} like '%demande=' || x.id::text || '%'`,
+  },
+  {
+    // C16-134 : jour de la réservation passé (sa date est dans le lien), ou plus aucune réservation à confirmer ce jour-là.
+    kinds: ["reservation_en_ligne", "reservation_annulee_client", "reservation_non_remise"],
+    open: sql`select 1 where coalesce(substring(${HREF} from '[?&][dj]=([0-9]{4}-[0-9]{2}-[0-9]{2})'), '9999')
+        >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')
+      and (${N}.title not like '%Réservation en ligne à confirmer%' or exists (
+        select 1 from ${schema.reservations} x where x.status = 'en_attente' and ${sameScope(sql`x`)}
+          and ${HREF} ~ ('[?&][dj]=' || x.day::text)))`,
+  },
+  {
+    // C16-134 : demande de prix attribuée ou annulée, ses réponses n'attendent plus personne.
+    kinds: ["demande_prix_reponse"],
+    open: sql`select 1 from ${schema.priceRequests} x where x.organization_id = ${N}.organization_id
+      and x.status in ('brouillon', 'envoyee') and ${HREF} like '/achats/demandes-de-prix/' || x.id::text || '%'`,
+  },
+  {
+    // C16-134 : commentaires regardés (« C'est vu »), ou publication annulée.
+    kinds: ["xiaohongshu_commentaires"],
+    open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.comments_due and x.status in ('publiee', 'programmee')
+      and ${sameScope(sql`x`)}`,
+  },
+  {
+    // C16-134 : fermeture du compte annulée, plus rien ne sera effacé.
+    kinds: ["fermeture_demandee", "fermeture_rappel"],
+    open: sql`select 1 from ${schema.organizations} x where x.id = ${N}.organization_id and x.closure_requested_at is not null`,
+  },
+  {
+    // C16-142 : invitation renvoyée, adresse corrigée, ou accès retiré.
+    kinds: ["invitation_non_remise"],
+    open: sql`select 1 from ${schema.accountInvites} x join ${schema.users} u on u.id = x.user_id
+      where x.organization_id = ${N}.organization_id and x.used_at is null and x.created_at <= ${N}.created_at
+        and starts_with(${N}.body, lower(u.email) || ' : ')
+        and exists (select 1 from ${schema.emailOutbox} o where o.organization_id = x.organization_id
+          and o.kind = 'invitation' and o.status = 'echec' and lower(o.to_email) = lower(u.email))`,
+  },
+  {
+    // C16-149 : adresse corrigée (elle ouvre le texte de l'alerte).
+    kinds: ["adresse_refusee"],
+    open: sql`select 1 from ${schema.users} x where x.id = ${N}.user_id and starts_with(${N}.body, lower(x.email) || ' : ')`,
+  },
+  {
+    // C16-146 : adresse corrigée, salarié parti, planning reçu depuis, ou nouvelle alerte pour la même personne.
+    kinds: ["planning_non_remis"],
+    open: sql`select 1 from ${schema.employees} x join ${schema.emailOutbox} o
+        on o.organization_id = x.organization_id and lower(o.to_email) = lower(x.email)
+      where x.organization_id = ${N}.organization_id and x.archived_at is null and ${HREF} like '/equipe/' || x.id::text || '%'
+        and o.kind = 'planning' and o.status = 'echec' and o.created_at <= ${N}.created_at
+        and not exists (select 1 from ${schema.emailOutbox} o2 where o2.organization_id = o.organization_id
+          and o2.kind = 'planning' and o2.status = 'envoye' and lower(o2.to_email) = lower(o.to_email)
+          and o2.created_at > o.created_at)
+        and not exists (select 1 from ${schema.notifications} n2 where n2.organization_id = ${N}.organization_id
+          and n2.user_id = ${N}.user_id and n2.kind = ${N}.kind and n2.href = ${N}.href
+          and n2.created_at > ${N}.created_at)`,
+  },
+  {
+    // C16-145 : demande soldée ou annulée, ou fournisseur relancé depuis.
+    kinds: ["avoir_non_remis"],
+    open: sql`select 1 from ${schema.creditRequests} x where x.organization_id = ${N}.organization_id
+      and x.status in ('sent', 'partial') and ${HREF} like '/achats/avoirs/' || x.id::text || '%'
+      and (x.last_reminded_at is null or x.last_reminded_at <= ${N}.created_at)`,
+  },
+  {
+    // C16-143 : document signé, annulé ou expiré, renvoyé, ou relancé à une autre adresse.
+    kinds: ["signature_non_remise"],
+    open: sql`select 1 from ${schema.signatureRequests} x join ${schema.emailOutbox} o on o.signature_request_id = x.id
+      where x.organization_id = ${N}.organization_id and x.status = 'en_attente' and x.expires_at > now()
+        and ${HREF} like '/equipe/' || x.employee_id::text || '?%' and o.kind = 'signature_demande' and o.status = 'echec'
+        and o.created_at <= ${N}.created_at and not exists (select 1 from ${schema.emailOutbox} o2
+          where o2.signature_request_id = x.id and o2.created_at > o.created_at
+            and (o2.kind = 'signature_demande' or (o2.kind = 'signature_relance' and o2.to_email <> o.to_email)))`,
+  },
+  {
+    // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
+    kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
+    open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id
+      and x.user_id = ${N}.user_id and x.kind = ${N}.kind and x.created_at > ${N}.created_at
+      and (x.title = ${N}.title or (x.href = ${N}.href and x.title like '%à vérifier' and ${N}.title like '%à vérifier')))`,
+  },
+  {
+    // Préavis d'effacement : même règle de conservation, seul le nombre de fiches change dans le titre.
+    kinds: ["conservation_preavis"],
+    open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id
+      and x.user_id = ${N}.user_id and x.kind = ${N}.kind and x.href = ${N}.href and x.created_at > ${N}.created_at)`,
+  },
+  {
+    // Rappel au salarié seulement : le responsable garde l'information d'une arrivée non pointée à l'heure.
+    // Un jour après l'envoi, le service est fini : « Pensez à pointer » ne peut plus se faire, l'alerte ne compte plus.
+    kinds: ["oubli_pointage"],
+    open: sql`select 1 where ${HREF} not like '/mon-planning%' or (${N}.created_at > now() - interval '1 day' and not exists (
+      select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
+      where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'in'
+        and x.status <> 'annule' and x.created_at >= ${N}.created_at))`,
+  },
+];
+
+/**
+ * Restaurant supprimé, ou auquel la personne n'a plus accès (C16-121) : le lien ouvrait un autre restaurant et l'alerte restait
+ * « non lue » pour toujours. Elle garde sa place dans la liste.
+ */
+const PLACE = sql`substring(n.href from '[?&]e=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})')::uuid`;
+const PLACE_GONE = sql`(${PLACE} is not null and (
+  not exists (select 1 from ${schema.establishments} x where x.id = ${PLACE} and x.organization_id = n.organization_id)
+  or exists (select 1 from ${schema.memberships} m where m.organization_id = n.organization_id and m.user_id = n.user_id
+    and not m.all_establishments and not exists (select 1 from ${schema.membershipEstablishments} me
+      where me.membership_id = m.id and me.establishment_id = ${PLACE}))))`;
+
+/** Une seule lecture de la table pour tous les cas : la passe tourne toutes les 15 minutes. */
+export async function settleSolvedAlerts(dbx: DB = defaultDb): Promise<number> {
+  const solved = STILL_OPEN.map((r) => {
+    const kinds = sql.join(
+      r.kinds.map((k) => sql`${k}`),
+      sql`, `,
+    );
+    return sql`(n.kind in (${kinds}) and not exists (${r.open}))`;
+  });
+  // Heure de lecture = heure d'arrivée : « réglée sans être lue » (même repère que `settleNotifications`).
+  const res = await dbx.execute(sql`update ${schema.notifications} n set read_at = n.created_at
+    where n.read_at is null and n.created_at > now() - interval '60 days' and (${sql.join([...solved, PLACE_GONE], sql` or `)})`);
+  // Cloche coupée par la personne (C16-123) : mêmes règles, lues sur l'envoi qui attend.
+  const waiting = await dbx.execute<{ id: string }>(sql`with n as (
+      select d.id, d.organization_id, d.user_id, d.title, d.created_at, d.payload ->> 'kind' as kind,
+        d.payload ->> 'href' as href, d.payload ->> 'body' as body
+      from ${schema.notificationDeliveries} d
+      where d.channel in ('push', 'email') and d.status = 'en_attente' and d.notification_id is null
+        and d.payload ->> 'kind' is not null and d.created_at > now() - interval '1 day'
+    ) select n.id from n where (${sql.join([...solved, PLACE_GONE], sql` or `)})`);
+  if (waiting.rows.length)
+    await dbx.transaction((tx) =>
+      dropWaiting(
+        tx,
+        null,
+        inArray(
+          schema.notificationDeliveries.id,
+          waiting.rows.map((r) => r.id),
+        ),
+        "Réglée avant l'envoi.",
+      ),
+    );
+  return res.rowCount ?? 0;
+}

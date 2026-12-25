@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Settings2 } from "lucide-react";
@@ -11,15 +12,17 @@ import {
   analyseCooling,
   coolingMethodLabel,
   formatMinutes,
+  suivisOublies,
 } from "@/lib/haccp/cooling";
 import { coolingSummaryText, dangerExitText, degText, kgText } from "@/lib/haccp/cooling-text";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { cancelProductTempAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime, fmtTime } from "@/lib/format/date-heure";
+import { aMoment, fmtDateTime, fmtTime } from "@/lib/format/date-heure";
 import { CoolingChart } from "./cooling-chart";
 import { MeasureForm, StartCoolingForm, type MethodChoice } from "./cooling-forms";
 import { cancelCoolingPointAction } from "./actions";
@@ -77,12 +80,112 @@ export default async function CoolingPage({
       }));
   const q = est ? `?e=${est.id}` : "";
   const now = new Date();
+  const { encours, oublies } = suivisOublies(running, now);
+  const suivi = ({ row: p, by, curve, points }: (typeof running)[number]) => {
+    const m = p.coolingMethodId ? methodById.get(p.coolingMethodId) : undefined;
+    const a = analyseCooling(curve, {
+      targetTemp: p.targetTemp,
+      maxMinutes: p.maxMinutes,
+      checkEveryMinutes: m?.checkEveryMinutes,
+      finished: false,
+      now,
+    });
+    const last = curve[curve.length - 1]!;
+    return (
+      <li key={p.id} className="rounded-xl border border-border bg-surface-2/60 p-4" data-cooling-running={p.id}>
+        <div className="flex items-start justify-between gap-2">
+          <p className="min-w-0 wrap-anywhere font-medium">
+            {p.productLabel}
+            <span className="block text-xs font-normal text-muted">{coolingSummaryText(p)}</span>
+          </p>
+          <Link
+            href={`/haccp/refroidissement/${p.id}${q}`}
+            aria-label={`Détail de ${p.productLabel}`}
+            className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-accent underline underline-offset-2"
+          >
+            Détail
+          </Link>
+        </div>
+        <p className="mt-1 text-xs text-muted">
+          Départ {p.startTemp.replace(".", ",")} °C {aMoment(p.startAt)} par {by} · dernière mesure{" "}
+          {last.temp.replace(".", ",")} °C {aMoment(last.at)}
+        </p>
+        <div className="my-2">
+          <CoolingChart
+            compact
+            curve={curve}
+            targetTemp={p.targetTemp ?? "10"}
+            maxMinutes={p.maxMinutes ?? 120}
+            nowMinutes={a.elapsedMinutes}
+            label={`Courbe de refroidissement de ${p.productLabel}`}
+          />
+        </div>
+        {canRecord ? (
+          <MeasureForm
+            id={p.id}
+            establishmentId={est!.id}
+            productLabel={p.productLabel}
+            startAt={new Date(p.startAt).toISOString()}
+            lastAt={last.at.toISOString()}
+            exitAt={a.dangerExitAt?.toISOString() ?? null}
+            targetTemp={p.targetTemp ?? "10"}
+            maxMinutes={p.maxMinutes ?? 120}
+            checkEveryMinutes={m?.checkEveryMinutes ?? null}
+            steps={(m?.steps ?? "")
+              .split("\n")
+              .map((x) => x.trim())
+              .filter(Boolean)
+              .slice(0, 8)}
+            depart={now.getTime()}
+          />
+        ) : (
+          <p className="text-xs text-muted">En attente des mesures.</p>
+        )}
+        {points.length > 0 && (
+          <details className="mt-2 text-xs">
+            <summary className="cursor-pointer text-muted">
+              {points.length} point{points.length > 1 ? "s" : ""} intermédiaire
+              {points.length > 1 ? "s" : ""}
+            </summary>
+            <ul className="mt-1 space-y-1">
+              {points.map(({ point: x, by: who }) => (
+                <li key={x.id} className={x.cancelledAt ? "ligne-annulee line-through" : undefined}>
+                  {aMoment(x.measuredAt).replace(/^(à|le) /, "")} · {x.temperature.replace(".", ",")} °C
+                  {x.note ? ` · ${x.note}` : ""} · {who}
+                  {canManage && !x.cancelledAt && (
+                    <div className="no-underline">
+                      <CancelForm
+                        id={x.id}
+                        action={cancelCoolingPointAction}
+                        label="Annuler cette mesure"
+                        quoi={fmtTime(x.measuredAt)}
+                      />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {canManage && (
+          <div className="mt-2">
+            <CancelForm
+              id={p.id}
+              action={cancelProductTempAction}
+              label="Annuler le refroidissement"
+              quoi={p.productLabel}
+            />
+          </div>
+        )}
+      </li>
+    );
+  };
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Refroidissement rapide"
-        description={`De 63 °C à moins de 10 °C en 2 h au plus (${COOLING_RULE_SCOPE}). Départ, points intermédiaires et fin sont mesurés et horodatés : la courbe est réelle, jamais supposée.`}
+        description={`De 63 °C à moins de 10 °C en 2 h au plus (${COOLING_RULE_SCOPE}). Départ, points intermédiaires et fin sont mesurés, avec l'heure exacte : la courbe est réelle, jamais supposée.`}
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <EstablishmentPicker
@@ -122,108 +225,12 @@ export default async function CoolingPage({
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
-          <div className="min-w-0 max-w-2xl space-y-6 2xl:max-w-none">
-            {running.length > 0 && (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6 lg:max-w-2xl">
+            {encours.length > 0 && (
               <Card className="min-w-0 border-warning/50">
-                <CardTitle hint="mesurez entre deux envois">En cours ({running.length})</CardTitle>
-                <ul className="space-y-4">
-                  {running.map(({ row: p, by, curve, points }) => {
-                    const m = p.coolingMethodId ? methodById.get(p.coolingMethodId) : undefined;
-                    const a = analyseCooling(curve, {
-                      targetTemp: p.targetTemp,
-                      maxMinutes: p.maxMinutes,
-                      checkEveryMinutes: m?.checkEveryMinutes,
-                      finished: false,
-                      now,
-                    });
-                    const last = curve[curve.length - 1]!;
-                    return (
-                      <li
-                        key={p.id}
-                        className="rounded-xl border border-border bg-surface-2/60 p-4"
-                        data-cooling-running={p.id}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-medium">
-                            {p.productLabel}
-                            <span className="block text-xs font-normal text-muted">{coolingSummaryText(p)}</span>
-                          </p>
-                          <Link
-                            href={`/haccp/refroidissement/${p.id}${q}`}
-                            className="shrink-0 text-xs text-accent underline underline-offset-2"
-                          >
-                            Détail
-                          </Link>
-                        </div>
-                        <p className="mt-1 text-xs text-muted">
-                          Départ {p.startTemp.replace(".", ",")} °C à {fmtTime(p.startAt)} par {by} · dernière mesure{" "}
-                          {last.temp.replace(".", ",")} °C à {fmtTime(last.at)}
-                        </p>
-                        <div className="my-2">
-                          <CoolingChart
-                            compact
-                            curve={curve}
-                            targetTemp={p.targetTemp ?? "10"}
-                            maxMinutes={p.maxMinutes ?? 120}
-                            nowMinutes={a.elapsedMinutes}
-                            label={`Courbe de refroidissement de ${p.productLabel}`}
-                          />
-                        </div>
-                        {canRecord ? (
-                          <MeasureForm
-                            id={p.id}
-                            establishmentId={est.id}
-                            productLabel={p.productLabel}
-                            startAt={new Date(p.startAt).toISOString()}
-                            lastAt={last.at.toISOString()}
-                            exitAt={a.dangerExitAt?.toISOString() ?? null}
-                            targetTemp={p.targetTemp ?? "10"}
-                            maxMinutes={p.maxMinutes ?? 120}
-                            checkEveryMinutes={m?.checkEveryMinutes ?? null}
-                            steps={(m?.steps ?? "")
-                              .split("\n")
-                              .map((x) => x.trim())
-                              .filter(Boolean)
-                              .slice(0, 8)}
-                          />
-                        ) : (
-                          <p className="text-xs text-muted">En attente des mesures.</p>
-                        )}
-                        {points.length > 0 && (
-                          <details className="mt-2 text-xs">
-                            <summary className="cursor-pointer text-muted">
-                              {points.length} point{points.length > 1 ? "s" : ""} intermédiaire
-                              {points.length > 1 ? "s" : ""}
-                            </summary>
-                            <ul className="mt-1 space-y-1">
-                              {points.map(({ point: x, by: who }) => (
-                                <li key={x.id} className={x.cancelledAt ? "opacity-50 line-through" : undefined}>
-                                  {fmtTime(x.measuredAt)} · {x.temperature.replace(".", ",")} °C
-                                  {x.note ? ` · ${x.note}` : ""} · {who}
-                                  {canManage && !x.cancelledAt && (
-                                    <div className="no-underline">
-                                      <CancelForm
-                                        id={x.id}
-                                        action={cancelCoolingPointAction}
-                                        label="Annuler cette mesure"
-                                      />
-                                    </div>
-                                  )}
-                                </li>
-                              ))}
-                            </ul>
-                          </details>
-                        )}
-                        {canManage && (
-                          <div className="mt-2">
-                            <CancelForm id={p.id} action={cancelProductTempAction} label="Annuler le refroidissement" />
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <CardTitle hint="mesurez entre deux envois">En cours ({encours.length})</CardTitle>
+                <ul className="space-y-4">{encours.map(suivi)}</ul>
               </Card>
             )}
             {canRecord && (
@@ -232,8 +239,8 @@ export default async function CoolingPage({
                 <StartCoolingForm establishmentId={est.id} methods={choices} products={products} />
                 {!methods.length && canManage && (
                   <p className="mt-3 text-xs text-muted">
-                    Astuce : réglez vos méthodes (cellule, bain glacé, paliers), le volume conseillé et le rappel de
-                    mesure dans{" "}
+                    Astuce&nbsp;: réglez vos méthodes (cellule, bain glacé, paliers), le volume conseillé et le rappel
+                    de mesure dans{" "}
                     <Link href={`/haccp/refroidissement/methodes${q}`} className="underline underline-offset-2">
                       Méthodes et volumes
                     </Link>
@@ -242,66 +249,93 @@ export default async function CoolingPage({
                 )}
               </Card>
             )}
+            {/* C01-241 : sous le formulaire, sinon un oubli de la veille repousse la saisie du jour. */}
+            {oublies.length > 0 && (
+              <Card className="min-w-0 border-danger/40" data-cooling-oublies>
+                <CardTitle hint="commencés il y a plus d'un jour, jamais terminés">
+                  À clôturer ({oublies.length})
+                </CardTitle>
+                <details open={oublies.length === 1}>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
+                    Terminer ou annuler {oublies.length > 1 ? "ces suivis" : "ce suivi"}
+                  </summary>
+                  <ul className="mt-2 space-y-4">{oublies.map(suivi)}</ul>
+                </details>
+              </Card>
+            )}
           </div>
-          <Card className="min-w-0 2xl:self-start">
+          <Card className="min-w-0 xl:self-start">
             <CardTitle hint="30 derniers jours">Registre</CardTitle>
             {!history.length ? (
               <EmptyState title="Aucun refroidissement terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={tableClass} data-testid="cooling-register">
-                  <thead>
-                    <tr>
-                      <th>Début</th>
-                      <th>Produit, méthode</th>
-                      <th>Courbe mesurée</th>
-                      <th>Zone de danger quittée</th>
-                      <th>Conformité</th>
-                      <th>Par</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map(({ row: p, by, curve }) => (
-                      <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num whitespace-nowrap">
-                          <Link href={`/haccp/refroidissement/${p.id}${q}`} className="underline underline-offset-2">
-                            {fmtDateTime(p.startAt)}
-                          </Link>
-                        </td>
-                        <td className="min-w-44">
-                          {p.productLabel}
-                          <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
-                        </td>
-                        <td className="min-w-28 text-xs leading-relaxed">
-                          {curve.map((x, i) => (
-                            <span key={i} className="num block whitespace-nowrap">
-                              {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
-                              {x.note ? <span className="text-muted"> · {x.note}</span> : null}
-                            </span>
-                          ))}
-                        </td>
-                        <td className="min-w-36 text-xs font-medium">{dangerExitText(p)}</td>
-                        <td>
-                          {p.conform === null ? (
-                            <Badge>non terminé</Badge>
-                          ) : p.conform ? (
-                            <Badge tone="success">Conforme</Badge>
-                          ) : (
-                            <Badge tone="danger">Non conforme</Badge>
-                          )}
-                          {p.correctiveAction && <p className="text-xs text-muted">Action : {p.correctiveAction}</p>}
-                          {p.cancelledAt && (
-                            <p className="text-xs">
-                              <Badge>annulé</Badge> {p.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="text-xs">{by}</td>
+              <PhoneMore count={history.length} step={10}>
+                <div className="overflow-x-auto">
+                  <table data-cartes data-serre className={tableClass} data-testid="cooling-register">
+                    <thead>
+                      <tr>
+                        <th>Début</th>
+                        <th>Produit, méthode</th>
+                        <th>Courbe mesurée</th>
+                        <th>Zone de danger quittée</th>
+                        <th>Conformité</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      <StagedRows
+                        first={30}
+                        rows={history.map(({ row: p, by, curve }) => (
+                          <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
+                            <td className="num whitespace-nowrap">
+                              <Link
+                                href={`/haccp/refroidissement/${p.id}${q}`}
+                                className="underline underline-offset-2"
+                              >
+                                {fmtDateTime(p.startAt)}
+                              </Link>
+                              <p className="text-xs font-normal text-muted">par {by}</p>
+                            </td>
+                            <td data-label="Produit, méthode" className="min-w-44">
+                              {p.productLabel}
+                              <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
+                            </td>
+                            <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
+                              {curve.map((x, i) => (
+                                <span key={i} className="num block">
+                                  <span className="whitespace-nowrap">
+                                    {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
+                                  </span>
+                                  {x.note ? <span className="text-muted"> · {x.note}</span> : null}
+                                </span>
+                              ))}
+                            </td>
+                            <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
+                              {dangerExitText(p)}
+                            </td>
+                            <td data-label="Conformité">
+                              {p.conform === null ? (
+                                <Badge>Non terminé</Badge>
+                              ) : p.conform ? (
+                                <Badge tone="success">Conforme</Badge>
+                              ) : (
+                                <Badge tone="danger">Non conforme</Badge>
+                              )}
+                              {p.correctiveAction && (
+                                <p className="text-xs text-muted">Action&nbsp;: {p.correctiveAction}</p>
+                              )}
+                              {p.cancelledAt && (
+                                <p className="text-xs">
+                                  <Badge>Annulé</Badge> {p.cancelReason}
+                                </p>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      />
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             )}
           </Card>
         </div>

@@ -1,15 +1,18 @@
-import { BellRing, Flame, PenLine, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
+import { BellRing, Flame, PenLine, Siren, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
-import { listFryers } from "@/lib/services/haccp/haccp-routines";
+import { listFryers } from "@/lib/services/haccp/haccp-huiles";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { thermometersDue } from "@/lib/services/haccp/haccp-thermometers";
+import { openSanitaryAlerts } from "@/lib/services/haccp/haccp-alerts";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { ModuleTiles, lateModules, unusedTiles } from "./module-tiles";
 import { NowCard } from "./now-card";
-import { RecallBanner } from "./recall-banner";
+import { OpenedCard } from "./opened-card";
+import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
+import { RecallBanner, SanitaryAlertBanner } from "./recall-banner";
 import { MoreLinks } from "./more-links";
 import { StarterCard } from "./starter-card";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
@@ -30,7 +33,7 @@ export async function TabletHome({
   establishmentId: string;
   establishmentName: string;
 }) {
-  const [grid, tr, recalls, staff, now, th, starter, fryers] = await Promise.all([
+  const [grid, tr, recalls, staff, now, th, starter, fryers, opened, sanitary] = await Promise.all([
     haccpDailyGrid(ctx, establishmentId, { days: 1 }),
     traceStats(ctx, establishmentId),
     openRecallAlerts(ctx, establishmentId),
@@ -39,6 +42,8 @@ export async function TabletHome({
     thermometersDue(ctx, establishmentId),
     haccpStarterFacts(ctx, establishmentId),
     listFryers(ctx, establishmentId),
+    openedProductsWatch(ctx, establishmentId),
+    openSanitaryAlerts(ctx, establishmentId),
   ]);
   const showStarter = starterNeeded(starter);
   const q = `?e=${establishmentId}`;
@@ -110,12 +115,25 @@ export async function TabletHome({
       icon: Wheat,
       alert: false,
     },
+    // C01-031 : un cuisinier devant sa tablette doit pouvoir signaler des clients malades ou un lot rappelé.
+    ...(hasPermission(ctx, "haccp.record")
+      ? [
+          {
+            href: `/haccp/alerte${q}`,
+            title: "Alerte sanitaire",
+            hint: "Clients malades, lot rappelé",
+            icon: Siren,
+            alert: false,
+          },
+        ]
+      : []),
   ];
   return (
     <div className="space-y-5" data-tablet-home>
       {/* Tour 5 du chantier HACCP (v0.857) : l'accueil de la tablette n'avait aucun titre principal (lecteur d'écran,
           navigation par titres). Le titre visible reste la tâche du moment. */}
       <h1 className="sr-only">HACCP · {establishmentName}</h1>
+      <SanitaryAlertBanner alerts={sanitary} query={q} large />
       <RecallBanner alerts={recalls} query={q} large />
       {/* Compte neuf (HACCP-002) : « Pour démarrer » au lieu de « Tout est à jour ». Téléphone (HACCP-001) : l'essentiel d'abord. */}
       {showStarter ? (
@@ -124,6 +142,8 @@ export async function TabletHome({
         <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />
       )}
       <ModuleTiles grid={grid} query={q} large hide={unusedTiles(grid, fryers.length)} late={lateModules(now.tasks)} />
+      {/* C01-134 : la cuisine jette les produits périmés, et la tablette ne les montrait pas. */}
+      <OpenedCard opened={opened} query={q} />
       <MoreLinks items={more} large label="Plus" />
     </div>
   );

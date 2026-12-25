@@ -29,6 +29,8 @@ export interface CogsPurchaseInput {
   establishmentId: string;
   category: ExpenseCategory;
   date: string;
+  /** Jour de la livraison, quand il diffère de la date de facture (C19-216). Voir {@link entryDates}. */
+  stockDate?: string;
   amountHt: string;
   supplier: string | null;
   status: DataStatus;
@@ -95,7 +97,7 @@ export function inventoryChain(
   if (!first && !last)
     return {
       chain: null,
-      reason: `aucun inventaire validé avant le ${fr(period.from)} ni le ${fr(period.to)} ou après`,
+      reason: `aucun inventaire validé avant le ${fr(period.from)}, ni à partir du ${fr(period.to)}`,
     };
   if (!first) return { chain: null, reason: `aucun inventaire validé avant le ${fr(period.from)}` };
   if (!last) return { chain: null, reason: `aucun inventaire validé le ${fr(period.to)} ou après` };
@@ -114,6 +116,18 @@ const purchaseExpense = (p: CogsPurchaseInput): ExpenseInput => ({
   amountHt: p.amountHt,
   status: p.source === "transfer" ? "estimated" : p.status,
 });
+/**
+ * C19-216 : quand un inventaire validé sépare la livraison de sa facture, la marchandise est déjà (ou pas encore) comptée dans
+ * ce stock : l'achat prend la date de la livraison. Sinon il garde la date de facture. La règle ne dépend que des dates et de
+ * l'inventaire : deux périodes voisines, avec ou sans variation de stock, comptent l'achat une seule fois à elles deux.
+ */
+function entryDates(purchases: readonly CogsPurchaseInput[], inventories: readonly InventorySnapshot[]) {
+  return purchases.map((p) => {
+    if (!p.stockDate || p.stockDate === p.date) return p;
+    const [a, b] = p.stockDate < p.date ? [p.stockDate, p.date] : [p.date, p.stockDate];
+    return inventories.some((i) => i.countDate >= a && i.countDate < b) ? { ...p, date: p.stockDate } : p;
+  });
+}
 const isTransfer = (p: CogsPurchaseInput) => p.source === "transfer";
 
 /**
@@ -136,11 +150,12 @@ export function costOfGoodsInputs(input: {
   const detail: CogsByEstablishment[] = [];
 
   for (const est of input.establishmentIds) {
-    const purchases = input.purchases.filter((p) => p.establishmentId === est);
-    const found = inventoryChain(
-      input.inventories.filter((i) => i.establishmentId === est),
-      period,
+    const counted = input.inventories.filter((i) => i.establishmentId === est);
+    const purchases = entryDates(
+      input.purchases.filter((p) => p.establishmentId === est),
+      counted,
     );
+    const found = inventoryChain(counted, period);
     if (!found.chain) {
       const used = purchases.filter((p) => inWindow(p.date));
       for (const p of used) expenses.push(purchaseExpense(p));

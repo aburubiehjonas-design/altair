@@ -1,15 +1,17 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import {
   SupplierControlError,
   acknowledgeSupplierGaps,
   removeDeliveryNoteScan,
+  PhotoTurnedError,
   scanDeliveryNote,
 } from "@/lib/services/purchasing/supplier-control";
 import { autoCreditFromReception } from "@/lib/services/finance/credit-auto";
@@ -17,27 +19,40 @@ import { recordReceptionTemperatures } from "@/lib/services/haccp/reception-hacc
 import { parisInstant } from "@/lib/reservations/rules";
 import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
+import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
-  OrderError,
   approveOrder,
-  assertDeliveryDate,
-  getOrder,
   rejectOrder,
   sendOrRequestApproval,
-  emailOrderToSupplier,
   cancelOrder,
   confirmOrder,
   createOrder,
-  deleteDraftOrder,
-  receiveOrder,
-  reorderOrder,
+  orderDraftDifferences,
   saveOrderDraft,
   type OrderLinesInput,
-  type ReceptionInput,
 } from "@/lib/services/purchasing/orders";
+import { assertDeliveryDate, getOrder, reorderOrder } from "@/lib/services/purchasing/orders-lecture";
+import { emailOrderToSupplier } from "@/lib/services/purchasing/orders-envoi";
+import {
+  deleteDraftOrder,
+  receiveOrder,
+  receptionAlreadySaved,
+  type ReceptionInput,
+  receptionCountedOn,
+} from "@/lib/services/purchasing/orders-reception";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
+import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { asForm } from "@/lib/web/action-args";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
+import { logged } from "@/lib/fallback";
 
-export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
+export type OrderState = {
+  status: "idle" | "success" | "error";
+  message: string | null;
+  /** Photo prise de travers : à redresser d'autant de degrés avant de la relire. */
+  turn?: 90 | 180 | 270;
+};
 
 function toError(e: unknown): OrderState {
   if (e instanceof ZodError)
@@ -50,28 +65,30 @@ function toError(e: unknown): OrderState {
   )
     return { status: "error", message: e.message };
   console.error("[commandes]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function createOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let id: string;
-  try {
-    await assertDeliveryDate(s.ctx, str(f, "supplierId"), str(f, "expectedDate"));
-    id = (
-      await createOrder(s.ctx, {
-        establishmentId: str(f, "establishmentId"),
-        supplierId: str(f, "supplierId"),
-        expectedDate: str(f, "expectedDate"),
-        comment: str(f, "comment"),
-      })
-    ).id;
-  } catch (e) {
-    return toError(e);
-  }
-  redirect(`/achats/commandes/${id}`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string;
+    try {
+      await assertDeliveryDate(s.ctx, str(f, "supplierId"), str(f, "expectedDate"));
+      id = (
+        await createOrder(s.ctx, {
+          establishmentId: str(f, "establishmentId"),
+          supplierId: str(f, "supplierId"),
+          expectedDate: str(f, "expectedDate"),
+          comment: str(f, "comment"),
+        })
+      ).id;
+    } catch (e) {
+      return toError(e);
+    }
+    redirect(`/achats/commandes/${id}`);
+  });
 }
 
 /** Brouillon : payload JSON { expectedDate, comment, lines } ; intent save | send. */
@@ -89,6 +106,18 @@ export async function saveOrderAction(_p: OrderState, f: FormData): Promise<Orde
   let mail = "",
     waiting = false;
   try {
+    const other = await changedByOther(
+      s.ctx,
+      {
+        entityType: "purchase_order",
+        entityId: id,
+        action: "purchase_order.save",
+        label: "cette commande",
+        detail: () => orderDraftDifferences(s.ctx, id, payload),
+      },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     lines = (await saveOrderDraft(s.ctx, id, payload)).lines;
     if (str(f, "intent") === "send") {
       // AC-05 : pas d'envoi pour une date passée ou un jour où le fournisseur ne livre pas.
@@ -139,7 +168,7 @@ export async function cancelOrderAction(_p: OrderState, f: FormData): Promise<Or
     return toError(e);
   }
   revalidatePath("/achats", "layout");
-  return { status: "success", message: "Commande annulée." };
+  return { status: "success", message: "Commande annulée. Si le fournisseur l'avait déjà reçue, prévenez-le." };
 }
 
 export async function deleteDraftOrderAction(f: FormData): Promise<void> {
@@ -153,6 +182,12 @@ export async function deleteDraftOrderAction(f: FormData): Promise<void> {
 }
 
 /** Réception : champs rq:<lineId>, rp:<lineId>, rn:<lineId>. */
+/** `&compte=<date>` si un inventaire validé couvre déjà le jour de la livraison : l'écran suivant dit que le stock ne bouge pas. */
+async function countedParam(ctx: AccessContext, orderId: string): Promise<string> {
+  const on = await receptionCountedOn(ctx, orderId).catch(logged("inventaire du jour de réception", null));
+  return on ? `&compte=${on}` : "";
+}
+
 export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
@@ -166,6 +201,7 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
     backorderDate: str(f, "backorderDate"),
     lines: ids.map((lineId) => ({
       lineId,
+      orderedQuantity: str(f, `ro:${lineId}`) || undefined,
       receivedQuantity: str(f, `rq:${lineId}`),
       receivedUnitPriceHt: str(f, `rp:${lineId}`),
       note: str(f, `rn:${lineId}`),
@@ -180,7 +216,12 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   try {
     await receiveOrder(s.ctx, id, input);
   } catch (e) {
-    return toError(e);
+    // Renvoi d'une réception déjà enregistrée (la réponse s'était perdue) : on ouvre la commande reçue, sans refus.
+    const saved =
+      e instanceof OrderError && (await receptionAlreadySaved(s.ctx, id, input).catch(logged("réception", false)));
+    if (!saved) return toError(e);
+    revalidatePath("/", "layout");
+    redirect(`/achats/commandes/${id}?ok=recue${await countedParam(s.ctx, id)}`);
   }
   // Écart avec la commande (manquant, prix du BL au-dessus de la mercuriale) : la demande d'avoir est créée toute seule
   // (v0.250) et s'ouvre pour être relue et envoyée d'un clic. Une erreur ici n'annule jamais la réception enregistrée.
@@ -209,6 +250,7 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   let haccpFailed = false;
   await recordReceptionTemperatures(s.ctx, id, temps, receivedAt, undefined, {
     visual: visual === "ok" || visual === "ko" ? visual : null,
+    notes: Object.fromEntries(ids.map((lineId) => [lineId, str(f, `rn:${lineId}`)])),
   }).catch((e) => {
     console.error("[réception] températures HACCP", e);
     haccpFailed = true;
@@ -219,52 +261,64 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
     return null;
   });
   revalidatePath("/", "layout");
-  redirect(
-    credit
-      ? `/achats/avoirs/${credit.id}?ok=auto${haccpFailed ? "&haccp=erreur" : ""}`
-      : `/achats/commandes/${id}?ok=recue${haccpFailed ? "&haccp=erreur" : ""}`,
-  );
+  const more = `${haccpFailed ? "&haccp=erreur" : ""}${await countedParam(s.ctx, id)}`;
+  redirect(credit ? `/achats/avoirs/${credit.id}?ok=auto${more}` : `/achats/commandes/${id}?ok=recue${more}`);
 }
 
 /** Commander à nouveau : nouveau brouillon prérempli depuis une commande précédente. */
 export async function reorderAction(_p: OrderState, f: FormData): Promise<OrderState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let id: string;
-  try {
-    id = (await reorderOrder(s.ctx, str(f, "id"), str(f, "expectedDate"))).id;
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/achats", "layout");
-  redirect(`/achats/commandes/${id}?ok=recommande`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string, skipped: number;
+    try {
+      ({ id, skipped } = await reorderOrder(s.ctx, str(f, "id"), str(f, "expectedDate")));
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/achats", "layout");
+    redirect(`/achats/commandes/${id}?ok=recommande${skipped ? `&retires=${skipped}` : ""}`);
+  });
 }
 
 /** Photo (réduite dans le navigateur) ou PDF du bon de livraison : lecture automatique et comparaison avec la commande. */
 export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promise<OrderState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  const id = str(f, "id");
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size)
-    return { status: "error", message: "Choisissez ou prenez une photo du bon de livraison." };
-  let r: Awaited<ReturnType<typeof scanDeliveryNote>>;
-  try {
-    r = await scanDeliveryNote(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath(`/achats/commandes/${id}`);
-  if (r.status !== "lu") return { status: "error", message: r.error ?? "Lecture impossible." };
-  const m = r.control?.match;
-  return {
-    status: "success",
-    message: !m
-      ? "Bon de livraison lu."
-      : m.status === "ok"
-        ? "Bon de livraison lu : conforme à la commande, au détail près."
-        : `Bon de livraison lu : ${m.gapCount} écart${m.gapCount > 1 ? "s" : ""} détecté${m.gapCount > 1 ? "s" : ""} (détail ci-dessous).`,
-  };
+  const etat = await uneSeuleFois(f, s.ctx.userId, async (): Promise<OrderState> => {
+    const id = str(f, "id");
+    const file = f.get("file");
+    if (!(file instanceof File) || !file.size)
+      return { status: "error", message: "Choisissez ou prenez une photo du bon de livraison." };
+    let r: Awaited<ReturnType<typeof scanDeliveryNote>>;
+    try {
+      r = await scanDeliveryNote(
+        s.ctx,
+        id,
+        await octetsRecus(file),
+        undefined,
+        undefined,
+        str(f, "redressee") === "1",
+        str(f, "page") === "suivante",
+      );
+    } catch (e) {
+      if (e instanceof PhotoTurnedError) return { status: "error", message: e.message, turn: e.turn };
+      return toError(e);
+    }
+    if (r.status !== "lu") return { status: "error", message: r.error ?? "Lecture impossible." };
+    const m = r.control?.match;
+    return {
+      status: "success",
+      message: !m
+        ? "Bon de livraison lu."
+        : m.status === "ok"
+          ? "Bon de livraison lu : conforme à la commande, au détail près."
+          : `Bon de livraison lu : ${m.gapCount} écart${m.gapCount > 1 ? "s" : ""} détecté${m.gapCount > 1 ? "s" : ""} (détail ci-dessous).`,
+    };
+  });
+  // Aussi pour un renvoi déjà traité : après une coupure, la page n'a pas encore montré le résultat.
+  revalidatePath(`/achats/commandes/${str(f, "id")}`);
+  return etat;
 }
 
 /** Retirer le bon de livraison lu (mauvaise photo, mauvais document). */
@@ -326,12 +380,13 @@ export async function saveBudgetsAction(_p: OrderState, f: FormData): Promise<Or
   f = asForm(f);
   const s = await requirePage("purchases.view");
   try {
-    await saveBudgets(s.ctx, str(f, "establishmentId"), {
-      cuisine: str(f, "cuisine"),
-      bar: str(f, "bar"),
-      salle: str(f, "salle"),
-      entretien: str(f, "entretien"),
-    });
+    // Un budget non touché garde ce qu'un collègue vient d'y mettre (tour 66).
+    const inchanges = champsInchanges(f);
+    await saveBudgets(
+      s.ctx,
+      str(f, "establishmentId"),
+      Object.fromEntries(COST_CENTERS.filter((c) => !inchanges.has(c)).map((c) => [c, str(f, c)])),
+    );
   } catch (e) {
     return toError(e);
   }

@@ -7,11 +7,14 @@
  * ne sont jamais lues : l'aperçu ne demande à la base que « rempli / vide » pour elles. Chaque ouverture d'une fiche de
  * table est inscrite au journal de la plateforme (`platform.db_view`, une fois par heure et par table).
  */
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
+import { ORG_KEYS, ORG_KEYS_BLOQUANTES } from "@/lib/db/org-keys";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { writeAudit } from "@/lib/services/core/audit";
+import { auditChannel } from "@/lib/services/platform/data-room";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import {
   DB_DOMAINS,
@@ -26,7 +29,9 @@ import {
   type ColumnClass,
   type DomainKey,
 } from "@/lib/platform/db-catalog";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { DomainError } from "@/lib/errors";
+import { codesOfWords } from "@/lib/compliance/journal-labels";
 
 export class DbExplorerError extends DomainError {}
 
@@ -81,7 +86,7 @@ async function tablesAndColumns(tx: Conn) {
   const tables = await rows<RawTable>(
     tx,
     sql`
-    SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
+    SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), c.reltuples::bigint, 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
       c.relrowsecurity AS rls, coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)::bigint AS writes,
       EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant
     FROM pg_class c LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
@@ -177,16 +182,29 @@ export async function dbOverview(userId: string, dbx: DB = defaultDb) {
   });
 }
 
-/** Types d'entrées du journal pour une table (« employees » → « employee »). */
+/** Tables dont les fiches portent un autre nom au journal (un test vérifie qu'aucun type du journal n'est oublié). */
+const AUDIT_NAME: Record<string, string> = {
+  business_documents: "document",
+  establishment_contract_trames: "contract_trame",
+  establishment_fee_rules: "fee_rule",
+  expense_entries: "expense",
+  feedback_items: "feedback",
+  integration_connections: "integration",
+  marketing_campaigns: "campaign",
+  planning_absences: "accident_stop",
+  retention_states: "retention_rule",
+  sales_quizzes: "sales_quiz",
+};
+
+/**
+ * Types d'entrées du journal pour une table (« employees » → « employee »). « period_closes » et « payslip_batches » ont deux
+ * singuliers possibles (close, batch) : les deux sont cherchés, sinon la fiche affirmait « Aucun événement » (C14-106).
+ */
 export function auditTypesFor(table: string): string[] {
-  const one = table.endsWith("ies")
-    ? `${table.slice(0, -3)}y`
-    : table.endsWith("ses")
-      ? table.slice(0, -2)
-      : table.endsWith("s")
-        ? table.slice(0, -1)
-        : table;
-  return [...new Set([table, one])];
+  const types = [table, table.replace(/ies$/, "y").replace(/s$/, "")];
+  if (table.endsWith("es")) types.push(table.slice(0, -2));
+  if (AUDIT_NAME[table]) types.push(AUDIT_NAME[table]);
+  return [...new Set(types)];
 }
 
 /** Fiche d'une table : colonnes, liens, index, contrôles, aperçu masqué, derniers événements. Ouverture journalisée. */
@@ -197,7 +215,7 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
     const [t] = await rows<RawTable & { hasCreated: boolean }>(
       tx,
       sql`
-      SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
+      SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), c.reltuples::bigint, 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
         c.relrowsecurity AS rls, coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)::bigint AS writes,
         EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant,
         EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'created_at' AND NOT a.attisdropped) AS "hasCreated"
@@ -387,26 +405,36 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
       orgs: number;
     }>(
       tx,
+      // Connecteur débranché exprès, client supprimé ou suspendu : ni un client branché ni une erreur (C14-056).
       sql`
-      SELECT provider, count(*)::int AS total, count(*) FILTER (WHERE status = 'connected')::int AS connected,
-        count(*) FILTER (WHERE status = 'error' OR last_error IS NOT NULL)::int AS errors, max(last_sync_at) AS "lastSync",
-        count(DISTINCT organization_id)::int AS orgs
-      FROM integration_connections GROUP BY provider ORDER BY provider`,
+      SELECT c.provider, count(*)::int AS total, count(*) FILTER (WHERE c.status = 'connected')::int AS connected,
+        count(*) FILTER (WHERE c.status = 'error' OR c.last_error IS NOT NULL)::int AS errors, max(c.last_sync_at) AS "lastSync",
+        count(DISTINCT c.organization_id)::int AS orgs
+      FROM integration_connections c JOIN organizations o ON o.id = c.organization_id
+      WHERE c.status NOT IN ('disabled', 'not_configured') AND o.deleted_at IS NULL AND o.suspended_at IS NULL
+      GROUP BY c.provider ORDER BY c.provider`,
     );
     const runs = await rows<{ provider: string; outcome: string; finishedAt: Date }>(
       tx,
+      // Mêmes clients que la liste : l'échec d'un client suspendu s'affichait sur la ligne des clients ouverts (C14-087).
       sql`
-      SELECT DISTINCT ON (provider) provider, outcome, finished_at AS "finishedAt" FROM integration_sync_runs ORDER BY provider, finished_at DESC`,
+      SELECT DISTINCT ON (r.provider) r.provider, r.outcome, r.finished_at AS "finishedAt"
+      FROM integration_sync_runs r JOIN organizations o ON o.id = r.organization_id
+      WHERE o.deleted_at IS NULL AND o.suspended_at IS NULL
+      ORDER BY r.provider, r.finished_at DESC`,
     );
     const channels = await rows<{ source: string | null; n: number; orgs: number }>(
       tx,
       sql`
-      SELECT source, count(*)::int AS n, count(DISTINCT organization_id)::int AS orgs FROM audit_log WHERE created_at > ${since.toISOString()}::timestamptz
+      SELECT source, sum(c)::int AS n, count(organization_id)::int AS orgs
+      FROM (SELECT ${auditChannel("audit_log")} AS source, organization_id, count(*) AS c FROM audit_log WHERE created_at > ${since.toISOString()}::timestamptz
+        GROUP BY 1, organization_id) x
       GROUP BY source ORDER BY n DESC`,
     );
     const tablets = await rows<{ n: number }>(
       tx,
-      sql`SELECT count(*)::int AS n FROM tablet_devices WHERE revoked_at IS NULL`,
+      sql`SELECT count(*)::int AS n FROM tablet_devices t JOIN organizations o ON o.id = t.organization_id
+      WHERE t.revoked_at IS NULL AND o.deleted_at IS NULL AND o.suspended_at IS NULL`,
     );
     return {
       connectors: connectors.map((c) => ({ ...c, last: runs.find((r) => r.provider === c.provider) ?? null })),
@@ -420,15 +448,32 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Qui a fait quoi, toutes organisations (valeurs personnelles déjà masquées à l'écriture du journal). */
 export async function dbActivity(
   userId: string,
-  filter: { org?: string; q?: string; limit?: number } = {},
+  filter: { org?: string; q?: string; limit?: number; page?: number } = {},
   dbx: DB = defaultDb,
 ) {
   await assertDbAdmin(userId, dbx);
   const limit = Math.min(Math.max(filter.limit ?? 100, 1), 300);
+  const offset = (Math.max(1, Math.trunc(filter.page ?? 1) || 1) - 1) * limit;
   const conds: SQL[] = [];
   if (filter.org && UUID.test(filter.org)) conds.push(sql`l.organization_id = ${filter.org}::uuid`);
   const q = (filter.q ?? "").trim().slice(0, 60);
-  if (q) conds.push(sql`(l.action ILIKE ${`%${q}%`} OR l.entity_type ILIKE ${`%${q}%`})`);
+  if (q) {
+    // La page affiche les libellés français : la recherche les comprend, en plus des codes.
+    const found = codesOfWords(q);
+    const list = (codes: string[]) =>
+      sql.join(
+        codes.map((c) => sql`${c}`),
+        sql`, `,
+      );
+    const any = [sql`l.action ILIKE ${`%${q}%`}`, sql`l.entity_type ILIKE ${`%${q}%`}`];
+    if (found.actions.length) any.push(sql`l.action IN (${list(found.actions)})`);
+    if (found.subjects.length)
+      any.push(
+        sql`l.entity_type IN (${list(found.subjects)})`,
+        sql`split_part(l.action, '.', 1) IN (${list(found.subjects)})`,
+      );
+    conds.push(sql`(${sql.join(any, sql` OR `)})`);
+  }
   const where = conds.length ? sql`WHERE ${sql.join(conds, sql` AND `)}` : sql``;
   return readOnly(dbx, async (tx) => {
     const events = await rows<{
@@ -449,11 +494,11 @@ export async function dbActivity(
         o.name AS org, l.organization_id AS "orgId", l.source,
         (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(l.after) = 'object' THEN l.after ELSE '{}'::jsonb END) k) AS changed
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
-      ${where} ORDER BY l.created_at DESC LIMIT ${limit}`,
+      ${where} ORDER BY l.created_at DESC, l.id DESC LIMIT ${limit + 1} OFFSET ${offset}`,
     );
     const orgs = await rows<{ id: string; name: string }>(
       tx,
-      sql`SELECT id, name FROM organizations WHERE is_demo = false ORDER BY name LIMIT 500`,
+      sql`SELECT id, name FROM organizations WHERE is_demo = false AND name <> ${PURGED_SIGNUP_NAME} ORDER BY name LIMIT 500`,
     );
     const chains = await rows<{ org: string | null; ok: boolean; at: Date }>(
       tx,
@@ -462,7 +507,9 @@ export async function dbActivity(
       ORDER BY c.organization_id, c.checked_at DESC`,
     );
     return {
-      events: events.map((e) => ({ ...e, who: whoLabel(e.who) })),
+      events: events.slice(0, limit).map((e) => ({ ...e, who: whoLabel(e.who) })),
+      /** Une ligne de plus a été lue : il y a une page suivante. */
+      more: events.length > limit,
       orgs,
       chains: {
         total: chains.length,
@@ -524,6 +571,16 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
       SELECT c.relname AS x FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT c.relrowsecurity
         AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped)`)
     ).filter((t) => !RLS_EXEMPT[t]);
+    // C12-007 et C12-013 : une clé « même restaurant » que la migration n'a pas pu poser ne laissait qu'une ligne de journal.
+    const orgKeys = new Set(
+      await list(
+        sql`SELECT conname AS x FROM pg_constraint WHERE contype = 'f' AND convalidated AND conname LIKE '%\\_org\\_fk'`,
+      ),
+    );
+    const orgKeysBad = [
+      ...ORG_KEYS.map(([t, c]) => `${t}_${c}_org_fk`).filter((k) => !orgKeys.has(k)),
+      ...(await list(sql.raw(ORG_KEYS_BLOQUANTES))),
+    ];
     const { tables, cols } = await tablesAndColumns(tx);
     const unclassified = tables.map((t) => t.t).filter((t) => !domainOf(t));
     const chains = await rows<{ ok: boolean; at: Date; org: string | null }>(
@@ -572,6 +629,13 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
         noRls,
         "danger",
       ),
+      rule(
+        "restaurants",
+        "Aucun lien possible entre deux restaurants",
+        `La base refuse une ligne qui cite celle d'un autre restaurant (${ORG_KEYS.length} liens surveillés).`,
+        orgKeysBad,
+        "danger",
+      ),
       rule("domaine", "Chaque table est rangée dans un domaine", "La carte de la base reste complète.", unclassified),
       {
         key: "chaine",
@@ -586,9 +650,7 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
         label: "Durées de conservation appliquées",
         why: "Passage de nuit (préavis 30 jours).",
         count: lastRun && now.getTime() - lastRun.getTime() < 2 * 86_400_000 ? 0 : 1,
-        examples: lastRun
-          ? [`dernier passage ${lastRun.toISOString().slice(0, 16).replace("T", " ")} UTC`]
-          : ["aucun passage enregistré"],
+        examples: lastRun ? [`dernier passage ${fmtDateTime(lastRun)}`] : ["aucun passage enregistré"],
         tone: lastRun && now.getTime() - lastRun.getTime() < 2 * 86_400_000 ? "ok" : "warning",
       },
     ];

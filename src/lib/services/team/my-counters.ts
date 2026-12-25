@@ -7,11 +7,14 @@
  */
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
-import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes } from "@/lib/team/planning";
+import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes, weekDates } from "@/lib/team/planning";
+import { weekDue } from "@/lib/services/team/planning-commun";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { myEmployee, todayParis } from "@/lib/services/team/employee-space";
 import { myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance } from "@/lib/services/team/leave";
@@ -45,7 +48,7 @@ export interface MyWeekHours {
   published: boolean;
   /** Minutes de la semaine entière (validé réel + prévu). */
   minutes: number;
-  /** Base hebdomadaire du contrat (minutes), null si inconnue. */
+  /** Heures attendues : contrat de la semaine moins les congés et arrêts, comme pour le responsable ; null si inconnues. */
   contract: number | null;
 }
 export interface MyMonthHours {
@@ -56,8 +59,10 @@ export interface MyMonthHours {
   /** Heures prévues, ni validées ni pointées (passées ou à venir). */
   planned: number;
   total: number;
-  /** Heures du contrat mensualisées (base × 52 / 12), null sans contrat horaire. */
+  /** Heures du contrat mensualisées (base × 52 / 12) au prorata des jours sous contrat, null sans contrat horaire ce mois-là. */
   contractMonth: number | null;
+  /** Contrat commencé ou terminé en cours de mois. */
+  contractPartial: boolean;
   weeklyHours: string | null;
   workedDays: number;
   absences: { kind: string; label: string; days: number }[];
@@ -83,7 +88,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   const firstMonday = mondayOf(from),
     lastSunday = addDays(mondayOf(to), 6);
   const W = schema.planningWeeks;
-  const [weeks, shifts, absences, contracts, clock] = await allFor(dbx, [
+  const [weeks, shifts, absences, contracts, clock, transfers] = await allFor(dbx, [
     () =>
       dbx
         .select({
@@ -109,6 +114,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
             eq(schema.shifts.employeeId, me.id),
+            expectedShift(),
             gte(schema.shifts.date, firstMonday),
             lte(schema.shifts.date, lastSunday),
           ),
@@ -149,13 +155,16 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
           ),
         )
         .orderBy(asc(schema.clockEvents.at)),
+    () => employeeTransfers(ctx.organizationId, dbx, me.id),
   ]);
   const open = (est: string, monday: string, team: string) =>
     weeks.some((w) => w.est === est && w.weekStart === monday && w.publishedAt && (!w.teams || w.teams.includes(team)));
-  const shown = (d: string) => open(me.establishmentId, mondayOf(d), me.team);
+  // Après une mutation, les semaines d'avant suivent la publication de l'ancien restaurant (C02-096).
+  const home = (d: string) => homeOn(transfers, me, d);
+  const shown = (d: string) => open(home(d), mondayOf(d), me.team);
   // Shift en prêt : visible quand l'autre restaurant a publié (même règle que Mon planning), pas quand le sien l'a fait.
   const shownShift = (s: (typeof shifts)[number]) =>
-    s.establishmentId === me.establishmentId ? shown(s.date) : open(s.establishmentId, mondayOf(s.date), s.team);
+    s.establishmentId === home(s.date) ? shown(s.date) : open(s.establishmentId, mondayOf(s.date), s.team);
   const shownDays = new Set(shifts.filter(shownShift).map((s) => s.date));
   const contractOn = (d: string) =>
     contracts.filter((c) => isActiveOn(c, d)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
@@ -198,26 +207,42 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     if (a.date < from || a.date > to || !shown(a.date)) continue;
     absByKind.set(a.kind, (absByKind.get(a.kind) ?? 0) + (a.part === "journee" ? 1 : 0.5));
   }
-  const ref =
-    contractOn(to) ??
-    contractOn(from) ??
-    contracts.filter((c) => c.startDate <= to).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ??
-    null;
-  const weekly = ref?.weeklyHours ? Math.round(Number(ref.weeklyHours) * 60) : null;
+  // Jour par jour, au prorata des jours calendaires comme le planning : embauché le 22, un salarié à 39 h lisait « 169 h »
+  // pour décembre ; parti en octobre, il les lisait encore pour les mois suivants (tour 57).
+  let weeklySum = 0,
+    monthDays = 0,
+    contractDays = 0,
+    weeklyHours: string | null = null;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    monthDays++;
+    const hours = contractOn(d)?.weeklyHours;
+    if (!hours) continue;
+    contractDays++;
+    weeklySum += Math.round(Number(hours) * 60);
+    weeklyHours = hours;
+  }
 
   const weekRows: MyWeekHours[] = [];
   let unpublished = 0;
   for (let m = firstMonday; m <= to; m = addDays(m, 7)) {
     const mine = shifts.filter((s) => mondayOf(s.date) === m && shownShift(s));
-    const published = shown(m) || mine.length > 0;
+    // Semaine de la mutation : complète quand les deux restaurants l'ont publiée.
+    const complete = weekDates(m).every(shown);
+    const published = complete || mine.length > 0;
     if (!published) unpublished++;
-    const c = contractOn(addDays(m, 6) > to ? to : addDays(m, 6)) ?? contractOn(m);
+    // Une semaine de congés affichait « - 35 h » au salarié, quand son responsable voyait un écart nul (C02-095).
+    const due = weekDue(
+      weekDates(m),
+      (d) => contractOn(d) ?? undefined,
+      absences.filter((a) => mondayOf(a.date) === m),
+    );
     weekRows.push({
       monday: m,
       label: `S${isoWeekNumber(m)}`,
       published,
       minutes: days.filter((d) => mondayOf(d.date) === m).reduce((n, d) => n + minutesOf(d), 0),
-      contract: c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null,
+      // Seulement un shift en prêt, son restaurant n'a pas publié : pas d'écart au contrat, la semaine n'est pas complète.
+      contract: complete && due !== "inconnu" ? due : null,
     });
   }
   return {
@@ -226,8 +251,9 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     validated,
     planned,
     total: validated + planned + clocked,
-    contractMonth: weekly === null ? null : Math.round((weekly * 52) / 12),
-    weeklyHours: ref?.weeklyHours ?? null,
+    contractMonth: contractDays ? Math.round((weeklySum * 52) / (12 * monthDays)) : null,
+    contractPartial: contractDays > 0 && contractDays < monthDays,
+    weeklyHours,
     workedDays,
     absences: [...absByKind]
       .map(([kind, days]) => ({ kind, label: absenceLabel(kind), days }))
@@ -236,6 +262,24 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     unpublished,
     clocked,
   };
+}
+
+/**
+ * Heures d'une semaine, les mêmes que dans « Mes heures » : validées, sinon pointées, sinon prévues. `month` : le mois déjà
+ * lu par la page, relu seulement pour une semaine passée d'un autre mois (à venir, seul le prévu existe : null).
+ */
+export async function myWeekMinutes(
+  ctx: AccessContext,
+  monday: string,
+  opts: { month?: MyMonthHours | null; today?: string } = {},
+  dbx: DB = defaultDb,
+): Promise<number | null> {
+  assertPermission(ctx, "self.view");
+  const known = opts.month?.weeks.find((w) => w.monday === monday);
+  if (known) return known.minutes;
+  if (monday >= mondayOf(opts.today ?? todayParis())) return null;
+  const month = await myMonthHours(ctx, monday.slice(0, 7), dbx);
+  return month?.weeks.find((w) => w.monday === monday)?.minutes ?? null;
 }
 
 /**

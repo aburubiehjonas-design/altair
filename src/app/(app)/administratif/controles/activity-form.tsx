@@ -3,7 +3,8 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState } from "react";
 import { ACTIVITY_KINDS, ACTIVITY_QUESTIONS, type Activity } from "@/lib/administratif/catalogue";
 import { IDLE } from "@/components/ui/action-form";
-import { Alert, Select, buttonClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
+import { Alert, Badge, Select, buttonClass } from "@/components/ui/primitives";
 import { saveActivityAction } from "./actions";
 
 const say = (v: boolean | null) => (v === null ? "" : v ? "oui" : "non");
@@ -25,7 +26,7 @@ export function ActivityForm({
 }) {
   const [s, action, pending] = useActionState(sansCoupure(saveActivityAction), IDLE);
   const known = ACTIVITY_KINDS.find((k) => k.code === kind);
-  const unknown = ACTIVITY_QUESTIONS.some((x) => activity[x.flag] === null);
+  const unknown = ACTIVITY_QUESTIONS.filter((x) => activity[x.flag] === null);
   const line = `${known?.label ?? "Type à préciser"} · ${ACTIVITY_QUESTIONS.map((x) => `${x.label} : ${word(activity[x.flag])}`).join(" · ")}`;
   if (!editable)
     return (
@@ -34,19 +35,24 @@ export function ActivityForm({
       </p>
     );
   return (
-    <details
-      className="group mb-4 rounded-[var(--radius-card)] border border-border bg-surface"
-      open={unknown}
-      data-activity
-    >
+    <details className="group mb-4 rounded-[var(--radius-card)] border border-border bg-surface" data-activity>
       <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-2 px-4 py-2 text-sm">
         <span className="font-semibold">Mon activité</span>
-        <span className="min-w-0 flex-1 text-muted">{line}</span>
-        <span className="font-semibold text-accent group-open:hidden">Modifier</span>
+        <span className="min-w-0 flex-1 text-muted max-sm:order-last max-sm:basis-full">{line}</span>
+        {unknown.length > 0 && (
+          <Badge tone="warning">{pluriel(unknown.length, "réponse à donner", "réponses à donner")}</Badge>
+        )}
+        <span className="font-semibold text-accent group-open:hidden max-sm:ml-auto">
+          {unknown.length ? "Répondre" : "Modifier"}
+        </span>
       </summary>
       <form action={action} className="border-t border-border p-4">
         <input type="hidden" name="establishmentId" value={establishmentId} />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <input type="hidden" name="avant_kind" value={kind} />
+        {ACTIVITY_QUESTIONS.map((x) => (
+          <input key={x.flag} type="hidden" name={`avant_${x.flag}`} value={say(activity[x.flag])} />
+        ))}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <label className="block text-meta font-medium">
             <span className="mb-1.5 block">Type</span>
             {kindEditable ? (

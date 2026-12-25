@@ -8,12 +8,14 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
 import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export type MatrixDish = {
   id: string;
@@ -30,7 +32,7 @@ export type MatrixDish = {
 export async function allergenDishesUnchecked(
   organizationId: string,
   dbx: DB = defaultDb,
-): Promise<{ dishes: MatrixDish[]; updatedAt: Date | null }> {
+): Promise<{ dishes: MatrixDish[]; unpriced: string[]; updatedAt: Date | null }> {
   const ctx = { organizationId } as AccessContext;
   const graph = await loadRecipeGraphUnchecked(ctx, dbx);
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
@@ -92,9 +94,13 @@ export async function allergenDishesUnchecked(
     return out;
   };
   const order = new Map<string, number>(COURSES.map((c, i) => [c.code, i]));
-  const live = graph.filter(
-    (g) => !g.recipe.archivedAt && g.recipe.sellingPriceTtc !== null && g.recipe.course !== "preparation",
-  );
+  const plates = graph.filter((g) => !g.recipe.archivedAt && g.recipe.course !== "preparation");
+  const live = plates.filter((g) => g.recipe.sellingPriceTtc !== null);
+  // C01-098 : fiches de plat sans prix de vente, absentes de la carte. L'écran de l'équipe le dit au lieu de se taire.
+  const unpriced = plates
+    .filter((g) => g.recipe.sellingPriceTtc === null)
+    .map((g) => g.recipe.name)
+    .sort((a, b) => a.localeCompare(b, "fr"));
   const dishes = live
     .map((g) => {
       const a = walk(g.recipe.id);
@@ -112,7 +118,7 @@ export async function allergenDishesUnchecked(
   const stamps = [...graph.map((g) => g.recipe.updatedAt), ...items.map((i) => i.updatedAt)]
     .filter((d): d is Date => !!d)
     .map((d) => new Date(d).getTime());
-  return { dishes, updatedAt: stamps.length ? new Date(Math.max(...stamps)) : null };
+  return { dishes, unpriced, updatedAt: stamps.length ? new Date(Math.max(...stamps)) : null };
 }
 
 export async function allergenMatrix(ctx: AccessContext, dbx: DB = defaultDb) {
@@ -133,7 +139,8 @@ export async function getAllergenPage(ctx: AccessContext, establishmentId: strin
 }
 
 /** Active la page publique (crée l'adresse au premier appel), la désactive, ou change d'adresse (l'ancien QR ne marche plus). */
-export async function setAllergenPage(
+export const setAllergenPage = recommenceSiDoublon(setAllergenPageUneFois);
+async function setAllergenPageUneFois(
   ctx: AccessContext,
   establishmentId: string,
   action: "activer" | "desactiver" | "nouvelle_adresse",
@@ -187,18 +194,26 @@ export async function setAllergenPageDishes(
   establishmentId: string,
   shownRecipeIds: string[],
   dbx: DB = defaultDb,
+  /** Plats proposés à l'écran, cochés ou non ; sans cette liste, tous les plats actuels. */
+  listedRecipeIds?: string[],
 ) {
   assertPermission(ctx, "recipes.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const { dishes } = await allergenDishesUnchecked(ctx.organizationId, dbx);
   const shown = new Set(shownRecipeIds);
-  const hidden = dishes.filter((d) => !shown.has(d.id)).map((d) => d.id);
+  // C01-164 : un plat ajouté pendant que la page était ouverte n'était pas dans la liste envoyée. Il était masqué aux
+  // clients sans que personne l'ait décoché : seul un plat vu à l'écran peut l'être.
+  const listed = listedRecipeIds ? new Set(listedRecipeIds) : null;
+  const off = dishes.filter((d) => !shown.has(d.id) && (!listed || listed.has(d.id))).map((d) => d.id);
   return dbx.transaction(async (tx) => {
     const [cur] = await tx
       .select()
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)));
     if (!cur) throw new AllergenPageError("Activez d'abord la page publique de cet établissement.");
+    // Un plat déjà masqué mais absent de l'écran (prix de vente retiré un temps) reste masqué.
+    const kept = listed ? (cur.hiddenRecipeIds ?? []).filter((id) => !listed.has(id)) : [];
+    const hidden = [...new Set([...off, ...kept])];
     const [after] = await tx
       .update(P)
       .set({ hiddenRecipeIds: hidden, updatedAt: new Date() })
@@ -264,7 +279,7 @@ export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
     .select({ page: P, name: schema.establishments.name, city: schema.establishments.city })
     .from(P)
     .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
-    .where(and(eq(P.token, token), eq(P.enabled, true)));
+    .where(and(eq(P.token, token), eq(P.enabled, true), organisationOuverte(P.organizationId)));
   if (!row) return null;
   const { dishes, updatedAt } = await publicDishesCached(row.page.organizationId, dbx);
   const hidden = new Set(row.page.hiddenRecipeIds ?? []);

@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { getOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import {
   addGroupEstablishment,
   cancelOrderGroup,
@@ -14,13 +15,14 @@ import {
   listOrderGroups,
   sendOrderGroup,
 } from "@/lib/services/purchasing/order-groups";
-import { createInvoice } from "@/lib/services/purchasing/purchases";
-import { saveStockSettings } from "@/lib/services/purchasing/products";
+import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { D } from "@/lib/finance";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import {
   PriceRequestError,
   addPriceRequestSupplier,
+  ANSWERS_PER_DAY,
   answerPriceRequest,
   awardPriceRequest,
   cancelPriceRequest,
@@ -33,6 +35,8 @@ import {
   sendPriceRequest,
   supplierLink,
 } from "@/lib/services/purchasing/price-requests";
+import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
+import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -80,6 +84,28 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
   it("catalogue : fournisseurs qui vendent chaque produit, proposés seuls", async () => {
     const c = await priceRequestCatalog(A.ctx, est);
     expect(c.items.find((i) => i.itemId === boeuf)).toMatchObject({ packSize: "5.0000", supplierIds: [s1] });
+    // C19-213 : une facture annulée (saisie chez le mauvais fournisseur) ne fait pas de lui un vendeur du produit.
+    const f = await createInvoice(A.ctx, {
+      establishmentId: est,
+      supplierId: s3,
+      invoiceNumber: "ERR-1",
+      invoiceDate: "2026-11-20",
+      lines: [
+        {
+          label: "Bœuf",
+          category: "food",
+          quantity: "5",
+          unit: "kg",
+          unitPriceHt: "9",
+          vatRate: "5.5",
+        },
+      ],
+    });
+    const vendeurs = async () =>
+      (await priceRequestCatalog(A.ctx, est))!.items.find((i) => i.itemId === boeuf)!.supplierIds;
+    expect(await vendeurs()).toContain(s3);
+    await cancelInvoice(A.ctx, { id: f.id, reason: "essai" });
+    expect(await vendeurs()).toEqual([s1]);
     expect(c.suppliers.find((s) => s.id === s2)).toMatchObject({ items: 1 });
     await expect(priceRequestCatalog({ ...A.ctx, role: "viewer" }, est)).rejects.toBeInstanceOf(PermissionDeniedError);
   });
@@ -143,8 +169,17 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     await expect(answerPriceRequest(t1, { name: "Marc", prices: { [lc!.id]: "abc" } })).rejects.toThrow(
       /Prix invalide/,
     );
+    // C03-239 : « 0 » (« je n'en ai pas ») gagnait le comparatif et écrasait le prix catalogue.
+    for (const zero of ["0", "0,00"])
+      await expect(answerPriceRequest(t1, { name: "Marc", prices: { [lc!.id]: zero } })).rejects.toThrow(
+        /laissez vide/,
+      );
     await answerPriceRequest(t1, { name: "Marc Un", prices: { [lc!.id]: "2,00", [lb!.id]: "18" } });
     expect((await publicPriceRequest(t1)).lines.map((l) => l.unitPriceHt)).toEqual(["2.000000", "18.000000"]);
+    // C13-072 : corrigée dans la foulée, la réponse change sans alerter de nouveau ; au plafond du jour, elle est refusée.
+    const again = { name: "Marc Un", prices: { [lc!.id]: "2,00", [lb!.id]: "18" } };
+    for (let i = 1; i < ANSWERS_PER_DAY; i++) await answerPriceRequest(t1, again);
+    await expect(answerPriceRequest(t1, again)).rejects.toThrow(/trop de fois/);
     await recordPriceAnswer(A.ctx, id, s2, { [lc!.id]: "1,80", [lb!.id]: "" });
     await expect(recordPriceAnswer(A.ctx, id, s3, { [lc!.id]: "1" })).rejects.toThrow(/non consulté/);
     await expect(publicPriceRequest("faux")).rejects.toThrow(/plus valable/);
@@ -154,6 +189,7 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
       .where(
         and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "demande_prix_reponse")),
       );
+    expect(bell).toHaveLength(1);
     expect(bell[0]).toMatchObject({
       userId: A.userId,
       title: "Grossiste Un a répondu à la demande de prix DP-2026-0001",
@@ -169,6 +205,18 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     expect(c.perLine!.totalHt.toFixed()).toBe("208.00"); // 18 + 180 + 10
     expect(c.recommended!.kind).toBe("par_ligne");
     expect(c.suppliers.find((s) => s.supplierId === s2)).toMatchObject({ covered: 1, complete: false });
+  });
+
+  it("réponse à 0 € enregistrée avant le refus : lue « ne fournit pas », jamais la moins chère (C03-239)", async () => {
+    const O = schema.priceRequestOffers;
+    const before = (await getPriceRequest(A.ctx, id)).comparison;
+    const line = before.lines.find((l) => l.bestSupplierId === s2)!.lineId;
+    const [o] = (await db.select().from(O).where(eq(O.lineId, line))).filter((x) => x.unitPriceHt === "1.800000");
+    await db.update(O).set({ unitPriceHt: "0" }).where(eq(O.id, o!.id));
+    const after = (await getPriceRequest(A.ctx, id)).comparison.lines.find((l) => l.lineId === line)!;
+    expect(after.offers.get(s2)).toBeNull();
+    expect(after.bestSupplierId).toBe(s1);
+    await db.update(O).set({ unitPriceHt: "1.8" }).where(eq(O.id, o!.id));
   });
 
   it("nouveau lien et fournisseur ajouté ; cloisonnement", async () => {
@@ -227,6 +275,44 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("prix négocié reporté sur l'offre utilisée par les commandes, colis gardé, prix catalogue à jour (C03-029)", async () => {
+    const vin = (
+      await createProduct(A.ctx, { name: "Vin rouge", unit: "bouteille", category: "beverage", defaultSupplierId: s1 })
+    ).id;
+    await db.update(schema.purchaseItems).set({ supplierRef: "VR6" }).where(eq(schema.purchaseItems.id, vin));
+    await db.insert(schema.supplierOffers).values({
+      organizationId: A.org.id,
+      itemId: vin,
+      supplierId: s1,
+      supplierRef: "VR6",
+      priceHt: "60",
+      contentQuantity: "6",
+      contentUnit: "bouteille",
+      priceDate: "2026-11-01",
+      source: "manual",
+      createdBy: A.userId,
+    });
+    const base = { establishmentId: est, replyBy: "2026-12-03", supplierIds: [s1] };
+    await expect(
+      createPriceRequest(A.ctx, { ...base, neededBy: "2026-02-31", lines: [{ itemId: vin, amount: "6" }] }, TODAY),
+    ).rejects.toThrow(/Date de livraison incomplète/);
+    const rid = await createPriceRequest(A.ctx, { ...base, lines: [{ itemId: vin, amount: "8" }] }, TODAY);
+    await sendPriceRequest(A.ctx, rid, "https://altair.test", { email: false });
+    const [line] = (await getPriceRequest(A.ctx, rid)).lines;
+    await recordPriceAnswer(A.ctx, rid, s1, { [line!.id]: "8" });
+    const won = await awardPriceRequest(A.ctx, rid, { plan: "par_ligne", expectedDate: "2026-12-05" }, TODAY);
+    // 8 bouteilles chez un fournisseur qui livre par 6 : 2 colis de 6, soit 12 bouteilles à 8 €.
+    expect(
+      (await getOrder(A.ctx, won.orders[0]!))!.lines.map(({ line: l }) => [l.packs, l.packSize, l.quantity, l.lineHt]),
+    ).toEqual([["2.0000", "6.0000", "12.0000", "96.0000"]]);
+    const offers = await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.itemId, vin));
+    expect(offers.map((o) => [o.supplierRef, o.priceHt, o.contentQuantity])).toEqual([["VR6", "48.000000", "6.0000"]]);
+    const items = [{ id: vin, unit: "bouteille", supplierRef: "VR6" }];
+    expect((await offerPricesForSuppliers(A.ctx, [s1], items)).get(s1)!.get(vin)!.price).toBe("8.000000");
+    const [it] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, vin));
+    expect(it!.catalogPriceHt).toBe("8.000000");
+  });
+
   it("annulation : les liens cessent de fonctionner", async () => {
     const id2 = await createPriceRequest(
       A.ctx,
@@ -239,7 +325,35 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     await expect(
       awardPriceRequest(A.ctx, id2, { plan: "un_fournisseur", expectedDate: "2026-12-05" }, TODAY),
     ).rejects.toThrow(/envoyée/);
-    expect((await getPriceRequest(A.ctx, id2)).request.number).toBe("DP-2026-0002");
+    expect((await getPriceRequest(A.ctx, id2)).request.number).toBe("DP-2026-0003");
+  });
+
+  it("produit passé au litre pendant la demande : quantité et prix suivent, sans multiplier la commande (C03-208)", async () => {
+    const fut = (
+      await createProduct(A.ctx, {
+        name: "Fût bière 30L",
+        unit: "fût",
+        category: "beverage",
+        defaultSupplierId: s2,
+      })
+    ).id;
+    const rid = await createPriceRequest(
+      A.ctx,
+      { establishmentId: est, replyBy: "2026-12-03", supplierIds: [s2], lines: [{ itemId: fut, amount: "2" }] },
+      TODAY,
+    );
+    const [sent] = await sendPriceRequest(A.ctx, rid, "https://altair.test", { email: false });
+    const [line] = (await getPriceRequest(A.ctx, rid)).lines;
+    await recordPriceAnswer(A.ctx, rid, s2, { [line!.id]: "51" });
+    await convertItemToContentUnit(A.ctx, fut);
+    const seen = await publicPriceRequest(token(sent!.link));
+    expect(seen.lines.map((l) => [l.unit, l.quantity, l.unitPriceHt])).toEqual([["L", "60", "1.700000"]]);
+    const won = await awardPriceRequest(A.ctx, rid, { plan: "par_ligne", expectedDate: "2026-12-05" }, TODAY);
+    expect(
+      (await getOrder(A.ctx, won.orders[0]!))!.lines.map(({ line: l }) => [l.packs, l.quantity, l.lineHt]),
+    ).toEqual([["2.0000", "60.0000", "102.0000"]]);
+    const offer = (await offerPricesForSuppliers(A.ctx, [s2], [{ id: fut, unit: "L", supplierRef: null }])).get(s2)!;
+    expect(offer.get(fut)!.price).toBe("1.700000");
   });
 });
 
@@ -359,7 +473,7 @@ describe("Commandes groupées réparties par établissement", () => {
       establishmentIds: [est, est2],
       prefill: false,
     });
-    await cancelOrderGroup(A.ctx, id);
+    await cancelOrderGroup(A.ctx, id, TODAY);
     const g = await getOrderGroup(A.ctx, id);
     expect(g.group.status).toBe("cancelled");
     expect(g.orders).toEqual([]);

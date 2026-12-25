@@ -6,13 +6,20 @@
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
-import { PennylaneError, pennylaneGet, pennylaneWrite, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
+import { openPennylaneToken } from "@/lib/pennylane/token";
+import {
+  PennylaneError,
+  pennylaneGet,
+  pennylaneList,
+  pennylaneWrite,
+  safeFileUrl,
+  type Fetcher,
+} from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connection } from "@/lib/services/finance/pennylane";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * FEC et grand livre = toute la comptabilité de l'établissement : droit « Documents restreints (banque, impôts) »
  * (direction et comptable), pas le simple « voir la finance » (audit sécurité N-09, v0.593).
@@ -25,7 +32,7 @@ async function tokenFor(ctx: AccessContext, establishmentId: string, dbx: DB) {
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") return null;
-  return open(c.secretEnc);
+  return openPennylaneToken(c.secretEnc);
 }
 
 export interface Journal {
@@ -42,8 +49,8 @@ export async function listJournals(
 ): Promise<Journal[] | null> {
   const token = await tokenFor(ctx, establishmentId, dbx);
   if (!token) return null;
-  const body = (await pennylaneGet(token, "/journals", { limit: "100" }, fetcher)) as { items?: unknown };
-  return (Array.isArray(body?.items) ? (body.items as Record<string, unknown>[]) : [])
+  const { items } = await pennylaneList(token, "/journals", fetcher);
+  return items
     .map((o) => ({
       id: str(o.id) ?? "",
       code: (str(o.code) ?? "").slice(0, 10),
@@ -68,7 +75,7 @@ export async function listLedgerEntries(
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
 ): Promise<{ entries: LedgerEntry[]; next: string | null } | null> {
-  if (!ISO.test(opts.from) || !ISO.test(opts.to)) throw new PennylaneError("Période invalide.", 422);
+  if (!isCalendarDay(opts.from) || !isCalendarDay(opts.to)) throw new PennylaneError("Période invalide.", 422);
   const token = await tokenFor(ctx, establishmentId, dbx);
   if (!token) return null;
   const filter: { field: string; operator: string; value: string }[] = [
@@ -89,7 +96,7 @@ export async function listLedgerEntries(
     entries: items
       .map((o) => ({
         id: str(o.id) ?? "",
-        date: typeof o.date === "string" && ISO.test(o.date) ? o.date : null,
+        date: typeof o.date === "string" && isCalendarDay(o.date) ? o.date : null,
         label: (str(o.label) ?? "").slice(0, 200),
         pieceNumber: str(o.piece_number),
         journalId: str((o.journal as Record<string, unknown> | null)?.id),
@@ -102,11 +109,12 @@ export async function listLedgerEntries(
 export interface LedgerLine {
   account: string | null;
   label: string;
-  debit: string;
-  credit: string;
+  /** null : montant absent ou illisible chez Pennylane (« Donnée manquante », jamais 0). */
+  debit: string | null;
+  credit: string | null;
 }
 
-/** Lignes d'une écriture (compte, libellé, débit, crédit). */
+/** Toutes les lignes d'une écriture (compte, libellé, débit, crédit) : au-delà de 100, les pages suivantes sont lues aussi. */
 export async function ledgerEntryLines(
   ctx: AccessContext,
   establishmentId: string,
@@ -117,16 +125,9 @@ export async function ledgerEntryLines(
   if (!/^\d+$/.test(entryId)) return null;
   const token = await tokenFor(ctx, establishmentId, dbx);
   if (!token) return null;
-  const body = (await pennylaneGet(
-    token,
-    `/ledger_entries/${entryId}/ledger_entry_lines`,
-    { limit: "100" },
-    fetcher,
-  )) as {
-    items?: unknown;
-  };
-  const amount = (v: unknown) => (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? v : "0.00");
-  return (Array.isArray(body?.items) ? (body.items as Record<string, unknown>[]) : []).map((o) => ({
+  const { items } = await pennylaneList(token, `/ledger_entries/${entryId}/ledger_entry_lines`, fetcher);
+  const amount = (v: unknown) => (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? v : null);
+  return items.map((o) => ({
     account: str((o.ledger_account as Record<string, unknown> | null)?.number),
     label: (str(o.label) ?? "").slice(0, 200),
     debit: amount(o.debit),
@@ -147,11 +148,11 @@ export async function requestExport(
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
 ): Promise<string> {
-  if (!ISO.test(from) || !ISO.test(to) || to < from) throw new PennylaneError("Période invalide.", 422);
+  if (!isCalendarDay(from) || !isCalendarDay(to) || to < from) throw new PennylaneError("Période invalide.", 422);
   // Toute la comptabilité d'un coup : réservé à qui voit les documents restreints (audit sécurité N-09).
   assertPermission(ctx, EXPORT_PERMISSION);
   const token = await tokenFor(ctx, establishmentId, dbx);
-  if (!token) throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  if (!token) throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.", null, "introuvable");
   const j = (await pennylaneWrite(
     token,
     "POST",

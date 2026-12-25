@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addContract, createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import {
   EmployeeFileError,
   addCoverage,
@@ -22,6 +23,9 @@ import {
   setManager,
 } from "@/lib/services/team/employee-file";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { readShownAvailability, shownAvailability } from "@/lib/team/availability";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -135,6 +139,27 @@ describe("Fiche salarié : temps de travail et disponibilités", () => {
     expect(days[5]).toMatchObject({ status: "partiel", fromTime: "18:00", toTime: "23:59" });
     await expect(saveAvailability(as("staff"), waiter, [])).rejects.toThrow(PermissionDeniedError);
   });
+  it("deux écrans ouverts : chacun n'enregistre que les jours qu'il a changés (appli Planning, tour 43)", async () => {
+    const week = (over: Record<number, string>) =>
+      [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        weekday,
+        status: (over[weekday] ?? "disponible") as "disponible",
+        fromTime: "",
+        toTime: "",
+        note: "",
+      }));
+    await saveAvailability(A.ctx, cook, week({}));
+    const shown = readShownAvailability(shownAvailability(await getAvailability(A.ctx, cook)));
+    await saveAvailability(A.ctx, cook, week({ 5: "indisponible" }), db, shown);
+    await saveAvailability(A.ctx, cook, week({ 6: "indisponible" }), db, shown);
+    const after = await getAvailability(A.ctx, cook);
+    expect(after.filter((d) => d.status === "indisponible").map((d) => d.weekday)).toEqual([5, 6]);
+    // Le même jour changé des deux côtés : le dernier enregistré gagne ; et revenir à « disponible » reste possible.
+    const now = readShownAvailability(shownAvailability(after));
+    await saveAvailability(A.ctx, cook, week({ 6: "indisponible" }), db, now);
+    expect((await getAvailability(A.ctx, cook))[4]!.status).toBe("disponible");
+    expect(readShownAvailability("pas du json")).toBeNull();
+  });
   // Audit 60 métiers A-15 (v0.559) : le salarié déclare lui-même ses disponibilités depuis « Mon espace ».
   it("le salarié relié à sa fiche déclare ses propres disponibilités", async () => {
     const me = as("staff");
@@ -218,7 +243,11 @@ describe("Fiche salarié : contrat, mutuelle, transport", () => {
       monthlyAmount: "45,10",
       startDate: "2026-09-01",
     });
-    expect(await listTransport(A.ctx, waiter)).toHaveLength(1);
+    expect(await listTransport(A.ctx, waiter)).toMatchObject([{ monthlyAmount: "45.1000" }]);
+    // Le chef voit l'équipe, pas les montants versés (C02-138).
+    expect(await listTransport({ ...A.ctx, role: "chef" }, waiter)).toMatchObject([
+      { label: "Abonnement mensuel", monthlyAmount: null },
+    ]);
     await expect(deleteTransport(B.ctx, t.id)).rejects.toThrow(EmployeeFileError);
     await deleteTransport(A.ctx, t.id);
     expect(await listTransport(A.ctx, waiter)).toHaveLength(0);
@@ -226,7 +255,7 @@ describe("Fiche salarié : contrat, mutuelle, transport", () => {
   it("un avenant reprend la mesure du temps de travail par défaut (heures)", async () => {
     const av = await addContract(A.ctx, waiter, {
       kind: "cdi",
-      startDate: "2027-02-01",
+      startDate: addDays(todayParis(), 40), // une date écrite en dur finit par être passée (CA02-15)
       position: "Chef de rang",
       weeklyHours: "39",
       hourlyRateGross: "13",

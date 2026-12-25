@@ -111,7 +111,7 @@ describe("Sous-recettes", () => {
     expect(t.shares.map((x) => x!.toString())).toEqual(["73.7", "26.3"]);
     expect(t.lines[0]).toMatchObject({ kind: "recipe", name: "Pâte sablée" });
     expect(t.allergens).toEqual({ contains: ["gluten", "oeufs", "lait"], traces: ["fruits_coque", "sesame"] });
-    expect((await getRecipe(A.ctx, pate))!.usedBy).toEqual([{ id: tarte, name: "Tarte aux pommes" }]);
+    expect((await getRecipe(A.ctx, pate))!.usedBy).toEqual([{ id: tarte, name: "Tarte aux pommes", archived: false }]);
     // Prix conseillé : 0,285 / (1 − 0,75) = 1,14 HT ; × 1,10 = 1,254 → 1,30 TTC
     const sug = suggestedPrice(t.cost.costPerPortion!, t.recipe.targetMarginPct!, t.recipe.vatRate)!;
     expect(sug.ht.round().toFixed()).toBe("1.14");
@@ -186,5 +186,18 @@ describe("Duplication", () => {
     expect(got.lines).toHaveLength(2);
     expect(got.cost.totalCost!.toFixed()).toBe("2.28");
     expect(got.recipe.allergenTraces).toEqual(["sesame"]);
+  });
+
+  it("un nom de 120 signes se duplique aussi (la recherche d'un nom libre ne s'arrêtait jamais, C13-033)", async () => {
+    const long = await saveRecipe(A.ctx, null, {
+      name: "x".repeat(120),
+      course: "dessert",
+      portions: "1",
+      lines: [{ itemId: farine, quantity: "1", unit: "kg" }],
+    });
+    const c1 = await duplicateRecipe(A.ctx, long.id);
+    const c2 = await duplicateRecipe(A.ctx, long.id);
+    expect(c1.name).toBe(`${"x".repeat(100)} (copie)`);
+    expect(c2.name).toBe(`${"x".repeat(100)} (copie 2)`);
   });
 });

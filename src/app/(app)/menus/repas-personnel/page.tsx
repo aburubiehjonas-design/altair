@@ -1,16 +1,15 @@
+import { deMois } from "@/lib/home/dates";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { listRecipes } from "@/lib/services/purchasing/recipes";
-import {
-  listStaffMeals,
-  mealBeneficiaryChoices,
-  mealPricingLabel,
-  staffMealRecap,
-} from "@/lib/services/haccp/staff-meals";
+import { listStaffMeals, mealPeople, mealPricingLabel, staffMealRecap } from "@/lib/services/haccp/staff-meals";
 import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
+import { mealValueFor } from "@/lib/team/meal-value";
+import { repasDuMoment } from "@/lib/haccp/service-time";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -40,10 +39,6 @@ const shiftMonth = (m: string, n: number) => {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1));
   return d.toISOString().slice(0, 7);
 };
-const parisHour = () =>
-  Number(
-    new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(new Date()),
-  );
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 
 export default async function StaffMealsPage({
@@ -58,25 +53,32 @@ export default async function StaffMealsPage({
   const canRecord = hasPermission(s.ctx, "stock.manage"),
     canSee = hasPermission(s.ctx, "team.view");
   const today = todayParis();
-  const month = typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
+  const repas = repasDuMoment(new Date());
+  const month =
+    typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : repas.day.slice(0, 7);
   const fiche = typeof sp.fiche === "string" ? sp.fiche : "";
   const [recipes, people, recap, rows, params] = est
     ? await Promise.all([
         canRecord ? listRecipes(s.ctx) : Promise.resolve([]),
-        canRecord ? mealBeneficiaryChoices(s.ctx, est.id, today) : Promise.resolve([]),
+        canRecord ? mealPeople(s.ctx, est.id, repas.day) : Promise.resolve([]),
         canSee ? staffMealRecap(s.ctx, est.id, month) : Promise.resolve(null),
         canSee ? listStaffMeals(s.ctx, est.id, month) : Promise.resolve([]),
         hasPermission(s.ctx, "finance.view") ? getPayrollParameters(s.ctx, est.id) : Promise.resolve(null),
       ])
     : [[], [], null, [], null];
-  const mealValue = params?.find((p) => p.effectiveFrom <= today && p.mealValue !== null)?.mealValue ?? null;
+  // C01-166 : même règle que l'enregistrement (au moins 1 minimum garanti). L'écran annonçait « non renseignée » ou un
+  // montant plus bas que celui retenu.
+  const mealValue = mealValueFor(
+    today,
+    params?.find((p) => p.effectiveFrom <= today && p.mealValue !== null)?.mealValue ?? null,
+  );
   const qs = (m: string) => `/menus/repas-personnel?${new URLSearchParams({ ...(est ? { e: est.id } : {}), mois: m })}`;
   return (
     <>
       <PageHeader
         eyebrow="Fiches techniques"
         title="Repas du personnel"
-        description="Le repas d'équipe saisi depuis la fiche du plat : offert, au coût de revient ou à prix libre, pour chaque salarié. Coût matière calculé au dernier prix d'achat, récapitulatif du mois et avantage en nature estimé pour la paie."
+        description="Les repas pris par l'équipe, notés depuis la fiche du plat : offerts, au prix de revient ou à prix libre. ALTAIR calcule leur coût, le total du mois et l'avantage en nature estimé pour la paie."
         actions={
           est && (
             <EstablishmentPicker
@@ -95,10 +97,12 @@ export default async function StaffMealsPage({
             <Card className="min-w-0 xl:self-start">
               <CardTitle>Nouveau repas</CardTitle>
               <MealForm
+                key={est.id}
                 establishmentId={est.id}
                 today={today}
-                defaultService={parisHour() < 16 ? "midi" : "soir"}
-                mealValue={mealValue ? formatEUR(Money.of(mealValue)) : params === null ? "selon vos paramètres" : null}
+                day={repas.day}
+                defaultService={repas.service}
+                mealValue={params === null ? "selon vos paramètres" : mealValue ? formatEUR(Money.of(mealValue)) : null}
                 initialRecipeId={recipes.some((r) => r.recipe.id === fiche) ? fiche : ""}
                 recipes={recipes
                   .filter((r) => r.recipe.course !== "preparation")
@@ -108,12 +112,7 @@ export default async function StaffMealsPage({
                     course: r.recipe.course,
                     costPerPortion: r.cost.costPerPortion ? formatEUR(r.cost.costPerPortion) : null,
                   }))}
-                people={people.map((x) => ({
-                  id: x.id,
-                  name: `${x.firstName} ${x.lastName}`,
-                  team: x.team,
-                  working: x.working,
-                }))}
+                people={people}
               />
             </Card>
           )}
@@ -135,7 +134,7 @@ export default async function StaffMealsPage({
                     </span>
                   }
                 >
-                  Récapitulatif de {monthLabel(month)}
+                  Récapitulatif {deMois(monthLabel(month))}
                 </CardTitle>
                 {!recap.people.length ? (
                   <EmptyState title="Aucun repas saisi ce mois-ci">Rien pour l&apos;instant.</EmptyState>
@@ -162,7 +161,7 @@ export default async function StaffMealsPage({
                       />
                     </div>
                     <div className="overflow-x-auto">
-                      <table className={tableClass}>
+                      <table className={`${tableClass} ${PHONE_CARDS}`}>
                         <thead>
                           <tr>
                             <th>Bénéficiaire</th>
@@ -182,41 +181,51 @@ export default async function StaffMealsPage({
                           {recap.people.map((x) => (
                             <tr key={x.key}>
                               <td>{x.name}</td>
-                              <td className="num text-right">
-                                {x.meals}
-                                {x.offered ? <span className="text-xs text-muted"> ({x.offered} off.)</span> : null}
+                              <td data-label="Repas" className="num text-right">
+                                <div className="min-w-0 max-md:text-right">
+                                  {x.meals}
+                                  {x.offered ? <span className="text-xs text-muted"> ({x.offered} off.)</span> : null}
+                                </div>
                               </td>
-                              <td className="num text-right">
-                                {formatEUR(x.cost)}
-                                {x.costUnknown ? (
-                                  <span className="block text-xs text-warning">{x.costUnknown} sans prix</span>
-                                ) : null}
+                              <td data-label="Coût" className="num text-right">
+                                <div className="min-w-0 max-md:text-right">
+                                  {formatEUR(x.cost)}
+                                  {x.costUnknown ? (
+                                    <span className="block text-xs text-warning">{x.costUnknown} sans prix</span>
+                                  ) : null}
+                                </div>
                               </td>
-                              <td className="num text-right">{formatEUR(x.paid)}</td>
-                              <td className="num text-right">
-                                {x.employeeId ? (
-                                  x.unvalued === x.meals ? (
-                                    <span className="text-warning">Donnée manquante</span>
+                              <td data-label="Payé" className="num text-right">
+                                {formatEUR(x.paid)}
+                              </td>
+                              <td data-label="Avantage en nature" className="num text-right">
+                                <div className="min-w-0 max-md:text-right">
+                                  {x.employeeId ? (
+                                    x.unvalued === x.meals ? (
+                                      <span className="text-warning">Donnée manquante</span>
+                                    ) : (
+                                      formatEUR(x.benefit)
+                                    )
                                   ) : (
-                                    formatEUR(x.benefit)
-                                  )
-                                ) : (
-                                  "—"
-                                )}
+                                    "—"
+                                  )}
+                                </div>
                               </td>
-                              <td className="num text-right">
-                                {x.shiftMeals === null ? (
-                                  "—"
-                                ) : x.shiftMeals !== x.meals ? (
-                                  <Badge
-                                    tone="warning"
-                                    title="Écart entre les repas saisis ici et ceux cochés sur les shifts validés"
-                                  >
-                                    {x.shiftMeals}
-                                  </Badge>
-                                ) : (
-                                  x.shiftMeals
-                                )}
+                              <td data-label="Sur les shifts" className="num text-right">
+                                <div className="min-w-0 max-md:text-right">
+                                  {x.shiftMeals === null ? (
+                                    "—"
+                                  ) : x.shiftMeals !== x.meals ? (
+                                    <Badge
+                                      tone="warning"
+                                      title="Écart entre les repas saisis ici et ceux cochés sur les shifts validés"
+                                    >
+                                      {x.shiftMeals}
+                                    </Badge>
+                                  ) : (
+                                    x.shiftMeals
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -278,7 +287,17 @@ export default async function StaffMealsPage({
                           </p>
                           {r.cancelledAt && <p className="text-xs text-danger">Annulé : {r.cancelReason}</p>}
                         </div>
-                        {canRecord && !r.cancelledAt && <CancelForm id={r.id} action={cancelStaffMealAction} />}
+                        {canRecord && !r.cancelledAt && (
+                          <CancelForm
+                            id={r.id}
+                            action={cancelStaffMealAction}
+                            label={
+                              <span>
+                                Annuler<span className="sr-only"> le repas du {frDay(r.mealDate)}</span>
+                              </span>
+                            }
+                          />
+                        )}
                       </li>
                     ))}
                   </ul>

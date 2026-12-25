@@ -1,14 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { PATH_HEADER, PATH_SIG_HEADER, signPath } from "@/lib/auth/trusted-path";
-import { storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
+import { PATH_HEADER, PATH_SIG_HEADER, SEARCH_HEADER, signPath } from "@/lib/auth/trusted-path";
+import { avecPageDemandee, storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
+import { companySwitchUrl } from "@/lib/notify/company-link";
 import { legacyRedirect } from "@/lib/site/url";
 import { proxyRedirectTo } from "@/lib/http/redirect";
-import {
-  ESTABLISHMENT_COOKIE,
-  PAGE_ESTABLISHMENT_HEADER,
-  establishmentFromQuery,
-  withCookie,
-} from "@/lib/web/establishment-choice";
+import { pageDeLExport } from "@/lib/web/export-exterieur";
+import { ESTABLISHMENT_COOKIE, establishmentFromQuery, withCookie } from "@/lib/web/establishment-choice";
 
 /**
  * Content-Security-Policy avec nonce unique par requête (K-002).
@@ -55,6 +52,13 @@ export function unreadablePath(pathname: string): boolean {
   }
 }
 
+/**
+ * Recherche contenant un caractère nul (« %00 ») : la base le refuse et la page tombait en erreur (audit 360°, chantier 07,
+ * tour 32). Rend la recherche sans lui, ou `null` s'il n'y en a pas.
+ */
+export const searchWithoutNul = (search: string): string | null =>
+  search.includes("%00") ? search.replaceAll("%00", "") : null;
+
 /** Adresse d'une route /api (et pas une page dont le nom commence par « api »). */
 export const isApiPath = (pathname: string): boolean => pathname === "/api" || pathname.startsWith("/api/");
 
@@ -90,6 +94,12 @@ export function proxy(request: NextRequest) {
       ? new NextResponse("Requête invalide.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } })
       : NextResponse.next();
   if (unreadablePath(request.nextUrl.pathname)) return proxyRedirectTo(request, "/page-introuvable", 307);
+  const propre = request.method === "GET" ? searchWithoutNul(request.nextUrl.search) : null;
+  if (propre !== null && !request.nextUrl.pathname.startsWith("//")) {
+    const target = request.nextUrl.clone();
+    target.search = propre;
+    return NextResponse.redirect(target, 307);
+  }
   // Ancienne adresse (altair.klencio.fr) : un visiteur sans session part sur altair.paris (301, v0.342).
   const moved = legacyRedirect({
     method: request.method,
@@ -102,7 +112,14 @@ export function proxy(request: NextRequest) {
   // Application des stores (v0.333) : elle reste dans son module ; une autre page renvoie au module ou l'explique.
   const storeApp = storeAppFromUserAgent(request.headers.get("user-agent"));
   const away = storeApp && request.method === "GET" ? storeAppRedirect(storeApp, request.nextUrl.pathname) : null;
-  if (away) return proxyRedirectTo(request, away, 303);
+  if (away) return proxyRedirectTo(request, avecPageDemandee(away, request.nextUrl.pathname), 303);
+  // Lien d'un e-mail de notification (« soc= ») : la société de l'alerte s'ouvre d'abord, puis la page.
+  const company =
+    request.method === "GET" ? companySwitchUrl(request.nextUrl.pathname, request.nextUrl.searchParams) : null;
+  if (company) return proxyRedirectTo(request, company, 303);
+  // Export complet appelé par un lien d'un autre site : la page de son bouton s'ouvre à la place (C13-152).
+  const bouton = pageDeLExport(request.nextUrl.pathname, request.headers);
+  if (bouton) return proxyRedirectTo(request, bouton, 303);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = buildCsp(nonce, process.env.NODE_ENV === "development", SAME_ORIGIN_FRAME.test(request.nextUrl.pathname));
   const requestHeaders = new Headers(request.headers);
@@ -112,16 +129,15 @@ export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   requestHeaders.set(PATH_HEADER, path);
   requestHeaders.set(PATH_SIG_HEADER, signPath(path, nonce));
+  requestHeaders.set(SEARCH_HEADER, request.nextUrl.search);
   requestHeaders.set("Content-Security-Policy", csp);
-  // Un seul choix du restaurant (audit UX lot 2c, UX-10) : l'établissement de la page (« ?e= ») est transmis à l'en-tête,
-  // qui l'affiche ; il n'est retenu pour tous les modules que s'il vient d'un sélecteur (« choix=1 »), pas d'un simple lien.
+  // Un seul choix du restaurant (audit UX lot 2c, UX-10) : l'en-tête affiche l'établissement de la page (« ?e= », lu dans
+  // l'adresse) ; il n'est retenu pour tous les modules que s'il vient d'un sélecteur (« choix=1 »), pas d'un simple lien.
   // Valeur vérifiée à la lecture (`rememberedEstablishment` : seulement un établissement accessible au compte).
-  requestHeaders.delete(PAGE_ESTABLISHMENT_HEADER);
   const onPage =
     request.method === "GET" && hasSessionCookie(request)
       ? establishmentFromQuery(request.nextUrl.searchParams.get("e"))
       : null;
-  if (onPage) requestHeaders.set(PAGE_ESTABLISHMENT_HEADER, onPage);
   const chosen =
     onPage &&
     request.nextUrl.searchParams.get("choix") === "1" &&

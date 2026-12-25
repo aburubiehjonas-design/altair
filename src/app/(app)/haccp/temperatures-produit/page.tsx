@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -6,11 +7,12 @@ import { listProductTemperatures, productTempChoices } from "@/lib/services/hacc
 import { PRODUCT_TEMP_KINDS, formatTemperature, productTempKindLabel } from "@/lib/haccp/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { cancelProductTempAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime, fmtTime } from "@/lib/format/date-heure";
+import { aMoment, fmtDateTime } from "@/lib/format/date-heure";
 import { FinishForm, StartForm } from "./product-temp-forms";
 
 export const metadata: Metadata = { title: "Températures produit" };
@@ -31,6 +33,7 @@ export default async function ProductTempPage({
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
+  const depart = new Date().getTime();
   const period = { from: minus(today, 30), to: today };
   const [running, rows, recipes] = est
     ? await Promise.all([
@@ -79,8 +82,8 @@ export default async function ProductTempPage({
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-          <div className="min-w-0 max-w-2xl space-y-6 2xl:max-w-none">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
             {running.length > 0 && (
               <Card className="min-w-0 border-warning/50">
                 <CardTitle hint="à terminer">En cours ({running.length})</CardTitle>
@@ -92,7 +95,7 @@ export default async function ProductTempPage({
                         <span className="text-xs font-normal text-muted">· {productTempKindLabel(p.kind)}</span>
                       </p>
                       <p className="mb-2 text-xs text-muted">
-                        Départ {formatTemperature(p.startTemp)} à {fmtTime(p.startAt)} par {by}
+                        Départ {formatTemperature(p.startTemp)} {aMoment(p.startAt)} par {by}
                       </p>
                       {canRecord ? (
                         <FinishForm
@@ -100,13 +103,18 @@ export default async function ProductTempPage({
                           kind={p.kind}
                           startAt={new Date(p.startAt).toISOString()}
                           establishmentId={est.id}
+                          depart={depart}
                         />
                       ) : (
                         <p className="text-xs text-muted">En attente de la mesure de fin.</p>
                       )}
                       {canManage && (
                         <div className="mt-2">
-                          <CancelForm id={p.id} action={cancelProductTempAction} />
+                          <CancelForm
+                            id={p.id}
+                            action={cancelProductTempAction}
+                            quoi={`${p.productLabel}, ${fmtDateTime(p.startAt)}`}
+                          />
                         </div>
                       )}
                     </li>
@@ -125,61 +133,83 @@ export default async function ProductTempPage({
               </Card>
             )}
           </div>
-          <Card className="min-w-0 2xl:self-start">
+          <Card className="min-w-0 xl:self-start">
             <CardTitle hint="30 derniers jours">Historique</CardTitle>
             {!history.length ? (
               <EmptyState title="Aucun contrôle terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Début</th>
-                      <th>Produit</th>
-                      <th className="text-right">Départ</th>
-                      <th className="text-right">Fin</th>
-                      <th className="text-right">Durée</th>
-                      <th>Conformité</th>
-                      <th>Fait par</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map(({ row: p, by }) => (
-                      <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num whitespace-nowrap">{fmtDateTime(p.startAt)}</td>
-                        <td className="min-w-44">
-                          {p.productLabel}
-                          <p className="text-xs text-muted">{productTempKindLabel(p.kind)}</p>
-                        </td>
-                        <td className="num text-right">{formatTemperature(p.startTemp)}</td>
-                        <td className="num text-right">{p.endTemp ? formatTemperature(p.endTemp) : "—"}</td>
-                        <td className="num text-right">{p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}</td>
-                        <td>
-                          {p.conform === null ? (
-                            <Badge>non terminé</Badge>
-                          ) : p.conform ? (
-                            <Badge tone="success">Conforme</Badge>
-                          ) : (
-                            <Badge tone="danger">Non conforme</Badge>
-                          )}
-                          {p.correctiveAction && <p className="text-xs text-muted">Action : {p.correctiveAction}</p>}
-                          {p.comment && <p className="text-xs text-muted">{p.comment}</p>}
-                          {p.cancelledAt && (
-                            <p className="text-xs">
-                              <Badge>annulé</Badge> {p.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="text-xs">{by}</td>
-                        <td className="text-right">
-                          {canManage && !p.cancelledAt && <CancelForm id={p.id} action={cancelProductTempAction} />}
-                        </td>
+              <PhoneMore count={history.length} step={10}>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Début</th>
+                        <th>Produit</th>
+                        <th className="text-right">Départ</th>
+                        <th className="text-right">Fin</th>
+                        <th className="text-right">Durée</th>
+                        <th>Conformité</th>
+                        <th>
+                          <span className="sr-only">Actions</span>
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      <StagedRows
+                        first={30}
+                        rows={history.map(({ row: p, by }) => (
+                          <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
+                            <td className="num whitespace-nowrap">
+                              {fmtDateTime(p.startAt)}
+                              <p className="text-xs font-normal text-muted">par {by}</p>
+                            </td>
+                            <td data-label="Produit" className="min-w-44">
+                              {p.productLabel}
+                              <p className="text-xs text-muted">{productTempKindLabel(p.kind)}</p>
+                            </td>
+                            <td data-label="Départ" className="num text-right">
+                              {formatTemperature(p.startTemp)}
+                            </td>
+                            <td data-label="Fin" data-vide={p.endTemp ? undefined : ""} className="num text-right">
+                              {p.endTemp ? formatTemperature(p.endTemp) : "—"}
+                            </td>
+                            <td data-label="Durée" data-vide={p.endAt ? undefined : ""} className="num text-right">
+                              {p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}
+                            </td>
+                            <td data-label="Conformité">
+                              {p.conform === null ? (
+                                <Badge>Non terminé</Badge>
+                              ) : p.conform ? (
+                                <Badge tone="success">Conforme</Badge>
+                              ) : (
+                                <Badge tone="danger">Non conforme</Badge>
+                              )}
+                              {p.correctiveAction && (
+                                <p className="text-xs text-muted">Action&nbsp;: {p.correctiveAction}</p>
+                              )}
+                              {p.comment && <p className="text-xs text-muted">{p.comment}</p>}
+                              {p.cancelledAt && (
+                                <p className="text-xs">
+                                  <Badge>Annulé</Badge> {p.cancelReason}
+                                </p>
+                              )}
+                            </td>
+                            <td data-coin className="text-right">
+                              {canManage && !p.cancelledAt && (
+                                <CancelForm
+                                  id={p.id}
+                                  action={cancelProductTempAction}
+                                  quoi={`${p.productLabel}, ${fmtDateTime(p.startAt)}`}
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      />
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             )}
           </Card>
         </div>

@@ -17,6 +17,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
       <nav className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Jours de la semaine">
         {w.days.map((d, i) => (
           <Link
+            prefetch={false}
             key={d}
             href={`${base}&semaine=${monday}&vue=jour&jour=${d}`}
             aria-current={d === jour ? "page" : undefined}
@@ -48,7 +49,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
           if (!people.length && !open.length) return null;
           return (
             <section key={team}>
-              <h3 className="mb-1.5 text-meta font-semibold text-muted">{team}</h3>
+              <h2 className="mb-1.5 text-meta font-semibold text-muted">{team}</h2>
               <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
                 {people.map((r) => {
                   const mine = dayShifts
@@ -68,33 +69,40 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                       data-phone-row={r.employee.id}
                     >
                       {/* RHP-13 (v0.596) : le prénom reste lisible ; les shifts passent à la ligne s'il le faut. */}
-                      <span className="min-w-[7rem] flex-1 truncate text-sm">
+                      <span className="min-w-16 flex-1 truncate text-sm">
                         {r.employee.firstName} {r.employee.lastName.slice(0, 1)}.
                         {alert && (
                           <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />
                         )}
                       </span>
-                      {mine.map((x) =>
-                        canManage ? (
-                          <Link
-                            key={x.id}
-                            href={`${here}&shift=${x.id}`}
-                            scroll={false}
-                            className={cn(tap, shiftColor(x).cls)}
-                          >
-                            {hm(x.startTime)}-{hm(x.endTime)}
-                          </Link>
-                        ) : (
-                          <span key={x.id} className={cn(tap, shiftColor(x).cls)}>
-                            {hm(x.startTime)}-{hm(x.endTime)}
-                          </span>
-                        ),
+                      {/* Coupure : les deux services l'un sous l'autre, alignés à droite (audit 360°, C02-003). */}
+                      {mine.length > 0 && (
+                        <span className="flex shrink-0 flex-col gap-1.5" data-phone-shifts>
+                          {mine.map((x) =>
+                            canManage ? (
+                              <Link
+                                prefetch={false}
+                                key={x.id}
+                                href={`${here}&shift=${x.id}`}
+                                scroll={false}
+                                className={cn(tap, shiftColor(x).cls)}
+                              >
+                                {hm(x.startTime)}-{hm(x.endTime)}
+                              </Link>
+                            ) : (
+                              <span key={x.id} className={cn(tap, shiftColor(x).cls)}>
+                                {hm(x.startTime)}-{hm(x.endTime)}
+                              </span>
+                            ),
+                          )}
+                        </span>
                       )}
                       {!mine.length && abs && <span className="text-meta text-muted">{abs}</span>}
                       {canManage && !mine.length && abs && <Replacements v={v} team={team} />}
                       {!mine.length && !abs && !canManage && <span className="text-meta text-muted">Repos</span>}
                       {canManage && (
                         <Link
+                          prefetch={false}
                           href={`${here}&ajout=${r.employee.id}&date=${jour}`}
                           scroll={false}
                           aria-label={`Ajouter un shift à ${r.employee.firstName}`}
@@ -111,7 +119,12 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                     <span className="flex-1 text-sm text-warning">À pourvoir</span>
                     {canManage && <Replacements v={v} team={team} />}
                     {canManage ? (
-                      <Link href={`${here}&shift=${x.id}`} scroll={false} className={cn(tap, shiftColor(x).cls)}>
+                      <Link
+                        prefetch={false}
+                        href={`${here}&shift=${x.id}`}
+                        scroll={false}
+                        className={cn(tap, shiftColor(x).cls)}
+                      >
                         {hm(x.startTime)}-{hm(x.endTime)}
                       </Link>
                     ) : (
@@ -140,6 +153,7 @@ function Replacements({ v, team }: { v: PlanningView; team: string }) {
       Libres :
       {free.map((f) => (
         <Link
+          prefetch={false}
           key={f.id}
           href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&ajout=${f.id}&date=${jour}`}
           scroll={false}

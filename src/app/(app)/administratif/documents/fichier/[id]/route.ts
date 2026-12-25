@@ -9,7 +9,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const s = await routeSession();
   if (!s?.ctx) return textResponse("Non authentifié", 401);
   try {
-    const f = await readDocumentFile(s.ctx, (await params).id, { ip: requestIp(req) });
+    const f = await readDocumentFile(s.ctx, (await params).id, {
+      versionId: new URL(req.url).searchParams.get("v"),
+      ip: requestIp(req),
+    });
     return fileResponse(new Uint8Array(f.data), f.fileName, f.mime);
   } catch (e) {
     if (e instanceof PermissionDeniedError) return textResponse("Accès refusé", 403);

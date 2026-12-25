@@ -14,14 +14,18 @@ export async function setProductCiqualAction(_p: FormState, f: FormData): Promis
   const recipeId = String(f.get("recipeId") ?? "");
   const raw = String(f.get("code") ?? "");
   const code = raw === "auto" ? null : Number(raw);
-  if (code !== null && (!Number.isInteger(code) || code <= 0)) return { status: "error", message: "Aliment invalide." };
+  if (code !== null && (!Number.isInteger(code) || code <= 0))
+    return { status: "error", message: "Aliment non reconnu : choisissez-le dans la liste." };
   try {
     await setProductCiqual(s.ctx, itemId, code);
   } catch (e) {
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     if (e instanceof Error && /introuvable/.test(e.message)) return { status: "error", message: e.message };
     console.error("[fiche-nutrition]", e);
-    return { status: "error", message: "Erreur technique : l'aliment n'a pas été enregistré." };
+    return {
+      status: "error",
+      message: "Erreur technique : l'aliment n'a pas été enregistré. Réessayez dans un instant.",
+    };
   }
   if (/^[0-9a-f-]{36}$/.test(recipeId)) revalidatePath(`/menus/${recipeId}`);
   return {

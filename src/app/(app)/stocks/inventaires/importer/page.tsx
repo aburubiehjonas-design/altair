@@ -18,7 +18,14 @@ export default async function ImportInventoryPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const items = (await listItems(s.ctx))
     .filter((i) => !i.archivedAt)
-    .map((i) => ({ id: i.id, name: i.name, unit: i.unit }));
+    .map((i) => ({
+      id: i.id,
+      name: i.name,
+      unit: i.unit,
+      packSize: i.packSize,
+      netQuantity: i.netQuantity,
+      netUnit: i.netUnit,
+    }));
   return (
     <>
       <PageHeader
@@ -26,7 +33,7 @@ export default async function ImportInventoryPage({
         title="Importer un inventaire"
         description="Votre inventaire initial (ou un comptage fait ailleurs) depuis Excel, CSV ou PDF. ALTAIR reconnaît vos produits, convertit les unités (g → kg, cl → L, colis × contenance) et peut créer les produits absents. Vous vérifiez l'aperçu avant que rien ne soit enregistré."
         actions={
-          <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg">
+          <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Inventaires
           </Link>
         }

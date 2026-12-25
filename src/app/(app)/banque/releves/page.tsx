@@ -1,3 +1,5 @@
+import { InvoiceLink } from "@/components/purchasing/invoice-link";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, Check, Upload } from "lucide-react";
@@ -5,7 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { bankCategoryLabel } from "@/lib/bank/rules";
-import { categoryBreakdown, treasury } from "@/lib/services/finance/bank";
+import { categoryBreakdown, treasury } from "@/lib/services/finance/bank-tresorerie";
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
@@ -29,6 +31,7 @@ export default async function StatementsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("bank.view");
+  const central = isCentralPurchasing(s.user);
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -112,7 +115,8 @@ export default async function StatementsPage({
           </Link>
         ))}
         <Link href={link({ ventes: sales ? "0" : "1" })} className={`${pill(sales)} ml-auto`}>
-          {sales && <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" />}Encaissements de ventes estimés
+          {sales && <Check aria-hidden className="mr-1.5 inline h-4 w-4 -mt-0.5 shrink-0" />} Encaissements de ventes
+          estimés
         </Link>
       </div>
 
@@ -129,8 +133,25 @@ export default async function StatementsPage({
         </h2>
         <p className="mb-3 text-xs text-muted">
           Prévision : solde des relevés + factures fournisseurs à payer à leur échéance + flux prévus
-          {t.salesTotal ? ` + ${eur(t.salesTotal)} d'encaissements de ventes estimés` : ""}. {t.salesNote}
+          {t.salesTotal ? ` + ${eur(t.salesTotal)} d'encaissements de ventes estimés` : ""}.{" "}
+          {t.habitualTotal &&
+            `Sorties habituelles déduites (salaires, cotisations, loyer, achats à venir…) : ${eur(Money.of(t.habitualTotal).negate().toFixed())}. `}
+          {t.salesNote}
         </p>
+        {t.missingOutflows.length > 0 && (
+          <div className="mb-3" data-missing-outflows>
+            <Alert tone="warning" title="Solde prévu trop optimiste">
+              Les ventes à venir sont comptées, mais pas ces sorties : {t.missingOutflows.join(", ")}. ALTAIR ne les
+              reconnaît ni dans vos relevés ni dans vos prévisions.{" "}
+              <Link
+                href={`/banque/previsions?e=${est.id}`}
+                className="font-medium text-accent underline underline-offset-2"
+              >
+                Les ajouter dans Flux prévus
+              </Link>
+            </Alert>
+          </div>
+        )}
         <TreasuryChart series={t.series} threshold={t.threshold} />
       </Card>
 
@@ -203,10 +224,10 @@ export default async function StatementsPage({
                   <span className={`w-24 shrink-0 text-xs ${i.overdue ? "font-semibold text-warning" : "text-muted"}`}>
                     {i.overdue ? "En retard" : day(i.date)}
                   </span>
-                  <Link href={`/achats/factures/${i.id}`} className="min-w-0 flex-1 truncate py-1 hover:text-accent">
+                  <InvoiceLink id={i.id} central={central} className="min-w-0 flex-1 basis-20 break-words py-1">
                     {i.label}
-                  </Link>
-                  <span className="num font-medium">{eur(i.amount)}</span>
+                  </InvoiceLink>
+                  <span className="num ml-auto font-medium">{eur(i.amount)}</span>
                   {manage && i.overdue && (
                     <ActionForm
                       action={paidAction}
@@ -218,9 +239,42 @@ export default async function StatementsPage({
                   )}
                 </li>
               ))}
+              {t.invoices.length > 30 && (
+                <li className="py-2 text-xs text-muted">
+                  Les 30 premières sont affichées ; les {t.invoices.length - 30} suivantes sont comptées dans le total.
+                </li>
+              )}
             </ul>
           ) : (
             <p className="text-sm text-muted">Aucune facture à payer sur la période.</p>
+          )}
+          {t.credits.length > 0 && (
+            <div className="mt-4 border-t border-border pt-3" data-supplier-credits>
+              <h3 className="text-sm font-semibold text-fg">Avoirs à déduire</h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Chaque avoir diminue les factures à payer du même fournisseur. Déjà remboursé ou déjà déduit d&apos;un
+                paiement : marquez-le utilisé.
+              </p>
+              <ul className="divide-y divide-border text-sm">
+                {t.credits.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <InvoiceLink id={c.id} central={central} className="min-w-0 flex-1 basis-20 break-words py-1">
+                      {c.supplier} · avoir {c.number}
+                    </InvoiceLink>
+                    <span className="num ml-auto font-medium">{eur(c.amount)}</span>
+                    {manage && (
+                      <ActionForm
+                        action={paidAction}
+                        hidden={{ invoiceId: c.id, paidAt: today, kind: "avoir" }}
+                        submit="Utilisé"
+                        className="space-y-1"
+                        buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </Card>
 
@@ -235,12 +289,17 @@ export default async function StatementsPage({
           {t.plans.length ? (
             <ul className="divide-y divide-border text-sm">
               {t.plans.slice(0, 30).map((p, k) => (
-                <li key={`${p.ref}-${k}`} className="flex items-center gap-2 py-2">
+                <li key={`${p.ref}-${k}`} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="w-24 shrink-0 text-xs text-muted">{day(p.date)}</span>
-                  <span className="min-w-0 flex-1 truncate">{p.label}</span>
-                  <span className="num font-medium">{eur(p.amount)}</span>
+                  <span className="min-w-0 flex-1 basis-20 break-words">{p.label}</span>
+                  <span className="num ml-auto font-medium">{eur(p.amount)}</span>
                 </li>
               ))}
+              {t.plans.length > 30 && (
+                <li className="py-2 text-xs text-muted">
+                  Les 30 premiers sont affichés ; les {t.plans.length - 30} suivants sont comptés dans le total.
+                </li>
+              )}
             </ul>
           ) : (
             <p className="text-sm text-muted">

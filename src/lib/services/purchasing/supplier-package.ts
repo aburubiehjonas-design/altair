@@ -29,11 +29,18 @@ import {
   type PackageSupplier,
   type SupplierPackage,
 } from "@/lib/purchasing/supplier-package";
-import { PURCHASE_UNITS, createSupplier, supplierSchema } from "@/lib/services/purchasing/purchases";
+import {
+  PURCHASE_UNITS,
+  createSupplier,
+  setSupplierArchived,
+  supplierSchema,
+} from "@/lib/services/purchasing/purchases";
 import { LOGO_MAX_BYTES, sniffImage } from "@/lib/services/purchasing/supplier-directory";
 import { recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { coversAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
+import { ARCHIVED_SKIP } from "@/lib/services/purchasing/supplier-import";
+import { raisonLisible } from "@/lib/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 
 export { SupplierPackageError };
@@ -226,6 +233,8 @@ export interface PackagePreviewRow {
   name: string;
   family: string | null;
   existingId: string | null;
+  /** Fiche archivée : l'import la réactive, sinon ses prix seraient enregistrés sans apparaître nulle part. */
+  archived: boolean;
   logo: boolean;
   offers: number;
   deliveryDays: number[];
@@ -250,14 +259,17 @@ export interface PackagePreview {
  */
 async function existingSuppliers(ctx: AccessContext, dbx: DB) {
   const rows = await dbx
-    .select({ id: T().id, name: T().name, siret: T().siret, deletedAt: T().deletedAt })
+    .select({ id: T().id, name: T().name, siret: T().siret, archivedAt: T().archivedAt })
     .from(T())
-    .where(eq(T().organizationId, ctx.organizationId));
-  const live = rows.filter((r) => !r.deletedAt);
+    .where(and(eq(T().organizationId, ctx.organizationId), isNull(T().deletedAt)));
+  // Une fiche active et une archivée du même nom ou du même SIRET : l'active l'emporte.
+  const live = [...rows.filter((r) => r.archivedAt), ...rows.filter((r) => !r.archivedAt)];
+  const archived = new Set(rows.filter((r) => r.archivedAt).map((r) => r.id));
   const byName = new Map(live.map((r) => [nameKey(r.name), r.id]));
   const bySiret = new Map(live.filter((r) => r.siret).map((r) => [r.siret as string, r.id]));
   const siretKey = (v?: string | null) => (v ? v.replace(/\s+/g, "") : "");
   return {
+    archived,
     get: (s: { name: string; siret?: string | null }) => bySiret.get(siretKey(s.siret)) ?? byName.get(nameKey(s.name)),
     set: (s: { name: string; siret?: string | null }, id: string) => {
       byName.set(nameKey(s.name), id);
@@ -282,6 +294,7 @@ export async function previewSupplierPackage(
     name: s.name,
     family: s.family,
     existingId: known.get(s) ?? null,
+    archived: known.archived.has(known.get(s) ?? ""),
     logo: !!(s.logo && pkg.images.has(s.logo)),
     offers: count.get(s.key) ?? 0,
     deliveryDays: s.deliveryDays,
@@ -313,6 +326,7 @@ export interface PackageImportOptions {
 export interface PackageImportResult {
   suppliersCreated: number;
   suppliersCompleted: number;
+  suppliersRestored: number;
   logos: number;
   productsCreated: number;
   offers: number;
@@ -458,6 +472,7 @@ export async function importSupplierPackage(
   const out: PackageImportResult = {
     suppliersCreated: 0,
     suppliersCompleted: 0,
+    suppliersRestored: 0,
     logos: 0,
     productsCreated: 0,
     offers: 0,
@@ -468,11 +483,21 @@ export async function importSupplierPackage(
   const ids = new Map<string, string>();
   const L = schema.supplierLogos;
 
+  const canRestore = await coversAllEstablishments(ctx, dbx);
   for (const s of chosen) {
     const existing = known.get(s);
     let id: string;
     if (existing) {
       id = existing;
+      if (known.archived.has(id)) {
+        if (!canRestore) {
+          out.skipped.push(`${s.name} (${ARCHIVED_SKIP})`);
+          continue;
+        }
+        known.archived.delete(id);
+        await setSupplierArchived(ctx, id, false, dbx);
+        out.suppliersRestored++;
+      }
       if (await completeExisting(ctx, id, s, dbx)) out.suppliersCompleted++;
     } else {
       try {
@@ -536,7 +561,7 @@ export async function importSupplierPackage(
         out.customerRefs += r.changed;
       } catch (e) {
         const name = chosen.find((s) => s.key === k)?.name ?? "?";
-        out.skipped.push(`numéro client de ${name} (${e instanceof Error ? e.message : "refusé"})`);
+        out.skipped.push(`numéro client de ${name} (${raisonLisible(e, "refusé")})`);
       }
     }
   }
@@ -578,10 +603,13 @@ async function importMercuriale(
     (i) => neededItems.has(i.key) && (PURCHASE_UNITS as readonly string[]).includes(i.unit),
   );
   const existing = await dbx
-    .select({ id: I.id, name: I.name, unit: I.unit, barcode: I.barcode })
+    .select({ id: I.id, name: I.name, unit: I.unit, archivedAt: I.archivedAt })
     .from(I)
-    .where(and(eq(I.organizationId, org), isNull(I.archivedAt)));
-  const byName = new Map(existing.map((r) => [`${nameKey(r.name)}|${r.unit}`, r.id]));
+    .where(eq(I.organizationId, org));
+  const byName = new Map(existing.filter((r) => !r.archivedAt).map((r) => [`${nameKey(r.name)}|${r.unit}`, r.id]));
+  const archived = new Set(existing.filter((r) => r.archivedAt).map((r) => `${nameKey(r.name)}|${r.unit}`));
+  /** Produits et prix refusés : dits à la fin, 20 noms au plus (C03-080). */
+  const refused: string[] = [];
   const barcodes = new Set(
     (await dbx.select({ b: I.barcode }).from(I).where(eq(I.organizationId, org))).map((r) => r.b).filter(Boolean),
   );
@@ -593,6 +621,11 @@ async function importMercuriale(
     const found = byName.get(`${nameKey(it.name)}|${it.unit}`);
     if (found) {
       itemIds.set(it.key, found);
+      continue;
+    }
+    // Un nom reste pris par un produit archivé : c'est à la personne de décider de le réactiver.
+    if (archived.has(`${nameKey(it.name)}|${it.unit}`)) {
+      refused.push(`${it.name} (produit archivé, à réactiver)`);
       continue;
     }
     try {
@@ -636,6 +669,7 @@ async function importMercuriale(
       out.productsCreated++;
     } catch (e) {
       console.error("[import paquet fournisseurs] produit", it.name, e);
+      refused.push(it.name);
     }
   }
 
@@ -688,8 +722,11 @@ async function importMercuriale(
       out.offers++;
     } catch (e) {
       console.error("[import paquet fournisseurs] prix", o.itemKey, e);
+      refused.push(`prix de ${pkg.data.items.find((i) => i.key === o.itemKey)?.name ?? "?"}`);
     }
   }
+  out.skipped.push(...refused.slice(0, 20));
+  if (refused.length > 20) out.skipped.push(`et ${refused.length - 20} autres`);
 
   // Catégories : ordre, icône et image repris seulement si le restaurant n'a pas déjà réglé cette catégorie.
   const own = new Set((await dbx.select({ k: F.familyKey }).from(F).where(eq(F.organizationId, org))).map((r) => r.k));

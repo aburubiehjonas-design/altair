@@ -4,19 +4,24 @@
  * le brouillon attend la relecture de la personne qui commande (rien ne part chez le fournisseur sans elle).
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D } from "@/lib/finance";
-import { deliveryFor, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, packsFor } from "@/lib/finance";
+import { earliestDelivery, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { createOrder, orderCatalog, saveOrderDraft, otherOrderableItems } from "@/lib/services/purchasing/orders";
+import { createOrder, holdItemsUnchecked, orderPacksUnchecked, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { supplierCatalogUnchecked, otherOrderableItems } from "@/lib/services/purchasing/orders-lecture";
+import { packKey } from "@/lib/purchasing/cart-packs";
+import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, onLeave } from "@/lib/services/core/notification-center";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
+import { parisHHMM } from "@/lib/team/clock";
+import { templateNote } from "@/lib/purchasing/order-note";
 import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 
 export class OrderTemplateError extends DomainError {}
@@ -26,7 +31,7 @@ const qty = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
-  .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide");
+  .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité illisible (ex. 2,5).");
 
 export const orderTemplateSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -34,7 +39,14 @@ export const orderTemplateSchema = z.object({
   name: z.string().trim().min(2, "Nom trop court").max(80),
   weekdays: z.array(z.coerce.number().int().min(1).max(7)).max(7).default([]),
   lines: z
-    .array(z.object({ itemId: z.string().uuid("Produit invalide"), amount: qty }))
+    .array(
+      z.object({
+        itemId: z.string().uuid("Produit invalide"),
+        amount: qty,
+        /** Unité et colis affichés (`packKey`) : une page restée ouverte pendant leur changement est refusée. */
+        pack: z.string().max(80).optional(),
+      }),
+    )
     .max(300, "300 produits au maximum"),
 });
 export type OrderTemplateInput = z.input<typeof orderTemplateSchema>;
@@ -50,18 +62,51 @@ async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
   return t;
 }
 
-async function checkedLines(ctx: AccessContext, lines: { itemId: string; amount: string }[], dbx: DB) {
+/** Accès de la personne au nom de qui les brouillons sont préparés ; null si elle ne peut plus commander pour ce restaurant. */
+async function canPrepare(
+  t: Pick<typeof schema.orderTemplates.$inferSelect, "createdBy" | "organizationId" | "establishmentId">,
+  dbx: DB,
+): Promise<AccessContext | null> {
+  const ctx = await loadAccessContext(t.createdBy, t.organizationId, dbx);
+  if (!ctx || !hasPermission(ctx, "purchases.manage")) return null;
+  return ctx.establishmentIds === null || ctx.establishmentIds.includes(t.establishmentId) ? ctx : null;
+}
+
+/** `already` : modèle modifié. Ses produits archivés depuis y restent (la préparation les saute) ; en ajouter un reste refusé. */
+async function checkedLines(
+  ctx: AccessContext,
+  lines: { itemId: string; amount: string; pack?: string }[],
+  already: string | null,
+  dbx: DB,
+) {
   const kept = lines.filter((l) => new D(l.amount).gt(0));
   if (!kept.length) throw new OrderTemplateError("Ajoutez au moins un produit avec une quantité.");
   if (new Set(kept.map((l) => l.itemId)).size !== kept.length)
     throw new OrderTemplateError("Un produit apparaît deux fois.");
   const found = await dbx
-    .select({ id: schema.purchaseItems.id })
+    .select({
+      id: schema.purchaseItems.id,
+      name: schema.purchaseItems.name,
+      unit: schema.purchaseItems.unit,
+      packSize: schema.purchaseItems.packSize,
+      packLabel: schema.purchaseItems.packLabel,
+    })
     .from(schema.purchaseItems)
     .where(
       and(
         eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        isNull(schema.purchaseItems.archivedAt),
+        or(
+          isNull(schema.purchaseItems.archivedAt),
+          already
+            ? inArray(
+                schema.purchaseItems.id,
+                dbx
+                  .select({ id: schema.orderTemplateLines.itemId })
+                  .from(schema.orderTemplateLines)
+                  .where(eq(schema.orderTemplateLines.templateId, already)),
+              )
+            : undefined,
+        ),
         inArray(
           schema.purchaseItems.id,
           kept.map((l) => l.itemId),
@@ -69,6 +114,12 @@ async function checkedLines(ctx: AccessContext, lines: { itemId: string; amount:
       ),
     );
   if (found.length !== kept.length) throw new OrderTemplateError("Un produit est inconnu ou archivé.");
+  const seen = new Map(kept.map((l) => [l.itemId, l.pack]));
+  const moved = found.find((i) => seen.get(i.id) && seen.get(i.id) !== packKey(i.unit, orderPack(i).size));
+  if (moved)
+    throw new OrderTemplateError(
+      `Le colis de « ${moved.name} » a changé pendant votre saisie : rechargez la page, puis vérifiez sa quantité.`,
+    );
   return kept;
 }
 
@@ -83,20 +134,20 @@ export async function saveOrderTemplate(
   const data = orderTemplateSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const [sup] = await dbx
-    .select({ id: schema.suppliers.id })
+    .select({ name: schema.suppliers.name, archivedAt: schema.suppliers.archivedAt })
     .from(schema.suppliers)
-    .where(
-      and(
-        eq(schema.suppliers.id, data.supplierId),
-        eq(schema.suppliers.organizationId, ctx.organizationId),
-        isNull(schema.suppliers.archivedAt),
-      ),
-    );
+    .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
   if (!sup) throw new OrderTemplateError("Fournisseur introuvable.", { code: "introuvable" });
-  const lines = await checkedLines(ctx, data.lines, dbx);
-  const weekdays = normalizeDays(data.weekdays);
+  if (sup.archivedAt)
+    throw new OrderTemplateError(
+      `${sup.name} est archivé : choisissez un autre fournisseur, ou réactivez-le sur sa fiche.`,
+    );
   const before = id ? await loadTemplate(ctx, id, dbx) : null;
   if (id && !before) throw new OrderTemplateError("Commande récurrente introuvable.", { code: "introuvable" });
+  const lines = await checkedLines(ctx, data.lines, before?.id ?? null, dbx);
+  const weekdays = normalizeDays(data.weekdays);
+  // La personne qui l'avait créée ne commande plus ici : celle qui l'enregistre reprend la préparation à son nom.
+  const orphan = !!before && !(await canPrepare(before, dbx));
   return dbx.transaction(async (tx) => {
     let tid = id;
     if (before) {
@@ -107,6 +158,7 @@ export async function saveOrderTemplate(
           supplierId: data.supplierId,
           name: data.name,
           weekdays,
+          ...(orphan ? { createdBy: ctx.userId } : {}),
           updatedAt: new Date(),
         })
         .where(eq(schema.orderTemplates.id, before.id));
@@ -175,13 +227,21 @@ export async function listOrderTemplates(ctx: AccessContext, establishmentIds: s
     .select({
       t: T,
       supplier: schema.suppliers.name,
+      supplierArchived: sql<boolean>`${schema.suppliers.archivedAt} is not null`,
       lines: sql<number>`(select count(*)::int from ${schema.orderTemplateLines} l where l.template_id = ${T.id})`,
+      archived: sql<number>`(select count(*)::int from ${schema.orderTemplateLines} l join ${schema.purchaseItems} pi on pi.id = l.item_id where l.template_id = ${T.id} and pi.archived_at is not null)`,
     })
     .from(T)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, T.supplierId))
     .where(and(eq(T.organizationId, ctx.organizationId), inArray(T.establishmentId, establishmentIds)))
     .orderBy(asc(sql`lower(${T.name})`));
-  return rows.map((r) => ({ ...r.t, supplierName: r.supplier, lineCount: r.lines }));
+  return rows.map((r) => ({
+    ...r.t,
+    supplierName: r.supplier,
+    supplierArchived: r.supplierArchived,
+    lineCount: r.lines,
+    archivedCount: r.archived,
+  }));
 }
 
 export async function getOrderTemplate(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -189,8 +249,14 @@ export async function getOrderTemplate(ctx: AccessContext, id: string, dbx: DB =
   const t = await loadTemplate(ctx, id, dbx);
   if (!t) return null;
   const lines = await dbx
-    .select({ itemId: schema.orderTemplateLines.itemId, amount: schema.orderTemplateLines.amount })
+    .select({
+      itemId: schema.orderTemplateLines.itemId,
+      amount: schema.orderTemplateLines.amount,
+      name: schema.purchaseItems.name,
+      archived: sql<boolean>`${schema.purchaseItems.archivedAt} is not null`,
+    })
     .from(schema.orderTemplateLines)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.orderTemplateLines.itemId))
     .where(eq(schema.orderTemplateLines.templateId, id))
     .orderBy(asc(schema.orderTemplateLines.position));
   return { ...t, lines };
@@ -204,15 +270,23 @@ export async function templateItemOptions(ctx: AccessContext, dbx: DB = defaultD
     unit: r.unit,
     packSize: r.packSize,
     packLabel: r.packLabel,
+    supplierId: r.defaultSupplierId,
   }));
 }
 
 /**
  * Prépare le brouillon d'une commande récurrente (bouton « Préparer maintenant » ou planificateur) : livraison = prochain jour
  * de livraison du fournisseur, prix du jour. Produits archivés depuis : ignorés. Retourne le brouillon existant s'il y en a déjà
- * un pour ce modèle et cette livraison.
+ * un pour ce modèle et cette livraison. Le planificateur (`auto`) ne prépare rien si ce modèle est déjà commandé pour cette
+ * livraison : deux jours cochés avant la même livraison, ou bouton utilisé la veille, faisaient commander deux fois (C03-183).
  */
-export async function prepareFromTemplate(ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) {
+export async function prepareFromTemplate(
+  ctx: AccessContext,
+  id: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  auto = false,
+) {
   assertPermission(ctx, "purchases.manage");
   const t = await getOrderTemplate(ctx, id, dbx);
   if (!t) throw new OrderTemplateError("Commande récurrente introuvable.", { code: "introuvable" });
@@ -229,59 +303,76 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
   if (!sup) throw new OrderTemplateError("Fournisseur archivé : commande récurrente impossible.");
   const day = todayParis(now);
   const expectedDate =
-    deliveryFor(day, { deliveryDays: sup.deliveryDays, cutoff: sup.orderCutoff, leadTimeDays: sup.leadTimeDays }) ??
-    day;
+    // Heure limite passée : la livraison suivante, sinon le bon ne pourrait plus partir à cette date.
+    earliestDelivery(day, parisHHMM(now), {
+      deliveryDays: sup.deliveryDays,
+      cutoff: sup.orderCutoff,
+      leadTimeDays: sup.leadTimeDays,
+    }) ?? day;
   const O = schema.purchaseOrders;
-  const [existing] = await dbx
-    .select({ id: O.id })
-    .from(O)
-    .where(
-      and(
-        eq(O.organizationId, ctx.organizationId),
-        eq(O.templateId, t.id),
-        eq(O.status, "draft"),
-        eq(O.expectedDate, expectedDate),
-      ),
-    );
+  const existingDraft = async (x: Pick<DB, "select">) =>
+    (
+      await x
+        .select({ id: O.id })
+        .from(O)
+        .where(
+          and(
+            eq(O.organizationId, ctx.organizationId),
+            eq(O.templateId, t.id),
+            inArray(O.status, auto ? ["draft", "sent", "confirmed", "received"] : ["draft"]),
+            eq(O.expectedDate, expectedDate),
+          ),
+        )
+        .limit(1)
+    )[0];
+  const existing = await existingDraft(dbx);
   if (existing) return { id: existing.id, created: false, skipped: 0 };
-  const activeRows = await dbx
-    .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name })
-    .from(schema.purchaseItems)
-    .where(
-      and(
-        eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        isNull(schema.purchaseItems.archivedAt),
-        t.lines.length
-          ? inArray(
-              schema.purchaseItems.id,
-              t.lines.map((l) => l.itemId),
-            )
-          : sql`false`,
-      ),
-    );
-  const active = new Set(activeRows.map((r) => r.id));
-  const names = new Map(activeRows.map((r) => [r.id, r.name]));
-  const kept = t.lines.filter((l) => active.has(l.itemId));
-  if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
   return dbx.transaction(async (tx) => {
     const x = tx;
+    // Double tap, ou bouton pendant le passage du planificateur : le deuxième attend puis rouvre le même brouillon.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`order-template:${t.id}`}))`);
+    const meanwhile = await existingDraft(tx);
+    if (meanwhile) return { id: meanwhile.id, created: false, skipped: 0 };
+    // Produits tenus dans leur unité et prix lus avant la première ligne de journal (C12-097).
+    const held = await holdItemsUnchecked(
+      tx,
+      ctx.organizationId,
+      t.lines.map((l) => l.itemId),
+    );
+    const activeRows = held.filter((i) => !i.archivedAt);
+    const active = new Set(activeRows.map((r) => r.id));
+    const names = new Map(activeRows.map((r) => [r.id, r.name]));
+    const kept = t.lines.filter((l) => active.has(l.itemId));
+    if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
+    const known = new Map(
+      [
+        ...(
+          await supplierCatalogUnchecked(ctx, { supplierId: t.supplierId, establishmentId: t.establishmentId }, x)
+        ).map((c) => [c.itemId, c.price?.price ?? null] as const),
+        ...(await otherOrderableItems(ctx, [], x, t.supplierId)).map((r) => [r.id, r.price] as const),
+      ].reverse(),
+    );
     const o = await createOrder(
       ctx,
       {
         establishmentId: t.establishmentId,
         supplierId: t.supplierId,
         expectedDate,
-        comment: `Commande récurrente « ${t.name} » (préparée par ALTAIR, à relire).`,
+        comment: templateNote(t.name),
       },
       x,
     );
     await tx.update(O).set({ templateId: t.id }).where(eq(O.id, o.id));
-    const known = new Map(
-      [
-        ...(await orderCatalog(ctx, o.id, x)).map((c) => [c.itemId, c.price?.price ?? null] as const),
-        ...(await otherOrderableItems(ctx, [], x, t.supplierId)).map((r) => [r.id, r.price] as const),
-      ].reverse(),
-    );
+    // La quantité du modèle est comptée dans le colis montré à l'écran du modèle (fiche ou nom) ; ce fournisseur peut avoir le
+    // sien (C03-001) : même quantité en unités de stock, arrondie au colis supérieur.
+    const supplierPacks = await orderPacksUnchecked(ctx, t.supplierId, activeRows, x);
+    const itemOf = new Map(activeRows.map((r) => [r.id, r]));
+    const amountFor = (l: { itemId: string; amount: string }) => {
+      const shown = orderPack(itemOf.get(l.itemId)!).size,
+        pack = supplierPacks.get(l.itemId) ?? null;
+      if ((shown ? new D(shown) : new D(1)).eq(pack ?? 1)) return new D(l.amount);
+      return packsFor(new D(l.amount).times(shown ?? 1), pack);
+    };
     const unpriced = kept.filter((l) => !known.get(l.itemId)).map((l) => names.get(l.itemId) ?? "produit");
     await saveOrderDraft(
       ctx,
@@ -291,7 +382,7 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
         comment: `${o.comment ?? ""}${unpricedNote(unpriced)}`,
         lines: kept.map((l) => ({
           itemId: l.itemId,
-          amount: new D(l.amount).toFixed(4),
+          amount: amountFor(l).toFixed(4),
           unitPriceHt: new D(known.get(l.itemId) ?? "0").toFixed(6),
         })),
       },
@@ -336,26 +427,52 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         sql`(${T.lastPreparedOn} IS NULL OR ${T.lastPreparedOn} < ${day})`,
       ),
     );
+  // Seule la personne qui a créé la commande était prévenue : partie en congé, personne ne validait le brouillon et la
+  // livraison ne venait pas. Les autres responsables des achats du restaurant le sont alors aussi.
+  const recipients = async (t: (typeof due)[number]) =>
+    (await onLeave(dbx, t.organizationId, [{ id: t.createdBy }], now)).size
+      ? [t.createdBy, ...(await membersWith(dbx, t.organizationId, "purchases.manage", t.establishmentId, t.createdBy))]
+      : [t.createdBy];
   let prepared = 0;
   for (const t of due) {
     try {
-      const ctx = await loadAccessContext(t.createdBy, t.organizationId, dbx);
+      const ctx = await canPrepare(t, dbx);
       if (!ctx) {
+        // Avant, elle s'arrêtait sans que personne ne le sache.
         await dbx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
+        const users = await membersWith(dbx, t.organizationId, "purchases.manage", t.establishmentId, t.createdBy);
+        if (users.length)
+          await dbx.transaction(async (tx) =>
+            dispatchNotification(tx, t.organizationId, users, {
+              category: "commandes",
+              kind: "commande_recurrente",
+              title: `Commande récurrente non préparée : ${t.name}`,
+              body: "La personne qui l'avait créée ne commande plus pour ce restaurant. Ouvrez-la et enregistrez-la pour la reprendre à votre nom.",
+              href: "/achats/commandes/recurrentes",
+            }),
+          );
         continue;
       }
-      const r = await prepareFromTemplate(ctx, t.id, now, dbx);
+      const r = await prepareFromTemplate(ctx, t.id, now, dbx, true);
+      // Déjà préparée ou commandée : c'est fait pour aujourd'hui. Sinon, l'heure limite passée, la livraison suivante était
+      // préparée en plus le même jour (C03-184).
+      if (!r.created) await dbx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
       if (r.created) {
         prepared++;
-        await dbx.transaction(async (tx) =>
-          dispatchNotification(tx, t.organizationId, [t.createdBy], {
-            category: "commandes",
-            kind: "commande_recurrente",
-            title: `Commande récurrente prête à relire : ${t.name}`,
-            body: "ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.",
-            href: `/achats/commandes/${r.id}`,
-          }),
-        );
+        // Le brouillon existe déjà : une alerte impossible n'annonce pas « non préparée » (C12-087). Il reste dans « À faire ».
+        await (async () => {
+          const to = await recipients(t);
+          await dbx.transaction(async (tx) =>
+            dispatchNotification(tx, t.organizationId, to, {
+              category: "commandes",
+              establishmentId: t.establishmentId,
+              kind: "commande_recurrente",
+              title: `Commande récurrente prête à relire : ${t.name}`,
+              body: "ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.",
+              href: `/achats/commandes/${r.id}`,
+            }),
+          );
+        })().catch(logged("order-templates", undefined));
       }
     } catch (err) {
       console.error("[commandes récurrentes]", t.id, err);
@@ -364,7 +481,57 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         .set({ lastPreparedOn: day })
         .where(eq(T.id, t.id))
         .catch(logged("order-templates", undefined));
+      // Fournisseur archivé, plus aucun produit actif… : la personne l'apprend le matin même, pas au moment de la livraison.
+      const to = await recipients(t).catch(() => [t.createdBy]);
+      await dbx
+        .transaction(async (tx) =>
+          dispatchNotification(tx, t.organizationId, to, {
+            category: "commandes",
+            establishmentId: t.establishmentId,
+            kind: "commande_recurrente",
+            title: `Commande récurrente non préparée : ${t.name}`,
+            body: `${err instanceof DomainError ? err.message : "Une erreur technique a empêché la préparation du brouillon."} Passez la commande à la main si vous en avez besoin.`,
+            href: "/achats/commandes/recurrentes",
+          }),
+        )
+        .catch(logged("order-templates", undefined));
     }
   }
   return { prepared };
+}
+
+/** Brouillons préparés par une commande récurrente et jamais envoyés, livraison encore à venir (accueil « À faire »). */
+export async function recurringDrafts(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "purchases.view");
+  const ids = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!ids.length) return [];
+  const O = schema.purchaseOrders;
+  return dbx
+    .select({
+      id: O.id,
+      establishmentId: O.establishmentId,
+      supplier: schema.suppliers.name,
+      expectedDate: O.expectedDate,
+    })
+    .from(O)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        inArray(O.establishmentId, ids),
+        isNotNull(O.templateId),
+        eq(O.status, "draft"),
+        isNull(O.cancelledAt),
+        // Déjà soumise à un responsable : elle a sa propre ligne « à valider ».
+        isNull(O.approvalRequestedAt),
+        gte(O.expectedDate, today),
+      ),
+    )
+    .orderBy(O.expectedDate, O.id)
+    .limit(50);
 }

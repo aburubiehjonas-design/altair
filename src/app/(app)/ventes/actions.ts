@@ -1,4 +1,5 @@
 "use server";
+import { deMois } from "@/lib/home/dates";
 import { salesXlsxToCsv } from "@/lib/imports/sales-xlsx";
 import { PriceListError, readXlsxSheets } from "@/lib/imports/price-list";
 import { isCashpadSynthese, readCashpadSynthese } from "@/lib/imports/cashpad-synthese";
@@ -25,6 +26,7 @@ import { MAX_IMPORT_BYTES, type ImportIssue } from "@/lib/imports/sales-csv";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { ServerLinkError, setServerLink } from "@/lib/services/team/server-productivity";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 
@@ -42,7 +44,15 @@ export type ImportState =
     }
   | { status: "history"; message: string; fileName: string; establishmentId: string }
   | { status: "error"; message: string; errors: ImportIssue[]; warnings: ImportIssue[]; mapping?: MappingStep }
-  | { status: "mapping"; message: string; errors: ImportIssue[]; warnings: ImportIssue[]; mapping: MappingStep };
+  | {
+      status: "mapping";
+      message: string;
+      errors: ImportIssue[];
+      warnings: ImportIssue[];
+      mapping: MappingStep;
+      /** Posé par la page : l'envoi n'est pas parti, l'association reste à l'écran. */
+      coupe?: true;
+    };
 
 export interface MappingStep {
   headers: string[];
@@ -72,7 +82,7 @@ const monthLabel = (m: string) =>
     new Date(`${m}T00:00:00Z`),
   );
 function historyMessage(r: HistoryImportResult): string {
-  return `Export Cashpad reconnu (${r.reports.join(", ")}) : ${pluriel(r.months, "mois", "mois")} ${r.months > 1 ? "enregistrés" : "enregistré"} dans l'historique mensuel, de ${monthLabel(r.firstMonth)} à ${monthLabel(r.lastMonth)} (montants ${r.basis}). Ce sont des totaux par mois : ils servent aux comparaisons et ne sont jamais ajoutés aux ventes.`;
+  return `Export Cashpad reconnu (${r.reports.join(", ")}) : ${pluriel(r.months, "mois", "mois")} ${r.months > 1 ? "enregistrés" : "enregistré"} dans l'historique mensuel, ${deMois(monthLabel(r.firstMonth))} à ${monthLabel(r.lastMonth)} (montants ${r.basis}). Ce sont des totaux par mois : ils servent aux comparaisons et ne sont jamais ajoutés aux ventes.`;
 }
 
 export async function importSalesAction(_prev: ImportState, form: FormData): Promise<ImportState> {
@@ -100,7 +110,7 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
       errors: [],
       warnings: [],
     };
-  const bytes = Buffer.from(await file.arrayBuffer());
+  const bytes = Buffer.from(await octetsRecus(file));
   let content: string;
   if (/\.xlsx$/i.test(file.name)) {
     // v0.657.0 : un export « Synthèse » Cashpad (totaux par mois) va dans l'historique mensuel, jamais dans les ventes.
@@ -237,7 +247,7 @@ export async function revertImportAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     if (e instanceof SalesError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[ventes] annulation", e);
-    return { status: "error", message: "Erreur technique : rien n'a été annulé." };
+    return { status: "error", message: "Erreur technique : rien n'a été annulé. Réessayez dans un instant." };
   }
 }
 

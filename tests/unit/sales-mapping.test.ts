@@ -9,6 +9,8 @@ import {
   sniffCsv,
   suggestMapping,
 } from "@/lib/imports/sales-mapping";
+import { parseCovers } from "@/lib/imports/sales-csv";
+import { parseDateTime } from "@/lib/imports/sales-csv-v2";
 import { parseSalesImport } from "@/lib/imports/sales-format";
 
 // Export de caisse fictif (aucun format réel de logiciel supposé).
@@ -20,6 +22,16 @@ const EXPORT = [
 ].join("\n");
 
 describe("Import assisté d'un export de caisse (v0.102)", () => {
+  it("un prix sans colonne Quantité est proposé comme total de ligne ; une quantité vide est signalée (C19-126)", () => {
+    const headers = ["Date", "N° ticket", "Prix TTC", "Taux TVA"];
+    const m = suggestMapping(headers);
+    expect(m.amountMode).toBe("line_total");
+    expect(mappingProblems(m, headers)).toEqual([]);
+    const noQty = EXPORT.replace("Burger,1,", "Burger,,");
+    const c = convertWithMapping(noQty, suggestMapping(sniffCsv(noQty).headers));
+    expect(c.warnings.map((w) => w.message)).toContain("1 ligne sans quantité : prix compté une seule fois.");
+  });
+
   it("lit les en-têtes et le séparateur sans interpréter les données", () => {
     const s = sniffCsv(EXPORT);
     expect(s.delimiter).toBe(",");
@@ -126,6 +138,57 @@ describe("Import assisté d'un export de caisse (v0.102)", () => {
       fixedVatRate: null,
     });
     expect(c.errors[0]).toMatchObject({ line: 3 });
+  });
+  it("vente après minuit : rattachée à la soirée de la veille, et c'est dit (C19-078)", () => {
+    const m = {
+      columns: { date_heure: "quand", reference: "ticket", montant_ttc: "total", taux_tva: "tva" },
+      amountMode: "line_total" as const,
+      fixedVatRate: null,
+    };
+    const file =
+      "quand;ticket;total;tva\n2026-11-30 23:50;T1;11;10\n2026-12-01 00:30;T1;5;10\n2026-12-01 05:00;T2;4;10\n";
+    const c = convertWithMapping(file, m);
+    expect(c.warnings.map((w) => w.message).join(" ")).toMatch(/1 ligne vendue entre minuit et 5 h rattachée/);
+    const rows = parseSalesImport(c.content, { today: "2026-12-02", format: "v2" }).rows;
+    expect(rows.map((r) => [r.businessDate, r.soldTime])).toEqual([
+      ["2026-11-30", "23:50:00"],
+      ["2026-11-30", "00:30:00"],
+      ["2026-12-01", "05:00:00"],
+    ]);
+    // Une colonne « date » choisie à part fait foi : c'est la journée de la caisse.
+    const own = convertWithMapping("jour;quand;ticket;total;tva\n2026-12-01;2026-12-01 00:30;T1;5;10\n", {
+      ...m,
+      columns: { ...m.columns, date: "jour" },
+    });
+    expect(own.content).toContain("2026-12-01");
+    expect(own.warnings).toEqual([]);
+  });
+  it("horodatage international : ramené à l'heure de Paris, été comme hiver (C19-083)", () => {
+    expect(parseDateTime("2026-11-02T11:31:00.000Z")).toEqual({ date: "2026-11-02", time: "12:31:00" });
+    expect(parseDateTime("2026-07-02T10:31:05Z")).toEqual({ date: "2026-07-02", time: "12:31:05" });
+    expect(parseDateTime("2026-11-30T23:15:00Z")).toEqual({ date: "2026-12-01", time: "00:15:00" });
+    expect(parseDateTime("2026-11-02T12:31:00+01:00")).toEqual({ date: "2026-11-02", time: "12:31:00" });
+    expect(parseDateTime("2026-11-02T12:31:00+0100")).toEqual({ date: "2026-11-02", time: "12:31:00" });
+    expect(parseDateTime("2026-11-02 12:31:00.250")).toEqual({ date: "2026-11-02", time: "12:31:00" });
+    expect(parseDateTime("02/11/2026 12h31")).toEqual({ date: "2026-11-02", time: "12:31:00" });
+    expect(() => parseDateTime("2026-11-02T12:31:00+99:00")).toThrow(/décalage horaire/);
+    expect(() => parseDateTime("2026-11-02T25:31:00Z")).toThrow(/heure inexistante/);
+    const c = convertWithMapping("created_at;ticket;total;tva\n2026-11-30T23:15:00.000Z;T1;11;10\n", {
+      columns: { date_heure: "created_at", reference: "ticket", montant_ttc: "total", taux_tva: "tva" },
+      amountMode: "line_total",
+      fixedVatRate: null,
+    });
+    expect(c.errors).toEqual([]);
+    const [row] = parseSalesImport(c.content, { today: "2026-12-02", format: "v2" }).rows;
+    expect([row!.businessDate, row!.soldTime]).toEqual(["2026-11-30", "00:15:00"]);
+  });
+  it("couverts écrits « 2,0 » par un tableur : acceptés ; « 2,5 » ou « -1 » refusés (C19-085)", () => {
+    expect(["2", "2,0", "4.00", "0", "10000"].map(parseCovers)).toEqual([2, 2, 4, 0, 10000]);
+    expect(["2,5", "-1", "10001", "deux", "1e2"].map(parseCovers)).toEqual([null, null, null, null, null]);
+    const head = "date;reference;montant_ttc;taux_tva;couverts\n";
+    const v1 = parseSalesImport(`${head}2026-11-02;T1;11,00;10;2,0\n`, { today: "2026-12-02", format: "v1" });
+    expect(v1.errors).toEqual([]);
+    expect(v1.rows[0]!.covers).toBe(2);
   });
   it("lecture d'un profil enregistré : clés inconnues ignorées", () => {
     expect(readMapping({ columns: { date: "D", pirate: "x" }, amountMode: "autre", fixedVatRate: "33" })).toEqual({

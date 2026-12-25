@@ -27,7 +27,9 @@ import { inkRatio, qcVerdict, samplePages } from "@/lib/pdf-engine/qc";
 import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
 import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";
 import { frBytes } from "@/lib/pdf-engine/limits";
-import { applyEdits, parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import { applyEdits } from "@/lib/pdf-engine/tools";
+import { parseBbox, redactionHits } from "@/lib/pdf-engine/redact";
+import { parseTesseractTsv } from "@/lib/pdf-engine/helpers";
 import type { PreparedPdf } from "@/lib/pdf-engine/prepare";
 import { EDIT_LIMITS, parseEdits, shownSize, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
@@ -108,6 +110,7 @@ Times-Roman                          Type 1            Standard         no  no  
   });
   it("plages de pages françaises", () => {
     expect(parsePageRanges("1-3, 5, 8-fin", 9)).toEqual({ pages: [1, 2, 3, 5, 8, 9] });
+    expect(parsePageRanges("1–2, 4—fin", 5)).toEqual({ pages: [1, 2, 4, 5] });
     expect("error" in parsePageRanges("12", 3)).toBe(true);
     expect("error" in parsePageRanges("abc", 3)).toBe(true);
   });
@@ -210,6 +213,9 @@ describe("comparaison", () => {
 
 describe("signatures : verdict lisible", () => {
   const base: SignatureCheck = {
+    kind: "signature",
+    timestamped: false,
+    after: null,
     index: 0,
     signer: "Essai",
     issuer: "Essai",
@@ -229,6 +235,18 @@ describe("signatures : verdict lisible", () => {
     expect(signatureVerdict({ ...base, signatureOk: null, problem: "Format non pris en charge" }).status).toBe(
       "inconnu",
     );
+  });
+  it("pages changées depuis : nommées, retirées comprises ; rien de visible : valide", () => {
+    const later = (after: SignatureCheck["after"], more: Partial<SignatureCheck> = {}) =>
+      signatureVerdict({ ...base, coversWholeDocument: false, bytesAfter: 26, after, ...more });
+    expect(later({ content: [2, 5, 7], marks: [], removed: 1 }).label).toBe(
+      "Signature intacte, mais modifié APRÈS : contenu changé pages 2, 5 et 7, 1 page retirée",
+    );
+    expect(later({ content: [], marks: [3], removed: 0 }).status).toBe("complete");
+    expect(later({ content: [], marks: [], removed: 0 }, { kind: "horodatage" }).label).toBe(
+      "Horodatage intact, aucune page changée à l'affichage depuis",
+    );
+    expect(later({ content: [], marks: [], removed: 0 }, { digestOk: false }).status).toBe("invalide");
   });
 });
 
@@ -704,4 +722,11 @@ describe("contrôle d'une image produite et fichier de mots de passe", () => {
       await expect(qpdfArgFile(dir, ["--password=a\nb"])).rejects.toThrow(/retours à la ligne/);
     });
   });
+});
+
+it("OCR : un trait de tableau n'est pas du texte, un « | » écrit à la hauteur des mots le reste", () => {
+  const row = (n: number, h: number, t: string) =>
+    ["5", "1", "1", "1", "1", n, n * 50, "10", "40", h, "95", t].join("\t");
+  const tsv = ["entête", row(1, 21, "Qté"), row(2, 35, "|"), row(3, 21, "PU"), row(4, 24, "|"), row(5, 21, "HT")];
+  expect(parseTesseractTsv(tsv.join("\n"), 1).text).toBe("Qté PU | HT");
 });

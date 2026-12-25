@@ -1,10 +1,13 @@
+import { byNaturalName } from "@/lib/maintenance/choice";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { equipmentRegister } from "@/lib/services/compliance/maintenance";
+import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
+import { PREMISES, PREMISES_NAME, isPremises } from "@/lib/maintenance/rules";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { IssueForm } from "../forms";
@@ -20,14 +23,24 @@ export default async function ReportIssuePage({
   const s = await requirePage("maintenance.report");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const reg = est ? await equipmentRegister(s.ctx, est.id) : [];
-  const canManage = hasPermission(s.ctx, "maintenance.manage");
+  const [reg, open] = est
+    ? await Promise.all([equipmentRegister(s.ctx, est.id), listIssues(s.ctx, est.id, { openOnly: true })])
+    : [[], []];
+  const canAdd = hasPermission(s.ctx, "maintenance.manage") && hasPermission(s.ctx, "haccp.manage");
   return (
     <>
+      {!hasPermission(s.ctx, "compliance.view") && (
+        // L'équipe n'a pas le menu Administratif, donc pas de fil d'Ariane.
+        <Link
+          href={`/administratif/pannes?e=${est?.id ?? ""}`}
+          className="mb-1 inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline lg:min-h-8"
+        >
+          ‹ Pannes et entretien
+        </Link>
+      )}
       <PageHeader
-        eyebrow="ALTAIR Maintenance"
         title="Signaler une panne"
-        description="Choisissez l'équipement, la gravité, et ajoutez une photo si besoin : la direction est prévenue sur la page Alertes."
+        description="Choisissez l'équipement ou les locaux, la gravité, et ajoutez une photo si besoin. La direction reçoit une notification."
         actions={
           <EstablishmentPicker
             action="/maintenance/panne"
@@ -38,25 +51,45 @@ export default async function ReportIssuePage({
       />
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
-      ) : !reg.length ? (
-        <EmptyState
-          title="Aucun équipement"
-          action={
-            canManage ? (
-              <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">
-                Ajouter les équipements
-              </Link>
-            ) : undefined
-          }
-        >
-          Demandez à la direction d&apos;ajouter les équipements de l&apos;établissement.
-        </EmptyState>
       ) : (
-        <Card className="max-w-xl min-w-0">
+        <Card className="max-w-5xl min-w-0">
+          {!reg.length && (
+            <p className="mb-4 text-sm text-muted">
+              {canAdd ? (
+                <Link href={`/administratif/pannes?e=${est.id}`} className="text-accent hover:underline">
+                  Ajoutez vos équipements
+                </Link>
+              ) : (
+                "Demandez à la direction d'ajouter les équipements"
+              )}{" "}
+              pour signaler un four, une hotte ou un frigo.
+            </p>
+          )}
           <IssueForm
-            equipment={reg.map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location }))}
+            key={est.id}
+            establishmentId={est.id}
+            equipment={[
+              // En tête : après trente équipements, personne n'irait le chercher.
+              {
+                id: reg.find((r) => isPremises(r.equipment))?.equipment.id ?? PREMISES,
+                name: PREMISES_NAME,
+                location: null,
+              },
+              ...reg
+                .filter((r) => !isPremises(r.equipment))
+                // « Frigo 2 » avant « Frigo 10 », sans toucher à l'ordre choisi dans HACCP.
+                .sort((a, b) => a.equipment.position - b.equipment.position || byNaturalName(a.equipment, b.equipment))
+                .map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location })),
+            ]}
+            known={open.map((i) => ({
+              id: i.id,
+              equipmentId: i.equipmentId,
+              title: i.title,
+              reported: todayParis(i.reportedAt).split("-").reverse().join("/"),
+            }))}
             severities={ISSUE_SEVERITIES}
             selected={typeof sp.eq === "string" ? sp.eq : undefined}
+            subject={typeof sp.quoi === "string" ? sp.quoi.slice(0, 160) : undefined}
           />
         </Card>
       )}

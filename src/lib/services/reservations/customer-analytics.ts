@@ -3,7 +3,7 @@
  * calculés automatiquement sur les réservations rattachées aux fiches, croisés avec les ventes importées
  * (part des couverts identifiés, valeur estimée) quand la personne a le droit de voir la finance.
  */
-import { and, eq, inArray, isNull, isNotNull, lte } from "drizzle-orm";
+import { and, between, eq, gte, inArray, isNull, isNotNull, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
@@ -15,7 +15,9 @@ import {
   percentFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
-import { ANALYSIS_DAYS, analyzeClients, type CustomerStats } from "@/lib/customers/analytics";
+import { ANALYSIS_DAYS, analyzeClients, shiftDay, type CustomerStats } from "@/lib/customers/analytics";
+import { INACTIVE_DAYS } from "@/lib/marketing/rules";
+import { stampVisits } from "@/lib/services/reservations/visits";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 
@@ -40,7 +42,13 @@ export async function customerAnalysis(
     c = schema.customers;
   const rows = ids.length
     ? await dbx
-        .select({ customerId: r.customerId, day: r.day, status: r.status, covers: r.covers })
+        .select({
+          customerId: r.customerId,
+          establishmentId: r.establishmentId,
+          day: r.day,
+          status: r.status,
+          covers: r.covers,
+        })
         .from(r)
         .innerJoin(c, eq(c.id, r.customerId))
         .where(
@@ -125,6 +133,28 @@ export async function customerAnalysis(
     const res = await getOperatingResult(ctx, ids, period, dbx);
     const salesCovers = res.covers.value === null ? null : Number(res.covers.value);
     const both: Partial<FigureOpts> = { sources: [RESA, SALES], evidence: res.covers.evidence };
+    // Mêmes jours des deux côtés (C19-150) : une caisse reliée depuis un mois ne se compare pas à douze mois de réservations.
+    const S = schema.salesEntries;
+    const counted = await dbx
+      .selectDistinct({ establishmentId: S.establishmentId, day: S.businessDate })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, ctx.organizationId),
+          inArray(S.establishmentId, ids),
+          between(S.businessDate, period.from, period.to),
+          isNotNull(S.covers),
+        ),
+      );
+    const countedDays = new Set(counted.map((x) => `${x.establishmentId}|${x.day}`));
+    const known = analyzeClients(
+      rows.flatMap((x) =>
+        countedDays.has(`${x.establishmentId}|${x.day}`)
+          ? [{ customerId: x.customerId!, day: x.day, status: x.status, covers: x.covers }]
+          : [],
+      ),
+      today,
+    ).coversInWindow;
     figures.identified =
       salesCovers === null || salesCovers === 0
         ? missingFigure(
@@ -137,10 +167,10 @@ export async function customerAnalysis(
         : percentFigure(
             "clients.identified_covers",
             "Couverts identifiés",
-            Math.min(a.coversInWindow, salesCovers),
+            Math.min(known, salesCovers),
             salesCovers,
             o(
-              "couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées × 100 (plafonné à 100)",
+              "couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées × 100, sur les jours où les ventes ont des couverts (plafonné à 100)",
               { ...both, reliability: res.covers.reliability === "high" ? "medium" : "low" },
             ),
           );
@@ -198,7 +228,16 @@ export async function customerAnalysis(
         };
       });
   };
-  const [atRisk, top] = await Promise.all([people(a.atRisk), people(a.top)]);
+  // Venu dernièrement sans réserver, carte tamponnée : il n'est pas perdu de vue (C04-071).
+  const sp = stampVisits(dbx, ctx.organizationId, ids);
+  const lately = a.atRisk.length
+    ? await dbx
+        .select({ id: sp.customerId })
+        .from(sp)
+        .where(gte(sp.last, shiftDay(today, -INACTIVE_DAYS)))
+    : [];
+  const seen = new Set(lately.map((x) => x.id));
+  const [atRisk, top] = await Promise.all([people(a.atRisk.filter((s) => !seen.has(s.customerId))), people(a.top)]);
   const monthly = a.monthly.map((m) => {
     const mp = {
       from: `${m.month}-01` < period.from ? period.from : `${m.month}-01`,
@@ -215,7 +254,7 @@ export async function customerAnalysis(
       ),
       returningClients: countFigure(
         `clients.month.returning.${m.month}`,
-        "Revenus",
+        "De retour",
         m.returningClients,
         mo("clients venus dans le mois et déjà venus avant"),
       ),
@@ -227,5 +266,5 @@ export async function customerAnalysis(
       ),
     };
   });
-  return { period, days: ANALYSIS_DAYS, figures, monthly, atRisk, top, isDemo: !!org?.isDemo };
+  return { period, days: ANALYSIS_DAYS, figures, monthly, regulars: a.regulars, atRisk, top, isDemo: !!org?.isDemo };
 }

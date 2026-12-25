@@ -5,12 +5,15 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { listFeedback } from "@/lib/services/core/feedback";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { peutDemander } from "@/lib/ialtair/droits";
+import { isPlanningOnly } from "@/lib/team/access-parts";
 import { frDate } from "@/lib/format/date-heure";
-import { safePagePath } from "@/lib/feedback/rules";
+import { FEEDBACK_KINDS, safePagePath } from "@/lib/feedback/rules";
 import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { Alert, CardTitle } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
 import { SubmitForm } from "./forms";
+import { OngletsIaltair } from "../ialtair/onglets";
 import { Sky } from "./sky";
 import "./ciel.css";
 import { KindBadge, StatusBadge } from "@/components/feedback/thread";
@@ -26,6 +29,11 @@ export default async function IdeasPage({
   const s = await requirePage();
   const sp = await searchParams;
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
+  // Compte « Mon planning » seul, revenu d'une demande : le menu du bas ne ramène qu'aux horaires, jamais à « Moi ».
+  const back = from && from !== "/" ? from : isPlanningOnly(s.ctx) ? "/mon-planning/moi" : null;
+  // Depuis l'aide (audit 360°, chantier 17) : « Poser une question » arrive sur le bon type, avec ce qui a été cherché.
+  const kind = FEEDBACK_KINDS.find((k) => k.code === sp.type)?.code;
+  const subject = typeof sp.sujet === "string" ? sp.sujet.slice(0, 140) : "";
   const [{ items, page, pages }, ests, jar] = await Promise.all([
     listFeedback(s.ctx, undefined, Number.parseInt(String(sp.page), 10)),
     listEstablishments(s.ctx),
@@ -38,15 +46,20 @@ export default async function IdeasPage({
   );
   return (
     <div className="mx-auto max-w-4xl">
-      {from && from !== "/" && (
-        <Link href={from} className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg">
+      {back && (
+        <Link href={back} className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg">
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          Revenir où j&apos;étais
+          {from && from !== "/" ? "Revenir où j'étais" : "Revenir à Mon espace"}
         </Link>
       )}
       {sp.retiree === "1" && (
         <div className="mb-4">
           <Alert tone="success" title="Demande retirée." />
+        </div>
+      )}
+      {!s.tablet && !isPlanningOnly(s.ctx) && peutDemander(s.ctx) && (
+        <div className="mb-4">
+          <OngletsIaltair ici="equipe" depuis={from} />
         </div>
       )}
       <Sky grand className="px-3 pb-6 pt-24 sm:px-8 sm:pb-10 sm:pt-24">
@@ -57,9 +70,12 @@ export default async function IdeasPage({
           <span className="text-info">IA</span>.LTAIR
         </h1>
         <div className="scene mt-14 sm:mt-24">
-          <div className="glass">
+          <div className="glass relative">
             <SubmitForm
+              key={`${kind ?? ""}:${subject}`}
               pagePath={from}
+              defaultKind={kind}
+              defaultTitle={subject}
               establishments={establishments}
               defaultEstablishment={remembered && remembered !== "all" ? remembered : ""}
             />
@@ -67,7 +83,7 @@ export default async function IdeasPage({
         </div>
       </Sky>
       {items.length > 0 && (
-        <section className="mx-2 mt-8 sm:mx-8" data-my-requests>
+        <section id="mes-demandes" className="mx-2 mt-8 scroll-mt-20 sm:mx-8" data-my-requests>
           <CardTitle>Demandes envoyées</CardTitle>
           <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
             {items.map((it) => (

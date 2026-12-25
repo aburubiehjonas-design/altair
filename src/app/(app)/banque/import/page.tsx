@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listAccounts, listImports } from "@/lib/services/finance/bank";
+import { listAccounts } from "@/lib/services/finance/bank";
+import { listImports } from "@/lib/services/finance/bank-releves";
 import { ActionForm } from "@/components/ui/action-form";
 import { deleteImportAction } from "../actions";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -102,7 +103,7 @@ export default async function ImportPage({
                         action={deleteImportAction}
                         hidden={{ id: i.id, establishmentId: est.id }}
                         submit="Supprimer ce relevé"
-                        confirm={`Supprimer le relevé « ${i.fileName} » et ses ${pluriel(i.operations, "opération")} ?`}
+                        confirm={`Supprimer le relevé « ${i.fileName} » et ses ${pluriel(i.operations, "opération")} ? Les factures payées par ces opérations redeviennent à payer. Vous pourrez importer le fichier de nouveau.`}
                         className="space-y-0!"
                         buttonClass="inline-flex h-10 items-center rounded-btn border border-danger/25 px-3 text-xs font-semibold text-danger hover:bg-danger/8 disabled:opacity-50"
                       />

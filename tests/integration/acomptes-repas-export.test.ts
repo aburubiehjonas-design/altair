@@ -1,17 +1,12 @@
 /** v0.267 : acomptes (demande du salarié, décision), saisies sur salaire, repas AN par jour dans l'export du mois. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  monthPlanningData,
-  monthPlanningPdf,
-  monthPlanningXlsx,
-  updateShift,
-} from "@/lib/services/team/planning";
+import { createShift, updateShift } from "@/lib/services/team/planning";
+import { monthPlanningData, monthPlanningPdf, monthPlanningXlsx } from "@/lib/services/team/planning-export-mois";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
@@ -20,11 +15,13 @@ import {
   decideAdvance,
   deleteDeduction,
   listDeductions,
+  markAdvancePaid,
   monthDeductions,
   myAdvances,
   requestAdvance,
 } from "@/lib/services/team/payroll-deductions";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -63,7 +60,7 @@ beforeAll(async () => {
     })
   ).id;
   const g = await grantEmployeeAccess(A.ctx, lina);
-  const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  const s = await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.9", userAgent: "vitest" });
   linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
 });
 afterAll(async () => {
@@ -81,7 +78,16 @@ describe("acomptes et saisies sur salaire", () => {
     expect(l.pending).toHaveLength(1);
     await expect(decideAdvance({ ...A.ctx, role: "manager" }, r.id, true)).rejects.toThrow(PermissionDeniedError);
     await expect(decideAdvance(B.ctx, r.id, true)).rejects.toThrow(PayrollDeductionError);
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "acompte_demande"), isNull(schema.notifications.readAt)))
+      ).length;
+    const before = await unread();
     await decideAdvance(A.ctx, r.id, true);
+    expect([before, await unread()]).toEqual([1, 0]);
     await expect(decideAdvance(A.ctx, r.id, false)).rejects.toThrow(/déjà/);
     expect((await myAdvances(linaCtx))[0]!.status).toBe("accepte");
     const log = await db
@@ -89,6 +95,30 @@ describe("acomptes et saisies sur salaire", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "payroll.acompte.accept")));
     expect(log).toHaveLength(1);
+  });
+
+  it("acompte accordé puis supprimé : jamais s'il vient d'être versé, et le salarié est prévenu (C02-123)", async () => {
+    const annonces = () =>
+      db
+        .select({ title: schema.notifications.title, body: schema.notifications.body })
+        .from(schema.notifications)
+        .where(and(eq(schema.notifications.userId, linaCtx.userId), eq(schema.notifications.title, "Acompte annulé")));
+    const r = await requestAdvance(linaCtx, { month: "2027-01", amount: "120" });
+    await decideAdvance(A.ctx, r.id, true);
+    // Un collègue note le versement pendant que l'autre page affiche encore « à verser ».
+    await markAdvancePaid(A.ctx, r.id, "2027-01-10");
+    await expect(deleteDeduction(A.ctx, r.id, db, { unpaidOnly: true })).rejects.toThrow(/noté versé/);
+    expect((await myAdvances(linaCtx)).some((a) => a.id === r.id)).toBe(true);
+    expect(await annonces()).toEqual([]);
+    await markAdvancePaid(A.ctx, r.id, null);
+    await deleteDeduction(A.ctx, r.id, db, { unpaidOnly: true });
+    expect((await myAdvances(linaCtx)).some((a) => a.id === r.id)).toBe(false);
+    expect(await annonces()).toEqual([
+      {
+        title: "Acompte annulé",
+        body: "120 € sur 01/2027 : il ne sera pas déduit de votre paie",
+      },
+    ]);
   });
 
   it("saisie sur salaire sur une période, totaux du mois au centime", async () => {
@@ -207,13 +237,7 @@ describe("acomptes et saisies sur salaire", () => {
 describe("signature du planning par semaine ou par mois (v0.272)", () => {
   it("envoi par le responsable, signature tracée une fois puis d'un clic, mois qui couvre la semaine, re-signature, journal de preuve", async () => {
     const S = await import("@/lib/services/team/planning-signatures");
-    const b = Buffer.alloc(33);
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-    b.writeUInt32BE(13, 8);
-    b.write("IHDR", 12, "ascii");
-    b.writeUInt32BE(200, 16);
-    b.writeUInt32BE(80, 20);
-    const PNG = `data:image/png;base64,${b.toString("base64")}`;
+    const PNG = testPngDataUrl(200, 80);
     const meta = { ip: "203.0.113.7", userAgent: "Test/1.0 (iPhone)" };
     const monday = "2027-01-04";
     const sh = await createShift(A.ctx, {
@@ -250,7 +274,11 @@ describe("signature du planning par semaine ou par mois (v0.272)", () => {
     // Première signature : tracé obligatoire, puis gardé.
     expect(await S.mySignatureOnFile(linaCtx)).toBeNull();
     await expect(S.signMyPeriod(linaCtx, "semaine", monday, null, meta)).rejects.toThrow(/Tracez/);
-    await S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta);
+    // Horaires changés depuis l'ouverture de la page : rien n'est signé (appli Planning, tour 10).
+    await expect(S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta, undefined, "ancienne")).rejects.toThrow(
+      /viennent d'être modifiés/,
+    );
+    await S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta, undefined, pending[0]!.hash);
     expect(await S.mySignatureOnFile(linaCtx)).not.toBeNull();
     st = await S.weekSignatures(A.ctx, est, monday);
     expect(st.get(lina)!.status).toBe("signe");

@@ -26,7 +26,7 @@ export default async function NewProductPage() {
         actions={
           <Link
             href={isCentralPurchasing(s.user) ? "/stocks" : "/achats/mercuriales"}
-            className="text-sm text-muted hover:text-fg"
+            className="text-sm text-muted hover:text-fg max-sm:hidden"
           >
             ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
           </Link>

@@ -17,7 +17,7 @@ export async function acceptInviteAction(_p: WelcomeState, f: FormData): Promise
   const token = String(f.get("token") ?? ""),
     password = String(f.get("password") ?? ""),
     confirm = String(f.get("confirm") ?? "");
-  if (!token || token.length > 256) return { error: "Lien invalide." };
+  if (!token || token.length > 256) return { error: "Ce lien ne fonctionne pas : demandez-en un nouveau." };
   if (password !== confirm) return { error: "Les mots de passe ne correspondent pas." };
   let session;
   try {

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
-import { Mail } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { D, formatEUR, Money } from "@/lib/finance";
-import { ORDER_STATUS_LABELS, OrderError, type OrderStatus } from "@/lib/services/purchasing/orders";
+import { formatEUR, Money } from "@/lib/finance";
+import { ORDER_STATUS_LABELS, OrderError, type OrderStatus } from "@/lib/services/purchasing/orders-commun";
 import { GROUP_STATUS, getOrderGroup, groupEmailText } from "@/lib/services/purchasing/order-groups";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { ActionForm } from "@/components/ui/action-form";
@@ -15,18 +16,29 @@ import {
   Badge,
   Card,
   CardTitle,
+  Input,
   Label,
   PageHeader,
   Select,
   buttonClass,
   tableClass,
 } from "@/components/ui/primitives";
-import { addEstablishmentAction, cancelGroupAction, sendGroupAction } from "../actions";
+import {
+  addEstablishmentAction,
+  cancelGroupAction,
+  confirmGroupAction,
+  sendGroupAction,
+  setGroupDateAction,
+} from "../actions";
+import { telHref } from "@/components/purchasing/order-mail-notice";
+import { todayParis } from "@/lib/web/scope";
+import { francoAmount } from "@/lib/purchasing/franco";
+import { lineQuantityText } from "@/lib/purchasing/order-note";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Commande groupée" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const fr = (v: D | string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
 const small =
   "inline-flex h-8 items-center rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-meta font-semibold";
 
@@ -46,12 +58,17 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
       <OtherEstablishment what="commande groupée" back="/achats/commandes-groupees" backLabel="Commandes groupées" />
     );
   const d = loaded;
-  const { group: g, supplier, orders, items, totals } = d;
+  const { group: g, status, unpriced, supplier, orders, items, totals } = d;
   const manage = hasPermission(s.ctx, "purchases.manage");
   const draft = g.status === "draft";
-  const mail = g.status === "sent" && supplier.email ? groupEmailText(d, s.org.name) : null;
+  // Même destinataire que les bons simples : la boîte « commandes » du fournisseur, sinon l'e-mail de sa fiche.
+  const boxes = orderMailboxes(supplier);
+  // Rien à transmettre quand tous les bons sont reçus ou annulés.
+  const toSend = status === "sent" && orders.some(({ order: o }) => o.status === "sent" || o.status === "confirmed");
+  const waiting = orders.some(({ order: o }) => o.status === "sent");
+  const mail = toSend && boxes.length ? groupEmailText(d, s.org.name) : null;
   const mailto = mail
-    ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
+    ? `mailto:${boxes.join(",")}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
     : null;
   const others =
     manage && draft
@@ -67,8 +84,8 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
         meta={`${pluriel(orders.length, "établissement")} · livraison le ${day(g.expectedDate)}${g.comment ? ` · ${g.comment}` : ""}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={g.status === "sent" ? "warning" : g.status === "cancelled" ? "danger" : "neutral"}>
-              {GROUP_STATUS[g.status]}
+            <Badge tone={status === "sent" ? "warning" : status === "cancelled" ? "danger" : "neutral"}>
+              {GROUP_STATUS[status]}
             </Badge>
             {mailto && (
               <a href={mailto} className={buttonClass("secondary", "sm")}>
@@ -81,21 +98,82 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           </div>
         }
       />
-      {g.status === "sent" && !supplier.email && (
+      {toSend && waiting && (
         <div className="mb-4">
           <Alert
             tone="info"
-            title="Pas d'adresse e-mail sur la fiche du fournisseur : transmettez les bons imprimables de chaque établissement."
+            title={
+              mailto
+                ? "Commande validée, pas encore chez le fournisseur : envoyez-lui l'e-mail prérempli (bouton ci-dessus)."
+                : "Pas d'adresse e-mail sur la fiche du fournisseur : transmettez les bons imprimables de chaque établissement."
+            }
+          >
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {supplier.phone && (
+                <a href={telHref(supplier.phone)} className={buttonClass("secondary", "sm")} data-group-call>
+                  <Phone className="h-4 w-4" aria-hidden /> Appeler {supplier.phone}
+                </a>
+              )}
+              {manage && (
+                <ActionForm
+                  action={confirmGroupAction}
+                  uneFois
+                  hidden={{ id: g.id }}
+                  submit="Le fournisseur a confirmé"
+                  buttonClass={small}
+                />
+              )}
+            </div>
+          </Alert>
+        </div>
+      )}
+      {manage && draft && (
+        <ActionForm
+          action={setGroupDateAction}
+          hidden={{ id: g.id }}
+          submit="Changer la date"
+          buttonClass={small}
+          className="mb-4 flex flex-wrap items-end gap-2 space-y-0"
+        >
+          <div>
+            <Label htmlFor="g-date">Livraison pour tous les établissements</Label>
+            <Input
+              key={g.expectedDate}
+              id="g-date"
+              name="expectedDate"
+              type="date"
+              min={todayParis()}
+              defaultValue={g.expectedDate}
+              required
+              className="w-44!"
+            />
+          </div>
+        </ActionForm>
+      )}
+      {manage && unpriced.length > 0 && (
+        <div className="mb-4" data-group-unpriced>
+          <Alert
+            tone="warning"
+            title={`${pluriel(unpriced.length, "produit")} à 0 € : ${unpriced.slice(0, 5).join(", ")}${unpriced.length > 5 ? ` et ${pluriel(unpriced.length - 5, "autre")}` : ""}. Saisissez ${unpriced.length > 1 ? "leur prix" : "son prix"} avec « Compléter » avant de valider.`}
+          />
+        </div>
+      )}
+
+      {d.franco && !d.franco.ok && (
+        <div className="mb-4">
+          <Alert
+            tone="warning"
+            title={`Minimum de ${supplier.name} non atteint : ${francoAmount(d.franco.franco.unit, d.franco.franco.min)} pour l'ensemble des établissements, encore ${francoAmount(d.franco.franco.unit, d.franco.missing)}.`}
           />
         </div>
       )}
 
       <Card className="mb-6">
-        <CardTitle hint="Les frais de livraison de la commande unique sont répartis au prorata du montant de chaque établissement.">
+        <CardTitle hint="Les frais de livraison sont partagés entre les établissements, selon le montant de chacun.">
           Bons par établissement
         </CardTitle>
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
             <thead>
               <tr>
                 <th>Établissement</th>
@@ -110,11 +188,19 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
               {orders.map(({ order: o, establishment: e, lines }) => (
                 <tr key={o.id} data-group-order={e.name}>
                   <td className="font-medium">{e.name}</td>
-                  <td className="num text-right">{lines.length}</td>
-                  <td className="num text-right">{formatEUR(Money.of(o.linesHt))}</td>
-                  <td className="num text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</td>
-                  <td className="num text-right font-medium">{formatEUR(Money.of(o.totalHt))}</td>
-                  <td>
+                  <td data-label="Produits" className="num text-right">
+                    {lines.length}
+                  </td>
+                  <td data-label="Montant HT" className="num text-right">
+                    {formatEUR(Money.of(o.linesHt))}
+                  </td>
+                  <td data-label="Part de livraison" className="num text-right">
+                    {formatEUR(Money.of(o.deliveryFeeHt))}
+                  </td>
+                  <td data-label="Total HT" className="num text-right font-medium">
+                    {formatEUR(Money.of(o.totalHt))}
+                  </td>
+                  <td className="case-large">
                     <Link href={`/achats/commandes/${o.id}`} className="text-accent">
                       {o.number ?? (draft && manage ? "Compléter" : "Brouillon")}
                     </Link>{" "}
@@ -125,9 +211,15 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
               <tr className="font-semibold">
                 <td>Total</td>
                 <td />
-                <td className="num text-right">{formatEUR(totals.linesHt)}</td>
-                <td className="num text-right">{formatEUR(totals.feeHt)}</td>
-                <td className="num text-right">{formatEUR(totals.totalHt)}</td>
+                <td data-label="Montant HT" className="num text-right">
+                  {formatEUR(totals.linesHt)}
+                </td>
+                <td data-label="Part de livraison" className="num text-right">
+                  {formatEUR(totals.feeHt)}
+                </td>
+                <td data-label="Total HT" className="num text-right">
+                  {formatEUR(totals.totalHt)}
+                </td>
                 <td />
               </tr>
             </tbody>
@@ -159,21 +251,21 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
         <CardTitle hint="Ce que le fournisseur prépare au total.">Total par produit</CardTitle>
         {!items.length ? (
           <p className="text-sm text-muted">
-            Aucun produit pour l&apos;instant : complétez les bons des établissements.
+            {draft && manage
+              ? "Les bons sont vides : aucune quantité n'est à recommander chez ce fournisseur pour cette date, ou les produits ont été retirés. Touchez « Compléter » à côté d'un établissement pour ajouter ses produits : la validation apparaîtra ensuite ici."
+              : "Aucun produit pour l'instant : complétez les bons des établissements."}
           </p>
         ) : (
           <ul className="divide-y divide-border text-sm">
             {items.map((i) => (
-              <li key={i.name} className="flex justify-between py-2">
+              <li key={i.name} className="flex justify-between gap-3 py-2">
                 <span>
                   {i.name}
                   {i.supplierRef ? <span className="text-xs text-muted"> · réf. {i.supplierRef}</span> : null}
                 </span>
-                <span className="num">
-                  {i.packs
-                    ? `${fr(i.packs)} ${(i.packLabel ?? "colis").toLowerCase()} de ${fr(i.packSize!)} ${i.unit}`
-                    : `${fr(i.quantity)} ${i.unit}`}{" "}
-                  · {formatEUR(i.lineHt.round())}
+                <span className="num text-right">
+                  {lineQuantityText(i, i.unit)} ·{" "}
+                  <span className="whitespace-nowrap">{formatEUR(i.lineHt.round())}</span>
                 </span>
               </li>
             ))}
@@ -183,19 +275,22 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
 
       {manage && draft && (
         <div className="flex flex-wrap gap-3">
-          <ActionForm
-            action={sendGroupAction}
-            hidden={{ id: g.id }}
-            submit="Valider la commande groupée"
-            pending="Validation…"
-            confirm="Valider et numéroter tous les bons ? Les bons vides seront retirés."
-          />
+          {items.length > 0 && (
+            <ActionForm
+              action={sendGroupAction}
+              uneFois
+              hidden={{ id: g.id }}
+              submit="Valider la commande groupée"
+              pending="Validation…"
+              confirm="Valider et numéroter tous les bons ? Les bons vides seront retirés."
+            />
+          )}
           <ActionForm
             action={cancelGroupAction}
             hidden={{ id: g.id }}
             submit="Annuler"
             buttonClass={small}
-            confirm="Annuler la commande groupée et supprimer ses brouillons ?"
+            confirm="Annuler la commande groupée ? Ses brouillons sont supprimés. Rien n'a encore été envoyé aux fournisseurs."
           />
         </div>
       )}

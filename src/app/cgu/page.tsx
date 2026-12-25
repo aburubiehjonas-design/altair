@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import {
-  ALL_MODULES_PRICE_CENTS,
+  COMMITMENT_MONTHS,
   GROUP_DISCOUNT_PERCENT,
   GROUP_MIN_ESTABLISHMENTS,
   LAUNCH_MONTHS,
   LAUNCH_PLACES,
-  MODULE_PRICE_CENTS,
   TRIAL_MONTHS,
-  priceCents,
+  VAT_PERCENT,
+  monthQuote,
+  priceLabel,
 } from "@/lib/billing/pricing";
-import { GRACE_DAYS, SHORT_GRACE_DAYS } from "@/lib/billing/state";
+import { ADDED_PLACE_DAYS, COLLECT_DAY, ISSUE_DAY, NOTICE_DAYS } from "@/lib/billing/calendar";
+import { GRACE_DAYS } from "@/lib/billing/state";
 import { EDITOR } from "@/lib/site/legal";
 
 export const metadata: Metadata = {
@@ -20,10 +22,19 @@ export const metadata: Metadata = {
   alternates: { canonical: "/cgu" },
 };
 
-/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation à l'époque, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. v0.950 : offre payante (art. 4 Prix, essai et paiement, art. 12 et 19), « membre » au lieu de « client » (décisions du porteur du 21/12). */
+/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation à l'époque, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. Décembre 2026 : offre payante à 249 € avec engagement d'un an et prélèvement (art. 4, 12 et 19), « membre » au lieu de « client » (décisions du porteur des 21 et 25/12). */
 export default function CguPage() {
   return (
-    <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
+    <LegalPage
+      title="Conditions générales d'utilisation d'ALTAIR"
+      essentials={[
+        "Vos données restent les vôtres, et vous pouvez les télécharger depuis ALTAIR.",
+        `ALTAIR est gratuit pendant une première période, puis coûte ${priceLabel(monthQuote().ht)} hors taxes par mois et par restaurant, avec un engagement d'un an. Rien n'est facturé sans votre signature.`,
+        "Sans abonnement, vous arrêtez quand vous voulez. Avec un abonnement, vous demandez l'arrêt en ligne jusqu'à un mois avant la fin de l'engagement.",
+        "ALTAIR aide sans décider : vous vérifiez les chiffres et les documents, et vous restez responsable de vos obligations.",
+        "Le service est fourni tel quel, sans garantie de disponibilité : gardez vos propres copies des documents importants.",
+      ]}
+    >
       <section>
         <h2>1. Objet</h2>
         <p>
@@ -74,73 +85,82 @@ export default function CguPage() {
             exemple pour un restaurant qui a changé de propriétaire.
           </li>
           <li>
-            <strong>Prix</strong> : {priceCents(MODULE_PRICE_CENTS)} hors taxes par module, par établissement et par
-            mois, ou {priceCents(ALL_MODULES_PRICE_CENTS)} hors taxes par établissement et par mois pour tous les
-            modules. La TVA s&apos;ajoute au taux en vigueur. Le nombre d&apos;établissements facturés est celui des
-            établissements créés dans le compte. Un établissement correspond à un seul lieu : gérer plusieurs
-            restaurants dans un seul établissement est un manquement (article 20).
+            <strong>Prix</strong> : {priceLabel(monthQuote().ht)} hors taxes par restaurant et par mois, tous les
+            modules compris, soit {priceLabel(monthQuote().ttc)} avec la TVA de {VAT_PERCENT} %. Un établissement créé
+            dans ALTAIR correspond à un seul lieu : gérer plusieurs restaurants dans un seul établissement est un
+            manquement (article 20).
           </li>
           <li>
-            <strong>Sans engagement</strong> : l&apos;abonnement est mensuel et se renouvelle chaque mois. Le membre
-            peut le résilier à tout moment depuis Réglages, Abonnement ; il prend fin au terme du mois payé, sans frais
-            ni remboursement du mois commencé.
+            <strong>Tarif groupe</strong> : dès que {GROUP_MIN_ESTABLISHMENTS} restaurants d&apos;un même compte sont
+            abonnés, une remise de {GROUP_DISCOUNT_PERCENT} % s&apos;applique automatiquement à chaque facture émise
+            ensuite. Elle prend fin quand il n&apos;en reste qu&apos;un.
           </li>
           <li>
-            <strong>Un abonnement et une facture par établissement</strong> : chaque établissement du compte a son
-            abonnement, avec les mêmes modules, et sa facture au nom de sa société. Un établissement ajouté est abonné
-            avec le moyen de paiement déjà enregistré pour sa société. Si elle n&apos;en a pas, le membre a {GRACE_DAYS}{" "}
-            jours pour l&apos;ajouter ou pour supprimer cet établissement, puis l&apos;accès du compte s&apos;arrête.
-            Supprimer puis recréer un établissement ne fait pas repartir ce délai.
+            <strong>Souscription</strong> : le propriétaire du compte s&apos;abonne dans Réglages, Abonnement. Il
+            indique l&apos;IBAN de sa société, lit les conditions et le mandat de prélèvement, puis signe en ligne. Le
+            document signé précise le prix, les dates et le premier paiement ; il est envoyé par e-mail. Chaque
+            restaurant a son abonnement et sa facture, au nom de sa société. Le membre indique le SIREN exact de chaque
+            société.
           </li>
           <li>
-            <strong>Tarif groupe</strong> : dès que {GROUP_MIN_ESTABLISHMENTS} établissements d&apos;un même compte sont
-            abonnés, une remise de {GROUP_DISCOUNT_PERCENT} % s&apos;applique automatiquement à chacun, sans engagement.
-            Elle prend effet à la facture suivante pour un établissement déjà abonné. Elle prend fin quand il n&apos;en
-            reste qu&apos;un.
+            <strong>Engagement d&apos;un an</strong> : l&apos;abonnement est conclu pour {COMMITMENT_MONTHS} mois à
+            partir du premier jour payant, plus la fin du mois en cours s&apos;il a déjà commencé. Il reprend ensuite
+            pour {COMMITMENT_MONTHS} mois à chaque échéance. L&apos;éditeur le rappelle par e-mail environ deux mois
+            avant ; si ce rappel n&apos;est pas parti à temps, l&apos;abonnement continue seulement de mois en mois.
           </li>
           <li>
-            <strong>Changement de formule</strong> : un module ou un établissement ajouté est facturé tout de suite,
-            pour les jours qui restent dans le mois payé. Un module ou un établissement retiré reste ouvert et payé
-            jusqu&apos;à la fin de ce mois, sans remboursement, puis n&apos;est plus facturé.
+            <strong>Arrêt</strong> : le membre demande l&apos;arrêt en ligne, sans motif ni frais, jusqu&apos;à un mois
+            avant l&apos;échéance. L&apos;accès et les paiements continuent jusqu&apos;à la fin de l&apos;engagement en
+            cours. Le membre peut arrêter sans attendre, et sans rien devoir pour la suite, si l&apos;éditeur cesse le
+            service ou manque gravement à ses obligations.
           </li>
           <li>
-            <strong>Paiement et factures</strong> : le paiement se fait d&apos;avance, chaque mois, par carte bancaire
-            ou prélèvement SEPA, par l&apos;intermédiaire du prestataire de paiement Stripe. Le premier paiement a lieu
-            à la fin de la période gratuite. Une facture est mise à la disposition du membre à chaque paiement, sous
-            forme numérique, et le membre accepte ce format. Dès l&apos;activation de ce service, et au plus tard à la
-            date fixée par la loi, elle lui est aussi transmise en facture électronique par une plateforme agréée par
-            l&apos;État. Le membre indique pour cela le SIREN exact de chaque société. Aucun escompte n&apos;est accordé
-            pour paiement anticipé.
+            <strong>Paiement d&apos;avance</strong> : chaque mois se paie avant de commencer, par prélèvement SEPA fait
+            par {EDITOR.name}. La facture part le {ISSUE_DAY} et le prélèvement a lieu le {COLLECT_DAY}, ou le premier
+            jour ouvré suivant, pour le mois d&apos;après. Le membre est prévenu par e-mail au moins {NOTICE_DAYS} jours
+            avant. Un premier mois demandé trop tard pour le prélèvement, ou un prélèvement refusé, se règle par
+            virement.
           </li>
           <li>
-            <strong>Prélèvement SEPA</strong> : en donnant son IBAN, le membre signe un mandat qui autorise Stripe à
-            envoyer des instructions à sa banque, et sa banque à débiter son compte. Il est prévenu par e-mail avant
-            chaque débit. Il peut demander à sa banque le remboursement d&apos;un prélèvement dans les huit semaines qui
-            suivent le débit ; la somme reste alors due si le service a été fourni.
+            <strong>Remboursement d&apos;un prélèvement</strong> : le membre peut demander à sa banque le remboursement
+            dans les huit semaines qui suivent le débit. La somme reste due si le service a été fourni. Un membre qui
+            n&apos;est pas d&apos;accord avec une facture écrit d&apos;abord à l&apos;éditeur.
           </li>
           <li>
-            <strong>Retard</strong> : en cas de paiement refusé, le membre est prévenu et a {GRACE_DAYS} jours pour
-            régulariser, ou {SHORT_GRACE_DAYS} jours si c&apos;est son tout premier paiement, puis l&apos;accès
-            s&apos;arrête. Les factures déjà émises restent dues : elles se règlent avant de reprendre un abonnement,
-            même avec un nouveau compte de la même entreprise. Toute somme en retard porte intérêt à trois fois le taux
-            d&apos;intérêt légal, et une indemnité forfaitaire de 40 € pour frais de recouvrement est due (Code de
-            commerce, art. L441-10 et D441-5).
+            <strong>Sans paiement, pas d&apos;accès</strong> : l&apos;accès du compte se ferme le premier jour du mois
+            impayé, ou tout de suite si ce mois a commencé. Le membre est prévenu par e-mail. Rien n&apos;est effacé,
+            les données restent téléchargeables et l&apos;accès rouvre dès que le paiement est reçu. Les mois de
+            l&apos;engagement restent dus, et une dette se règle avant de reprendre un abonnement, même avec un nouveau
+            compte de la même entreprise.
           </li>
           <li>
-            <strong>Paiement contesté</strong> : un membre qui n&apos;est pas d&apos;accord avec une facture écrit
-            d&apos;abord à l&apos;éditeur. Si un paiement est repris par la banque du membre, la somme redevient due :
-            le membre a {GRACE_DAYS} jours pour la régler, puis l&apos;accès et l&apos;abonnement s&apos;arrêtent.
+            <strong>Retard</strong> : toute somme en retard porte intérêt à trois fois le taux d&apos;intérêt légal, et
+            une indemnité forfaitaire de 40 € pour frais de recouvrement est due (Code de commerce, art. L441-10 et
+            D441-5). Aucun escompte n&apos;est accordé pour paiement anticipé.
           </li>
           <li>
-            <strong>Fin de la période gratuite</strong> : le membre est prévenu par e-mail avant la fin. Sans abonnement
-            à cette date, l&apos;accès de son équipe s&apos;arrête et rien n&apos;est facturé. Les envois, publications
-            et synchronisations automatiques s&apos;arrêtent avec l&apos;accès. Le propriétaire peut encore se connecter
-            pour s&apos;abonner, télécharger ses données ou fermer son compte. L&apos;éditeur garde les données au moins
-            90 jours après l&apos;arrêt, puis peut fermer le compte après un préavis de 30 jours par e-mail.
+            <strong>Restaurant ajouté</strong> : quand un compte est abonné, chaque restaurant ajouté doit l&apos;être
+            aussi. Le membre a {GRACE_DAYS} jours pour l&apos;abonner ou le supprimer, puis l&apos;accès du compte se
+            ferme. Supprimer puis recréer un restaurant ne fait pas repartir ce délai. Si le compte est à jour, le
+            premier virement de ce restaurant se règle dans les {ADDED_PLACE_DAYS} jours.
           </li>
           <li>
-            <strong>Changement de prix</strong> : un nouveau prix est annoncé par e-mail au moins 30 jours à
-            l&apos;avance. Le membre qui le refuse peut résilier avant son entrée en vigueur.
+            <strong>Factures</strong> : elles sont envoyées par e-mail sous forme électronique, et le membre accepte ce
+            format. Au plus tard à la date fixée par la loi, elles lui sont aussi transmises par une plateforme agréée
+            par l&apos;État.
+          </li>
+          <li>
+            <strong>Fin de la période gratuite</strong> : la période gratuite se termine toujours avec un mois. Le
+            membre est prévenu par e-mail avant la fin. Sans abonnement à cette date, l&apos;accès de son équipe se
+            ferme et rien n&apos;est facturé. Les envois, publications et synchronisations automatiques s&apos;arrêtent
+            avec l&apos;accès. Le propriétaire peut encore se connecter pour s&apos;abonner, télécharger ses données ou
+            fermer son compte. L&apos;éditeur garde les données au moins 90 jours après la fermeture de l&apos;accès,
+            puis peut fermer le compte après un préavis de 30 jours par e-mail.
+          </li>
+          <li>
+            <strong>Changement de prix</strong> : un nouveau prix ne change pas un engagement en cours. Il
+            s&apos;applique à la reprise suivante, s&apos;il a été annoncé avec le rappel. Le membre qui le refuse
+            demande l&apos;arrêt avant l&apos;échéance.
           </li>
         </ul>
       </section>
@@ -291,7 +311,8 @@ export default function CguPage() {
       <section>
         <h2>12. Fin d&apos;utilisation</h2>
         <p>
-          Le membre peut arrêter à tout moment, sans frais. S&apos;il a un abonnement, il le résilie d&apos;abord. Il
+          Un membre sans abonnement peut arrêter à tout moment, sans frais. Un membre abonné demande d&apos;abord
+          l&apos;arrêt de son abonnement (article 4) et ferme son compte une fois l&apos;engagement terminé. Il
           télécharge ses données depuis ALTAIR (exports des registres, plannings, relevés…), puis demande la fermeture
           de son compte. Ses données sont alors supprimées dans les 30 jours, sauf celles que la loi impose de garder.
           L&apos;éditeur peut suspendre un compte utilisé contre ces conditions, après avoir prévenu le membre sauf

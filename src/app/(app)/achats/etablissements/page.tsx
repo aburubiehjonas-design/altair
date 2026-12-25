@@ -1,9 +1,14 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { COMPARISON_KPIS, type ComparisonKpi } from "@/lib/purchasing/establishment-ranking";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { Mail, MailCheck, Trophy, TriangleAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { type Figure, type Period } from "@/lib/finance";
+import { redirect } from "next/navigation";
+import { hasPermission } from "@/lib/auth/permissions";
+import { formatEUR, type Figure, type Period } from "@/lib/finance";
 import { lastMonth, lastWeek, monthOf, periodLabel } from "@/lib/reports/period";
 import { compareEstablishments, digestEmailEnabled } from "@/lib/services/account/establishment-comparison";
 import { todayParis } from "@/lib/web/scope";
@@ -26,16 +31,22 @@ const tip = (f: Figure) => [f.formula, ...f.warnings].filter(Boolean).join(" · 
 /** Tablette en portrait : colonnes resserrées, la dernière (marge nette, avoirs en attente) sortait de l'écran (audit 23/12). */
 const TABLET_TIGHT = "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5";
 
-function Cell({ f, flag, sub }: { f: Figure; flag?: "best" | "worst"; sub?: string | null }) {
+const short = (key: ComparisonKpi) => COMPARISON_KPIS.find((k) => k.key === key)!.short;
+
+function Cell({ f, label, flag, sub }: { f: Figure; label: string; flag?: "best" | "worst"; sub?: string | null }) {
   const tone = flag === "best" ? "text-success font-semibold" : flag === "worst" ? "text-danger font-semibold" : "";
   return (
-    <td className="num text-right" title={tip(f)} data-flag={flag ?? ""}>
-      {f.value === null ? (
-        <span className="text-xs text-muted">Donnée manquante</span>
-      ) : (
-        <span className={tone}>{formatFigure(f)}</span>
-      )}
-      {sub && <p className="text-xs text-muted">{sub}</p>}
+    <td data-label={label} className="num text-right" title={tip(f)} data-flag={flag ?? ""}>
+      <div className="min-w-0 max-md:text-right">
+        {f.value === null ? (
+          <span data-manque={pourquoiManque(f)} className="text-xs text-muted">
+            Donnée manquante
+          </span>
+        ) : (
+          <span className={tone}>{formatFigure(f)}</span>
+        )}
+        {sub && <p className="text-xs text-muted">{sub}</p>}
+      </div>
     </td>
   );
 }
@@ -49,7 +60,9 @@ export default async function CompareEstablishmentsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("purchases.view");
+  const s = await requirePage("stock.view");
+  // Les achats et le stock sont lus tous les deux : refus expliqué plutôt qu'une page en erreur (audit 360°, C08-081).
+  if (!hasPermission(s.ctx, "purchases.view")) redirect("/acces-refuse?permission=purchases.view");
   const sp = await searchParams;
   const today = todayParis();
   const preset = PERIODS.find((p) => p.code === sp.p) ?? PERIODS[1];
@@ -97,10 +110,10 @@ export default async function CompareEstablishmentsPage({
       </nav>
       <Card>
         {!c.rows.length ? (
-          <EmptyState title="Aucun établissement">Ajoutez un établissement dans Administration.</EmptyState>
+          <EmptyState title="Aucun établissement">Ajoutez un restaurant dans Réglages › Mes restaurants.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${TABLET_TIGHT}`} data-comparison>
+            <table className={`${tableClass} ${TABLET_TIGHT} ${PHONE_CARDS}`} data-comparison>
               <thead>
                 <tr>
                   <th>#</th>
@@ -116,7 +129,7 @@ export default async function CompareEstablishmentsPage({
               <tbody>
                 {c.rows.map((r) => (
                   <tr key={r.establishmentId} data-establishment={r.name}>
-                    <td className="num">
+                    <td className={r.rank === null ? "num max-md:hidden!" : "num"}>
                       {r.rank === 1 && c.rows.length > 1 ? (
                         <Trophy className="h-4 w-4 text-warning" aria-label="Premier" />
                       ) : (
@@ -125,20 +138,50 @@ export default async function CompareEstablishmentsPage({
                     </td>
                     {/* Tour 13 (v0.865) : un nom de restaurant de 80 caractères prenait 10 lignes au téléphone ; 2 au plus. */}
                     <td className="font-medium" title={r.name}>
-                      <span className="line-clamp-2 min-w-32 break-words">{r.name}</span>
+                      <span className="line-clamp-2 min-w-20 break-words max-md:py-1 max-md:text-base">{r.name}</span>
                     </td>
-                    <Cell f={r.revenue} />
-                    <Cell f={r.figures.foodCost} flag={f.foodCost.get(r.establishmentId)} />
-                    <Cell f={r.figures.purchases} flag={f.purchases.get(r.establishmentId)} />
-                    <Cell f={r.figures.losses} flag={f.losses.get(r.establishmentId)} />
-                    <Cell f={r.figures.lossRate} flag={f.lossRate.get(r.establishmentId)} />
+                    <Cell label="CA HT" f={r.revenue} />
                     <Cell
+                      label={short("foodCost")}
+                      f={r.figures.foodCost}
+                      flag={f.foodCost.get(r.establishmentId)}
+                      sub={
+                        r.salesLateSince
+                          ? `ventes jusqu'au ${day(r.salesLateSince)}`
+                          : r.purchasesIncomplete
+                            ? "factures incomplètes"
+                            : null
+                      }
+                    />
+                    <Cell
+                      label={short("purchases")}
+                      f={r.figures.purchases}
+                      sub={r.receivedAhead ? `reçu : ${formatEUR(r.receivedAhead)}, factures en retard` : null}
+                    />
+                    <Cell label={short("losses")} f={r.figures.losses} />
+                    <Cell label={short("lossRate")} f={r.figures.lossRate} flag={f.lossRate.get(r.establishmentId)} />
+                    <Cell
+                      label={short("stockGap")}
                       f={r.figures.stockGap}
                       flag={f.stockGap.get(r.establishmentId)}
-                      sub={r.stockGapPeriod ? `${day(r.stockGapPeriod.from)} → ${day(r.stockGapPeriod.to)}` : null}
+                      sub={
+                        r.stockSalesIncomplete
+                          ? "ventes incomplètes"
+                          : r.stockGapPeriod
+                            ? `${day(r.stockGapPeriod.from)} → ${day(r.stockGapPeriod.to)}`
+                            : null
+                      }
                     />
-                    <Cell f={r.figures.supplierGaps} flag={f.supplierGaps.get(r.establishmentId)} />
-                    <Cell f={r.figures.pendingCredits} flag={f.pendingCredits.get(r.establishmentId)} />
+                    <Cell
+                      label={short("supplierGaps")}
+                      f={r.figures.supplierGaps}
+                      flag={f.supplierGaps.get(r.establishmentId)}
+                    />
+                    <Cell
+                      label={short("pendingCredits")}
+                      f={r.figures.pendingCredits}
+                      flag={f.pendingCredits.get(r.establishmentId)}
+                    />
                   </tr>
                 ))}
               </tbody>
@@ -147,8 +190,32 @@ export default async function CompareEstablishmentsPage({
         )}
         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
           <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
-          Estimations ALTAIR, pas la comptabilité. Survolez un chiffre pour son calcul.
+          Estimations ALTAIR, pas la comptabilité.
         </p>
+        {/* Au téléphone et sur tablette, rien ne se survole : les calculs s'ouvrent ici (C03-167). */}
+        {!!c.rows.length && (
+          <details className="mt-3 text-sm" data-comparison-help>
+            <summary className="cursor-pointer font-medium text-accent">D&apos;où viennent ces chiffres ?</summary>
+            <dl className="mt-3 space-y-3">
+              {c.kpis.map((k) => {
+                const formula = c.rows.map((r) => r.figures[k.key].formula).find(Boolean);
+                return (
+                  <div key={k.key}>
+                    <dt className="font-medium">{k.short}</dt>
+                    {formula && <dd className="text-muted">{formula}</dd>}
+                    {c.rows.map((r) =>
+                      r.figures[k.key].warnings.length ? (
+                        <dd key={r.establishmentId} className="text-muted">
+                          {r.name} : {r.figures[k.key].warnings.join(" ")}
+                        </dd>
+                      ) : null,
+                    )}
+                  </div>
+                );
+              })}
+            </dl>
+          </details>
+        )}
       </Card>
     </>
   );

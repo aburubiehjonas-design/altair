@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { BellRing, X } from "lucide-react";
 import { saveNativePushAction } from "@/app/(app)/notifications/actions";
 import { saveTabletPushAction } from "@/app/tablette/actions";
-import { safeNotificationHref } from "@/lib/notify/notification-href";
+import { registerDevice } from "@/lib/notify/android-channels";
+import { safeNotificationHref, withNotice } from "@/lib/notify/notification-href";
 
 /**
  * Notifications des applications des stores (v0.414, APP-003 de l'audit du 13/12/2026).
@@ -21,6 +22,7 @@ interface PushPlugin {
   checkPermissions(): Promise<{ receive: Perm }>;
   requestPermissions(): Promise<{ receive: Perm }>;
   register(): Promise<void>;
+  createChannel?: (channel: object) => Promise<void>;
   addListener(event: string, fn: (data: unknown) => void): Promise<{ remove: () => Promise<void> }>;
 }
 interface CapacitorGlobal {
@@ -50,7 +52,7 @@ export async function activateNativePush(): Promise<string> {
   const { receive } = await p.push.requestPermissions();
   if (receive !== "granted")
     return "Notifications refusées : autorisez-les pour cette application dans les réglages du téléphone.";
-  await p.push.register();
+  await registerDevice(p.push, p.platform);
   return "Ce téléphone recevra les notifications.";
 }
 
@@ -76,16 +78,29 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
           });
       }),
       p.push.addListener("pushNotificationActionPerformed", (a) => {
-        const href = safeNotificationHref(
-          (a as { notification?: { data?: { href?: unknown } } }).notification?.data?.href,
-        );
-        if (href) window.location.assign(href);
+        const data = (a as { notification?: { data?: { href?: unknown; notice?: unknown } } }).notification?.data;
+        const href = safeNotificationHref(data?.href);
+        const open = (to: string | null) => {
+          if (to) window.location.assign(to);
+        };
+        const notice = data?.notice;
+        if (typeof notice !== "string") return open(href);
+        // Touchée = lue dans la cloche ; la page s'ouvre au bout d'une demi-seconde, même sans réponse.
+        const read = fetch(`/api/notifications/lue?n=${encodeURIComponent(notice)}`, {
+          method: "POST",
+          keepalive: true,
+        }).catch(() => undefined);
+        void Promise.race([read, new Promise((r) => setTimeout(r, 500))]).then((res) => {
+          // Déconnecté (C16-132) : l'adresse garde l'alerte, elle sera lue après la connexion.
+          const out = res instanceof Response && res.status === 401;
+          open(out && href ? withNotice(href, notice) : href);
+        });
       }),
     ];
     void p.push
       .checkPermissions()
       .then(({ receive }) => {
-        if (receive === "granted") return p.push.register();
+        if (receive === "granted") return registerDevice(p.push, p.platform);
         let asked = false;
         try {
           asked = window.localStorage.getItem(ASKED) === "1";
@@ -114,7 +129,7 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
     if (!p) return;
     try {
       const { receive } = await p.push.requestPermissions();
-      if (receive === "granted") await p.push.register();
+      if (receive === "granted") await registerDevice(p.push, p.platform);
       else setMsg("Notifications refusées : vous pourrez les autoriser plus tard dans les réglages du téléphone.");
     } catch {
       setMsg("Les notifications n'ont pas pu être activées sur ce téléphone.");
@@ -143,14 +158,14 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
               <button
                 type="button"
                 onClick={() => void enable()}
-                className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong"
+                className="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong"
               >
                 Activer
               </button>
               <button
                 type="button"
                 onClick={later}
-                className="inline-flex h-10 items-center rounded-xl px-3 text-sm text-muted hover:text-fg"
+                className="inline-flex h-11 items-center rounded-xl px-3 text-sm text-muted hover:text-fg"
               >
                 Plus tard
               </button>
@@ -167,7 +182,7 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
           setMsg(null);
         }}
         aria-label="Masquer"
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"
+        className="-my-1.5 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"
       >
         <X className="h-4 w-4" />
       </button>

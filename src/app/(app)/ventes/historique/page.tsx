@@ -1,3 +1,5 @@
+import { pourquoiManque } from "@/lib/help/manques";
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -24,7 +26,7 @@ function V({ f }: { f: Figure }) {
   const title = [f.formula, ...f.sources, ...f.warnings].join(" · ");
   if (f.value === null)
     return (
-      <span className="text-xs text-muted" title={title} data-figure={f.key}>
+      <span data-manque={pourquoiManque(f)} className="text-xs text-muted" title={title} data-figure={f.key}>
         Donnée manquante
       </span>
     );
@@ -56,8 +58,8 @@ function DetailTable({
   return (
     <Card>
       <CardTitle>{title}</CardTitle>
-      <div className="mt-3 max-h-[28rem] overflow-auto">
-        <table className={tableClass} data-history-detail={testid}>
+      <div className="mt-3 max-h-112 overflow-auto">
+        <PhoneTable className={tableClass} data-history-detail={testid}>
           <thead>
             <tr>
               <th>{vat ? "Taux" : "Libellé"}</th>
@@ -97,7 +99,7 @@ function DetailTable({
               </tr>
             ))}
           </tbody>
-        </table>
+        </PhoneTable>
       </div>
     </Card>
   );
@@ -162,9 +164,9 @@ export default async function SalesHistoryPage({
       {!months.length ? (
         <div data-history-empty>
           <EmptyState title="Aucun export importé pour cet établissement">
-            Dans le back-office Cashpad, exportez en Excel « Chiffre d'affaire - Synthèse », « Ventes produits -
-            Synthèse », « TVA » ou « Règlements - Synthèse » avec « Regroupement : Par mois », puis déposez le fichier
-            dans Ventes › Importer.
+            Dans le back-office Cashpad, exportez en Excel «&nbsp;Chiffre d'affaire - Synthèse&nbsp;», «&nbsp;Ventes
+            produits - Synthèse&nbsp;», «&nbsp;TVA&nbsp;» ou «&nbsp;Règlements - Synthèse&nbsp;» avec
+            «&nbsp;Regroupement : Par mois&nbsp;», puis déposez le fichier dans Ventes › Importer.
           </EmptyState>
         </div>
       ) : (
@@ -176,7 +178,7 @@ export default async function SalesHistoryPage({
           <Card>
             <CardTitle>Mois par mois</CardTitle>
             <div className="mt-3 overflow-auto">
-              <table className={tableClass} data-history-months>
+              <PhoneTable className={tableClass} data-history-months>
                 <thead>
                   <tr>
                     <th>Mois</th>
@@ -205,7 +207,10 @@ export default async function SalesHistoryPage({
                         >
                           {monthLabel(m.month)}
                         </Link>
-                        <span className="block text-xs text-muted">{m.basis}</span>
+                        <span className="block text-xs text-muted">
+                          {m.basis}
+                          {m.inProgress && " · mois incomplet"}
+                        </span>
                       </td>
                       {[
                         m.revenue,
@@ -225,7 +230,7 @@ export default async function SalesHistoryPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </Card>
           {current && detail && (

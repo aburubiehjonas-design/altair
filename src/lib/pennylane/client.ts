@@ -17,10 +17,12 @@
  *
  * ALTAIR_PENNYLANE_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
+import { INJOIGNABLE } from "@/lib/integrations/health";
 import { D } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance";
 import { parseAmount, parseBankDate } from "@/lib/bank/statement";
-import { embeddedCategories, type PennylaneCategoryLink } from "./categories";
+import { embeddedCategories, isCreditNote, type PennylaneCategoryLink } from "./categories";
 import { DomainError, type DomainErrorCode } from "@/lib/errors";
 
 export const PENNYLANE_BASE = process.env.PENNYLANE_API_BASE || "https://app.pennylane.com/api/external/v2";
@@ -65,9 +67,9 @@ export type Fetcher = (
 ) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 export function explainStatus(status: number): string {
-  if (status === 401) return "Jeton refusé par Pennylane (invalide, expiré ou supprimé). Créez-en un nouveau.";
+  if (status === 401) return "Clé refusée par Pennylane (invalide, expirée ou supprimée). Créez-en une nouvelle.";
   if (status === 403)
-    return "Droit manquant sur ce jeton : cochez la lecture de cette donnée en créant le jeton dans Pennylane.";
+    return "Droit manquant sur cette clé : cochez la lecture de cette donnée en créant la clé dans Pennylane.";
   if (status === 404) return "Adresse introuvable chez Pennylane (API modifiée ?).";
   if (status === 429) return "Trop de requêtes : Pennylane demande de patienter. Réessayez dans une minute.";
   if (status >= 500) return "Pennylane ne répond pas correctement pour le moment. Réessayez plus tard.";
@@ -75,6 +77,9 @@ export function explainStatus(status: number): string {
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const MUET = "Pennylane ne répond pas : réessayez dans quelques minutes.";
+const EFFET_INCONNU = "Pennylane ne répond pas. Vérifiez dans Pennylane avant de recommencer.";
 
 /** GET JSON avec le jeton ; un seul nouvel essai après un 429 (attente retry-after, 10 s au plus). */
 export async function pennylaneGet(
@@ -89,15 +94,19 @@ export async function pennylaneGet(
     try {
       res = await fetcher(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
     } catch {
-      throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau).");
+      throw new PennylaneError(MUET, INJOIGNABLE);
     }
     if (res.status === 429 && attempt === 0) {
       await wait(Math.min(10, Number(res.headers.get("retry-after")) || 5) * 1000);
       continue;
     }
     if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
+    // Réponse coupée en route (C12-109) : une panne passagère, pas une réponse illisible qui ferait douter de la connexion.
+    const texte = await res.text().catch(() => {
+      throw new PennylaneError(MUET, INJOIGNABLE);
+    });
     try {
-      return JSON.parse(await res.text());
+      return JSON.parse(texte);
     } catch {
       throw new PennylaneError("Réponse illisible de Pennylane.");
     }
@@ -119,8 +128,7 @@ export async function pennylanePut(
 
 /**
  * Écriture dans Pennylane (PUT ou POST JSON, ou envoi d'un fichier) : une seule tentative, jamais rejouée toute seule,
- * appelée uniquement après un clic d'une personne dans ALTAIR (v0.540), sauf pour les factures d'abonnement déposées
- * dans le Pennylane d'AJM (ADR-390). Rend le JSON de la réponse (null si vide).
+ * appelée uniquement après un clic d'une personne dans ALTAIR (v0.540). Rend le JSON de la réponse (null si vide).
  */
 export async function pennylaneWrite(
   token: string,
@@ -142,13 +150,11 @@ export async function pennylaneWrite(
       ...(body === null ? {} : { body: isForm ? (body as FormData) : JSON.stringify(body) }),
     });
   } catch {
-    throw new PennylaneError(
-      "Pennylane injoignable depuis le serveur ALTAIR (réseau). Vérifiez dans Pennylane avant de recommencer.",
-    );
+    throw new PennylaneError(EFFET_INCONNU);
   }
   if (res.status === 403)
     throw new PennylaneError(
-      "Ce jeton Pennylane est en lecture seule pour ce geste. Recréez le token avec les cases de la page Finance › Pennylane d'ALTAIR, puis collez-le dans ALTAIR.",
+      "Cette clé Pennylane est en lecture seule pour ce geste. Recréez la clé dans Pennylane avec les cases de la page Finance › Pennylane d'ALTAIR, puis collez-la dans ALTAIR.",
       403,
     );
   if (res.status === 422 || res.status === 400)
@@ -157,7 +163,10 @@ export async function pennylaneWrite(
       422,
     );
   if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
-  const t = await res.text();
+  // Accepté, puis coupé en route : l'effet est inconnu, la personne vérifie avant de recommencer.
+  const t = await res.text().catch(() => {
+    throw new PennylaneError(EFFET_INCONNU);
+  });
   if (!t.trim()) return null;
   try {
     const j = JSON.parse(t);
@@ -326,6 +335,25 @@ export interface PennylaneRecord {
   categories: PennylaneCategoryLink[] | null;
 }
 
+/** Facture annulée ou archivée (`archived_at`, aussi posé par ALTAIR quand Pennylane ne la connaît plus). */
+export function cancelledInPennylane(o: Record<string, unknown>): boolean {
+  const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
+  return /^(cancelled|archived)$/.test(st) || !!pick(o, ["archived_at"]);
+}
+
+/**
+ * Pièces qui ne sont pas des créances ou des dettes (brouillon, annulée, devis, bon de commande, archivée) : jamais comptées
+ * à payer ni à encaisser (audit Finance F-19), jamais proposées pour justifier un paiement (C19-187).
+ */
+export function notDueInPennylane(o: Record<string, unknown>): boolean {
+  const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
+  return (
+    cancelledInPennylane(o) ||
+    /^(draft|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) ||
+    pick(o, ["draft"]) === true
+  );
+}
+
 export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): PennylaneRecord | null {
   const id = text(pick(o, ["id", "v2_id", "source_id"]), 100);
   if (!id) return null;
@@ -349,7 +377,11 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
       raw: o,
     };
   }
-  const amt = amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"]));
+  // Avoir : montant toujours négatif dans ALTAIR. Pennylane ne documente pas le signe ; écrit en positif, l'avoir passait
+  // pour une facture à payer ou à encaisser (C19-209).
+  const credit = kind !== "transaction" && isCreditNote(o, "0");
+  const signed = (v: string | null) => (v !== null && credit && new D(v).gt(0) ? Money.of(v).negate().toFixed() : v);
+  const amt = signed(amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"])));
   let remaining = amount(pick(o, ["remaining_amount_with_tax", "remaining_amount", "currency_remaining_amount"]));
   // Vraies données (18/12/2026) : Pennylane donne le reste à payer d'une facture fournisseur en négatif
   // (montant positif). Le reste prend le signe du montant : positif pour une facture, négatif pour un avoir.
@@ -363,13 +395,7 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
   const paidFlag = pick(o, ["paid", "is_paid", "fully_paid"]);
   let paymentStatus: PennylaneRecord["paymentStatus"] = "unknown";
-  // Pièces qui ne sont pas des créances ou des dettes (brouillon, annulée, devis, bon de commande, archivée) : jamais comptées.
-  // Facture archivée dans Pennylane (archived_at renseigné, audit Finance F-19) : plus jamais à payer ni à encaisser.
-  const notDue =
-    /^(draft|cancelled|archived|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) ||
-    pick(o, ["draft"]) === true ||
-    !!pick(o, ["archived_at"]);
-  if (kind !== "transaction" && !notDue) {
+  if (kind !== "transaction" && !notDueInPennylane(o)) {
     if (paidFlag === true || PAID_PAYMENT_STATUSES.has(st) || /^payée?$/.test(st)) paymentStatus = "paid";
     else if (/partial/.test(st)) paymentStatus = "partial";
     else if (paidFlag === false || /(to_be_paid|unpaid|late|upcoming|not_paid|pending|à payer)/.test(st))
@@ -379,10 +405,10 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   }
   let tax: string | null = null;
   if (kind !== "transaction") {
-    const ht = amount(pick(o, ["currency_amount_before_tax", "amount_before_tax"]));
+    const ht = signed(amount(pick(o, ["currency_amount_before_tax", "amount_before_tax"])));
     if (amt && ht && (!pick(o, ["currency"]) || pick(o, ["currency"]) === "EUR"))
       tax = Money.of(amt).sub(Money.of(ht)).toFixed();
-    else tax = amount(pick(o, ["tax", "currency_tax"]));
+    else tax = signed(amount(pick(o, ["tax", "currency_tax"])));
   }
   return {
     kind,
@@ -1095,7 +1121,7 @@ function defaultFetcher(): Fetcher {
     };
   }
   return async (url, init) => {
-    const r = await fetch(url, {
+    const r = await appelExterne(url, {
       method: init.method ?? "GET",
       headers: init.headers,
       ...(init.body ? { body: init.body } : {}),

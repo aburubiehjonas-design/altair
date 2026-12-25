@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { buttonClass } from "@/components/ui/primitives";
 import { siteUrl } from "@/lib/site/url";
 import { STORE_APPS, storeAppDesktopOnly, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { AltairWordmark } from "@/components/brand/logo";
 import { CopyLink } from "./copy-link";
 
 export const metadata = { title: "À faire sur ordinateur" };
@@ -18,6 +19,7 @@ const NAMES: [string, string][] = [
   ["/administration/modules/reponses-avis", "Les réponses automatiques"],
   ["/administration/connexions", "Les connexions Google et Meta"],
   ["/instagram/statistiques", "Les statistiques Instagram"],
+  ["/instagram/comparer", "La comparaison des comptes Instagram"],
   ["/instagram/profil", "Le profil Instagram"],
   ["/instagram/connexion", "La connexion Instagram"],
   ["/facebook/statistiques", "Les statistiques Facebook"],
@@ -58,9 +60,10 @@ export default async function DesktopOnlyPage({
   const short = url?.replace(/^https?:\/\//, "") ?? null;
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas px-5 py-10">
-      <div className="w-full max-w-sm" data-sur-ordinateur={page ?? ""}>
+      <div className="w-full max-w-sm text-center" data-sur-ordinateur={page ?? ""}>
+        <AltairWordmark className="mb-6 justify-center" />
         <h1 className="text-xl font-semibold">
-          {name} {name.startsWith("Les ") ? "se font" : "se fait"} sur ordinateur
+          {name} {/^Les | et la /.test(name) ? "se font" : "se fait"} sur ordinateur
         </h1>
         <p className="mt-2 text-sm text-muted">
           C&apos;est plus simple sur un grand écran.

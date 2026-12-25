@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { rhWatch } from "@/lib/services/team/rh-overview";
@@ -55,6 +56,35 @@ afterAll(async () => {
 });
 
 describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
+  it("mineur embauché bientôt : la visite médicale est rappelée avant son premier jour (C02-150)", async () => {
+    const hire = async (firstName: string, birthDate: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Salle",
+          firstName,
+          birthName: "Fictif",
+          birthDate,
+          contract: {
+            kind: "apprentissage",
+            startDate: addDays(today, 10),
+            endDate: addDays(today, 370),
+            position: "Commis",
+            weeklyHours: "35",
+            hourlyRateGross: "8",
+          },
+        })
+      ).id;
+    const young = await hire("Noé", addDays(today, -17 * 365));
+    const adult = await hire("Ana", addDays(today, -25 * 365));
+    const { items } = await rhWatch(A.ctx, est, today);
+    expect(items.find((i) => i.key === `visite-mineur-${young}`)).toMatchObject({
+      title: "Visite médicale avant l'embauche",
+    });
+    expect(items.some((i) => i.key === `visite-mineur-${adult}`)).toBe(false);
+    expect(items.some((i) => i.key === `dpae-${young}`)).toBe(true);
+  });
+
   it("visite médicale en retard, alertes du planning et heures à confirmer", async () => {
     const { items } = await rhWatch(A.ctx, est, today);
     const keys = items.map((i) => i.key);
@@ -62,9 +92,39 @@ describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
     expect(keys).toContain("planning-alertes");
     expect(items.find((i) => i.key === "planning-alertes")!.href).toContain(`semaine=${monday}`);
     const past = addDays(today, -1);
-    if (past.slice(0, 7) === today.slice(0, 7) && past !== monday && past !== addDays(monday, 1))
-      expect(keys).toContain("heures-a-confirmer");
+    if (past.slice(0, 7) === today.slice(0, 7) && past !== monday && past !== addDays(monday, 1)) {
+      // Le bouton ouvre une journée passée à confirmer, pas celle du jour.
+      const day = items.find((i) => i.key === "heures-a-confirmer")!.href.match(/&d=(\d{4}-\d{2}-\d{2})$/)?.[1];
+      expect(day && day < today).toBe(true);
+    }
     // Rouge d'abord.
     expect(items[0]!.severity).toBe("rouge");
+  });
+
+  it("CDD suivi d'un CDI dès le lendemain : aucune alerte « à renouveler » (C02-044)", async () => {
+    const contrat = { position: "Commis", weeklyHours: "35", hourlyRateGross: "12,5" };
+    const fin = addDays(today, 10);
+    const cdd = async (firstName: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Cuisine",
+          firstName,
+          birthName: "Fictif",
+          contract: {
+            ...contrat,
+            kind: "cdd",
+            startDate: addDays(today, -60),
+            endDate: fin,
+            cddReason: "accroissement",
+          },
+        })
+      ).id;
+    const seul = await cdd("Alix"),
+      suivi = await cdd("Noa");
+    await addContract(A.ctx, suivi, { ...contrat, kind: "cdi", startDate: addDays(fin, 1) });
+    const keys = (await rhWatch(A.ctx, est, today)).items.map((i) => i.key);
+    expect(keys).toContain(`cdd-${seul}`);
+    expect(keys).not.toContain(`cdd-${suivi}`);
   });
 });

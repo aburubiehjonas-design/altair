@@ -1,9 +1,13 @@
 "use server";
+import { lirePoints } from "@/lib/haccp/points-controle";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { recalledLotNotice } from "@/lib/services/haccp/haccp-alerts";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { ZodError, z } from "zod";
-import { currentSession, requirePage } from "@/lib/auth/session";
+import { currentSession, refusPrenom, requirePage } from "@/lib/auth/session";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { PurchaseError, findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases";
@@ -13,6 +17,7 @@ import {
   cancelReceptionControl,
   createReceptionControl,
   recordTemperatures,
+  addStarterEquipment,
   saveEquipment,
   setEquipmentArchived,
   deleteEquipment,
@@ -21,20 +26,20 @@ import {
 } from "@/lib/services/haccp/haccp";
 import {
   archiveChecklistTemplate,
-  archiveCleaning,
   cancelChecklistRun,
-  cancelCleaningRecord,
-  cancelOilCheck,
-  createCleaningPreset,
-  recordCleaning,
-  recordOilCheck,
   saveChecklistTemplate,
+  submitChecklist,
+} from "@/lib/services/haccp/haccp-listes-controle";
+import {
+  archiveCleaning,
+  createCleaningPreset,
   saveCleaningTask,
   saveZone,
-  submitChecklist,
   deleteCleaning,
   moveCleaning,
-} from "@/lib/services/haccp/haccp-routines";
+} from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { cancelCleaningRecord, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { cancelOilCheck, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
 import {
   UNIDENTIFIED_TRACE_LABEL,
   readTraceLabel,
@@ -48,7 +53,7 @@ import {
   recordTrace,
   startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
-import { EQUIPMENT_KINDS, productTempKindLabel } from "@/lib/haccp/rules";
+import { productTempKindLabel } from "@/lib/haccp/rules";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import {
   markOpenToday,
@@ -60,10 +65,15 @@ import {
 } from "@/lib/services/haccp/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
+import { LISTE_MODIFIEE } from "@/lib/haccp/checklist-draft";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
+import { photoTakenAt } from "@/lib/haccp/burst-photos";
+import { correctedDeviceTime } from "@/lib/haccp/offline-time";
+import { offlineSignerContext } from "@/lib/services/account/tablets";
 import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
-import { asForm, asText } from "@/lib/web/action-args";
+import { asForm, asOptionalText, asText } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -71,7 +81,7 @@ function toError(e: unknown): FormState {
   if (e instanceof HaccpError || e instanceof PermissionDeniedError || e instanceof PurchaseError)
     return { status: "error", message: e.message };
   console.error("[haccp]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -82,6 +92,8 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function submitRoundAction(
   batch: OfflineBatch,
 ): Promise<{ ok: boolean; retry: boolean; message: string }> {
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { ok: false, retry: false, message: refus };
   const s = await requirePage("haccp.record");
   try {
     const r = await recordTemperatures(s.ctx, {
@@ -92,13 +104,13 @@ export async function submitRoundAction(
     return {
       ok: true,
       retry: false,
-      message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.`,
+      message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.${"refused" in r && r.refused ? ` ${r.refused.map((x) => x.reason).join(", ")} : non enregistré.` : ""}`,
     };
   } catch (e) {
     const f = toError(e);
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
       message: f.message ?? "Envoi impossible.",
     };
   }
@@ -123,7 +135,14 @@ async function keptByAnother(establishmentId: string): Promise<boolean> {
     throw e;
   }
 }
-type OfflineReply = { ok: boolean; retry: boolean; other?: boolean; message: string };
+type OfflineReply = {
+  ok: boolean;
+  retry: boolean;
+  other?: boolean;
+  message: string;
+  /** Relevés de la tournée que le serveur n'a pas pu prendre : ils restent sur l'appareil, avec leur motif. */
+  refused?: { clientRef: string; reason: string }[];
+};
 const FOR_ANOTHER: OfflineReply = { ok: false, retry: false, other: true, message: "Saisie d'un autre compte." };
 
 /** Envoi d'une tournée saisie hors ligne et gardée sur l'appareil (v0.172). `retry` : l'appareil la garde et réessaiera. */
@@ -131,15 +150,19 @@ export type OfflineBatch = {
   establishmentId: string;
   readAt: string;
   entries: { equipmentId: string; temperature: string; correctiveAction: string; comment: string; clientRef: string }[];
+  /** Personne choisie sur la tablette au moment de la saisie, et heure de l'appareil à l'envoi (tour 12). */
+  person?: string | null;
+  sentAt?: string;
 };
 export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<OfflineReply> {
   if (await keptByAnother(String(batch?.establishmentId ?? ""))) return FOR_ANOTHER;
   const s = await requirePage("haccp.record", { horsLigne: true });
   try {
-    const r = await recordTemperatures(s.ctx, {
+    const ctx = await offlineSignerContext(s.tablet, s.ctx, batch?.person);
+    const r = await recordTemperatures(ctx, {
       establishmentId: String(batch?.establishmentId ?? ""),
       entries: Array.isArray(batch?.entries) ? batch.entries : [],
-      offline: { readAt: String(batch?.readAt ?? "") },
+      offline: { readAt: correctedDeviceTime(String(batch?.readAt ?? ""), batch?.sentAt, new Date()) },
     });
     revalidatePath("/haccp", "layout");
     return {
@@ -148,12 +171,13 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
       message: r.count
         ? `${pluriel(r.count, "relevé saisi")} hors ligne ${Number(r.count) > 1 ? "envoyés" : "envoyé"}.`
         : "Relevés hors ligne déjà reçus.",
+      refused: "refused" in r ? r.refused : undefined,
     };
   } catch (e) {
     const f = toError(e);
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
       message: f.message ?? "Envoi impossible.",
     };
   }
@@ -163,23 +187,29 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
  * H-12 : nettoyage ou liste de contrôle validés sans réseau, envoyés au retour du réseau avec leur heure réelle et leur
  * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
  */
-export async function syncOfflineHaccpAction(item: OfflineAction): Promise<OfflineReply> {
+export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: string): Promise<OfflineReply> {
+  sentAt = asOptionalText(sentAt);
   if (await keptByAnother(String(item?.establishmentId ?? ""))) return FOR_ANOTHER;
   const s = await requirePage("haccp.record", { horsLigne: true });
   try {
-    const offline = { at: String(item?.at ?? ""), clientRef: String(item?.id ?? "") };
+    const ctx = await offlineSignerContext(s.tablet, s.ctx, item?.person);
+    const offline = {
+      at: correctedDeviceTime(String(item?.at ?? ""), sentAt, new Date()),
+      clientRef: String(item?.id ?? ""),
+    };
     const p = item?.payload;
     if (p?.kind === "nettoyage") {
-      await recordCleaning(s.ctx, {
+      await recordCleaning(ctx, {
         establishmentId: String(item.establishmentId ?? ""),
         taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [],
         comment: String(p.comment ?? ""),
         offline,
       });
     } else if (p?.kind === "liste") {
-      await submitChecklist(s.ctx, {
+      await submitChecklist(ctx, {
         templateId: String(p.templateId ?? ""),
         answers: Array.isArray(p.answers) ? p.answers : [],
+        labels: Array.isArray(p.labels) ? p.labels.map(String) : undefined,
         comment: String(p.comment ?? ""),
         offline,
       });
@@ -190,15 +220,15 @@ export async function syncOfflineHaccpAction(item: OfflineAction): Promise<Offli
         offline,
       };
       if (p.finish) {
-        try {
-          await finishCooling(s.ctx, { ...input, correctiveAction: String(p.correctiveAction ?? "") });
-        } catch (e) {
-          // Fin déjà reçue (renvoi après une coupure) : rien à refaire.
-          if (!(e instanceof Error && /déjà terminé/.test(e.message))) throw e;
-        }
-      } else await addCoolingPoint(s.ctx, { ...input, note: String(p.note ?? "") });
+        // Une fin déjà reçue (renvoi après une coupure) est reconnue par le service ; une autre mesure est dite, jamais tue.
+        await finishCooling(ctx, {
+          ...input,
+          correctiveAction: String(p.correctiveAction ?? ""),
+          comment: String(p.note ?? ""),
+        });
+      } else await addCoolingPoint(ctx, { ...input, note: String(p.note ?? "") });
     } else if (p?.kind === "huile") {
-      await recordOilCheck(s.ctx, {
+      await recordOilCheck(ctx, {
         establishmentId: String(item.establishmentId ?? ""),
         equipmentId: String(p.equipmentId ?? ""),
         kind: String(p.checkKind ?? "") as "controle",
@@ -208,14 +238,19 @@ export async function syncOfflineHaccpAction(item: OfflineAction): Promise<Offli
         comment: String(p.comment ?? ""),
         offline,
       });
-    } else return { ok: false, retry: false, message: "Enregistrement hors ligne illisible." };
+    } else
+      return {
+        ok: false,
+        retry: false,
+        message: "Une saisie gardée hors connexion n'a pas pu être lue : refaites-la.",
+      };
     revalidatePath("/haccp", "layout");
     return { ok: true, retry: false, message: "Envoyé." };
   } catch (e) {
     const f = toError(e);
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
       message: f.message ?? "Envoi impossible.",
     };
   }
@@ -236,27 +271,35 @@ export async function cancelReadingAction(_p: FormState, f: FormData): Promise<F
 export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  const id = str(f, "id") || null;
-  const input: EquipmentInput = {
-    establishmentId: str(f, "establishmentId"),
-    name: str(f, "name"),
-    kind: str(f, "kind") as EquipmentInput["kind"],
-    location: str(f, "location"),
-    tempTracked: f.get("tempTracked") === "on",
-    tempMin: str(f, "tempMin"),
-    tempMax: str(f, "tempMax"),
-    readingsPerDay: str(f, "readingsPerDay") || "2",
-    foodCategory: (str(f, "foodCategory") || null) as EquipmentInput["foodCategory"],
-    thresholdReason: str(f, "thresholdReason"),
-  };
-  try {
-    await saveEquipment(s.ctx, id, input);
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`);
-  return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id") || null;
+    const autre = await changedByOther(
+      s.ctx,
+      { entityType: "equipment", entityId: id ?? "", action: "equipment.update" },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
+    const input: EquipmentInput = {
+      establishmentId: str(f, "establishmentId"),
+      name: str(f, "name"),
+      kind: str(f, "kind") as EquipmentInput["kind"],
+      location: str(f, "location"),
+      tempTracked: f.get("tempTracked") === "on",
+      tempMin: str(f, "tempMin"),
+      tempMax: str(f, "tempMax"),
+      readingsPerDay: str(f, "readingsPerDay") || "2",
+      foodCategory: (str(f, "foodCategory") || null) as EquipmentInput["foodCategory"],
+      thresholdReason: str(f, "thresholdReason"),
+    };
+    try {
+      await saveEquipment(s.ctx, id, input);
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`, RedirectType.replace);
+    return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
+  });
 }
 
 /**
@@ -266,35 +309,23 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
 export async function addStarterEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  const establishmentId = str(f, "establishmentId");
-  const codes = new Set(f.getAll("preset").map(String));
-  const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
-  if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
-  try {
-    for (const x of picked) {
-      const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind)!;
-      await saveEquipment(s.ctx, null, {
-        establishmentId,
-        name: x.name,
-        kind: x.kind,
-        location: x.location,
-        tempTracked: true,
-        tempMin: k.min ?? "",
-        tempMax: k.max ?? "",
-        readingsPerDay: "2",
-        foodCategory: null,
-        thresholdReason: "",
-      });
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const establishmentId = str(f, "establishmentId");
+    const codes = new Set(f.getAll("preset").map(String));
+    const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
+    if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
+    try {
+      await addStarterEquipment(s.ctx, establishmentId, picked);
+    } catch (e) {
+      return toError(e);
     }
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  revalidatePath("/");
-  return {
-    status: "success",
-    message: picked.length > 1 ? `${picked.length} équipements ajoutés.` : `« ${picked[0]!.name} » ajouté.`,
-  };
+    revalidatePath("/haccp", "layout");
+    revalidatePath("/");
+    return {
+      status: "success",
+      message: picked.length > 1 ? `${picked.length} équipements ajoutés.` : `« ${picked[0]!.name} » ajouté.`,
+    };
+  });
 }
 
 export async function archiveEquipmentAction(f: FormData): Promise<void> {
@@ -324,6 +355,8 @@ export async function deleteEquipmentAction(_p: FormState, f: FormData): Promise
 
 export async function createReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   let payload: ReceptionInput;
   try {
@@ -333,19 +366,24 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
   }
   let id: string;
   const file = f.get("photo");
-  const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+  const photo = file instanceof File && file.size > 0 ? await octetsRecus(file) : null;
   try {
     // « Ajouter un fournisseur » depuis la réception (v0.350) : avec le droit Achats, la fiche fournisseur est créée (ou retrouvée
     // par son nom) ; sans ce droit, le nom saisi est gardé sur le contrôle et proposé aux réceptions suivantes.
     const name = (payload.supplierName ?? "").trim();
     if (!payload.supplierId && name.length >= 2 && hasPermission(s.ctx, "purchases.manage"))
       payload = { ...payload, supplierId: (await findOrCreateSupplierByName(s.ctx, name)).id, supplierName: null };
-    id = (await createReceptionControl(s.ctx, payload, new Date(), undefined, photo)).id;
+    const input = payload;
+    id = await uneSeuleFois(
+      f,
+      s.ctx.userId,
+      async () => (await createReceptionControl(s.ctx, input, new Date(), undefined, photo)).id,
+    );
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  redirect(`/haccp/receptions/${id}?ok=1`);
+  redirect(`/haccp/receptions/${id}?ok=1`, RedirectType.replace);
 }
 
 export async function cancelReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -362,10 +400,25 @@ export async function cancelReceptionAction(_p: FormState, f: FormData): Promise
 
 /* ──────────────── Étape 2 : nettoyage, listes de contrôle, huiles ──────────────── */
 
+/** Comme `run`, mais un renvoi après une coupure (même clé d'envoi) rend le premier résultat sans refaire l'écriture. */
+async function runUneFois(
+  f: FormData,
+  perm: "haccp.record" | "haccp.manage",
+  fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
+): Promise<FormState> {
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
+  const s = await requirePage(perm);
+  return uneSeuleFois(f, s.ctx.userId, () => run(perm, fn));
+}
+
 async function run(
   perm: "haccp.record" | "haccp.manage",
   fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
 ): Promise<FormState> {
+  // C01-093 : le prénom de la tablette a expiré. Une réponse au lieu d'une redirection : la page garde ses photos.
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage(perm);
   let message: string;
   try {
@@ -384,8 +437,9 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
     const photos: Record<string, Uint8Array> = {};
     for (const id of taskIds) {
       const file = f.get(`p:${id}`);
-      if (file instanceof File && file.size > 0) photos[id] = new Uint8Array(await file.arrayBuffer());
+      if (file instanceof File && file.size > 0) photos[id] = await octetsRecus(file);
     }
+    let retires: string[] = [];
     const n = await recordCleaning(
       ctx,
       {
@@ -393,11 +447,15 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
         taskIds,
         comment: str(f, "comment"),
         clientRef: str(f, "clientRef"),
+        auRetrait: (noms) => {
+          retires = noms;
+        },
       },
       undefined,
       photos,
     );
-    return `${pluriel(n, "poste nettoyé enregistré")}.`;
+    const ecartes = retires.length ? ` Plus au plan, non enregistré : ${retires.join(", ")}.` : "";
+    return `${pluriel(n, "poste nettoyé enregistré")}.${ecartes}`;
   });
 }
 export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -442,9 +500,15 @@ export async function archiveCleaningAction(f: FormData): Promise<void> {
 export async function editCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
+  const zone = str(f, "kind") === "zone";
+  const id = str(f, "id");
+  const autre = zone
+    ? await changedByOther(s.ctx, { entityType: "cleaning_zone", entityId: id, action: "cleaning_zone.update" }, f)
+    : await changedByOther(s.ctx, { entityType: "cleaning_task", entityId: id, action: "cleaning_task.update" }, f);
+  if (autre) return { status: "error", message: autre };
   const est = str(f, "establishmentId");
   try {
-    if (str(f, "kind") === "zone") await saveZone(s.ctx, str(f, "id"), { establishmentId: est, name: str(f, "name") });
+    if (zone) await saveZone(s.ctx, str(f, "id"), { establishmentId: est, name: str(f, "name") });
     else
       await saveCleaningTask(s.ctx, str(f, "id"), {
         zoneId: str(f, "zoneId"),
@@ -457,7 +521,7 @@ export async function editCleaningAction(_p: FormState, f: FormData): Promise<Fo
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  redirect(`/haccp/nettoyage/plan?e=${est}`);
+  redirect(`/haccp/nettoyage/plan?e=${est}`, RedirectType.replace);
 }
 export async function deleteCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -494,6 +558,8 @@ export async function cleaningPresetAction(_p: FormState, f: FormData): Promise<
 
 export async function submitChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   const n = Number(str(f, "count"));
   const answers = Array.from({ length: Number.isFinite(n) ? Math.min(n, 100) : 0 }, (_, i) => ({
@@ -507,22 +573,31 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
     const photos: Record<number, Uint8Array> = {};
     for (let i = 0; i < answers.length; i++) {
       const file = f.get(`p:${i}`);
-      if (file instanceof File && file.size > 0) photos[i] = new Uint8Array(await file.arrayBuffer());
+      if (file instanceof File && file.size > 0) photos[i] = await octetsRecus(file);
     }
     id = (
       await submitChecklist(
         s.ctx,
-        { templateId: str(f, "templateId"), answers, comment: str(f, "comment") },
+        {
+          templateId: str(f, "templateId"),
+          answers,
+          labels: f.has("label") ? f.getAll("label").map(String) : undefined,
+          comment: str(f, "comment"),
+          clientRef: str(f, "clientRef"),
+        },
         undefined,
         photos,
       )
     ).id;
   } catch (e) {
-    return toError(e);
+    const refus = toError(e);
+    // La page revient avec les points actuels, et le brouillon y remet les réponses (tour 24).
+    if (refus.message === LISTE_MODIFIEE) revalidatePath("/haccp/checklists", "layout");
+    return refus;
   }
   revalidatePath("/haccp", "layout");
   revalidatePath("/service", "layout");
-  redirect(`/haccp/checklists/resultats/${id}?ok=1`);
+  redirect(`/haccp/checklists/resultats/${id}?ok=1`, RedirectType.replace);
 }
 export async function cancelChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -534,15 +609,18 @@ export async function cancelChecklistAction(_p: FormState, f: FormData): Promise
 export async function saveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "checklist_template", entityId: str(f, "id"), action: "checklist_template.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   const id = str(f, "id") || null;
   const est = str(f, "establishmentId");
   // Un point qui se termine par « [photo] » exige une photo de preuve (v0.127).
-  const lines = str(f, "items")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const photoItems = lines.flatMap((l, i) => (/\[photo\]$/i.test(l) ? [i] : []));
-  const items = lines.map((l) => l.replace(/\s*\[photo\]$/i, ""));
+  const points = lirePoints(str(f, "items"));
+  const photoItems = points.flatMap((p, i) => (p.photo ? [i] : []));
+  const items = points.map((p) => p.label);
   try {
     await saveChecklistTemplate(s.ctx, id, {
       establishmentId: est,
@@ -555,7 +633,7 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  redirect(`/haccp/checklists?e=${est}`);
+  redirect(`/haccp/checklists?e=${est}`, RedirectType.replace);
 }
 export async function archiveChecklistTemplateAction(f: FormData): Promise<void> {
   f = asForm(f);
@@ -594,7 +672,7 @@ export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormS
 
 export async function recordTraceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const photo = await photosOf(f);
     await recordTrace(
       ctx,
@@ -613,6 +691,8 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
       },
       photo,
     );
+    const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
+    if (rappel) return `Étiquette enregistrée. ${rappel}`;
     return photo.length > 1
       ? `Étiquette enregistrée avec ${photo.length} photos.`
       : photo.length
@@ -625,6 +705,8 @@ export async function readTraceLabelAction(
   f: FormData,
 ): Promise<{ lot: string | null; dlc: string | null; dateKind: "dlc" | "ddm" | null }> {
   f = asForm(f);
+  // Prénom expiré : la lecture est abandonnée, les photos déjà prises restent à l'écran.
+  if (await refusPrenom("haccp.record")) return { lot: null, dlc: null, dateKind: null };
   const s = await requirePage("haccp.record");
   try {
     return await readTraceLabel(
@@ -641,6 +723,8 @@ export async function readTraceLabelAction(
 /** H-16 : produit retrouvé par son code-barres (traçabilité). */
 export async function traceItemByBarcodeAction(code: string): Promise<{ name: string | null; message: string }> {
   code = asText(code);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { name: null, message: refus };
   const s = await requirePage("haccp.record");
   const r = await traceItemByBarcode(s.ctx, String(code ?? ""));
   if (r.error) return { name: null, message: r.error };
@@ -654,15 +738,17 @@ export async function traceItemByBarcodeAction(code: string): Promise<{ name: st
 /** Toutes les photos envoyées sous le nom « photo » (v0.249 : plusieurs par étiquette). */
 async function photosOf(f: FormData) {
   const files = f.getAll("photo").filter((x): x is File => x instanceof File && x.size > 0);
-  return Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
+  return Promise.all(files.map(async (x) => await octetsRecus(x)));
 }
 /** Ajouter des photos à une étiquette déjà enregistrée (v0.249). */
 export async function addTracePhotosAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.record", async (ctx) => {
-    const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
-    revalidatePath("/haccp/tracabilite");
-    return rows.length > 1 ? `${rows.length} photos ajoutées.` : "Photo ajoutée.";
+    return uneSeuleFois(f, ctx.userId, async () => {
+      const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
+      revalidatePath("/haccp/tracabilite");
+      return rows.length > 1 ? `${rows.length} photos ajoutées.` : "Photo ajoutée.";
+    });
   });
 }
 /** Retirer une photo (masquée, gardée en base). */
@@ -677,7 +763,7 @@ export async function removeTracePhotoAction(_p: FormState, f: FormData): Promis
 /** Rafale (v0.159) : une photo d'étiquette enregistrée tout de suite, sans choisir le produit ; à compléter plus tard si besoin. */
 export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const file = f.get("photo");
     if (!(file instanceof File) || !file.size) throw new HaccpError("Photo manquante.");
     await recordTrace(
@@ -687,7 +773,9 @@ export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
         productLabel: UNIDENTIFIED_TRACE_LABEL,
         usage: str(f, "usage") as "reception",
       },
-      new Uint8Array(await file.arrayBuffer()),
+      await octetsRecus(file),
+      undefined,
+      photoTakenAt(f.get("age"), new Date()),
     );
     return "Étiquette enregistrée.";
   });
@@ -695,7 +783,7 @@ export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
 /** Compléter une étiquette prise en rafale : nouvel enregistrement détaillé avec la même photo, la rafale est annulée « Complétée ». */
 export async function completeTraceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     await completeTrace(ctx, str(f, "completeId"), {
       productLabel: str(f, "productLabel"),
       brand: str(f, "brand"),
@@ -708,7 +796,8 @@ export async function completeTraceAction(_p: FormState, f: FormData): Promise<F
       productionName: str(f, "productionName"),
       comment: str(f, "comment"),
     });
-    return "Étiquette complétée.";
+    const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
+    return rappel ? `Étiquette complétée. ${rappel}` : "Étiquette complétée.";
   });
 }
 export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -720,7 +809,7 @@ export async function cancelTraceAction(_p: FormState, f: FormData): Promise<For
 }
 export async function startProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const r = await startProductTemperature(ctx, {
       establishmentId: str(f, "establishmentId"),
       kind: str(f, "kind") as "refroidissement",
@@ -749,7 +838,10 @@ export async function finishProductTempAction(_p: FormState, f: FormData): Promi
   });
   if (r.status !== "success") return r;
   // Le contrôle quitte la liste « En cours » : le résultat s'affiche en haut de la page.
-  redirect(`/haccp/temperatures-produit?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
+  redirect(
+    `/haccp/temperatures-produit?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`,
+    RedirectType.replace,
+  );
 }
 export async function cancelProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -763,6 +855,12 @@ export async function cancelProductTempAction(_p: FormState, f: FormData): Promi
 export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
+    const autre = await changedByOther(
+      ctx,
+      { entityType: "haccp_day_settings", entityId: str(f, "establishmentId"), action: "haccp_day_settings.save" },
+      f,
+    );
+    if (autre) throw new HaccpError(autre);
     const alert = str(f, "alertAfterMinutes");
     await saveHaccpDaySettings(ctx, {
       establishmentId: str(f, "establishmentId"),
@@ -788,6 +886,17 @@ export async function saveWitnessSamplesAction(_p: FormState, f: FormData): Prom
 export async function saveClosedWeekdaysAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
+    const autre = await changedByOther(
+      ctx,
+      {
+        entityType: "haccp_day_settings",
+        entityId: str(f, "establishmentId"),
+        action: "haccp_day_settings.closed_days",
+        label: "les jours d'ouverture",
+      },
+      f,
+    );
+    if (autre) throw new HaccpError(autre);
     const planning = str(f, "mode") !== "fixe";
     await saveClosedWeekdays(ctx, str(f, "establishmentId"), planning ? null : f.getAll("closed").map(Number));
     return "Enregistré.";

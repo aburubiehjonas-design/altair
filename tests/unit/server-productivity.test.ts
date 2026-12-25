@@ -114,6 +114,31 @@ describe("CA par heure travaillée (FIN-SALES-010)", () => {
     expect(j.htPerHour.reliability).toBe("medium");
     expect(j.htPerHour.warnings.join(" ")).toContain("33 % des heures viennent du planning");
   });
+  it("un salarié sous deux noms de caisse : rythme sur toutes ses ventes, ses heures ne comptent pas deux fois", () => {
+    const two = computeServerProductivity({
+      period: nov,
+      lines: [
+        line({ serverName: "Léa", ticketRef: "A", amountHt: "300.00" }),
+        line({ serverName: "Léa R.", ticketRef: "B", amountHt: "100.00" }),
+      ],
+      links: resolveServerLinks(
+        [
+          { establishmentId: "E1", label: "Léa" },
+          { establishmentId: "E1", label: "Léa R." },
+        ],
+        [],
+        staff,
+      ),
+      days: [{ establishmentId: "E1", employeeId: "lea", date: "2026-11-02", minutes: 600, method: "validated" }],
+      lastSyncAt: null,
+      isDemo: false,
+    });
+    expect(two.map((r) => [r.ht.value, r.htPerHour.value, r.ticketsPerHour.value])).toEqual([
+      ["300.00", "40.00", "0.20"],
+      ["100.00", "40.00", "0.20"],
+    ]);
+    expect(two[0]!.htPerHour.warnings.join(" ")).toContain("plusieurs noms de caisse (Léa, Léa R.)");
+  });
   it("salarié relié sans heures ou nom non relié : Donnée manquante, jamais 0", () => {
     const m = by("marc");
     expect(m.source).toBe("manual");

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HaccpError } from "@/lib/haccp/errors";
+import { OFFLINE_MAX_HOURS } from "@/lib/haccp/offline-suite";
 
 /**
  * H-12 : enregistrement fait sans réseau puis envoyé au retour du réseau (heure de l'appareil).
@@ -8,7 +9,7 @@ import { HaccpError } from "@/lib/haccp/errors";
  * dès que l'écart dépasse 15 minutes (« saisi en retard »).
  */
 export type OfflineMark = { at: string; clientRef: string };
-export const OFFLINE_MAX_HOURS = 12;
+export { OFFLINE_MAX_HOURS };
 export const OFFLINE_MAX_HOURS_MANAGER = 72;
 /** Écart heure déclarée / heure de réception au-delà duquel l'enregistrement est marqué « saisi en retard ». */
 export const LATE_ENTRY_MINUTES = 15;
@@ -16,13 +17,16 @@ export const LATE_ENTRY_MINUTES = 15;
 export const LATE_ALERT_MINUTES = 60;
 
 const offlineSchema = z.object({
-  at: z.string().datetime({ offset: true, message: "Heure hors ligne invalide" }),
+  at: z
+    .string()
+    .datetime({ offset: true, message: "L'heure gardée par l'appareil est illisible : rechargez la page." }),
   clientRef: z.string().uuid("Enregistrement hors ligne invalide"),
 });
 
 /** Contrôle d'une heure déclarée par l'appareil : pas dans le futur, 12 h au plus (72 h pour un responsable). */
 export function checkDeclaredTime(at: Date, now: Date, canManage = false): Date {
-  if (Number.isNaN(at.getTime())) throw new HaccpError("Heure hors ligne invalide.");
+  if (Number.isNaN(at.getTime()))
+    throw new HaccpError("L'heure gardée par l'appareil est illisible : rechargez la page.");
   if (at.getTime() > now.getTime() + 5 * 60_000)
     throw new HaccpError("Heure dans le futur : vérifiez l'heure de l'appareil.");
   const max = canManage ? OFFLINE_MAX_HOURS_MANAGER : OFFLINE_MAX_HOURS;
@@ -38,6 +42,21 @@ export function checkDeclaredTime(at: Date, now: Date, canManage = false): Date 
 export function offlineTime(o: OfflineMark, now: Date, canManage = false): Date {
   const v = offlineSchema.parse(o);
   return checkDeclaredTime(new Date(v.at), now, canManage);
+}
+
+/** En dessous, l'horloge de l'appareil est tenue pour juste. */
+const CLOCK_TOLERANCE_MS = 2 * 60_000;
+
+/**
+ * Appli HACCP, tour 12 : tablette mal réglée. L'appareil envoie aussi l'heure qu'il croit être au moment de l'envoi : l'écart
+ * avec le serveur corrige l'heure de la saisie. Avant, une horloge en avance faisait refuser les relevés faits sans réseau,
+ * une horloge en retard les datait mal au registre. Sans cette heure (ancienne version de la page), rien ne change.
+ */
+export function correctedDeviceTime(at: string, sentAt: string | null | undefined, now: Date): string {
+  const saisie = Date.parse(at),
+    envoi = Date.parse(sentAt ?? "");
+  if (!(envoi >= saisie) || Math.abs(now.getTime() - envoi) <= CLOCK_TOLERANCE_MS) return at;
+  return new Date(now.getTime() - (envoi - saisie)).toISOString();
 }
 
 /** Minutes entre l'heure déclarée et l'heure de réception (0 si reçu à l'heure ou avant). */

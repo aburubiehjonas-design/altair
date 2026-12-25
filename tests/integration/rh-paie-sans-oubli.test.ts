@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, validateShift } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { monthCloseView, yearCounters } from "@/lib/services/finance/month-close";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -54,7 +55,7 @@ describe("audit RH 21/12 · paie sans oubli", () => {
     // 11/11 : 22 h → 1 h = 3 h ; 12/11 : 22 h → 23 h 30 = 1 h 30.
     expect(r.nightMin).toBe(4 * 60 + 30);
     expect(r.holidays).toEqual([
-      { date: "2026-11-11", label: expect.stringMatching(/11 novembre|Armistice/), minutes: 7 * 60 },
+      { date: "2026-11-11", label: expect.stringMatching(/11 novembre|Armistice/), minutes: 7 * 60, afterMidnight: 60 },
     ]);
     // Mois passé : le jour d'après le planning est « non confirmé », rien n'est « à venir ».
     expect(r.days).toMatchObject({ planned: 1, plannedPast: 1 });
@@ -65,7 +66,7 @@ describe("audit RH 21/12 · paie sans oubli", () => {
     const v = await monthCloseView(A.ctx, est, "2026-11");
     const row = v.rows.find((x) => x.employeeId === noa)!.values;
     expect(row.nuit).toBe("4,50");
-    expect(row.feries).toMatch(/^11\/11 .+ 7,00$/);
+    expect(row.feries).toMatch(/^11\/11 .+ 7,00 \(dont 1,00 après minuit\)$/);
   });
 
   it("passage d'année : la semaine du 28 décembre et les extras du 1er au 3 janvier sont comptés une fois", async () => {
@@ -101,5 +102,73 @@ describe("audit RH 21/12 · paie sans oubli", () => {
     expect(jan.overtimeYear.find((x) => x.id === noa)).toBeUndefined();
     expect(dec.extrasDays.find((x) => x.id === lea)?.days).toBe(1);
     expect(jan.extrasDays.find((x) => x.id === lea)?.days).toBe(3);
+  });
+
+  it("nuit du 31 décembre : les heures après minuit sont signalées au 1er janvier, sans changer le total (v0.889)", async () => {
+    const zoe = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Zoé",
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: zoe,
+      date: "2026-12-31",
+      startTime: "18:00",
+      endTime: "02:00",
+    });
+    const r = (await payrollMonth(A.ctx, est, "2026-12")).rows.find((x) => x.employee.id === zoe)!;
+    expect(r.workedMin).toBe(8 * 60);
+    expect(r.holidays).toEqual([
+      { date: "2027-01-01", label: expect.stringMatching(/an/i), minutes: 120, eve: "2026-12-31" },
+    ]);
+    const row = (await monthCloseView(A.ctx, est, "2026-12")).rows.find((x) => x.employeeId === zoe)!.values;
+    expect(row.feries).toMatch(/^01\/01 .+ 2,00 \(après minuit, service du 31\/12\)$/);
+  });
+
+  it("extra prêté par un autre restaurant : son nom dans l'alerte des 60 jours, pas « Salarié » (C02-106)", async () => {
+    const companyId = (await db.select().from(schema.establishments).where(eq(schema.establishments.id, est)))[0]!
+      .companyId;
+    const host = (await createEstablishment(A.ctx, { companyId, name: "Bistrot Voisin" })).id;
+    const ana = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Ana",
+        birthName: "Fictif",
+        contract: {
+          kind: "extra",
+          startDate: "2026-10-01",
+          endDate: "2026-12-31",
+          position: "Extra",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    const days = Array.from({ length: 52 }, (_, i) => new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10));
+    await db.insert(schema.shifts).values(
+      days.map((date) => ({
+        organizationId: A.org.id,
+        establishmentId: host,
+        employeeId: ana,
+        team: "Salle",
+        date,
+        startTime: "18:00",
+        endTime: "22:00",
+        createdBy: A.ctx.userId,
+      })),
+    );
+    const check = (await monthCloseView(A.ctx, host, "2026-11")).checks.find((c) => c.key === "extras");
+    expect(check!.detail).toMatch(/^Ana Fictif 52 j/);
   });
 });

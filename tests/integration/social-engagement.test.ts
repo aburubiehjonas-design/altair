@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveMetaConnection } from "@/lib/services/marketing/social";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import {
   copyPostToEstablishments,
   copyTargets,
@@ -119,6 +119,15 @@ describe("commentaires (v0.699)", () => {
     await expect(
       replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: ig.id, message: "  " }, db, spy),
     ).rejects.toThrow(/vide/);
+    // Collée trop longue : refusée avec le compte, jamais coupée (appli MARKETING, tour 34).
+    await expect(
+      replyToPostComment(
+        A.ctx,
+        { postId: post, network: "instagram", commentId: ig.id, message: "a".repeat(2201) },
+        db,
+        spy,
+      ),
+    ).rejects.toThrow(/2.201 caractères, 2.200 au plus/);
     await expect(
       replyToPostComment(B.ctx, { postId: post, network: "instagram", commentId: ig.id, message: "Merci" }),
     ).rejects.toThrow(/introuvable/);
@@ -143,13 +152,37 @@ describe("commentaires (v0.699)", () => {
       replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: done.id, message: "Merci encore" }),
     ).rejects.toThrow(/déjà une réponse/);
   });
+
+  it("deux personnes au même instant, ou une réponse que Meta ne montre pas encore : une seule part (tour 51)", async () => {
+    const c = { id: "17800000000777", text: "Ouvert lundi ?", username: "lea", timestamp: "2026-12-19T10:00:00+0000" };
+    let sent = 0;
+    const lent: MetaFetcher = async (_url, init) => {
+      await new Promise((ok) => setTimeout(ok, 50));
+      if (init.method === "POST") return { status: 200, text: async () => JSON.stringify({ id: `1782${++sent}` }) };
+      return { status: 200, text: async () => JSON.stringify({ data: [c] }) };
+    };
+    const go = (message: string) =>
+      replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: c.id, message }, db, lent);
+    const both = await Promise.allSettled([go("Oui !"), go("Oui, dès midi.")]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(String((both.find((r) => r.status === "rejected") as PromiseRejectedResult).reason)).toMatch(
+      /déjà en train/,
+    );
+    await expect(go("Oui, encore")).rejects.toThrow(/déjà une réponse/);
+    expect(sent).toBe(1);
+  });
 });
 
 describe("recopier une publication (v0.699)", () => {
   it("copie à valider dans chaque établissement, texte adapté, jamais deux fois", async () => {
     expect((await copyTargets(A.ctx, est)).map((t) => t.name).sort()).toEqual(["L'Étoile", "La Lune"]);
-    const r = await copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2, est3] }, NOW);
+    // Deux appuis en même temps : un seul crée les copies, l'autre les trouve déjà faites (C04-087).
+    const both = await Promise.all(
+      [1, 2].map(() => copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2, est3] }, NOW)),
+    );
+    const r = both.find((x) => x.created)!;
     expect(r).toMatchObject({ created: 2, skipped: 0 });
+    expect(both.find((x) => x !== r)).toMatchObject({ created: 0, skipped: 2 });
     // Date passée : demain à la même heure, au plus tôt dans une heure.
     expect(r.scheduledAt.toISOString()).toBe("2026-12-20T17:00:00.000Z");
     const copies = await db
@@ -250,5 +283,92 @@ describe("accès Meta illisible (tour 6 Marketing)", () => {
       .from(IC)
       .where(and(eq(IC.organizationId, A.org.id), eq(IC.provider, "meta"), eq(IC.establishmentId, est)));
     expect(c).toMatchObject({ status: "error", lastError: expect.stringMatching(/reliez de nouveau/) });
+  });
+});
+
+describe("tour 19 : rien d'annoncé à tort", () => {
+  beforeAll(async () => {
+    expect(await saveMetaConnection(A.ctx, est, TOKEN, "123456789")).toEqual({ ok: true, error: null });
+  });
+
+  it("dit combien de publications n'ont pas été lues, sans compter celles de l'autre réseau", async () => {
+    const at = (h: number) => new Date(Date.UTC(2027, 5, 10, h));
+    await db.insert(P).values(
+      Array.from({ length: 23 }, (_, i) => ({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel" as const,
+        kind: "post" as const,
+        networks: i < 11 ? ["facebook"] : ["instagram"],
+        caption: `Plat ${i}`,
+        scheduledAt: at(23 - i),
+        publishedAt: at(23 - i),
+        status: "publie" as const,
+        publicToken: `${i}`.padStart(32, "k"),
+        external: { [i < 11 ? "facebook" : "instagram"]: { id: i < 11 ? `123456789_9${i}` : `179000000009${i}` } },
+      })),
+    );
+    const r = await listRecentComments(A.ctx, est, "instagram", new Date("2027-06-12T10:00:00Z"));
+    expect(r!.posts).toHaveLength(10);
+    expect(r!.notRead).toBe(2);
+  });
+
+  it("lit cinq publications à la fois, dans l'ordre, et montre un commentaire sans texte (tour 38)", async () => {
+    let now = 0,
+      max = 0;
+    const lent: MetaFetcher = async (url) => {
+      const id = new URL(url).pathname.split("/")[2]!;
+      max = Math.max(max, ++now);
+      // La première répond en dernier : l'ordre affiché reste celui des publications.
+      await new Promise((r) => setTimeout(r, id.endsWith("911") ? 60 : 10));
+      now--;
+      const data = id.endsWith("911") ? [{ id: "555", username: "julie.m", timestamp: "2027-06-11T10:00:00Z" }] : [];
+      return { status: 200, text: async () => JSON.stringify({ data }) };
+    };
+    const r = await listRecentComments(A.ctx, est, "instagram", new Date("2027-06-12T10:00:00Z"), db, lent);
+    expect(max).toBe(5);
+    expect(r!.posts.map((p) => p.caption)).toEqual(Array.from({ length: 10 }, (_, i) => `Plat ${i + 11}`));
+    expect(r!.posts[0]!.comments[0]!.text).toMatch(/sans texte/);
+    expect(r!.toAnswer).toBe(1);
+  });
+
+  it("copie d'une publication d'été recopiée en hiver : même heure de Paris", async () => {
+    const [p] = await db
+      .insert(P)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel",
+        kind: "post",
+        mediaIds: [await photo(null)],
+        networks: ["instagram"],
+        caption: "Terrasse",
+        scheduledAt: new Date("2026-07-10T16:00:00Z"), // 18 h à Paris (été)
+        status: "publie",
+        publicToken: "z".repeat(32),
+        external: {},
+      })
+      .returning({ id: P.id });
+    const c = await copyPostToEstablishments(A.ctx, { postId: p!.id, establishmentIds: [est2] }, NOW);
+    expect(c.scheduledAt.toISOString()).toBe("2026-12-20T17:00:00.000Z"); // 18 h à Paris (hiver)
+  });
+
+  it("comparaison : son propre compte illisible est annoncé, pas masqué", async () => {
+    await saveCompetitors(A.ctx, est, "@voisin");
+    const f: MetaFetcher = async (url) => {
+      const own = decodeURIComponent(url).includes("username(altair_test)");
+      const u = decodeURIComponent(url).replace(/\+/g, " ");
+      if (u.includes("business_discovery") && !own)
+        return {
+          status: 200,
+          text: async () =>
+            JSON.stringify({ business_discovery: { username: "voisin", followers_count: 10, media_count: 1 } }),
+        };
+      return { status: 500, text: async () => JSON.stringify({ error: { message: "panne", code: 2 } }) };
+    };
+    const b = await getCompetitorBenchmark(A.ctx, est, db, f);
+    expect(b!.own).toBeNull();
+    expect(b!.error).toMatch(/Votre compte Instagram n'a pas pu être lu/);
+    expect(b!.others).toHaveLength(1);
   });
 });

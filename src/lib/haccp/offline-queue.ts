@@ -3,6 +3,7 @@
  * envoyés dès que le réseau revient. Chaque relevé porte un identifiant créé sur l'appareil : un renvoi n'est jamais
  * compté deux fois par le serveur. Fonctions pures (stockage passé en paramètre), testées.
  */
+import { chiffresLatins, typedNumber } from "@/lib/format/nombre-saisi";
 export const OFFLINE_KEY = "altair:haccp:releves-hors-ligne:v1";
 
 export type OfflineEntry = {
@@ -17,6 +18,8 @@ export type OfflineBatch = {
   establishmentId: string;
   readAt: string;
   entries: OfflineEntry[];
+  /** Personne choisie sur la tablette au moment de la saisie (tour 12) ; absente sur un compte. */
+  person?: string | null;
   error?: string | null;
 };
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -67,3 +70,30 @@ export function batchFromForm(f: FormData, uuid: () => string, now: Date): Offli
 
 export const pendingCount = (q: OfflineBatch[], establishmentId?: string) =>
   q.filter((b) => !establishmentId || b.establishmentId === establishmentId).reduce((n, b) => n + b.entries.length, 0);
+
+/**
+ * Faute de frappe (« 999 », « 35O ») : même limite que le serveur (−60 à 300 °C, `parseTemperature`). Vérifié avant de garder
+ * une tournée sans réseau, sinon elle n'était refusée qu'au retour du réseau, une fois l'équipe partie.
+ */
+export function impossibleTemperature(raw: string): boolean {
+  const v = typedNumber(raw, "");
+  if (!/^[+-]?\d{1,3}(\.\d{1,2})?$/.test(v)) return true;
+  const n = Number(v);
+  return n < -60 || n > 300;
+}
+
+/**
+ * Température en cours de frappe, pour l'aide à l'écran seulement (le serveur recalcule la conformité en Decimal) : l'unité
+ * tapée est acceptée comme au serveur (« 190 °C »). NaN si la valeur est illisible ou impossible : l'écran le dit au lieu de
+ * réclamer une action corrective pour une faute de frappe (tour 20).
+ */
+export function temperatureTapee(raw: string): number {
+  const v = raw.trim().replace(/\s*°\s*C?$/i, "");
+  return impossibleTemperature(v) ? NaN : Number(typedNumber(v, ""));
+}
+
+/** Même règle pour un taux (« 26 % ») : NaN s'il est illisible ou au-dessus de 100. */
+export function tauxTape(raw: string): number {
+  const v = chiffresLatins(raw.trim()).replace(/\s*%$/, "").replace(",", ".");
+  return /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100 ? Number(v) : NaN;
+}

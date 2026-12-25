@@ -1,17 +1,22 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import {
   addPestDocuments,
+  checkPestFiles,
   cancelVisit,
   recordVisit,
   removePestDocument,
   renewSignLink,
+  activePestContractId,
   saveContract,
   setTrapPlan,
   type PestDocKind,
 } from "@/lib/services/haccp/pest-control";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { publicOrigin } from "@/lib/http/public-origin";
@@ -30,6 +35,30 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
+    const id = str(f, "id");
+    const autre = id
+      ? await changedByOther(
+          s.ctx,
+          { entityType: "pest_control_contract", entityId: id, action: "pest_contract.update" },
+          f,
+        )
+      : await changedByOther(
+          s.ctx,
+          {
+            entityType: "pest_control_contract",
+            entityId: await activePestContractId(s.ctx, str(f, "establishmentId")),
+            action: "pest_contract.create",
+            label: "le contrat",
+          },
+          f,
+        );
+    if (autre) return { status: "error", message: autre };
+    const docs = await docsOf(f);
+    if (docs.length) checkPestFiles(docs);
+    const file = f.get("trapPlan");
+    // Type lu dans le fichier : un téléphone peut l'envoyer sans type, et le refus arrivait après l'enregistrement du contrat.
+    const plan =
+      file instanceof File && file.size > 0 ? checkPestFiles([{ bytes: await octetsRecus(file) }])[0]! : null;
     const c = await saveContract(s.ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),
       providerName: str(f, "providerName"),
@@ -41,10 +70,7 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
       visitsPerYear: str(f, "visitsPerYear"),
       notes: str(f, "notes"),
     });
-    const file = f.get("trapPlan");
-    if (file instanceof File && file.size > 0)
-      await setTrapPlan(s.ctx, c.id, { bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type });
-    const docs = await docsOf(f);
+    if (plan) await setTrapPlan(s.ctx, c.id, plan);
     if (docs.length) await addPestDocuments(s.ctx, "contrat", c.id, docs);
   } catch (e) {
     return toHygieneError(e);
@@ -55,43 +81,50 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
 
 export async function recordVisitAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
-  const withSignLink = f.get("signLink") === "1";
-  let token: string | null;
-  try {
-    let visitId: string;
-    ({
-      token,
-      visit: { id: visitId },
-    } = await recordVisit(
-      s.ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        visitOn: str(f, "visitOn"),
-        kind: str(f, "kind") === "curatif" ? "curatif" : "contrat",
-        technicianName: str(f, "technicianName"),
-        activity: str(f, "activity"),
-        pests: f.getAll("pests").map(String),
-        findings: str(f, "findings"),
-        actions: str(f, "actions"),
-        recommendations: str(f, "recommendations"),
-        products: str(f, "products"),
-      },
-      { withSignLink },
-    ));
-    const docs = await docsOf(f);
-    if (docs.length) await addPestDocuments(s.ctx, "bon_passage", visitId, docs);
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  return token
-    ? { status: "success", message: "Passage enregistré.", link: await signUrl(token), linkLabel: LINK_LABEL }
-    : { status: "success", message: "Passage enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const withSignLink = f.get("signLink") === "1";
+    let token: string | null;
+    try {
+      const docs = await docsOf(f);
+      if (docs.length) checkPestFiles(docs);
+      let visitId: string;
+      ({
+        token,
+        visit: { id: visitId },
+      } = await recordVisit(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          visitOn: str(f, "visitOn"),
+          kind: str(f, "kind") === "curatif" ? "curatif" : "contrat",
+          technicianName: str(f, "technicianName"),
+          activity: str(f, "activity"),
+          pests: f.getAll("pests").map(String),
+          findings: str(f, "findings"),
+          actions: str(f, "actions"),
+          recommendations: str(f, "recommendations"),
+          products: str(f, "products"),
+        },
+        { withSignLink },
+      ));
+      if (docs.length) await addPestDocuments(s.ctx, "bon_passage", visitId, docs);
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    return token
+      ? { status: "success", message: "Passage enregistré.", link: await signUrl(token), linkLabel: LINK_LABEL }
+      : { status: "success", message: "Passage enregistré." };
+  });
 }
 
 export async function renewSignLinkAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   let token: string;
   try {
@@ -123,14 +156,17 @@ export async function cancelVisitAction(_p: FormState, f: FormData): Promise<For
 /** Fichiers envoyés sous le nom « doc » (photo ou PDF). */
 async function docsOf(f: FormData) {
   const files = f.getAll("doc").filter((x): x is File => x instanceof File && x.size > 0);
-  return Promise.all(files.map(async (x) => ({ bytes: new Uint8Array(await x.arrayBuffer()), name: x.name })));
+  return Promise.all(files.map(async (x) => ({ bytes: await octetsRecus(x), name: x.name })));
 }
 
 /** Joindre le bon de passage ou le contrat (v0.249). Le client envoie un fichier par requête (limite d'envoi 5 Mo). */
 export async function addPestDocAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const kind: PestDocKind = str(f, "kind") === "contrat" ? "contrat" : "bon_passage";
-  const s = await requirePage(kind === "contrat" ? "haccp.manage" : "haccp.record");
+  const perm = kind === "contrat" ? "haccp.manage" : "haccp.record";
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
+  const s = await requirePage(perm);
   try {
     await addPestDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f));
   } catch (e) {
@@ -142,6 +178,8 @@ export async function addPestDocAction(_p: FormState, f: FormData): Promise<Form
 
 export async function removePestDocAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   try {
     await removePestDocument(s.ctx, str(f, "id"));

@@ -16,7 +16,7 @@ export const FEATURES = [
   "Traçabilité par photo d'étiquette",
   "Étiquettes de date limite",
   "Planning de la semaine",
-  "Pointeuse sur tablette avec photo et signature",
+  "Pointeuse sur tablette avec signature",
   "Fiches salariés et contrats",
   "Export mensuel pour le comptable",
   "Commandes fournisseurs avec bon de commande par e-mail",
@@ -28,6 +28,9 @@ export const FEATURES = [
   "Newsletter et cartes de fidélité Apple Wallet et Google Wallet",
   "Bénéfice avant et après impôt avec Pennylane",
   "Factures fournisseurs rapprochées des commandes",
+  "Documents du restaurant, échéances et dossiers de contrôle",
+  "Affichage obligatoire",
+  "Outils PDF",
   "Plusieurs sociétés et établissements",
 ];
 

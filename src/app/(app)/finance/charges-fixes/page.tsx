@@ -1,3 +1,5 @@
+import { PurchasesGapAlert } from "@/components/finance/purchases-gap-alert";
+import { yearPurchasesGap } from "@/lib/services/finance/purchases-short";
 import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -13,7 +15,10 @@ import {
   parseMonth,
   recurrenceLabel,
   shiftMonth,
+  allMissing,
 } from "@/lib/finance";
+import { LateSalesAlert } from "@/components/finance/late-sales";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { fixedChargesOfMonth } from "@/lib/services/finance/fixed-charges";
 import { todayParis } from "@/lib/web/scope";
 import {
@@ -31,6 +36,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { createFixedChargeAction, deleteFixedChargeAction } from "./actions";
+import { StopExpense } from "../charges/stop-form";
 import { PhoneFold } from "@/components/ui/phone-fold";
 
 export const metadata: Metadata = { title: "Charges fixes" };
@@ -61,8 +67,12 @@ export default async function FixedChargesPage({
   // Résultat et Bénéfice. Avant, les charges du mois entier face au CA à date donnaient un autre résultat.
   const inProgress = fullMonth.from <= today && today < fullMonth.to;
   const period = inProgress ? { from: fullMonth.from, to: today } : fullMonth;
-  const data = await fixedChargesOfMonth(s.ctx, scope.establishmentIds, period);
+  const [data, arrivals] = await Promise.all([
+    fixedChargesOfMonth(s.ctx, scope.establishmentIds, period),
+    salesArrivals(s.ctx, scope.establishmentIds, period, today),
+  ]);
   const r = data.result;
+  const purchasesGap = await yearPurchasesGap(s.ctx, scope.establishmentIds, period, r);
   const canCreate = hasPermission(s.ctx, "expenses.create");
   const canDelete = hasPermission(s.ctx, "expenses.delete");
   const e = scope.selection;
@@ -124,11 +134,23 @@ export default async function FixedChargesPage({
         </div>
       )}
 
-      <section aria-label="Résultat du mois" className="grid gap-4 sm:grid-cols-3">
-        <FigureCard figure={r.revenueHt} compact />
-        <FigureCard figure={r.chargesHt} compact lowerIsBetter />
-        <FigureCard figure={r.operatingResult} emphasis compact />
-      </section>
+      <LateSalesAlert
+        {...arrivals}
+        fromBooks={r.revenueFromBooks === "all"}
+        names={
+          new Map(scope.establishments.filter((x) => scope.establishmentIds.includes(x.id)).map((x) => [x.id, x.name]))
+        }
+      />
+      <PurchasesGapAlert gap={purchasesGap} />
+      {!allMissing([r.revenueHt, r.chargesHt, r.operatingResult]) && (
+        <section aria-label="Résultat du mois" className="grid gap-4 sm:grid-cols-3">
+          <h2 className="sr-only">Chiffres clés</h2>
+
+          <FigureCard figure={r.revenueHt} compact />
+          <FigureCard figure={r.chargesHt} compact lowerIsBetter />
+          <FigureCard figure={r.operatingResult} emphasis compact />
+        </section>
+      )}
       <p className="mt-2 text-xs text-muted">
         {inProgress && (
           <span className="block font-medium" data-month-to-date>
@@ -183,6 +205,8 @@ export default async function FixedChargesPage({
                         formatEUR(Money.of(v))
                       ) : d > today ? (
                         "·"
+                      ) : d === today ? (
+                        <span className="text-muted">En cours</span>
                       ) : (
                         <span className="text-muted">Aucune vente</span>
                       )}
@@ -338,18 +362,23 @@ export default async function FixedChargesPage({
                     {pennyCats.has(x.category) ? " · remplacée ce mois-ci par Pennylane" : ""}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3">
                   <span className="font-semibold tabular-nums">{formatEUR(Money.of(x.amountHt))}</span>
+                  {canDelete && x.recurrence !== "none" && (
+                    <StopExpense id={x.id} start={x.periodStart} until={x.recurrenceUntil} today={todayParis()} />
+                  )}
                   {canDelete && (
-                    <details className="relative">
+                    <details className="max-sm:open:basis-full">
                       <summary className={buttonClass("ghost", "sm")}>Retirer</summary>
                       <form
                         action={deleteFixedChargeAction}
-                        className="absolute right-0 z-10 mt-1 w-56 rounded-2xl border border-border bg-surface p-3 shadow-pop"
+                        className="mt-1 w-56 max-w-full rounded-2xl border border-border bg-surface p-3"
                       >
                         <FormPending />
                         <input type="hidden" name="id" value={x.id} />
-                        <p className="mb-2 text-xs text-muted">Elle ne comptera plus dans le résultat.</p>
+                        <p className="mb-2 text-xs text-muted">
+                          Elle disparaît aussi des mois passés. Pour les garder, utilisez « Arrêter ».
+                        </p>
                         <button className={buttonClass("danger", "sm") + " w-full"}>Confirmer</button>
                       </form>
                     </details>

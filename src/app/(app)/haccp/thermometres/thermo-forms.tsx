@@ -94,7 +94,7 @@ function CheckSheet({
   me: string | null;
   onClose: () => void;
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(checkThermometerAction), idle);
+  const [s, dispatch, pending] = useActionState(sansCoupure(checkThermometerAction, { uneFois: true }), idle);
   const [neg, setNeg] = useState(false);
   const [digits, setDigits] = useState("");
   const lastPreparer = useLastPreparer(preparers);
@@ -136,15 +136,16 @@ function CheckSheet({
         dispatch(f);
       }}
       data-thermo-sheet
+      className="flex max-h-[calc(100dvh-2.5rem)] flex-col"
     >
       <input type="hidden" name="thermometerId" value={thermometer.id} />
       <input type="hidden" name="measured" value={signedTemperature(neg, digits)} />
       <input type="hidden" name="performedBy" value={preparer} />
       <input type="hidden" name="action" value={bad ? action : ""} />
-      <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4 [@media(max-height:480px)]:py-2">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Vérification dans l&apos;eau glacée</p>
-          <h2 className="text-xl font-bold leading-tight">{thermometer.name}</h2>
+          <h2 className="wrap-anywhere text-xl font-bold leading-tight">{thermometer.name}</h2>
         </div>
         <button
           type="button"
@@ -155,8 +156,8 @@ function CheckSheet({
           <X className="h-5 w-5" />
         </button>
       </div>
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">
-        <ol className="space-y-1.5 rounded-2xl bg-sky-500/[0.07] p-4 text-sm">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+        <ol className="space-y-1.5 rounded-2xl bg-sky-500/7 p-4 text-sm">
           {ICE_BATH_STEPS.map((t, i) => (
             <li key={i} className="flex gap-2">
               <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sky-600 text-xs font-bold text-white">
@@ -201,7 +202,7 @@ function CheckSheet({
         </div>
         {bad === true && (
           <div role="group" aria-label="Ce que vous avez fait du thermomètre" className="space-y-2">
-            <p className="text-sm font-semibold text-danger">Non fiable. Qu&apos;avez-vous fait ?</p>
+            <p className="text-sm font-semibold text-danger">Non fiable. Qu&apos;avez-vous fait&nbsp;?</p>
             {THERMO_ACTIONS.map((a) => (
               <button
                 key={a.code}
@@ -249,6 +250,7 @@ function CheckSheet({
                   type="button"
                   onClick={() => setPreparer(p.name)}
                   aria-pressed={preparer === p.name}
+                  translate="no"
                   className={cn(
                     "min-h-11 rounded-full border px-4 text-sm font-semibold",
                     preparer === p.name
@@ -272,7 +274,7 @@ function CheckSheet({
         </div>
         {s.status === "error" && <Alert tone="danger" title={s.message ?? "Erreur"} />}
       </div>
-      <div className="border-t border-border px-5 py-4">
+      <div className="shrink-0 border-t border-border px-5 py-4 [@media(max-height:480px)]:py-2">
         <button
           type="submit"
           disabled={pending || bad === null || (bad && !action) || needPreparer}
@@ -296,7 +298,10 @@ function CheckSheet({
 
 /** Ajout d'un thermomètre (responsable HACCP). */
 export function AddThermometerForm({ establishmentId }: { establishmentId: string }) {
-  const [s, a, p] = useActionState(sansCoupure(addThermometerAction), { status: "idle", message: null } as FormState);
+  const [s, a, p] = useActionState(sansCoupure(addThermometerAction, { uneFois: true }), {
+    status: "idle",
+    message: null,
+  } as FormState);
   const submit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={submit} className="flex flex-wrap items-end gap-2" data-thermo-add>
@@ -309,7 +314,7 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
           required
           minLength={2}
           maxLength={80}
-          placeholder="ex. Sonde cuisine 1"
+          placeholder="Ex. Sonde cuisine 1"
           className="h-11"
         />
       </div>

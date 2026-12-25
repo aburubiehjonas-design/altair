@@ -1,12 +1,16 @@
+import { hasPermission } from "@/lib/auth/permissions";
+import { LienOuTexte } from "@/components/ui/lien-ou-texte";
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard";
-import { Money, formatEUR, type Figure } from "@/lib/finance";
+import { Money, formatEUR, formatEURRond, type Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
 import { FigureCard } from "@/components/finance/figure";
 import type { Breakdown } from "@/lib/purchasing/dashboard";
 import { loadScope } from "../../scope-data";
@@ -17,8 +21,6 @@ const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "aoû
 const monthLabel = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(2, 4)}`;
 const pct = (v: { toFixed: (n: number) => string } | null) =>
   v === null ? "—" : `${v.toFixed(1).replace(".", ",")} %`;
-const qty = (v: { toDecimalPlaces: (n: number) => { toString: () => string } }) =>
-  v.toDecimalPlaces(2).toString().replace(".", ",");
 const day = (d: string) => d.split("-").reverse().join("/");
 /** Largeur d'une barre en % du plus grand montant (affichage seulement). */
 const width = (v: Money, max: Money) =>
@@ -35,6 +37,7 @@ export default async function PurchaseDashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
+  const canProduct = hasPermission(s.ctx, "stock.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const d = await purchaseDashboard(s.ctx, scope.establishmentIds, todayParis());
   const maxMonth = d.months.reduce((m, x) => (x.ht && x.ht.compare(m) > 0 ? x.ht : m), Money.zero());
@@ -128,21 +131,22 @@ export default async function PurchaseDashboardPage({
           aria-label="Achats des douze derniers mois"
           data-months
         >
-          {d.months.map((m) => (
+          {d.months.map((m, i) => (
             <div
               key={m.period.from}
               role="listitem"
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
               title={`${day(m.period.from)} → ${day(m.period.to)} : ${m.ht ? formatEUR(m.ht) : "Donnée manquante"}`}
             >
-              <span className="num hidden text-xs text-muted sm:block">
-                {m.ht ? formatEUR(m.ht.round()).replace(/,\d\d/, "") : "—"}
-              </span>
+              <span className="num hidden text-xs text-muted sm:block">{m.ht ? formatEURRond(m.ht) : "—"}</span>
               <div
                 className={m.ht ? "w-full rounded-t bg-accent" : "w-full rounded-t border border-dashed border-border"}
                 style={{ height: m.ht ? `${width(m.ht, maxMonth)}%` : "4px" }}
               />
-              <span className="text-xs text-muted">{monthLabel(m.period.from)}</span>
+              {/* Téléphone : un mois sur deux, les noms se chevauchaient. */}
+              <span className={cn("text-xs text-muted", i % 2 === 0 && "max-sm:invisible")}>
+                {monthLabel(m.period.from)}
+              </span>
             </div>
           ))}
         </div>
@@ -166,22 +170,28 @@ export default async function PurchaseDashboardPage({
       <Card>
         <CardTitle hint={`${monthName}, du plus cher au moins cher`}>Les 10 produits qui coûtent le plus</CardTitle>
         {!d.top.length ? (
-          <EmptyState title="Aucune réception ce mois-ci" />
+          <EmptyState title="Aucune réception ce mois-ci">
+            Contrôlez une livraison dans Réceptions : ses produits s&apos;ajoutent ici.
+          </EmptyState>
         ) : (
           <>
+            {noLastYear(d.top) && <NoLastYear />}
             {/* Téléphone : une ligne par produit, sans défilement de côté. */}
             <ol className="divide-y divide-border sm:hidden" data-top-products-mobile>
               {d.top.map((t, i) => (
                 <li key={t.itemId} className="flex items-start gap-3 py-3">
                   <span className="num w-5 shrink-0 text-sm text-muted">{i + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <Link href={`/stocks/produits/${t.itemId}`} className="block font-medium hover:text-accent">
+                    <LienOuTexte
+                      href={canProduct ? `/stocks/produits/${t.itemId}` : null}
+                      className="block font-medium hover:text-accent"
+                    >
                       {t.name}
-                    </Link>
+                    </LienOuTexte>
                     <span className="block text-xs text-muted">
-                      {qty(t.quantity)} {t.unit} · {t.supplierNames.join(", ")}
+                      {unitCount(t.quantity.toDecimalPlaces(2), t.unit)} · {t.supplierNames.join(", ")}
                     </span>
-                    <Change previous={t.previous} change={t.change} />
+                    {!noLastYear(d.top) && <Change previous={t.previous} change={t.change} />}
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="num block font-semibold">{formatEUR(t.ht)}</span>
@@ -200,7 +210,7 @@ export default async function PurchaseDashboardPage({
                     <th className="text-right">Quantité reçue</th>
                     <th className="text-right">HT</th>
                     <th className="text-right">Part du mois</th>
-                    <th className="text-right">N-1</th>
+                    {!noLastYear(d.top) && <th className="text-right">N-1</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -208,19 +218,22 @@ export default async function PurchaseDashboardPage({
                     <tr key={t.itemId}>
                       <td className="num text-muted">{i + 1}</td>
                       <td>
-                        <Link href={`/stocks/produits/${t.itemId}`} className="font-medium hover:text-accent">
+                        <LienOuTexte
+                          href={canProduct ? `/stocks/produits/${t.itemId}` : null}
+                          className="font-medium hover:text-accent"
+                        >
                           {t.name}
-                        </Link>
+                        </LienOuTexte>
                       </td>
                       <td className="text-sm text-muted">{t.supplierNames.join(", ")}</td>
-                      <td className="num text-right">
-                        {qty(t.quantity)} {t.unit}
-                      </td>
+                      <td className="num text-right">{unitCount(t.quantity.toDecimalPlaces(2), t.unit)}</td>
                       <td className="num text-right">{formatEUR(t.ht)}</td>
                       <td className="num text-right text-muted">{pct(monthShare(t.ht, d.month))}</td>
-                      <td className="text-right">
-                        <Change previous={t.previous} change={t.change} compact />
-                      </td>
+                      {!noLastYear(d.top) && (
+                        <td className="text-right">
+                          <Change previous={t.previous} change={t.change} compact />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -240,34 +253,50 @@ function monthShare(v: Money, month: Figure) {
 }
 
 function Bars({ rows, hrefFor, empty }: { rows: Breakdown[]; hrefFor?: (r: Breakdown) => string; empty: string }) {
-  if (!rows.length) return <EmptyState title={empty} />;
+  if (!rows.length)
+    return <EmptyState title={empty}>Contrôlez une livraison dans Réceptions : elle s&apos;ajoute ici.</EmptyState>;
   const max = rows[0]!.ht;
+  const sansN1 = noLastYear(rows);
   return (
-    <ul className="space-y-3">
-      {rows.map((r) => (
-        <li key={r.key}>
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            {hrefFor ? (
-              <Link
-                href={hrefFor(r)}
-                className="min-w-0 truncate font-medium hover:text-accent pointer-coarse:-my-3 pointer-coarse:py-3"
-              >
-                {r.label}
-              </Link>
-            ) : (
-              <span className="min-w-0 truncate font-medium">{r.label}</span>
-            )}
-            <span className="num shrink-0">
-              {formatEUR(r.ht)} <span className="text-xs text-muted">· {pct(r.share)}</span>
-            </span>
-          </div>
-          <Change previous={r.previous} change={r.change} />
-          <div className="mt-1 h-2 rounded-full bg-surface-2">
-            <div className="h-2 rounded-full bg-accent" style={{ width: `${width(r.ht, max)}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      {sansN1 && <NoLastYear />}
+      <ul className="space-y-3">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              {hrefFor ? (
+                <Link
+                  href={hrefFor(r)}
+                  className="min-w-0 truncate font-medium hover:text-accent pointer-coarse:-my-3 pointer-coarse:py-3"
+                >
+                  {r.label}
+                </Link>
+              ) : (
+                <span className="min-w-0 truncate font-medium">{r.label}</span>
+              )}
+              <span className="num shrink-0">
+                {formatEUR(r.ht)} <span className="text-xs text-muted">· {pct(r.share)}</span>
+              </span>
+            </div>
+            {!sansN1 && <Change previous={r.previous} change={r.change} />}
+            <div className="mt-1 h-2 rounded-full bg-surface-2">
+              <div className="h-2 rounded-full bg-accent" style={{ width: `${width(r.ht, max)}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Aucune ligne n'a de montant un an avant : on le dit une fois au-dessus de la liste, pas sur chaque ligne (C03-247). */
+const noLastYear = (rows: { previous?: Money | null }[]) => rows.length > 1 && rows.every((r) => r.previous === null);
+
+function NoLastYear() {
+  return (
+    <p className="mb-3 text-xs text-muted" data-n1>
+      N-1 : Donnée manquante, aucun achat connu sur la même période un an avant.
+    </p>
   );
 }
 
@@ -290,7 +319,9 @@ function Change({
     return (
       <span className="num whitespace-nowrap text-xs" data-n1>
         {previous === null ? (
-          <span className="text-muted">Donnée manquante</span>
+          <span data-manque="Aucun achat connu sur la même période un an avant." className="text-muted">
+            Donnée manquante
+          </span>
         ) : (
           <>
             {formatEUR(previous)}

@@ -4,6 +4,7 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { RETENTION_OFFSETS, dataRoom } from "@/lib/services/platform/data-room";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr, iconButton } from "../tabs";
+import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Chiffres clés");
@@ -32,6 +33,10 @@ export default async function PlatformDataRoomPage() {
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const d = await dataRoom(s.user.id);
   const maxWeek = Math.max(1, ...d.weekly.map((w) => w.orgs));
+  const signups = d.funnel[0]?.n ?? 0;
+  // Mois d'avant le tout premier inscrit : dix lignes de « 0 » n'apprennent rien (l'export CSV garde les 12 mois).
+  const firstMonth = d.cohorts.findIndex((c) => c.size > 0);
+  const cohorts = firstMonth > 0 ? d.cohorts.slice(Math.min(firstMonth, d.cohorts.length - 3)) : d.cohorts;
   const maxModule = Math.max(1, ...d.modules.map((m) => m.actions));
 
   const tiles: [number, string][] = [
@@ -63,9 +68,10 @@ export default async function PlatformDataRoomPage() {
           ))}
         </ul>
         <p className="mt-2 text-xs text-muted">
-          Actif = au moins une action enregistrée (relevé, commande, planning…), hors connexions, automatismes et
-          assistance ALTAIR. Comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)} · fermetures
-          demandées : {nf.format(d.accounts.closing)}.
+          Actif = au moins une action enregistrée (relevé, commande, planning…), hors inscription, connexions,
+          automatismes et assistance ALTAIR. Comptes suspendus parmi les ouverts : {nf.format(d.accounts.suspended)} ·
+          comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)} · fermetures demandées :{" "}
+          {nf.format(d.accounts.closing)}.
         </p>
       </section>
 
@@ -95,7 +101,10 @@ export default async function PlatformDataRoomPage() {
             <tbody>
               {d.weekly.map((w) => (
                 <tr key={w.week} data-chiffres-semaine={w.week}>
-                  <td className="text-sm">{semaineFr(w.week)}</td>
+                  <td className="text-sm">
+                    {semaineFr(w.week)}
+                    {w === d.weekly.at(-1) && <span className="block text-xs text-muted">en cours</span>}
+                  </td>
                   <td className="num text-right">{nf.format(w.orgs)}</td>
                   <td aria-hidden>
                     <span
@@ -113,7 +122,7 @@ export default async function PlatformDataRoomPage() {
       </Card>
 
       <Card>
-        <CardTitle hint="Comptes inscrits chaque mois (y compris ceux supprimés depuis) et part encore active 1, 3 et 6 mois plus tard. « Donnée manquante » : mois pas encore atteint ou aucun inscrit.">
+        <CardTitle hint="Comptes inscrits chaque mois (y compris ceux supprimés depuis) et part encore active 1, 3 et 6 mois plus tard. « Donnée manquante » : mois pas encore terminé ou aucun inscrit.">
           Inscriptions et rétention
         </CardTitle>
         <div className="overflow-x-auto">
@@ -132,7 +141,7 @@ export default async function PlatformDataRoomPage() {
               </tr>
             </thead>
             <tbody>
-              {d.cohorts.map((c) => (
+              {cohorts.map((c) => (
                 <tr key={c.month} data-chiffres-cohorte={c.month}>
                   <td className="text-sm">{moisFr(c.month)}</td>
                   <td className="num text-right">{nf.format(c.size)}</td>
@@ -147,6 +156,86 @@ export default async function PlatformDataRoomPage() {
           </table>
         </div>
       </Card>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card data-chiffres-parcours>
+          <CardTitle hint="Restaurants inscrits en ligne ces 90 derniers jours, et jusqu'où ils sont allés.">
+            Taux de conversion
+          </CardTitle>
+          <ul className="grid gap-3 text-sm">
+            {d.funnel.map((f) => (
+              <li key={f.key} data-parcours={f.key}>
+                <p className="flex items-baseline justify-between gap-3">
+                  <span>{f.label}</span>
+                  <span className="shrink-0">
+                    <span className="num font-semibold text-fg">{nf.format(f.n)}</span>
+                    {signups > 0 && (
+                      <span className="num ml-2 inline-block min-w-10 text-right text-xs text-muted">
+                        {Math.round((f.n / signups) * 100)} %
+                      </span>
+                    )}
+                  </span>
+                </p>
+                <span className="mt-1 block h-2 rounded-full bg-surface-2" aria-hidden>
+                  <span
+                    className="block h-2 rounded-full bg-accent"
+                    style={{ width: `${signups ? Math.round((f.n / signups) * 100) : 0}%` }}
+                  />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card data-chiffres-departs>
+          <CardTitle hint="Fermetures demandées ou comptes supprimés, rapportés aux comptes ouverts au 1er du mois. Un compte inscrit et parti le même mois est compté à part.">
+            Résiliations
+          </CardTitle>
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead>
+                <tr>
+                  <th scope="col">Mois</th>
+                  <th scope="col" className="text-right">
+                    Ouverts au 1er
+                  </th>
+                  <th scope="col" className="text-right">
+                    Départs
+                  </th>
+                  <th scope="col" className="text-right">
+                    Taux
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.churn.slice(-6).map((c) => (
+                  <tr key={c.month} data-depart={c.month}>
+                    <td className="text-sm">
+                      {moisFr(c.month)}
+                      {c === d.churn.at(-1) && <span className="block text-xs text-muted">en cours</span>}
+                    </td>
+                    <td className="num text-right">{nf.format(c.openAtStart)}</td>
+                    <td className="num text-right">
+                      {nf.format(c.left)}
+                      {c.sameMonth > 0 && (
+                        <span className="block text-xs text-muted">
+                          + {pluriel(nf.format(c.sameMonth), "inscrit")} le même mois
+                        </span>
+                      )}
+                    </td>
+                    <td className={c.rate === null ? "text-right text-xs text-muted" : "num text-right"}>
+                      {c.rate === null ? MANQUANTE : `${String(c.rate).replace(".", ",")} %`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-muted" data-chiffres-revenus>
+            Chiffre d&apos;affaires, MRR et ARR d&apos;ALTAIR : {MANQUANTE}. Aucun abonnement payant n&apos;est en
+            ligne.
+          </p>
+        </Card>
+      </div>
 
       <Card>
         <CardTitle hint="Actions des 30 derniers jours, rangées par module d'après leur nature.">

@@ -1,3 +1,4 @@
+import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -10,7 +11,7 @@ import { ContratsTab } from "./tab-contrats";
 import { TempsTab } from "./tab-temps";
 import { CongesTab } from "./tab-conges";
 import { DocumentsTab } from "./tab-documents";
-import { SMIC_REFERENCE } from "@/lib/team/minimum-wage";
+import { SMIC_REFERENCE, hcrReferenceOn } from "@/lib/team/minimum-wage";
 import { legalRatesCheck } from "@/lib/services/steering/public-data";
 import { loadEmployeeView } from "./view-data";
 import { FicheHeader } from "./fiche-header";
@@ -35,12 +36,12 @@ export default async function EmployeePage({
   const smicCheck = tab === "contrats" && smic ? await legalRatesCheck() : null;
   return (
     <>
+      {/* Au téléphone, « ‹ Équipe » du fil d'Ariane suffit (audit 360°, C02-008). */}
       <Link
         href="/equipe"
-        className="mb-3 inline-flex items-center gap-2 text-body font-semibold text-fg hover:text-accent sm:mb-6"
+        className="mb-6 hidden items-center gap-2 text-body font-semibold text-fg hover:text-accent sm:inline-flex"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Retour
-        <span className="hidden sm:inline"> à la liste des collaborateurs</span>
+        <ArrowLeft className="h-4 w-4" aria-hidden /> Retour à la liste des collaborateurs
       </Link>
       <FicheHeader v={v} />
       <FicheNotices v={v} />
@@ -48,6 +49,7 @@ export default async function EmployeePage({
         className="mb-5 flex gap-1 overflow-x-auto sm:mb-8 rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]"
         aria-label="Sections de la fiche"
       >
+        <ActiveTabInView active={tab} />
         {TABS.map((t) => (
           <Link
             key={t.key}
@@ -116,14 +118,14 @@ export default async function EmployeePage({
         <div className="mb-4" data-smic-warning>
           <Alert
             tone="warning"
-            title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")} €, sous le SMIC horaire brut (${smic.smic.replace(".", ",")} €).`}
+            title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")} €, sous le ${smic.source === "hcr" ? `minimum HCR du niveau ${smic.level}` : "SMIC horaire brut"} (${smic.minimum.replace(".", ",")} €).`}
           >
             Vérifiez la rémunération avec votre expert-comptable. Montant du SMIC vérifié le{" "}
             {SMIC_REFERENCE.verifiedOn.split("-").reverse().join("/")} sur {SMIC_REFERENCE.source}
             {smicCheck?.smic.ok && smicCheck.checkedAt
               ? `, recoupé automatiquement avec l'INSEE le ${smicCheck.checkedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`
-              : ""}{" "}
-            ; les minima de la grille HCR ne sont pas contrôlés.
+              : ""}
+            {smic.source === "hcr" ? `. Minimum HCR : ${hcrReferenceOn(today)}, en vigueur à ce jour` : ""}.
           </Alert>
         </div>
       )}

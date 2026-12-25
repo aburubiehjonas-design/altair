@@ -3,8 +3,18 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ROLES, hasPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 import { visibleModules } from "@/lib/modules/registry";
+import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { otherToolsHref } from "@/lib/team/my-space";
-import { MODULE_ENTRY, PERSONAL_ENTRIES, TAB_ENTRY, landingFor, navigationFor } from "@/lib/shell/navigation";
+import {
+  MODULE_ENTRY,
+  PERSONAL_ENTRIES,
+  TAB_ENTRY,
+  canSearch,
+  landingFor,
+  navigationFor,
+} from "@/lib/shell/navigation";
+import { viewFor } from "@/lib/modules/packs";
+import { permissionsForModuleRoles, type ModuleRoles } from "@/lib/auth/module-roles";
 import { tabLabel } from "@/components/shell/tab-bar";
 import { DASHBOARD_PRESETS } from "@/lib/dashboard/layouts";
 import { JOB_PROFILES, profilePermissions } from "@/lib/auth/job-profiles";
@@ -168,12 +178,57 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
   it("rôle « RH et planning » : arrive sur Équipe, avec ou sans fiche salarié (audit UX A1)", () => {
     for (const hasEmployee of [true, false]) expect(landingFor(ctxOf("rh"), { hasEmployee })).toBe("/equipe");
     expect(otherToolsHref(ctxOf("rh"))).toBe("/equipe");
+    // Appli PLANNING des stores : le lien n'apparaît que s'il ouvre une page de l'appli.
+    const planning = STORE_APPS.find((a) => a.code === "planning")!;
+    expect(otherToolsHref(ctxOf("rh"), planning)).toBe("/equipe");
+    expect(otherToolsHref(ctxOf("staff"))).not.toBeNull();
+    expect(otherToolsHref(ctxOf("staff"), planning)).toBeNull();
     expect(landingFor(ctxOf("staff"), { hasEmployee: false })).toBe("/moi");
   });
 
   it("rôle complet « Achats » : arrive sur l'accueil Achats, jamais sur un espace salarié vide (audit rôles RO-02)", () => {
     for (const hasEmployee of [true, false])
       expect(landingFor(ctxOf("purchasing"), { hasEmployee })).toBe("/achats/accueil");
+  });
+
+  it("rôles par module : chacun arrive sur la page de son module, la RH n'est pas prise pour une borne (C08-076, 077, 079)", () => {
+    const seul = (roles: ModuleRoles): AccessContext => ({
+      ...ctxOf("module"),
+      permissions: new Set(permissionsForModuleRoles(roles)),
+    });
+    const attendu = {
+      haccp: "/haccp",
+      rh: "/equipe",
+      achats: "/achats/accueil",
+      marketing: "/marketing-aujourdhui",
+      finance: "/finance/mon-argent",
+    } as const;
+    for (const niveau of ["lecture", "modification"] as const)
+      for (const [code, page] of Object.entries(attendu)) {
+        const ctx = seul({ [code]: niveau });
+        const opts = { hasEmployee: false, view: viewFor(["haccp", "rh", "achats", "marketing", "finance"]) };
+        expect(landingFor(ctx, opts), `${code} ${niveau}`).toBe(page);
+        const nav = navigationFor(ctx, opts);
+        expect(nav.kiosk, `${code} ${niveau}`).toBe(false);
+        expect(nav.search, `${code} ${niveau}`).toBe(true);
+        for (const href of nav.tabs) {
+          const need = pagePermission(href);
+          if (need) expect(hasPermission(ctx, need), `${code} ${niveau} ${href}`).toBe(true);
+        }
+      }
+    expect(navigationFor(seul({ finance: "lecture" }), { hasEmployee: false }).tabs.slice(0, 4)).toEqual([
+      "/finance/mon-argent",
+      "/finance/factures",
+      "/finance/a-payer",
+      "/banque",
+    ]);
+  });
+
+  it("la recherche est ouverte à qui gère quelque chose, jamais au salarié ni au compte partagé de la cuisine (C08-078)", () => {
+    const fermee: Role[] = ["staff", "cuisine", "module"];
+    for (const role of ROLES) expect(canSearch(ctxOf(role)), role).toBe(!fermee.includes(role));
+    const planning: AccessContext = { ...ctxOf("staff"), permissions: new Set<Permission>(["self.view"]) };
+    expect(canSearch(planning)).toBe(false);
   });
 
   it("compte Cuisine sans la borne : au moins trois onglets", () => {
@@ -225,6 +280,13 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
       ["/achats/commandes/1", "/achats/tableau-de-bord"],
     ] as const)
       expect(activeEntry(path, cats)?.href, path).toBe(href);
+    // C03-031 : avec la base Achats visible, une facture ou un avoir reste dans Achats (le menu affichait « Accueil »).
+    const central = [{ ...cats[0]!, entries: purchasingEntries(all, true) }];
+    for (const path of ["/achats", "/achats/factures/nouvelle", "/achats/avoirs", "/achats/avoirs/abc"])
+      expect(activeEntry(path, central)?.href, path).toBe("/achats");
+    // C03-043 : même défaut sur les budgets d'achat, ouverts depuis le tableau de bord.
+    expect(activeEntry("/achats/budgets", central)?.href).toBe("/achats/tableau-de-bord");
+    expect(activeEntry("/achats/inconnu", central)).toBeNull();
     for (const h of [
       "/achats/controle",
       "/fournisseurs",

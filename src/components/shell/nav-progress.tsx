@@ -1,6 +1,7 @@
 "use client";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useOuvreEnHaut } from "@/lib/web/ouvre-en-haut";
 
 /**
  * Fine barre en haut de l'écran pendant le changement d'onglet (v0.573, « ouvrir les onglets plus vite »).
@@ -10,6 +11,7 @@ import { useEffect, useState } from "react";
  * Liens gérés par Next.js seulement (clic intercepté, `defaultPrevented`) ; un lien classique garde l'indicateur du navigateur.
  */
 export function NavProgress() {
+  useOuvreEnHaut();
   const path = usePathname();
   const query = useSearchParams().toString();
   const here = `${path}?${query}`;
@@ -21,6 +23,8 @@ export function NavProgress() {
       if (!e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a[href]");
       if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      // Ouvre l'aide par-dessus la page : l'adresse ne change pas.
+      if (a.dataset.helpTrigger && document.querySelector("[data-help-ready]")) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;

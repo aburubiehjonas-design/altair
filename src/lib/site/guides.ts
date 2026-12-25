@@ -6,7 +6,8 @@
  * réglementaire général dont la référence est citée. Aucun chiffre d'utilisateurs, aucun avis client, aucun nom de
  * restaurant. ALTAIR ne revendique aucune certification. Les modules masqués restent « Bientôt ».
  */
-import type { ModuleSlug } from "./catalog";
+import type { ModuleSlug, Shot } from "./catalog";
+import { frDeep } from "./typo";
 
 export interface Guide {
   slug: string;
@@ -19,21 +20,31 @@ export interface Guide {
   h1: string;
   lead: string;
   module: ModuleSlug;
-  sections: { h2: string; paragraphs: string[]; bullets?: string[] }[];
+  /** Capture montrée sous le titre (ordinateur ; sa jumelle téléphone prend le relais sur petit écran). */
+  shot: Shot;
+  /** Page générale : le second bouton mène à tous les modules, pas à un seul. */
+  allModules?: boolean;
+  /** `shot` : l'écran dont parle la partie, montré dessous (tour 36). */
+  sections: { h2: string; paragraphs: string[]; bullets?: string[]; shot?: Shot }[];
   faq: { q: string; a: string }[];
 }
 
-export const GUIDES: Guide[] = [
+export const GUIDES: Guide[] = frDeep<Guide[]>([
   {
     slug: "logiciel-restaurant",
     label: "Logiciel de restaurant tout-en-un",
     module: "haccp",
+    shot: {
+      src: "/site/accueil-d.webp",
+      alt: "Accueil d'ALTAIR : l'essentiel du jour, les chiffres clés, l'équipe et l'hygiène sur un seul écran",
+    },
+    allModules: true,
     metaTitle: "Logiciel de restaurant tout-en-un : HACCP, planning",
     metaDescription:
       "Logiciel de restaurant tout-en-un : HACCP, planning, pointeuse, commandes, inventaires, fiches techniques et avis Google, sur ordinateur, tablette et téléphone.",
     eyebrow: "Logiciel de restaurant tout-en-un",
     h1: "Un logiciel de restaurant complet. Un seul système.",
-    lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Sans engagement.",
+    lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Essai gratuit.",
     sections: [
       {
         h2: "Pourquoi un logiciel de restaurant tout-en-un ?",
@@ -44,15 +55,17 @@ export const GUIDES: Guide[] = [
       },
       {
         h2: "Ce que contient ALTAIR aujourd'hui",
+        shot: { src: "/site/planning-d.webp", alt: "Planning de la semaine dans ALTAIR" },
         paragraphs: [
-          "Vous choisissez les modules dont vous avez besoin à l'inscription, et vous en ajoutez d'autres quand vous voulez.",
+          "Vous choisissez les modules dont vous avez besoin à la première connexion, et vous en ajoutez d'autres quand vous voulez.",
         ],
         bullets: [
           "HACCP : relevés de température, contrôle à réception, plan de nettoyage, traçabilité par photo d'étiquette, étiquettes de date limite, accès en lecture seule pour l'inspecteur.",
-          "RH & Planning : planning de la semaine par glisser-déposer, pointeuse sur tablette avec photo et signature, fiches salariés, contrats, congés, registre unique du personnel, export mensuel pour le comptable.",
+          "RH & Planning : planning de la semaine par glisser-déposer, pointeuse sur tablette avec signature, fiches salariés, contrats, congés, registre unique du personnel, export mensuel pour le comptable.",
           "Achats : commandes fournisseurs avec bon de commande envoyé par e-mail, réception sur tablette, demandes d'avoir, inventaires chiffrés, fiches techniques et coût par portion.",
           "Marketing : avis et fiche Google, Instagram et Facebook, newsletter, carte de fidélité, menus et affiches rangés.",
           "Finance, avec votre compte Pennylane : bénéfice avant et après impôt, factures rapprochées des commandes, échéances et trésorerie.",
+          "Administratif : documents et échéances, un dossier par contrôle à donner par QR code, affichage obligatoire prêt à imprimer.",
           "Plusieurs sociétés et établissements dans un seul compte, avec des rôles par module.",
         ],
       },
@@ -88,6 +101,7 @@ export const GUIDES: Guide[] = [
     slug: "logiciel-haccp-restaurant",
     label: "Logiciel HACCP",
     module: "haccp",
+    shot: { src: "/site/haccp_releves-d.webp", alt: "Saisie des relevés de température par équipement" },
     metaTitle: "Logiciel HACCP pour restaurant, sur tablette",
     metaDescription:
       "HACCP sur tablette : températures, refroidissement, réceptions, nettoyage, traçabilité par photo et dossier prêt pour le contrôle sanitaire.",
@@ -108,15 +122,20 @@ export const GUIDES: Guide[] = [
         bullets: [
           "Relevés de température : chaque équipement a sa plage, ALTAIR note l'heure et le nom de la personne et signale tout écart.",
           "Températures produit : refroidissement rapide et remise en température suivis pas à pas.",
+          "Rappels de produits : les rappels officiels sont comparés chaque matin à ce que vous avez reçu.",
           "Contrôle à réception : la livraison attendue vient de votre bon de commande ; vous contrôlez la température, l'état et les quantités.",
           "Plan de nettoyage : les postes du jour selon leur fréquence, à cocher, avec une photo si vous le souhaitez.",
-          "Traçabilité : une photo de l'étiquette suffit pour retrouver lot, date limite et allergènes.",
+          "Traçabilité : ALTAIR lit le lot et la date limite sur la photo de l'étiquette quand ils sont lisibles ; vous vérifiez, et le produit se retrouve par son nom, son lot ou son fournisseur.",
           "Étiquettes : dates limites après ouverture et étiquettes de préparation, prêtes à imprimer.",
           "Huiles de friture et listes de contrôle tracées au même endroit.",
         ],
       },
       {
         h2: "Le jour du contrôle sanitaire",
+        shot: {
+          src: "/site/haccp_visite-d.webp",
+          alt: "Visite blanche : ce qu'un inspecteur remarquerait, et où le corriger",
+        },
         paragraphs: [
           "L'historique se retrouve par période et s'exporte vers Excel ; le dossier HACCP sort en PDF pour les dates choisies. Vous pouvez aussi remettre à l'inspecteur un accès en lecture seule, par lien ou QR code, sans compte ni papier.",
           "Chaque saisie est horodatée et signée, et ne peut plus être modifiée : une correction s'ajoute à l'historique, elle n'efface rien.",
@@ -135,6 +154,10 @@ export const GUIDES: Guide[] = [
         a: "Non : la réglementation impose de tenir et de pouvoir présenter vos enregistrements, pas d'utiliser un logiciel. Un logiciel évite les oublis, horodate chaque relevé et rend le dossier consultable en quelques secondes.",
       },
       {
+        q: "Suis-je prévenu quand un produit que j'ai reçu est rappelé ?",
+        a: "Oui. ALTAIR lit chaque matin les rappels publiés par l'État sur RappelConso et les compare à vos produits : codes-barres, lots et étiquettes photographiées. Il dit si le produit est concerné ou à vérifier, et ouvre une action à traiter. La décision de le retirer reste la vôtre.",
+      },
+      {
         q: "Combien de personnes peuvent remplir l'HACCP ?",
         a: "Toute l'équipe, sans limite d'utilisateurs : sur la tablette de la cuisine, chacun touche son prénom avant de remplir.",
       },
@@ -148,6 +171,10 @@ export const GUIDES: Guide[] = [
     slug: "planning-restaurant",
     label: "Planning restaurant",
     module: "rh-planning",
+    shot: {
+      src: "/site/planning-d.webp",
+      alt: "Planning de la semaine dans ALTAIR : shifts par salarié, cuisine et salle",
+    },
     metaTitle: "Planning restaurant : semaine, signature, export",
     metaDescription:
       "Planning de restaurant : semaine par glisser-déposer, repères HCR, publication et signature sur téléphone, export mensuel pour le comptable.",
@@ -167,13 +194,14 @@ export const GUIDES: Guide[] = [
         paragraphs: [],
         bullets: [
           "Vous publiez la semaine : chaque salarié la consulte et la signe depuis son téléphone.",
-          "L'application Mon planning montre à chacun ses shifts, et seulement les siens.",
+          "L'application Mon planning montre à chacun ses shifts dès que la semaine est publiée.",
           "La pointeuse compare ensuite le prévu et le réel, jour par jour.",
           "Congés payés, absences et acomptes sont suivis sans tableur.",
         ],
       },
       {
         h2: "La fin de mois sans ressaisie",
+        shot: { src: "/site/rh_fin_de_mois-d.webp", alt: "Fin de mois : heures et absences prêtes pour le comptable" },
         paragraphs: [
           "L'export mensuel réunit les heures, les absences et les variables du mois dans un document clair, prêt à transmettre au cabinet comptable. ALTAIR ne fait pas la paie : il vous évite de la préparer deux fois.",
         ],
@@ -198,6 +226,7 @@ export const GUIDES: Guide[] = [
     slug: "pointeuse-restaurant",
     label: "Pointeuse restaurant",
     module: "rh-planning",
+    shot: { src: "/site/pointeuse-d.webp", alt: "Pointeuse : heures prévues, pointées et écarts" },
     metaTitle: "Pointeuse restaurant sur tablette",
     metaDescription:
       "Pointeuse sur la tablette du restaurant, sans code à retenir : chaque pointage garde l'heure et une signature (photo au choix), comparés au planning.",
@@ -213,9 +242,13 @@ export const GUIDES: Guide[] = [
       },
       {
         h2: "Comment fonctionne la pointeuse ALTAIR",
+        shot: {
+          src: "/site/rh_fin_de_mois-d.webp",
+          alt: "Fin de mois : les heures de chacun, prêtes pour le comptable",
+        },
         paragraphs: [],
         bullets: [
-          "Sur la tablette de l'établissement, sans code à retenir : une photo, une signature, l'heure est enregistrée.",
+          "Sur la tablette de l'établissement, sans code à retenir : une signature, l'heure est enregistrée. La photo de contrôle se règle : jamais, au hasard ou à chaque pointage.",
           "La pointeuse affiche les présents, les pauses et les points d'attention.",
           "L'émargement montre, jour par jour, les heures pointées et les écarts avec le planning.",
           "Les heures du mois rejoignent l'export transmis au comptable.",
@@ -237,6 +270,14 @@ export const GUIDES: Guide[] = [
         q: "Faut-il un badge par salarié ?",
         a: "Non. Toute l'équipe pointe sur la même tablette, sans badge ni code à retenir.",
       },
+      {
+        q: "Un salarié peut-il pointer avec son téléphone ?",
+        a: "Oui, si vous l'activez. Vous pouvez aussi régler une zone autour du restaurant : en dehors, le pointage est refusé. ALTAIR garde la distance, jamais sa position.",
+      },
+      {
+        q: "Et si Internet coupe à l'heure du service ?",
+        a: "La borne continue. Les pointages restent sur la tablette et partent au retour du réseau. Le responsable les accepte avant qu'ils comptent dans les heures.",
+      },
       { q: "Combien de temps les photos sont-elles gardées ?", a: "Trente et un jours, puis elles sont effacées." },
     ],
   },
@@ -244,6 +285,7 @@ export const GUIDES: Guide[] = [
     slug: "commande-fournisseurs-restaurant",
     label: "Commandes fournisseurs",
     module: "achats",
+    shot: { src: "/site/achats_catalogue-d.webp", alt: "Commander dans ALTAIR : catalogue des produits et panier" },
     metaTitle: "Commandes fournisseurs du restaurant, sur téléphone",
     metaDescription:
       "Commandes fournisseurs sur téléphone ou tablette : franco, bon de commande PDF par e-mail, réception contrôlée, avoirs et inventaire chiffré.",
@@ -270,8 +312,14 @@ export const GUIDES: Guide[] = [
       },
       {
         h2: "L'inventaire, chiffré immédiatement",
+        shot: { src: "/site/stocks_inventaires-d.webp", alt: "Inventaires : comptage et valeur du stock" },
         paragraphs: [
           "L'inventaire se compte par zone et par famille, au téléphone ou sur tablette, à plusieurs en même temps. La valeur du stock est calculée à partir de vos prix d'achat.",
+        ],
+        bullets: [
+          "Inventaire express : ALTAIR choisit les produits qui coûtent le plus, vous les comptez, les écarts ressortent tout de suite.",
+          "Pertes et casse : le produit, la quantité et le motif, déclarés au moment où cela arrive.",
+          "Stock minimum : vous fixez un seuil par produit, ALTAIR vous dit quoi commander.",
         ],
       },
     ],
@@ -294,6 +342,10 @@ export const GUIDES: Guide[] = [
     slug: "fiches-techniques-restaurant",
     label: "Fiches techniques et coût matière",
     module: "achats",
+    shot: {
+      src: "/site/fiches_techniques-d.webp",
+      alt: "Fiche technique d'un plat : coût par portion, coût nourriture, ingrédients et allergènes",
+    },
     metaTitle: "Fiches techniques : coût par portion et allergènes",
     metaDescription:
       "Fiches techniques : coût par portion calculé sur vos vrais prix d'achat, allergènes, photo du dressage, grammes, litres et centilitres.",
@@ -314,21 +366,42 @@ export const GUIDES: Guide[] = [
         ],
       },
       {
+        h2: "Du coût au prix de vente",
+        paragraphs: [
+          "Vous indiquez la marge que vous voulez garder : ALTAIR donne le prix de vente conseillé, TVA comprise. C'est un repère pour décider, pas un résultat comptable.",
+        ],
+      },
+      {
+        h2: "En cuisine, la recette au bon nombre de portions",
+        paragraphs: [
+          "La fiche de fabrication recalcule les quantités pour le nombre de portions à produire. Le cuisinier coche chaque ingrédient pesé et chaque étape faite.",
+          "En salle, le tableau des allergènes se remplit avec vos fiches et s'imprime. Vous pouvez aussi l'ouvrir à vos clients sur leur téléphone.",
+        ],
+      },
+      {
         h2: "Relié au reste du restaurant",
+        shot: {
+          src: "/site/achats_catalogue-d.webp",
+          alt: "Catalogue des produits dans ALTAIR : les mêmes que dans vos fiches",
+        },
         paragraphs: [
           "Les mêmes produits servent aux commandes, aux réceptions et aux inventaires : vous ne saisissez rien deux fois. Le chef retrouve ses fiches sur la tablette de la cuisine.",
         ],
       },
     ],
     faq: [
+      {
+        q: "ALTAIR propose-t-il un prix de vente ?",
+        a: "Oui. Vous choisissez votre marge brute minimum et ALTAIR calcule le prix conseillé TTC. Il s'affiche quand tous les ingrédients ont un prix. C'est vous qui décidez du prix de la carte.",
+      },
       { q: "Y a-t-il une limite de fiches techniques ?", a: "Non, sans limite de fiches." },
       {
         q: "Le coût se met-il à jour quand les prix changent ?",
-        a: "Le coût par portion s'appuie sur les prix d'achat de vos produits dans ALTAIR.",
+        a: "Oui. Le coût par portion suit le dernier prix connu de chaque produit : votre dernier achat, sinon votre catalogue. Un prix absent s'affiche « Donnée manquante ».",
       },
     ],
   },
-];
+]);
 
 export const guideBySlug = (slug: string) => GUIDES.find((g) => g.slug === slug);
 export const guidePath = (slug: string) => `/decouvrir/solutions/${slug}`;

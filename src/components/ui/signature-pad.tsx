@@ -28,15 +28,42 @@ export function SignaturePad({
 
   useEffect(() => {
     const c = canvas.current!;
-    const ratio = window.devicePixelRatio || 1;
-    c.width = c.clientWidth * ratio;
-    c.height = c.clientHeight * ratio;
-    const g = c.getContext("2d")!;
-    g.scale(ratio, ratio);
-    g.lineWidth = 2.2;
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    g.strokeStyle = "#0b2a66";
+    let width = 0;
+    // Le cadre suit la largeur affichée. Téléphone tourné pour signer plus à l'aise : le trait tombait à côté du doigt et la
+    // signature enregistrée était décalée. Un tracé déjà fait est gardé, réduit s'il ne tient plus.
+    const fit = () => {
+      const w = c.clientWidth,
+        h = c.clientHeight;
+      if (!w || !h || w === width) return;
+      const ratio = window.devicePixelRatio || 1,
+        old = bounds.current ? document.createElement("canvas") : null;
+      if (old) {
+        old.width = c.width;
+        old.height = c.height;
+        old.getContext("2d")!.drawImage(c, 0, 0);
+      }
+      const k = width ? Math.min(1, w / width) : 1,
+        oldWidth = width;
+      width = w;
+      drawing.current = false;
+      c.width = w * ratio;
+      c.height = h * ratio;
+      const g = c.getContext("2d")!;
+      g.scale(ratio, ratio);
+      g.lineWidth = 2.2;
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      g.strokeStyle = "#0b2a66";
+      const b = bounds.current;
+      if (old && b) {
+        g.drawImage(old, 0, 0, oldWidth * k, ((old.height * oldWidth) / old.width) * k);
+        bounds.current = { x0: b.x0 * k, y0: b.y0 * k, x1: b.x1 * k, y1: b.y1 * k };
+      }
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(c);
+    return () => seen.disconnect();
   }, []);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -119,9 +146,9 @@ export function SignaturePad({
         onPointerLeave={up}
         className={`${canvasClassName} w-full touch-none rounded-lg border border-dashed border-border bg-white`}
       />
-      <div className="mt-1 flex items-center justify-between text-xs text-muted">
+      <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted">
         <span>{empty ? "Signez dans le cadre avec le doigt, un stylet ou la souris." : "Signature tracée."}</span>
-        <button type="button" onClick={clear} className="-mb-5 -mr-2 px-2 pb-5 pt-2 underline hover:text-fg">
+        <button type="button" onClick={clear} className="-mb-5 -mr-2 shrink-0 px-2 pb-5 pt-2 underline hover:text-fg">
           Effacer
         </button>
       </div>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { Alert, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { listFamilySettings, listProductFamilies } from "@/lib/services/purchasing/purchase-families";
 import { listFamilyIcons } from "@/lib/services/platform/platform-family-icons";
@@ -20,6 +21,7 @@ export const metadata: Metadata = { title: "Catégories des produits" };
 export default async function CategoriesPage() {
   const s = await requirePage("purchases.view");
   const canManage = hasPermission(s.ctx, "stock.manage") || hasPermission(s.ctx, "purchases.manage");
+  const canDelete = canManage && (await coversAllEstablishments(s.ctx));
   const [families, settings, platformIcons] = await Promise.all([
     listProductFamilies(s.ctx),
     listFamilySettings(s.ctx),
@@ -46,16 +48,17 @@ export default async function CategoriesPage() {
         title="Catégories"
         description="Ajoutez, rangez, renommez ou supprimez vos catégories, changez leur icône ou importez votre propre image. Visible dans Commander et Mercuriales."
         actions={
-          <Link href="/achats/mercuriales" className={buttonClass("secondary", "sm") + " h-10"}>
+          <Link href="/achats/mercuriales" className={buttonClass("secondary", "sm") + " h-10 max-sm:hidden"}>
             <ArrowLeft className="h-4 w-4" /> Mercuriales
           </Link>
         }
       />
       {!canManage ? (
-        <Alert tone="warning" title="Vous n'avez pas le droit de modifier les catégories." />
+        <Alert tone="warning" title="Votre accès ne permet pas de changer les catégories. Demandez à la direction." />
       ) : (
         <CategoriesEditor
           rows={rows}
+          canDelete={canDelete}
           icons={FAMILY_ICON_CHOICES}
           suggestions={missingCategoryPresets(rows.map((r) => r.family)).map((family) => ({
             family,

@@ -12,8 +12,10 @@
  * conservé, les responsables des membres sont prévenus pour le retirer eux-mêmes.
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { closeInvites } from "@/lib/services/account/close-invites";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hasPermission, type Role } from "@/lib/auth/permissions";
+import { chacun } from "@/lib/ops/chacun";
+import { hasPermission, memberSubject, type Permission, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
@@ -29,7 +31,14 @@ export type ExitActor = {
   userId: string | null;
   role: Role | null;
   establishmentIds: readonly string[] | null;
-  rightsOf?: { userId: string; role: Role; establishmentIds: readonly string[] | null } | null;
+  /** Droits individuels de ce membre (accès ajoutés ou retirés par le propriétaire) ; absents = droits du rôle. */
+  permissions?: ReadonlySet<Permission> | null;
+  rightsOf?: {
+    userId: string;
+    role: Role;
+    permissions?: ReadonlySet<Permission> | null;
+    establishmentIds: readonly string[] | null;
+  } | null;
 };
 
 export type ExitOutcome = {
@@ -46,18 +55,23 @@ export type ExitMember = { role: Role; userId: string; establishmentIds: readonl
 /** Pourquoi l'accès est conservé, ou null s'il peut être retiré (mêmes règles que members.ts). */
 export function exitKeepReason(
   member: ExitMember,
-  actor: Pick<ExitActor, "userId" | "role" | "establishmentIds" | "rightsOf">,
+  actor: Pick<ExitActor, "userId" | "role" | "permissions" | "establishmentIds" | "rightsOf">,
 ): ExitOutcome["membership"] | null {
   if (member.role === "owner") return "kept_owner";
   // Planificateur : le contrat est terminé, l'accès part (seul le propriétaire le garde).
   if (actor.userId === null) return null;
   const who =
     actor.userId !== null
-      ? { userId: actor.userId, role: actor.role, establishmentIds: actor.establishmentIds }
+      ? {
+          userId: actor.userId,
+          role: actor.role,
+          permissions: actor.permissions,
+          establishmentIds: actor.establishmentIds,
+        }
       : (actor.rightsOf ?? null);
   if (who && member.userId === who.userId) return "kept_self";
   if (member.role === "admin" && who?.role !== "owner") return "kept_admin";
-  if (!who?.role || !hasPermission(who.role, "members.manage")) {
+  if (!who?.role || !hasPermission({ role: who.role, permissions: who.permissions }, "members.manage")) {
     if (!TEAM_ROLES.includes(member.role)) return "kept_role";
   }
   const scope = who ? who.establishmentIds : [];
@@ -110,16 +124,7 @@ export async function offboardEmployee(
     }
     if (membership === "revoked" || membership === "none") {
       // Plus aucun lien d'invitation ni session ouverte pour cette organisation.
-      await tx
-        .update(schema.accountInvites)
-        .set({ usedAt: new Date() })
-        .where(
-          and(
-            eq(schema.accountInvites.userId, userId),
-            eq(schema.accountInvites.organizationId, org),
-            isNull(schema.accountInvites.usedAt),
-          ),
-        );
+      await closeInvites(tx, userId, org);
       await tx
         .delete(schema.sessions)
         .where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.organizationId, org)));
@@ -128,18 +133,24 @@ export async function offboardEmployee(
   const outcome: ExitOutcome = { membership, pinRemoved: pins.length > 0 };
   if (membership.startsWith("kept_") && membership !== "kept_owner" && membership !== "kept_self") {
     // Accès conservé faute de droits suffisants : les responsables des membres doivent le retirer.
-    const managers = await membersWith(tx, org, "members.manage", null, actor.userId);
     const [emp] = await tx
-      .select({ first: schema.employees.firstName, last: schema.employees.lastName, birth: schema.employees.birthName })
+      .select({
+        first: schema.employees.firstName,
+        last: schema.employees.lastName,
+        birth: schema.employees.birthName,
+        establishmentId: schema.employees.establishmentId,
+      })
       .from(schema.employees)
       .where(eq(schema.employees.id, employee.id));
     const name = emp ? `${emp.first} ${emp.last || emp.birth}`.trim() : "un salarié sorti";
+    // Ceux de son restaurant ; un responsable d'un autre restaurant n'a pas à connaître son départ.
+    const managers = await membersWith(tx, org, "members.manage", emp?.establishmentId, actor.userId);
     await dispatchNotification(tx, org, managers, {
-      category: "systeme",
+      category: "securite",
       kind: "acces_conserve",
       title: `Accès à retirer : ${name}`,
-      body: "Ce salarié est sorti des effectifs mais garde son accès à ALTAIR. Retirez-le dans Administration › Membres.",
-      href: "/administration",
+      body: "Ce salarié est sorti des effectifs mais garde son accès à ALTAIR. Retirez-le dans Réglages › Équipe et accès.",
+      href: "/administration/membres",
     });
   }
   if (outcome.pinRemoved || membership !== "none") {
@@ -197,7 +208,7 @@ async function endEnteredBy(tx: Executor, organizationId: string, employeeId: st
           .from(schema.membershipEstablishments)
           .where(eq(schema.membershipEstablishments.membershipId, m.id))
       ).map((r) => r.id);
-  return { userId: last.userId, role: m.role as Role, establishmentIds: scope };
+  return { userId: last.userId, ...memberSubject(m), establishmentIds: scope };
 }
 
 /**
@@ -225,31 +236,39 @@ export async function runEmployeeExits(today: string, dbx: DB = defaultDb): Prom
         AND ${a.createdAt} >= (${lastEnd}::timestamp AT TIME ZONE 'Europe/Paris'))`,
       ),
     );
+  const suite = chacun("sorties de salariés");
   let n = 0;
   for (const emp of due) {
-    await dbx.transaction(async (tx) => {
-      const [row] = await tx
-        .update(e)
-        .set({ archivedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(e.id, emp.id), eq(e.organizationId, emp.organizationId), isNull(e.archivedAt)))
-        .returning({ id: e.id });
-      if (!row) return;
-      await writeAudit(tx, {
-        organizationId: emp.organizationId,
-        userId: null,
-        action: "employee.archive",
-        entityType: "employee",
-        entityId: emp.id,
-        after: { reason: "contrat terminé", today },
-      });
-      const rightsOf = await endEnteredBy(tx, emp.organizationId, emp.id);
-      await offboardEmployee(
-        tx,
-        { organizationId: emp.organizationId, userId: null, role: null, establishmentIds: null, rightsOf },
-        emp,
-      );
-      n++;
-    });
+    await suite.essayer(
+      `salarié ${emp.id}`,
+      async () => {
+        await dbx.transaction(async (tx) => {
+          const [row] = await tx
+            .update(e)
+            .set({ archivedAt: new Date(), updatedAt: new Date() })
+            .where(and(eq(e.id, emp.id), eq(e.organizationId, emp.organizationId), isNull(e.archivedAt)))
+            .returning({ id: e.id });
+          if (!row) return;
+          await writeAudit(tx, {
+            organizationId: emp.organizationId,
+            userId: null,
+            action: "employee.archive",
+            entityType: "employee",
+            entityId: emp.id,
+            after: { reason: "contrat terminé", today },
+          });
+          const rightsOf = await endEnteredBy(tx, emp.organizationId, emp.id);
+          await offboardEmployee(
+            tx,
+            { organizationId: emp.organizationId, userId: null, role: null, establishmentIds: null, rightsOf },
+            emp,
+          );
+          n++;
+        });
+      },
+      emp.organizationId,
+    );
   }
+  suite.conclure();
   return n;
 }

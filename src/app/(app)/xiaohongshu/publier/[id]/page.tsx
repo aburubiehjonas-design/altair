@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
 import { XiaohongshuError, getXhsPost, getXhsProfile } from "@/lib/services/marketing/xiaohongshu";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.manage");
   const p = await getXhsPost(s.ctx, (await params).id).catch((e: unknown) => {
-    if (e instanceof XiaohongshuError) notFound();
+    if (e instanceof XiaohongshuError || e instanceof PermissionDeniedError) notFound();
     throw e;
   });
   const [est, profile] = await Promise.all([
@@ -72,6 +73,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {profile.linked && (
           <XhsPublishSteps
             id={p.id}
+            establishmentId={p.establishmentId}
             title={p.title}
             text={fullText(p.body, p.hashtags)}
             photos={p.mediaIds.map((_, i) => `/xiaohongshu/photo/${p.id}/${i + 1}`)}

@@ -1,12 +1,16 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/haccp/haccp-history";
-import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { HISTORY_MODULES, haccpHistoryPage, isHistoryModule } from "@/lib/services/haccp/haccp-history";
+import { Alert, Badge, Card, EmptyState, PageHeader, tableClass, SEARCH_INPUT } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
 
@@ -23,18 +27,19 @@ export default async function HaccpHistoryPage({
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
   const m = isHistoryModule(one("m")) ? (one("m") as (typeof HISTORY_MODULES)[number]["code"]) : "temperatures";
   const mod = HISTORY_MODULES.find((x) => x.code === m)!;
   const q = one("q").trim().slice(0, 80);
-  const rows = await haccpHistory(s.ctx, scope.establishmentIds, m, scope.period, q || null);
-  const active = rows.filter((r) => !r.cancelledAt);
+  const h = await haccpHistoryPage(s.ctx, scope.establishmentIds, m, scope.period, {
+    q: q || null,
+    page: one("p"),
+    size: PAGE_SIZE,
+  });
+  const { shown, page, pages } = h;
   const base = { e: scope.selection, from: scope.period.from, to: scope.period.to };
   const href = (o: Record<string, string>) =>
     `/haccp/historique?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}), ...o })}`;
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const page = Math.min(pages, Math.max(1, Number.parseInt(one("p"), 10) || 1));
-  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <PageHeader
@@ -43,6 +48,7 @@ export default async function HaccpHistoryPage({
         description="Tous les enregistrements HACCP d'une période, module par module : recherche et export Excel. Un enregistrement annulé reste visible avec son motif."
         actions={
           <ScopeFilter
+            today={serviceDay(new Date())}
             action="/haccp/historique"
             establishments={scope.establishments}
             selected={scope.selection}
@@ -67,7 +73,7 @@ export default async function HaccpHistoryPage({
             key={x.code}
             href={`/haccp/historique?${new URLSearchParams({ ...base, m: x.code })}`}
             aria-current={x.code === m ? "page" : undefined}
-            className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium ${x.code === m ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:border-accent"}`}
+            className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium ${x.code === m ? "border-accent bg-accent-soft text-fg max-sm:order-first" : "border-border text-muted hover:border-accent"}`}
           >
             {x.label}
           </Link>
@@ -85,6 +91,7 @@ export default async function HaccpHistoryPage({
           <input
             id="h-q"
             name="q"
+            {...SEARCH_INPUT}
             defaultValue={q}
             maxLength={80}
             placeholder={mod.search}
@@ -98,17 +105,19 @@ export default async function HaccpHistoryPage({
           Rechercher
         </button>
       </form>
-      <Card>
+      <Card id="registre" className="scroll-mt-20">
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="text-xs text-muted">
-            {mod.label} · {pluriel(active.length, "enregistrement")}
-            {active.some((r) => r.conform === false)
-              ? ` · ${pluriel(active.filter((r) => r.conform === false).length, "non conforme", "non conformes")}`
-              : ""}
-            {active.some((r) => r.imported)
-              ? ` · dont ${pluriel(active.filter((r) => r.imported).length, "importé")} d'un autre logiciel`
-              : ""}
-            {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
+            {mod.label} · {pluriel(nombre(h.active), "enregistrement")}
+            {h.nonConform ? ` · ${pluriel(h.nonConform, "non conforme", "non conformes")}` : ""}
+            {h.imported ? ` · dont ${pluriel(h.imported, "importé")} d'un autre logiciel` : ""}
+            {h.cancelled ? ` · ${pluriel(h.cancelled, "annulé")}` : ""}
+            {h.cut && (
+              <span className="block font-medium text-warning" data-history-cut>
+                Seuls les {nombre(h.cut)} plus récents sont lus ici. Choisissez une période plus courte ou l&apos;export
+                pour voir les autres.
+              </span>
+            )}
           </p>
           <a
             href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`}
@@ -118,7 +127,7 @@ export default async function HaccpHistoryPage({
             Export Excel
           </a>
         </div>
-        {!rows.length ? (
+        {!shown.length ? (
           <EmptyState title="Aucun résultat">
             {q ? (
               <>
@@ -134,89 +143,101 @@ export default async function HaccpHistoryPage({
         ) : (
           <>
             {/* Téléphone (v0.680) : une ligne par enregistrement au lieu d'un tableau où chaque nom passe sur 4 lignes. */}
-            <ul className="divide-y divide-border sm:hidden" data-history-list>
-              {shown.map((r) => (
-                <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="min-w-0 font-medium text-fg">{r.item}</p>
-                    <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
-                  </div>
-                  {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                    <span className="num">
-                      {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
-                    </span>
-                    {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
-                    {r.by && <span>· {r.by}</span>}
-                    {r.imported && <Badge tone="info">Importé</Badge>}
-                    {r.conform === null ? null : r.conform ? (
-                      <Badge tone="success">Conforme</Badge>
-                    ) : (
-                      <Badge tone="danger">Non conforme</Badge>
-                    )}
-                  </p>
-                  {r.action && <p className="mt-1 text-xs text-muted">Action : {r.action}</p>}
-                  {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
-                  {r.cancelledAt && (
-                    <p className="mt-1 text-xs">
-                      <Badge>annulé</Badge> {r.cancelReason}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <div className="hidden overflow-x-auto sm:block">
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Date et heure</th>
-                    <th>Élément</th>
-                    <th>Valeur</th>
-                    <th>Conformité</th>
-                    <th>Fait par</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((r) => (
-                    <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                      <td className="num whitespace-nowrap">
-                        {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
-                        {scope.establishments.length > 1 && <p className="text-xs text-muted">{r.establishmentName}</p>}
-                      </td>
-                      <td>
-                        {r.item}
-                        {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
-                      </td>
-                      <td className="num">{r.value || "—"}</td>
-                      <td>
-                        {r.conform === null ? (
-                          <span className="text-xs text-muted">—</span>
-                        ) : r.conform ? (
+            <PhoneMore count={shown.length} tablet partout>
+              <ul className="divide-y divide-border sm:hidden" data-history-list>
+                <StagedRows
+                  first={20}
+                  rows={shown.map((r) => (
+                    <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="min-w-0 font-medium text-fg">{r.item}</p>
+                        <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
+                      </div>
+                      {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                      <p className="mt-0.5 text-xs text-muted">
+                        <span className="num">
+                          {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
+                        </span>
+                        {scope.establishments.length > 1 && ` · ${r.establishmentName}`}
+                        {r.by && ` · ${r.by}`}
+                      </p>
+                      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                        {r.imported && <Badge tone="info">Importé</Badge>}
+                        {r.conform === null ? null : r.conform ? (
                           <Badge tone="success">Conforme</Badge>
                         ) : (
                           <Badge tone="danger">Non conforme</Badge>
                         )}
-                        {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.action}</p>}
-                        {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
-                        {r.cancelledAt && (
-                          <p className="mt-1 text-xs">
-                            <Badge>annulé</Badge> {r.cancelReason}
-                          </p>
-                        )}
-                      </td>
-                      <td className="text-xs">
-                        {r.by}
-                        {r.imported && (
-                          <p className="mt-1">
-                            <Badge tone="info">Importé</Badge>
-                          </p>
-                        )}
-                      </td>
-                    </tr>
+                      </p>
+                      {r.action && <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.action}</p>}
+                      {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
+                      {r.cancelledAt && (
+                        <p className="mt-1 text-xs">
+                          <Badge>Annulé</Badge> {r.cancelReason}
+                        </p>
+                      )}
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                />
+              </ul>
+              <div className="hidden overflow-x-auto sm:block">
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Date et heure</th>
+                      <th>Élément</th>
+                      <th>Valeur</th>
+                      <th>Conformité</th>
+                      <th>Fait par</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <StagedRows
+                      first={20}
+                      rows={shown.map((r) => (
+                        <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
+                          <td className="num whitespace-nowrap">
+                            {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
+                            {scope.establishments.length > 1 && (
+                              <p className="text-xs text-muted">{r.establishmentName}</p>
+                            )}
+                          </td>
+                          <td>
+                            {r.item}
+                            {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                          </td>
+                          <td className="num whitespace-nowrap">{r.value || "—"}</td>
+                          <td>
+                            {r.conform === null ? (
+                              <span className="text-xs text-muted">—</span>
+                            ) : r.conform ? (
+                              <Badge tone="success">Conforme</Badge>
+                            ) : (
+                              <Badge tone="danger">Non conforme</Badge>
+                            )}
+                            {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.action}</p>}
+                            {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                            {r.cancelledAt && (
+                              <p className="mt-1 text-xs">
+                                <Badge>Annulé</Badge> {r.cancelReason}
+                              </p>
+                            )}
+                          </td>
+                          <td className="text-xs">
+                            {r.by}
+                            {r.imported && (
+                              <p className="mt-1">
+                                <Badge tone="info">Importé</Badge>
+                              </p>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    />
+                  </tbody>
+                </table>
+              </div>
+            </PhoneMore>
           </>
         )}
         <Pager
@@ -224,7 +245,7 @@ export default async function HaccpHistoryPage({
           page={page}
           pages={pages}
           label="Pages de l'historique"
-          href={(n) => (n === 1 ? href({}) : href({ p: String(n) }))}
+          href={(n) => `${n === 1 ? href({}) : href({ p: String(n) })}#registre`}
         />
       </Card>
     </>

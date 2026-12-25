@@ -1,6 +1,10 @@
 "use client";
-import { useRef } from "react";
+import { useRef, type ComponentProps } from "react";
+import { useSearchParams } from "next/navigation";
 import { Store } from "lucide-react";
+import { useCurseurRendu } from "@/lib/react/curseur-rendu";
+import { restaurantAffiche } from "@/lib/web/establishment-choice";
+import { listeAuClavier } from "@/lib/web/liste-au-clavier";
 
 export type RestaurantOption = { value: string; label: string };
 export type RestaurantGroup = { label: string; options: RestaurantOption[] };
@@ -10,7 +14,18 @@ export type RestaurantGroup = { label: string; options: RestaurantOption[] };
  * seul compte. Le choix s'applique aussitôt et reste retenu.
  */
 /** Site (audit UX lot 2c, UX-10) : le même bouton dans l'en-tête ; `compact` le resserre au téléphone. */
-export function RestaurantSwitcher({
+export function RestaurantSwitcher(props: ComponentProps<typeof Liste>) {
+  // L'en-tête n'est pas redessiné par un lien : sans cette lecture, il gardait l'ancien restaurant sur les données d'un
+  // autre (audit 360°, C11-086). `key` : la liste repart du bon choix.
+  const current = restaurantAffiche(
+    useSearchParams().get("e"),
+    props.current,
+    props.groups.flatMap((g) => g.options.map((o) => o.value)),
+  );
+  return <Liste key={current} {...props} current={current} />;
+}
+
+function Liste({
   action,
   current,
   groups,
@@ -24,23 +39,33 @@ export function RestaurantSwitcher({
   compact?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const vue = useRef<HTMLInputElement>(null);
+  const { ref: liste, retenir } = useCurseurRendu("restaurant");
   return (
     <form
       ref={form}
       action={action}
-      className={`flex items-center ${compact ? "hidden min-w-0 max-w-[14rem] sm:flex" : "min-w-[min(6.5rem,100%)]"}`}
+      className={`flex items-center ${compact ? "hidden min-w-0 max-w-56 sm:flex" : "min-w-[min(6.5rem,100%)]"}`}
       data-restaurant-switcher
       data-current-all={current === "e:all" ? "true" : "false"}
     >
       <input type="hidden" name="back" value={back} />
+      <input ref={vue} type="hidden" name="vue" defaultValue="" />
       <label className="flex h-9 pointer-coarse:h-11 w-full min-w-0 max-w-[60vw] items-center overflow-hidden gap-1.5 rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs sm:max-w-xs">
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <span className="sr-only">Restaurant</span>
         <select
+          ref={liste}
           name="restaurant"
           defaultValue={current}
           title="Changer de restaurant"
-          onChange={() => form.current?.requestSubmit()}
+          onKeyDown={listeAuClavier}
+          onChange={() => {
+            // Lu au moment du choix : la barre d'adresse a pu changer depuis l'ouverture de la page.
+            if (vue.current) vue.current.value = window.location.pathname + window.location.search;
+            retenir();
+            form.current?.requestSubmit();
+          }}
           className="h-8 min-w-0 flex-1 truncate border-0 bg-transparent pr-6 font-display text-meta font-semibold text-fg focus:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {groups.map((g) => (

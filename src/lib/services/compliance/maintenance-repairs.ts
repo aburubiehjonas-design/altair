@@ -5,17 +5,20 @@
  * Montants en Decimal ; rien n'est jamais renvoyé vers Pennylane (comptabilité officielle).
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { toDecimal } from "@/lib/finance";
 import type { Figure } from "@/lib/finance/data-status";
 import { DOCUMENT_MAX_BYTES, readRepairDocument, sniffDocumentMime } from "@/lib/maintenance/document-reader";
 import type { ReadDocument } from "@/lib/maintenance/invoice-text";
 import {
-  autoMatch,
+  MATCH_DAYS_AFTER_REPAIR,
+  autoMatches,
   buildCostReport,
+  htKnown,
   issueStage,
   kindOfIntervention,
   scoreCandidates,
@@ -23,16 +26,19 @@ import {
   type CostLine,
   type MatchCandidate,
 } from "@/lib/maintenance/rules";
-import { MaintenanceError, cost, getIssue } from "@/lib/services/compliance/maintenance";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { MaintenanceError, billedVisit, cost, getIssue } from "@/lib/services/compliance/maintenance";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { motifSaisi } from "@/lib/format/motif";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const Q = schema.maintenanceQuotes,
   I = schema.maintenanceInvoices,
   P = schema.maintenanceIssues,
+  V = schema.maintenanceInterventions,
   R = schema.pennylaneRecords;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -49,7 +55,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 const eur = (v: string | null) => (v === null ? null : `${toDecimal(v, "Montant").toFixed(2).replace(".", ",")} €`);
 const amountText = (ht: string | null, ttc: string | null) =>
   [ht && `${eur(ht)} HT`, ttc && `${eur(ttc)} TTC`].filter(Boolean).join(" · ");
@@ -74,6 +80,12 @@ async function takeDocument(doc: UploadedDocument | null) {
   };
 }
 
+/** HT au-dessus du TTC : les deux montants sont inversés ou l'un est faux (C06-083). Le coût HT de l'année en dépend. */
+function checkAmounts(amountHt: string | null, amountTtc: string | null) {
+  if (amountHt && amountTtc && toDecimal(amountHt, "Montant HT").gt(toDecimal(amountTtc, "Montant TTC")))
+    throw new MaintenanceError("Le montant HT dépasse le montant TTC : vérifiez les deux montants.");
+}
+
 const extractedJson = (r: ReadDocument | null | undefined) => (r ? { ...r } : null);
 
 /* ──────────────── Notifications ──────────────── */
@@ -86,10 +98,46 @@ async function notifyApprovers(
   n: { kind: string; title: string; body: string; href: string },
 ) {
   const to = await membersWith(tx, organizationId, "maintenance.approve", establishmentId, except);
-  if (to.length) await dispatchNotification(tx, organizationId, to, { category: "maintenance", ...n });
+  if (to.length) await dispatchNotification(tx, organizationId, to, { category: "maintenance", establishmentId, ...n });
+}
+
+/** Un devis arrive ou est retenu : la panne encore « ouverte » passe « prise en charge », et le journal le garde. */
+async function takenInCharge(tx: Tx, ctx: AccessContext, issueId: string) {
+  const [row] = await tx
+    .update(P)
+    .set({ status: "en_cours" })
+    .where(and(eq(P.id, issueId), eq(P.organizationId, ctx.organizationId), eq(P.status, "ouvert")))
+    .returning({ id: P.id });
+  if (!row) return;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issueId,
+    before: { status: "ouvert" },
+    after: { status: "en_cours" },
+  });
 }
 
 /* ──────────────── Devis ──────────────── */
+
+/** Motif écrit sur les devis écartés parce qu'un autre a été retenu : ils redeviennent à valider si celui-ci ne tient plus. */
+const OTHER_CHOSEN = "Autre devis retenu";
+async function hasValidQuote(tx: DB | Tx, issueId: string) {
+  const [v] = await tx
+    .select({ id: Q.id })
+    .from(Q)
+    .where(and(eq(Q.issueId, issueId), eq(Q.status, "valide")))
+    .limit(1);
+  return !!v;
+}
+
+/** Panne relue et tenue dans l'opération (C12-044) : réparée pendant que la page était ouverte, plus de devis à décider. */
+async function pasEncoreReparee(tx: Tx, issueId: string) {
+  const [p] = await tx.select({ status: P.status }).from(P).where(eq(P.id, issueId)).for("no key update");
+  if (p?.status === "resolu") throw new MaintenanceError("Cette panne est déjà réparée.");
+}
 
 export const quoteSchema = z.object({
   issueId: z.string().uuid("Panne invalide"),
@@ -135,30 +183,40 @@ export async function addQuote(
         : "Indiquez le montant du devis ou déposez le PDF.",
     );
   }
+  checkAmounts(amountHt, amountTtc);
   const today = parisDay(now);
   const receivedOn = d.receivedOn ?? (read?.date && read.date <= today ? read.date : today);
   if (receivedOn > today) throw new MaintenanceError("Le devis ne peut pas être daté dans le futur.");
   return dbx.transaction(async (tx) => {
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: issue.establishmentId,
+      issueId: issue.id,
+      repairer,
+      quoteRef: d.quoteRef ?? read?.number ?? null,
+      receivedOn,
+      amountHt,
+      amountTtc,
+      note: d.note,
+      documentMime: file?.mime ?? null,
+      documentName: file?.name ?? null,
+      // Le fichier compte aussi (C12-034) : au téléphone, toutes les photos s'appellent « image.jpg ».
+      document: file?.bytes ?? null,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, { ...saisie, status: "a_valider" });
+    if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read };
+    await pasEncoreReparee(tx, issue.id);
+    // Page restée ouverte pendant qu'un devis était validé : celui-ci ne pourrait plus jamais être décidé.
+    if (await hasValidQuote(tx, issue.id))
+      throw new MaintenanceError(
+        "Un devis est déjà validé pour cette panne : la direction doit d'abord indiquer qu'il ne tient plus.",
+      );
     const [row] = await tx
       .insert(Q)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: issue.establishmentId,
-        issueId: issue.id,
-        repairer,
-        quoteRef: d.quoteRef ?? read?.number ?? null,
-        receivedOn,
-        amountHt,
-        amountTtc,
-        note: d.note,
-        document: file?.bytes ?? null,
-        documentMime: file?.mime ?? null,
-        documentName: file?.name ?? null,
-        extracted: extractedJson(read),
-        createdBy: ctx.userId,
-      })
+      .values({ ...saisie, extracted: extractedJson(read) })
       .returning({ id: Q.id });
-    if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, issue.id));
+    await takenInCharge(tx, ctx, issue.id);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -224,12 +282,12 @@ export async function decideQuote(
   if (decision === "refuse" && !note)
     throw new MaintenanceError("Indiquez pourquoi le devis est refusé (le réparateur pourra en refaire un).");
   await dbx.transaction(async (tx) => {
+    // Deux devis de la même panne validés au même moment : le second voit le premier (C12-018).
+    await unSeulGeste(tx, `devis:${q.issueId}`);
+    await pasEncoreReparee(tx, q.issueId);
     if (decision === "valide") {
-      const [already] = await tx
-        .select({ id: Q.id })
-        .from(Q)
-        .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "valide")));
-      if (already) throw new MaintenanceError("Un autre devis est déjà validé pour cette panne.");
+      if (await hasValidQuote(tx, q.issueId))
+        throw new MaintenanceError("Un autre devis est déjà validé pour cette panne.");
     }
     const [row] = await tx
       .update(Q)
@@ -238,11 +296,39 @@ export async function decideQuote(
       .returning({ id: Q.id });
     if (!row) throw new MaintenanceError("Ce devis a déjà été traité.");
     if (decision === "valide") {
-      await tx
+      const others = await tx
         .update(Q)
-        .set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: "Autre devis retenu" })
-        .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "a_valider")));
-      if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, q.issueId));
+        .set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: OTHER_CHOSEN })
+        .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "a_valider")))
+        .returning({ id: Q.id, repairer: Q.repairer, createdBy: Q.createdBy });
+      for (const o of others) {
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "maintenance_quote.reject",
+          entityType: "maintenance_quote",
+          entityId: o.id,
+          before: { status: "a_valider" },
+          after: { status: "refuse", note: OTHER_CHOSEN },
+        });
+      }
+      // Qui a apporté un devis écarté l'apprend aussi ; l'auteur du devis retenu reçoit déjà son propre message.
+      const told = new Set([ctx.userId, q.createdBy]);
+      for (const by of new Set(others.map((o) => o.createdBy))) {
+        if (told.has(by)) continue;
+        await dispatchNotification(tx, ctx.organizationId, [by], {
+          category: "maintenance",
+          kind: "devis_decide",
+          title: `Devis refusé : ${issue.equipmentName}`,
+          body: `${others
+            .filter((o) => o.createdBy === by)
+            .map((o) => o.repairer)
+            .join(", ")} · ${OTHER_CHOSEN}`,
+          establishmentId: q.establishmentId,
+          href: `/maintenance/pannes/${issue.id}`,
+        });
+      }
+      await takenInCharge(tx, ctx, q.issueId);
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -253,17 +339,129 @@ export async function decideQuote(
       before: { status: q.status },
       after: { status: decision, note },
     });
+    await settleQuotes(tx, ctx.organizationId, q.issueId);
     if (q.createdBy !== ctx.userId) {
       await dispatchNotification(tx, ctx.organizationId, [q.createdBy], {
         category: "maintenance",
         kind: "devis_decide",
         title: `Devis ${decision === "valide" ? "validé" : "refusé"} : ${issue.equipmentName}`,
         body: `${q.repairer} · ${amountText(q.amountHt, q.amountTtc)}${note ? ` · ${note}` : ""}`,
+        establishmentId: q.establishmentId,
+        stillAt: q.establishmentId,
         href: `/maintenance/pannes/${issue.id}`,
       });
     }
   });
   if (decision === "valide") await autoLinkInvoices(ctx.organizationId, q.establishmentId, now, dbx);
+}
+
+/**
+ * Un devis validé ne tient plus : validé par erreur, réparateur qui renonce, ou réparation finalement sans facture. Il est
+ * refusé avec le motif. Tant que la panne n'est pas réparée, les devis écartés à cause de lui redeviennent à valider.
+ */
+export async function releaseQuote(
+  ctx: AccessContext,
+  input: { id: string; reason: string },
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ reopened: number }> {
+  assertPermission(ctx, "maintenance.approve");
+  const why = motifSaisi(input.reason).slice(0, 500);
+  if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi ce devis ne tient plus.");
+  const q = await loadQuote(ctx, input.id, dbx);
+  const issue = await getIssue(ctx, q.issueId, dbx);
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `devis:${q.issueId}`);
+    await unSeulGeste(tx, `facture-panne:${q.issueId}`);
+    if (await hasInvoice(tx, q.issueId))
+      throw new MaintenanceError("Cette panne a déjà sa facture : détachez-la d'abord si ce n'est pas la bonne.");
+    const [row] = await tx
+      .update(Q)
+      .set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: why })
+      .where(and(eq(Q.id, q.id), eq(Q.status, "valide")))
+      .returning({ id: Q.id });
+    if (!row) throw new MaintenanceError("Ce devis n'est plus validé.");
+    // Panne relue ici : réparée pendant que cette page était ouverte, ses autres devis ne redeviennent pas à valider.
+    const [live] = await tx.select({ status: P.status }).from(P).where(eq(P.id, q.issueId)).for("no key update");
+    const back =
+      live?.status === "resolu"
+        ? []
+        : await tx
+            .update(Q)
+            .set({ status: "a_valider", decidedBy: null, decidedAt: null, decisionNote: null })
+            .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "refuse"), eq(Q.decisionNote, OTHER_CHOSEN)))
+            .returning({ id: Q.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "maintenance_quote.undo",
+      entityType: "maintenance_quote",
+      entityId: q.id,
+      before: { status: "valide" },
+      after: { status: "refuse", note: why, reopened: back.map((b) => b.id) },
+    });
+    if (q.createdBy !== ctx.userId) {
+      await dispatchNotification(tx, ctx.organizationId, [q.createdBy], {
+        category: "maintenance",
+        kind: "devis_decide",
+        title: `Devis abandonné : ${issue.equipmentName}`,
+        body: `${q.repairer} · ${why}`,
+        establishmentId: q.establishmentId,
+        href: `/maintenance/pannes/${issue.id}`,
+      });
+    }
+    return { reopened: back.length };
+  });
+}
+
+/**
+ * Devis saisi avec une erreur : qui suit la panne le retire avant la décision, puis en remet un juste. Il reste visible avec le
+ * motif (C06-097). Avant, seule la direction pouvait l'écarter, en le « refusant ».
+ */
+export async function withdrawQuote(
+  ctx: AccessContext,
+  input: { id: string; reason: string },
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "maintenance.manage");
+  const why = motifSaisi(input.reason).slice(0, 480);
+  if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi ce devis est retiré.");
+  const q = await loadQuote(ctx, input.id, dbx);
+  const note = `Retiré : ${why}`;
+  await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `devis:${q.issueId}`);
+    const [row] = await tx
+      .update(Q)
+      .set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: note })
+      .where(and(eq(Q.id, q.id), eq(Q.status, "a_valider")))
+      .returning({ id: Q.id });
+    if (!row) throw new MaintenanceError("Ce devis a déjà été traité.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "maintenance_quote.withdraw",
+      entityType: "maintenance_quote",
+      entityId: q.id,
+      before: { status: "a_valider" },
+      after: { status: "refuse", note },
+    });
+    await settleQuotes(tx, ctx.organizationId, q.issueId);
+  });
+}
+
+/** Plus aucun devis à décider pour cette panne : l'alerte « Devis à valider » s'éteint. */
+async function settleQuotes(tx: Tx, organizationId: string, issueId: string) {
+  const [waiting] = await tx
+    .select({ id: Q.id })
+    .from(Q)
+    .where(and(eq(Q.issueId, issueId), eq(Q.status, "a_valider")))
+    .limit(1);
+  if (!waiting)
+    await settleNotifications(tx, organizationId, {
+      kinds: ["devis_a_valider"],
+      href: `/maintenance/pannes/${issueId}`,
+    });
 }
 
 /* ──────────────── Factures ──────────────── */
@@ -291,6 +489,22 @@ const recordAmounts = (r: { amount: string | null; raw: unknown; lines: { lineHt
   amountHt: pennylaneHt(r.raw, r.lines),
 });
 
+/** Une panne n'a qu'une facture active : relu sous verrou au moment d'écrire. */
+const ALREADY_INVOICED =
+  "Cette panne a déjà sa facture : détachez-la pour la remplacer. Un acompte ou un solde en plus s'ajoute depuis la fiche de l'équipement.";
+const RECORD_TAKEN = "Cette facture Pennylane est déjà rattachée à une autre panne.";
+async function hasInvoice(dbx: DB | Tx, issueId: string) {
+  const [active] = await dbx
+    .select({ id: I.id })
+    .from(I)
+    .where(and(eq(I.issueId, issueId), isNull(I.cancelledAt)))
+    .limit(1);
+  return !!active;
+}
+/** Facture détachée : l'alerte « Facture rattachée », devenue fausse, s'éteint (C06-117). */
+const settleInvoice = (tx: Tx, organizationId: string, issueId: string | null) =>
+  issueId &&
+  settleNotifications(tx, organizationId, { kinds: ["facture_rattachee"], href: `/maintenance/pannes/${issueId}` });
 /** Pièces Pennylane déjà rattachées une fois (même détachées) : jamais reprises automatiquement. */
 async function usedRecordIds(dbx: DB | Tx, organizationId: string, activeOnly: boolean) {
   const rows = await dbx
@@ -329,6 +543,10 @@ async function pennylaneCandidates(
         eq(R.organizationId, organizationId),
         eq(R.establishmentId, establishmentId),
         eq(R.kind, "supplier_invoice"),
+        // Une facture archivée ou supprimée dans Pennylane n'est plus un coût : jamais rattachée seule (C19-114).
+        sql`${R.raw}->>'archived_at' IS NULL`,
+        // Un avoir arrive comme une facture de montant négatif : ce n'est pas le prix de la réparation (C06-081).
+        sql`(${R.amount} IS NULL OR ${R.amount} >= 0)`,
         exclude.length ? notInArray(R.id, exclude) : undefined,
       ),
     )
@@ -338,9 +556,58 @@ async function pennylaneCandidates(
 }
 
 /**
+ * Factures déjà rattachées, relues dans Pennylane : un montant complété ou corrigé suit (le HT arrive souvent avec les lignes,
+ * après la première lecture) ; une pièce archivée ou supprimée n'est plus une dépense et se détache, avec le motif (C06-096).
+ */
+async function followPennylane(organizationId: string, establishmentId: string, dbx: DB) {
+  const rows = await dbx
+    .select({
+      id: I.id,
+      issueId: I.issueId,
+      amountHt: I.amountHt,
+      amountTtc: I.amountTtc,
+      amount: R.amount,
+      raw: R.raw,
+      lines: R.lines,
+      gone: sql<boolean>`${R.raw}->>'archived_at' IS NOT NULL`,
+    })
+    .from(I)
+    .innerJoin(R, eq(R.id, I.pennylaneRecordId))
+    .where(and(eq(I.organizationId, organizationId), eq(I.establishmentId, establishmentId), isNull(I.cancelledAt)));
+  const same = (a: string | null, b: string | null) =>
+    a === null || b === null ? a === b : toDecimal(a, "Montant").eq(toDecimal(b, "Montant"));
+  for (const r of rows) {
+    const now = recordAmounts(r);
+    // Un montant qui n'est plus lisible n'efface pas celui qui est connu.
+    const next = { amountHt: now.amountHt ?? r.amountHt, amountTtc: now.amountTtc ?? r.amountTtc };
+    if (!r.gone && same(next.amountHt, r.amountHt) && same(next.amountTtc, r.amountTtc)) continue;
+    const reason = "Facture archivée ou supprimée dans Pennylane";
+    await dbx.transaction(async (tx) => {
+      const [row] = await tx
+        .update(I)
+        .set(r.gone ? { cancelledAt: new Date(), cancelReason: reason } : next)
+        .where(and(eq(I.id, r.id), isNull(I.cancelledAt)))
+        .returning({ id: I.id });
+      if (!row) return;
+      if (r.gone) await settleInvoice(tx, organizationId, r.issueId);
+      await writeAudit(tx, {
+        organizationId,
+        userId: null,
+        action: r.gone ? "maintenance_invoice.detach" : "maintenance_invoice.update",
+        entityType: "maintenance_invoice",
+        entityId: r.id,
+        before: r.gone ? null : { amountHt: r.amountHt, amountTtc: r.amountTtc },
+        after: r.gone ? { reason } : next,
+      });
+    });
+  }
+}
+
+/**
  * Rattachement automatique (après chaque lecture Pennylane et à la validation d'un devis) : pour chaque panne de
  * l'établissement dont un devis est validé et qui n'a pas encore de facture, la facture Pennylane du même réparateur
- * dont le montant colle au devis (à 10 % près) est rattachée — seulement s'il n'y en a qu'une. Sans personne connectée.
+ * dont le montant colle au devis (à 10 % près) est rattachée, seulement s'il n'y en a qu'une et qu'elle ne va qu'à une
+ * seule panne. Une facture datée de plus de six mois après la réparation n'est que proposée. Sans personne connectée.
  */
 export async function autoLinkInvoices(
   organizationId: string,
@@ -348,6 +615,7 @@ export async function autoLinkInvoices(
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ): Promise<number> {
+  await followPennylane(organizationId, establishmentId, dbx);
   const open = await dbx
     .select({
       quoteId: Q.id,
@@ -359,6 +627,7 @@ export async function autoLinkInvoices(
       equipmentId: P.equipmentId,
       equipmentName: schema.equipment.name,
       title: P.title,
+      resolvedAt: P.resolvedAt,
     })
     .from(Q)
     .innerJoin(P, eq(P.id, Q.issueId))
@@ -373,16 +642,29 @@ export async function autoLinkInvoices(
     );
   if (!open.length) return 0;
   let linked = 0;
-  const taken = new Set(await usedRecordIds(dbx, organizationId, false));
-  const all = await pennylaneCandidates(dbx, organizationId, establishmentId, [...taken]);
-  for (const o of open) {
-    const pool = all.filter((c) => !taken.has(c.id));
-    const best = autoMatch(
-      scoreCandidates({ repairer: o.repairer, amountHt: o.amountHt, amountTtc: o.amountTtc, from: o.receivedOn }, pool),
-    );
+  const all = await pennylaneCandidates(
+    dbx,
+    organizationId,
+    establishmentId,
+    await usedRecordIds(dbx, organizationId, false),
+  );
+  const matches = autoMatches(
+    open.map((o) => {
+      const until = o.resolvedAt && parisDay(new Date(o.resolvedAt.getTime() + MATCH_DAYS_AFTER_REPAIR * 86_400_000));
+      return scoreCandidates(
+        { repairer: o.repairer, amountHt: o.amountHt, amountTtc: o.amountTtc, from: o.receivedOn },
+        until ? all.filter((c) => !c.date || c.date <= until) : all,
+      );
+    }),
+  );
+  for (const [n, o] of open.entries()) {
+    const best = matches[n];
     if (!best) continue;
     const c = all.find((x) => x.id === best.candidate.id)!;
     const ok = await dbx.transaction(async (tx) => {
+      await unSeulGeste(tx, `facture-panne:${o.issueId}`);
+      // Relus une fois son tour venu : facture déposée, ou devis abandonné, pendant la recherche.
+      if ((await hasInvoice(tx, o.issueId)) || !(await hasValidQuote(tx, o.issueId))) return false;
       const [row] = await tx
         .insert(I)
         .values({
@@ -427,10 +709,7 @@ export async function autoLinkInvoices(
       });
       return true;
     });
-    if (ok) {
-      linked++;
-      taken.add(c.id);
-    }
+    if (ok) linked++;
   }
   return linked;
 }
@@ -487,12 +766,7 @@ export async function attachInvoice(
     equipmentId = issue.equipmentId;
     issueId = issue.id;
     label = issue.equipmentName;
-    const [active] = await dbx
-      .select({ id: I.id })
-      .from(I)
-      .where(and(eq(I.issueId, issue.id), isNull(I.cancelledAt)));
-    if (active)
-      throw new MaintenanceError("Cette panne a déjà sa facture : détachez-la d'abord pour en mettre une autre.");
+    if (await hasInvoice(dbx, issue.id)) throw new MaintenanceError(ALREADY_INVOICED);
     const [valid] = await dbx
       .select({ id: Q.id })
       .from(Q)
@@ -537,12 +811,14 @@ export async function attachInvoice(
           eq(R.organizationId, ctx.organizationId),
           eq(R.establishmentId, establishmentId),
           eq(R.kind, "supplier_invoice"),
+          sql`${R.raw}->>'archived_at' IS NULL`,
         ),
       );
     if (!r)
       throw new MaintenanceError("Facture Pennylane introuvable pour cet établissement.", { code: "introuvable" });
-    if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id))
-      throw new MaintenanceError("Cette facture Pennylane est déjà rattachée à une autre panne.");
+    if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id)) throw new MaintenanceError(RECORD_TAKEN);
+    if (r.amount !== null && toDecimal(r.amount, "Montant").isNegative())
+      throw new MaintenanceError("Cette pièce Pennylane est un avoir, pas une facture : choisissez la facture.");
     const a = recordAmounts(r);
     if (!a.amountHt && !a.amountTtc) throw new MaintenanceError("Cette facture Pennylane n'a pas de montant.");
     values = {
@@ -559,6 +835,9 @@ export async function attachInvoice(
   } else {
     const file = await takeDocument(doc);
     const read = file?.read ?? null;
+    // Même règle que pour une pièce Pennylane : un remboursement ne se compte pas comme une dépense (C06-126).
+    if (read?.creditNote)
+      throw new MaintenanceError("Ce document est un avoir, pas une facture : déposez la facture de la réparation.");
     const amountHt = d.amountHt ?? read?.totalHt ?? null;
     const amountTtc = d.amountTtc ?? (d.amountHt ? null : (read?.totalTtc ?? null));
     if (!amountHt && !amountTtc) {
@@ -570,6 +849,7 @@ export async function attachInvoice(
           : "Indiquez le montant de la facture ou déposez le PDF.",
       );
     }
+    checkAmounts(amountHt, amountTtc);
     const invoiceDate = d.invoiceDate ?? (read?.date && read.date <= today ? read.date : today);
     if (invoiceDate > today) throw new MaintenanceError("La facture ne peut pas être datée dans le futur.");
     let repairer = d.repairer ?? read?.seller ?? null;
@@ -590,9 +870,29 @@ export async function attachInvoice(
     };
   }
   return dbx.transaction(async (tx) => {
+    // Double appui, ou deux personnes à la fois : une seule facture par panne, vérifié une fois son tour venu.
+    const { extracted, ...typed } = values;
+    const saisie = {
+      ...typed,
+      organizationId: ctx.organizationId,
+      establishmentId,
+      equipmentId,
+      issueId,
+      quoteId,
+      kind,
+    };
+    const sujet = issueId ? `facture-panne:${issueId}` : `facture-equipement:${equipmentId}`;
+    const deja = await dejaSaisi(tx, I, sujet, { ...saisie, cancelledAt: null });
+    if (deja) return { id: deja.id, amountHt: deja.amountHt, amountTtc: deja.amountTtc, source: deja.source };
+    if (issueId && (await hasInvoice(tx, issueId))) throw new MaintenanceError(ALREADY_INVOICED);
+    if (values.pennylaneRecordId) {
+      await unSeulGeste(tx, `facture-pennylane:${values.pennylaneRecordId}`);
+      if ((await usedRecordIds(tx, ctx.organizationId, true)).includes(values.pennylaneRecordId))
+        throw new MaintenanceError(RECORD_TAKEN);
+    }
     const [row] = await tx
       .insert(I)
-      .values({ ...values, organizationId: ctx.organizationId, establishmentId, equipmentId, issueId, quoteId, kind })
+      .values({ ...saisie, extracted })
       .returning({ id: I.id, amountHt: I.amountHt, amountTtc: I.amountTtc, source: I.source });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -624,7 +924,7 @@ export async function attachInvoice(
 /** Détache une facture (mauvaise pièce) : elle reste visible avec le motif et n'est plus jamais rattachée automatiquement. */
 export async function detachInvoice(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi la facture est détachée.");
   if (!isUuid(id)) throw new MaintenanceError("Facture introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -641,6 +941,7 @@ export async function detachInvoice(ctx: AccessContext, id: string, reason: stri
       .where(and(eq(I.id, id), isNull(I.cancelledAt)))
       .returning({ id: I.id });
     if (!done) throw new MaintenanceError("Déjà détachée.");
+    await settleInvoice(tx, ctx.organizationId, r.issueId);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -691,6 +992,12 @@ const invoiceCols = {
   createdAt: I.createdAt,
 };
 
+/** Devis, factures et coûts : direction, responsables et lecture administrative, jamais un simple signalement d'équipe. */
+export const seesRepairCosts = (ctx: AccessContext) =>
+  hasPermission(ctx, "maintenance.manage") ||
+  hasPermission(ctx, "maintenance.approve") ||
+  hasPermission(ctx, "compliance.view");
+
 /** Devis, factures, propositions de factures Pennylane et étape d'une panne. */
 export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB = defaultDb) {
   const issue = await getIssue(ctx, issueId, dbx);
@@ -705,7 +1012,7 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
   ]);
   const active = invoices.filter((i) => !i.cancelledAt);
   const validated = quotes.find((q) => q.status === "valide") ?? null;
-  // Propositions : factures Pennylane du réparateur (devis validé, sinon dernier devis, sinon société d'entretien de l'équipement).
+  // Propositions : factures Pennylane du réparateur (devis validé, dernier devis, visite notée, sinon dépanneur de l'équipement).
   let suggestions: {
     id: string;
     thirdParty: string | null;
@@ -722,7 +1029,23 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
       .from(schema.equipment)
       .where(eq(schema.equipment.id, issue.equipmentId));
     const ref = validated ?? quotes[0] ?? null;
-    const repairer = ref?.repairer ?? eqp?.partner ?? null;
+    // Sans devis, la société de la visite notée sur cette panne est la meilleure piste (C06-132).
+    const [visit] = ref
+      ? []
+      : await dbx
+          .select({ provider: V.provider })
+          .from(V)
+          .where(
+            and(
+              eq(V.organizationId, ctx.organizationId),
+              eq(V.issueId, issue.id),
+              isNull(V.cancelledAt),
+              isNotNull(V.provider),
+            ),
+          )
+          .orderBy(desc(V.performedOn), desc(V.createdAt))
+          .limit(1);
+    const repairer = ref?.repairer ?? visit?.provider ?? eqp?.partner ?? null;
     if (repairer) {
       const pool = await pennylaneCandidates(
         dbx,
@@ -748,11 +1071,13 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
         }));
     }
   }
+  const costs = seesRepairCosts(ctx);
   return {
     issue,
-    quotes,
-    invoices,
-    validated,
+    costs,
+    quotes: costs ? quotes : [],
+    invoices: costs ? invoices : [],
+    validated: costs ? validated : null,
     suggestions,
     ...issueStage({ status: issue.status, quotes, invoices: active.length }),
   };
@@ -776,7 +1101,7 @@ export async function equipmentInvoices(ctx: AccessContext, equipmentId: string,
     .limit(500);
 }
 
-/** Devis à valider (page Maintenance et Alertes de la direction). */
+/** Devis à valider, hors pannes déjà réparées, où il n'y a plus rien à décider (page Maintenance et Alertes de la direction). */
 export async function pendingQuotes(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
@@ -796,7 +1121,16 @@ export async function pendingQuotes(ctx: AccessContext, establishmentIds: string
     .from(Q)
     .innerJoin(P, eq(P.id, Q.issueId))
     .innerJoin(schema.equipment, eq(schema.equipment.id, P.equipmentId))
-    .where(and(eq(Q.organizationId, ctx.organizationId), inArray(Q.establishmentId, scope), eq(Q.status, "a_valider")))
+    .where(
+      and(
+        eq(Q.organizationId, ctx.organizationId),
+        inArray(Q.establishmentId, scope),
+        eq(Q.status, "a_valider"),
+        ne(P.status, "resolu"),
+        // Équipement retiré : même règle que les rappels de l'accueil.
+        isNull(schema.equipment.archivedAt),
+      ),
+    )
     .orderBy(Q.receivedOn)
     .limit(200);
 }
@@ -804,6 +1138,7 @@ export async function pendingQuotes(ctx: AccessContext, establishmentIds: string
 /** Fichier d'un devis ou d'une facture, servi seulement aux personnes qui ont accès à l'établissement. */
 export async function readRepairFile(ctx: AccessContext, what: "devis" | "facture", id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
+  if (!seesRepairCosts(ctx)) throw new PermissionDeniedError("maintenance.manage");
   if (!isUuid(id)) throw new MaintenanceError("Document introuvable.", { code: "introuvable" });
   const T = what === "devis" ? Q : I;
   const [r] = await dbx
@@ -817,7 +1152,7 @@ export async function readRepairFile(ctx: AccessContext, what: "devis" | "factur
 
 /* ──────────────── Coûts ──────────────── */
 
-/** Lignes de coût : factures actives, puis interventions chiffrées dont la panne n'a pas de facture (la facture fait foi). */
+/** Lignes de coût : factures actives, puis interventions chiffrées sans facture (la facture fait foi). */
 export async function costLines(
   ctx: AccessContext,
   establishmentId: string,
@@ -869,7 +1204,7 @@ export async function costLines(
           isNull(iv.cancelledAt),
           isNotNull(iv.costHt),
           sql`${iv.performedOn} BETWEEN ${from}::date AND ${to}::date`,
-          sql`(${iv.issueId} IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${iv.issueId} AND mi.cancelled_at IS NULL))`,
+          sql`NOT ${billedVisit(sql`maintenance_interventions`)}`,
         ),
       ),
   ]);
@@ -939,6 +1274,8 @@ export async function maintenanceCostReport(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "maintenance.view");
+  // L'équipe signale et suit les pannes sans voir les montants : même règle que les devis et les factures.
+  if (!seesRepairCosts(ctx)) throw new PermissionDeniedError("maintenance.manage");
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new MaintenanceError("Année invalide.");
   await requireEstablishment(ctx, establishmentId, dbx);
   const today = parisDay(now);
@@ -974,16 +1311,15 @@ export async function maintenanceCostReport(
         sql`NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${Q.issueId} AND mi.cancelled_at IS NULL)`,
       ),
     );
-  const src = ["maintenance_invoices", "maintenance_interventions"];
+  const src = ["Factures de réparation et d'entretien", "Interventions chiffrées"];
   const ttcNote = (b: { ttcOnlyCount: number; ttcOnly: string }) =>
     b.ttcOnlyCount
       ? [`${pluriel(b.ttcOnlyCount, "facture")} sans montant HT connu (${eur(b.ttcOnly)} TTC), hors de ce total HT.`]
       : [];
-  const has = (b: { count: number }) => b.count > 0;
   const totalFigure = figure(
     "maintenance_cost_year",
     `Réparations et entretien ${year} (HT)`,
-    has(report.total) ? report.total.totalHt : null,
+    htKnown(report.total) ? report.total.totalHt : null,
     from,
     to,
     "Somme HT des factures de réparation et d'entretien rattachées, plus les interventions chiffrées sans facture (la facture fait foi)",
@@ -993,17 +1329,47 @@ export async function maintenanceCostReport(
   const prevFigure = figure(
     "maintenance_cost_prev",
     `Même période ${year - 1}`,
-    has(prevSame.total) ? prevSame.total.totalHt : null,
+    htKnown(prevSame.total) ? prevSame.total.totalHt : null,
     prevFrom,
     prevTo,
     "Même calcul, même période un an avant",
     src,
+    { warnings: ttcNote(prevSame.total) },
+  );
+  const prevFullFigure = figure(
+    "maintenance_cost_prev_full",
+    `Toute l'année ${year - 1} (HT)`,
+    htKnown(prevFull.total) ? prevFull.total.totalHt : null,
+    prevFrom,
+    `${year - 1}-12-31`,
+    "Même calcul sur l'année entière",
+    src,
+    { warnings: ttcNote(prevFull.total) },
+  );
+  // HT seulement : un devis connu en TTC est signalé, jamais ajouté à un total HT.
+  const committedHt = committed.filter((x) => x.amountHt !== null);
+  const committedFigure = figure(
+    "maintenance_cost_committed",
+    "Devis validés, facture attendue (HT)",
+    committedHt.length || !committed.length
+      ? committedHt.reduce((sum, x) => sum.plus(toDecimal(x.amountHt!, "Devis")), toDecimal("0")).toFixed(2)
+      : null,
+    from,
+    to,
+    "Somme HT des devis validés dont la panne n'a pas encore de facture",
+    ["Devis des réparateurs"],
+    {
+      warnings:
+        committed.length > committedHt.length
+          ? [`${pluriel(committed.length - committedHt.length, "devis", "devis")} sans montant HT, hors de ce total.`]
+          : [],
+    },
   );
   const month = Number(to.slice(5, 7)) - 1;
   const monthFigure = figure(
     "maintenance_cost_month",
     "Mois en cours (HT)",
-    has(report.months[month]!) ? report.months[month]!.totalHt : null,
+    htKnown(report.months[month]!) ? report.months[month]!.totalHt : null,
     `${to.slice(0, 7)}-01`,
     to,
     "Même calcul sur le mois",
@@ -1037,5 +1403,32 @@ export async function maintenanceCostReport(
       finance = { revenueHt: null, sharePct: null, chargesMaintenanceHt: null, gapHt: null };
     }
   }
-  return { year, from, to, report, prevSame, prevFull, totalFigure, prevFigure, monthFigure, committed, finance };
+  const shareFigure =
+    finance &&
+    figure(
+      "maintenance_cost_share",
+      "Part du chiffre d'affaires HT",
+      htKnown(report.total) ? finance.sharePct : null,
+      from,
+      to,
+      "Réparations et entretien HT ÷ chiffre d'affaires HT de la même période",
+      [...src, "Chiffre d'affaires importé"],
+      { unit: "percent", warnings: ttcNote(report.total) },
+    );
+  return {
+    year,
+    from,
+    to,
+    report,
+    prevSame,
+    prevFull,
+    totalFigure,
+    prevFigure,
+    prevFullFigure,
+    monthFigure,
+    committed,
+    committedFigure,
+    finance,
+    shareFigure,
+  };
 }

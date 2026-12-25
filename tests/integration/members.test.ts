@@ -38,7 +38,7 @@ describe("membres de l'organisation", () => {
   it("invitation d'un gérant limité à un établissement, lien à usage unique, périmètre appliqué", async () => {
     await expect(
       inviteMember(A.ctx, { name: "Gérant", email: "x", role: "manager", allEstablishments: true }),
-    ).rejects.toThrow(/E-mail invalide/);
+    ).rejects.toThrow(/Adresse e-mail incomplète/);
     await expect(
       inviteMember(A.ctx, {
         name: "Gérant",
@@ -170,7 +170,18 @@ describe("membres de l'organisation", () => {
       allEstablishments: true,
     });
     const compta = (await listMembers(A.ctx)).find((m) => m.email === "compta@test.local")!;
-    expect(compta.pendingInviteUntil).toBeTruthy();
+    expect(compta.inviteUntil!.getTime()).toBeGreaterThan(Date.now());
+    // C07-064 : une invitation dépassée se voit dans la liste, avec sa date.
+    const past = new Date(Date.now() - 3_600_000);
+    await db
+      .update(schema.accountInvites)
+      .set({ expiresAt: past })
+      .where(eq(schema.accountInvites.userId, compta.userId));
+    expect((await listMembers(A.ctx)).find((m) => m.id === compta.id)!.inviteUntil).toEqual(past);
+    await db
+      .update(schema.accountInvites)
+      .set({ expiresAt: new Date(Date.now() + 3_600_000) })
+      .where(eq(schema.accountInvites.userId, compta.userId));
     const r2 = await resendInvite(A.ctx, compta.id);
     // Le premier e-mail reste bon tant que le compte n'est pas créé (même adresse, v0.530) ; le retrait ferme tous les liens.
     expect(await inviteInfo(r.token!)).toMatchObject({ email: "compta@test.local" });
@@ -178,6 +189,21 @@ describe("membres de l'organisation", () => {
     await expect(acceptInvite(r.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
     await expect(acceptInvite(r2.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
     expect(await loadAccessContext(compta.userId, A.org.id)).toBeNull();
+    // C07-066 : réinviter la même personne ne rouvre pas les liens annulés par le retrait.
+    const r3 = await inviteMember(A.ctx, {
+      name: "Compta",
+      email: "compta@test.local",
+      role: "accountant",
+      allEstablishments: true,
+    });
+    for (const old of [r, r2]) {
+      expect(await inviteInfo(old.token!)).toBeNull();
+      await expect(acceptInvite(old.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
+    }
+    expect(await inviteInfo(r3.token!)).toMatchObject({ email: "compta@test.local" });
+    const again = (await listMembers(A.ctx)).find((m) => m.email === "compta@test.local")!;
+    expect(again.inviteUntil!.getTime()).toBeGreaterThan(Date.now());
+    await removeMember(A.ctx, again.id);
     const audit = await db
       .select({ action: schema.auditLog.action })
       .from(schema.auditLog)

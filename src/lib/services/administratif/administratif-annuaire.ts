@@ -3,16 +3,20 @@
  * fournisseurs viennent des Achats et la société de dératisation de l'HACCP, lus en direct ; les sociétés déjà citées dans la
  * maintenance ou les documents sont proposées, il ne manque alors que leur numéro.
  */
-import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   TRADE_CODES,
   companyKey,
+  addressGaps,
   formatPhone,
   tradeFromApe,
   tradeFromDocument,
+  tradeOf,
+  tradeFromTopic,
+  tradesForEquipment,
   type TradeCode,
 } from "@/lib/administratif/directory";
 import { readableLevels } from "@/lib/business-docs/rules";
@@ -20,8 +24,9 @@ import { viewOf } from "@/lib/modules/packs";
 import { compactDigits, isValidSiret } from "@/lib/structure/identifiers";
 import { searchDirectory, type DirectoryFetcher, type DirectorySuggestion } from "@/lib/structure/company-directory";
 import { writeAudit } from "@/lib/services/core/audit";
+import { citedProviders } from "@/lib/services/compliance/maintenance-contacts";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { NotFoundError } from "@/lib/errors";
+import { DomainError, NotFoundError } from "@/lib/errors";
 
 const opt = (max: number, label: string) =>
   z
@@ -39,7 +44,10 @@ export const contactSchema = z
     contactName: opt(80, "Interlocuteur"),
     phone: opt(30, "Téléphone"),
     email: z
-      .union([z.literal(""), z.string().trim().toLowerCase().email("E-mail invalide.").max(160)])
+      .union([
+        z.literal(""),
+        z.string().trim().toLowerCase().email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).").max(160),
+      ])
       .nullish()
       .transform((v) => v || null),
     siret: opt(20, "SIRET"),
@@ -54,7 +62,7 @@ export const contactSchema = z
       c.addIssue({
         code: "custom",
         path: ["phone"],
-        message: "Téléphone illisible : écrivez par exemple 01 23 45 67 89.",
+        message: "Téléphone illisible ou incomplet : écrivez par exemple 01 23 45 67 89.",
       });
     if (!v.phone && !v.email)
       c.addIssue({ code: "custom", path: ["phone"], message: "Indiquez un téléphone ou un e-mail." });
@@ -107,9 +115,12 @@ export interface ContactLead {
   name: string;
   trade: TradeCode;
   source: string;
+  /** Déjà noté sur la fiche d'un équipement : repris tel quel. */
+  phone: string | null;
 }
 
-async function openPacks(ctx: AccessContext, dbx: DB): Promise<readonly string[]> {
+/** Modules ouverts sur le compte. */
+export async function openPacks(ctx: AccessContext, dbx: DB): Promise<readonly string[]> {
   const [org] = await dbx
     .select({ modulePacks: schema.organizations.modulePacks })
     .from(schema.organizations)
@@ -129,7 +140,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
     B = schema.businessDocuments;
   const levels = readableLevels(ctx);
   const maintenance = hasPermission(ctx, "maintenance.view");
-  const [contacts, suppliers, pest, interventions, quotes, documents] = await Promise.all([
+  const [contacts, suppliers, pest, interventions, quotes, documents, cited] = await Promise.all([
     ownContacts(ctx, est.id, dbx),
     packs.includes("achats") && hasPermission(ctx, "purchases.view")
       ? dbx
@@ -180,6 +191,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
             and(eq(B.organizationId, org), eq(B.establishmentId, est.id), isNull(B.archivedAt), isNotNull(B.party)),
           )
       : [],
+    citedProviders(ctx, est.id, dbx),
   ]);
   const linked: LinkedContact[] = [
     ...pest.map((p) => ({
@@ -206,16 +218,30 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
   // Sociétés déjà citées ailleurs dans ALTAIR et absentes de l'annuaire : proposées une seule fois.
   const known = new Set([...contacts, ...linked].map((x) => companyKey(x.name)));
   const leads: ContactLead[] = [];
-  const lead = (name: string | null, trade: TradeCode, source: string) => {
+  const lead = (name: string | null, trade: TradeCode, source: string, phone: string | null = null) => {
     const k = companyKey(name ?? "");
     if (!name || k.length < 2 || known.has(k)) return;
     known.add(k);
-    leads.push({ name: name.trim(), trade, source });
+    leads.push({ name: name.trim(), trade, source, phone: formatPhone(phone) });
   };
+  // La fiche d'un équipement connaît le métier et souvent le numéro : elle passe avant les autres sources.
+  if (maintenance)
+    for (const x of [...cited.equipment].sort((a, b) => Number(!formatPhone(a.phone)) - Number(!formatPhone(b.phone))))
+      lead(x.name, tradesForEquipment(x.kind)[0]!, "vos équipements", x.phone);
+  for (const x of cited.register) lead(x.name, tradeFromTopic(x.topic), "le registre de sécurité");
   for (const d of documents)
     if ((levels as string[]).includes(d.sensitivity)) lead(d.name, tradeFromDocument(d.category), "vos documents");
   for (const x of [...interventions, ...quotes]) lead(x.name, "materiel", "la maintenance");
-  return { contacts, linked, leads };
+  return {
+    contacts,
+    linked,
+    leads,
+    // Ce qui rendrait la fiche urgences fausse une fois imprimée.
+    sheetGaps: {
+      address: addressGaps(est),
+      phones: contacts.filter((c) => c.urgent && c.phone && !formatPhone(c.phone)).map((c) => c.name),
+    },
+  };
 }
 
 /** Nombres de la vue d'ensemble. */
@@ -234,20 +260,48 @@ export async function emergencySheet(ctx: AccessContext, establishmentId: string
   return {
     establishment: est.name,
     address: [est.addressLine, [est.postalCode, est.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null,
+    missing: addressGaps(est),
     contacts,
   };
 }
 
-async function mustContact(ctx: AccessContext, id: string, dbx: DB) {
+async function mustContact(ctx: AccessContext, id: string, dbx: DB, retired = false) {
   const [c] = z.string().uuid().safeParse(id).success
     ? await dbx
         .select()
         .from(C)
-        .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), isNull(C.archivedAt)))
+        .where(
+          and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), (retired ? isNotNull : isNull)(C.archivedAt)),
+        )
     : [];
   if (!c) throw new NotFoundError("Contact introuvable.");
   await requireEstablishment(ctx, c.establishmentId, dbx);
   return c;
+}
+
+/**
+ * Même société et même numéro (ou même e-mail quand l'un des deux n'a pas de numéro) : déjà dans l'annuaire. Un second numéro de
+ * la même société reste permis. Un enregistrement à la fois par établissement, sinon deux ajouts simultanés passent.
+ */
+async function assertNew(
+  ctx: AccessContext,
+  establishmentId: string,
+  v: { name: string; phone: string | null; email: string | null },
+  id: string | null,
+  tx: DB,
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`annuaire:${establishmentId}`}))`);
+  const key = (name: string) => companyKey(name) || name.trim().toLowerCase();
+  const twin = (await ownContacts(ctx, establishmentId, tx)).find(
+    (c) =>
+      c.id !== id &&
+      key(c.name) === key(v.name) &&
+      (c.phone && v.phone ? c.phone === v.phone : !!c.email && c.email === v.email),
+  );
+  if (twin)
+    throw new DomainError(
+      `« ${twin.name} » est déjà dans l'annuaire avec ${twin.phone && v.phone ? "ce numéro" : "cet e-mail"} (${tradeOf(twin.trade).label}).`,
+    );
 }
 
 /** Ajoute (sans id) ou modifie un contact. */
@@ -263,6 +317,7 @@ export async function saveContact(
   const before = id ? await mustContact(ctx, id, dbx) : null;
   const { establishmentId: _e, ...data } = v;
   return dbx.transaction(async (tx) => {
+    await assertNew(ctx, before?.establishmentId ?? est.id, v, id, tx);
     const [row] = before
       ? await tx
           .update(C)
@@ -304,6 +359,40 @@ export async function archiveContact(ctx: AccessContext, id: string, dbx: DB = d
       after: { name: c.name },
     });
   });
+}
+
+/** Contacts retirés, les plus récents d'abord : un retrait par erreur se rattrape sans tout retaper. */
+export async function retiredContacts(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: C.id, name: C.name, phone: C.phone, email: C.email, archivedAt: C.archivedAt })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, est.id), isNotNull(C.archivedAt)))
+    .orderBy(desc(C.archivedAt))
+    .limit(50);
+}
+
+/** Remet un contact retiré dans l'annuaire, tel qu'il était. */
+export async function restoreContact(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const c = await mustContact(ctx, id, dbx, true);
+  await dbx.transaction(async (tx) => {
+    await assertNew(ctx, c.establishmentId, c, c.id, tx);
+    await tx
+      .update(C)
+      .set({ archivedAt: null, updatedAt: new Date() })
+      .where(and(eq(C.id, c.id), eq(C.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "directory_contact.restore",
+      entityType: "directory_contact",
+      entityId: c.id,
+      after: { name: c.name },
+    });
+  });
+  return { name: c.name };
 }
 
 /** Recherche par nom ou SIRET dans l'annuaire public des entreprises : rien n'est enregistré. */

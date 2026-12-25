@@ -96,6 +96,8 @@ export default async function parcours({ browser, step, shot, owner }) {
       }
       await p.goto(BASE + "/clients/analyse");
       await p.locator('[data-figure="clients.active"] [data-value]').waitFor();
+      // Au téléphone, les douze mois sont repliés sous le graphique (C04-222) : un toucher les ouvre.
+      await p.locator("[data-phone-fold] > summary", { hasText: "Chiffres mois par mois" }).click();
       await p.locator("[data-monthly] tbody tr").nth(11).waitFor();
       await shot(p, "43-clients-analyse");
       const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -103,6 +105,36 @@ export default async function parcours({ browser, step, shot, owner }) {
       await ctx.close();
     },
   );
+
+  await step("fiche client : les cases d'accord suivent un changement fait ailleurs", async () => {
+    const p = owner.page;
+    await p.goto(BASE + "/clients");
+    const href = await p.locator('main a[href^="/clients/"]').evaluateAll((l) => {
+      return l.map((a) => a.getAttribute("href")).find((h) => /^\/clients\/[0-9a-f-]{36}$/.test(h));
+    });
+    assert.ok(href, "au moins une fiche client");
+    await p.goto(BASE + href);
+    const box = p.locator('input[name="consentWhatsapp"]');
+    const before = await box.isChecked();
+    const save = async (page, on) => {
+      await page.locator('input[name="consentWhatsapp"]').setChecked(on);
+      await page.selectOption("#c-src", "oral");
+      await page.getByRole("button", { name: "Enregistrer les consentements" }).click();
+      await page
+        .locator('[data-toast-text="Consentements enregistrés."]')
+        .or(page.getByText("Consentements enregistrés."))
+        .first()
+        .waitFor();
+    };
+    const other = await p.context().newPage();
+    await other.goto(BASE + href);
+    await save(other, !before);
+    // La première page se met à jour après un autre enregistrement : une case restée à l'ancienne valeur annulerait l'accord.
+    await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
+    await p.waitForFunction((v) => document.querySelector('input[name="consentWhatsapp"]')?.checked === v, !before);
+    await save(p, before);
+    await other.close();
+  });
 
   await step(
     "référencement : fiche reprise des données, annuaire vérifié puis à corriger (balisage et fiche à copier retirés, v0.569)",

@@ -27,8 +27,12 @@ export default async function HaccpRegistersPage({
   // « Accès refusé »).
   const manageOnly = new Set(["/haccp/appareils", "/haccp/heures", "/haccp/controleur", "/haccp/importer"]);
   const canManage = hasPermission(s.ctx, "haccp.manage");
+  const canRecord = hasPermission(s.ctx, "haccp.record");
   const allowed = HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href)).filter(
-    (h) => (canManage || !manageOnly.has(h)) && !(s.tablet && h === "/haccp/dossier"),
+    (h) =>
+      (canManage || !manageOnly.has(h)) &&
+      (canRecord || h !== "/haccp/alerte") &&
+      !(s.tablet && h === "/haccp/dossier"),
   );
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: true, allowEmpty: true });
   const all = scope.selection === "all" && scope.establishments.length > 1;

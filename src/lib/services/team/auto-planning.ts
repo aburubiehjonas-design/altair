@@ -4,6 +4,7 @@
  * shift créé est audité. Ventes du jour : ventes budgétées saisies au planning, sinon prévision corrigée du calendrier
  * (droit « finance.view »), sinon heures habituelles.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -11,9 +12,11 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D } from "@/lib/finance";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
+import { permitCheck } from "@/lib/services/team/planning-semaine";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
@@ -22,8 +25,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 export class AutoPlanningError extends DomainError {}
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 
 export type AutoPlanningProposal = AutoPlanningResult & {
   monday: string;
@@ -45,101 +48,139 @@ export async function autoPlanningProposal(
     histTo = addDays(monday, -1);
   const org = ctx.organizationId;
   const S = schema.shifts;
-  const [history, existing, previousDay, employees, dayBudgets, params] = await Promise.all([
-    dbx
-      .select()
-      .from(S)
-      .where(
-        and(
-          eq(S.organizationId, org),
-          eq(S.establishmentId, establishmentId),
-          gte(S.date, histFrom),
-          lte(S.date, histTo),
+  const [history, existing, previousDay, employees, dayBudgets, params] = await allFor(dbx, [
+    () =>
+      dbx
+        .select()
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, org),
+            eq(S.establishmentId, establishmentId),
+            // Service d'une personne absente : ni une habitude, ni un besoin couvert, il reste à remplacer (C02-093).
+            expectedShift(),
+            gte(S.date, histFrom),
+            lte(S.date, histTo),
+          ),
         ),
-      ),
-    dbx
-      .select()
-      .from(S)
-      .where(
-        and(
-          eq(S.organizationId, org),
-          eq(S.establishmentId, establishmentId),
-          gte(S.date, monday),
-          lte(S.date, sunday),
+    () =>
+      dbx
+        .select()
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, org),
+            eq(S.establishmentId, establishmentId),
+            expectedShift(),
+            gte(S.date, monday),
+            lte(S.date, sunday),
+          ),
+        )
+        .orderBy(asc(S.date), asc(S.startTime)),
+    () =>
+      dbx
+        .select()
+        .from(S)
+        .where(and(eq(S.organizationId, org), expectedShift(), eq(S.date, addDays(monday, -1)))),
+    () =>
+      dbx
+        .select()
+        .from(schema.employees)
+        .where(
+          and(
+            eq(schema.employees.organizationId, org),
+            eq(schema.employees.establishmentId, establishmentId),
+            sql`${schema.employees.archivedAt} is null`,
+          ),
         ),
-      )
-      .orderBy(asc(S.date), asc(S.startTime)),
-    dbx
-      .select()
-      .from(S)
-      .where(and(eq(S.organizationId, org), eq(S.date, addDays(monday, -1)))),
-    dbx
-      .select()
-      .from(schema.employees)
-      .where(
-        and(
-          eq(schema.employees.organizationId, org),
-          eq(schema.employees.establishmentId, establishmentId),
-          sql`${schema.employees.archivedAt} is null`,
+    () =>
+      dbx
+        .select()
+        .from(schema.planningDayBudgets)
+        .where(
+          and(
+            eq(schema.planningDayBudgets.organizationId, org),
+            eq(schema.planningDayBudgets.establishmentId, establishmentId),
+            gte(schema.planningDayBudgets.date, monday),
+            lte(schema.planningDayBudgets.date, sunday),
+          ),
         ),
-      ),
-    dbx
-      .select()
-      .from(schema.planningDayBudgets)
-      .where(
-        and(
-          eq(schema.planningDayBudgets.organizationId, org),
-          eq(schema.planningDayBudgets.establishmentId, establishmentId),
-          gte(schema.planningDayBudgets.date, monday),
-          lte(schema.planningDayBudgets.date, sunday),
-        ),
-      ),
-    dbx
-      .select()
-      .from(schema.payrollParameters)
-      .where(
-        and(
-          eq(schema.payrollParameters.organizationId, org),
-          eq(schema.payrollParameters.establishmentId, establishmentId),
-          lte(schema.payrollParameters.effectiveFrom, sunday),
-        ),
-      )
-      .orderBy(sql`${schema.payrollParameters.effectiveFrom} desc`),
+    () =>
+      dbx
+        .select()
+        .from(schema.payrollParameters)
+        .where(
+          and(
+            eq(schema.payrollParameters.organizationId, org),
+            eq(schema.payrollParameters.establishmentId, establishmentId),
+            lte(schema.payrollParameters.effectiveFrom, sunday),
+          ),
+        )
+        .orderBy(sql`${schema.payrollParameters.effectiveFrom} desc`),
   ]);
   const empIds = employees.map((e) => e.id);
-  const [contracts, absences, otherShifts] = empIds.length
-    ? await Promise.all([
-        dbx
-          .select()
-          .from(schema.employeeContracts)
-          .where(
-            and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, empIds)),
-          ),
-        dbx
-          .select()
-          .from(schema.planningAbsences)
-          .where(
-            and(
-              inArray(schema.planningAbsences.employeeId, empIds),
-              gte(schema.planningAbsences.date, monday),
-              lte(schema.planningAbsences.date, sunday),
+  const [contracts, absences, otherShifts, availability, nextDay] = empIds.length
+    ? await allFor(dbx, [
+        () =>
+          dbx
+            .select()
+            .from(schema.employeeContracts)
+            .where(
+              and(
+                eq(schema.employeeContracts.organizationId, org),
+                inArray(schema.employeeContracts.employeeId, empIds),
+              ),
             ),
-          ),
+        () =>
+          dbx
+            .select()
+            .from(schema.planningAbsences)
+            .where(
+              and(
+                inArray(schema.planningAbsences.employeeId, empIds),
+                gte(schema.planningAbsences.date, monday),
+                lte(schema.planningAbsences.date, sunday),
+              ),
+            ),
         // Shifts des mêmes salariés dans un autre établissement (aucun chevauchement possible).
-        dbx
-          .select()
-          .from(S)
-          .where(
-            and(
-              eq(S.organizationId, org),
-              inArray(S.employeeId, empIds),
-              gte(S.date, addDays(monday, -1)),
-              lte(S.date, sunday),
-              sql`${S.establishmentId} <> ${establishmentId}`,
+        () =>
+          dbx
+            .select()
+            .from(S)
+            .where(
+              and(
+                eq(S.organizationId, org),
+                inArray(S.employeeId, empIds),
+                expectedShift(),
+                gte(S.date, addDays(monday, -1)),
+                lte(S.date, sunday),
+                sql`${S.establishmentId} <> ${establishmentId}`,
+              ),
             ),
-          ),
+        () =>
+          dbx
+            .select()
+            .from(schema.employeeAvailabilities)
+            .where(
+              and(
+                eq(schema.employeeAvailabilities.organizationId, org),
+                inArray(schema.employeeAvailabilities.employeeId, empIds),
+              ),
+            ),
+        () =>
+          dbx
+            .select()
+            .from(S)
+            .where(
+              and(
+                eq(S.organizationId, org),
+                inArray(S.employeeId, empIds),
+                expectedShift(),
+                eq(S.date, addDays(sunday, 1)),
+              ),
+            ),
       ])
-    : [[], [], []];
+    : [[], [], [], [], []];
 
   // Ventes prévues : budget saisi > prévision corrigée du calendrier > rien.
   const source: Record<string, "budget" | "prevision" | "aucune"> = {};
@@ -212,15 +253,25 @@ export async function autoPlanningProposal(
           .filter((k) => activeDays.some((d) => isActiveOn(k, d)))
           .sort((a, b) => (a.startDate < b.startDate ? -1 : 1))
           .at(-1);
+        const contractMinutes = c?.weeklyHours ? Number(new D(c.weeklyHours).times(60).toFixed(0)) : null;
         return {
           id: e.id,
           name: `${e.firstName} ${e.lastName}`.trim(),
           team: e.team,
           activeDays,
-          contractMinutes: c?.weeklyHours ? Number(new D(c.weeklyHours).times(60).toFixed(0)) : null,
+          contractMinutes,
+          checks: {
+            birthDate: e.birthDate,
+            partTime: contractMinutes !== null && contractMinutes < 35 * 60,
+            contractMinutes,
+            workPermitExpiry: permitCheck(e),
+            availability: availability.filter((a) => a.employeeId === e.id),
+          },
         };
       }),
-    existing: [...existing, ...otherShifts.filter((s) => s.date >= monday)],
+    existing,
+    elsewhere: otherShifts.filter((s) => s.date >= monday),
+    nextDay,
     previousDay: [...previousDay, ...otherShifts.filter((s) => s.date < monday)],
     absences: absences.map((a) => ({ employeeId: a.employeeId, date: a.date, kind: a.kind, part: a.part })),
   });

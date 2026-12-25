@@ -4,14 +4,23 @@
  * un en-tête contenant une colonne de prix et une colonne désignation ou référence.
  * Les .xls (Excel 97-2003) ne sont pas lus : il faut les réenregistrer en .xlsx ou .csv.
  */
+import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
-import { unzipSync, strFromU8 } from "fflate";
+import { strFromU8 } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { isMeasureUnit } from "@/lib/finance/stock";
+import { readFileUnit } from "@/lib/purchasing/file-unit";
+import { fileVatColumn } from "@/lib/purchasing/import-vat";
 
 export const MAX_PRICE_LIST_BYTES = 5 * 1024 * 1024;
 export const MAX_PRICE_LIST_ROWS = 5000;
+/** Lignes lues au plus dans un CSV, lignes vides comprises. */
+export const MAX_CSV_ROWS = 20_000;
+/** Colonnes lues au plus (une année jour par jour tient largement) : celles d'après sont ignorées. */
+const MAX_COLUMNS = 800;
 
 export class PriceListError extends DomainError {}
 
@@ -24,6 +33,10 @@ export interface PriceListRow {
   /** Prix HT normalisé (point décimal, 6 décimales max), null si illisible. */
   price: string | null;
   rawPrice: string;
+  /** Ligne lue sur une photo ou un PDF : dans sa référence, O et 0, I et 1 peuvent être confondus. */
+  scanned?: true;
+  /** Taux de TVA écrit dans le fichier (« 0.0550 »), absent ou null sinon. */
+  vat?: string | null;
 }
 export interface PriceList {
   rows: PriceListRow[];
@@ -49,17 +62,19 @@ export function decodeText(bytes: Uint8Array): string {
 }
 
 /** Lit un fichier en tableau de lignes de cellules texte. */
-export function readTable(fileName: string, bytes: Uint8Array): string[][] {
+export function readTable(fileName: string, bytes: Uint8Array, opts: XlsxReadOptions = {}): string[][] {
   if (bytes.byteLength > MAX_PRICE_LIST_BYTES) throw new PriceListError("Fichier trop volumineux (5 Mo maximum).");
-  if (/\.xlsx$/i.test(fileName)) return readXlsx(bytes);
+  if (/\.xlsx$/i.test(fileName)) return readXlsx(bytes, opts);
   if (/\.xls$/i.test(fileName))
     throw new PriceListError(
       "Ancien format Excel (.xls) : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou .csv.",
     );
   if (/\.(csv|txt)$/i.test(fileName)) {
-    const text = decodeText(bytes).replace(/(\r?\n)+$/, "");
-    const parsed = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text) });
-    return parsed.data.map((r) => r.map((c) => String(c ?? "")));
+    const text = decodeText(bytes).trimEnd();
+    const parsed = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text), preview: MAX_CSV_ROWS + 1 });
+    if (parsed.data.length > MAX_CSV_ROWS)
+      throw new PriceListError(`Trop de lignes (${MAX_CSV_ROWS} au plus) : découpez le fichier.`);
+    return parsed.data.map((r) => r.slice(0, MAX_COLUMNS).map((c) => String(c ?? "")));
   }
   throw new PriceListError("Format attendu : .xlsx (Excel) ou .csv.");
 }
@@ -85,13 +100,12 @@ export function guessDelimiter(text: string): string {
 
 const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const unescapeXml = (s: string) =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
-    e[0] === "#"
-      ? String.fromCodePoint(e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
-      : (XML_ENTITIES[e.toLowerCase()] ?? _),
-  );
-const texts = (xml: string) =>
-  [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unescapeXml(m[1] ?? "")).join("");
+  s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) => {
+    if (e[0] !== "#") return XML_ENTITIES[e.toLowerCase()] ?? _;
+    const n = e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return n <= 0x10ffff ? String.fromCodePoint(n) : _;
+  });
+const texts = (xml: string) => [...balises(xml, "t")].map((b) => unescapeXml(b.contenu ?? "")).join("");
 const attr = (attrs: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1] ?? null;
 function colIndex(ref: string): number {
   const letters = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
@@ -101,8 +115,8 @@ function colIndex(ref: string): number {
 }
 
 /** Lecteur .xlsx minimal : première feuille, valeurs brutes (texte, nombres), sans formules ni mise en forme. */
-export function readXlsx(bytes: Uint8Array): string[][] {
-  const first = readXlsxSheets(bytes)[0];
+export function readXlsx(bytes: Uint8Array, opts: XlsxReadOptions = {}): string[][] {
+  const first = readXlsxSheets(bytes, opts)[0];
   if (!first) throw new PriceListError("Fichier Excel sans feuille lisible.");
   return first.rows;
 }
@@ -110,11 +124,17 @@ export function readXlsx(bytes: Uint8Array): string[][] {
 /**
  * Plafonds de décompression d'un .xlsx (audit cyber du 20/12/2026, CX-06) : un fichier de 1 Mo peut contenir 1 Go de
  * XML (mesuré : 1,2 Go de mémoire et 3,5 s de serveur bloqué pour un seul envoi ; 5 Mo autorisés = 5 Go, au-dessus des
- * 2 Go du conteneur). fflate n'écrit jamais plus que la taille annoncée dans l'archive : la limite porte sur elle.
+ * 2 Go du conteneur). `openZip` arrête un contenu qui dépasse la taille annoncée : la limite porte sur elle.
  * Un vrai classeur de 5 Mo reste bien en dessous (le XML d'une feuille se comprime environ 10 fois).
  */
 export const XLSX_MAX_ENTRY_BYTES = 80_000_000;
 export const XLSX_MAX_TOTAL_BYTES = 160_000_000;
+/** Feuilles lues au plus : chacune une seule fois, même citée plusieurs fois par le classeur. */
+const XLSX_MAX_SHEETS = 300;
+/** Texte des cases au plus : un même texte peut remplir des millions de cases sans alourdir le fichier. */
+export const XLSX_MAX_TEXT = 20_000_000;
+/** Longueur au plus d'une case (limite d'Excel). */
+const CELL_MAX_TEXT = 32_767;
 
 class XlsxTooBigError extends Error {}
 
@@ -123,7 +143,7 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
   let files: Record<string, Uint8Array>;
   try {
     let total = 0;
-    files = unzipSync(bytes, {
+    files = openZip(bytes, {
       filter: (f) => {
         if (!((f.name.startsWith("xl/") && f.name.endsWith(".xml")) || f.name.endsWith(".rels"))) return false;
         total += f.originalSize;
@@ -139,28 +159,31 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : null);
   const wb = read("xl/workbook.xml"),
     rels = read("xl/_rels/workbook.xml.rels");
-  const relList = rels ? [...rels.matchAll(/<Relationship\b([^>]*)\/?>/g)].map((m) => m[1] ?? "") : [];
-  const sheets = wb
-    ? [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map((m) => {
-        const a = m[1] ?? "",
-          rid = /\br:id="([^"]+)"/.exec(a)?.[1];
-        const target = rid ? attr(relList.find((r) => attr(r, "Id") === rid) ?? "", "Target") : null;
-        return {
-          name: unescapeXml(attr(a, "name") ?? ""),
-          path: target ? (target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`) : null,
-        };
-      })
-    : [];
+  const targets = new Map<string | null, string | null>();
+  for (const r of rels ? balisesSeules(rels, "Relationship") : []) {
+    const id = attr(r, "Id");
+    if (!targets.has(id)) targets.set(id, attr(r, "Target"));
+  }
+  const sheets: { name: string; path: string | null }[] = [];
+  const known = new Set<string>();
+  for (const a of wb ? balisesSeules(wb, "sheet") : []) {
+    const rid = /\br:id="([^"]+)"/.exec(a)?.[1];
+    const target = (rid && targets.get(rid)) || null;
+    const path = target ? (target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`) : null;
+    if (path && known.has(path)) continue;
+    if (path) known.add(path);
+    if (sheets.length >= XLSX_MAX_SHEETS) throw new PriceListError("Trop de feuilles dans ce classeur : découpez-le.");
+    sheets.push({ name: unescapeXml(attr(a, "name") ?? ""), path });
+  }
   if (!sheets.length || sheets.every((x) => !x.path))
     sheets.splice(0, sheets.length, { name: "", path: "xl/worksheets/sheet1.xml" });
-  const shared = [...(read("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
-    texts(m[1] ?? ""),
-  );
-  const styles = opts.typed ? cellStyles(read("xl/styles.xml") ?? "") : null;
+  const shared = [...balises(read("xl/sharedStrings.xml") ?? "", "si")].map((b) => texts(b.contenu ?? ""));
+  const styles = opts.typed || opts.percent ? cellStyles(read("xl/styles.xml") ?? "") : null;
   const out: { name: string; rows: string[][] }[] = [];
+  const room = { text: XLSX_MAX_TEXT };
   for (const sh of sheets) {
     const sheet = sh.path ? read(sh.path) : null;
-    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles, opts.maxRows) });
+    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles, opts.maxRows, opts, room) });
   }
   if (!out.length) throw new PriceListError("Fichier Excel sans feuille lisible.");
   return out;
@@ -174,11 +197,15 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
  */
 export interface XlsxReadOptions {
   typed?: boolean;
+  /** Une cellule au format « % » se lit comme elle s'affiche : Excel enregistre 0.2 pour « 20 % » (perte d'une fiche). */
+  percent?: boolean;
   /** Lignes lues au plus par feuille (par défaut MAX_PRICE_LIST_ROWS). */
   maxRows?: number;
 }
-type CellKind = "date" | "time" | "datetime" | null;
+type CellKind = "date" | "time" | "datetime" | "percent" | null;
 const BUILTIN_DATE: Record<number, CellKind> = {
+  9: "percent",
+  10: "percent",
   14: "date",
   15: "date",
   16: "date",
@@ -212,27 +239,30 @@ const BUILTIN_DATE: Record<number, CellKind> = {
   58: "date",
 };
 function kindOfFormat(code: string): CellKind {
-  // Textes entre guillemets, caractères échappés et blocs [$€-409], [Red]… ne comptent pas.
-  const c = code.replace(/"[^"]*"|\\.|\[[^\]]*\]/g, "").toLowerCase();
+  // Textes entre guillemets, caractères échappés et blocs [$€-409], [Red]… ne comptent pas. Excel limite un format à 255 signes.
+  const c = code
+    .slice(0, 255)
+    .replace(/"[^"]*"|\\.|\[[^\]]*\]/g, "")
+    .toLowerCase();
   const time = /[hs]/.test(c);
   if (/[dy]/.test(c)) return time ? "datetime" : "date";
-  return time ? "time" : null;
+  return time ? "time" : c.includes("%") ? "percent" : null;
 }
 function cellStyles(xml: string): CellKind[] {
   const custom = new Map<number, string>();
-  for (const m of xml.matchAll(/<numFmt\b([^>]*)\/?>/g)) {
-    const id = Number(attr(m[1] ?? "", "numFmtId"));
-    custom.set(id, unescapeXml(attr(m[1] ?? "", "formatCode") ?? ""));
+  for (const a of balisesSeules(xml, "numFmt")) {
+    const id = Number(attr(a, "numFmtId"));
+    custom.set(id, unescapeXml(attr(a, "formatCode") ?? ""));
   }
-  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] ?? "";
-  return [...xfs.matchAll(/<xf\b([^>]*)\/?>/g)].map((m) => {
-    const id = Number(attr(m[1] ?? "", "numFmtId") ?? 0);
+  const xfs = contenuDe(xml, "cellXfs") ?? "";
+  return [...balisesSeules(xfs, "xf")].map((a) => {
+    const id = Number(attr(a, "numFmtId") ?? 0);
     return custom.has(id) ? kindOfFormat(custom.get(id)!) : (BUILTIN_DATE[id] ?? null);
   });
 }
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Nombre de jours Excel (système 1900) → texte, sans flottant dans le résultat : calcul en secondes entières. */
-function excelSerial(v: string, kind: Exclude<CellKind, null>): string {
+function excelSerial(v: string, kind: Exclude<CellKind, null | "percent">): string {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) return v;
   const secs = Math.round(n * 86400);
@@ -244,8 +274,12 @@ function excelSerial(v: string, kind: Exclude<CellKind, null>): string {
   const date = `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
   return kind === "datetime" || rest ? `${date} ${time}` : date;
 }
+function percentCell(v: string): string {
+  const n = tidyNumber(v);
+  return /^\d+(\.\d+)?$/.test(n) ? `${new D(n).times(100).toDecimalPlaces(6).toFixed()}%` : v;
+}
 function tidyNumber(v: string): string {
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(v)) return v;
+  if (v.length > 60 || !/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d{1,2})?$/i.test(v)) return v;
   return new D(v).toSignificantDigits(15).toFixed();
 }
 
@@ -254,29 +288,38 @@ function sheetRows(
   shared: string[],
   styles: CellKind[] | null = null,
   maxRows: number = MAX_PRICE_LIST_ROWS,
+  opts: XlsxReadOptions = { typed: true },
+  /** Texte encore permis dans le classeur. */
+  room = { text: XLSX_MAX_TEXT },
 ): string[][] {
   const out: string[][] = [];
   // Ligne vide écrite « <row r="11"/> » (exports Cashpad) : reconnue, sans avaler la ligne suivante.
-  for (const rm of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-    const r = Number(attr(rm[1] ?? "", "r") ?? out.length + 1);
+  for (const ligne of balises(sheet, "row")) {
+    const r = Number(attr(ligne.attributs, "r") ?? out.length + 1);
     const cells: string[] = [];
-    for (const cm of (rm[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const a = cm[1] ?? "",
-        body = cm[2] ?? "";
+    for (const cellule of balises(ligne.contenu ?? "", "c")) {
+      const a = cellule.attributs,
+        body = cellule.contenu ?? "";
       const ref = attr(a, "r"),
         t = attr(a, "t");
-      const v = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
+      const v = contenuDe(body, "v") ?? undefined;
       let value = "";
       if (t === "s") value = v !== undefined ? (shared[Number(v)] ?? "") : "";
       else if (t === "inlineStr") value = texts(body);
       else if (v !== undefined) value = unescapeXml(v);
       if (styles && v !== undefined && (t === null || t === "n")) {
         const kind = styles[Number(attr(a, "s") ?? 0)] ?? null;
-        value = kind ? excelSerial(value, kind) : tidyNumber(value);
+        if (kind === "percent" && opts.percent) value = percentCell(value);
+        else if (opts.typed) value = kind && kind !== "percent" ? excelSerial(value, kind) : tidyNumber(value);
       }
-      cells[ref ? colIndex(ref) : cells.length] = value;
+      const col = ref ? colIndex(ref) : cells.length;
+      if (col >= MAX_COLUMNS) continue;
+      cells[col] = value.slice(0, CELL_MAX_TEXT);
+      room.text -= cells[col].length;
+      if (room.text < 0) throw new PriceListError("Ce fichier contient trop de texte : découpez-le.");
     }
-    while (out.length < r - 1) out.push([]);
+    // Numéro de ligne et colonne écrits par le fichier : bornés, sinon « r="2000000000" » remplissait la mémoire du serveur.
+    while (out.length < r - 1 && out.length <= maxRows + 20) out.push([]);
     out.push(Array.from(cells, (c) => c ?? ""));
     if (out.length > maxRows + 20) break;
   }
@@ -293,32 +336,51 @@ export const normalizeLabel = (s: string) =>
     .replace(/[^a-z0-9%]+/g, " ")
     .trim();
 
-type Col = "ref" | "name" | "price" | "unit";
+type Col = "ref" | "name" | "price" | "unit" | "vat";
 function classify(header: string): { col: Col; score: number } | null {
   const h = normalizeLabel(header),
     w = h.split(" ");
   if (!h) return null;
-  if (/\b(prix|tarif|pu|cout)\b/.test(h) || h === "p u ht" || h === "ht") {
+  // « Unité de prix » dit l'unité, « Date tarif » et « Évolution prix » ne sont pas des prix (audit 24/12).
+  if (/^unites? (de |du )?(prix|tarif)\b/.test(h)) return { col: "unit", score: 1 };
+  if (/\b(date|evolution|variation|hausse|baisse|ecart)\b|^remise\b/.test(h)) return null;
+  if (/\b(prix|tarif|pu|cout|price)\b/.test(h) || h === "p u ht" || h === "ht") {
     let score = 1;
     if (/\bht\b/.test(h)) score += 2;
     if (/\bttc\b/.test(h)) score -= 3;
     if (/\b(nouveau|new|actuel)\b/.test(h)) score += 2;
     if (/\b(ancien|old|precedent)\b/.test(h)) score -= 2;
+    // Le prix payé, jamais le prix public ni le prix de vente conseillé quand les deux sont dans le fichier (audit 24/12).
+    if (/\b(net|nets|remise|achat|facture)\b/.test(h)) score += 2;
+    if (/\b(public|publics|conseille|vente|pvc|brut|catalogue)\b/.test(h)) score -= 4;
     return { col: "price", score };
   }
-  if (w.some((x) => ["ref", "reference", "references", "code", "sku"].includes(x))) return { col: "ref", score: 1 };
+  // « TVA », « Taux TVA », « % TVA » : le taux ; jamais « Montant TVA » ni « Code TVA » (1, 2, 3).
+  if (/\btva\b|\bt v a\b/.test(h) && !/\b(montant|mt|mnt|code|numero|no|intracom\w*|euros?|libelle|total)\b/.test(h))
+    return { col: "vat", score: /\b(taux|%)/.test(h) ? 2 : 1 };
+  // « Code famille », « Libellé famille », « Nom fournisseur » : lus seulement si le fichier n'a rien de mieux.
+  const aside = /\b(famille|sous famille|categorie|rayon|marque|tva|client|fournisseur)\b/.test(h) ? 0 : 1;
+  if (w.some((x) => ["ref", "reference", "references", "code", "sku"].includes(x)))
+    return /\b(famille|sous famille|categorie|rayon|marque|tva|client)\b/.test(h) ? null : { col: "ref", score: aside };
   if (
     w.some((x) =>
       ["designation", "libelle", "produit", "produits", "article", "articles", "description", "nom"].includes(x),
     )
   )
-    return { col: "name", score: 1 };
-  if (w.some((x) => ["unite", "unites", "uv", "uc"].includes(x))) return { col: "unit", score: 1 };
+    return { col: "name", score: aside };
+  if (w.some((x) => ["unite", "unites", "uv", "uc", "unit"].includes(x))) return { col: "unit", score: 1 };
   return null;
+}
+
+/** Nombre écrit par Excel avec un exposant (« 1.2E-2 » pour 0,012) → décimal simple ; null pour tout autre texte. */
+export function scientificCell(raw: string | null | undefined): string | null {
+  const v = String(raw ?? "").trim();
+  return /^\d(\.\d{1,20})?E[+-]?\d{1,2}$/i.test(v) ? new D(v).toFixed() : null;
 }
 
 /** Prix texte (« 1 234,50 € », « 2.5 », « 1,2E-2 ») → décimal normalisé ≥ 0, ou null. */
 export function parsePriceCell(raw: string): string | null {
+  if (raw.length > 60) return null;
   let s = euroCents(raw)
     .trim()
     .replace(/[\s  €]/g, "")
@@ -327,10 +389,42 @@ export function parsePriceCell(raw: string): string | null {
   if (s.includes(",") && s.includes("."))
     s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   else s = s.replace(",", ".");
-  if (!/^\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s)) return null;
+  if (!/^\d+(\.\d+)?([eE][+-]?\d{1,2})?$/.test(s)) return null; // « 1e50000000 » : 50 millions de chiffres
   const d = new D(s).toDecimalPlaces(6, D.ROUND_HALF_UP);
   return d.isNegative() ? null : d.toFixed();
 }
+
+/**
+ * « 12,50 €/kg », « 0,55 €/pièce », « 12 €/100 g » : le prix et l'unité écrits dans la même case (C03-230). Cette unité dit de
+ * quoi c'est le prix : « 12,50 €/kg » à côté de « Colis 5 kg » devenait 2,50 € le kilo (C19-234). La colonne garde la main
+ * quand la case ne nomme qu'un contenant qu'elle détaille (« 24 €/carton », « Carton 6 x 75 cl »).
+ */
+function priceWithUnit(raw: string, column: string | null): { price: string | null; unit: string | null } {
+  const m = raw.length <= 60 ? /^(.*\d.*?)\s*(?:\/|par)\s*((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})\.?$/i.exec(raw.trim()) : null;
+  const own = m && readFileUnit(m[2]!);
+  if (!m || !own) return { price: parsePriceCell(raw), unit: column };
+  const detail = isMeasureUnit(own.unit) || own.unit === "pièce" ? null : readFileUnit(column);
+  return { price: parsePriceCell(m[1]!), unit: detail?.count || detail?.each ? column : m[2]! };
+}
+
+/**
+ * « Prix au kg », « PU HT / litre » : l'unité dite par le titre de la colonne (C03-250). Perdue, le prix au kilo d'un « Colis
+ * 5 kg » était lu comme celui du colis. « Prix colis 5 kg » dit un contenant : rien n'est déduit.
+ */
+export function headerPriceUnit(header: string): "kg" | "L" | "pièce" | null {
+  const h = normalizeLabel(header);
+  if (/\d|\b(colis|cartons?|caisses?|sacs?|lots?|packs?|palettes?|bouteilles?|uv|uc)\b/.test(h)) return null;
+  const units = [
+    /\b(kg|kilos?|kilogrammes?)\b/.test(h) && "kg",
+    /\b(litres?|l)\b/.test(h) && "L",
+    /\bpieces?\b/.test(h) && "pièce",
+  ].filter((u): u is "kg" | "L" | "pièce" => !!u);
+  return units.length === 1 ? units[0]! : null;
+}
+
+/** « Total », « Sous-total HT » en bas de tableau : une addition, pas un produit (C03-250). */
+const isTotalRow = (r: PriceListRow) =>
+  !r.ref && /^(sous )?total( (general|ht|ttc|tva|page|rayon))*$/.test(normalizeLabel(r.name ?? ""));
 
 /** Repère l'en-tête et extrait les lignes de prix. */
 export function extractPriceRows(table: string[][]): PriceList {
@@ -343,18 +437,27 @@ export function extractPriceRows(table: string[][]): PriceList {
     });
     if (!found.price || (!found.name && !found.ref)) continue;
     const at = (row: string[], k: Col) => (found[k] ? (row[found[k]!.idx] ?? "").trim() || null : null);
-    const rows: PriceListRow[] = [];
+    let rows: PriceListRow[] = [];
     for (let j = i + 1; j < table.length; j++) {
       const row = table[j] ?? [];
       const ref = at(row, "ref"),
         name = at(row, "name"),
         rawPrice = at(row, "price") ?? "";
       if (!ref && !name) continue;
-      rows.push({ line: j + 1, ref, name, unit: at(row, "unit"), price: parsePriceCell(rawPrice), rawPrice });
+      const read = priceWithUnit(rawPrice, at(row, "unit"));
+      rows.push({ line: j + 1, ref, name, unit: read.unit, price: read.price, rawPrice });
       if (rows.length > MAX_PRICE_LIST_ROWS)
         throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
     }
+    rows = rows.filter((r) => !isTotalRow(r));
     if (!rows.length) throw new PriceListError("Aucune ligne de prix sous l'en-tête.");
+    const said = headerPriceUnit(cells[found.price.idx] ?? "");
+    // Une unité écrite dans la case du prix (« 12 €/pièce ») reste plus précise que le titre.
+    if (said) for (const r of rows) if (!/\/|\bpar\b/i.test(r.rawPrice)) r.unit = said;
+    if (found.vat) {
+      const rates = fileVatColumn(rows.map((r) => at(table[r.line - 1]!, "vat")));
+      rows.forEach((r, k) => (r.vat = rates[k]!));
+    }
     const label = (k: Col) => (found[k] ? (cells[found[k]!.idx] ?? "").trim() : null);
     return {
       rows,

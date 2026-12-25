@@ -4,7 +4,7 @@
  * et les assistants IA, contrôle de visibilité et suivi des annuaires (signalés « à corriger » quand une information change).
  * Aucune API d'annuaire ni de moteur n'est reliée : rien n'est publié, aucun classement n'est inventé.
  */
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -24,17 +24,22 @@ import {
   suggestKeywords,
   type SeoInput,
 } from "@/lib/seo/rules";
+import { closedStatus, upcomingSpecialDays } from "@/lib/seo/opening-ld";
+import { todayParis } from "@/lib/web/scope";
 import { DIRECTORY_CATALOG, detectListings, listingState } from "@/lib/seo/directories";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { openBookingToken } from "@/lib/services/reservations/online-booking";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { GOOGLE_LISTING_PROVIDER as GOOGLE_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 
 /** Fournisseur de la connexion Meta (Réseaux sociaux, social.ts). */
 const META_PROVIDER = "meta";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { hasHours, hoursHash, weekFromServices } from "@/lib/seo/consistency";
+import { hasHours, hoursHash, shownHours, weekFromServices } from "@/lib/seo/consistency";
 import type { GoogleInsights } from "@/lib/google/insights";
 import { DomainError } from "@/lib/errors";
+import { googleReviewUri } from "@/lib/services/marketing/google-connection";
 
 export class SeoError extends DomainError {}
 
@@ -42,7 +47,10 @@ const url = z
   .string()
   .trim()
   .max(300, "Lien trop long")
-  .refine((v) => v === "" || /^https:\/\/[^\s]+\.[^\s]+$/i.test(v), "Lien invalide (il doit commencer par https://)");
+  .refine(
+    (v) => v === "" || (v.length <= 300 && /^https:\/\/[^\s]+\.[^\s]+$/i.test(v)),
+    "Lien invalide (il doit commencer par https://)",
+  );
 const list = (max: number, each: number, label: string) =>
   z
     .string()
@@ -70,7 +78,10 @@ export const seoProfileSchema = z.object({
     .string()
     .trim()
     .max(200)
-    .refine((v) => v === "" || z.string().email().safeParse(v).success, "E-mail invalide"),
+    .refine(
+      (v) => v === "" || z.string().email().safeParse(v).success,
+      "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    ),
   website: url,
   menuUrl: url,
   links: z
@@ -90,6 +101,8 @@ export async function saveSeoProfile(
   input: SeoProfileInput,
   dbx: DB = defaultDb,
   keep: readonly GoogleOwnedField[] = [],
+  /** Champs que la personne n'a pas touchés (`link_<réseau>` pour un lien) : un collègue a pu les changer entre-temps. */
+  inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "marketing.manage");
   const v = seoProfileSchema.parse(input);
@@ -97,7 +110,7 @@ export async function saveSeoProfile(
   let phone: string | null = null;
   if (v.phone) {
     phone = normalizePhone(v.phone);
-    if (!phone) throw new SeoError("Téléphone invalide.");
+    if (!phone) throw new SeoError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
   }
   const sp = schema.seoProfiles;
   const all = {
@@ -115,27 +128,39 @@ export async function saveSeoProfile(
   };
   // Champs gardés tels quels (fiche Google reliée : ils ont leur propre bouton « Enregistrer »).
   const values = Object.fromEntries(
-    Object.entries(all).filter(([k]) => !(keep as readonly string[]).includes(k)),
+    Object.entries(all).filter(([k]) => !(keep as readonly string[]).includes(k) && !inchanges.has(k)),
   ) as typeof all;
-  const [cur] = await dbx
-    .select({ id: sp.id })
-    .from(sp)
-    .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, v.establishmentId)));
-  const [row] = cur
-    ? await dbx.update(sp).set(values).where(eq(sp.id, cur.id)).returning()
-    : await dbx
-        .insert(sp)
-        .values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values })
-        .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.profile.save",
-    entityType: "seo_profile",
-    entityId: row!.id,
-    after: { establishmentId: v.establishmentId },
+  return dbx.transaction(async (tx) => {
+    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
+    await unSeulGeste(tx, `fiche-seo:${v.establishmentId}`);
+    const [cur] = await tx
+      .select({ id: sp.id, links: sp.links })
+      .from(sp)
+      .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, v.establishmentId)));
+    if (cur) {
+      const links: Record<string, string> = {};
+      for (const { code } of LINK_KEYS) {
+        const u = inchanges.has(`link_${code}`) ? cur.links[code] : v.links[code];
+        if (u) links[code] = u;
+      }
+      values.links = links;
+    }
+    const [row] = cur
+      ? await tx.update(sp).set(values).where(eq(sp.id, cur.id)).returning()
+      : await tx
+          .insert(sp)
+          .values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values })
+          .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "seo.profile.save",
+      entityType: "seo_profile",
+      entityId: row!.id,
+      after: { establishmentId: v.establishmentId },
+    });
+    return row!;
   });
-  return row!;
 }
 
 /**
@@ -157,29 +182,33 @@ export async function saveSeoProfileField(
     throw new SeoError(`Description : ${DESCRIPTION_MAX} caractères au plus`);
   if (field === "phone" && t) {
     value = normalizePhone(t);
-    if (!value) throw new SeoError("Téléphone invalide.");
+    if (!value) throw new SeoError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
   }
   if (field === "website" && t && !/^https?:\/\/\S+$/.test(t))
     throw new SeoError("Site internet : adresse commençant par https://.");
   const sp = schema.seoProfiles;
-  const [cur] = await dbx
-    .select({ id: sp.id })
-    .from(sp)
-    .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, establishmentId)));
-  const set = { [field]: value, updatedBy: ctx.userId, updatedAt: new Date() };
-  const [row] = cur
-    ? await dbx.update(sp).set(set).where(eq(sp.id, cur.id)).returning({ id: sp.id })
-    : await dbx
-        .insert(sp)
-        .values({ organizationId: ctx.organizationId, establishmentId, ...set })
-        .returning({ id: sp.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.profile.field",
-    entityType: "seo_profile",
-    entityId: row!.id,
-    after: { establishmentId, field },
+  return dbx.transaction(async (tx) => {
+    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
+    await unSeulGeste(tx, `fiche-seo:${establishmentId}`);
+    const [cur] = await tx
+      .select({ id: sp.id })
+      .from(sp)
+      .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, establishmentId)));
+    const set = { [field]: value, updatedBy: ctx.userId, updatedAt: new Date() };
+    const [row] = cur
+      ? await tx.update(sp).set(set).where(eq(sp.id, cur.id)).returning({ id: sp.id })
+      : await tx
+          .insert(sp)
+          .values({ organizationId: ctx.organizationId, establishmentId, ...set })
+          .returning({ id: sp.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "seo.profile.field",
+      entityType: "seo_profile",
+      entityId: row!.id,
+      after: { establishmentId, field },
+    });
   });
 }
 
@@ -188,11 +217,10 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const sp = schema.seoProfiles,
     rs = schema.reservationServices,
-    set = schema.reservationSettings,
     rep = schema.reputationSettings,
     rv = schema.reviews;
   const since = new Date(new Date(`${today}T00:00:00Z`).getTime() - 89 * 86_400_000).toISOString().slice(0, 10);
-  const [[profile], services, [booking], [repS], [reviews], listings] = await Promise.all([
+  const [[profile], services, bookingToken, [repS], [reviews], listings] = await Promise.all([
     dbx
       .select()
       .from(sp)
@@ -203,10 +231,7 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
       .where(
         and(eq(rs.organizationId, ctx.organizationId), eq(rs.establishmentId, establishmentId), eq(rs.active, true)),
       ),
-    dbx
-      .select({ enabled: set.onlineEnabled, token: set.onlineToken })
-      .from(set)
-      .where(and(eq(set.organizationId, ctx.organizationId), eq(set.establishmentId, establishmentId))),
+    openBookingToken(ctx.organizationId, establishmentId, dbx),
     dbx
       .select({ reviewUrl: rep.reviewUrl })
       .from(rep)
@@ -262,39 +287,50 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     googleLocation: ((google?.publicConfig ?? {}) as { locationName?: string | null }).locationName ?? null,
     metaConnected: conns.some((c) => c.provider === META_PROVIDER && c.status === "connected"),
   });
-  const input: SeoInput = {
+  // Horaires de référence : ceux de la fiche Google reliée (relevés par la synchronisation), sinon les services de réservation.
+  const insights = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights ?? null;
+  const googleWeek = insights?.info?.week ?? null;
+  const own = {
     name: est.name,
     addressLine: est.addressLine,
     postalCode: est.postalCode,
     city: est.city,
     phone: profile?.phone ?? null,
     website: profile?.website ?? null,
+  };
+  const input: SeoInput = {
+    ...own,
+    ...contactShown(profile, insights?.info),
     email: profile?.email ?? null,
-    description: profile?.description ?? null,
     cuisines: profile?.cuisines ?? [],
     priceRange: profile?.priceRange ?? null,
     menuUrl: profile?.menuUrl ?? null,
     links: profile?.links ?? {},
     keywords: profile?.keywords ?? [],
-    hours: openingHours(services),
-    bookingUrl: booking?.enabled && booking.token && origin ? `${origin}/reserver/${booking.token}` : null,
+    hours: shownHours(googleWeek, openingHours(services)),
+    bookingUrl: bookingToken && origin ? `${origin}/reserver/${bookingToken}` : null,
   };
   const hash = napHash(input);
-  // Horaires de référence (v0.398) : services de réservation, sinon horaires de la fiche Google relevés par la synchronisation.
-  const insights = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights ?? null;
-  const servicesWeek = weekFromServices(input.hours);
-  const refWeek = hasHours(servicesWeek) ? servicesWeek : (insights?.info?.week ?? null);
+  // Empreinte des vérifications faites avant que la fiche Google complète la fiche ALTAIR : elles restent valables.
+  const hashes = [hash, napHash(own)];
+  const shown = weekFromServices(input.hours);
+  const refWeek = hasHours(shown) ? shown : null;
   return {
     est,
     profile: profile ?? null,
     input,
     hash,
+    hashes,
+    services,
+    hoursFromGoogle: hasHours(googleWeek),
     refWeek,
     hoursHash: hoursHash(refWeek),
     insights,
+    google: google ?? null,
     listings,
     detected,
-    reviewUrl: repS?.reviewUrl ?? null,
+    // Fiche Google reliée : son lien « laisser un avis » sert déjà partout ailleurs (C04-085), il compte donc ici aussi.
+    reviewUrl: googleReviewUri(google ?? null) ?? repS?.reviewUrl ?? null,
     recentReviews: reviews?.n ?? 0,
     repliedRecentReviews: reviews?.replied ?? 0,
     since,
@@ -312,7 +348,7 @@ export async function getSeo(
   const d = await collect(ctx, establishmentId, today, origin, dbx);
   const listings = d.listings.map((l) => ({
     ...l,
-    stale: l.status === "en_ligne" && (l.napHash !== d.hash || l.mismatches.length > 0),
+    stale: l.status === "en_ligne" && (!d.hashes.includes(l.napHash ?? "") || l.mismatches.length > 0),
   }));
   const directories = DIRECTORY_CATALOG.map((def) => {
     const row = listings.find((l) => l.directory === def.code);
@@ -373,9 +409,14 @@ export async function getSeo(
     profile: d.profile,
     input: d.input,
     napHash: d.hash,
+    /** Le site a-t-il été vérifié avec les informations d'aujourd'hui ? */
+    sameNap: (h: string | null) => !!h && d.hashes.includes(h),
+    services: d.services,
+    hoursFromGoogle: d.hoursFromGoogle,
     refWeek: d.refWeek,
     hoursHash: d.hoursHash,
     insights: d.insights,
+    google: d.google,
     listings,
     directories,
     checks,
@@ -383,7 +424,11 @@ export async function getSeo(
     jsonLd: restaurantJsonLd(d.input),
     plain: plainProfile(d.input),
     suggestions: {
-      keywords: suggestKeywords(d.input.city, d.input.cuisines).filter((k) => !d.input.keywords.includes(k)),
+      keywords: suggestKeywords(
+        d.input.city,
+        d.input.cuisines,
+        d.input.hours.length > 0 && !d.input.hours.some((h) => h.day === 7),
+      ).filter((k) => !d.input.keywords.includes(k)),
       description: d.input.description ? null : draftDescription(d.input),
     },
   };
@@ -417,25 +462,65 @@ export async function markListing(
     checkedBy: ctx.userId,
     checkedAt: new Date(),
   };
-  const [row] = await dbx
-    .insert(sl)
-    .values({
+  const row = await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(sl)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: v.establishmentId,
+        directory: v.directory,
+        ...values,
+      })
+      .onConflictDoUpdate({ target: [sl.establishmentId, sl.directory], set: values })
+      .returning();
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
-      establishmentId: v.establishmentId,
-      directory: v.directory,
-      ...values,
-    })
-    .onConflictDoUpdate({ target: [sl.establishmentId, sl.directory], set: values })
-    .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.listing.check",
-    entityType: "seo_listing",
-    entityId: row!.id,
-    after: { directory: v.directory, status: v.status },
+      userId: ctx.userId,
+      action: "seo.listing.check",
+      entityType: "seo_listing",
+      entityId: row!.id,
+      after: { directory: v.directory, status: v.status },
+    });
+    return row;
   });
   return row!;
+}
+
+/**
+ * Téléphone, site et description montrés aux clients : ceux de la fiche ALTAIR, sinon ceux de la fiche Google reliée (le
+ * restaurant les a déjà publiés là-bas : rien à ressaisir). Ne remplace jamais une information saisie dans ALTAIR.
+ */
+export function contactShown(
+  profile: { phone: string | null; website: string | null; description: string | null } | null | undefined,
+  info: Partial<Pick<NonNullable<GoogleInsights["info"]>, "phone" | "website" | "description">> | null | undefined,
+) {
+  return {
+    phone: profile?.phone ?? (info?.phone ? (normalizePhone(info.phone) ?? info.phone) : null),
+    website: profile?.website ?? (/^https?:\/\//i.test(info?.website ?? "") ? info!.website! : null),
+    description: profile?.description ?? info?.description ?? null,
+  };
+}
+
+/** Horaires de la fiche Google reliée (dernière lecture), null sinon. */
+export async function googleListingWeek(organizationId: string, establishmentId: string, dbx: DB = defaultDb) {
+  return (await googleListingInfo(organizationId, establishmentId, dbx))?.week ?? null;
+}
+
+/** Informations de la fiche Google reliée (dernière lecture), null sinon. */
+export async function googleListingInfo(organizationId: string, establishmentId: string, dbx: DB = defaultDb) {
+  const IC = schema.integrationConnections;
+  const [c] = await dbx
+    .select({ publicConfig: IC.publicConfig })
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, organizationId),
+        eq(IC.establishmentId, establishmentId),
+        eq(IC.provider, GOOGLE_PROVIDER),
+        ne(IC.status, "disabled"),
+      ),
+    );
+  return ((c?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights?.info ?? null;
 }
 
 /** Balisage JSON-LD pour la page publique de réservation (aucune donnée privée : seulement la fiche publique). */
@@ -454,8 +539,9 @@ export async function publicJsonLd(
   if (!est) return null;
   const sp = schema.seoProfiles,
     rs = schema.reservationServices;
-  const [[p], services] = await Promise.all([
+  const [[p], info, services] = await Promise.all([
     dbx.select().from(sp).where(eq(sp.establishmentId, establishmentId)),
+    googleListingInfo(organizationId, establishmentId, dbx),
     dbx
       .select()
       .from(rs)
@@ -466,16 +552,16 @@ export async function publicJsonLd(
     addressLine: est.addressLine,
     postalCode: est.postalCode,
     city: est.city,
-    phone: p?.phone ?? null,
-    website: p?.website ?? null,
+    ...contactShown(p, info),
     email: p?.email ?? null,
-    description: p?.description ?? null,
     cuisines: p?.cuisines ?? [],
     priceRange: p?.priceRange ?? null,
     menuUrl: p?.menuUrl ?? null,
     links: p?.links ?? {},
     keywords: [],
-    hours: openingHours(services),
+    hours: shownHours(info?.week, openingHours(services)),
+    specialDays: upcomingSpecialDays(info?.specialDays, todayParis()),
+    closed: closedStatus(info?.openStatus),
     bookingUrl,
   });
 }

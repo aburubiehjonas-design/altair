@@ -27,6 +27,9 @@ describe("Verrous compatibles avec le journal d'audit", () => {
       }
       for (const m of s.matchAll(/schema\.(users|organizations)\}[^`]*\bfor update\b/g))
         bad.push(`${f}:${s.slice(0, m.index).split("\n").length}`);
+      // Requêtes écrites à la main (suppression d'une société ou d'un restaurant, audit 360° C07-027).
+      for (const m of s.matchAll(/FROM (users|organizations)\b[^`]*\bFOR UPDATE\b/gi))
+        bad.push(`${f}:${s.slice(0, m.index).split("\n").length}`);
     }
     expect(bad).toEqual([]);
   });

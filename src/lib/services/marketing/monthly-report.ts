@@ -6,12 +6,18 @@
  * L'e-mail part seulement à la personne qui l'a demandé, avec ses droits relus au moment de l'envoi, un mois une seule fois.
  * Organisation de démonstration : jamais d'envoi. Chaque changement et chaque envoi sont audités.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { DomainError } from "@/lib/errors";
+import { parisTime } from "@/lib/social/rules";
+import { todayParis } from "@/lib/web/scope";
 import { and, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { insightsEnd } from "@/lib/google/insights";
+import { addDaysIso } from "@/lib/reputation/fiche";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { textForMember } from "@/lib/services/core/company-mail";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
@@ -45,6 +51,7 @@ export async function marketingMonthlyReport(
   establishmentId: string,
   month: string,
   dbx: DB = defaultDb,
+  now = new Date(),
 ): Promise<MonthlyReport> {
   const reviewsOk = hasPermission(ctx, "reviews.view");
   const social = hasPermission(ctx, "marketing.view");
@@ -59,6 +66,7 @@ export async function marketingMonthlyReport(
     establishmentConnection(ctx.organizationId, est.id, dbx),
   ]);
   const googleOk = isConnected(oc) && !!locationOf(ec);
+  const googleLost = !googleOk && oc?.status === "error" && !!locationOf(ec);
   const cfg = (ec?.publicConfig ?? {}) as GoogleEstConfig;
 
   let reviews: MonthlyReport["reviews"] = null;
@@ -85,8 +93,7 @@ export async function marketingMonthlyReport(
     const texts = await dbx
       .select({ rating: V.rating, text: V.text })
       .from(V)
-      .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to), isNotNull(V.text)))
-      .limit(2000);
+      .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to), isNotNull(V.text)));
     const ts = themeStats(texts);
     reviews = {
       themes: [...ts.themes]
@@ -110,8 +117,11 @@ export async function marketingMonthlyReport(
   }
 
   const perf = googleOk ? (cfg.insights?.months ?? []).find((x) => x.month === month) : undefined;
+  // Le 1er du mois, Google n'a pas encore compté les derniers jours : le rapport le dit au lieu de les compter pour zéro.
+  const counted = cfg.insights ? insightsEnd(cfg.insights) : null;
   const fiche = perf
     ? {
+        until: counted && addDaysIso(counted, 1) < to ? counted : null,
         views: perf.views,
         calls: perf.calls,
         directions: perf.directions,
@@ -145,7 +155,7 @@ export async function marketingMonthlyReport(
     const [c] = await dbx
       .select({
         n: sql<number>`count(*)::int`,
-        mail: sql<number>`count(*) FILTER (WHERE ${C.consentEmail})::int`,
+        mail: sql<number>`count(*) FILTER (WHERE ${C.consentEmail} AND ${C.email} IS NOT NULL)::int`,
       })
       .from(C)
       .where(
@@ -155,47 +165,77 @@ export async function marketingMonthlyReport(
           sql`${day} >= ${from}::date AND ${day} < ${to}::date`,
         ),
       );
-    customers = { created: c?.n ?? 0, emailConsent: c?.mail ?? 0 };
+    const [e] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, ctx.organizationId));
+    customers = { created: c?.n ?? 0, emailConsent: c?.mail ?? 0, restaurants: e?.n ?? 1 };
   }
 
   const att = await bookingAttribution(ctx, est.id, from, to, dbx);
   return {
     establishment: est.name,
     month,
+    ongoing: month === todayParis(now).slice(0, 7),
     bookings: att ? { bySource: att.bySource, total: att.total, clicks: att.clicks } : null,
     reviews,
     fiche,
+    googleLost,
     ficheMissing: googleOk && !perf,
+    ficheTooOld: googleOk && !perf && !!cfg.insights?.months[0] && month < cfg.insights.months[0].month,
     social: socialPart,
     customers,
   };
 }
 
-/** Envoi du rapport du mois à la personne connectée (true) ou arrêt (false). */
-export async function setMonthlyReport(ctx: AccessContext, establishmentId: string, on: boolean, dbx: DB = defaultDb) {
+/**
+ * Envoi du rapport du mois à la personne connectée (true) ou arrêt (false). Rend si un e-mail peut partir, et le mois
+ * écoulé quand son rapport part dès maintenant (rattrapage du planificateur) : l'écran l'annonce au lieu de surprendre.
+ */
+export async function setMonthlyReport(
+  ctx: AccessContext,
+  establishmentId: string,
+  on: boolean,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ mailReady: boolean; sendsNow: string | null }> {
   assertPermission(ctx, "marketing.manage");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const [before] = await dbx
-    .select({ by: RS.monthlyReportBy })
+    .select({ by: RS.monthlyReportBy, last: RS.monthlyReportLast })
     .from(RS)
     .where(and(eq(RS.organizationId, ctx.organizationId), eq(RS.establishmentId, est.id)));
   const by = on ? ctx.userId : null;
-  await dbx
-    .insert(RS)
-    .values({ establishmentId: est.id, organizationId: ctx.organizationId, monthlyReportBy: by, updatedBy: ctx.userId })
-    .onConflictDoUpdate({
-      target: RS.establishmentId,
-      set: { monthlyReportBy: by, updatedBy: ctx.userId, updatedAt: new Date() },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(RS)
+      .values({
+        establishmentId: est.id,
+        organizationId: ctx.organizationId,
+        monthlyReportBy: by,
+        updatedBy: ctx.userId,
+      })
+      .onConflictDoUpdate({
+        target: RS.establishmentId,
+        set: { monthlyReportBy: by, updatedBy: ctx.userId, updatedAt: new Date() },
+      });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "marketing.monthly_report_setting",
+      entityType: "establishment",
+      entityId: est.id,
+      before: { monthlyReportBy: before?.by ?? null },
+      after: { monthlyReportBy: by },
     });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "marketing.monthly_report_setting",
-    entityType: "establishment",
-    entityId: est.id,
-    before: { monthlyReportBy: before?.by ?? null },
-    after: { monthlyReportBy: by },
   });
+  const today = todayParis(now),
+    month = previousMonth(today.slice(0, 7));
+  const early = today.slice(8, 10) === "01" && parisTime(now) < "08:00";
+  return {
+    mailReady: !!(await activeMailConfig(ctx.organizationId, dbx)),
+    sendsNow: on && !early && (!before?.last || before.last < month) ? month : null,
+  };
 }
 
 export async function monthlyReportSetting(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -206,7 +246,18 @@ export async function monthlyReportSetting(ctx: AccessContext, establishmentId: 
     .from(RS)
     .leftJoin(schema.users, eq(schema.users.id, RS.monthlyReportBy))
     .where(and(eq(RS.organizationId, ctx.organizationId), eq(RS.establishmentId, est.id)));
-  return { by: r?.by ?? null, byName: r?.name ?? null, last: r?.last ?? null, mine: !!r?.by && r.by === ctx.userId };
+  // Personne partie, sans le droit ou sans ce restaurant depuis : l'envoi la saute chaque mois, la page doit le dire (C04-193).
+  const receiver = r?.by ? await loadAccessContext(r.by, ctx.organizationId, dbx) : null;
+  return {
+    by: r?.by ?? null,
+    byName: r?.name ?? null,
+    last: r?.last ?? null,
+    mine: !!r?.by && r.by === ctx.userId,
+    receives:
+      !!receiver &&
+      hasPermission(receiver, "marketing.view") &&
+      (receiver.establishmentIds === null || receiver.establishmentIds.includes(est.id)),
+  };
 }
 
 /**
@@ -235,9 +286,10 @@ export async function runMonthlyMarketingReports(
     );
   let sent = 0,
     skipped = 0;
+  const suite = chacun("rapport marketing du mois");
   for (const d of due) {
-    const claim = async () =>
-      dbx
+    const claim = async (tx: DB) =>
+      tx
         .update(RS)
         .set({ monthlyReportLast: month })
         .where(
@@ -248,14 +300,17 @@ export async function runMonthlyMarketingReports(
         )
         .returning({ id: RS.establishmentId });
     if (d.isDemo) {
-      await claim();
+      await claim(dbx);
       skipped++;
       continue;
     }
     const ctx = await loadAccessContext(d.by!, d.organizationId, dbx);
     const cfg = await activeMailConfig(d.organizationId, dbx);
     const [user] = await dbx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, d.by!));
-    if (!ctx || !cfg || !user?.email || !hasPermission(ctx, "marketing.view")) {
+    // Personne partie, droit retiré ou restaurant qui n'est plus le sien : rien à envoyer, et ce n'est pas une panne à
+    // signaler à chaque passage du planificateur.
+    const stillTheirs = !!ctx && (ctx.establishmentIds === null || ctx.establishmentIds.includes(d.establishmentId));
+    if (!stillTheirs || !cfg || !user?.email || !hasPermission(ctx, "marketing.view")) {
       skipped++;
       continue;
     }
@@ -265,23 +320,35 @@ export async function runMonthlyMarketingReports(
         ? `${appUrl}/marketing-aujourdhui/rapport?${new URLSearchParams({ e: d.establishmentId, mois: month })}`
         : null;
       const mail = reportMailText(report, link, cfg.senderName);
-      const claimed = await claim();
-      if (!claimed.length) continue;
-      const ok = await enqueueMail(dbx, d.organizationId, { kind: "rapport_marketing", to: user.email, ...mail }, cfg);
-      await writeAudit(dbx, {
-        organizationId: d.organizationId,
-        userId: null,
-        action: "marketing.monthly_report_sent",
-        entityType: "establishment",
-        entityId: d.establishmentId,
-        after: { month, to: d.by, queued: ok },
+      // Mois réservé et e-mail mis en file ensemble (C12-027) : une coupure entre les deux perdait le rapport du mois.
+      const ok = await dbx.transaction(async (tx) => {
+        const claimed = await claim(tx);
+        if (!claimed.length) return null;
+        const text = await textForMember(tx, d.organizationId, { to: user.email, text: mail.text, appUrl });
+        const ok = await enqueueMail(
+          tx,
+          d.organizationId,
+          { kind: "rapport_marketing", to: user.email, ...mail, text },
+          cfg,
+        );
+        await writeAudit(tx, {
+          organizationId: d.organizationId,
+          userId: null,
+          action: "marketing.monthly_report_sent",
+          entityType: "establishment",
+          entityId: d.establishmentId,
+          after: { month, to: d.by, queued: ok },
+        });
+        return ok;
       });
+      if (ok === null) continue;
       if (ok) sent++;
       else skipped++;
     } catch (e) {
-      console.error("[rapport marketing]", e);
+      suite.rater(`établissement ${d.establishmentId}`, e);
       skipped++;
     }
   }
+  suite.conclure();
   return { sent, skipped };
 }

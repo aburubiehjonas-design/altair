@@ -27,7 +27,15 @@ const TABS = [
     href: "/mon-planning/moi",
     label: "Moi",
     icon: UserRound,
-    match: ["/mon-planning/moi", "/mon-planning/signature", "/mon-planning/disponibilites"],
+    match: [
+      "/mon-planning/moi",
+      "/mon-planning/compte",
+      "/mon-planning/compte/appareils",
+      "/mon-planning/signature",
+      "/mon-planning/disponibilites",
+      "/mon-planning/notifications",
+      "/mon-planning/aide",
+    ],
   },
 ] as const;
 
@@ -75,13 +83,13 @@ export function MyAppTabs({
             const active = isActive(path, t);
             const I = t.icon;
             return (
-              <li key={t.href} className="min-w-0 flex-1">
+              <li key={t.href} className="min-w-11 flex-auto">
                 <Link
                   href={t.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    // Audit RH v0.632 : 6 libellés sur 390 px se touchaient (« AbsencesDocuments ») : une ligne, coupés si besoin.
-                    "relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-tab font-semibold leading-tight",
+                    // Audit RH v0.632 : 6 libellés sur 390 px se touchaient (« AbsencesDocuments ») : une ligne, serrés à 320 px.
+                    "relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-tab font-semibold leading-tight max-[359px]:tracking-[-0.06em]",
                     active ? "text-accent" : "text-muted hover:text-fg",
                   )}
                 >

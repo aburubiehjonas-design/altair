@@ -313,7 +313,7 @@ describe("coffre : date de préavis saisie", () => {
       null,
     );
     const alerts = await listAlerts(A.ctx, [est], TODAY);
-    const mine = alerts.filter((a) => a.href === `/documents/${id}`);
+    const mine = alerts.filter((a) => a.href?.endsWith(`&doc=${id}`));
     expect(mine.map((a) => [a.kind, a.title, a.severity, a.date])).toEqual([
       [
         "document_preavis",
@@ -323,7 +323,7 @@ describe("coffre : date de préavis saisie", () => {
       ],
     ]);
     expect(mine[0]!.detail).toMatch(/vérifiez les clauses du contrat/);
-    expect(alerts.find((a) => a.href === `/documents/${passed}`)?.title).toBe(
+    expect(alerts.find((a) => a.href?.endsWith(`&doc=${passed}`))?.title).toBe(
       "Location lave-vaisselle : date de préavis passée",
     );
     // Le déclencheur « document » des automatisations couvre le préavis.
@@ -335,7 +335,7 @@ describe("coffre : date de préavis saisie", () => {
         ?.notice,
     ).toEqual({ state: "soon", days: 10 });
     await setDocumentArchived(A.ctx, id, true);
-    expect((await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.href === `/documents/${id}`)).toEqual([]);
+    expect((await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.href?.endsWith(`&doc=${id}`))).toEqual([]);
   });
 });
 
@@ -368,7 +368,7 @@ describe("coffre : sensibilité", () => {
       await expect(getDocument(ctx, bank, TODAY)).rejects.toThrow(/introuvable/);
       await expect(readDocumentFile(ctx, bank)).rejects.toThrow(/introuvable/);
       expect((await dueDocuments(ctx, [est], TODAY)).some((r) => r.id === bank)).toBe(false);
-      expect((await listAlerts(ctx, [est], TODAY)).some((a) => a.href === `/documents/${bank}`)).toBe(false);
+      expect((await listAlerts(ctx, [est], TODAY)).some((a) => a.href?.endsWith(`&doc=${bank}`))).toBe(false);
       expect(JSON.stringify(await globalSearch(ctx, "Prêt bancaire", TODAY))).not.toContain(bank);
     }
     for (const role of ["accountant", "director"] as const) {
@@ -376,7 +376,7 @@ describe("coffre : sensibilité", () => {
       expect((await listDocuments(ctx, { selection: est }, TODAY)).rows.some((r) => r.id === bank)).toBe(true);
       expect((await listDocuments(ctx, { selection: est }, TODAY)).hidden).toBe(0);
       expect((await getDocument(ctx, bank, TODAY)).title).toBe("Prêt bancaire travaux");
-      expect((await listAlerts(ctx, [est], TODAY)).some((a) => a.href === `/documents/${bank}`)).toBe(true);
+      expect((await listAlerts(ctx, [est], TODAY)).some((a) => a.href?.endsWith(`&doc=${bank}`))).toBe(true);
     }
     expect(JSON.stringify(await globalSearch({ ...A.ctx, role: "director" }, "Prêt bancaire", TODAY))).toContain(bank);
     // Sans accent ni majuscule, et les caractères spéciaux d'un motif restent du texte.

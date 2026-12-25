@@ -4,12 +4,13 @@
  * livraison et analyse non conformes ouvrent un écart ; résultat de laboratoire figé sans motif ; relances 2 h / 24 h.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createUser } from "@/lib/services/core/auth";
 import { createReceptionControl, recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
 import {
+  closeForCancelledSourceTx,
   closeCorrectiveAction,
   decideCorrectiveAction,
   reportCorrectiveAction,
@@ -89,7 +90,17 @@ describe("HX-01 : un salarié propose, un responsable clôt", () => {
     await expect(decideCorrectiveAction(staff, id, "valider")).rejects.toThrow();
     // Refus : la proposition est effacée, le motif gardé, l'auteur prévenu.
     await expect(decideCorrectiveAction(chef, id, "refuser", "")).rejects.toThrow(/pourquoi/i);
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.userId, director.userId), sql`${schema.notifications.readAt} is null`))
+      ).filter((n) => n.title === "Écart à valider : Colis de viande ouvert").length;
+    expect(await unread()).toBe(1);
     await decideCorrectiveAction(chef, id, "refuser", "Il faut jeter le colis");
+    // Réglé par le chef : plus « non lu » chez le directeur.
+    expect(await unread()).toBe(0);
     row = await action(id);
     expect(row).toMatchObject({
       proposedAt: null,
@@ -99,6 +110,7 @@ describe("HX-01 : un salarié propose, un responsable clôt", () => {
     });
     expect(await notes(staff.userId, "ecart_a_valider")).toBe(1);
     await closeCorrectiveAction(staff, id, { immediateAction: "jetes", actionTaken: "Colis jeté, perte déclarée" });
+    expect(await unread()).toBe(1);
     await decideCorrectiveAction(chef, id, "valider");
     row = await action(id);
     expect(row.closedBy).toBe(chef.userId);
@@ -186,6 +198,34 @@ describe("HX-03 : livraison non conforme", () => {
 });
 
 describe("HX-04 : laboratoire", () => {
+  it("C01-075 et C01-076 : non conforme dès la saisie ouvre un écart ; un écart clos ne cache pas un nouveau non conforme", async () => {
+    const before = await notes(director.userId, "ecart_ouvert");
+    const v = await recordLabVisit(
+      staff,
+      { establishmentId: est, visitOn: "2026-12-02", samples: "Mousse au chocolat", result: "non_conforme" },
+      new Date("2026-12-07T10:00:00Z"),
+    );
+    const gaps = () =>
+      db
+        .select()
+        .from(CA)
+        .where(and(eq(CA.source, "laboratoire"), eq(CA.sourceId, v.id)));
+    expect(await gaps()).toHaveLength(1);
+    expect((await gaps())[0]!.detail).toContain("Mousse au chocolat");
+    expect(await notes(director.userId, "ecart_ouvert")).toBe(before + 1);
+
+    // Encore ouvert : le même écart suffit.
+    await setLabResult(chef, v.id, { result: "conforme", correctionReason: "Rapport rectifié par le laboratoire" });
+    await setLabResult(chef, v.id, { result: "non_conforme", correctionReason: "Erreur, le rapport reste mauvais" });
+    expect(await gaps()).toHaveLength(1);
+
+    // Clos entre-temps : un nouveau s'ouvre, l'ancien n'est pas retouché.
+    await closeForCancelledSourceTx(db, chef, { source: "laboratoire", sourceIds: [v.id], why: "essai" });
+    await setLabResult(chef, v.id, { result: "conforme", correctionReason: "Rapport rectifié par le laboratoire" });
+    await setLabResult(chef, v.id, { result: "non_conforme", correctionReason: "Contre-analyse encore mauvaise" });
+    expect((await gaps()).map((g) => !g.closedAt).sort()).toEqual([false, true]);
+  });
+
   it("non conforme ouvre un écart ; résultat rendu figé sans motif et sans responsable", async () => {
     const v = await recordLabVisit(
       staff,
@@ -232,6 +272,12 @@ describe("HX-11 : relances des écarts ouverts", () => {
     const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
     const dirBefore = await notes(director.userId, "ecart_en_retard");
     expect(await runCorrectiveReminders(at(1))).toEqual({ sent: 0, establishments: 0 });
+    // C16-126 : rien n'est noté pendant une suspension, la relance part à la réouverture.
+    const pause = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, A.org.id));
+    await pause(new Date());
+    expect(await runCorrectiveReminders(at(2.5))).toEqual({ sent: 0, establishments: 0 });
+    await pause(null);
     expect(await runCorrectiveReminders(at(2.5))).toEqual({ sent: 1, establishments: 1 });
     expect(await notes(chef.userId, "ecart_en_retard")).toBe(1);
     expect(await notes(director.userId, "ecart_en_retard")).toBe(dirBefore + 1); // le directeur a aussi haccp.manage
@@ -240,5 +286,19 @@ describe("HX-11 : relances des écarts ouverts", () => {
     expect(await notes(chef.userId, "ecart_en_retard")).toBe(2);
     expect(await notes(A.userId, "ecart_en_retard")).toBe(2); // propriétaire (members.manage)
     expect(await runCorrectiveReminders(at(26))).toEqual({ sent: 0, establishments: 0 });
+    // Un deuxième écart : le nouveau rappel donne les deux et remplace le précédent, qui n'est plus « non lu ».
+    const id2 = await reportCorrectiveAction(staff, { establishmentId: est, title: "Porte du congélateur" });
+    await db.execute(sql`alter table haccp_corrective_actions disable trigger haccp_corrective_actions_guard`);
+    await db.execute(sql`update haccp_corrective_actions set detected_at = ${at(24)} where id = ${id2}`);
+    await db.execute(sql`alter table haccp_corrective_actions enable trigger haccp_corrective_actions_guard`);
+    expect(await runCorrectiveReminders(at(27))).toEqual({ sent: 1, establishments: 1 });
+    const F = schema.notifications;
+    const left = await db
+      .select({ title: F.title, body: F.body })
+      .from(F)
+      .where(and(eq(F.userId, chef.userId), eq(F.kind, "ecart_en_retard"), isNull(F.readAt)));
+    expect(left).toHaveLength(1);
+    expect(left[0]!.title).toMatch(/^2 écarts HACCP ouverts à .+, le plus ancien depuis plus de 24 h$/);
+    expect(left[0]!.body).toBe("Porte du congélateur · Joint de chambre froide abîmé");
   });
 });

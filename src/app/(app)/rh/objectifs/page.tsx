@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import "@/components/ui/phone-cards.css";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { planningObjectives } from "@/lib/services/team/planning-strip";
@@ -9,6 +11,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, tableClass } from "@/components/ui/primitives";
 import { ObjectivesFields } from "@/components/planning/objectives-fields";
+import { objectifsAffiches } from "@/lib/finance/planning-objectives";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { saveObjectivesFormAction } from "../../planning/strip-actions";
@@ -58,7 +61,12 @@ export default async function RhObjectivesPage({
           <ActionForm
             action={saveObjectivesFormAction}
             hidden={{ establishmentId: est.id }}
-            submit="Enregistrer les objectifs"
+            lus={{
+              from: monday,
+              objectivePeriod: current.objectivePeriod,
+              ...objectifsAffiches(current),
+            }}
+            submit={canManage ? "Enregistrer les objectifs" : null}
           >
             <fieldset className="space-y-1.5" data-period-choice>
               <legend className="text-sm font-medium">Suivre les objectifs</legend>
@@ -124,7 +132,7 @@ export default async function RhObjectivesPage({
             <p className="text-sm text-muted">Aucun objectif fixé pour {est.name}.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass} data-objectives-history>
+              <PhoneTable className={tableClass} data-objectives-history>
                 <thead>
                   <tr>
                     <th>À partir du</th>
@@ -153,22 +161,34 @@ export default async function RhObjectivesPage({
                             ? "À la semaine"
                             : "—"}
                       </td>
-                      <td className="num">
+                      <td className="num" data-vide={h.targetWeeklySalesHt ? undefined : ""}>
                         {h.targetWeeklySalesHt ? formatEUR(Money.of(h.targetWeeklySalesHt)) : "—"}
                       </td>
-                      <td className="num">
+                      <td className="num" data-vide={h.targetMonthlySalesHt ? undefined : ""}>
                         {h.targetMonthlySalesHt ? formatEUR(Money.of(h.targetMonthlySalesHt)) : "—"}
                       </td>
-                      <td className="num">{h.maxWeeklyHours ? `${num(h.maxWeeklyHours)} h` : "—"}</td>
-                      <td className="num">{h.maxWeeklyCost ? formatEUR(Money.of(h.maxWeeklyCost)) : "—"}</td>
-                      <td className="num">{h.maxMonthlyHours ? `${num(h.maxMonthlyHours)} h` : "—"}</td>
-                      <td className="num">{h.maxMonthlyCost ? formatEUR(Money.of(h.maxMonthlyCost)) : "—"}</td>
-                      <td className="num">{h.minProductivityHt ? `${num(h.minProductivityHt)} €/h` : "—"}</td>
-                      <td className="num">{h.maxCostPct ? `${num(h.maxCostPct)} %` : "—"}</td>
+                      <td className="num" data-vide={h.maxWeeklyHours ? undefined : ""}>
+                        {h.maxWeeklyHours ? `${num(h.maxWeeklyHours)} h` : "—"}
+                      </td>
+                      <td className="num" data-vide={h.maxWeeklyCost ? undefined : ""}>
+                        {h.maxWeeklyCost ? formatEUR(Money.of(h.maxWeeklyCost)) : "—"}
+                      </td>
+                      <td className="num" data-vide={h.maxMonthlyHours ? undefined : ""}>
+                        {h.maxMonthlyHours ? `${num(h.maxMonthlyHours)} h` : "—"}
+                      </td>
+                      <td className="num" data-vide={h.maxMonthlyCost ? undefined : ""}>
+                        {h.maxMonthlyCost ? formatEUR(Money.of(h.maxMonthlyCost)) : "—"}
+                      </td>
+                      <td className="num" data-vide={h.minProductivityHt ? undefined : ""}>
+                        {h.minProductivityHt ? `${num(h.minProductivityHt)} €/h` : "—"}
+                      </td>
+                      <td className="num" data-vide={h.maxCostPct ? undefined : ""}>
+                        {h.maxCostPct ? `${num(h.maxCostPct)} %` : "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           )}
           <p className="mt-3 text-xs text-muted">

@@ -1,56 +1,80 @@
 /**
- * Passe automatique de l'offre payante (planificateur) et ouverture de l'offre aux membres déjà inscrits (Admin ALTAIR).
- * Les e-mails partent de la boîte de la plateforme, au propriétaire du compte, une seule fois chacun.
+ * Passe automatique de l'abonnement (planificateur) : factures du mois suivant, reprise ou fin des engagements, accès,
+ * e-mails ; et ouverture de l'offre aux membres déjà inscrits (Admin ALTAIR). Les e-mails partent de la boîte de la
+ * plateforme, une seule fois chacun.
  */
 import { createHash } from "node:crypto";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
+import { open } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail, platformMail } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import {
   billingAlertMail,
-  establishmentsMail,
-  firstPaymentMail,
+  billingTodoMail,
+  contractMail,
+  dueSoonMail,
   freeEndedMail,
   freeEndingMail,
-  missingEstablishmentMail,
+  invoiceMail,
+  missingPlaceMail,
   offerNoticeMail,
   paymentCutMail,
-  paymentFailedMail,
+  receivedMail,
+  refusedMail,
+  renewalMail,
+  stopMail,
 } from "@/lib/mail/billing-messages";
-import { isPackCode } from "@/lib/modules/packs";
-import { quote, type Quote } from "@/lib/billing/pricing";
 import {
-  GRACE_DAYS,
-  MARK,
-  billingState,
-  disputedSince,
-  dueFreeReminder,
-  isLive,
-  warnedOfEnd,
-} from "@/lib/billing/state";
-import { paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
-import { billingAccount, grantOffer, insertOffer, realAccount, type BillingAccount } from "./offer";
-import { endSubscriptionForErasure, pauseCollection, stopAll, syncEstablishments } from "./subscription";
-import { payersOf, raiseAlert, reconcile, recordDispute, refreshService, withAccount } from "./subscription-sync";
+  addBankDays,
+  dayFr,
+  freeEnd,
+  monthEnd,
+  monthStart,
+  parisDay,
+  reminderDay,
+  renewedUntil,
+  stopLimit,
+} from "@/lib/billing/calendar";
+import { contractPdf } from "@/lib/billing/documents";
+import { centsLabel } from "@/lib/billing/pricing";
+import { GRACE_DAYS, MARK, dueFreeReminder, warnedOfEnd, type BillingState } from "@/lib/billing/state";
+import { pluriel } from "@/lib/format/pluriel";
+import {
+  accountWithState,
+  liveSubscriptions,
+  raiseAlert,
+  refreshAccess,
+  withAccount,
+  type BillingAccount,
+  type Subscription,
+  type Tx,
+} from "./accounts";
+import { batchDay, debitDay, unsentDebits, waitingDebits } from "./collections";
+import { issueDue, owedBy, settleAccess, type Invoice } from "./invoices";
+import { pdfOfInvoice } from "./invoice-pdf";
+import { grantOffer, insertOffer, realAccount } from "./offer";
+import { creditor, type Creditor } from "./settings";
+import { renewalKey, warnedInTime } from "./subscription";
 import { earlierTrial, purgeOldTrials, rememberTrial } from "./trials";
 
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Mailbox = NonNullable<Awaited<ReturnType<typeof platformMail>>>;
 const B = schema.billingAccounts;
+const S = schema.billingSubscriptions;
+const I = schema.billingInvoices;
+const M = schema.billingMandates;
 const DAY = 86_400_000;
-/** Second rappel d'un paiement refusé, avant la coupure. */
+/** Dernier rappel d'une facture à régler ou d'un restaurant sans abonnement, avant la fermeture. */
 const LAST_CALL_DAYS = 3;
-/** Vérification complète de chaque compte auprès de Stripe : une fois par jour. */
-const CHECK_EVERY_MS = 20 * 3_600_000;
-/** Compte coupé pour impayé : l'abonnement s'arrête avant que Stripe n'émette la facture d'un mois inutilisable. */
-const STOP_BEFORE_MS = 2 * DAY;
-/** Compte que la vérification du jour n'arrive plus à relire : le fondateur est prévenu après deux jours. */
-const UNREAD_MS = 2 * DAY;
 /** Jours laissés à un membre qui n'a pas pu être prévenu avant la fin de sa période gratuite. */
 const NOTICE_DAYS = 7;
+/** Au fondateur, la même liste de choses à faire n'est pas renvoyée avant trois jours. */
+const TODO_REPEAT_DAYS = 3;
+/** Conservation (politique de confidentialité) : factures dix ans après leur exercice, mandats cinq ans après leur fin. */
+const KEEP_INVOICE_YEARS = 11;
+const KEEP_MANDATE_YEARS = 5;
 export const BILLING_MAIL_KIND = "abonnement";
 
 /** Propriétaire à prévenir : le premier inscrit, jamais un accès donné par un groupe. */
@@ -72,86 +96,87 @@ async function ownerOf(dbx: DB | Tx, organizationId: string) {
   return o ?? null;
 }
 
-type Notice = {
-  key: string;
-  mail: (base: { name: string; organization: string; link: string }) => { subject: string; text: string };
+type Base = { name: string; organization: string; link: string };
+type Notice = { key: string; mail: (base: Base) => { subject: string; text: string } };
+
+export type Facts = {
+  account: BillingAccount;
+  state: BillingState;
+  live: Subscription[];
+  owed: Invoice[];
+  /** Virements enregistrés ces derniers jours. */
+  received: Invoice[];
+  iban: string | null;
 };
 
-/** Le message à envoyer maintenant à ce compte, sinon null. */
-export function dueNotice(a: BillingAccount, now: Date): Notice | null {
-  const once = (n: Notice) => (a.reminders[n.key] ? null : n);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const disputed = disputedSince(a.disputes);
-  const since = disputed ?? a.pastDueSince;
-  if (!since && a.missingSince && isLive(a.status) && !a.cancelAt) {
-    const until = new Date(a.missingSince.getTime() + GRACE_DAYS * DAY);
-    const key = `sans-abonnement${now >= until ? "-coupe" : until.getTime() - now.getTime() <= LAST_CALL_DAYS * DAY ? "-rappel" : ""}`;
-    return once({
-      key: `${key}:${iso(a.missingSince)}`,
-      mail: (b) => missingEstablishmentMail({ ...b, until, cut: now >= until }),
-    });
-  }
-  if (since) {
-    const until = new Date(since.getTime() + GRACE_DAYS * DAY);
-    const dispute = !!disputed;
-    const kind = dispute ? "litige" : "impaye";
-    if (now >= until || !isLive(a.status))
-      return once({ key: `${kind}-coupe:${iso(since)}`, mail: (b) => paymentCutMail({ ...b, dispute }) });
-    const last = until.getTime() - now.getTime() <= LAST_CALL_DAYS * DAY;
-    return once({
-      key: `${kind}${last ? "-rappel" : ""}:${iso(since)}`,
-      mail: (b) => paymentFailedMail({ ...b, until, dispute }),
-    });
-  }
-  if (isLive(a.status)) {
-    if (a.cancelAt) return null;
-    if (a.status === "trialing" && a.currentPeriodEnd && a.currentPeriodEnd.getTime() - now.getTime() <= 7 * DAY) {
-      const until = a.currentPeriodEnd;
-      return once({
-        key: `premier-paiement:${iso(until)}`,
-        mail: (b) => firstPaymentMail({ ...b, until, amount: monthly(a) }),
-      });
-    }
-    return null;
-  }
-  // Déjà abonné puis arrêté : la fin de la période gratuite est passée depuis longtemps, rien à rappeler.
-  if (a.status) return null;
-  const key = dueFreeReminder(a.freeUntil, now, a.reminders);
-  if (!key) return null;
-  const reused = !!a.reminders[MARK.reused];
-  return {
-    key,
-    mail: (b) =>
-      a.freeUntil <= now
-        ? freeEndedMail({ ...b, reused })
-        : freeEndingMail({ ...b, offer: a.offer, until: a.freeUntil, reused }),
+/** Tous les messages à envoyer maintenant à ce compte et pas encore partis. */
+export function dueNotices({ account: a, state, live, owed, received, iban }: Facts, now: Date): Notice[] {
+  const out: Notice[] = [];
+  const today = parisDay(now);
+  const add = (key: string, mail: Notice["mail"]) => {
+    if (!a.reminders[key]) out.push({ key, mail });
   };
+  const oldest = owed[0];
+  for (const i of owed) {
+    const base = { number: i.number, place: i.place, ttcCents: i.ttcCents, iban };
+    const until = i.blocksFrom && i.blocksFrom > now ? i.blocksFrom : null;
+    if (i.refusal) add(`refus:${i.number}`, (b) => refusedMail({ ...b, ...base, reason: i.refusal!, until }));
+    else if (until && until.getTime() - now.getTime() <= LAST_CALL_DAYS * DAY)
+      add(`rappel:${i.number}`, (b) => dueSoonMail({ ...b, ...base, until }));
+  }
+  // Un refus annoncé alors que le mois a commencé dit déjà que l'accès est fermé ; une première facture jamais payée aussi.
+  if (state.kind === "coupe" && state.reason === "impaye" && oldest) {
+    const refus = a.reminders[`refus:${oldest.number}`];
+    const told = oldest.refusal
+      ? !refus || new Date(refus) >= oldest.blocksFrom!
+      : parisDay(oldest.createdAt) === today;
+    const cut = { number: oldest.number, place: oldest.place, ttcCents: oldest.ttcCents, iban };
+    if (!told) add(`ferme:${oldest.number}`, (b) => paymentCutMail({ ...b, ...cut }));
+  }
+  for (const i of received)
+    add(`recu:${i.number}`, (b) =>
+      receivedMail({ ...b, number: i.number, ttcCents: i.ttcCents, open: state.kind !== "coupe" }),
+    );
+  if (live.length && a.missingSince && !owed.length) {
+    const until = new Date(a.missingSince.getTime() + GRACE_DAYS * DAY);
+    const cut = now >= until;
+    const step = cut ? "-ferme" : until.getTime() - now.getTime() <= LAST_CALL_DAYS * DAY ? "-rappel" : "";
+    add(`sans-abonnement${step}:${parisDay(a.missingSince)}`, (b) => missingPlaceMail({ ...b, until, cut }));
+  }
+  for (const s of live) {
+    if (s.endsOn) {
+      add(`arret:${s.id}:${s.endsOn}`, (b) => stopMail({ ...b, place: s.place, endsOn: s.endsOn! }));
+      continue;
+    }
+    // Trop tard pour prévenir : pas de rappel, l'abonnement continue de mois en mois.
+    const limit = stopLimit(s.engagedUntil);
+    if (today >= reminderDay(s.engagedUntil) && today <= limit)
+      add(renewalKey(s), (b) =>
+        renewalMail({ ...b, place: s.place, engagedUntil: s.engagedUntil, limit, priceCents: s.priceCents }),
+      );
+  }
+  // Déjà abonné puis arrêté : la période gratuite est passée depuis longtemps, rien à rappeler.
+  if (state.kind === "gratuit" || (state.kind === "coupe" && /gratuite|utilisee/.test(state.reason))) {
+    const key = dueFreeReminder(a.freeUntil, now, a.reminders);
+    const reused = !!a.reminders[MARK.reused];
+    if (key)
+      add(key, (b) =>
+        a.freeUntil <= now
+          ? freeEndedMail({ ...b, reused })
+          : freeEndingMail({ ...b, offer: a.offer, until: a.freeUntil, reused }),
+      );
+  }
+  return out;
 }
 
-/** Prix mensuel réellement facturé, hors taxes et toutes taxes comprises ; null si l'abonnement est illisible. */
-export function monthly(a: BillingAccount): Quote | null {
-  const packs = (a.packs ?? []).filter(isPackCode);
-  return packs.length && a.establishments ? quote(packs, a.establishments, undefined, a.unitCents) : null;
-}
+const linkOf = (box: Mailbox) => `${box.cfg.appUrl}/administration/abonnement`;
 
 async function send(tx: Tx, box: Mailbox, a: { organizationId: string; organization: string }, n: Notice, now: Date) {
   const owner = await ownerOf(tx, a.organizationId);
   if (!owner) return false;
-  const queued = await enqueueMail(
-    tx,
-    box.organizationId,
-    {
-      kind: BILLING_MAIL_KIND,
-      to: owner.email,
-      ...n.mail({
-        name: owner.name,
-        organization: a.organization,
-        link: `${box.cfg.appUrl}/administration/abonnement`,
-      }),
-    },
-    box.cfg,
-  );
-  if (!queued) return false;
+  const mail = n.mail({ name: owner.name, organization: a.organization, link: linkOf(box) });
+  if (!(await enqueueMail(tx, box.organizationId, { kind: BILLING_MAIL_KIND, to: owner.email, ...mail }, box.cfg)))
+    return false;
   await mark(tx, a.organizationId, n.key, now);
   return true;
 }
@@ -162,45 +187,135 @@ const mark = (tx: Tx, organizationId: string, key: string, now: Date) =>
     .set({ reminders: sql`${B.reminders} || ${JSON.stringify({ [key]: now.toISOString() })}::jsonb` })
     .where(eq(B.organizationId, organizationId));
 
+async function attach(tx: Tx, organizationId: string, fileName: string, pdf: Uint8Array) {
+  const [row] = await tx
+    .insert(schema.emailAttachments)
+    .values({ organizationId, fileName, content: Buffer.from(pdf), size: pdf.length })
+    .returning({ id: schema.emailAttachments.id });
+  return row!.id;
+}
+
+/** Factures et documents signés pas encore envoyés au membre, avec leur PDF. */
+async function sendDocuments(tx: Tx, box: Mailbox, id: string, organization: string, editor: Creditor, now: Date) {
+  let mails = 0;
+  const owner = await ownerOf(tx, id);
+  const base = { name: owner?.name ?? "", organization, link: linkOf(box) };
+  const signed = await tx
+    .select()
+    .from(M)
+    .where(and(eq(M.organizationId, id), isNull(M.mailedAt)))
+    .orderBy(asc(M.signedAt));
+  for (const m of signed) {
+    const text = open(m.signedTextEnc);
+    const pdf = await contractPdf({ ...m, signedText: text });
+    const attachmentId = await attach(tx, box.organizationId, `ALTAIR-abonnement-${m.rum}.pdf`, pdf);
+    const iban = !text.includes("# Conditions de l'abonnement");
+    const mail = contractMail({ ...base, name: m.signerName, rum: m.rum, last4: m.ibanLast4, iban });
+    const out = { kind: BILLING_MAIL_KIND, to: m.email, attachmentId, ...mail };
+    if (!(await enqueueMail(tx, box.organizationId, out, box.cfg))) continue;
+    await tx.update(M).set({ mailedAt: now }).where(eq(M.id, m.id));
+    mails++;
+  }
+  const invoices = await tx
+    .select({ i: I, m: M })
+    .from(I)
+    .innerJoin(M, eq(M.id, I.mandateId))
+    .where(and(eq(I.organizationId, id), isNull(I.mailedAt)))
+    .orderBy(asc(I.number));
+  for (const { i, m } of invoices) {
+    const pdf = await pdfOfInvoice(i, m, editor);
+    const attachmentId = await attach(tx, box.organizationId, `ALTAIR-${i.kind}-${i.number}.pdf`, pdf);
+    const debit =
+      i.status === "a-prelever" || i.status === "en-banque"
+        ? { last4: m.ibanLast4, rum: m.rum, creditorId: m.creditorId }
+        : null;
+    const mail = invoiceMail({ ...base, invoice: { ...i, debit, iban: editor.iban } });
+    const out = { kind: BILLING_MAIL_KIND, to: i.buyer.email, attachmentId, ...mail };
+    if (!(await enqueueMail(tx, box.organizationId, out, box.cfg))) continue;
+    await tx.update(I).set({ mailedAt: now }).where(eq(I.id, i.id));
+    mails++;
+  }
+  return mails;
+}
+
+/** Engagement arrivé à son terme : fin demandée, reprise pour un an, ou mois par mois si le rappel n'est pas parti à temps. */
+async function rollCommitments(tx: Tx, a: BillingAccount, now: Date) {
+  const today = parisDay(now);
+  const rows = await tx
+    .select()
+    .from(S)
+    .where(and(eq(S.organizationId, a.organizationId), isNull(S.endedAt)));
+  for (const s of rows) {
+    if (s.endsOn && s.endsOn < today) {
+      await tx.update(S).set({ endedAt: now }).where(eq(S.id, s.id));
+      await note(tx, s, "billing.ended", { endsOn: s.endsOn });
+      continue;
+    }
+    let until = s.engagedUntil;
+    // Le premier tour décide de la durée ; les suivants rattrapent un serveur arrêté longtemps, de mois en mois.
+    for (let year = warnedInTime(s, a.reminders); until < today; year = false)
+      until = renewedUntil(until, year ? 12 : 1);
+    if (until === s.engagedUntil) continue;
+    await tx.update(S).set({ engagedUntil: until }).where(eq(S.id, s.id));
+    await note(tx, s, "billing.renewed", { from: s.engagedUntil, engagedUntil: until });
+  }
+}
+const note = (tx: Tx, s: Subscription, action: string, after: object) =>
+  writeAudit(tx, {
+    organizationId: s.organizationId,
+    userId: null,
+    action,
+    entityType: "billing_subscription",
+    entityId: s.id,
+    after: { place: s.place, ...after },
+  });
+
+/** Compte suspendu par ALTAIR : les mois de la suspension ne sont pas facturés, ni maintenant ni après. */
+async function skipSuspended(tx: Tx, organizationId: string, now: Date) {
+  const end = monthEnd(parisDay(now));
+  for (const s of await liveSubscriptions(tx, organizationId, now))
+    if (s.startsOn <= end && (!s.invoicedUntil || s.invoicedUntil < end))
+      await tx.update(S).set({ invoicedUntil: end }).where(eq(S.id, s.id));
+}
+
 type Org = { suspendedAt: Date | null; closureRequestedAt: Date | null };
 
-/** Tout ce qui concerne l'argent d'un compte. Chaque étape verrouille la fiche ; renvoie le nombre d'établissements modifié. */
-async function runAccount(id: string, org: Org, now: Date, dbx: DB): Promise<number | null> {
-  // Suspendu par ALTAIR : aucun mois facturé pendant la suspension ; repris dès la réactivation.
-  await withAccount(id, dbx, (tx, a) => pauseCollection(tx, a, !!org.suspendedAt, now));
-  await withAccount(id, dbx, async (tx, a) => {
-    if (a.checkedAt && now.getTime() - a.checkedAt.getTime() < CHECK_EVERY_MS) return;
-    await checkTrial(tx, a, now);
-    await reconcile(tx, a, now);
-  });
-  if (org.suspendedAt) return null;
-  const changed = await withAccount(id, dbx, (tx, a) => syncEstablishments(tx, a, now));
-  await withAccount(id, dbx, async (tx, a) => {
-    const state = billingState(a, now, true);
-    if (state?.kind === "coupe" && isLive(a.status)) {
-      const next = a.currentPeriodEnd?.getTime() ?? 0;
-      if (state.reason === "litige" || next - now.getTime() < STOP_BEFORE_MS) await stopAll(tx, a, now);
+/** Tout ce qui concerne l'argent d'un compte, dans une transaction : factures, engagements, accès. */
+async function runAccount(id: string, org: Org, now: Date, dbx: DB): Promise<number> {
+  const n = await withAccount(id, dbx, async (tx, a) => {
+    await rollCommitments(tx, a, now);
+    if (org.suspendedAt) {
+      await skipSuspended(tx, id, now);
+      return 0;
     }
-    // Fin de période jamais annoncée (paiement ouvert après coup) : sept jours et un rappel, une seule fois.
-    if (!a.status && a.freeUntil <= now && !warnedOfEnd(a))
+    const issued = await issueDue(tx, id, now);
+    if (issued.some((i) => i.status === "a-regler")) await settleAccess(tx, id, now);
+    const live = await liveSubscriptions(tx, id, now);
+    if (!live.length) await checkTrial(tx, a, now);
+    // Fin de période jamais annoncée (abonnements ouverts après coup) : une semaine au moins et un rappel, une seule fois.
+    const [fresh] = await tx.select().from(B).where(eq(B.organizationId, id));
+    if (!live.length && fresh!.freeUntil <= now && !warnedOfEnd(fresh!) && !(await everSubscribed(tx, id)))
       await tx
         .update(B)
         .set({
-          freeUntil: new Date(now.getTime() + NOTICE_DAYS * DAY),
-          reminders: { ...a.reminders, [MARK.extended]: now.toISOString() },
+          freeUntil: freeEnd(new Date(now.getTime() + NOTICE_DAYS * DAY)),
+          reminders: { ...fresh!.reminders, [MARK.extended]: now.toISOString() },
         })
         .where(eq(B.organizationId, id));
-    await refreshService(tx, id, now);
+    await refreshAccess(tx, id, now);
+    return issued.length;
   });
-  return changed;
+  return n ?? 0;
 }
+const everSubscribed = async (tx: Tx, id: string) =>
+  !!(await tx.select({ id: S.id }).from(S).where(eq(S.organizationId, id)).limit(1)).length;
 
 /** SIREN ou restaurant ajouté après l'inscription, déjà connu d'un compte plus ancien : la période gratuite est la sienne. */
 async function checkTrial(tx: Tx, a: BillingAccount, now: Date) {
-  if (a.status || a.freeUntil <= now || a.reminders[MARK.reused] || a.reminders[MARK.confirmed]) return;
+  if (a.freeUntil <= now || a.reminders[MARK.reused] || a.reminders[MARK.confirmed]) return;
   const earlier = await earlierTrial(tx, a.organizationId);
   if (!earlier) return rememberTrial(tx, a.organizationId, a.freeUntil);
-  const freeUntil = new Date(Math.max(earlier.getTime(), now.getTime() + NOTICE_DAYS * DAY));
+  const freeUntil = freeEnd(new Date(Math.max(earlier.getTime(), now.getTime() + NOTICE_DAYS * DAY)));
   if (freeUntil >= a.freeUntil) return;
   await tx
     .update(B)
@@ -234,19 +349,6 @@ async function catchMissingOffers(dbx: DB, now: Date) {
 }
 const OPENED = "platform.billing_open";
 
-/** Paiements contestés de la semaine, au cas où l'événement se serait perdu ; une fois par jour et par serveur. */
-let disputesReadAt = 0;
-async function readDisputes(now: Date, dbx: DB) {
-  if (Math.abs(now.getTime() - disputesReadAt) < CHECK_EVERY_MS) return;
-  const since = Math.floor((now.getTime() - 7 * DAY) / 1000);
-  const list = await stripeRequest<{ data: { id: string }[] }>("GET", "/disputes", {
-    created: { gte: since },
-    limit: 100,
-  });
-  for (const d of list.data) await recordDispute(d.id, dbx);
-  disputesReadAt = now.getTime();
-}
-
 /** Anomalie notée sur un compte : un e-mail au fondateur, sur la boîte de la plateforme, une fois par anomalie. */
 async function mailAlert(tx: Tx, box: Mailbox, a: BillingAccount, organization: string, now: Date) {
   if (!a.alert) return;
@@ -261,28 +363,92 @@ async function mailAlert(tx: Tx, box: Mailbox, a: BillingAccount, organization: 
   if (await enqueueMail(tx, box.organizationId, mail, box.cfg)) await mark(tx, a.organizationId, key, now);
 }
 
-/** Compte en erreur à chaque passe : sans cette alerte, un impayé pourrait passer inaperçu. */
-async function alertUnread(id: string, organization: string, box: Mailbox | null, now: Date, dbx: DB) {
-  await withAccount(id, dbx, async (tx, a) => {
-    if (now.getTime() - (a.checkedAt ?? a.createdAt).getTime() < UNREAD_MS) return;
-    await raiseAlert(
-      tx,
-      id,
-      "Ce compte n'a pas pu être vérifié auprès de Stripe depuis deux jours : un paiement manqué pourrait passer inaperçu. Demandez à Claude de regarder.",
+/** Ce que le fondateur a à faire avec sa banque, dit sur l'écran Admin et par e-mail. */
+export async function founderTodo(dbx: DB, now: Date): Promise<string[]> {
+  const today = parisDay(now);
+  const items: string[] = [];
+  const waiting = await waitingDebits(dbx);
+  if (waiting.length) {
+    const total = centsLabel(waiting.reduce((n, i) => n + i.ttcCents, 0));
+    const on = batchDay(waiting.map(debitDay), today);
+    items.push(
+      `Créer le fichier de ${pluriel(waiting.length, "prélèvement")} (${total}) et l'envoyer à la banque pour un débit le ${dayFr(on)}.`,
     );
-    const [fresh] = await tx.select().from(B).where(eq(B.organizationId, id));
-    if (box) await mailAlert(tx, box, fresh!, organization, now);
-  });
+  }
+  const unsent = (await unsentDebits(dbx)).filter((i) => i.issuedOn < today);
+  if (unsent.length)
+    items.push(
+      `${pluriel(unsent.length, "facture")} pas encore ${unsent.length > 1 ? "envoyées" : "envoyée"} par e-mail, donc pas ${unsent.length > 1 ? "prélevables" : "prélevable"} : vérifier la boîte e-mail d'ALTAIR.`,
+    );
+  const L = schema.billingBatches;
+  const late = await dbx
+    .select()
+    .from(L)
+    .where(and(isNull(L.confirmedAt), isNull(L.cancelledAt)))
+    .orderBy(asc(L.collectOn));
+  for (const b of late)
+    if (today >= addBankDays(b.collectOn, 2))
+      items.push(
+        `Fichier ${b.reference} : regarder votre compte, signaler les refus, puis confirmer que le reste est encaissé.`,
+      );
+  const [declared] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(I)
+    .where(and(eq(I.status, "a-regler"), isNotNull(I.declaredAt)));
+  if (declared?.n)
+    items.push(
+      `${pluriel(declared.n, "virement annoncé", "virements annoncés")} par des membres, à vérifier sur votre compte.`,
+    );
+  return items;
 }
 
-/**
- * Planificateur : vérification auprès de Stripe, établissements facturés, coupure et réouverture, rappels. Un compte en
- * erreur n'arrête pas les autres ; il est repris à la passe suivante.
- */
+const TODO_KIND = "abonnement-fondateur";
+async function mailTodo(dbx: DB, box: Mailbox, now: Date) {
+  const items = await founderTodo(dbx, now);
+  if (!items.length) return;
+  const X = schema.emailOutbox;
+  const mail = billingTodoMail({
+    items,
+    day: parisDay(now),
+    link: `${box.cfg.appUrl}/plateforme/abonnements/prelevements`,
+  });
+  const body = mail.text.split("\n\n")[1]!;
+  const [recent] = await dbx
+    .select({ id: X.id })
+    .from(X)
+    .where(
+      and(
+        eq(X.organizationId, box.organizationId),
+        eq(X.kind, TODO_KIND),
+        gt(X.createdAt, new Date(now.getTime() - TODO_REPEAT_DAYS * DAY)),
+        sql`position(${body} in ${X.text}) > 0`,
+      ),
+    )
+    .limit(1);
+  if (!recent) await enqueueMail(dbx, box.organizationId, { kind: TODO_KIND, to: box.cfg.address, ...mail }, box.cfg);
+}
+
+/** Fin des durées de conservation, et mandats d'un compte supprimé. */
+async function purge(dbx: DB, now: Date) {
+  const years = (n: number) => {
+    const d = new Date(now);
+    d.setUTCFullYear(d.getUTCFullYear() - n);
+    return d;
+  };
+  await dbx
+    .update(M)
+    .set({ endedAt: now })
+    .where(and(isNull(M.organizationId), isNull(M.endedAt)));
+  await dbx.delete(M).where(lt(M.endedAt, years(KEEP_MANDATE_YEARS)));
+  await dbx
+    .delete(I)
+    .where(and(lt(I.issuedOn, parisDay(years(KEEP_INVOICE_YEARS))), inArray(I.status, ["payee", "annulee"])));
+  await purgeOldTrials(dbx, now);
+}
+
+/** Planificateur. Un compte en erreur n'arrête pas les autres ; il est repris à la passe suivante. */
 export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
-  const r = { mails: 0, quantities: 0, failed: 0 };
-  // Tant que le paiement n'est pas ouvert, personne n'est coupé : annoncer une fin d'accès serait faux.
-  if (!paymentReady()) return r;
+  const r = { invoices: 0, mails: 0, failed: 0 };
   const attempt = async (what: string, fn: () => Promise<void>) => {
     try {
       await fn();
@@ -292,9 +458,11 @@ export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
     }
   };
   return withoutTenant(async () => {
+    // Tant que les abonnements ne sont pas ouverts, personne n'est coupé : annoncer une fin d'accès serait faux.
+    const editor = await creditor(dbx);
+    if (!editor) return r;
     await attempt("offres manquantes", () => catchMissingOffers(dbx, now));
-    await attempt("contestations", () => readDisputes(now, dbx));
-    await attempt("empreintes", () => purgeOldTrials(dbx, now));
+    await attempt("conservation", () => purge(dbx, now));
     const box = await platformMail(dbx);
     const rows = await dbx
       .select({
@@ -312,38 +480,67 @@ export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
           eq(schema.organizations.isDemo, false),
         ),
       );
-    for (const { id, organization, ...org } of rows) {
+    for (const { id, organization, ...org } of rows)
       await attempt(id, async () => {
-        const before = await billingAccount(id, dbx);
-        // Suppression décidée par ALTAIR (compte fermé à tous) : plus aucun prélèvement pendant les 30 jours d'attente.
-        if (org.suspendedAt && org.closureRequestedAt) {
-          const open = before && (await payersOf(dbx, id)).some((p) => p.checkoutSessionId);
-          if (before && (isLive(before.status) || open)) await endSubscriptionForErasure(id, dbx);
-          return;
-        }
-        const establishments = await runAccount(id, org, now, dbx);
-        if (establishments) r.quantities++;
+        r.invoices += await runAccount(id, org, now, dbx);
         if (!box) return;
-        await withAccount(id, dbx, async (tx, a) => {
-          await mailAlert(tx, box, a, organization, now);
+        await withAccount(id, dbx, async (tx) => {
+          r.mails += await sendDocuments(tx, box, id, organization, editor, now);
+          const known = await accountWithState(id, now, tx);
+          if (!known) return;
+          await mailAlert(tx, box, known.account, organization, now);
           if (org.suspendedAt || org.closureRequestedAt) return;
-          const to = { organizationId: id, organization };
-          if (establishments) {
-            const notice: Notice = {
-              key: `etablissements:${now.toISOString()}`,
-              mail: (b) =>
-                establishmentsMail({ ...b, establishments, amount: monthly(a), free: a.status === "trialing" }),
-            };
-            if (await send(tx, box, to, notice, now)) r.mails++;
-          }
-          const n = dueNotice(a, now);
-          if (n && (await send(tx, box, to, n, now))) r.mails++;
+          const received = await tx
+            .select()
+            .from(I)
+            .where(
+              and(
+                eq(I.organizationId, id),
+                eq(I.status, "payee"),
+                eq(I.kind, "facture"),
+                eq(I.paidBy, "virement"),
+                gt(I.paidAt, new Date(now.getTime() - LAST_CALL_DAYS * DAY)),
+              ),
+            );
+          const facts: Facts = {
+            ...known,
+            live: await liveSubscriptions(tx, id, now),
+            owed: await owedBy(tx, id),
+            received,
+            iban: editor.iban,
+          };
+          for (const n of dueNotices(facts, now))
+            if (await send(tx, box, { organizationId: id, organization }, n, now)) r.mails++;
         });
       });
-      await attempt(`${id} : relecture`, () => alertUnread(id, organization, box, now, dbx));
-    }
+    await attempt("contrôle des factures", () => checkInvoices(dbx, now));
+    if (box) await attempt("rappel au fondateur", () => mailTodo(dbx, box, now));
     return r;
   });
+}
+
+/** Filet de sécurité : un abonnement en cours dont le mois n'est pas facturé se voit dans l'Admin, au lieu de passer inaperçu. */
+async function checkInvoices(dbx: DB, now: Date) {
+  const today = parisDay(now);
+  if (Number(today.slice(8)) < 2) return;
+  const O = schema.organizations;
+  const month = monthStart(today);
+  const rows = await dbx
+    .select({ org: S.organizationId, place: S.place })
+    .from(S)
+    .innerJoin(O, eq(O.id, S.organizationId))
+    .where(
+      and(
+        isNull(S.endedAt),
+        isNull(O.suspendedAt),
+        sql`${S.startsOn} <= ${month}`,
+        sql`coalesce(${S.invoicedUntil}, '2000-01-01') < least(${monthEnd(today)}::date, coalesce(${S.endsOn}, '9999-12-31'))`,
+      ),
+    );
+  for (const x of rows)
+    await withAccount(x.org, dbx, (tx) =>
+      raiseAlert(tx, x.org, `${x.place} : la facture de ce mois manque. Demandez à Claude de regarder.`),
+    );
 }
 
 /** Membres inscrits avant l'offre payante et pas encore passés dessus. */

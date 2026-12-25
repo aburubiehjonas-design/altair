@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AllergenPageError, setAllergenPage, setAllergenPageDishes } from "@/lib/services/haccp/allergen-matrix";
 import type { FormState } from "@/components/ui/action-form";
+import { casesChangees } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
 
 export async function setAllergenPageAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -16,7 +17,7 @@ export async function setAllergenPageAction(_p: FormState, f: FormData): Promise
   } catch (e) {
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[allergènes]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été changé." };
+    return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
   }
   revalidatePath("/menus/allergenes");
   return {
@@ -39,12 +40,15 @@ export async function setAllergenPageDishesAction(_p: FormState, f: FormData): P
       s.ctx,
       String(f.get("establishmentId") ?? ""),
       f.getAll("plat").map((v) => String(v)),
+      undefined,
+      // Seuls les plats cochés ou décochés ici : un collègue qui en masque d'autres au même moment n'est pas effacé (tour 65).
+      casesChangees(f, "plat") ?? f.getAll("liste").map((v) => String(v)),
     );
   } catch (e) {
     if (e instanceof PermissionDeniedError || e instanceof AllergenPageError)
       return { status: "error", message: e.message };
     console.error("[allergènes]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été changé." };
+    return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
   }
   revalidatePath("/menus/allergenes");
   return { status: "success", message: "Plats de la page enregistrés." };

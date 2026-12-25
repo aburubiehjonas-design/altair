@@ -1,18 +1,26 @@
+import Link from "next/link";
+import { AddFold } from "@/components/ui/add-fold";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
-import { MaintenanceError, listInterventions } from "@/lib/services/compliance/maintenance";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import {
+  MaintenanceError,
+  canCorrectIssue,
+  equipmentForCorrection,
+  listInterventions,
+} from "@/lib/services/compliance/maintenance";
+import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
-import { INTERVENTION_KINDS, interventionKindLabel, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
-import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel } from "@/lib/maintenance/rules";
+import { INTERVENTION_KINDS, ISSUE_SEVERITIES, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
+import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel, skippedStages } from "@/lib/maintenance/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import {
+  CorrectIssueForm,
   DecideQuoteForm,
   DetachInvoiceForm,
   InterventionForm,
@@ -20,13 +28,59 @@ import {
   IssueStatusForm,
   PickPennylaneInvoice,
   QuoteForm,
+  ReleaseQuoteForm,
 } from "../../forms";
+import { InterventionList } from "../../intervention-list";
+
+import { Check, Phone } from "lucide-react";
+import { telHref } from "@/lib/administratif/directory";
+import { linkButton } from "../../../administratif/admin-shell";
 
 export const metadata: Metadata = { title: "Panne" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "date inconnue");
 const amounts = (ht: string | null, ttc: string | null) =>
   [ht && `${formatEUR(Money.of(ht))} HT`, ttc && `${formatEUR(Money.of(ttc))} TTC`].filter(Boolean).join(" · ") ||
   "Donnée manquante";
+
+/** Avancement de la panne : une seule barre au téléphone avec l'étape en toutes lettres, chaque étape nommée au-delà. */
+function Stages({ stage, closed, skipped }: { stage: string; closed: boolean; skipped: ReadonlySet<string> }) {
+  const at = ISSUE_STAGES.findIndex((x) => x.code === stage);
+  const next = closed ? undefined : ISSUE_STAGES.slice(at + 1).find((x) => !skipped.has(x.code));
+  return (
+    <div className="mb-6" data-stage={stage}>
+      <p className="mb-2 text-sm sm:hidden" aria-hidden>
+        <span className="font-semibold text-fg">{ISSUE_STAGES[at]?.label}</span>
+        <span className="text-muted">
+          {" "}
+          · étape {at + 1} sur {ISSUE_STAGES.length}
+          {next && `, ensuite : ${next.label.toLowerCase()}`}
+        </span>
+      </p>
+      <ol className="grid grid-cols-5 gap-1.5 sm:gap-2" aria-label="Étapes de la panne">
+        {ISSUE_STAGES.map((st, i) => {
+          const no = i < at && skipped.has(st.code),
+            done = !no && (i < at || (i === at && closed)),
+            now = i === at && !closed;
+          return (
+            <li key={st.code} aria-current={i === at ? "step" : undefined} data-skipped={no || undefined}>
+              <span
+                aria-hidden
+                className={`block h-1.5 rounded-full ${done ? "bg-success" : now ? "bg-accent" : "bg-border"}`}
+              />
+              <span
+                className={`mt-2 flex items-center gap-1 text-xs max-sm:sr-only ${now ? "font-semibold text-fg" : done ? "font-medium text-success" : "text-muted"}`}
+              >
+                {done && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                {st.label}
+                {no && " : non"}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
 
 export default async function IssuePage({
   params,
@@ -42,21 +96,35 @@ export default async function IssuePage({
   try {
     data = await issueRepairs(s.ctx, id);
   } catch (e) {
-    if (e instanceof MaintenanceError) notFound();
+    if (e instanceof MaintenanceError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
-  const { issue, quotes, invoices, validated, suggestions, stage, closed, waitingInvoice } = data;
+  const { issue, costs, quotes, invoices, validated, suggestions, stage, closed, waitingInvoice } = data;
   const canManage = hasPermission(s.ctx, "maintenance.manage"),
     canApprove = hasPermission(s.ctx, "maintenance.approve");
-  const interventions = await listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id });
+  const canCorrect = canCorrectIssue(s.ctx, issue);
+  const [interventions, others, callable] = await Promise.all([
+    listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }),
+    canCorrect ? equipmentForCorrection(s.ctx, issue.id) : [],
+    issue.status !== "resolu" && !issue.retired ? whoToCall(s.ctx, issue, validated?.repairer ?? null) : [],
+  ]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
-  const stageIndex = ISSUE_STAGES.findIndex((x) => x.code === stage);
+  // L'équipe ne voit pas les devis : rien n'est dit d'eux.
+  const skipped = costs ? skippedStages(data) : new Set<string>();
   const pending = quotes.filter((q) => q.status === "a_valider");
   return (
     <>
+      {!hasPermission(s.ctx, "compliance.view") && (
+        // L'équipe n'a pas le menu Administratif, donc pas de fil d'Ariane.
+        <Link
+          href={`/administratif/pannes?e=${issue.establishmentId}`}
+          className="mb-1 inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline lg:min-h-8"
+        >
+          ‹ Pannes et entretien
+        </Link>
+      )}
       <PageHeader
-        eyebrow="ALTAIR Maintenance"
         title={issue.title}
         meta={`${issue.equipmentName} · signalée le ${fmtDateTime(issue.reportedAt)} par ${issue.by}`}
       />
@@ -66,17 +134,9 @@ export default async function IssuePage({
         </div>
       )}
 
-      <ol className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Étapes de la panne" data-stage={stage}>
-        {ISSUE_STAGES.map((st, i) => (
-          <li
-            key={st.code}
-            className={`rounded-xl border px-3 py-2.5 text-xs ${i < stageIndex || (i === stageIndex && closed) ? "border-success/25 bg-success/8 font-medium text-success" : i === stageIndex ? "border-accent bg-accent-soft font-semibold text-fg" : "border-border bg-surface font-medium text-muted"}`}
-            aria-current={i === stageIndex ? "step" : undefined}
-          >
-            {i + 1}. {st.label}
-          </li>
-        ))}
-      </ol>
+      <div className={costs ? undefined : "max-w-3xl"}>
+        <Stages stage={stage} closed={closed} skipped={skipped} />
+      </div>
       {closed && issue.status === "resolu" && (
         <div className="mb-4">
           <Alert
@@ -89,7 +149,7 @@ export default async function IssuePage({
           />
         </div>
       )}
-      {waitingInvoice && (
+      {costs && waitingInvoice && (
         <div className="mb-4">
           <Alert tone="info" title="Réparée : facture du réparateur attendue.">
             Elle se rattache toute seule dès qu&apos;elle arrive dans Pennylane (même réparateur, montant proche du
@@ -98,248 +158,303 @@ export default async function IssuePage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card className="min-w-0">
-          <CardTitle>Panne</CardTitle>
-          <p className="mb-2 flex flex-wrap gap-2">
-            <Badge
-              tone={issue.severity === "bloquant" ? "danger" : issue.severity === "genant" ? "warning" : "neutral"}
-            >
-              {issueSeverityLabel(issue.severity)}
-            </Badge>
-            <Badge tone={issue.status === "resolu" ? "success" : "neutral"}>{issueStatusLabel(issue.status)}</Badge>
-          </p>
-          {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
-          {issue.hasPhoto && (
-            <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener">
-              <Img
-                src={`/maintenance/photo/${issue.id}`}
-                alt="Photo de la panne"
-                className="mb-3 max-h-72 rounded-xl border border-border"
-              />
-            </a>
-          )}
-          {issue.status === "resolu" && (
-            <p className="text-sm text-success">
-              Réparée le {fmtDateTime(issue.resolvedAt!)} : {issue.resolution}
+      {issue.status !== "resolu" && issue.retired && (
+        <div className="mb-4">
+          <Alert tone="info" title="Cet équipement a été retiré : sa panne n'est plus rappelée." />
+        </div>
+      )}
+      <div className={costs ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-2" : "max-w-3xl"}>
+        <div className="min-w-0 space-y-6">
+          <Card className="min-w-0">
+            <CardTitle>Panne</CardTitle>
+            <p className="mb-2 flex flex-wrap gap-2">
+              <Badge
+                tone={issue.severity === "bloquant" ? "danger" : issue.severity === "genant" ? "warning" : "neutral"}
+              >
+                {issueSeverityLabel(issue.severity)}
+              </Badge>
+              <Badge tone={issue.status === "resolu" ? "success" : "neutral"}>{issueStatusLabel(issue.status)}</Badge>
             </p>
-          )}
-          {canManage && (
-            <div className="mt-4">
-              <IssueStatusForm id={issue.id} status={issue.status} />
-            </div>
-          )}
-          <p className="mt-4 text-sm">
-            <Link href={`/maintenance/equipements/${issue.equipmentId}`} className="text-accent hover:underline">
-              Fiche de l&apos;équipement
-            </Link>
-          </p>
-        </Card>
+            {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
+            {issue.hasPhoto && (
+              <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener">
+                <Img
+                  src={`/maintenance/photo/${issue.id}`}
+                  alt="Photo de la panne"
+                  className="mb-3 max-h-72 rounded-xl border border-border"
+                />
+              </a>
+            )}
+            {issue.status === "resolu" && (
+              <p className="text-sm text-success">
+                Réparée le {fr(todayParis(issue.resolvedAt!))} : {issue.resolution}
+              </p>
+            )}
+            {canManage && (
+              <div className="mt-4">
+                <IssueStatusForm id={issue.id} status={issue.status} />
+              </div>
+            )}
+            {canCorrect && (
+              <div className="mt-2">
+                <CorrectIssueForm issue={issue} equipment={others} severities={ISSUE_SEVERITIES} />
+              </div>
+            )}
+          </Card>
 
-        <Card className="min-w-0" data-quotes>
-          <CardTitle
-            hint={
-              validated ? `Validé : ${validated.repairer}` : pending.length ? "En attente de validation" : undefined
-            }
-          >
-            Devis du réparateur
-          </CardTitle>
-          {!quotes.length && <p className="mb-3 text-sm text-muted">Aucun devis pour l&apos;instant.</p>}
-          {quotes.length > 0 && (
-            <ul className="mb-4 divide-y divide-border text-sm">
-              {quotes.map((q) => (
-                <li key={q.id} className="py-3" data-quote={q.status}>
+          {issue.status !== "resolu" && !issue.retired && (
+            <Card className="min-w-0" data-who-to-call>
+              <CardTitle>Qui appeler</CardTitle>
+              {issue.warrantyUntil && issue.warrantyUntil >= today && (
+                <div className="mb-3">
+                  <Alert
+                    tone="info"
+                    title={`Sous garantie jusqu'au ${fr(issue.warrantyUntil)} : demandez la prise en charge avant de payer.`}
+                  />
+                </div>
+              )}
+              {callable.length ? (
+                <ul className="space-y-3">
+                  {callable.map((c) => (
+                    <li key={c.name} className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                      <span className="min-w-0 break-words text-sm">
+                        <span className="font-medium">{c.name}</span>
+                        <span className="block text-xs text-muted">{c.why}</span>
+                      </span>
+                      {c.phone ? (
+                        <a href={telHref(c.phone)} className={linkButton()}>
+                          <Phone className="h-4 w-4" aria-hidden />
+                          Appeler le {c.phone}
+                        </a>
+                      ) : (
+                        <span className="text-xs text-muted">Numéro : donnée manquante</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm">Aucun dépanneur noté pour cet équipement.</p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Link
+                  href={`/administratif/pannes/${issue.equipmentId}`}
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline lg:min-h-8"
+                >
+                  {canManage && !issue.servicePartner ? "Noter le dépanneur" : "Fiche de l'équipement"}
+                </Link>
+              </div>
+            </Card>
+          )}
+          <Card className="min-w-0">
+            <CardTitle>Interventions</CardTitle>
+            {interventions.length > 0 && (
+              <div className="mb-4">
+                <InterventionList rows={interventions} costs={costs} manage={canManage} />
+              </div>
+            )}
+            {active && interventions.some((x) => x.i.costHt && !x.i.cancelledAt) && (
+              <p className="mb-3 text-xs text-muted">
+                Le coût de ces interventions n&apos;est pas compté : la facture rattachée fait foi.
+              </p>
+            )}
+            {canManage ? (
+              <AddFold label="Noter une intervention">
+                <InterventionForm
+                  equipment={[{ id: issue.equipmentId, name: issue.equipmentName }]}
+                  kinds={INTERVENTION_KINDS}
+                  issueId={issue.id}
+                  repaired={issue.status === "resolu"}
+                  today={today}
+                  defaultKind="curative"
+                />
+              </AddFold>
+            ) : (
+              !interventions.length && <p className="text-sm text-muted">Aucune intervention enregistrée.</p>
+            )}
+          </Card>
+        </div>
+        {costs && (
+          <div className="min-w-0 space-y-6">
+            <Card id="devis" className="min-w-0 scroll-mt-24" data-quotes>
+              <CardTitle
+                hint={
+                  validated
+                    ? `Validé : ${validated.repairer}`
+                    : pending.length && issue.status !== "resolu"
+                      ? "En attente de validation"
+                      : undefined
+                }
+              >
+                Devis du réparateur
+              </CardTitle>
+              {!quotes.length && <p className="mb-3 text-sm text-muted">Aucun devis reçu.</p>}
+              {quotes.length > 0 && (
+                <ul className="mb-4 divide-y divide-border text-sm">
+                  {quotes.map((q) => (
+                    <li key={q.id} className="py-3" data-quote={q.status}>
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{q.repairer}</span>
+                        {q.status === "a_valider" && issue.status === "resolu" ? (
+                          <Badge tone="neutral">Sans suite, panne réparée</Badge>
+                        ) : (
+                          <Badge
+                            tone={q.status === "valide" ? "success" : q.status === "refuse" ? "danger" : "warning"}
+                          >
+                            {quoteStatusLabel(q.status)}
+                          </Badge>
+                        )}
+                        <span className="num">{amounts(q.amountHt, q.amountTtc)}</span>
+                      </p>
+                      <p className="text-xs text-muted">
+                        Reçu le {fr(q.receivedOn)}
+                        {q.quoteRef && ` · n° ${q.quoteRef}`}
+                        {q.note && ` · ${q.note}`}
+                        {q.hasDocument && (
+                          <>
+                            {" "}
+                            ·{" "}
+                            <a
+                              href={`/maintenance/document/devis/${q.id}`}
+                              target="_blank"
+                              rel="noopener"
+                              className="text-accent hover:underline"
+                            >
+                              voir le devis
+                            </a>
+                          </>
+                        )}
+                        {q.extracted ? " · montants lus dans le PDF" : ""}
+                      </p>
+                      {q.status !== "a_valider" && q.decidedAt && (
+                        <p className="text-xs text-muted">
+                          {quoteStatusLabel(q.status)} le {fmtDateTime(q.decidedAt)}
+                          {q.decidedBy && ` par ${q.decidedBy}`}
+                          {q.decisionNote && ` : ${q.decisionNote}`}
+                        </p>
+                      )}
+                      {q.status === "a_valider" && canApprove && issue.status !== "resolu" && (
+                        <div className="mt-2">
+                          <DecideQuoteForm id={q.id} />
+                        </div>
+                      )}
+                      {q.status === "valide" && canApprove && !active && (
+                        <ReleaseQuoteForm id={q.id} repaired={issue.status === "resolu"} />
+                      )}
+                      {q.status === "a_valider" && !canApprove && issue.status !== "resolu" && (
+                        <>
+                          <p className="mt-1 text-xs text-muted">En attente de la direction.</p>
+                          {canManage && <ReleaseQuoteForm id={q.id} withdraw />}
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canManage && issue.status !== "resolu" && !validated && (
+                <AddFold label={quotes.length ? "Ajouter un autre devis" : "Ajouter le devis du réparateur"}>
+                  <QuoteForm issueId={issue.id} today={today} defaultRepairer={quotes[0]?.repairer ?? null} />
+                </AddFold>
+              )}
+            </Card>
+
+            <Card id="facture" className="min-w-0 scroll-mt-24" data-invoice>
+              <CardTitle hint="La facture fait foi pour le coût de la panne">Facture</CardTitle>
+              {active ? (
+                <div className="text-sm" data-invoice-attached={active.source}>
                   <p className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{q.repairer}</span>
-                    <Badge tone={q.status === "valide" ? "success" : q.status === "refuse" ? "danger" : "warning"}>
-                      {quoteStatusLabel(q.status)}
+                    <span className="font-medium">{active.repairer ?? "Réparateur non renseigné"}</span>
+                    <span className="num">{amounts(active.amountHt, active.amountTtc)}</span>
+                    <Badge tone="success">
+                      {INVOICE_SOURCES[active.source] ?? active.source}
+                      {active.auto ? " · automatique" : ""}
                     </Badge>
-                    <span className="num">{amounts(q.amountHt, q.amountTtc)}</span>
                   </p>
                   <p className="text-xs text-muted">
-                    Reçu le {fr(q.receivedOn)}
-                    {q.quoteRef && ` · n° ${q.quoteRef}`}
-                    {q.note && ` · ${q.note}`}
-                    {q.hasDocument && (
+                    Facture {active.invoiceNumber ? `n° ${active.invoiceNumber} ` : ""}du {fr(active.invoiceDate)}
+                    {active.hasDocument && (
                       <>
                         {" "}
                         ·{" "}
                         <a
-                          href={`/maintenance/document/devis/${q.id}`}
+                          href={`/maintenance/document/facture/${active.id}`}
                           target="_blank"
                           rel="noopener"
                           className="text-accent hover:underline"
                         >
-                          voir le devis
+                          voir la facture
                         </a>
                       </>
                     )}
-                    {q.extracted ? " · montants lus dans le PDF" : ""}
                   </p>
-                  {q.status !== "a_valider" && q.decidedAt && (
+                  {active.matchReason && (
                     <p className="text-xs text-muted">
-                      {quoteStatusLabel(q.status)} le {fmtDateTime(q.decidedAt)}
-                      {q.decidedBy && ` par ${q.decidedBy}`}
-                      {q.decisionNote && ` : ${q.decisionNote}`}
+                      {active.auto ? "Rattachée automatiquement : " : ""}
+                      {active.matchReason}.
                     </p>
                   )}
-                  {q.status === "a_valider" && canApprove && issue.status !== "resolu" && (
-                    <div className="mt-2">
-                      <DecideQuoteForm id={q.id} />
+                  {active.amountHt === null && (
+                    <p className="text-xs text-warning">
+                      Montant HT non fourni par la facture : elle n&apos;est pas dans les coûts HT de l&apos;année.
+                    </p>
+                  )}
+                  {canManage && (
+                    <div className="mt-3">
+                      <DetachInvoiceForm id={active.id} />
                     </div>
                   )}
-                  {q.status === "a_valider" && !canApprove && (
-                    <p className="mt-1 text-xs text-muted">En attente de la direction.</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {canManage && issue.status !== "resolu" && !validated && (
-            <div className="rounded-xl border border-border bg-surface-2/60 p-4">
-              <p className="mb-3 text-sm font-semibold text-fg">
-                {quotes.length ? "Ajouter un autre devis" : "Ajouter le devis du réparateur"}
-              </p>
-              <QuoteForm issueId={issue.id} today={today} defaultRepairer={quotes[0]?.repairer ?? null} />
-            </div>
-          )}
-        </Card>
-
-        <Card className="min-w-0" data-invoice>
-          <CardTitle hint="La facture fait foi pour le coût de la panne">Facture</CardTitle>
-          {active ? (
-            <div className="text-sm" data-invoice-attached={active.source}>
-              <p className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{active.repairer ?? "Réparateur non renseigné"}</span>
-                <span className="num">{amounts(active.amountHt, active.amountTtc)}</span>
-                <Badge tone="success">
-                  {INVOICE_SOURCES[active.source] ?? active.source}
-                  {active.auto ? " · automatique" : ""}
-                </Badge>
-              </p>
-              <p className="text-xs text-muted">
-                Facture {active.invoiceNumber ? `n° ${active.invoiceNumber} ` : ""}du {fr(active.invoiceDate)}
-                {active.hasDocument && (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <a
-                      href={`/maintenance/document/facture/${active.id}`}
-                      target="_blank"
-                      rel="noopener"
-                      className="text-accent hover:underline"
-                    >
-                      voir la facture
-                    </a>
-                  </>
-                )}
-              </p>
-              {active.matchReason && (
-                <p className="text-xs text-muted">
-                  {active.auto ? "Rattachée automatiquement : " : ""}
-                  {active.matchReason}.
-                </p>
-              )}
-              {active.amountHt === null && (
-                <p className="text-xs text-warning">
-                  Montant HT non fourni par la facture : il manque dans le tableau des coûts HT.
-                </p>
-              )}
-              {canManage && (
-                <div className="mt-3">
-                  <DetachInvoiceForm id={active.id} />
                 </div>
+              ) : (
+                <>
+                  <p className="mb-3 text-sm text-muted">
+                    {validated
+                      ? "Pas encore de facture. Elle se rattache automatiquement dès qu'elle arrive dans Pennylane (même réparateur, montant à 10 % près du devis validé)."
+                      : "Pas de facture. Une fois le devis validé, la facture Pennylane du réparateur se rattache automatiquement."}
+                  </p>
+                  {suggestions.length > 0 && (
+                    <div className="mb-4" data-suggestions>
+                      <p className="mb-1.5 text-meta font-medium text-fg">
+                        Factures Pennylane qui pourraient correspondre
+                      </p>
+                      <ul className="divide-y divide-border text-sm">
+                        {suggestions.map((x) => (
+                          <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <span className="min-w-0">
+                              <span className="font-medium">{x.thirdParty ?? "?"}</span>{" "}
+                              <span className="num">{amounts(x.amountHt, x.amountTtc)}</span>
+                              {x.number && <span className="text-xs text-muted"> · n° {x.number}</span>}
+                              <span className="block text-xs text-muted">{x.reason}</span>
+                            </span>
+                            <PickPennylaneInvoice
+                              issueId={issue.id}
+                              recordId={x.id}
+                              label={`${x.thirdParty ?? ""} ${x.number ?? ""}`}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {canManage && (
+                    <AddFold label="Déposer ou saisir la facture">
+                      <InvoiceForm issueId={issue.id} today={today} />
+                    </AddFold>
+                  )}
+                </>
               )}
-            </div>
-          ) : (
-            <>
-              <p className="mb-3 text-sm text-muted">
-                {validated
-                  ? "Pas encore de facture. Elle se rattache automatiquement dès qu'elle arrive dans Pennylane (même réparateur, montant à 10 % près du devis validé)."
-                  : "Pas de facture. Une fois le devis validé, la facture Pennylane du réparateur se rattache automatiquement."}
-              </p>
-              {suggestions.length > 0 && (
-                <div className="mb-4" data-suggestions>
-                  <p className="mb-1.5 text-meta font-medium text-fg">Factures Pennylane qui pourraient correspondre</p>
-                  <ul className="divide-y divide-border text-sm">
-                    {suggestions.map((x) => (
-                      <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                        <span className="min-w-0">
-                          <span className="font-medium">{x.thirdParty ?? "?"}</span>{" "}
-                          <span className="num">{amounts(x.amountHt, x.amountTtc)}</span>
-                          {x.number && <span className="text-xs text-muted"> · n° {x.number}</span>}
-                          <span className="block text-xs text-muted">{x.reason}</span>
-                        </span>
-                        <PickPennylaneInvoice
-                          issueId={issue.id}
-                          recordId={x.id}
-                          label={`${x.thirdParty ?? ""} ${x.number ?? ""}`}
-                        />
+              {invoices.some((i) => i.cancelledAt) && (
+                <ul className="mt-3 space-y-1 text-xs text-muted">
+                  {invoices
+                    .filter((i) => i.cancelledAt)
+                    .map((i) => (
+                      <li key={i.id} className="line-through decoration-muted/60">
+                        {i.repairer ?? "?"} · {amounts(i.amountHt, i.amountTtc)} · détachée : {i.cancelReason}
                       </li>
                     ))}
-                  </ul>
-                </div>
+                </ul>
               )}
-              {canManage && (
-                <details className="rounded-xl border border-border bg-surface-2/60 p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-accent">
-                    Déposer ou saisir la facture
-                  </summary>
-                  <div className="mt-3">
-                    <InvoiceForm issueId={issue.id} today={today} />
-                  </div>
-                </details>
-              )}
-            </>
-          )}
-          {invoices.some((i) => i.cancelledAt) && (
-            <ul className="mt-3 space-y-1 text-xs text-muted">
-              {invoices
-                .filter((i) => i.cancelledAt)
-                .map((i) => (
-                  <li key={i.id} className="line-through decoration-muted/60">
-                    {i.repairer ?? "?"} · {amounts(i.amountHt, i.amountTtc)} — détachée : {i.cancelReason}
-                  </li>
-                ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card className="min-w-0">
-          <CardTitle>Interventions</CardTitle>
-          {interventions.length > 0 && (
-            <ul className="mb-4 divide-y divide-border text-sm">
-              {interventions.map(({ i, by }) => (
-                <li key={i.id} className={`py-3 ${i.cancelledAt ? "opacity-50" : ""}`}>
-                  <p className="font-medium">
-                    {i.performedOn.split("-").reverse().join("/")} · {interventionKindLabel(i.kind)}
-                    {i.costHt && ` · ${formatEUR(Money.of(i.costHt))} HT`}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {i.description}
-                    {i.provider && ` · ${i.provider}`} · saisi par {by}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {active && interventions.some((x) => x.i.costHt && !x.i.cancelledAt) && (
-            <p className="mb-3 text-xs text-muted">
-              Le coût de ces interventions n&apos;est pas compté : la facture rattachée fait foi.
-            </p>
-          )}
-          {canManage ? (
-            <InterventionForm
-              equipment={[{ id: issue.equipmentId, name: issue.equipmentName }]}
-              kinds={INTERVENTION_KINDS}
-              issueId={issue.status !== "resolu" ? issue.id : undefined}
-              today={today}
-              defaultKind="curative"
-            />
-          ) : (
-            !interventions.length && <p className="text-sm text-muted">Aucune intervention enregistrée.</p>
-          )}
-        </Card>
+            </Card>
+          </div>
+        )}
       </div>
     </>
   );

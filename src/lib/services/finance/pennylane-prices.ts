@@ -7,6 +7,7 @@
  * Pennylane reste la comptabilité officielle (lecture seule). Fonctions publiques : permission, filtrage organization_id,
  * contrôle d'établissement, audit pour toute écriture.
  */
+import { setImmediate } from "node:timers/promises";
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -15,7 +16,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   linkKey,
   looksLikeProduct,
-  matchInvoiceLine,
+  invoiceLineMatcher,
   priceInStockUnit,
   type ItemForMatch,
 } from "@/lib/stock/invoice-line-pricing";
@@ -45,7 +46,7 @@ async function itemsForMatch(organizationId: string, dbx: DB): Promise<ItemForMa
     .where(and(eq(I.organizationId, organizationId), isNull(I.archivedAt)));
   if (!items.length) return [];
   const labels = await dbx
-    .selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label })
+    .select({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label })
     .from(schema.purchaseInvoiceLines)
     .where(
       and(
@@ -53,6 +54,9 @@ async function itemsForMatch(organizationId: string, dbx: DB): Promise<ItemForMa
         sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
       ),
     )
+    // Les libellés les plus courants d'abord : le plafond gardait des lignes au hasard, et le rapprochement changeait (C12-113).
+    .groupBy(schema.purchaseInvoiceLines.itemId, schema.purchaseInvoiceLines.label)
+    .orderBy(sql`count(*) DESC`, schema.purchaseInvoiceLines.itemId, schema.purchaseInvoiceLines.label)
     .limit(5000);
   const offers = await dbx
     .select({
@@ -65,7 +69,10 @@ async function itemsForMatch(organizationId: string, dbx: DB): Promise<ItemForMa
   const aliases = new Map<string, string[]>(),
     refs = new Map<string, string[]>();
   const push = (m: Map<string, string[]>, k: string | null, v: string | null) => {
-    if (k && v) m.set(k, [...(m.get(k) ?? []), v]);
+    if (!k || !v) return;
+    const list = m.get(k);
+    if (list) list.push(v);
+    else m.set(k, [v]);
   };
   for (const l of labels) push(aliases, l.itemId, l.label);
   for (const o of offers) {
@@ -135,12 +142,15 @@ export async function refreshPennylanePricesUnchecked(
     invoicesWithLines(organizationId, establishmentId, dbx),
   ]);
   const byId = new Map(items.map((i) => [i.id, i]));
+  const match = invoiceLineMatcher(items, links);
   const rows: (typeof schema.pennylaneItemPrices.$inferInsert)[] = [];
   let toConfirm = 0,
     unpriced = 0;
-  for (const inv of invoices) {
+  for (const [n, inv] of invoices.entries()) {
+    // Les autres demandes passent pendant la relecture de plusieurs années de factures.
+    if (n % 50 === 49) await setImmediate();
     (inv.lines ?? []).forEach((line: RecordLine, idx) => {
-      const m = matchInvoiceLine(line, inv.supplier, items, links);
+      const m = match(line, inv.supplier);
       if (m.kind === "a_confirmer") {
         toConfirm++;
         return;
@@ -210,10 +220,12 @@ export async function pennylanePriceReview(ctx: AccessContext, establishmentId: 
     invoicesWithLines(ctx.organizationId, establishmentId, dbx),
   ]);
   const byId = new Map(items.map((i) => [i.id, i]));
+  const match = invoiceLineMatcher(items, links);
   const groups = new Map<string, ReviewRow>();
-  for (const inv of invoices)
+  for (const [n, inv] of invoices.entries()) {
+    if (n % 50 === 49) await setImmediate();
     for (const line of inv.lines ?? []) {
-      const m = matchInvoiceLine(line, inv.supplier, items, links);
+      const m = match(line, inv.supplier);
       if (m.kind !== "a_confirmer") continue;
       const key = linkKey(inv.supplier, line.label);
       const g = groups.get(key);
@@ -239,10 +251,20 @@ export async function pennylanePriceReview(ctx: AccessContext, establishmentId: 
         })),
       });
     }
+  }
   const P = schema.pennylaneItemPrices,
     I = schema.purchaseItems;
+  // Dernier prix de chaque article, sur toutes les factures : les 2 000 dernières lignes seulement étaient lues, un article
+  // acheté avant elles disparaissait de la liste et le compte s'arrêtait à 2 000 (C19-189).
+  const mine = and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId));
+  const counts = await dbx
+    .select({ itemId: P.itemId, n: sql<number>`count(*)::int` })
+    .from(P)
+    .where(mine)
+    .groupBy(P.itemId);
+  const lines = new Map(counts.map((c) => [c.itemId, c.n]));
   const linked = await dbx
-    .select({
+    .selectDistinctOn([P.itemId], {
       itemId: P.itemId,
       name: I.name,
       unit: I.unit,
@@ -254,20 +276,14 @@ export async function pennylanePriceReview(ctx: AccessContext, establishmentId: 
     })
     .from(P)
     .innerJoin(I, eq(I.id, P.itemId))
-    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)))
-    .orderBy(desc(P.invoiceDate))
-    .limit(2000);
-  // Dernier prix par article (les lignes sont triées de la plus récente à la plus ancienne).
-  const latest = new Map<string, (typeof linked)[number] & { lines: number }>();
-  for (const l of linked) {
-    const cur = latest.get(l.itemId);
-    if (cur) cur.lines++;
-    else latest.set(l.itemId, { ...l, lines: 1 });
-  }
+    .where(mine)
+    .orderBy(P.itemId, desc(P.invoiceDate), desc(P.lineIndex), desc(P.recordId));
   return {
     invoices: invoices.length,
-    linkedLines: linked.length,
-    latest: [...latest.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    linkedLines: counts.reduce((t, c) => t + c.n, 0),
+    latest: linked
+      .map((l) => ({ ...l, lines: lines.get(l.itemId) ?? 1 }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fr")),
     toConfirm: [...groups.values()].sort(
       (a, b) => b.lastDate.localeCompare(a.lastDate) || b.occurrences - a.occurrences,
     ),

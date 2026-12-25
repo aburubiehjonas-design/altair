@@ -83,7 +83,10 @@ describe("Chaîne d'inventaires (FIN-RESULT-001)", () => {
       chain: null,
       reason: "aucun inventaire validé le 30/11/2026 ou après",
     });
-    expect(inventoryChain([], nov).chain).toBeNull();
+    expect(inventoryChain([], nov)).toEqual({
+      chain: null,
+      reason: "aucun inventaire validé avant le 01/11/2026, ni à partir du 30/11/2026",
+    });
   });
 });
 
@@ -226,6 +229,16 @@ describe("Coût des marchandises par variation de stock", () => {
     expect(r.cogsMethod.method).toBe("mixed");
     expect(r.costOfGoods.value).toBe("170.00");
     expect(r.foodCostRatio.formula).toMatch(/consommation ou achats selon l'établissement/);
+  });
+
+  it("deux restaurants sans inventaire : le même avertissement n'est écrit qu'une fois", () => {
+    const c = run([], [buy("F1", "2026-11-10", "100"), buy("G1", "2026-11-10", "70", "food", "E2")], ["E1", "E2"]);
+    expect(c.detail[0]!.reason).toBe(c.detail[1]!.reason);
+    for (const f of Object.values(result(c)).filter((v) => Array.isArray((v as { warnings?: unknown })?.warnings))) {
+      const { warnings } = f as { warnings: string[] };
+      expect(new Set(warnings).size).toBe(warnings.length);
+    }
+    expect(result(c).operatingResult.warnings).toContain(c.detail[0]!.reason);
   });
 
   it("aucun flottant : montants en chaînes décimales, cohérents au centime avec Money", () => {

@@ -11,8 +11,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, isClock, normalizeLabelKey, periodsOverlap } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class SalesSettingsError extends DomainError {}
 
@@ -77,8 +78,10 @@ export async function saveFamily(
   dbx: DB = defaultDb,
 ) {
   assertOrgWide(ctx);
+  if (input.id && !isUuid(input.id)) throw new SalesSettingsError("Famille introuvable.", { code: "introuvable" });
   const name = cleanName(input.name, 60, "de la famille");
   const F = schema.salesFamilies;
+  const renaming = !!input.id;
   const [clash] = await dbx
     .select({ id: F.id, archivedAt: F.archivedAt })
     .from(F)
@@ -88,14 +91,21 @@ export async function saveFamily(
   if (clash && clash.archivedAt && !input.id) input = { ...input, id: clash.id };
   else if (clash && clash.id !== input.id)
     throw new SalesSettingsError(`La famille « ${name} » existe déjà${clash.archivedAt ? " (archivée)" : ""}.`);
-  const sortOrder = Number.isInteger(input.sortOrder) ? input.sortOrder! : 0;
+  const asked = Number.isInteger(input.sortOrder) ? input.sortOrder! : null;
   return dbx.transaction(async (tx) => {
     if (input.id) {
       const [before] = await tx
         .select()
         .from(F)
-        .where(and(eq(F.id, input.id), eq(F.organizationId, ctx.organizationId)));
+        .where(and(eq(F.id, input.id), eq(F.organizationId, ctx.organizationId)))
+        .for("update");
       if (!before) throw new SalesSettingsError("Famille introuvable.", { code: "introuvable" });
+      // C07-074 : renommer depuis une page restée ouverte remettait la famille en service et reclassait les ventes passées.
+      if (renaming && before.archivedAt)
+        throw new SalesSettingsError(
+          `La famille « ${before.name} » vient d'être archivée. Pour la remettre en service, ajoutez-la de nouveau.`,
+        );
+      const sortOrder = asked ?? before.sortOrder;
       await tx
         .update(F)
         .set({ name, sortOrder, archivedAt: null })
@@ -111,10 +121,18 @@ export async function saveFamily(
       });
       return before.id;
     }
+    // Une nouvelle famille se range après les autres, pas en tête (C07-075).
+    const [last] = await tx
+      .select({ n: sql<number>`coalesce(max(${F.sortOrder}), 0)::int` })
+      .from(F)
+      .where(and(eq(F.organizationId, ctx.organizationId), isNull(F.archivedAt)));
+    const sortOrder = asked ?? (last?.n ?? 0) + 10;
     const [row] = await tx
       .insert(F)
       .values({ organizationId: ctx.organizationId, name, sortOrder, createdBy: ctx.userId })
+      .onConflictDoNothing()
       .returning({ id: F.id });
+    if (!row) throw new SalesSettingsError(`La famille « ${name} » existe déjà.`);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -130,7 +148,8 @@ export async function saveFamily(
 /** Crée les familles proposées absentes (au clic seulement) : aucune règle, aucun montant. */
 export async function createSuggestedFamilies(ctx: AccessContext, dbx: DB = defaultDb) {
   assertOrgWide(ctx);
-  const { families } = await listFamilies(ctx, { includeArchived: true }, dbx);
+  // Une famille archivée est restaurée (saveFamily) : sinon le bouton répondait « 0 famille créée ».
+  const { families } = await listFamilies(ctx, {}, dbx);
   const have = new Set(families.map((f) => f.name.toLowerCase()));
   let created = 0;
   for (const [i, name] of SUGGESTED_FAMILIES.entries()) {
@@ -143,6 +162,7 @@ export async function createSuggestedFamilies(ctx: AccessContext, dbx: DB = defa
 
 export async function archiveFamily(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertOrgWide(ctx);
+  if (!isUuid(id)) throw new SalesSettingsError("Famille introuvable.", { code: "introuvable" });
   const F = schema.salesFamilies;
   const [f] = await dbx
     .select()
@@ -166,7 +186,8 @@ export async function archiveFamily(ctx: AccessContext, id: string, now: Date = 
   });
 }
 
-export async function setFamilyRule(
+export const setFamilyRule = recommenceSiDoublon(setFamilyRuleUneFois);
+async function setFamilyRuleUneFois(
   ctx: AccessContext,
   input: { kind: "category" | "product"; label: string; familyId: string },
   dbx: DB = defaultDb,
@@ -260,10 +281,24 @@ export async function listUnmappedLabels(
     inArray(S.establishmentId, establishmentIds),
     gte(S.businessDate, since),
   );
-  const [cats, prods, rules] = await Promise.all([
-    dbx.selectDistinct({ v: S.category }).from(S).where(where).limit(500),
-    dbx.selectDistinct({ v: S.product }).from(S).where(where).limit(500),
-    dbx.select({ kind: R.matchKind, key: R.matchKey }).from(R).where(eq(R.organizationId, ctx.organizationId)),
+  const [labels, rules] = await Promise.all([
+    // Catégories et produits en une seule lecture des ventes (deux avant, C10-056).
+    dbx
+      .select({
+        category: S.category,
+        product: S.product,
+        isProduct: sql<boolean>`grouping(${S.category}) = 1`,
+      })
+      .from(S)
+      .where(where)
+      .groupBy(sql`grouping sets ((${S.category}), (${S.product}))`)
+      .orderBy(asc(S.category), asc(S.product)),
+    // C19-055 : une correspondance vers une famille archivée ne classe plus rien, le libellé redevient à classer.
+    dbx
+      .select({ kind: R.matchKind, key: R.matchKey })
+      .from(R)
+      .innerJoin(schema.salesFamilies, eq(schema.salesFamilies.id, R.familyId))
+      .where(and(eq(R.organizationId, ctx.organizationId), isNull(schema.salesFamilies.archivedAt))),
   ]);
   const mapped = new Set(rules.map((r) => `${r.kind}|${r.key}`));
   const pick = (kind: string, vals: { v: string | null }[]) => {
@@ -275,7 +310,16 @@ export async function listUnmappedLabels(
     }
     return [...out.values()].sort((a, b) => a.localeCompare(b, "fr"));
   };
-  return { categories: pick("category", cats), products: pick("product", prods) };
+  return {
+    categories: pick(
+      "category",
+      labels.filter((l) => !l.isProduct).map((l) => ({ v: l.category })),
+    ),
+    products: pick(
+      "product",
+      labels.filter((l) => l.isProduct).map((l) => ({ v: l.product })),
+    ),
+  };
 }
 
 export const since90Days = (today: string) => addDays(today, -90);
@@ -294,7 +338,8 @@ export async function listServicePeriods(ctx: AccessContext, establishmentIds: s
     .orderBy(asc(P.establishmentId), asc(P.sortOrder), asc(P.startTime));
 }
 
-export async function saveServicePeriod(
+export const saveServicePeriod = recommenceSiDoublon(saveServicePeriodUneFois);
+async function saveServicePeriodUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { id?: string; name: string; start: string; end: string },
@@ -307,19 +352,31 @@ export async function saveServicePeriod(
     end = input.end.trim().slice(0, 5);
   if (!isClock(start) || !isClock(end)) throw new SalesSettingsError("Heures attendues au format HH:MM (ex. 11:30).");
   if (start === end) throw new SalesSettingsError("Le début et la fin du service doivent être différents.");
+  if (input.id && !isUuid(input.id)) throw new SalesSettingsError("Service introuvable.", { code: "introuvable" });
   const P = schema.salesServicePeriods;
-  const others = (
-    await dbx
-      .select()
-      .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)))
-  ).filter((p) => p.id !== input.id);
-  const clash = others.find((p) => p.name.toLowerCase() === name.toLowerCase());
-  if (clash) throw new SalesSettingsError(`Le service « ${name} » existe déjà pour cet établissement.`);
-  const overlap = others.find((p) => periodsOverlap({ start, end }, { start: p.startTime, end: p.endTime }));
-  if (overlap)
-    throw new SalesSettingsError(`Chevauchement avec « ${overlap.name} » (${overlap.startTime}–${overlap.endTime}).`);
   return dbx.transaction(async (tx) => {
+    // Deux personnes au même instant (C07-047) : l'une après l'autre, sinon deux services se chevauchent.
+    await tx
+      .select({ id: schema.establishments.id })
+      .from(schema.establishments)
+      .where(
+        and(
+          eq(schema.establishments.id, establishmentId),
+          eq(schema.establishments.organizationId, ctx.organizationId),
+        ),
+      )
+      .for("no key update");
+    const others = (
+      await tx
+        .select()
+        .from(P)
+        .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)))
+    ).filter((p) => p.id !== input.id);
+    const clash = others.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (clash) throw new SalesSettingsError(`Le service « ${name} » existe déjà pour cet établissement.`);
+    const overlap = others.find((p) => periodsOverlap({ start, end }, { start: p.startTime, end: p.endTime }));
+    if (overlap)
+      throw new SalesSettingsError(`Chevauchement avec « ${overlap.name} » (${overlap.startTime}–${overlap.endTime}).`);
     if (input.id) {
       const [before] = await tx
         .select()
@@ -375,6 +432,7 @@ export async function deleteServicePeriod(
 ) {
   assertPermission(ctx, "sales.import");
   await requireEstablishment(ctx, establishmentId, dbx);
+  if (!isUuid(id)) throw new SalesSettingsError("Service introuvable.", { code: "introuvable" });
   const P = schema.salesServicePeriods;
   const [p] = await dbx
     .select()

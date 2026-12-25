@@ -139,6 +139,7 @@ export const CORRECTIVE_SOURCES = [
   { code: "huile", label: "Huile de friture non conforme" },
   { code: "temperature_produit", label: "Température produit non conforme" },
   { code: "refroidissement", label: "Refroidissement rapide non conforme" },
+  { code: "liste_controle", label: "Point non conforme d'une liste de contrôle" },
 ] as const;
 export type CorrectiveSource = (typeof CORRECTIVE_SOURCES)[number]["code"];
 export const correctiveSourceLabel = (c: string) => CORRECTIVE_SOURCES.find((s) => s.code === c)?.label ?? c;
@@ -146,3 +147,27 @@ export const correctiveSourceLabel = (c: string) => CORRECTIVE_SOURCES.find((s) 
 /** Jour précédent (AAAA-MM-JJ). */
 export const previousDay = (day: string) =>
   new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/** Page de l'enregistrement à l'origine d'un écart, quand il en a une à lui (contre-audit CA01-02). */
+export function correctiveSourceHref(source: string, sourceId: string | null): string | null {
+  if (!sourceId) return null;
+  if (source === "liste_controle") return `/haccp/checklists/resultats/${sourceId}`;
+  if (source === "refroidissement") return `/haccp/refroidissement/${sourceId}`;
+  return null;
+}
+
+const REFUS_MAX = 700;
+/** Points refusés d'une liste, sans jamais couper au milieu : au-delà, le nombre restant est annoncé. */
+export function refusedPointsText(points: readonly { label: string; comment?: string | null }[]): string {
+  if (points.length === 1) return points[0]!.comment ?? "";
+  let text = "";
+  for (const [i, p] of points.entries()) {
+    const next = `${text ? `${text} ; ` : ""}${p.label} : ${p.comment ?? "—"}`;
+    if (i > 0 && next.length > REFUS_MAX) {
+      const left = points.length - i;
+      return `${text} ; et ${left} ${left > 1 ? "autres points" : "autre point"} dans la liste`;
+    }
+    text = next;
+  }
+  return text;
+}

@@ -12,15 +12,18 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { toRows } from "./rows";
+import { shrinkImages } from "./shrink-images";
+import { carryGuide, emptyGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
-import { readFile, writeFile, stat } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { open, readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { zipSync } from "fflate";
+import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import fontkit from "@pdf-lib/fontkit";
 import {
   LineCapStyle,
   PDFDocument,
-  PDFHexString,
   beginText,
   clip,
   endPath,
@@ -32,65 +35,113 @@ import {
   setFillingRgbColor,
   setFontAndSize,
   setTextMatrix,
-  showText,
+  PDFOperator,
+  PDFOperatorNames,
   PDFName,
+  PDFStream,
   PDFDict,
   PDFArray,
+  PDFHexString,
+  PDFString,
   StandardFonts,
   degrees,
   rgb,
+  drawImage,
+  type PDFFont,
   type PDFObject,
 } from "pdf-lib";
+import { settleLayer } from "./ocr-layer";
+import { openPdf } from "./open-pdf";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
-import { alignShift, docFonts, encodeWith, fontVerdict, textFreeCopy, textWidth, type FontVerdict } from "./text-edit";
+import {
+  alignShift,
+  docFonts,
+  encodeWith,
+  fontVerdict,
+  keptSpacing,
+  lineSize,
+  spacedText,
+  textFreeCopy,
+  textWidth,
+  type FontVerdict,
+} from "./text-edit";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
-import { PdfEngineError, oneJobAtATime, qpdfArgFile, runEngine, withWorkDir } from "./exec";
+import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
+import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
+import { fullPagePlacement, pageView } from "./geometry";
+import { canWrite, plainFonts } from "./plain-font";
+import { withFoundTable } from "./xref-rescue";
+import {
+  PDF_MIME,
+  assertLang,
+  embedImage,
+  imageForOcr,
+  eraseImages,
+  mapLanes,
+  type EmbeddedImage,
+  ocrImageFile,
+  pageForOcr,
+  pageImage,
+  parseTesseractTsv,
+  pdfOut,
+  qpdfOk,
+  rewriteClean,
+  stem,
+  stripMetadata,
+  photoPages,
+  uprightCanvas,
+  uprightForOcr,
+  type UprightImage,
+  withPdfLib,
+  type OcrWord,
+  type Opts,
+  type Produced,
+  type ToolRun,
+} from "./helpers";
+import { hasPhotoTraces } from "./photo-metadata";
+import { caviarder, pageList, parseBbox } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
 import {
+  IMAGES_MAX_TOTAL_BYTES,
   IMAGE_MAX_PIXELS,
-  IMAGE_MAX_SIDE,
   OCR_MAX_PAGES_PER_JOB,
   RENDER_MAX_PAGES,
   TARGET_SIZE_MAX_ATTEMPTS,
   frBytes,
 } from "./limits";
-import { hasActiveContent, normalizedWords, parsePageRanges, splitPages } from "./parse";
-import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
-import { checkImage, checkPdf, listFiles, pageInk, qcVerdict, samplePages, type QcCheck } from "./qc";
+import { changedShare, hasInk, isBlankScan, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
+import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
+import {
+  isOwnerPassword,
+  passwordRoles,
+  prepareFile,
+  preparePdf,
+  requirePdfPermission,
+  type InputFile,
+  type PreparedPdf,
+} from "./prepare";
+import { checkImage, checkPdf, listFiles, pageInk, pageRuns, qcVerdict, type QcCheck } from "./qc";
+import { layersOff } from "./hidden";
+import { joinedContent, joinedFiles } from "./attachments";
+import { onPages } from "./signature-verdict";
+import { compareWithSigned } from "./signed-changes";
 import { verifySignatures, type SignatureReport } from "./signatures";
-import { lineDiff, type DiffLine } from "./diff";
+import { lineDiff, pairPages, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
-import { isImageFormat, type RealFormat } from "./sniff";
-import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { pdfVersExcel } from "./excel";
+import { loadImageSafe } from "@/lib/images/safe-image";
+import { type RealFormat } from "./sniff";
+import { removeLines } from "./text-remove";
 
-export interface Produced {
-  name: string;
-  path: string;
-  mime: string;
-  checks: QcCheck[];
-}
-
-export interface ToolRun {
-  outputs: Produced[];
-  /** Phrases courtes montrées à côté du résultat (limites, choix du moteur, ce qui n'a pas pu être fait). */
-  notes: string[];
-  /** Données de rapport (analyse, OCR, vérification, comparaison). */
-  data?: unknown;
-  /** Moteurs réellement utilisés. */
-  engines: string[];
-}
-
-type Opts = Record<string, string>;
-const PDF_MIME = "application/pdf";
-const stem = (name: string) =>
-  basename(name)
-    .replace(/\.[^.]+$/, "")
-    .slice(0, 80) || "document";
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
-const optNum = (o: Opts, k: string, d: number, min: number, max: number) => {
-  const n = Number(o[k]);
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : d;
+/** Réglage chiffré : un nombre refusé est dit, jamais remplacé en silence par un autre. */
+const optNum = (o: Opts, k: string, d: number, min: number, max: number, label: string, whole = true) => {
+  const r = parseSetting(o[k], d, min, max, whole);
+  if (r === null)
+    throw new PdfEngineError(
+      `${label} : indiquez un nombre${whole ? " entier" : ""} entre ${String(min).replace(".", ",")} et ${max}.`,
+    );
+  return r;
 };
 
 function pagesOrThrow(input: string | undefined, total: number, emptyMeansAll = true): number[] {
@@ -100,63 +151,107 @@ function pagesOrThrow(input: string | undefined, total: number, emptyMeansAll = 
   return r.pages;
 }
 
-async function inkOf(dir: string, p: PreparedPdf): Promise<(number | null)[]> {
-  // Encre de chaque page de la source (rendu 24 ppp) : sert à repérer une page devenue blanche par erreur.
-  const pages = samplePages(p.info.pages, 400);
-  const ink = await pageInk(dir, p.path, pages);
-  const all: (number | null)[] = Array(p.info.pages).fill(null);
-  pages.forEach((pg, i) => (all[pg - 1] = ink[i]!));
-  return all;
-}
+/** Encre des pages de la source, mesurée par le contrôle seulement pour les pages sorties blanches. */
+const inkOf = (dir: string, p: PreparedPdf) => (pages: number[]) => pageInk(dir, p.path, pages);
 
-async function qpdfOk(dir: string, args: string[], what: string) {
-  const r = await runEngine("qpdf", args, { cwd: dir });
-  if (r.code !== 0 && r.code !== 3)
-    throw new PdfEngineError(
-      `${what} : qpdf a échoué (code ${r.code}${r.stderr.trim() ? `, ${r.stderr.trim().split("\n")[0]!.slice(0, 160)}` : ""}).`,
-    );
-}
+/** Fichiers déjà compressés : les recompresser bloquait tout le serveur plusieurs secondes sans rien gagner. */
+const PACKED = /\.(pdf|png|jpe?g|webp|tiff?|gif|jp2|zip|docx|xlsx|pptx)$/i;
 
-async function pdfOut(
+/** Archive écrite au fil de l'eau : un seul fichier en mémoire à la fois. */
+async function zipOut(
   dir: string,
-  path: string,
+  files: { name: string; read: () => Promise<Uint8Array> }[],
   name: string,
-  src: PreparedPdf | null,
-  expect: Parameters<typeof checkPdf>[2] = {},
 ): Promise<Produced> {
-  const checks = await checkPdf(dir, path, {
-    sourceTextPages: src?.textPages ?? null,
-    ...expect,
-  });
-  return { name, path, mime: PDF_MIME, checks };
-}
-
-function zipOut(dir: string, files: { name: string; data: Uint8Array }[], name: string): Promise<Produced> {
-  const used = new Set<string>();
-  const entries: Record<string, Uint8Array> = {};
-  for (const f of files) {
-    let n = f.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "fichier";
-    while (used.has(n)) n = `1-${n}`;
-    used.add(n);
-    entries[n] = f.data;
-  }
-  const zip = zipSync(entries, { level: 6 });
   const path = join(dir, `sortie-${Date.now()}.zip`);
-  return writeFile(path, zip).then(() => ({
+  const file = await open(path, "w");
+  const used = new Set<string>();
+  let failed: Error | null = null;
+  let parts: Uint8Array[] = [];
+  const zip = new Zip((err, part) => {
+    if (err) failed = err;
+    else parts.push(part);
+  });
+  const flush = async () => {
+    if (failed) throw new PdfEngineError("L'archive n'a pas pu être écrite.");
+    const ready = parts;
+    parts = [];
+    for (const p of ready) await file.write(p);
+  };
+  try {
+    for (const f of files) {
+      let n = f.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "fichier";
+      while (used.has(n)) n = `1-${n}`;
+      used.add(n);
+      const entry = PACKED.test(n) ? new ZipPassThrough(n) : new ZipDeflate(n, { level: 6 });
+      zip.add(entry);
+      entry.push(await f.read(), true);
+      await flush();
+    }
+    zip.end();
+    await flush();
+  } finally {
+    await file.close();
+  }
+  return {
     name,
     path,
     mime: "application/zip",
     checks: [
       {
         label: "Archive",
-        status: zip.length > 22 ? "ok" : "echec",
+        status: files.length ? "ok" : "echec",
         detail: `${files.length} fichier${files.length > 1 ? "s" : ""}`,
       },
-    ] as QcCheck[],
-  }));
+    ],
+  };
+}
+
+/** Fichiers proposés un par un au plus ; au-delà, seulement l'archive (une liste de 1 000 liens ne sert à personne). */
+const SEPARATE_FILES_MAX = 100;
+
+/**
+ * Ajoute l'archive de tous les fichiers. Un fichier refusé par le contrôle n'y entre jamais : il reste dans la liste,
+ * avec son problème expliqué, et l'archive dit qu'il manque.
+ */
+async function withZip(dir: string, outputs: Produced[], name: string): Promise<Produced[]> {
+  if (outputs.length < 2) return outputs;
+  const failed = outputs.filter((x) => qcVerdict(x.checks) === "echec");
+  const good = outputs.filter((x) => !failed.includes(x));
+  if (good.length < 2) return outputs;
+  const zip = await zipOut(
+    dir,
+    good.map((x) => ({ name: x.name, read: () => readFile(x.path) })),
+    name,
+  );
+  const warned = good.filter((x) => qcVerdict(x.checks) === "attention");
+  if (failed.length || warned.length)
+    zip.checks.push({
+      label: "Contrôle des fichiers",
+      status: "attention",
+      detail: [
+        failed.length ? `${pluriel(failed.length, "fichier")} en échec, absents de l'archive` : "",
+        warned.length
+          ? `à relire : ${warned
+              .slice(0, 5)
+              .map((x) => x.name)
+              .join(", ")}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ; "),
+    });
+  return outputs.length > SEPARATE_FILES_MAX ? [...failed, zip] : [...outputs, zip];
 }
 
 // ───────────────────────────── Organiser ─────────────────────────────
+
+const range = (p: PreparedPdf) => Array.from({ length: p.info.pages }, (_, i) => i + 1);
+
+/** Signets et liens du document `p` remis dans un fichier fait de ses pages `pages`. */
+async function keepGuide(guide: Guide | null, file: string, pages: number[]) {
+  if (guide) await carryGuide(file, [{ guide, pages }]);
+}
 
 async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const pdfs: PreparedPdf[] = [];
@@ -166,49 +261,109 @@ async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     pdfs.push(p);
   }
   const out = join(dir, "fusion.pdf");
-  await qpdfOk(dir, ["--empty", "--pages", ...pdfs.map((p) => p.path), "--", out], "Fusion");
+  // qpdf ne garde pas le réglage des calques : un calque éteint par l'auteur réapparaîtrait dans la fusion.
+  const files: string[] = [];
+  for (const [i, p] of pdfs.entries()) files.push(await tagLayers(p.path, join(dir, `calques-${i}.pdf`)));
+  // Fichiers joints (XML d'une Factur-X) repris eux aussi ; un préfixe départage deux noms identiques.
+  const joined = pdfs.flatMap((p, i) =>
+    p.info.attachments.length ? ["--copy-attachments-from", p.path, `--prefix=${i + 1}-`, "--"] : [],
+  );
+  await qpdfOk(dir, ["--empty", "--pages", ...files, "--", ...joined, out], "Fusion");
   const total = pdfs.reduce((s, p) => s + p.info.pages, 0);
+  // Un signet par document, et dessous ceux qu'il avait déjà.
+  const parts: Part[] = [];
+  for (const p of pdfs) parts.push({ guide: (await guideOf(p)) ?? emptyGuide(), pages: range(p), title: stem(p.name) });
+  const marked = await carryGuide(out, parts);
   const text = pdfs.flatMap((p) => p.textPages);
   return {
     outputs: [
       await pdfOut(dir, out, `${stem(inputs[0]!.name)}-fusion.pdf`, null, { pages: total, sourceTextPages: text }),
     ],
-    notes: [`${pdfs.length} documents, ${total} pages, dans l'ordre choisi.`],
+    notes: [
+      `${pdfs.length} documents, ${total} pages, dans l'ordre choisi.`,
+      marked
+        ? "Un signet mène au début de chaque document ; leurs propres signets sont gardés."
+        : "Document trop lourd pour y remettre les signets.",
+    ],
     engines: ["qpdf"],
   };
+}
+
+/** Découpe régulière : qpdf ne recopie pas les fichiers joints ; un morceau choisi, lui, les garde tous. */
+function leftBehind(p: PreparedPdf, kept = false): string[] {
+  const n = p.info.attachments.length;
+  if (!n) return [];
+  return kept
+    ? [`${pluriel(n, "fichier joint gardé", "fichiers joints gardés")} dans chaque morceau.`]
+    : [`${pluriel(n, "fichier joint reste", "fichiers joints restent")} dans l'original seulement.`];
 }
 
 async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "assemble");
-  const size = optNum(o, "taille", 1, 1, 1000);
+  if (o.decoupe === "plages") return diviserPlages(dir, p, o.plages ?? "");
+  const size = optNum(o, "taille", 1, 1, 1000, "Pages par fichier");
   if (p.info.pages <= size)
     throw new PdfEngineError(`Le document n'a que ${pluriel(p.info.pages, "page")} : rien à diviser.`);
-  await qpdfOk(dir, [p.path, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
+  // Un calque éteint le reste dans chaque morceau.
+  const source = await tagLayers(p.path, join(dir, "calques.pdf"));
+  await qpdfOk(dir, [source, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
   const parts = await listFiles(dir, "part-");
-  const outputs: Produced[] = [];
-  for (const [i, path] of parts.entries()) {
+  const guide = (await guideOf(p)) ?? (source === p.path ? null : emptyGuide());
+  const outputs = await mapLanes(parts, async (path, i) => {
     const from = i * size + 1;
     const to = Math.min(p.info.pages, from + size - 1);
+    reportStep(`Contrôle du fichier ${i + 1} sur ${parts.length}`);
     const map = Array.from({ length: to - from + 1 }, (_, k) => from + k);
-    outputs.push(
-      await pdfOut(dir, path, `${stem(p.name)}-p${from}${to > from ? `-${to}` : ""}.pdf`, p, {
-        pages: map.length,
-        pageMap: map,
-      }),
-    );
-  }
-  if (outputs.length > 1)
-    outputs.push(
-      await zipOut(
-        dir,
-        await Promise.all(outputs.map(async (x) => ({ name: x.name, data: await readFile(x.path) }))),
-        `${stem(p.name)}-pages.zip`,
-      ),
-    );
+    await keepGuide(guide, path, map);
+    return pdfOut(dir, path, `${stem(p.name)}-p${from}${to > from ? `-${to}` : ""}.pdf`, p, {
+      pages: map.length,
+      pageMap: map,
+    });
+  });
   return {
-    outputs,
-    notes: [`${parts.length} fichiers de ${size} page${size > 1 ? "s" : ""} au plus.`],
+    outputs: await withZip(dir, outputs, `${stem(p.name)}-pages.zip`),
+    notes: [`${parts.length} fichiers de ${size} page${size > 1 ? "s" : ""} au plus.`, ...leftBehind(p)],
+    engines: ["qpdf"],
+  };
+}
+
+/** Découpe en morceaux choisis : « 1-3 ; 4-8 ; 9-fin » donne trois fichiers. */
+async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promise<ToolRun> {
+  const parts = plainDashes(plages)
+    .split(/[;\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!parts.length)
+    throw new PdfEngineError("Indiquez les morceaux, séparés par un point-virgule : 1-3 ; 4-8 ; 9-fin.");
+  if (parts.length > SEPARATE_FILES_MAX) throw new PdfEngineError(`${SEPARATE_FILES_MAX} morceaux au plus.`);
+  const used = new Set<number>();
+  const names = new Set<string>();
+  const guide = await guideOf(p);
+  const outputs = await mapLanes(parts, async (part, i) => {
+    reportStep(`Morceau ${i + 1} sur ${parts.length}`);
+    const pages = pagesOrThrow(part, p.info.pages);
+    pages.forEach((n) => used.add(n));
+    const label = part.replace(/\s+/g, "").replace(/[^\w,-]/g, "_");
+    let name = `${stem(p.name)}-p${label}`;
+    if (names.has(name)) name += `-morceau${i + 1}`;
+    names.add(name);
+    const out = join(dir, `morceau-${i + 1}.pdf`);
+    await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Découpe");
+    await keepGuide(guide, out, pages);
+    return pdfOut(dir, out, `${name}.pdf`, p, { pages: pages.length, pageMap: pages });
+  });
+  const left = p.info.pages - used.size;
+  return {
+    outputs: await withZip(dir, outputs, `${stem(p.name)}-morceaux.zip`),
+    notes: [
+      `${pluriel(parts.length, "fichier")}.`,
+      ...(parts.length === 1 && parts[0]!.includes(",")
+        ? ["La virgule réunit des pages dans un même fichier ; pour plusieurs fichiers, séparez par un point-virgule."]
+        : []),
+      ...(left ? [`${pluriel(left, "page")} du document ${left > 1 ? "ne sont" : "n'est"} dans aucun morceau.`] : []),
+      ...leftBehind(p, true),
+    ],
     engines: ["qpdf"],
   };
 }
@@ -217,8 +372,9 @@ async function reorder(dir: string, p: PreparedPdf, pages: number[], name: strin
   requirePdfPermission(p, "assemble");
   const out = join(dir, "pages.pdf");
   await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Pages");
+  await keepGuide(await guideOf(p), out, pages);
   return {
-    outputs: [await pdfOut(dir, out, name, p, { pages: pages.length, pageMap: pages, sourceInk: await inkOf(dir, p) })],
+    outputs: [await pdfOut(dir, out, name, p, { pages: pages.length, pageMap: pages, sourceInk: inkOf(dir, p) })],
     notes: [note],
     engines: ["qpdf"],
   };
@@ -230,18 +386,44 @@ async function extraire(dir: string, inputs: InputFile[], o: Opts) {
   return reorder(dir, p, pages, `${stem(p.name)}-extrait.pdf`, `${pluriel(pages.length, "page gardée")}.`);
 }
 
+/** Rendu où se cherchent les pages blanches : le grain d'un scan s'y fond, un mot seul y reste visible. */
+const BLANK_DPI = 72;
+
+/** Pages sans rien de visible ni texte : dos vierges d'un scan recto verso. */
+async function blankPages(dir: string, p: PreparedPdf): Promise<number[]> {
+  const found: number[] = [];
+  for (let from = 1; from <= p.info.pages; from += 20) {
+    const to = Math.min(p.info.pages, from + 19);
+    reportStep(`Recherche des pages blanches, page ${from} sur ${p.info.pages}`);
+    const seen = await renderPages(dir, p.viewPath, [[from, to]], BLANK_DPI, true);
+    for (const [n, page] of seen) if (!p.seenText[n - 1]?.trim() && isBlankScan(page)) found.push(n);
+  }
+  return found.sort((a, b) => a - b);
+}
+
 async function supprimer(dir: string, inputs: InputFile[], o: Opts) {
   const p = await preparePdf(dir, 0, inputs[0]!);
-  const drop = new Set(pagesOrThrow(o.pages, p.info.pages, false));
+  const search = optBool(o, "blanches", false);
+  const asked = search && !o.pages?.trim() ? [] : pagesOrThrow(o.pages, p.info.pages, false);
+  const blank = search ? await blankPages(dir, p) : [];
+  const drop = new Set([...asked, ...blank]);
+  if (!drop.size) throw new PdfEngineError("Aucune page blanche trouvée : le document est resté tel quel.");
   const keep = Array.from({ length: p.info.pages }, (_, i) => i + 1).filter((n) => !drop.has(n));
   if (!keep.length) throw new PdfEngineError("Toutes les pages seraient retirées : gardez au moins une page.");
-  return reorder(
+  const r = await reorder(
     dir,
     p,
     keep,
     `${stem(p.name)}-sans-pages.pdf`,
     `${pluriel(drop.size, "page retirée")}, ${pluriel(keep.length, "gardée")}.`,
   );
+  if (search)
+    r.notes.push(
+      blank.length
+        ? `Pages blanches retirées : ${pageList(blank)} du document d'origine.`
+        : "Aucune page blanche trouvée.",
+    );
+  return r;
 }
 
 async function organiser(dir: string, inputs: InputFile[], o: Opts) {
@@ -262,7 +444,7 @@ async function pivoter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "assemble");
   const angle = ["90", "180", "270"].includes(o.angle ?? "") ? o.angle! : "90";
-  const pages = pagesOrThrow(o.pages, p.info.pages);
+  const pages = [...new Set(pagesOrThrow(o.pages, p.info.pages))];
   const out = join(dir, "pivot.pdf");
   await qpdfOk(dir, [p.path, `--rotate=+${angle}:${pages.join(",")}`, out], "Rotation");
   return {
@@ -272,29 +454,6 @@ async function pivoter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   };
 }
 
-async function withPdfLib(
-  dir: string,
-  p: PreparedPdf,
-  edit: (doc: PDFDocument) => Promise<void> | void,
-): Promise<string> {
-  let doc: PDFDocument;
-  const bytes = await readFile(p.path);
-  // Flux compressés bornés avant pdf-lib (audit cyber CX-08) : une « bombe » PDF ne gonfle plus la mémoire du serveur.
-  if (!pdfLibCanLoad(bytes))
-    throw new PdfEngineError(
-      "Ce PDF est trop lourd à ouvrir dans l'éditeur : essayez d'abord « Compresser » ou « Réparer ».",
-    );
-  try {
-    doc = await PDFDocument.load(bytes, { updateMetadata: false });
-  } catch {
-    throw new PdfEngineError("Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».");
-  }
-  await edit(doc);
-  const out = join(dir, `edit-${Date.now()}.pdf`);
-  await writeFile(out, await doc.save({ useObjectStreams: true }));
-  return out;
-}
-
 async function pagesBlanches(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "assemble");
@@ -302,8 +461,8 @@ async function pagesBlanches(dir: string, inputs: InputFile[], o: Opts): Promise
   const out = await withPdfLib(dir, p, (doc) => {
     for (const a of after) {
       const ref = doc.getPage(a - 1);
-      const { width, height } = ref.getSize();
-      doc.insertPage(a, [width, height]);
+      const v = pageView(ref);
+      doc.insertPage(a, [v.box.width, v.box.height]).setRotation(degrees(v.rot));
     }
   });
   const map: number[] = [];
@@ -324,64 +483,122 @@ async function pagesBlanches(dir: string, inputs: InputFile[], o: Opts): Promise
   };
 }
 
+/** Agrandissement d'une écriture posée sur un plan (A2, A0…), où la taille d'une page A4 serait illisible. */
+const planScale = (v: { w: number; h: number }, from: number) => Math.max(1, Math.min(v.w, v.h) / from);
+
 async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
   const pos = o.position ?? "bas-centre";
   const fmt = o.format ?? "n/t";
+  const first = optNum(o, "premier", 1, 1, 9999, "Premier numéro");
+  // Couverture ou annexe laissée sans numéro : le compte ne porte que sur les pages choisies.
+  const chosen = [...new Set(pagesOrThrow(o.pages, p.info.pages))].sort((a, b) => a - b);
+  const last = first + chosen.length - 1;
+  const covered: number[] = [];
   const out = await withPdfLib(dir, p, async (doc) => {
     const font = await doc.embedFont(StandardFonts.Helvetica);
-    const total = doc.getPageCount();
-    doc.getPages().forEach((page, i) => {
-      const label = fmt === "n" ? `${i + 1}` : fmt === "page" ? `Page ${i + 1} sur ${total}` : `${i + 1} / ${total}`;
-      const { width, height } = page.getSize();
-      const size = 9;
+    const spots = chosen.map((n, i) => {
+      const label =
+        fmt === "n" ? `${first + i}` : fmt === "page" ? `Page ${first + i} sur ${last}` : `${first + i} / ${last}`;
+      const v = pageView(doc.getPage(n - 1));
+      const k = planScale(v.shown, 842);
+      const size = 9 * k;
       const w = font.widthOfTextAtSize(label, size);
-      const x = pos === "bas-centre" ? (width - w) / 2 : width - w - 28;
-      const y = pos === "haut-droite" ? height - 24 : 18;
-      page.drawText(label, { x, y, size, font, color: rgb(0.25, 0.25, 0.3) });
+      const x = pos === "bas-centre" ? (v.shown.w - w) / 2 : pos === "bas-gauche" ? 28 * k : v.shown.w - w - 28 * k;
+      return { n, label, v, x, w, size, y: pos === "haut-droite" ? v.shown.h - 24 * k : 18 * k };
     });
+    // Place déjà prise par un pied de page : dit à l'utilisateur, qui choisit un autre endroit.
+    for (let from = 0; from < spots.length; from += 20) {
+      const part = spots.slice(from, from + 20);
+      const seen = await renderPages(dir, p.viewPath, pageRuns(part.map((s) => s.n)), 48, true);
+      for (const { n, v, x, y, w, size } of part) {
+        const page = seen.get(n);
+        const top = v.shown.h - y - size;
+        if (page && hasInk(page, 48 / 72, { x0: x, y0: top, x1: x + w, y1: top + size * 1.2 })) covered.push(n);
+      }
+    }
+    for (const { n, label, v, x, y, size } of spots) {
+      const at = v.at(x, y);
+      doc.getPage(n - 1).drawText(label, {
+        x: at.x,
+        y: at.y,
+        size,
+        font,
+        color: rgb(0.25, 0.25, 0.3),
+        rotate: degrees(v.rot),
+      });
+    }
   });
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-numerote.pdf`, p, { pages: p.info.pages })],
-    notes: ["Numéros ajoutés par-dessus le contenu, sans rien déplacer."],
-    engines: ["pdf-lib"],
+    notes: [
+      chosen.length === p.info.pages
+        ? "Numéros ajoutés par-dessus le contenu, sans rien déplacer."
+        : `${pluriel(chosen.length, "page numérotée", "pages numérotées")} sur ${p.info.pages}, sans rien déplacer.`,
+      ...(covered.length
+        ? [
+            `Le numéro touche un texte ou un dessin déjà présent ${covered.length > 1 ? `sur ${covered.length} pages (à partir de la page ${covered[0]})` : `à la page ${covered[0]}`} : choisissez une autre position.`,
+          ]
+        : []),
+    ],
+    engines: ["pdf-lib", "Poppler"],
   };
 }
-
 async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
   const text = (o.texte ?? "COPIE").trim().slice(0, 60) || "COPIE";
-  const opacity = optNum(o, "opacite", 15, 5, 60) / 100;
+  const opacity = optNum(o, "opacite", 15, 5, 60, "Opacité") / 100;
+  const chosen = [...new Set(pagesOrThrow(o.pages, p.info.pages))];
   const out = await withPdfLib(dir, p, async (doc) => {
-    const font = await doc.embedFont(StandardFonts.HelveticaBold);
-    try {
-      font.encodeText(text);
-    } catch {
+    const font = await plainFonts(doc, true)(text);
+    if (!font)
       throw new PdfEngineError("Ce texte contient des caractères que la police du filigrane ne sait pas écrire.");
-    }
-    for (const page of doc.getPages()) {
-      const { width, height } = page.getSize();
-      const size = Math.min(96, (Math.hypot(width, height) * 0.7) / Math.max(4, text.length * 0.6));
+    for (const n of chosen) {
+      const page = doc.getPage(n - 1);
+      const v = pageView(page);
+      const { w: width, h: height } = v.shown;
+      const size = Math.min(
+        96 * planScale(v.shown, 595),
+        (Math.hypot(width, height) * 0.7) / Math.max(4, text.length * 0.6),
+      );
       const w = font.widthOfTextAtSize(text, size);
       const ang = Math.atan2(height, width);
+      const at = v.at(
+        width / 2 - (w / 2) * Math.cos(ang) + (size / 3) * Math.sin(ang),
+        height / 2 - (w / 2) * Math.sin(ang) - (size / 3) * Math.cos(ang),
+      );
       page.drawText(text, {
-        x: width / 2 - (w / 2) * Math.cos(ang) + (size / 3) * Math.sin(ang),
-        y: height / 2 - (w / 2) * Math.sin(ang) - (size / 3) * Math.cos(ang),
+        x: at.x,
+        y: at.y,
         size,
         font,
         color: rgb(0.55, 0.1, 0.12),
         opacity,
-        rotate: degrees((ang * 180) / Math.PI),
+        rotate: degrees((ang * 180) / Math.PI + v.rot),
       });
     }
   });
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-filigrane.pdf`, p, { pages: p.info.pages, minRetention: 0.95 })],
-    notes: [`« ${text} » à ${Math.round(opacity * 100)} % d'opacité sur chaque page.`],
+    notes: [
+      `« ${text} » à ${Math.round(opacity * 100)} % d'opacité sur ${chosen.length === p.info.pages ? "chaque page" : pluriel(chosen.length, "page")}.`,
+    ],
     engines: ["pdf-lib"],
   };
+}
+
+/** Police des champs remplis, si Helvetica ne sait pas écrire leur texte. */
+async function fieldFont(doc: PDFDocument, fields: { v: string }[]): Promise<PDFFont | undefined> {
+  const font = await plainFonts(doc)(fields.map((f) => f.v).join("\n"));
+  return font && !Object.values<string>(StandardFonts).includes(font.name) ? font : undefined;
+}
+
+/** Première ligne qu'aucune police ne sait écrire. */
+async function firstUnwritable(rows: string[], fontFor: (t: string) => Promise<PDFFont | null>): Promise<string> {
+  for (const row of rows) if (!(await fontFor(row))) return row;
+  return rows[0]!;
 }
 
 /** Police de remplacement, dite au résultat comme elle l'a été avant l'enregistrement. */
@@ -401,7 +618,9 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const edits = parseEdits(o.modifs ?? "", p.info.pages);
   const masks = edits.filter((e) => e.t === "masquer").length;
   const replaced = edits.filter((e) => e.t === "remplacer").length;
-  const { out, fontNotes } = await applyEdits(dir, p, edits);
+  const { out, fontNotes, removed, tight, kept } = await applyEdits(dir, p, edits, inputs.slice(1));
+  const covered = replaced - removed.length;
+  const gone = edits.filter((e) => e.t === "image-doc" && (e.d || e.i !== undefined)).length;
   const count = (t: string) => edits.filter((e) => e.t === t).length;
   const parts = [
     ["texte", "texte", "textes"],
@@ -410,18 +629,43 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     ["forme", "forme", "formes"],
     ["masquer", "masque", "masques"],
     ["remplacer", "ligne de texte réécrite", "lignes de texte réécrites"],
+    ["note", "note", "notes"],
+    ["image", "image ajoutée", "images ajoutées"],
+    ["image-doc", "image du document changée", "images du document changées"],
+    ["champ", "champ rempli", "champs remplis"],
   ]
     .map(([t, one, many]) => (count(t!) ? pluriel(count(t!), one!, many) : ""))
     .filter(Boolean)
     .join(", ");
+  const output = await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, {
+    pages: p.info.pages,
+    minRetention: 0.95,
+    removedLines: removed.map((e) => ({ p: e.p, text: e.o })),
+  });
+  if (tight.length)
+    output.checks.push({
+      label: "Champs du formulaire",
+      status: "attention",
+      detail: `texte plus grand que son cadre, une partie ne se voit pas : ${tight
+        .slice(0, 5)
+        .map((n) => `« ${n} »`)
+        .join(", ")}`,
+    });
   return {
-    outputs: [await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, { pages: p.info.pages, minRetention: 0.95 })],
+    outputs: [output],
     notes: [
-      `Ajouté par-dessus le contenu : ${parts}.`,
-      ...fontNotes,
-      ...(replaced
+      `Modifications : ${parts}.`,
+      ...(gone && !kept ? ["Les images retirées ou remplacées ont quitté le fichier."] : []),
+      ...(kept
         ? [
-            "Chaque ligne réécrite repose sur le fond exact de la page ; l'ancien texte reste dessous, invisible (« Caviarder » le supprime vraiment).",
+            `${pluriel(kept, "image retirée ou remplacée reste", "images retirées ou remplacées restent")} dans le fichier, car une autre partie du document s'en sert.`,
+          ]
+        : []),
+      ...fontNotes,
+      ...(replaced > covered ? ["L'ancien texte des lignes réécrites a quitté le fichier."] : []),
+      ...(covered
+        ? [
+            `${pluriel(covered, "ligne réécrite recouvre", "lignes réécrites recouvrent")} l'ancien texte, qui reste dessous, invisible (« Caviarder » le supprime vraiment).`,
           ]
         : []),
       ...(masks
@@ -430,26 +674,86 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
           ]
         : []),
     ],
-    engines: replaced ? ["pdf-lib", "Ghostscript", "Poppler", "qpdf"] : ["pdf-lib", "qpdf"],
+    engines: covered ? ["pdf-lib", "Ghostscript", "Poppler", "qpdf"] : ["pdf-lib", "qpdf"],
   };
 }
 
 /**
- * Pose les ajouts dans une copie du PDF (commun à l'outil et à l'aperçu exact) ; renvoie le fichier et les polices
- * de remplacement utilisées.
+ * Ce qui change le contenu du document lui-même : images et champs de formulaire. Fait en premier, pour que le fond des
+ * lignes réécrites et les ajouts reposent sur la page déjà modifiée.
+ */
+async function applyContentEdits(
+  dir: string,
+  p: PreparedPdf,
+  edits: Edit[],
+  images: InputFile[],
+): Promise<{ p: PreparedPdf; tight: string[]; kept: number }> {
+  const pics = edits.filter(
+    (e): e is Extract<Edit, { t: "image" | "image-doc" }> => e.t === "image" || e.t === "image-doc",
+  );
+  const fields = edits.filter((e): e is Extract<Edit, { t: "champ" }> => e.t === "champ");
+  let tight: string[] = [];
+  let kept = 0;
+  if (!pics.length && !fields.length) return { p, tight, kept };
+  const edited = await withPdfLib(dir, p, async (doc) => {
+    if (fields.length) tight = fillFields(doc, fields, await fieldFont(doc, fields));
+    const embedded = new Map<number, EmbeddedImage>();
+    const pageOf = new Map<number, ImageChange[]>();
+    for (const e of pics) {
+      let image: EmbeddedImage | undefined;
+      if (e.i !== undefined) {
+        const f = images[e.i];
+        if (!f) throw new PdfEngineError("Une image manque : choisissez-la à nouveau.");
+        image = embedded.get(e.i);
+        if (!image) {
+          const [photo] = await photoPages(dir, 1100 + e.i, f);
+          const read = await embedImage(doc, dir, photo!, 100 + e.i, true);
+          if (read.cut) throw new PdfEngineError(`${f.name} : image reçue incomplète. Choisissez-la à nouveau.`);
+          image = read.image;
+        }
+        embedded.set(e.i, image);
+      }
+      const change = { x: e.x, y: e.y, w: e.w, h: e.h, k: e.t === "image" ? null : e.k, image };
+      pageOf.set(e.p, [...(pageOf.get(e.p) ?? []), { ...change, remove: e.t === "image-doc" && !!e.d }]);
+    }
+    const gone = [...pageOf].flatMap(([n, changes]) => changeImages(doc.getPage(n - 1), changes));
+    kept = dropImages(doc, gone);
+  });
+  // Réécriture : les images retirées ne restent pas dans le fichier.
+  const path = await rewriteClean(dir, edited);
+  return { p: { ...p, path, viewPath: path }, tight, kept };
+}
+
+/**
+ * Pose les ajouts dans une copie du PDF (commun à l'outil et à l'aperçu exact) ; renvoie le fichier, les polices de
+ * remplacement, les champs trop pleins (`tight`) et le nombre d'images retirées qui restent dans le fichier (`kept`).
  */
 export async function applyEdits(
   dir: string,
   p: PreparedPdf,
   edits: Edit[],
-): Promise<{ out: string; fontNotes: string[] }> {
+  images: InputFile[] = [],
+): Promise<{
+  out: string;
+  fontNotes: string[];
+  removed: Extract<Edit, { t: "remplacer" }>[];
+  tight: string[];
+  kept: number;
+}> {
+  const content = await applyContentEdits(dir, p, edits, images);
+  const { tight, kept } = content;
+  p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
-  // Fond exact des pages, sans aucun texte : posé sous chaque ligne réécrite (jamais de rectangle blanc).
-  const background = replaced.length ? await PDFDocument.load(await textFreeCopy(dir, p.path)) : null;
+  const { path, removed } = await removeLines(dir, p, replaced);
+  p = { ...p, path };
+  const covered = replaced.length - removed.size;
+  // Fond exact des pages, sans aucun texte : posé sous chaque ligne qui n'a pas pu être retirée (du blanc seulement où la
+  // page ne peint rien).
+  const background = covered ? await openPdf(await textFreeCopy(dir, p.path)) : null;
   const fontNotes: string[] = [];
   const out = await withPdfLib(dir, p, async (doc) => {
     doc.registerFontkit(fontkit);
-    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const fontFor = plainFonts(doc);
     const pages = doc.getPages();
     const fonts = replaced.length ? docFonts(doc) : [];
     const fallbacks = new Map<string, Awaited<ReturnType<typeof doc.embedFont>>>();
@@ -457,8 +761,7 @@ export async function applyEdits(
     let fontKey = 0;
     for (const e of edits) {
       const page = pages[e.p - 1]!;
-      const box = page.getCropBox();
-      const rot = page.getRotation().angle;
+      const { box, rot } = pageView(page);
       const at = (fx: number, fy: number) => toPdfPoint(fx, fy, box, rot);
       const rect = (b: { x: number; y: number; w: number; h: number }) => {
         const a = at(b.x, b.y);
@@ -471,35 +774,44 @@ export async function applyEdits(
         };
       };
       if (e.t === "remplacer") {
-        // 1. L'ancienne ligne est recouverte par le fond exact de la page (copie sans texte), découpé au cadre de la ligne.
-        let bg = bgPages.get(e.p);
-        if (!bg) {
-          const src = background!.getPage(e.p - 1);
-          bg = await doc.embedPage(src);
-          bgPages.set(e.p, bg);
+        if (!removed.has(e)) {
+          // 1. L'ancienne ligne est recouverte par le fond exact de la page (copie sans texte), découpé au cadre de la ligne.
+          let bg = bgPages.get(e.p);
+          if (!bg) {
+            const src = background!.getPage(e.p - 1);
+            bg = await doc.embedPage(src);
+            bgPages.set(e.p, bg);
+          }
+          const mb = page.getMediaBox();
+          const pad = 0.6 / Math.max(shownSize(box, rot).h, 1);
+          const r = rect({ x: e.x, y: Math.max(0, e.y - pad), w: e.w, h: Math.min(1, e.h + 2 * pad) });
+          page.pushOperators(
+            pushGraphicsState(),
+            rectangle(r.x - 0.6, r.y, r.width + 1.2, r.height),
+            clip(),
+            endPath(),
+          );
+          // La plupart des PDF ne peignent pas leur fond : le papier, blanc, est alors transparent et ne couvrirait rien.
+          page.drawRectangle({ x: r.x - 0.6, y: r.y, width: r.width + 1.2, height: r.height, color: rgb(1, 1, 1) });
+          // Ghostscript peut ranger la page tournée « à plat » : on la pose alors avec la même rotation que la page.
+          const turn = (((rot - background!.getPage(e.p - 1).getRotation().angle) % 360) + 360) % 360;
+          const flat = turn === 90 || turn === 270 ? { w: mb.height, h: mb.width } : { w: mb.width, h: mb.height };
+          const anchor = {
+            0: { x: mb.x, y: mb.y },
+            90: { x: mb.x + mb.width, y: mb.y },
+            180: { x: mb.x + mb.width, y: mb.y + mb.height },
+            270: { x: mb.x, y: mb.y + mb.height },
+          }[turn as 0 | 90 | 180 | 270];
+          page.drawPage(bg, { ...anchor, width: flat.w, height: flat.h, rotate: degrees(turn) });
+          page.pushOperators(popGraphicsState());
         }
-        const mb = page.getMediaBox();
-        const pad = 0.6 / Math.max(shownSize(box, rot).h, 1);
-        const r = rect({ x: e.x, y: Math.max(0, e.y - pad), w: e.w, h: Math.min(1, e.h + 2 * pad) });
-        page.pushOperators(pushGraphicsState(), rectangle(r.x - 0.6, r.y, r.width + 1.2, r.height), clip(), endPath());
-        // Ghostscript peut ranger la page tournée « à plat » : on la pose alors avec la même rotation que la page.
-        const turn = (((rot - background!.getPage(e.p - 1).getRotation().angle) % 360) + 360) % 360;
-        const flat = turn === 90 || turn === 270 ? { w: mb.height, h: mb.width } : { w: mb.width, h: mb.height };
-        const anchor = {
-          0: { x: mb.x, y: mb.y },
-          90: { x: mb.x + mb.width, y: mb.y },
-          180: { x: mb.x + mb.width, y: mb.y + mb.height },
-          270: { x: mb.x, y: mb.y + mb.height },
-        }[turn as 0 | 90 | 180 | 270];
-        page.drawPage(bg, { ...anchor, width: flat.w, height: flat.h, rotate: degrees(turn) });
-        page.pushOperators(popGraphicsState());
         if (!e.v) continue;
         // 2. La nouvelle ligne, sur la même ligne de base, dans la police du PDF si toutes ses lettres y sont.
         const { verdict, font: docFont, fallback } = await fontVerdict(dir, fonts, e.f, e.o, e.v);
         // Taille et ligne de base tirées du cadre exact lu par Poppler (hauteur = ascendante + descendante de la police).
         const shown = shownSize(box, rot);
         const span = docFont ? docFont.ascent + docFont.descent : 0;
-        const size = span > 0.5 ? Math.round(((e.h * shown.h) / span) * 100) / 100 : e.s;
+        const size = lineSize(e.h * shown.h, span, e.s);
         const same = verdict.mode === "meme" && docFont ? encodeWith(docFont.codes, e.v).hex : null;
         let ff: Awaited<ReturnType<typeof doc.embedFont>> | null = null;
         if (same === null) {
@@ -508,14 +820,30 @@ export async function applyEdits(
             ff = await doc.embedFont(await readFile(fallback!.file), { subset: true });
             fallbacks.set(fallback!.file, ff);
           }
+          if (!canWrite(ff, e.v)) {
+            // Lettres d'une autre écriture : mieux vaut une police voisine complète qu'un carré vide.
+            ff = await fontFor(e.v);
+            if (!ff)
+              throw new PdfEngineError(
+                `« ${e.v.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`,
+              );
+          }
         }
         // Largeur exacte de la nouvelle ligne (chasses de la police) : une ligne centrée ou à droite garde son axe.
         const oldW = e.w * shown.w;
         const em = same !== null ? textWidth(docFont!, same) : null;
+        const oldHex = same !== null ? encodeWith(docFont!.codes, e.o) : null;
+        const oldEm = oldHex && !oldHex.missing.length ? textWidth(docFont!, oldHex.hex) : null;
+        // Ligne justifiée ou titre espacé : la nouvelle ligne garde cet espacement.
+        const kept =
+          em !== null && oldEm !== null
+            ? keptSpacing({ text: e.o, width: oldW, natural: oldEm * size }, { text: e.v, natural: em * size }, size)
+            : { word: 0, letter: 0 };
+        const spaced = kept.word * (e.v.split(" ").length - 1) + kept.letter * (e.v.length - 1);
         const newW = ff
           ? ff.widthOfTextAtSize(e.v, size)
           : em !== null
-            ? em * size
+            ? em * size + spaced
             : (oldW * e.v.length) / Math.max(1, e.o.length);
         const left = Math.min(
           Math.max(0, e.x + alignShift(e.a, oldW, newW) / shown.w),
@@ -536,9 +864,9 @@ export async function applyEdits(
             setFillingRgbColor(cr, cg, cb),
             beginText(),
             setFontAndSize(key, size),
-            setCharacterSpacing(0),
+            setCharacterSpacing(kept.letter),
             setTextMatrix(cos, sin, -sin, cos, base.x, base.y),
-            showText(PDFHexString.of(same)),
+            PDFOperator.of(PDFOperatorNames.ShowTextAdjusted, [spacedText(docFont.codes, e.v, kept.word / size)]),
             endText(),
             popGraphicsState(),
           );
@@ -549,18 +877,21 @@ export async function applyEdits(
       } else if (e.t === "texte") {
         const color = rgb(...EDIT_COLORS[e.c]);
         const shown = shownSize(box, rot);
-        e.v.split("\n").forEach((line, i) => {
+        const font = await fontFor(e.v);
+        const rows = e.v.split("\n");
+        if (!font) {
+          const first = await firstUnwritable(rows, fontFor);
+          throw new PdfEngineError(`« ${first.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`);
+        }
+        rows.forEach((line, i) => {
           if (!line) return;
-          try {
-            font.encodeText(line);
-          } catch {
-            throw new PdfEngineError(
-              `« ${line.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`,
-            );
-          }
           const base = at(e.x, Math.min(1, e.y + (e.s * 0.8 + i * e.s * 1.2) / shown.h));
           page.drawText(line, { x: base.x, y: base.y, size: e.s, font, color, rotate: degrees(rot) });
         });
+      } else if (e.t === "note") {
+        addNote(page, e, EDIT_COLORS[e.c], e.v);
+      } else if (e.t === "image" || e.t === "image-doc" || e.t === "champ") {
+        continue; // déjà fait par applyContentEdits
       } else if (e.t === "surligner") {
         page.drawRectangle({ ...rect(e), color: rgb(...EDIT_COLORS[e.c]), opacity: 0.35 });
       } else if (e.t === "masquer") {
@@ -578,50 +909,61 @@ export async function applyEdits(
       }
     }
   });
-  return { out, fontNotes };
+  // Réécriture : l'ancien contenu des pages, remplacé, ne reste pas dans le fichier.
+  return { out: removed.size ? await rewriteClean(dir, out) : out, fontNotes, removed: [...removed], tight, kept };
 }
 
 /**
  * Aperçu exact de « Modifier le texte » : la page seule, avec ses lignes corrigées posées par le même code que
  * l'enregistrement, rendue par Poppler à 100 ppp (même taille que la page affichée). Rien n'est gardé.
  */
-export async function previewTextEdits(f: InputFile, page: number, modifs: string): Promise<string> {
-  return oneJobAtATime(() =>
-    withWorkDir(async (dir) => {
-      const src = await preparePdf(dir, 0, f);
-      requirePdfPermission(src, "modify");
-      const n = Math.min(Math.max(1, Math.floor(page) || 1), src.info.pages);
-      const edits = parseEdits(modifs, src.info.pages).filter((e) => e.t === "remplacer" && e.p === n);
-      if (!edits.length) throw new PdfEngineError("Aucune ligne corrigée sur cette page.");
-      const single = join(dir, "page-seule.pdf");
-      await qpdfOk(dir, [src.path, "--pages", ".", String(n), "--", single], "Aperçu");
-      const p = await preparePdf(dir, 1, { name: src.name, bytes: await readFile(single) });
-      const { out } = await applyEdits(
-        dir,
-        p,
-        edits.map((e) => ({ ...e, p: 1 })),
-      );
-      const r = await runEngine(
-        "pdftoppm",
-        ["-q", "-r", "100", "-singlefile", "-jpeg", "-jpegopt", "quality=80", out, join(dir, "apercu")],
-        { cwd: dir },
-      );
-      if (r.code !== 0) throw new PdfEngineError("L'aperçu n'a pas pu être affiché.");
-      return `data:image/jpeg;base64,${(await readFile(join(dir, "apercu.jpg"))).toString("base64")}`;
-    }),
+export async function previewTextEdits(
+  f: InputFile,
+  page: number,
+  modifs: string,
+  images: InputFile[] = [],
+): Promise<string> {
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const src = await preparePdf(dir, 0, f);
+        requirePdfPermission(src, "modify");
+        const n = Math.min(Math.max(1, Math.floor(page) || 1), src.info.pages);
+        const edits = parseEdits(modifs, src.info.pages).filter(
+          (e) => (e.t === "remplacer" || e.t === "image-doc") && e.p === n,
+        );
+        if (!edits.length) throw new PdfEngineError("Rien à montrer sur cette page.");
+        const single = join(dir, "page-seule.pdf");
+        await qpdfOk(dir, [src.path, "--pages", ".", String(n), "--", single], "Aperçu");
+        const p = await preparePdf(dir, 1, { name: src.name, bytes: await readFile(single) });
+        const { out } = await applyEdits(
+          dir,
+          p,
+          edits.map((e) => ({ ...e, p: 1 })),
+          images,
+        );
+        const r = await runEngine(
+          "pdftoppm",
+          ["-q", "-r", "100", "-singlefile", "-cropbox", "-jpeg", "-jpegopt", "quality=80", out, join(dir, "apercu")],
+          { cwd: dir },
+        );
+        if (r.code !== 0) throw new PdfEngineError("L'aperçu n'a pas pu être affiché.");
+        return `data:image/jpeg;base64,${(await readFile(join(dir, "apercu.jpg"))).toString("base64")}`;
+      }),
+    "court",
   );
 }
 
 async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
-  const mm = optNum(o, "marge", 10, 1, 80);
+  const mm = optNum(o, "marge", 10, 1, 80, "Marge à rogner", false);
   const pts = (mm * 72) / 25.4;
   const pages = new Set(pagesOrThrow(o.pages, p.info.pages));
   const out = await withPdfLib(dir, p, (doc) => {
     doc.getPages().forEach((page, i) => {
       if (!pages.has(i + 1)) return;
-      const box = page.getCropBox();
+      const { box } = pageView(page);
       if (box.width <= pts * 2 + 36 || box.height <= pts * 2 + 36)
         throw new PdfEngineError(`Page ${i + 1} trop petite pour rogner ${mm} mm de chaque côté.`);
       page.setCropBox(box.x + pts, box.y + pts, box.width - 2 * pts, box.height - 2 * pts);
@@ -630,47 +972,120 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-recadre.pdf`, p, { pages: p.info.pages, minRetention: 0.6 })],
     notes: [
-      `${mm} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, utilisez « Caviarder ».`,
+      `${String(mm).replace(".", ",")} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`,
     ],
     engines: ["pdf-lib"],
   };
+}
+
+/** Au-delà, l'image et son masque restent deux fichiers : les réunir demanderait trop de mémoire. */
+const ALPHA_MAX_PIXELS = 12_000_000;
+
+/**
+ * Chaque image une seule fois : un logo répété sur 40 pages n'est rangé qu'une fois dans le PDF, mais Poppler l'écrit à chaque
+ * page. Logo détouré : le PDF range à part les couleurs et la transparence, réunies ici dans un seul PNG.
+ */
+async function separateImages(dir: string, pdf: string, files: string[]): Promise<string[]> {
+  const list = await runEngine("pdfimages", ["-list", pdf], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
+  const rows = list.stdout
+    .toString("utf8")
+    .split("\n")
+    .slice(2)
+    .map((l) => l.trim().split(/\s+/));
+  if (rows.filter((r) => r.length > 5).length !== files.length) return files;
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const out: string[] = [];
+  const seen = new Set<string>();
+  let repeated = false;
+  for (const [i, file] of files.entries()) {
+    // Colonnes « object ID » : numéro et génération ; une image écrite dans la page (« [inline] ») n'en a pas.
+    const id = /^\d+$/.test(rows[i]![10]!) ? `${rows[i]![10]} ${rows[i]![11]}` : null;
+    if (rows[i]![2] !== "smask" && rows[i]![2] !== "mask") repeated = id !== null && seen.has(id);
+    if (repeated) continue;
+    if (id) seen.add(id);
+    const [mask, type] = [files[i + 1], rows[i + 1]?.[2]];
+    if (rows[i]![2] === "smask" && out.at(-1)?.endsWith("-detoure.png")) continue;
+    const pixels = Number(rows[i]![3]) * Number(rows[i]![4]);
+    if (rows[i]![2] !== "image" || type !== "smask" || !mask || pixels > ALPHA_MAX_PIXELS) {
+      out.push(file);
+      continue;
+    }
+    const [color, alpha] = await Promise.all([file, mask].map(async (f) => loadImageSafe(await readFile(f)))).catch(
+      () => [],
+    );
+    if (!color || !alpha) {
+      out.push(file);
+      continue;
+    }
+    const { width, height } = color;
+    const draw = (img: typeof color) => {
+      const ctx = createCanvas(width, height).getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+      return ctx;
+    };
+    const base = draw(color);
+    const pixelsOf = base.getImageData(0, 0, width, height);
+    const see = draw(alpha).getImageData(0, 0, width, height).data;
+    for (let k = 0; k < see.length; k += 4) pixelsOf.data[k + 3] = see[k]!;
+    base.putImageData(pixelsOf, 0, 0);
+    const path = file.replace(/\.\w+$/, "-detoure.png");
+    await writeFile(path, await base.canvas.encode("png"));
+    out.push(path);
+  }
+  return out;
 }
 
 async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
   if (!p.info.imagesCount) return { outputs: [], notes: ["Ce PDF ne contient aucune image."], engines: ["Poppler"] };
-  await runEngine("pdfimages", ["-q", "-all", p.path, join(dir, "img")], { cwd: dir });
-  const files = await listFiles(dir, "img-");
-  if (!files.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
-  const data = await Promise.all(
-    files.map(async (f) => ({ name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`, data: await readFile(f) })),
-  );
+  // Les photos gardent leurs octets ; une page de fax (CCITT, JBIG2), illisible hors d'un PDF, devient un PNG sans perte ;
+  // une image JPEG 2000 aussi : ni Windows, ni les navigateurs, ni Word ne l'ouvrent.
+  await runEngine("pdfimages", ["-q", "-png", "-j", p.path, join(dir, "img")], { cwd: dir });
+  const all = await listFiles(dir, "img-");
+  if (!all.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
+  const files = await separateImages(dir, p.path, all);
+  const data = files.map((f) => ({
+    name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`,
+    read: () => readFile(f),
+  }));
   return {
     outputs: [await zipOut(dir, data, `${stem(p.name)}-images.zip`)],
-    notes: [`${pluriel(files.length, "image extraite")} dans leur format d'origine (pas de recompression).`],
+    notes: [
+      `${pluriel(files.length, "image extraite")} sans perte de qualité. Une image répétée n'est donnée qu'une fois.`,
+    ],
     engines: ["Poppler"],
   };
 }
 
+/** Contenu réuni en mémoire le temps d'écrire l'archive : un petit PDF peut en déplier des gigaoctets. */
+const JOINED_MAX_BYTES = 256 * 1024 * 1024;
+
 async function extrairePiecesJointes(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
-  const j = await runEngine("qpdf", ["--json=2", "--json-key=attachments", p.path], { cwd: dir });
-  const att =
-    (JSON.parse(j.stdout.toString("utf8")) as { attachments?: Record<string, { preferredname?: string }> })
-      .attachments ?? {};
-  const keys = Object.keys(att);
-  if (!keys.length) return { outputs: [], notes: ["Ce PDF ne contient aucune pièce jointe."], engines: ["qpdf"] };
-  const files: { name: string; data: Uint8Array }[] = [];
-  for (const k of keys.slice(0, 200)) {
-    const r = await runEngine("qpdf", [p.path, await qpdfArgFile(dir, [`--show-attachment=${k}`])], { cwd: dir });
-    if (r.code === 0) files.push({ name: att[k]!.preferredname ?? k, data: r.stdout });
+  const all = await joinedFiles(dir, p.path);
+  if (!all.length) return { outputs: [], notes: ["Ce PDF ne contient aucune pièce jointe."], engines: ["qpdf"] };
+  const files: { name: string; read: () => Promise<Uint8Array> }[] = [];
+  let room = JOINED_MAX_BYTES;
+  for (const f of all.slice(0, 200)) {
+    const data = await joinedContent(dir, p.path, f);
+    if (!data || data.length > room) continue;
+    room -= data.length;
+    files.push({ name: f.name, read: () => Promise.resolve(data) });
   }
+  const pages = [...new Set(all.flatMap((f) => f.page ?? []))];
+  if (!files.length) throw new PdfEngineError("Les pièces jointes de ce PDF sont abîmées : aucune n'a pu être lue.");
   return {
     outputs: [await zipOut(dir, files, `${stem(p.name)}-pieces-jointes.zip`)],
     notes: [
       `${pluriel(files.length, "pièce jointe")}. ALTAÏR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
+      ...(pages.length ? [`Certaines sont posées sur une page (${onPages(pages)}).`] : []),
+      ...(files.length < all.length
+        ? [
+            `${pluriel(all.length - files.length, "pièce jointe")} de ce PDF ${all.length - files.length > 1 ? "manquent" : "manque"} dans l'archive (abîmée, trop lourde, ou au-delà de 200).`,
+          ]
+        : []),
     ],
     engines: ["qpdf"],
   };
@@ -687,129 +1102,113 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
   const pages = pagesOrThrow(o.pages, p.info.pages);
   if (pages.length > RENDER_MAX_PAGES)
     throw new PdfEngineError(`${pages.length} pages demandées, ${RENDER_MAX_PAGES} au plus en une fois.`);
-  const flag =
-    format === "jpeg"
-      ? ["-jpeg", "-jpegopt", "quality=90"]
-      : format === "tiff"
-        ? ["-tiff", "-tiffcompression", "lzw"]
-        : ["-png"];
-  const outputs: Produced[] = [];
-  const { loadImage, createCanvas } =
-    format === "webp" ? await import("@napi-rs/canvas") : { loadImage: null, createCanvas: null };
-  for (const pg of [...new Set(pages)]) {
+  const wanted = [...new Set(pages)];
+  const canvas = format === "webp" || format === "png" ? await import("@napi-rs/canvas") : null;
+  /** PNG et WebP : compressés par le canevas, dix fois plus vite que par Poppler. */
+  const drawn = async (pg: number, path: string) => {
+    const img = await renderPage(dir, p.viewPath, pg, Number(dpi), false);
+    if (!img)
+      throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue : baissez la résolution si elle est très grande.`);
+    if (img.width * img.height > IMAGE_MAX_PIXELS)
+      throw new PdfEngineError(`La page ${pg} est trop grande pour être convertie : baissez la résolution.`);
+    const c = canvas!.createCanvas(img.width, img.height);
+    c.getContext("2d").putImageData(new canvas!.ImageData(rasterRgba(img), img.width, img.height), 0, 0);
+    await writeFile(path, format === "png" ? withDpi(await c.encode("png"), Number(dpi)) : await c.encode("webp", 88));
+  };
+  const flag = format === "jpeg" ? ["-jpeg", "-jpegopt", "quality=90"] : ["-tiff", "-tiffcompression", "lzw"];
+  const ext = format === "jpeg" ? "jpg" : format === "tiff" ? "tif" : format;
+  const convert = async (pg: number, i: number): Promise<Produced> => {
+    reportStep(`Page ${i + 1} sur ${wanted.length}`);
     const prefix = join(dir, `rendu-${pg}`);
-    const r = await runEngine(
-      "pdftoppm",
-      ["-q", "-r", dpi, ...flag, "-f", String(pg), "-l", String(pg), "-singlefile", p.path, prefix],
-      { cwd: dir },
-    );
-    const ext = format === "jpeg" ? "jpg" : format === "tiff" ? "tif" : "png";
-    let path = `${prefix}.${ext}`;
-    if (r.code !== 0) throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue.`);
-    if (format === "webp" && loadImage && createCanvas) {
-      const img = await loadImageSafe(await readFile(path)).catch(() => {
-        throw new PdfEngineError(`La page ${pg} est trop grande pour être convertie : baissez la résolution.`);
-      });
-      const c = createCanvas(img.width, img.height);
-      c.getContext("2d").drawImage(img, 0, 0);
-      path = `${prefix}.webp`;
-      await writeFile(path, await c.encode("webp", 88));
+    const path = `${prefix}.${ext}`;
+    if (canvas) await drawn(pg, path);
+    else {
+      const n = String(pg);
+      const args = ["-q", "-r", dpi, ...flag, "-f", n, "-l", n, "-singlefile", p.viewPath, prefix];
+      const r = await runEngine("pdftoppm", args, { cwd: dir });
+      if (r.code !== 0) throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue.`);
     }
     const fmt: RealFormat = format;
-    outputs.push({
-      name: `${stem(p.name)}-p${pg}.${format === "jpeg" ? "jpg" : format === "tiff" ? "tif" : format}`,
+    return {
+      name: `${stem(p.name)}-p${pg}.${ext}`,
       path,
       mime: format === "jpeg" ? "image/jpeg" : `image/${format}`,
       checks: await checkImage(path, { format: fmt }),
-    });
-  }
-  if (outputs.length > 1)
-    outputs.push(
-      await zipOut(
-        dir,
-        await Promise.all(outputs.map(async (x) => ({ name: x.name, data: await readFile(x.path) }))),
-        `${stem(p.name)}-images.zip`,
-      ),
-    );
+    };
+  };
+  let total = 0;
+  let count = 0;
+  const bounded = async (pg: number, i: number) => {
+    const made = await convert(pg, i);
+    total += (await stat(made.path)).size;
+    // Refus dès les premières pages quand la suite ne tiendra pas : inutile d'attendre plusieurs minutes.
+    count++;
+    const expected = count < 4 ? total : (total / count) * wanted.length;
+    if (total > IMAGES_MAX_TOTAL_BYTES || expected > 1.5 * IMAGES_MAX_TOTAL_BYTES)
+      throw new PdfEngineError(
+        `Ces images dépassent ${frBytes(IMAGES_MAX_TOTAL_BYTES)} au total : choisissez moins de pages, une résolution plus basse ou le format JPG.`,
+      );
+    return made;
+  };
+  // À 300 ppp les images pèsent lourd en mémoire : deux à la fois.
+  const outputs = await mapLanes(wanted, bounded, dpi === "300" ? 2 : 3);
   return {
-    outputs,
-    notes: [`${pluriel(pages.length, "page")} en ${format.toUpperCase()} à ${dpi} ppp.`],
+    outputs: await withZip(dir, outputs, `${stem(p.name)}-images.zip`),
+    notes: [`${pluriel(wanted.length, "page")} en ${format.toUpperCase()} à ${dpi} ppp.`],
     engines: ["Poppler"],
   };
 }
 
-/** Décode une image (tout format lu par @napi-rs/canvas) en contrôlant sa taille ; HEIC refusé clairement. */
-async function decodeImage(bytes: Uint8Array, name: string, format: RealFormat) {
-  if (format === "heic")
-    throw new PdfEngineError(
-      `${name} : le format HEIC (iPhone) n'est pas encore lu par ALTAÏR. Sur iPhone, Réglages › Appareil photo › Formats › « Le plus compatible ».`,
-    );
-  if (format === "tiff")
-    throw new PdfEngineError(
-      `${name} : les images TIFF ne sont pas encore lues en entrée (elles sont produites depuis un PDF).`,
-    );
-  // En-tête lu avant décodage (audit cyber CX-05) : une image « bombe » est refusée sans être ouverte.
-  const head = readImageHeader(bytes);
-  if (!head) throw new PdfEngineError(`${name} : image illisible.`);
-  if (head.width > IMAGE_MAX_SIDE || head.height > IMAGE_MAX_SIDE || head.width * head.height > IMAGE_MAX_PIXELS)
-    throw new PdfEngineError(
-      `${name} : ${head.width} × ${head.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
-    );
-  const { loadImage } = await import("@napi-rs/canvas");
-  let img;
-  try {
-    img = await loadImage(Buffer.from(bytes));
-  } catch {
-    throw new PdfEngineError(`${name} : image illisible.`);
-  }
-  if (img.width > IMAGE_MAX_SIDE || img.height > IMAGE_MAX_SIDE || img.width * img.height > IMAGE_MAX_PIXELS)
-    throw new PdfEngineError(
-      `${name} : ${img.width} × ${img.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
-    );
-  return img;
-}
+/** Définition sous laquelle une image agrandie paraît floue. */
+const SHARP_DPI = 72;
 
-async function imagesVersPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
+async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<ToolRun> {
   const doc = await PDFDocument.create();
+  const inputs: InputFile[] = [];
+  for (const [i, f] of files.entries()) inputs.push(...(await photoPages(dir, 1000 + i, f)));
   const a4 = o.page !== "image";
-  const { createCanvas } = await import("@napi-rs/canvas");
+  const cut: string[] = [];
   for (const [i, f] of inputs.entries()) {
-    const file = await prepareFile(dir, i, f);
-    if (!isImageFormat(file.format)) throw new PdfEngineError(`${f.name} n'est pas une image.`);
-    const img = await decodeImage(f.bytes, f.name, file.format);
-    let embedded;
-    if (file.format === "jpeg") embedded = await doc.embedJpg(f.bytes);
-    else if (file.format === "png") embedded = await doc.embedPng(f.bytes);
-    else {
-      const c = createCanvas(img.width, img.height);
-      c.getContext("2d").drawImage(img, 0, 0);
-      embedded = await doc.embedPng(await c.encode("png"));
-    }
+    reportStep(`Image ${i + 1} sur ${inputs.length}`);
+    // Photo de téléphone : souvent rangée couchée avec une consigne d'orientation (EXIF) que le PDF ignore.
+    const { image: embedded, turn, cut: missing } = await embedImage(doc, dir, f, i);
+    if (missing) cut.push(f.name);
+    const [w, h] = turn === 90 || turn === 270 ? [embedded.height, embedded.width] : [embedded.width, embedded.height];
+    let s = 72 / 150;
+    let [x, y] = [0, 0];
+    let page;
     if (a4) {
-      const [W, H] = img.width > img.height ? [841.89, 595.28] : [595.28, 841.89];
+      const [W, H] = w > h ? [841.89, 595.28] : [595.28, 841.89];
       const m = 28;
-      const s = Math.min((W - 2 * m) / img.width, (H - 2 * m) / img.height);
-      const page = doc.addPage([W, H]);
-      page.drawImage(embedded, {
-        x: (W - img.width * s) / 2,
-        y: (H - img.height * s) / 2,
-        width: img.width * s,
-        height: img.height * s,
-      });
-    } else {
-      const s = 72 / 150;
-      const page = doc.addPage([img.width * s, img.height * s]);
-      page.drawImage(embedded, { x: 0, y: 0, width: img.width * s, height: img.height * s });
-    }
+      // Un petit logo n'est pas étiré sur toute la page : il deviendrait flou.
+      s = Math.min((W - 2 * m) / w, (H - 2 * m) / h, 72 / SHARP_DPI);
+      page = doc.addPage([W, H]);
+      [x, y] = [(W - w * s) / 2, (H - h * s) / 2];
+    } else page = doc.addPage([w * s, h * s]);
+    page.pushOperators(
+      ...drawImage(page.node.newXObject("Image", embedded.ref), {
+        x: turn === 90 || turn === 180 ? x + w * s : x,
+        y: turn === 180 || turn === 270 ? y + h * s : y,
+        width: embedded.width * s,
+        height: embedded.height * s,
+        rotate: degrees(turn),
+        xSkew: degrees(0),
+        ySkew: degrees(0),
+      }),
+    );
   }
   const out = join(dir, "images.pdf");
   await writeFile(out, await doc.save());
+  const name = `${stem(files[0]!.name)}${files.length > 1 ? "-et-autres" : ""}.pdf`;
+  const res = await pdfOut(dir, out, name, null, { pages: inputs.length });
+  if (cut.length)
+    res.checks.push({
+      label: "Image reçue incomplète",
+      status: "attention",
+      detail: `${cut.slice(0, 5).join(", ")} : la partie manquante est blanche. Envoyez-la à nouveau.`,
+    });
   return {
-    outputs: [
-      await pdfOut(dir, out, `${stem(inputs[0]!.name)}${inputs.length > 1 ? "-et-autres" : ""}.pdf`, null, {
-        pages: inputs.length,
-      }),
-    ],
+    outputs: [res],
     notes: [
       `${pluriel(inputs.length, "image")}, une par page${a4 ? " (A4)" : ""}. Pour rendre le texte cherchable, passez ensuite le PDF dans « Rendre un scan cherchable ».`,
     ],
@@ -820,7 +1219,7 @@ async function imagesVersPdf(dir: string, inputs: InputFile[], o: Opts): Promise
 async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
-  const r = await runEngine("pdftotext", ["-q", "-layout", "-enc", "UTF-8", p.path, "-"], {
+  const r = await runEngine("pdftotext", ["-q", "-layout", "-enc", "UTF-8", p.viewPath, "-"], {
     cwd: dir,
     maxOutputBytes: 128 * 1024 * 1024,
   });
@@ -832,14 +1231,14 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
     {
       label: "Texte extrait",
       status: text.replace(/\s/g, "").length ? "ok" : "echec",
-      detail: `${text.length} caractères`,
+      detail: pluriel(text.replace(/\s/g, "").length, "caractère"),
     },
   ];
   if (empty)
     checks.push({
       label: "Pages sans texte",
       status: "attention",
-      detail: `${pluriel(empty, "page scannée")} sans texte : utilisez « Lire le texte » (OCR).`,
+      detail: `${pluriel(empty, "page scannée ou vide", "pages scannées ou vides")} : utilisez « Lire le texte » (OCR).`,
     });
   return {
     outputs: [{ name: `${stem(p.name)}.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
@@ -850,78 +1249,14 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
 
 // ───────────────────────────── OCR ─────────────────────────────
 
-const INSTALLED_LANGS = new Map<string, boolean>();
-async function assertLang(dir: string, lang: string) {
-  if (!/^[a-z]{3}(\+[a-z]{3})*$/.test(lang)) throw new PdfEngineError("Langue inconnue.");
-  if (!INSTALLED_LANGS.size) {
-    const r = await runEngine("tesseract", ["--list-langs"], { cwd: dir });
-    for (const l of (r.stdout.toString("utf8") + r.stderr).split("\n").slice(1))
-      if (l.trim()) INSTALLED_LANGS.set(l.trim(), true);
-  }
-  const missing = lang.split("+").filter((l) => !INSTALLED_LANGS.has(l));
-  if (missing.length) throw new PdfEngineError(`Langue non installée sur le serveur : ${missing.join(", ")}.`);
-}
-
-export interface OcrWord {
-  text: string;
-  conf: number;
-  page: number;
-  line: number;
-}
-
-/** Sortie TSV de Tesseract → texte par lignes + mots avec confiance. Règle pure. */
-export function parseTesseractTsv(tsv: string, page: number): { text: string; words: OcrWord[] } {
-  const rows = tsv.split("\n").slice(1);
-  const lines = new Map<string, string[]>();
-  const words: OcrWord[] = [];
-  const order: string[] = [];
-  for (const r of rows) {
-    const c = r.split("\t");
-    if (c.length < 12 || c[0] !== "5") continue;
-    const text = c.slice(11).join("\t").trim();
-    if (!text) continue;
-    const key = `${c[2]}-${c[3]}-${c[4]}`;
-    if (!lines.has(key)) {
-      lines.set(key, []);
-      order.push(key);
-    }
-    lines.get(key)!.push(text);
-    words.push({ text, conf: Math.round(Number(c[10])), page, line: order.indexOf(key) + 1 });
-  }
-  return { text: order.map((k) => lines.get(k)!.join(" ")).join("\n"), words };
-}
-
-async function ocrImageFile(dir: string, img: string, lang: string, page: number) {
-  const r = await runEngine("tesseract", [img, "stdout", "-l", lang, "--psm", "3", "tsv"], {
-    cwd: dir,
-    maxOutputBytes: 32 * 1024 * 1024,
-  });
-  if (r.code !== 0) throw new PdfEngineError("La lecture (OCR) a échoué sur cette image.");
-  return parseTesseractTsv(r.stdout.toString("utf8"), page);
-}
-
-/** Normalise une image d'entrée en PNG lisible par Tesseract (WebP, GIF, AVIF, BMP passent par le décodeur). */
-async function imageForOcr(dir: string, f: InputFile, i: number): Promise<string> {
-  const file = await prepareFile(dir, i, f);
-  if (file.format === "jpeg" || file.format === "png") return file.path;
-  const img = await decodeImage(f.bytes, f.name, file.format);
-  const { createCanvas } = await import("@napi-rs/canvas");
-  const c = createCanvas(img.width, img.height);
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, img.width, img.height);
-  ctx.drawImage(img, 0, 0);
-  const out = join(dir, `ocr-entree-${i}.png`);
-  await writeFile(out, await c.encode("png"));
-  return out;
-}
-
 interface ReadResult {
   text: string;
   words: OcrWord[];
   nativePages: number[];
   ocrPages: number[];
   meanConf: number | null;
+  /** Texte de chaque page (natif, ou lu par OCR), et le PDF d'où il vient. */
+  pdf?: { path: string; pages: string[] };
 }
 
 /** Texte d'un PDF ou d'une image : texte natif quand il existe, OCR seulement sur les pages qui n'en ont pas. */
@@ -929,8 +1264,22 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
   const head = await prepareFile(dir, 99, f);
   if (head.format !== "pdf") {
     await assertLang(dir, lang);
-    const r = await ocrImageFile(dir, await imageForOcr(dir, f, 0), lang, 1);
-    return { ...r, nativePages: [], ocrPages: [1], meanConf: mean(r.words) };
+    const images = await photoPages(dir, 1000, f);
+    if (images.length > OCR_MAX_PAGES_PER_JOB)
+      throw new PdfEngineError(`${images.length} pages à lire par OCR, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois.`);
+    const read = [];
+    for (const [i, m] of images.entries()) {
+      if (images.length > 1) reportStep(`Lecture de la page ${i + 1} sur ${images.length}`);
+      read.push(await ocrImageFile(dir, (await uprightForOcr(dir, await imageForOcr(dir, m, i))).path, lang, i + 1));
+    }
+    const words = read.flatMap((r) => r.words);
+    return {
+      text: read.map((r) => r.text).join("\n\f"),
+      words,
+      nativePages: [],
+      ocrPages: read.map((_, i) => i + 1),
+      meanConf: mean(words),
+    };
   }
   const p = await preparePdf(dir, 0, f);
   requirePdfPermission(p, "copy");
@@ -944,16 +1293,13 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
   const words: OcrWord[] = [];
   for (let pg = 1; pg <= p.info.pages; pg++) {
     if (!toOcr.includes(pg)) {
-      texts.push(p.textPages[pg - 1] ?? "");
+      texts.push(p.seenText[pg - 1] ?? "");
       continue;
     }
-    const prefix = join(dir, `ocr-${pg}`);
-    await runEngine(
-      "pdftoppm",
-      ["-q", "-r", "300", "-gray", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", p.path, prefix],
-      { cwd: dir },
-    );
-    const r = await ocrImageFile(dir, `${prefix}.png`, lang, pg);
+    reportStep(`Lecture de la page ${toOcr.indexOf(pg) + 1} sur ${toOcr.length}`);
+    const image = await pageForOcr(dir, p, pg);
+    const r = await ocrImageFile(dir, image.path, lang, pg);
+    await eraseImages(dir, `ocr-${pg}`);
     texts.push(r.text);
     words.push(...r.words);
   }
@@ -963,6 +1309,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     nativePages: p.info.textPages,
     ocrPages: toOcr,
     meanConf: mean(words),
+    pdf: { path: p.viewPath, pages: texts },
   };
 }
 
@@ -980,7 +1327,7 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     {
       label: "Texte lu",
       status: r.text.replace(/\s/g, "").length ? "ok" : "echec",
-      detail: `${r.text.length} caractères`,
+      detail: r.text.trim() ? pluriel(r.text.length, "caractère") : "Aucun texte reconnu dans ce document.",
     },
   ];
   if (r.ocrPages.length)
@@ -992,8 +1339,8 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   return {
     outputs: [{ name: `${stem(inputs[0]!.name)}-texte.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
     notes: [
-      r.nativePages.length ? `${pluriel(r.nativePages.length, "page")} avec texte natif, lues sans OCR.` : "",
-      r.ocrPages.length ? `${pluriel(r.ocrPages.length, "page")} lues par OCR (Tesseract, ${lang}).` : "",
+      r.nativePages.length ? `${pluriel(r.nativePages.length, "page")} avec texte natif, sans OCR.` : "",
+      r.ocrPages.length ? `${pluriel(r.ocrPages.length, "page lue", "pages lues")} par OCR (Tesseract, ${lang}).` : "",
     ].filter(Boolean),
     data: {
       kind: "ocr",
@@ -1004,6 +1351,27 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     },
     engines: r.ocrPages.length ? ["Poppler", "Tesseract"] : ["Poppler"],
   };
+}
+
+/**
+ * Scan qui porte déjà un peu de vrai texte (numéro de page, tampon numérique) : ces mots sont effacés de l'image à lire,
+ * sinon ils seraient écrits deux fois l'un sur l'autre et le texte du document en serait abîmé.
+ */
+async function hideOwnText(dir: string, p: PreparedPdf, page: number, image: string): Promise<string> {
+  if (!p.info.textChars[page - 1]) return image;
+  const n = String(page);
+  const r = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", "-f", n, "-l", n, p.viewPath, "-"], {
+    cwd: dir,
+  });
+  const words = parseBbox(r.stdout.toString("utf8"))[0]?.words ?? [];
+  const size = pageView((await openPdf(await readFile(p.viewPath), { updateMetadata: false })).getPage(page - 1));
+  const img = await loadImageSafe(await readFile(image));
+  const c = await uprightCanvas(img, 1);
+  const g = c.getContext("2d");
+  const [kx, ky] = [img.width / size.shown.w, img.height / size.shown.h];
+  for (const w of words) g.fillRect(w.x0 * kx - 2, w.y0 * ky - 2, (w.x1 - w.x0) * kx + 4, (w.y1 - w.y0) * ky + 4);
+  await writeFile(image, await c.encode("png"));
+  return image;
 }
 
 async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
@@ -1026,19 +1394,19 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   // Couche de texte seule (textonly_pdf), posée ensuite sur la page d'origine : l'image ne change pas.
   const layers: string[] = [];
   const words: OcrWord[] = [];
-  for (const pg of toOcr) {
+  const turns: UprightImage[] = [];
+  for (const [i, pg] of toOcr.entries()) {
+    reportStep(`Lecture de la page ${i + 1} sur ${toOcr.length}`);
     const prefix = join(dir, `ocr-${pg}`);
-    await runEngine(
-      "pdftoppm",
-      ["-q", "-r", "300", "-gray", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", p.path, prefix],
-      { cwd: dir },
-    );
+    const img = await uprightForOcr(dir, await hideOwnText(dir, p, pg, await pageImage(dir, p, pg)));
+    turns.push(img);
     const r = await runEngine(
       "tesseract",
-      [`${prefix}.png`, `${prefix}-texte`, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"],
+      [img.path, `${prefix}-texte`, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"],
       { cwd: dir },
     );
     if (r.code !== 0) throw new PdfEngineError(`La lecture de la page ${pg} a échoué.`);
+    await eraseImages(dir, `ocr-${pg}`);
     layers.push(`${prefix}-texte.pdf`);
     try {
       words.push(...parseTesseractTsv(await readFile(`${prefix}-texte.tsv`, "utf8"), pg).words);
@@ -1050,24 +1418,17 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   await qpdfOk(dir, ["--empty", "--pages", ...layers, "--", layer], "OCR");
   // La couche est mise à l'échelle de chaque page d'origine (pages de tailles différentes) par pdf-lib.
   const out = await withPdfLib(dir, p, async (doc) => {
-    const src = await PDFDocument.load(await readFile(layer));
+    const src = await openPdf(await readFile(layer));
+    turns.forEach(({ tilt }, i) => tilt && settleLayer(src, i, tilt));
     const embedded = await doc.embedPdf(src, src.getPageIndices());
     toOcr.forEach((pg, i) => {
       const page = doc.getPage(pg - 1);
-      const box = page.getMediaBox();
-      const rot = page.getRotation().angle % 360;
-      const swap = rot === 90 || rot === 270;
-      page.drawPage(embedded[i]!, {
-        x: box.x,
-        y: box.y,
-        width: swap ? box.height : box.width,
-        height: swap ? box.width : box.height,
-      });
+      page.drawPage(embedded[i]!, fullPagePlacement(page, turns[i]!.turn));
     });
   });
   const res = await pdfOut(dir, out, `${stem(p.name)}-cherchable.pdf`, p, {
     pages: p.info.pages,
-    sourceInk: await inkOf(dir, p),
+    sourceInk: inkOf(dir, p),
   });
   const after = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", out, "-"], {
     cwd: dir,
@@ -1099,10 +1460,63 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   };
 }
 
+/** Lignes et totaux compris dans une facture : de deux lectures, la plus complète est gardée. */
+const understood = ({ lines, totals }: FinanceReport) =>
+  lines.length + [totals.ht, totals.tva, totals.ttc].filter(Boolean).length;
+
+/** Pente d'un scan posé un peu de travers, d'après les lignes de texte (hauteur gagnée par point avancé). Règle pure. */
+function tiltOf(words: OcrWord[]): number {
+  const lines = new Map<number, OcrWord[]>();
+  for (const w of words) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
+  const slopes = [...lines.values()].flatMap((l) => {
+    const [a, b] = [l[0]!.box, l.at(-1)!.box];
+    const far = b.x - a.x;
+    // Bas des mots : « g » et « A » n'ont pas le même milieu. Trop court, un mot de travers fausserait tout.
+    return far > 12 * a.h ? [(b.y + b.h - a.y - a.h) / far] : [];
+  });
+  slopes.sort((a, b) => a - b);
+  const mid = slopes[slopes.length >> 1] ?? 0;
+  return Math.abs(mid) < 0.1 ? mid : 0;
+}
+
+/**
+ * Le même document lu rangée par rangée : le texte ordinaire et l'OCR donnent souvent les cases d'un tableau quadrillé l'une
+ * sous l'autre, et plus aucune ligne de facture ne s'y reconnaît.
+ */
+async function textByRows(dir: string, r: ReadResult): Promise<string> {
+  const read = (page: number) => {
+    // Un trait de tableau se lit souvent « | ».
+    const words = r.words.filter((w) => w.page === page && !/^[|[\]_—]+$/.test(w.text));
+    const tilt = tiltOf(words);
+    return toRows(
+      words.map(({ text, box: b }) => {
+        const y0 = b.y - tilt * (b.x + b.w / 2);
+        return { text, x0: b.x, y0, x1: b.x + b.w, y1: y0 + b.h };
+      }),
+    )
+      .map((row) => row.cells.map((c) => c.text).join("   "))
+      .join("\n");
+  };
+  if (!r.pdf || !r.nativePages.length) return r.ocrPages.map(read).join("\n");
+  const t = await runEngine("pdftotext", ["-q", "-layout", "-enc", "UTF-8", r.pdf.path, "-"], {
+    cwd: dir,
+    maxOutputBytes: 128 * 1024 * 1024,
+  });
+  const rows = t.stdout.toString("utf8").split("\f");
+  return r.pdf.pages.map((page, i) => (r.ocrPages.includes(i + 1) ? read(i + 1) : (rows[i] ?? page))).join("\n");
+}
+
 async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const r = await readDocument(dir, inputs[0]!, o.lang || "fra+eng");
-  const text = r.text.replace(/\f/g, "");
-  const report: FinanceReport = checkFinancialText(text);
+  let text = r.text.replace(/\f/g, "");
+  if (text.length > 1_000_000)
+    throw new PdfEngineError(
+      "Ce document contient trop de texte pour une facture : gardez seulement ses pages, puis réessayez.",
+    );
+  let report: FinanceReport = checkFinancialText(text);
+  const byRows = await textByRows(dir, r);
+  const other = byRows ? checkFinancialText(byRows) : report;
+  if (understood(other) > understood(report)) [text, report] = [byRows, other];
   const doubtful = r.words.filter((w) => w.conf < LOW_CONFIDENCE && /\d/.test(w.text));
   return {
     outputs: [],
@@ -1111,7 +1525,9 @@ async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promi
         ? "Calculs cohérents sur ce qui a été lu."
         : report.verdict === "incoherent"
           ? "Au moins un calcul ne tombe pas juste : vérifiez avant de payer ou de saisir."
-          : "Des passages demandent une vérification humaine.",
+          : report.lines.length || report.totals.ht || report.totals.tva || report.totals.ttc
+            ? "Des passages demandent une vérification humaine."
+            : "Aucune ligne ni aucun total de facture n'a été reconnu dans ce document : rien n'a pu être vérifié.",
       "Aucun montant n'est corrigé automatiquement : la valeur lue reste celle affichée.",
     ],
     data: {
@@ -1127,14 +1543,33 @@ async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promi
 
 // ───────────────────────────── Protéger ─────────────────────────────
 
+/** Une signature laissée de côté est toujours dite : sinon le document paraît entièrement vérifié. */
+const uncheckedNote = (r: SignatureReport) =>
+  r.unchecked
+    ? [
+        `${pluriel(r.unchecked, "autre signature")} dans ce PDF : seules les ${r.signatures.length} premières sont vérifiées.`,
+      ]
+    : [];
+
+async function checkedSignatures(dir: string, path: string, password?: string | null): Promise<SignatureReport> {
+  const bytes = await readFile(path);
+  const report = await verifySignatures(bytes);
+  await compareWithSigned(dir, bytes, report, password);
+  return report;
+}
+
 async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const f = { ...inputs[0]!, password: o.password || inputs[0]!.password };
   const file = await prepareFile(dir, 0, f);
   if (file.format !== "pdf") throw new PdfEngineError(`${f.name} n'est pas un PDF.`);
   const info: PdfInspection = await inspectPdf(dir, file.path, { password: f.password, size: file.size });
-  const sigs: SignatureReport | null =
-    info.locked || !info.active.signatures ? null : await verifySignatures(await readFile(file.path));
-  return { outputs: [], notes: [], data: { kind: "analyse", info, signatures: sigs }, engines: ["qpdf", "Poppler"] };
+  const sigs = info.locked || !info.active.signatures ? null : await checkedSignatures(dir, file.path, f.password);
+  return {
+    outputs: [],
+    notes: sigs ? uncheckedNote(sigs) : [],
+    data: { kind: "analyse", info, signatures: sigs },
+    engines: ["qpdf", "Poppler"],
+  };
 }
 
 function strongEnough(pw: string, label: string) {
@@ -1147,17 +1582,12 @@ async function encryptTo(dir: string, src: string, out: string, user: string, ow
   const print = optBool(o, "impression", true) ? "full" : "none";
   const extract = optBool(o, "copie", false) ? "y" : "n";
   const modify = optBool(o, "modification", false) ? "all" : "none";
-  const args = await qpdfArgFile(dir, [
-    "--encrypt",
-    user,
-    owner,
-    "256",
-    `--print=${print}`,
-    `--extract=${extract}`,
-    `--modify=${modify}`,
-    "--",
-  ]);
-  await qpdfOk(dir, [src, args, out], "Protection");
+  const job = await qpdfJobFile(dir, {
+    inputFile: src,
+    outputFile: out,
+    encrypt: { userPassword: user, ownerPassword: owner, "256bit": { print, extract, modify } },
+  });
+  await qpdfOk(dir, [job], "Protection");
 }
 
 async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
@@ -1168,8 +1598,12 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     );
   const user = o.ouverture ?? "";
   strongEnough(user, "Mot de passe d'ouverture");
-  const owner = o.proprietaire || `${user}#${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  const owner = o.proprietaire || randomBytes(24).toString("base64url");
   if (o.proprietaire) strongEnough(owner, "Mot de passe propriétaire");
+  if (owner === user)
+    throw new PdfEngineError(
+      "Choisissez deux mots de passe différents : avec le même, toute personne qui ouvre le document pourrait lever ses restrictions.",
+    );
   const out = join(dir, "protege.pdf");
   await encryptTo(dir, p.path, out, user, owner, o);
   return {
@@ -1221,13 +1655,16 @@ async function changerMotDePasse(dir: string, inputs: InputFile[], o: Opts): Pro
     });
   const user = o.ouverture ?? "";
   strongEnough(user, "Nouveau mot de passe");
+  if (user === f.password) throw new PdfEngineError("Choisissez un nouveau mot de passe différent de l'actuel.");
+  // Document à un seul mot de passe : gardé comme propriétaire, l'ancien continuerait à ouvrir le document.
+  const single = (await passwordRoles(dir, p.originalPath, f.password)).opens;
   const out = join(dir, "nouveau.pdf");
   const perms = {
     impression: p.info.permissions.print ? "1" : "0",
     copie: p.info.permissions.copy ? "1" : "0",
     modification: p.info.permissions.modify ? "1" : "0",
   };
-  await encryptTo(dir, p.path, out, user, f.password, perms);
+  await encryptTo(dir, p.path, out, user, single ? user : f.password, perms);
   return {
     outputs: [
       await pdfOut(dir, out, `${stem(p.name)}-nouveau-mot-de-passe.pdf`, p, {
@@ -1236,7 +1673,11 @@ async function changerMotDePasse(dir: string, inputs: InputFile[], o: Opts): Pro
         mustBeEncrypted: true,
       }),
     ],
-    notes: ["Mêmes droits qu'avant ; le mot de passe propriétaire ne change pas."],
+    notes: [
+      single
+        ? "L'ancien mot de passe n'ouvre plus cette copie. Le document d'origine, lui, s'ouvre toujours avec l'ancien."
+        : "Mêmes droits qu'avant ; le mot de passe propriétaire ne change pas et ouvre toujours le document.",
+    ],
     engines: ["qpdf"],
   };
 }
@@ -1251,74 +1692,59 @@ const ACTIVE_ACTIONS = new Set([
   "/GoToE",
 ]);
 
-function drop(dict: PDFDict, key: string): number {
-  dict.delete(PDFName.of(key));
-  return 1;
+const ACTIVE_ANNOTATIONS = new Set(["/RichMedia", "/Screen", "/Movie", "/Sound", "/3D"]);
+
+/** Entrées d'un objet rangées en lui, listes comprises : une action peut être écrite dans son lien, son signet ou la précédente. */
+function* innerDicts(o: PDFObject, depth = 0): Generator<PDFDict> {
+  // Au-delà, ce n'est plus un document ordinaire : le contrôle final refuse le fichier s'il reste un script.
+  if (depth > 60) return;
+  if (o instanceof PDFStream) yield* innerDicts(o.dict, depth);
+  else if (o instanceof PDFArray) for (const v of o.asArray()) yield* innerDicts(v, depth + 1);
+  else if (o instanceof PDFDict) {
+    yield o;
+    for (const v of o.values()) yield* innerDicts(v, depth + 1);
+  }
 }
 
 /** Retire scripts, actions automatiques, contenus multimédias et (au choix) pièces jointes. Rend le nombre d'éléments retirés. */
 function stripActive(doc: PDFDocument, removeAttachments: boolean): number {
   let n = 0;
-  const cat = doc.catalog;
-  for (const k of ["OpenAction", "AA"]) if (cat.has(PDFName.of(k))) n += drop(cat, k);
-  const names = cat.lookupMaybe(PDFName.of("Names"), PDFDict);
-  if (names) {
-    for (const k of ["JavaScript", ...(removeAttachments ? ["EmbeddedFiles"] : [])])
-      if (names.has(PDFName.of(k))) n += drop(names, k);
-  }
-  // Fichiers associés (PDF 2.0, /AF) : autre chemin vers les pièces jointes.
-  if (removeAttachments && cat.has(PDFName.of("AF"))) n += drop(cat, "AF");
-  const form = cat.lookupMaybe(PDFName.of("AcroForm"), PDFDict);
-  if (form?.has(PDFName.of("XFA"))) n += drop(form, "XFA");
-  for (const page of doc.getPages()) {
-    const node = page.node;
-    if (node.has(PDFName.of("AA"))) n += drop(node, "AA");
-    if (removeAttachments && node.has(PDFName.of("AF"))) n += drop(node, "AF");
-    const annots = node.lookupMaybe(PDFName.of("Annots"), PDFArray);
-    if (!annots) continue;
-    const keep: PDFObject[] = [];
-    for (let i = 0; i < annots.size(); i++) {
-      const ref: PDFObject = annots.get(i);
-      const a: PDFDict | undefined = doc.context.lookupMaybe(ref, PDFDict);
-      if (!a) continue;
-      const sub = a.get(PDFName.of("Subtype"))?.toString();
-      const action = a.lookupMaybe(PDFName.of("A"), PDFDict);
-      const s = action?.get(PDFName.of("S"))?.toString();
-      const bad =
-        (s && ACTIVE_ACTIONS.has(s)) ||
-        sub === "/RichMedia" ||
-        sub === "/Screen" ||
-        sub === "/Movie" ||
-        sub === "/Sound" ||
-        (removeAttachments && sub === "/FileAttachment");
-      if (bad) n++;
-      else {
-        if (a.has(PDFName.of("AA"))) n += drop(a, "AA");
-        keep.push(ref);
-      }
+  const { context: ctx, catalog: cat } = doc;
+  const drop = (d: PDFDict | undefined, ...keys: string[]) => {
+    for (const k of keys) if (d?.delete(PDFName.of(k))) n++;
+  };
+  drop(cat, "OpenAction");
+  drop(cat.lookupMaybe(PDFName.of("Names"), PDFDict), "JavaScript", ...(removeAttachments ? ["EmbeddedFiles"] : []));
+  drop(cat.lookupMaybe(PDFName.of("AcroForm"), PDFDict), "XFA");
+
+  const isActive = (o: PDFObject | undefined) => {
+    const a = ctx.lookup(o);
+    return a instanceof PDFDict && ACTIVE_ACTIONS.has(String(ctx.lookup(a.get(PDFName.of("S")))));
+  };
+  for (const [, o] of ctx.enumerateIndirectObjects())
+    for (const d of innerDicts(o)) {
+      drop(d, "AA");
+      // Fichiers associés (PDF 2.0, /AF) : autre chemin vers les pièces jointes.
+      if (removeAttachments) drop(d, "AF");
+      // Lien, bouton, signet : son action, et celles qui s'enchaînent après elle.
+      if (isActive(d.get(PDFName.of("A")))) drop(d, "A");
+      const next = ctx.lookup(d.get(PDFName.of("Next")));
+      if (d.has(PDFName.of("S")) && (isActive(next) || (next instanceof PDFArray && next.asArray().some(isActive))))
+        drop(d, "Next");
     }
-    node.set(PDFName.of("Annots"), doc.context.obj(keep));
+  for (const page of doc.getPages()) {
+    const annots = page.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+    if (!annots) continue;
+    const keep = annots.asArray().filter((ref) => {
+      const a = ctx.lookup(ref);
+      if (!(a instanceof PDFDict)) return false;
+      const sub = String(ctx.lookup(a.get(PDFName.of("Subtype"))));
+      return !ACTIVE_ANNOTATIONS.has(sub) && !(removeAttachments && sub === "/FileAttachment");
+    });
+    n += annots.size() - keep.length;
+    page.node.set(PDFName.of("Annots"), ctx.obj(keep));
   }
   return n;
-}
-
-function stripMetadata(doc: PDFDocument): void {
-  doc.catalog.delete(PDFName.of("Metadata"));
-  doc.catalog.delete(PDFName.of("PieceInfo"));
-  for (const page of doc.getPages()) {
-    page.node.delete(PDFName.of("Metadata"));
-    page.node.delete(PDFName.of("PieceInfo"));
-  }
-  // Dictionnaire Info (auteur, logiciel, dates…) vidé ; la réécriture par qpdf retire ensuite les objets orphelins.
-  const info = (doc as unknown as { getInfoDict(): PDFDict }).getInfoDict();
-  for (const k of info.keys()) info.delete(k);
-}
-
-/** Réécriture par qpdf : seuls les objets encore utilisés sont gardés (scripts ou métadonnées détachés disparus). */
-async function rewriteClean(dir: string, src: string): Promise<string> {
-  const out = join(dir, `propre-${Date.now()}.pdf`);
-  await qpdfOk(dir, [src, "--object-streams=generate", "--remove-unreferenced-resources=yes", out], "Nettoyage");
-  return out;
 }
 
 async function verifyClean(dir: string, path: string, size: number) {
@@ -1326,14 +1752,39 @@ async function verifyClean(dir: string, path: string, size: number) {
   return info;
 }
 
+/** Commentaires encore dans le document : gardés, mais dits, car un avis interne part sinon avec le contrat. */
+function commentsNote(doc: PDFDocument): string {
+  const text = (v: unknown) => (v instanceof PDFString || v instanceof PDFHexString ? v.decodeText().trim() : "");
+  let count = 0;
+  const pages = doc.getPages().flatMap((page, i) => {
+    const annots = doc.context.lookup(page.node.get(PDFName.of("Annots")));
+    const here = (annots instanceof PDFArray ? annots.asArray() : []).filter((raw) => {
+      const a = doc.context.lookup(raw);
+      if (!(a instanceof PDFDict)) return false;
+      const kind = String(doc.context.lookup(a.get(PDFName.of("Subtype"))));
+      // Un texte posé sur la page se voit : seuls comptent ceux qui s'ouvrent au clic.
+      if (["/Widget", "/Link", "/Popup", "/FreeText"].includes(kind)) return false;
+      return text(doc.context.lookup(a.get(PDFName.of("Contents")))) !== "";
+    }).length;
+    count += here;
+    return here ? [i + 1] : [];
+  });
+  if (!count) return "";
+  return `Attention : ${pluriel(count, "commentaire reste lisible", "commentaires restent lisibles")} dans le fichier (${onPages(pages)}), sans le nom de leur auteur. Relisez-les avant l'envoi.`;
+}
+
 async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
   const removeAtt = optBool(o, "pieces", true);
   let removed = 0;
+  let layers = 0;
+  let comments = "";
   const out = await rewriteClean(
     dir,
     await withPdfLib(dir, p, (doc) => {
+      comments = commentsNote(doc);
+      layers = layersOff(doc).size;
       removed = stripActive(doc, removeAtt);
       stripMetadata(doc);
     }),
@@ -1353,10 +1804,28 @@ async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     outputs: [res],
     notes: [
       "Scripts, actions automatiques, multimédia" + (removeAtt ? ", pièces jointes" : "") + " et métadonnées retirés.",
-      p.info.active.signatures ? "Attention : modifier un PDF signé invalide sa signature." : "",
+      p.info.formFields && p.info.active.javascript
+        ? "Un champ calculé garde sa valeur, mais ne se recalcule plus tout seul."
+        : "",
+      layers || p.viewPath !== p.path
+        ? `Attention : ${[layers ? "un calque masqué" : "", p.viewPath !== p.path ? "ce qui a été rogné" : ""].filter(Boolean).join(" et ")} reste dans le fichier sans se voir. Pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`
+        : "",
+      comments,
     ].filter(Boolean),
     engines: ["pdf-lib", "qpdf"],
   };
+}
+
+/** Entrées du dictionnaire d'informations (auteur, logiciel, dates) d'un fichier. */
+async function infoKeys(dir: string, path: string): Promise<Set<string>> {
+  const show = async (what: string) => {
+    const r = await runEngine("qpdf", [`--show-object=${what}`, path], { cwd: dir });
+    return r.stdout.toString("latin1");
+  };
+  const trailer = await show("trailer");
+  const ref = /\/Info (\d+) (\d+) R/.exec(trailer);
+  const text = ref ? await show(`${ref[1]},${ref[2]}`) : (/\/Info <<.*?>>/s.exec(trailer)?.[0] ?? "");
+  return new Set(text.match(/\/[A-Za-z]+/g));
 }
 
 async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
@@ -1365,6 +1834,8 @@ async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
     maxOutputBytes: 256 * 1024 * 1024,
   });
   const s = j.stdout.toString("utf8");
+  // Seul le dictionnaire d'informations compte : un signet porte lui aussi un « /Title », un fichier joint ses dates.
+  const info = await infoKeys(dir, path);
   const left = [
     "/Author",
     "/Creator",
@@ -1374,199 +1845,115 @@ async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
     "/Title",
     "/Subject",
     "/Keywords",
-  ].filter((k) => s.includes(`"${k}"`));
-  const xmp = s.includes('"/Type": "/Metadata"');
+  ].filter((k) => info.has(k));
+  if (s.includes('"/Type": "/Metadata"')) left.push("XMP");
+  if (hasPhotoTraces(await readFile(path))) left.push("informations d'une photo");
   return {
     label: "Métadonnées effacées",
-    status: left.length || xmp ? "echec" : "ok",
-    detail:
-      left.length || xmp
-        ? `Restent : ${[...left, ...(xmp ? ["XMP"] : [])].join(", ")}`
-        : "Auteur, logiciel, dates, XMP",
+    status: left.length ? "echec" : "ok",
+    detail: left.length ? `Restent : ${left.join(", ")}` : "Auteur, logiciel, dates, XMP, informations des photos",
   };
 }
 
 async function metadonnees(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
-  const out = await rewriteClean(dir, await withPdfLib(dir, p, (doc) => stripMetadata(doc)));
+  let comments = "";
+  const edited = await withPdfLib(dir, p, (doc) => {
+    comments = commentsNote(doc);
+    stripMetadata(doc);
+  });
+  const out = await rewriteClean(dir, edited);
   const res = await pdfOut(dir, out, `${stem(p.name)}-sans-metadonnees.pdf`, p, { pages: p.info.pages });
   res.checks.push(await metadataCheck(dir, out));
-  return { outputs: [res], notes: [], engines: ["pdf-lib", "qpdf"] };
-}
-
-/** Mots (positions) d'une page, depuis `pdftotext -bbox`. Règle pure. */
-export function parseBbox(
-  html: string,
-): { width: number; height: number; words: { x0: number; y0: number; x1: number; y1: number; text: string }[] }[] {
-  const pages: ReturnType<typeof parseBbox> = [];
-  const decode = (s: string) =>
-    s
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'");
-  for (const pm of html.matchAll(/<page width="([\d.]+)" height="([\d.]+)">([\s\S]*?)<\/page>/g)) {
-    const words = [
-      ...pm[3]!.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([\s\S]*?)<\/word>/g),
-    ].map((w) => ({
-      x0: Number(w[1]),
-      y0: Number(w[2]),
-      x1: Number(w[3]),
-      y1: Number(w[4]),
-      text: decode(w[5]!),
-    }));
-    pages.push({ width: Number(pm[1]), height: Number(pm[2]), words });
-  }
-  return pages;
-}
-
-/** Mots à masquer d'une page : suites de mots égales (sans accents ni casse) à l'un des termes. Règle pure. */
-export function redactionHits(words: { text: string }[], terms: string[]): number[] {
-  const norm = (s: string) => normalizedWords(s).join(" ");
-  const nw = words.map((w) => norm(w.text));
-  const hits = new Set<number>();
-  for (const t of terms) {
-    const tw = normalizedWords(t);
-    if (!tw.length) continue;
-    for (let i = 0; i + tw.length <= nw.length; i++) {
-      let ok = true;
-      for (let k = 0; k < tw.length && ok; k++)
-        ok = nw[i + k] === tw[k] || (tw.length === 1 && nw[i + k]!.includes(tw[0]!) && tw[0]!.length >= 4);
-      if (ok) for (let k = 0; k < tw.length; k++) hits.add(i + k);
-    }
-  }
-  return [...hits];
-}
-
-async function caviarder(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
-  const p = await preparePdf(dir, 0, inputs[0]!);
-  requirePdfPermission(p, "modify");
-  const terms = (o.termes ?? "")
-    .split(";")
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2)
-    .slice(0, 40);
-  if (!terms.length) throw new PdfEngineError("Indiquez au moins un mot ou un nombre à masquer.");
-  const bb = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", p.path, "-"], {
-    cwd: dir,
-    maxOutputBytes: 256 * 1024 * 1024,
-  });
-  const pages = parseBbox(bb.stdout.toString("utf8"));
-  const targets = pages.map((pg, i) => ({ i, pg, hits: redactionHits(pg.words, terms) })).filter((x) => x.hits.length);
-  if (!targets.length)
-    return {
-      outputs: [],
-      notes: [
-        "Aucun de ces mots n'a été trouvé dans le texte du document (une page scannée doit d'abord passer par l'OCR).",
-      ],
-      engines: ["Poppler"],
-    };
-  const { createCanvas } = await import("@napi-rs/canvas");
-  const DPI = 200;
-  const out = await withPdfLib(dir, p, async (doc) => {
-    for (const t of targets) {
-      const prefix = join(dir, `cav-${t.i + 1}`);
-      await runEngine(
-        "pdftoppm",
-        ["-q", "-r", String(DPI), "-png", "-f", String(t.i + 1), "-l", String(t.i + 1), "-singlefile", p.path, prefix],
-        { cwd: dir },
-      );
-      const img = await loadImageSafe(await readFile(`${prefix}.png`)).catch(() => {
-        throw new PdfEngineError(`La page ${t.i + 1} est trop grande pour être traitée.`);
-      });
-      const c = createCanvas(img.width, img.height);
-      const ctx = c.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      ctx.fillStyle = "#000";
-      const sx = img.width / t.pg.width,
-        sy = img.height / t.pg.height;
-      for (const h of t.hits) {
-        const w = t.pg.words[h]!;
-        ctx.fillRect(w.x0 * sx - 2, w.y0 * sy - 2, (w.x1 - w.x0) * sx + 4, (w.y1 - w.y0) * sy + 4);
-      }
-      const png = await doc.embedPng(await c.encode("png"));
-      const page = doc.getPage(t.i);
-      const box = page.getMediaBox();
-      // La page caviardée est remplacée par son image : plus aucun texte, objet ou calque caché sous le rectangle noir.
-      const fresh = doc.insertPage(t.i, [box.width, box.height]);
-      fresh.drawImage(png, { x: 0, y: 0, width: box.width, height: box.height });
-      doc.removePage(t.i + 1);
-    }
-  });
-  const res = await pdfOut(dir, out, `${stem(p.name)}-caviarde.pdf`, p, { pages: p.info.pages, textMayChange: true });
-  const after = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", out, "-"], {
-    cwd: dir,
-    maxOutputBytes: 128 * 1024 * 1024,
-  });
-  const leftover = terms.filter((t) =>
-    normalizedWords(after.stdout.toString("utf8")).join(" ").includes(normalizedWords(t).join(" ")),
-  );
-  res.checks.push({
-    label: "Mots introuvables dans le fichier produit",
-    status: leftover.length ? "echec" : "ok",
-    detail: leftover.length
-      ? `Encore présents : ${leftover.join(", ")}`
-      : `${pluriel(
-          targets.reduce((s, t) => s + t.hits.length, 0),
-          "mot masqué",
-        )}`,
-  });
-  return {
-    outputs: [res],
-    notes: [
-      `${targets.length > 1 ? "Pages" : "Page"} ${targets.map((t) => t.i + 1).join(", ")} : ${targets.length > 1 ? "transformées" : "transformée"} en image avec les mots noircis : leur texte n'est plus sélectionnable (c'est ce qui rend le masquage définitif).`,
-    ],
-    engines: ["Poppler", "pdf-lib"],
-  };
+  return { outputs: [res], notes: comments ? [comments] : [], engines: ["pdf-lib", "qpdf"] };
 }
 
 async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const file = await prepareFile(dir, 0, inputs[0]!);
   if (file.format !== "pdf") throw new PdfEngineError("Ce fichier n'est pas un PDF.");
-  const rep = await verifySignatures(await readFile(file.path));
+  const rep = await checkedSignatures(dir, file.path, inputs[0]!.password);
   return {
     outputs: [],
     notes: rep.signatures.length
       ? [
+          ...uncheckedNote(rep),
           "Intégrité vérifiée par calcul (empreinte et signature). La confiance dans l'émetteur (liste de confiance européenne) n'est pas encore contrôlée.",
         ]
       : ["Aucune signature numérique dans ce PDF. Une image de signature n'est pas une signature numérique."],
     data: { kind: "signatures", report: rep },
-    engines: ["node-forge"],
+    engines: ["node-forge", "Poppler"],
   };
 }
 
+/** Réécriture par Ghostscript. Sans « None », il tourne chaque page dans le sens de la plupart de ses lettres. */
+const PDFWRITE = ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-dAutoRotatePages=/None"];
+
 // ───────────────────────────── Réparer et alléger ─────────────────────────────
+
+/** Aucune encre sur aucune page (au-delà de 50 pages, le document est tenu pour retrouvé). */
+async function onlyBlank(dir: string, path: string, pages: number): Promise<boolean> {
+  if (pages > 50) return false;
+  const ink = await pageInk(
+    dir,
+    path,
+    Array.from({ length: pages }, (_, i) => i + 1),
+  );
+  return ink.every((v) => v === 0);
+}
+
+async function staysProtected(dir: string, file: { path: string; size: number }, password?: string | null) {
+  if (!(await readFile(file.path)).includes("/Encrypt")) return false;
+  const info = await inspectPdf(dir, file.path, { password, size: file.size }).catch(() => null);
+  if (info && !info.locked && Object.values(info.permissions).every(Boolean)) return false;
+  return !(await isOwnerPassword(dir, file.path, password));
+}
+
+/** Nombre de pages lu par qpdf, null si le fichier ne s'ouvre pas. */
+async function pagesOf(dir: string, path: string, pw: string[]): Promise<number | null> {
+  const r = await runEngine("qpdf", [...pw, "--show-npages", path], { cwd: dir });
+  return Number(r.stdout.toString("utf8").trim()) || null;
+}
+
+/** Copie que qpdf sait ouvrir grâce à sa table des objets retrouvée ; à défaut, le fichier reçu. */
+async function openable(dir: string, file: { path: string; size: number }, pw: string[]) {
+  const best = { path: file.path, size: file.size, pages: await pagesOf(dir, file.path, pw) };
+  if (best.pages) return best;
+  for (const [i, copy] of withFoundTable(await readFile(file.path)).entries()) {
+    const path = join(dir, `table-${i}.pdf`);
+    await writeFile(path, copy);
+    const pages = await pagesOf(dir, path, pw);
+    if (pages && pages > (best.pages ?? 0)) Object.assign(best, { path, size: copy.length, pages });
+  }
+  return best;
+}
 
 async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const file = await prepareFile(dir, 0, inputs[0]!);
   if (file.format !== "pdf")
     throw new PdfEngineError("Ce fichier ne commence pas comme un PDF : il ne peut pas être réparé.");
   const pw = await passwordArgs(dir, inputs[0]!.password);
-  const declared =
-    Number(
-      (await runEngine("qpdf", [...pw, "--show-npages", file.path], { cwd: dir })).stdout.toString("utf8").trim(),
-    ) || null;
+  const source = await openable(dir, file, pw);
+  const declared = source.pages;
   const attempts: { engine: string; path: string }[] = [];
+  // Un PDF aux droits limités reste protégé une fois réparé : le reconstruire ne doit pas lever ses restrictions.
+  const keep = await staysProtected(dir, source, inputs[0]!.password);
   const q = join(dir, "repare-qpdf.pdf");
-  const r1 = await runEngine("qpdf", [...pw, "--decrypt", "--object-streams=generate", file.path, q], { cwd: dir });
+  const r1 = await runEngine(
+    "qpdf",
+    [...pw, ...(keep ? [] : ["--decrypt"]), "--object-streams=generate", source.path, q],
+    { cwd: dir },
+  );
   if (r1.code === 0 || r1.code === 3) attempts.push({ engine: "qpdf", path: q });
   const g = join(dir, "repare-gs.pdf");
-  if (!inputs[0]!.password) {
-    const r2 = await runEngine(
-      "gs",
-      ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", `-sOutputFile=${g}`, file.path],
-      { cwd: dir },
-    ).catch(() => null);
+  if (!inputs[0]!.password && !keep) {
+    const r2 = await runEngine("gs", [...PDFWRITE, `-sOutputFile=${g}`, file.path], { cwd: dir }).catch(() => null);
     if (r2 && r2.code === 0) attempts.push({ engine: "Ghostscript", path: g });
   }
   let best: { engine: string; path: string; checks: QcCheck[]; pages: number } | null = null;
   for (const a of attempts) {
-    const checks = await checkPdf(dir, a.path, { pages: null });
-    const pages =
-      Number((await runEngine("qpdf", ["--show-npages", a.path], { cwd: dir })).stdout.toString("utf8").trim()) || 0;
+    const checks = await checkPdf(dir, a.path, { pages: null, openPassword: keep ? inputs[0]!.password : null });
+    const pages = (await pagesOf(dir, a.path, keep ? pw : [])) ?? 0;
     const v = qcVerdict(checks);
     const score = (v === "ok" ? 2 : v === "attention" ? 1 : 0) * 100000 + pages;
     const bestScore = best
@@ -1577,6 +1964,11 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   if (!best || qcVerdict(best.checks) === "echec")
     throw new PdfEngineError(
       "Réparation impossible : ni qpdf ni Ghostscript n'ont pu reconstruire un PDF lisible. Les données sont probablement perdues.",
+    );
+  // Ghostscript rend une page blanche même d'octets pris au hasard : ce n'est pas un document retrouvé.
+  if (!declared && (await onlyBlank(dir, best.path, best.pages)))
+    throw new PdfEngineError(
+      "Réparation impossible : aucun contenu n'a pu être retrouvé dans ce fichier. Il est vide ou n'a pas été reçu en entier ; demandez-le à nouveau.",
     );
   const partial = declared != null && best.pages < declared;
   best.checks.push({
@@ -1593,6 +1985,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       partial
         ? `Récupération PARTIELLE : ${pluriel(declared! - best.pages, "page perdue")}.`
         : `Reconstruit par ${best.engine}, structure vérifiée, pages affichées.`,
+      ...(keep ? ["Ses restrictions (impression, copie, modification) sont conservées."] : []),
     ],
     engines: attempts.map((a) => a.engine),
   };
@@ -1607,11 +2000,7 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
   const r = await runEngine(
     "gs",
     [
-      "-q",
-      "-dSAFER",
-      "-dNOPAUSE",
-      "-dBATCH",
-      "-sDEVICE=pdfwrite",
+      ...PDFWRITE,
       "-dCompatibilityLevel=1.6",
       `-dPDFSETTINGS=${settings}`,
       "-dDetectDuplicateImages=true",
@@ -1655,19 +2044,28 @@ async function compressOne(
   );
   const engines = ["qpdf"];
   let path = lossless;
+  // Champs à remplir, fichiers joints : Ghostscript les perdrait. Seules les images sont alors allégées.
+  const fragile = p.info.formFields > 0 || p.info.attachments.length > 0;
+  const lighten = async (out: string, dpi: number, settings: string) => {
+    if (!fragile) {
+      if (!engines.includes("Ghostscript")) engines.push("Ghostscript");
+      return gsCompress(dir, p.path, out, dpi, settings);
+    }
+    const draft = `${out}.images`;
+    const done = await shrinkImages(dir, lossless, draft, dpi);
+    await qpdfOk(dir, [done ? draft : lossless, "--object-streams=generate", out], "Compression");
+  };
   if (level === "equilibre" || level === "maximal") {
     const g = join(dir, `c${i}-gs.pdf`);
-    await gsCompress(dir, p.path, g, GS_PRESET[level]!.dpi, GS_PRESET[level]!.settings);
-    engines.push("Ghostscript");
+    await lighten(g, GS_PRESET[level]!.dpi, GS_PRESET[level]!.settings);
     if ((await stat(g)).size < (await stat(path)).size) path = g;
   } else if (level === "cible") {
-    const target = optNum(o, "cible", 2, 1, 100) * 1024 * 1024;
+    const target = Math.round(optNum(o, "cible", 2, 0.1, 100, "Taille cible", false) * 1024 * 1024);
     const ladder = [200, 150, 110, 72].slice(0, TARGET_SIZE_MAX_ATTEMPTS - 1);
     if ((await stat(path)).size > target) {
-      engines.push("Ghostscript");
       for (const dpi of ladder) {
         const g = join(dir, `c${i}-${dpi}.pdf`);
-        await gsCompress(dir, p.path, g, dpi, dpi >= 150 ? "/ebook" : "/screen");
+        await lighten(g, dpi, dpi >= 150 ? "/ebook" : "/screen");
         if ((await stat(g)).size < (await stat(path)).size) path = g;
         if ((await stat(path)).size <= target) break;
       }
@@ -1682,7 +2080,7 @@ async function compressOne(
     };
   const res = await pdfOut(dir, path, `${stem(p.name)}-compresse.pdf`, p, {
     pages: p.info.pages,
-    sourceInk: await inkOf(dir, p),
+    sourceInk: inkOf(dir, p),
   });
   res.checks.unshift({
     label: "Poids",
@@ -1690,7 +2088,7 @@ async function compressOne(
     detail: `${frBytes(before)} → ${frBytes(after)} (−${Math.round((1 - after / before) * 100)} %)`,
   });
   if (level === "cible") {
-    const target = optNum(o, "cible", 2, 1, 100) * 1024 * 1024;
+    const target = Math.round(optNum(o, "cible", 2, 0.1, 100, "Taille cible", false) * 1024 * 1024);
     if (after > target)
       res.checks.push({
         label: "Taille cible",
@@ -1698,7 +2096,15 @@ async function compressOne(
         detail: `Non atteinte : ${frBytes(after)} au mieux sans rendre le texte illisible.`,
       });
   }
-  return { out: res, note: `${p.name} : ${frBytes(before)} → ${frBytes(after)}.`, engines };
+  const kept = [
+    p.info.formFields ? "champs à remplir" : "",
+    p.info.attachments.length ? pluriel(p.info.attachments.length, "fichier joint", "fichiers joints") : "",
+  ].filter(Boolean);
+  return {
+    out: res,
+    note: `${p.name} : ${frBytes(before)} → ${frBytes(after)}.${kept.length ? ` Gardés : ${kept.join(" et ")}.` : ""}`,
+    engines,
+  };
 }
 
 async function compresser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
@@ -1721,54 +2127,50 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const b = await preparePdf(dir, 1, inputs[1]!);
   requirePdfPermission(a, "copy");
   requirePdfPermission(b, "copy");
-  const diff: DiffLine[] = lineDiff(a.textPages, b.textPages);
-  const changed = diff.filter((d) => d.op !== "same");
-  // Différence visuelle page par page (rendu basse définition, part de pixels qui changent).
-  const visual: { page: number; ratio: number | null }[] = [];
-  const n = Math.min(a.info.pages, b.info.pages, 60);
-  for (let pg = 1; pg <= n; pg++) {
-    const pa = join(dir, `va-${pg}`),
-      pb = join(dir, `vb-${pg}`);
-    await runEngine(
-      "pdftoppm",
-      ["-q", "-r", "40", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", a.path, pa],
-      { cwd: dir },
-    );
-    await runEngine(
-      "pdftoppm",
-      ["-q", "-r", "40", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", b.path, pb],
-      { cwd: dir },
-    );
-    try {
-      const [ia, ib] = await Promise.all([
-        loadImageSafe(await readFile(`${pa}.png`)),
-        loadImageSafe(await readFile(`${pb}.png`)),
-      ]);
-      if (ia.width !== ib.width || ia.height !== ib.height) {
-        visual.push({ page: pg, ratio: 1 });
-        continue;
-      }
-      const { createCanvas } = await import("@napi-rs/canvas");
-      const ca = createCanvas(ia.width, ia.height),
-        cb = createCanvas(ib.width, ib.height);
-      ca.getContext("2d").drawImage(ia, 0, 0);
-      cb.getContext("2d").drawImage(ib, 0, 0);
-      const da = ca.getContext("2d").getImageData(0, 0, ia.width, ia.height).data;
-      const db = cb.getContext("2d").getImageData(0, 0, ib.width, ib.height).data;
-      let diffPx = 0;
-      for (let k = 0; k < da.length; k += 4)
-        if (Math.abs(da[k]! - db[k]!) + Math.abs(da[k + 1]! - db[k + 1]!) + Math.abs(da[k + 2]! - db[k + 2]!) > 60)
-          diffPx++;
-      visual.push({ page: pg, ratio: diffPx / (da.length / 4) });
-    } catch {
-      visual.push({ page: pg, ratio: null });
+  // Pages scannées : leur texte est lu, sinon un prix changé d'un scan à l'autre ne se verrait pas.
+  const bare = [a, b].map((p) => p.seenText.flatMap((t, i) => (t.trim() ? [] : [i + 1])));
+  const count = bare.flat().length;
+  const tooMany = count > OCR_MAX_PAGES_PER_JOB;
+  if (count && !tooMany) await assertLang(dir, "fra+eng");
+  const texts = [a.seenText, b.seenText].map((t) => [...t]);
+  for (const [i, p] of [a, b].entries())
+    for (const n of tooMany ? [] : bare[i]!) {
+      reportStep(`Lecture de la page scannée ${n} de ${p.name}`);
+      texts[i]![n - 1] = (await ocrImageFile(dir, (await pageForOcr(dir, p, n)).path, "fra+eng", n)).text;
+      await eraseImages(dir, `ocr-${n}`);
     }
+  const [ta, tb] = [texts[0]!, texts[1]!];
+  const scans = !tooMany && texts.some((t, i) => bare[i]!.some((n) => t[n - 1]!.trim()));
+  const diff: DiffLine[] = lineDiff(ta, tb);
+  const changed = diff.filter((d) => d.op !== "same");
+  // Différence visuelle, pages mises face à face (rendu basse définition, part de pixels qui changent).
+  const pairs = pairPages(ta, tb);
+  const facing = pairs.flatMap((x) => (x.a !== null && x.b !== null ? [{ a: x.a, b: x.b }] : []));
+  const seen = facing.slice(0, RENDER_MAX_PAGES);
+  const added = pairs.flatMap((x) => (x.a === null ? [x.b!] : []));
+  const removed = pairs.flatMap((x) => (x.b === null ? [x.a!] : []));
+  const visual: { page: number; ratio: number | null }[] = [];
+  const BATCH = 20;
+  for (let at = 0; at < seen.length; at += BATCH) {
+    const part = seen.slice(at, at + BATCH);
+    reportStep(`Comparaison des pages ${at + 1} à ${at + part.length} sur ${seen.length}`);
+    const [ia, ib] = [
+      await renderPages(dir, a.viewPath, pageRuns(part.map((x) => x.a)), 40),
+      await renderPages(dir, b.viewPath, pageRuns(part.map((x) => x.b)), 40),
+    ];
+    visual.push(...part.map((x) => ({ page: x.b, ratio: changedShare(ia.get(x.a), ib.get(x.b)) })));
   }
-  const money = changed.filter((d) => /\d+[.,]\d{2}/.test(d.text));
+  const money = changed.filter((d) => /\d[.,]\d{2}/.test(d.text));
+  // Image, trait ou couleur changés sans toucher au texte : le rapport doit le dire aussi.
+  const looks = visual.filter((v) => v.ratio === null || v.ratio > 0.001).map((v) => v.page);
   const report = [
     `Comparaison : ${a.name} → ${b.name}`,
     `Pages : ${a.info.pages} → ${b.info.pages}`,
+    ...(added.length ? [`Pages ajoutées : ${added.join(", ")}`] : []),
+    ...(removed.length ? [`Pages retirées : ${removed.join(", ")}`] : []),
     `Lignes ajoutées : ${changed.filter((d) => d.op === "add").length}, retirées : ${changed.filter((d) => d.op === "del").length}`,
+    ...(looks.length ? [`Aspect modifié : ${pageList(looks)} de la seconde version`] : []),
+    ...(!looks.length && !changed.length && !added.length && !removed.length ? ["Aucune différence trouvée"] : []),
     "",
     ...changed.map((d) => `${d.op === "add" ? "+" : "−"} p.${d.page} ${d.text}`),
   ].join("\n");
@@ -1785,8 +2187,16 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     ],
     notes: [
       a.info.pages !== b.info.pages ? `Nombre de pages différent : ${a.info.pages} → ${b.info.pages}.` : "",
-      a.info.textPages.length < a.info.pages || b.info.textPages.length < b.info.pages
-        ? "Une partie des pages est scannée (sans texte) : seule la comparaison visuelle vaut pour elles."
+      added.length ? `Ajoutées : ${pageList(added)}.` : "",
+      removed.length ? `Retirées de la première version : ${pageList(removed)}.` : "",
+      seen.length < facing.length
+        ? `L'aspect est comparé sur les ${RENDER_MAX_PAGES} premières pages seulement ; le texte, sur toutes.`
+        : "",
+      tooMany
+        ? `Trop de pages scannées pour lire leur texte (${count}, ${OCR_MAX_PAGES_PER_JOB} au plus) : seule la comparaison visuelle vaut pour elles.`
+        : "",
+      scans
+        ? "Des pages scannées ont été lues par OCR : une différence peut venir de la lecture, vérifiez-la à l'œil."
         : "",
     ].filter(Boolean),
     data: {
@@ -1796,7 +2206,7 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       visual,
       pages: [a.info.pages, b.info.pages],
     },
-    engines: ["Poppler"],
+    engines: scans ? ["Poppler", "Tesseract"] : ["Poppler"],
   };
 }
 
@@ -1832,4 +2242,5 @@ export const TOOL_RUNNERS: Record<string, (dir: string, inputs: InputFile[], o: 
   reparer,
   compresser,
   comparer,
+  "pdf-vers-excel": pdfVersExcel,
 };

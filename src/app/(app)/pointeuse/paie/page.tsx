@@ -1,3 +1,6 @@
+import "@/components/ui/phone-cards.css";
+import { PhoneTable } from "@/components/ui/phone-table";
+import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { Hint } from "@/components/ui/hint";
@@ -53,13 +56,14 @@ export default async function PayrollPage({
   const label = `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
   const planned = p?.rows.reduce((t, r) => t + r.days.planned, 0) ?? 0;
   const pending = p?.rows.reduce((t, r) => t + r.pendingClock, 0) ?? 0;
+  const absentClocked = p?.rows.flatMap((r) => r.absentClocked).sort() ?? [];
   const incomplete = p?.rows.reduce((t, r) => t + r.incompleteDays.length, 0) ?? 0;
   return (
     <>
       <PageHeader
         eyebrow="RH & Planning"
         title="Préparation de la paie"
-        description="Les éléments variables du mois à transmettre au cabinet de paie : heures travaillées, heures complémentaires et supplémentaires par tranche HCR, repas pris sur place, absences. Une aide à la saisie : le bulletin reste établi par le cabinet."
+        description="Tout ce que la comptable doit savoir pour la paie du mois : heures travaillées, heures complémentaires et supplémentaires, repas pris sur place, absences. Le bulletin reste fait par votre cabinet."
         actions={
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (
@@ -104,16 +108,16 @@ export default async function PayrollPage({
         <div className="space-y-4">
           <Alert tone="info" title="Pour envoyer à la comptable : RH › Fin de mois">
             Cette page détaille le calcul. L&apos;envoi se fait en un seul endroit, avec les contrôles et le fichier
-            Excel :{" "}
+            Excel.{" "}
             <Link href={`/rh/fin-de-mois?e=${est.id}&mois=${month}`} className="font-medium underline">
-              ouvrir la Fin de mois
+              Ouvrir la Fin de mois
             </Link>
-            . « Sup. » = heures au-delà du contrat, à ajouter au bulletin ; « Majorées du contrat » = déjà dans le
+            <br />« Sup. » = heures au-delà du contrat, à ajouter au bulletin ; « Majorées du contrat » = déjà dans le
             salaire mensuel.
           </Alert>
           <p className="text-sm text-muted">
-            {est.name} · paie de {label} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks} semaines
-            dont le lundi tombe dans le mois). Absences : mois civil.
+            {est.name} · paie {deMois(label)} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks}{" "}
+            semaines dont le lundi tombe dans le mois). Absences : mois civil.
           </p>
           {p.hourBank && (
             <Alert tone="info" title="Bande d'heures activée">
@@ -126,7 +130,7 @@ export default async function PayrollPage({
               .
             </Alert>
           )}
-          {(planned > 0 || pending > 0 || incomplete > 0) && (
+          {(planned > 0 || pending > 0 || incomplete > 0 || absentClocked.length > 0) && (
             <Alert tone="warning" title="À vérifier avant l'envoi">
               {planned > 0 && (
                 <>
@@ -137,7 +141,7 @@ export default async function PayrollPage({
               {pending > 0 && (
                 <>
                   {pluriel(pending, "pointage")} hors ligne à valider dans{" "}
-                  <Link href="/pointeuse" className="underline">
+                  <Link href={`/pointeuse?e=${est.id}`} className="underline">
                     Aujourd&apos;hui
                   </Link>{" "}
                   (non comptés).{" "}
@@ -147,7 +151,20 @@ export default async function PayrollPage({
                 <>
                   {pluriel(incomplete, "journée")} avec une arrivée pointée sans départ (heures non comptées) : à
                   corriger dans{" "}
-                  <Link href="/pointeuse/emargement" className="underline">
+                  <Link
+                    href={`/pointeuse/emargement?e=${est.id}&d=${p.rows.flatMap((r) => r.incompleteDays).sort()[0]}`}
+                    className="underline"
+                  >
+                    Émargement
+                  </Link>
+                  .{" "}
+                </>
+              )}
+              {absentClocked.length > 0 && (
+                <>
+                  {pluriel(absentClocked.length, "absence validée", "absences validées")} alors que l&apos;arrivée est
+                  pointée (aucune heure comptée) : à trancher dans{" "}
+                  <Link href={`/pointeuse/emargement?e=${est.id}&d=${absentClocked[0]}`} className="underline">
                     Émargement
                   </Link>
                   .
@@ -192,7 +209,7 @@ export default async function PayrollPage({
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Salarié</th>
@@ -230,6 +247,11 @@ export default async function PayrollPage({
                         </td>
                         <td className="num text-right font-medium">
                           {hh(r.workedMin)}
+                          {r.leaveThresholdMin > 0 && (
+                            <span className="block text-xs font-normal text-muted" data-paie-conges-seuil>
+                              + {hh(r.leaveThresholdMin)} de congés payés, comptées dans le seuil des heures sup.
+                            </span>
+                          )}
                           {r.elsewhereMin > 0 && (
                             <span className="block text-xs font-normal text-muted">
                               + {hh(r.elsewhereMin)} ailleurs
@@ -246,14 +268,28 @@ export default async function PayrollPage({
                             </span>
                           )}
                         </td>
-                        <td className="num text-right">{hh(r.split.comp10)}</td>
-                        <td className="num text-right">{hh(r.split.comp25)}</td>
-                        <td className="num text-right text-muted">
+                        <td className="num text-right" data-vide={r.split.comp10 === 0 || undefined}>
+                          {hh(r.split.comp10)}
+                        </td>
+                        <td className="num text-right" data-vide={r.split.comp25 === 0 || undefined}>
+                          {hh(r.split.comp25)}
+                        </td>
+                        <td
+                          className="num text-right text-muted"
+                          data-vide={r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50 === 0 || undefined}
+                        >
                           {hh(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50)}
                         </td>
-                        <td className="num text-right">{hh(r.split.ot10 - r.contractOt.ot10)}</td>
-                        <td className="num text-right">{hh(r.split.ot20 - r.contractOt.ot20)}</td>
-                        <td className="num text-right">
+                        <td className="num text-right" data-vide={r.split.ot10 - r.contractOt.ot10 === 0 || undefined}>
+                          {hh(r.split.ot10 - r.contractOt.ot10)}
+                        </td>
+                        <td className="num text-right" data-vide={r.split.ot20 - r.contractOt.ot20 === 0 || undefined}>
+                          {hh(r.split.ot20 - r.contractOt.ot20)}
+                        </td>
+                        <td
+                          className="num text-right"
+                          data-vide={(r.split.ot50 - r.contractOt.ot50 === 0 && !r.restMin) || undefined}
+                        >
                           {hh(r.split.ot50 - r.contractOt.ot50)}
                           {r.restMin > 0 && (
                             <span className="block text-xs font-normal text-muted">
@@ -261,7 +297,9 @@ export default async function PayrollPage({
                             </span>
                           )}
                         </td>
-                        <td className="num text-right">{r.meals || "—"}</td>
+                        <td className="num text-right" data-vide={!r.meals || undefined}>
+                          {r.meals || "—"}
+                        </td>
                         <td className="text-xs">
                           {Object.entries(r.absences)
                             .map(([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j`)
@@ -279,10 +317,22 @@ export default async function PayrollPage({
                           ]
                             .filter(Boolean)
                             .map((x, i) => (
-                              <span key={i} className="mr-1">
+                              <span key={i}>
+                                {i > 0 && " · "}
                                 {x}
                               </span>
                             ))}
+                          {r.halfAbsentDays.length > 0 && (
+                            <span className="block text-warning" data-paie-demi-absence>
+                              Absent une partie du service, à vérifier : {r.halfAbsentDays.map(fr).join(", ")}
+                            </span>
+                          )}
+                          {r.mixedWeeks.length > 0 && (
+                            <span className="block text-warning" data-paie-avenant>
+                              Contrat changé en milieu de semaine, heures complémentaires à vérifier : semaine du{" "}
+                              {r.mixedWeeks.map(fr).join(", ")}
+                            </span>
+                          )}
                           {r.noShows ? (
                             <span className="text-danger"> · {pluriel(r.noShows, "absence injustifiée")}</span>
                           ) : null}
@@ -290,7 +340,7 @@ export default async function PayrollPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               <div className="mt-3 flex items-center gap-1.5 text-xs text-muted" data-ot-help>
                 Majorations HCR <Hint rule="heures_sup" />
@@ -299,10 +349,12 @@ export default async function PayrollPage({
                 <summary className="cursor-pointer">Détails du calcul</summary>
                 <p className="mt-1">
                   Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel
-                  : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans
-                  plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures
-                  majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos
-                  compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.
+                  : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Un jour de congé payé
+                  compte dans le seuil des heures supplémentaires de la semaine, pour 1/5 de la durée du contrat (Cour
+                  de cassation, 10 septembre 2025, n° 23-14.455). Une semaine faite dans plusieurs établissements de la
+                  même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à
+                  l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur,
+                  modulation, cadres au forfait. À faire vérifier par le cabinet de paie.
                 </p>
               </details>
             </Card>

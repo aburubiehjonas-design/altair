@@ -9,7 +9,7 @@ import {
   starSplit,
   trendPct,
 } from "@/lib/reputation/fiche";
-import { fetchInsights, locationId } from "@/lib/google/insights";
+import { fetchInsights, insightsEnd, locationId } from "@/lib/google/insights";
 import type { GoogleFetcher } from "@/lib/google/business";
 
 describe("avis du mois", () => {
@@ -211,5 +211,121 @@ describe("instantané Performance (faux Google)", () => {
   });
   it("refuse un nom d'établissement invalide", () => {
     expect(() => locationId("../../x")).toThrow();
+  });
+});
+
+describe("retard de Google (tour 6)", () => {
+  const reply = (status: number, body: unknown) => ({
+    status,
+    headers: { get: () => null },
+    text: async () => JSON.stringify(body),
+  });
+  const DAY = 86_400_000;
+  /** 10 vues par jour jusqu'à `last` ; les jours suivants sont renvoyés sans valeur, comme le fait Google. */
+  const google =
+    (last: string, opts: { keywords?: (month: number) => boolean; info?: boolean } = {}): GoogleFetcher =>
+    async (url) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith(":fetchMultiDailyMetricsTimeSeries")) {
+        const p = (k: string) => Number(u.searchParams.get(`daily_range.${k}`));
+        const from = Date.UTC(p("start_date.year"), p("start_date.month") - 1, p("start_date.day"));
+        const to = Date.UTC(p("end_date.year"), p("end_date.month") - 1, p("end_date.day"));
+        const datedValues = [];
+        for (let t = from; t <= to; t += DAY) {
+          const d = new Date(t);
+          const date = { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+          datedValues.push(d.toISOString().slice(0, 10) <= last ? { date, value: "10" } : { date });
+        }
+        return reply(200, {
+          multiDailyMetricTimeSeries: [
+            {
+              dailyMetricTimeSeries: [{ dailyMetric: "BUSINESS_IMPRESSIONS_MOBILE_MAPS", timeSeries: { datedValues } }],
+            },
+          ],
+        });
+      }
+      if (u.pathname.includes("/searchkeywords/")) {
+        const month = Number(u.searchParams.get("monthly_range.start_month.month"));
+        return reply(200, {
+          searchKeywordsCounts:
+            (opts.keywords?.(month) ?? true)
+              ? [{ searchKeyword: `mois ${month}`, insightsValue: { value: "40" } }]
+              : [],
+        });
+      }
+      return opts.info === false ? reply(503, {}) : reply(200, { title: "Le Patio" });
+    };
+  const read = (today: string, f: GoogleFetcher, prev?: Awaited<ReturnType<typeof fetchInsights>>) =>
+    fetchInsights("tok", "accounts/1/locations/10", today, new Date(`${today}T08:00:00Z`), f, prev ?? null);
+
+  it("fréquentation stable : les jours pas encore comptés ne font pas une fausse baisse", async () => {
+    const r = await read("2026-12-08", google("2026-12-04"));
+    expect(r.through).toBe("2026-12-04");
+    expect([r.last28.views, r.prev28.views]).toEqual([280, 280]);
+    expect(insightsEnd(r)).toBe("2026-12-04");
+    expect(insightsEnd({ fetchedAt: "2026-12-08T08:00:00Z" })).toBe("2026-12-07"); // relevé d'avant ce lot
+  });
+  it("fiche sans vue depuis plus d'une semaine : la baisse est réelle et reste visible", async () => {
+    const r = await read("2026-12-08", google("2026-11-25"));
+    expect(r.through).toBe("2026-12-07");
+    expect([r.last28.views, r.prev28.views]).toEqual([160, 280]);
+  });
+  it("tout début de mois : pas de mois en cours à zéro, recherches du dernier mois publié", async () => {
+    const r = await read("2027-01-02", google("2026-12-30", { keywords: (m) => m !== 12 }));
+    expect(r.months.at(-1)!.month).toBe("2026-12");
+    expect(r.keywordsMonth).toBe("2026-11");
+    expect(r.keywords[0]!.keyword).toBe("mois 11");
+  });
+  it("lecture de la fiche coupée : la fiche déjà lue est gardée", async () => {
+    const first = await read("2026-12-08", google("2026-12-06"));
+    const r = await read("2026-12-09", google("2026-12-07", { info: false }), first);
+    expect(r.info?.title).toBe("Le Patio");
+    expect((await read("2026-12-09", google("2026-12-07", { info: false }))).info).toBeNull();
+  });
+  it("recherches : une coupure garde le mois déjà lu, un mois lu trop tôt est redemandé", async () => {
+    const early = await read("2026-12-08", google("2026-12-06", { keywords: (m) => m !== 11 }));
+    expect(early.keywordHistory!.at(-1)).toEqual({ month: "2026-11", keywords: [] });
+    // Un mois plus tard, novembre n'est plus le dernier mois : il est quand même relu, il était vide.
+    const later = await read("2027-01-10", google("2027-01-08"), early);
+    expect(later.keywordHistory!.find((m) => m.month === "2026-11")!.keywords[0]!.keyword).toBe("mois 11");
+    const ok = google("2027-01-09");
+    const cut: GoogleFetcher = async (url, init) => (url.includes("/searchkeywords/") ? reply(503, {}) : ok(url, init));
+    const r = await read("2027-01-11", cut, later);
+    expect(r.keywordsMonth).toBe("2026-12");
+    expect(r.keywords[0]!.keyword).toBe("mois 12");
+  });
+  it("liens de la fiche : gardés après une coupure, retirés après une vraie lecture", async () => {
+    const base = google("2026-12-06");
+    const links =
+      (status: number, uri: string | null): GoogleFetcher =>
+      async (url, init) =>
+        url.endsWith("/attributes")
+          ? reply(status, { attributes: uri ? [{ uriValues: [{ uri }] }] : [] })
+          : url.includes("/placeActionLinks")
+            ? reply(403, {}) // API pas ouverte : refus durable, ne fige rien
+            : base(url, init);
+    const first = await read("2026-12-08", links(200, "https://exemple.fr/resto"));
+    expect(first.info!.links).toEqual(["https://exemple.fr/resto"]);
+    expect((await read("2026-12-09", links(503, null), first)).info!.links).toEqual(["https://exemple.fr/resto"]);
+    expect((await read("2026-12-09", links(200, null), first)).info!.links).toEqual([]);
+  });
+  it("horaires exceptionnels : seulement ceux à venir comptent", async () => {
+    const base = google("2026-12-06");
+    const closed =
+      (year: number, month: number, day: number): GoogleFetcher =>
+      (url, init) =>
+        url.includes("readMask=")
+          ? Promise.resolve(
+              reply(200, {
+                title: "Le Patio",
+                specialHours: { specialHourPeriods: [{ startDate: { year, month, day }, closed: true }] },
+              }),
+            )
+          : base(url, init);
+    expect((await read("2026-12-08", closed(2026, 5, 1))).info!.hasSpecialHours).toBe(false);
+    expect((await read("2026-12-08", closed(2026, 12, 8))).info!.hasSpecialHours).toBe(true);
+    expect((await read("2026-12-08", closed(2026, 12, 8))).info!.specialDays).toEqual([
+      { date: "2026-12-08", closed: true, open: "", close: "" },
+    ]);
   });
 });

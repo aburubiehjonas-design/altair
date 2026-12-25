@@ -5,6 +5,7 @@ import { Alert, Button, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { showToast } from "@/components/ui/toast";
 import { CREATOR_SITE, FIRST_COMMENT, FIRST_COMMENT_FR } from "@/lib/xiaohongshu/rules";
+import { envoiSansCoupure } from "@/lib/web/coupure-reseau";
 import { xhsDoneAction } from "@/app/(app)/xiaohongshu/actions";
 
 const COARSE = "(pointer: coarse)";
@@ -20,6 +21,7 @@ const watchPointer = (fn: () => void) => {
  */
 export function XhsPublishSteps({
   id,
+  establishmentId,
   title,
   text,
   photos,
@@ -27,6 +29,8 @@ export function XhsPublishSteps({
   confirmOnly,
 }: {
   id: string;
+  /** Retour à la liste du même établissement une fois publié. */
+  establishmentId: string;
   title: string;
   text: string;
   /** Adresses des photos déjà recadrées. */
@@ -46,26 +50,32 @@ export function XhsPublishSteps({
   const [busy, start] = useTransition();
   const files = useRef<File[]>([]);
   const [share, setShare] = useState(false);
+  const [showText, setShowText] = useState(false);
 
   // Les photos sont chargées d'avance : le téléphone n'accepte d'ouvrir le partage que juste après le toucher.
   const list = photos.join("|");
   useEffect(() => {
     if (!phone || confirmOnly || typeof navigator.canShare !== "function") return;
     const stop = new AbortController();
-    void Promise.all(
-      list.split("|").map(async (u, i) => {
-        const r = await fetch(u, { signal: stop.signal });
-        if (!r.ok) throw new Error(`photo ${i + 1} : ${r.status}`);
-        return new File([await r.blob()], `xiaohongshu-${i + 1}.jpg`, { type: "image/jpeg" });
-      }),
-    )
-      .then((f) => {
-        files.current = f;
-        setShare(navigator.canShare({ files: f }));
-      })
-      .catch((e: unknown) => {
-        if (!stop.signal.aborted) console.warn("[xiaohongshu] photos à partager", e);
-      });
+    const load = () =>
+      Promise.all(
+        list.split("|").map(async (u, i) => {
+          const r = await fetch(u, { signal: stop.signal });
+          if (!r.ok) throw new Error(`photo ${i + 1} : ${r.status}`);
+          return new File([await r.blob()], `xiaohongshu-${i + 1}.jpg`, { type: "image/jpeg" });
+        }),
+      )
+        .then((f) => {
+          files.current = f;
+          setShare(navigator.canShare({ files: f }));
+        })
+        .catch((e: unknown) => {
+          if (stop.signal.aborted) return;
+          console.warn("[xiaohongshu] photos à partager", e);
+          // Coupure pendant le chargement : sans nouvel essai, « Partager les photos » n'apparaissait plus de la visite.
+          window.addEventListener("online", () => void load(), { once: true, signal: stop.signal });
+        });
+    void load();
     return () => stop.abort();
   }, [phone, confirmOnly, list]);
 
@@ -76,7 +86,11 @@ export function XhsPublishSteps({
       mark(k);
       setMsg({ ok: true, text: done });
     } catch {
-      setMsg({ ok: false, text: "Copie bloquée par le navigateur : restez appuyé sur le texte pour le copier." });
+      setShowText(true);
+      setMsg({
+        ok: false,
+        text: "Copie bloquée par le téléphone : restez appuyé sur le texte affiché pour le copier.",
+      });
     }
   };
   const sharePhotos = async () => {
@@ -93,15 +107,18 @@ export function XhsPublishSteps({
         setMsg({ ok: false, text: "Le partage n'a pas marché : enregistrez les photos ci-dessous." });
     }
   };
-  const finish = (what: "publiee" | "programmee" | "plus_tard") =>
+  const finish = (what: "publiee" | "programmee" | "plus_tard" | "pas_parue") =>
     start(async () => {
-      const r = await xhsDoneAction(id, what);
+      const r = await envoiSansCoupure(xhsDoneAction(id, what), {
+        status: "error" as const,
+        message: "Pas de connexion : rien n'a été noté. Vérifiez le réseau, puis touchez de nouveau.",
+      });
       if (r.status === "error") {
         setMsg({ ok: false, text: r.message ?? "Erreur technique." });
         return;
       }
       if (r.message) showToast(r.message);
-      router.push("/xiaohongshu");
+      router.push(`/xiaohongshu?e=${establishmentId}`);
       router.refresh();
     });
 
@@ -161,7 +178,20 @@ export function XhsPublishSteps({
     {
       k: "texte",
       title: "Coller le texte et les hashtags",
-      hint: "Touchez ensuite chaque hashtag dans la liste proposée, pour qu'il compte.",
+      hint: (
+        <>
+          Touchez ensuite chaque hashtag dans la liste proposée, pour qu&apos;il compte.
+          {showText && (
+            <span
+              lang="zh"
+              data-xhs-text
+              className="mt-2 block rounded-lg bg-surface-2 p-3 whitespace-pre-line text-fg select-text"
+            >
+              {text}
+            </span>
+          )}
+        </>
+      ),
       action: (
         <Button type="button" variant="secondary" onClick={() => void copy(text, "texte", "Texte copié.")}>
           Copier le texte
@@ -229,6 +259,11 @@ export function XhsPublishSteps({
         <Button type="button" disabled={busy} onClick={() => finish("publiee")}>
           C&apos;est publié
         </Button>
+        {confirmOnly && (
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => finish("pas_parue")}>
+            Non, pas encore
+          </Button>
+        )}
         {!confirmOnly && canSchedule && (
           <Button type="button" variant="secondary" disabled={busy} onClick={() => finish("programmee")}>
             C&apos;est programmé là-bas

@@ -20,7 +20,9 @@ export function TabletTabs() {
   return (
     <nav
       aria-label="Navigation de la tablette"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      data-tablet-tabs
+      // Clavier ouvert sur un téléphone couché : il reste 150 px, les onglets en prenaient la moitié.
+      className="print:hidden [@media(max-height:300px)]:hidden fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <ul className="mx-auto grid max-w-3xl grid-cols-4">
         {TABS.map((t) => (
@@ -29,7 +31,7 @@ export function TabletTabs() {
               href={t.href}
               aria-current={active === t.href ? "page" : undefined}
               className={cn(
-                "flex h-16 flex-col items-center justify-center gap-1 text-tab font-medium touch-manipulation",
+                "flex h-16 flex-col items-center justify-center gap-1 text-tab font-medium touch-manipulation [@media(max-height:480px)]:h-12 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-2",
                 active === t.href ? "text-accent" : "text-muted hover:text-fg",
               )}
             >

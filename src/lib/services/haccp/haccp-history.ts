@@ -3,6 +3,7 @@
  * d'une période, quel que soit le module. Lecture seule, droits haccp.view ; s'appuie sur les listes existantes
  * (filtrage organisation et établissements déjà fait par chacune).
  */
+import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
 import type { Period } from "@/lib/finance";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
@@ -14,9 +15,20 @@ import {
   productTempKindLabel,
   traceUsageLabel,
 } from "@/lib/haccp/rules";
-import { decisionLabel, listReadings, listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp";
+import {
+  decisionLabel,
+  listEquipment,
+  listReadings,
+  listReceptionControls,
+  readingCounts,
+  receptionLinesFor,
+} from "@/lib/services/haccp/haccp";
+import { pageDemandee } from "@/lib/format/pagination";
+import { trouve } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
-import { listChecklistRuns, listCleaningRecords, listOilChecks } from "@/lib/services/haccp/haccp-routines";
+import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
+import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { coolingCurveText, coolingSummaryText } from "@/lib/haccp/cooling-text";
@@ -52,12 +64,14 @@ export type HistoryRow = {
   hasTime?: boolean;
 };
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-/** Recherche sans accents ni casse dans l'élément et le détail. */
+/** Recherche sans accents ni casse dans l'élément et le détail ; un n° de lot, quelle que soit sa ponctuation (C01-219). */
 export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string | null | undefined): boolean {
-  const n = q?.trim();
-  if (!n) return true;
-  return norm(`${r.item} ${r.detail}`).includes(norm(n));
+  if (trouve(`${r.item} ${r.detail}`, q ?? "")) return true;
+  const pattern = lotPattern(q ?? "");
+  if (!pattern) return false;
+  const lot = new RegExp(pattern);
+  // Chaque lot est écrit « lot L-4512 », suivi d'une parenthèse ou d'un point médian ; sans produit, il sert de nom à la ligne.
+  return [...`${r.item} · ${r.detail}`.matchAll(/\blot ([^()·]+)/gi)].some((m) => lot.test(normalizeLot(m[1]) ?? ""));
 }
 
 /** Lignes ALTAIR affichées au plus à l'écran ; l'export en demande davantage (EXPORT_MAX_ROWS). */
@@ -75,9 +89,98 @@ export async function haccpHistory(
   dbx: DB = defaultDb,
   max = SCREEN_MAX,
 ): Promise<HistoryRow[]> {
-  const own = await ownHistory(ctx, establishmentIds, module, period, q, dbx, max);
-  if (module === "refroidissement") return own;
-  const imported = (
+  const own = keep(module, await ownHistory(ctx, establishmentIds, module, period, q, dbx, max), q);
+  return merged(own, await importedHistory(ctx, establishmentIds, module, period, q, dbx, max));
+}
+
+/** Recherche dans les lignes lues ; températures et traçabilité cherchent déjà en base, avant la limite. */
+const keep = (module: HistoryModule, rows: HistoryRow[], q: string | null | undefined) =>
+  module === "tracabilite" || module === "temperatures" ? rows : rows.filter((r) => matchesSearch(r, q));
+const merged = (own: HistoryRow[], imported: HistoryRow[]) =>
+  imported.length ? [...own, ...imported].sort((a, b) => b.at.getTime() - a.at.getTime()) : own;
+
+export type HistoryPage = {
+  shown: HistoryRow[];
+  page: number;
+  pages: number;
+  /** Enregistrements valables, non conformes, importés et annulés de toute la période (pas seulement de la page). */
+  active: number;
+  nonConform: number;
+  imported: number;
+  cancelled: number;
+  /** Plus de lignes que l'écran n'en lit : seules les plus récentes sont comptées, la page le dit. */
+  cut: number | null;
+};
+
+/** Une page de l'Historique. Les températures sont comptées et paginées en base (C01-068), une sonde en écrit des milliers. */
+export async function haccpHistoryPage(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  module: HistoryModule,
+  period: Period,
+  o: { q?: string | null; page?: string; size: number },
+  dbx: DB = defaultDb,
+): Promise<HistoryPage> {
+  const imported = await importedHistory(ctx, establishmentIds, module, period, o.q, dbx, SCREEN_MAX);
+  if (module === "temperatures") {
+    const equipmentIds = await searchedEquipment(ctx, establishmentIds, o.q, dbx);
+    const n = await readingCounts(ctx, establishmentIds, period, { equipmentIds }, dbx);
+    const p = pageDemandee(o.page, n.total + imported.length, o.size);
+    // Sans import, la base saute droit à la page. Avec, il faut les lignes du début pour intercaler les deux journaux.
+    const own = imported.length
+      ? await ownHistory(ctx, establishmentIds, module, period, o.q, dbx, p.debut + o.size)
+      : await ownHistory(ctx, establishmentIds, module, period, o.q, dbx, o.size, p.debut);
+    const all = merged(own, imported);
+    return {
+      shown: imported.length ? all.slice(p.debut, p.debut + o.size) : all,
+      page: p.page,
+      pages: p.pages,
+      active: n.total - n.cancelled + imported.length,
+      nonConform: n.nonConform + imported.filter((r) => r.conform === false).length,
+      imported: imported.length,
+      cancelled: n.cancelled,
+      cut: null,
+    };
+  }
+  const read = await ownHistory(ctx, establishmentIds, module, period, o.q, dbx, SCREEN_MAX);
+  const rows = merged(keep(module, read, o.q), imported);
+  const active = rows.filter((r) => !r.cancelledAt);
+  const p = pageDemandee(o.page, rows.length, o.size);
+  return {
+    shown: rows.slice(p.debut, p.debut + o.size),
+    page: p.page,
+    pages: p.pages,
+    active: active.length,
+    nonConform: active.filter((r) => r.conform === false).length,
+    imported: imported.length,
+    cancelled: rows.length - active.length,
+    cut: read.length >= SCREEN_MAX ? SCREEN_MAX : null,
+  };
+}
+
+/** Équipements dont le nom ou le type répond à la recherche ; undefined sans recherche. */
+async function searchedEquipment(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  q: string | null | undefined,
+  dbx: DB,
+): Promise<string[] | undefined> {
+  if (!q?.trim()) return undefined;
+  const all = await listEquipment(ctx, establishmentIds, { includeArchived: true }, dbx);
+  return all.filter((e) => matchesSearch({ item: e.name, detail: equipmentKindLabel(e.kind) }, q)).map((e) => e.id);
+}
+
+async function importedHistory(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  module: HistoryModule,
+  period: Period,
+  q: string | null | undefined,
+  dbx: DB,
+  max: number,
+): Promise<HistoryRow[]> {
+  if (module === "refroidissement") return [];
+  const rows = (
     await listImportedRecords(ctx, establishmentIds, period, { kind: module, limit: Math.max(MAX_IMPORTED, max) }, dbx)
   ).map(({ r, establishmentName }): HistoryRow => ({
     id: r.id,
@@ -95,8 +198,7 @@ export async function haccpHistory(
     imported: true,
     hasTime: r.hasTime,
   }));
-  if (!imported.length) return own;
-  return [...own, ...imported.filter((r) => matchesSearch(r, q))].sort((a, b) => b.at.getTime() - a.at.getTime());
+  return rows.filter((r) => matchesSearch(r, q));
 }
 
 async function ownHistory(
@@ -107,26 +209,33 @@ async function ownHistory(
   q?: string | null,
   dbx: DB = defaultDb,
   max = SCREEN_MAX,
+  offset = 0,
 ): Promise<HistoryRow[]> {
   let rows: HistoryRow[];
   switch (module) {
     case "temperatures":
-      rows = (await listReadings(ctx, establishmentIds, period, { limit: max }, dbx)).map(
-        ({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => ({
-          id: r.id,
-          at: r.readAt,
-          establishmentName,
-          item: equipmentName,
-          detail: equipmentKindLabel(equipmentKind),
-          value: formatTemperature(r.temperature),
-          conform: r.conform,
-          action: r.correctiveAction,
-          comment: r.comment,
-          by: by ?? "Donnée manquante",
-          cancelledAt: r.cancelledAt,
-          cancelReason: r.cancelReason,
-        }),
-      );
+      rows = (
+        await listReadings(
+          ctx,
+          establishmentIds,
+          period,
+          { limit: max, offset, equipmentIds: await searchedEquipment(ctx, establishmentIds, q, dbx) },
+          dbx,
+        )
+      ).map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => ({
+        id: r.id,
+        at: r.readAt,
+        establishmentName,
+        item: equipmentName,
+        detail: equipmentKindLabel(equipmentKind),
+        value: formatTemperature(r.temperature),
+        conform: r.conform,
+        action: r.correctiveAction,
+        comment: r.comment,
+        by: by ?? "Donnée manquante",
+        cancelledAt: r.cancelledAt,
+        cancelReason: r.cancelReason,
+      }));
       break;
     case "tracabilite": {
       // La liste des étiquettes cherche déjà dans le produit, le lot, la marque, le fournisseur et la préparation.
@@ -197,9 +306,20 @@ async function ownHistory(
           establishmentName,
           item: r.templateName,
           detail: `${r.yesCount} oui · ${r.noCount} non · ${r.naCount} sans objet`,
-          value: r.noCount ? `${r.noCount} « Non »` : "Tout « Oui »",
+          // C01-213 : « Tout Oui » seulement si c'est vrai, et ce qui a été fait pour chaque « Non » est dans l'export.
+          value: r.noCount
+            ? `${r.noCount} « Non »`
+            : r.yesCount === 0
+              ? "Sans objet"
+              : r.naCount
+                ? "Aucun « Non »"
+                : "Tout « Oui »",
           conform: r.noCount === 0,
-          action: null,
+          action:
+            r.answers
+              .filter((a) => a.answer === "non")
+              .map((a) => (a.comment ? `${a.label} : ${a.comment}` : a.label))
+              .join(" ; ") || null,
           comment: r.comment,
           by,
           cancelledAt: r.cancelledAt,
@@ -278,5 +398,5 @@ async function ownHistory(
       }));
       break;
   }
-  return rows.filter((r) => matchesSearch(r, q));
+  return rows;
 }

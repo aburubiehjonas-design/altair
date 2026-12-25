@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
 import { zipSync } from "fflate";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import {
   MAX_IMAGE_PIXELS,
+  completePng,
   embedPngSafe,
   readImageHeader,
   safePngForPdf,
@@ -11,6 +12,9 @@ import {
   UnsafeImageError,
 } from "@/lib/images/safe-image";
 import { makeThumbnail } from "@/lib/files/thumb";
+import { cutText } from "@/lib/pdf-engine/page-objects";
+import { cleanPhotos } from "@/lib/pdf-engine/photo-metadata";
+import { streamBytes } from "@/lib/pdf-engine/stream-bytes";
 import { readXlsxSheets, XLSX_MAX_ENTRY_BYTES } from "@/lib/imports/price-list";
 
 /**
@@ -37,13 +41,14 @@ const chunk = (type: string, data: Buffer) => {
   return Buffer.concat([len, t, data, c]);
 };
 /** PNG noir et blanc (1 bit) de w × h, très petit sur le disque. Seules quelques lignes sont écrites : l'en-tête suffit. */
-function png(w: number, h: number, rows = h): Buffer {
+function png(w: number, h: number, rows = h, noisy = false): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(w, 0);
   ihdr.writeUInt32BE(h, 4);
   ihdr.set([1, 0, 0, 0, 0], 8);
   const line = Buffer.alloc(1 + Math.ceil(w / 8));
-  const raw = Buffer.concat(Array.from({ length: Math.min(rows, h) }, () => line));
+  const noise = (y: number) => Buffer.from(line.map((_, x) => (x ? (x * x * 31 + y * y * 17 + x * y) % 251 : 0)));
+  const raw = Buffer.concat(Array.from({ length: Math.min(rows, h) }, (_, y) => (noisy ? noise(y) : line)));
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", ihdr),
@@ -111,6 +116,29 @@ describe("bombes d'images (CX-05)", () => {
     const ok = await embedPngSafe(doc, png(40, 20));
     expect(ok.width).toBe(40);
   });
+
+  it("PDF : un PNG reçu incomplet est refusé (pdf-lib le lirait sans fin, serveur bloqué)", async () => {
+    // Points tous différents : l'image occupe assez d'octets pour être coupée en plein milieu.
+    const whole = png(200, 200, 200, true);
+    expect(await completePng(whole)).not.toBeNull();
+    const doc = await PDFDocument.create();
+    for (const share of [0.3, 0.6, 0.95]) {
+      const cut = whole.subarray(0, Math.floor(whole.length * share));
+      expect(await completePng(cut)).toBeNull();
+      await expect(embedPngSafe(doc, cut)).rejects.toBeInstanceOf(UnsafeImageError);
+    }
+    // Fin de fichier présente, mais image coupée : la longueur annoncée est juste, son contenu ne se déplie pas.
+    const idat = whole.indexOf("IDAT");
+    const half = Math.floor(whole.readUInt32BE(idat - 4) / 2);
+    const holed = Buffer.concat([
+      whole.subarray(0, idat - 4),
+      Buffer.from([half >>> 24, (half >>> 16) & 255, (half >>> 8) & 255, half & 255]),
+      whole.subarray(idat, idat + 4 + half),
+      Buffer.alloc(4),
+      whole.subarray(-12),
+    ]);
+    expect(await completePng(holed)).toBeNull();
+  });
 });
 
 describe("bombes d'archives Excel (CX-06)", () => {
@@ -137,5 +165,65 @@ describe("bombes d'archives Excel (CX-06)", () => {
 
   it("refuse une feuille qui annonce plus que le plafond, sans la décompresser", () => {
     expect(() => readXlsxSheets(xlsxDeclaring(XLSX_MAX_ENTRY_BYTES + 1))).toThrow(/trop volumineux/);
+  });
+});
+
+describe("flux d'un PDF décompressé avec un plafond (C13-058)", () => {
+  const MO = 1024 * 1024;
+  const flux = async (contenu: Uint8Array, filtre: string | string[], parms?: object) => {
+    const doc = await PDFDocument.create();
+    const dict = doc.context.obj({ Filter: filtre, ...(parms && { DecodeParms: parms }) } as never);
+    return { doc, s: PDFRawStream.of(dict as never, contenu) };
+  };
+  const bombe = deflateSync(Buffer.alloc(80 * MO), { level: 9 });
+
+  it("flux normal lu à l'identique, seul ou après un autre filtre, même abîmé à la fin", async () => {
+    const texte = Buffer.from("BT /F1 12 Tf (Bonjour) Tj ET\n".repeat(200));
+    const z = deflateSync(texte);
+    expect(Buffer.from(streamBytes((await flux(z, "FlateDecode")).s)).equals(texte)).toBe(true);
+    const hexa = Buffer.from(`${z.toString("hex")}>`);
+    const { s } = await flux(hexa, ["ASCIIHexDecode", "FlateDecode"]);
+    expect(Buffer.from(streamBytes(s)).equals(texte)).toBe(true);
+    const abime = await flux(z.subarray(0, z.length - 4), "FlateDecode");
+    expect(Buffer.from(streamBytes(abime.s)).equals(texte)).toBe(true);
+    const brut = PDFRawStream.of((await PDFDocument.create()).context.obj({}) as never, texte);
+    expect(Buffer.from(streamBytes(brut)).equals(texte)).toBe(true);
+  });
+
+  it("bombe refusée, y compris abîmée exprès ou cachée derrière un autre filtre", async () => {
+    expect(bombe.length).toBeLessThan(100_000);
+    for (const [b, f] of [
+      [bombe, "FlateDecode"],
+      [bombe.subarray(0, bombe.length - 4), "FlateDecode"],
+      [deflateSync(bombe), ["FlateDecode", "FlateDecode"]],
+      [Buffer.from(`${bombe.toString("hex")}>`), ["ASCIIHexDecode", "FlateDecode"]],
+    ] as [Uint8Array, string | string[]][]) {
+      const { s } = await flux(b, f);
+      expect(() => streamBytes(s)).toThrow(/trop lourd/);
+    }
+    // Répétition simple (RunLength) : 128 octets pour 2.
+    const { s } = await flux(Buffer.alloc(200_000, Buffer.from([129, 0])), "RunLengthDecode");
+    expect(() => streamBytes(s, 5 * MO)).toThrow(/trop lourd/);
+  });
+
+  it("photo emballée dans une bombe : refusée avant d'être dépliée (C13-066)", async () => {
+    const { doc, s } = await flux(bombe, ["FlateDecode", "DCTDecode"]);
+    doc.context.register(s);
+    expect(() => cleanPhotos(doc)).toThrow(/trop lourd/);
+    // Une vraie photo emballée est toujours nettoyée.
+    const photo = Buffer.from("ffd8ffe1000b457869660000475053ffd9", "hex");
+    const vraie = await flux(deflateSync(photo), ["FlateDecode", "DCTDecode"]);
+    const ref = vraie.doc.context.register(vraie.s);
+    cleanPhotos(vraie.doc);
+    const propre = vraie.doc.context.lookup(ref) as PDFRawStream;
+    expect(Buffer.from(propre.contents).toString("hex")).toBe("ffd8ffd9");
+    expect(String(propre.dict.get(PDFName.of("Filter")))).toBe("/DCTDecode");
+  });
+
+  it("page fabriquée : l'éditeur répond, le contenu n'est jamais ouvert en entier", async () => {
+    const { doc, s } = await flux(bombe, "FlateDecode");
+    const page = doc.addPage();
+    page.node.set(PDFName.of("Contents"), doc.context.register(s));
+    expect(() => cutText(page, [{ x: 0, y: 0, w: 1, h: 1 }])).toThrow(/trop lourd/);
   });
 });

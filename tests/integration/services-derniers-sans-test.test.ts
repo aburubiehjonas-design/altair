@@ -23,7 +23,7 @@ import {
   sameField,
   supplierValuesOf,
   type SupplierValues,
-} from "@/lib/services/platform/platform-catalog-suppliers";
+} from "@/lib/services/platform/catalogue-commun";
 import type { SupplierCandidate } from "@/lib/imports/supplier-file";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

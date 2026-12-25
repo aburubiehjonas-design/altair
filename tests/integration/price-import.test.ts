@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct, getProduct } from "@/lib/services/purchasing/products";
+import { saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
+import { createProduct, getProduct, setProductArchived } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import {
   applyPriceList,
@@ -11,6 +13,7 @@ import {
   previewPriceList,
   recentPriceChanges,
 } from "@/lib/services/purchasing/price-import";
+import { fillProductVat, productsWithoutVat } from "@/lib/services/purchasing/product-vat-fill";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -93,6 +96,20 @@ describe("Import de mercuriale", () => {
     expect(packs[0]!.status).toBe("sans_colis");
   });
 
+  it("signale un prix donné dans une autre unité que la fiche (C03-220)", async () => {
+    const p = await previewPriceList(
+      A.ctx,
+      sup,
+      csv("Réf;Désignation;Prix HT;Unité\nB01;Beurre doux;48,00;Carton\n;Lait entier;0,98;Bidon\n;Safran;3,50;100 g\n"),
+      "unit",
+    );
+    expect(p.map((l) => [l.newPrice, l.status, l.proposal?.unit ?? null, l.proposal?.priceHt ?? null])).toEqual([
+      ["48", "unite_differente", null, null],
+      ["0.98", "baisse", null, null],
+      ["3.5", "non_reconnu", "kg", "35"],
+    ]);
+  });
+
   it("applique les prix, rattache le fournisseur, historise et recalcule les fiches au prix du jour", async () => {
     const r = await saveRecipe(A.ctx, null, {
       name: "Beurre blanc",
@@ -113,6 +130,8 @@ describe("Import de mercuriale", () => {
       applied: 2,
       increases: 1,
       strongIncreases: 1,
+      outdated: 0,
+      vatSet: 2,
       offerIds: [expect.any(String), expect.any(String)],
     });
     const c = (await getProduct(A.ctx, creme))!;
@@ -154,7 +173,14 @@ describe("Import de mercuriale", () => {
       basis: "pack",
       lines: [{ itemId: creme, priceHt: "0.95", offerPriceHt: "5.70", ref: "c35" }],
     });
-    expect(res).toEqual({ applied: 1, increases: 1, strongIncreases: 1, offerIds: [expect.any(String)] }); // +5,6 % > 5 % (seuil par défaut)
+    expect(res).toEqual({
+      applied: 1,
+      increases: 1,
+      strongIncreases: 1,
+      vatSet: 0,
+      outdated: 0,
+      offerIds: [expect.any(String)],
+    }); // +5,6 % > 5 % (seuil par défaut)
     expect((await offers())[1]).toEqual(["creme", "C35", "5.700000", "6.0000", "L", "import", "2026-11-22"]);
     const [audit] = await db
       .select()
@@ -205,6 +231,18 @@ describe("Import de mercuriale", () => {
     ).rejects.toThrow();
   });
 
+  it("un produit écrit deux fois dans le fichier : la première ligne compte, la seconde n'est pas un nouveau produit", async () => {
+    const read = async (text: string) =>
+      (await previewPriceList(A.ctx, sup, csv(text), "unit")).map((l) => [l.status, l.proposal?.priceHt ?? null]);
+    expect(await read("Désignation;Prix HT;Unité\nPanais;2,50;KG\nPANAIS;9,99;KG\nPanais;1;pièce\n")).toEqual([
+      ["non_reconnu", "2.5"],
+      ["doublon", null],
+      ["non_reconnu", "1"],
+    ]);
+    // Première ligne sans prix lisible : la suivante garde sa chance.
+    expect((await read("Désignation;Prix HT;Unité\nPanais;?;KG\nPanais;2;KG\n")).at(-1)).toEqual(["non_reconnu", "2"]);
+  });
+
   it("isole les organisations et contrôle les droits", async () => {
     await expect(previewPriceList(B.ctx, sup, [], "unit")).rejects.toThrow(/Fournisseur introuvable/);
     const bSup = (await createSupplier(B.ctx, { name: "Pirate" })).id;
@@ -251,5 +289,127 @@ describe("Import de mercuriale", () => {
       await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.itemId, lait))
     ).filter((o) => o.supplierId === sup && !o.archivedAt);
     expect(laitOffers.map((o) => [o.supplierRef, o.priceHt])).toEqual([["L02", "1.150000"]]);
+  });
+
+  it("un produit archivé du même nom est réactivé, l'import n'échoue plus (C12-024)", async () => {
+    const { id } = await createProduct(A.ctx, { name: "Yuzu fictif", unit: "kg", category: "food" });
+    await setProductArchived(A.ctx, id, true);
+    const r = await createItemsFromPriceList(A.ctx, sup, [
+      { name: "YUZU fictif", unit: "kg", priceHt: "18.5", ref: "Y1" },
+      { name: "Kumquat fictif", unit: "kg", priceHt: "9", ref: "K1" },
+    ]);
+    expect(r).toMatchObject({ created: 1, restored: 1 });
+    expect(r.lines[0]!.itemId).toBe(id);
+    expect((await getProduct(A.ctx, id))!.item.archivedAt).toBeNull();
+  });
+
+  it("unité corrigée par l'import : jamais pour un produit réglé en stock ou commandé chaque semaine (tour 70)", async () => {
+    const article = async (name: string) =>
+      (await createProduct(A.ctx, { name, unit: "pièce", category: "food", defaultSupplierId: sup })).id;
+    const importer = (name: string) => createItemsFromPriceList(A.ctx, sup, [{ name, unit: "kg", priceHt: "4" }]);
+    const libre = await article("Panais fictif");
+    expect(await importer("Panais fictif")).toMatchObject({ repaired: 1, created: 0 });
+    expect((await getProduct(A.ctx, libre))!.item.unit).toBe("kg");
+
+    const seuil = await article("Navet fictif");
+    await saveStockSettings(A.ctx, est, [{ itemId: seuil, minStock: "3", unit: "pièce" }]);
+    const recurrent = await article("Fenouil fictif");
+    await saveOrderTemplate(A.ctx, null, {
+      establishmentId: est,
+      supplierId: sup,
+      name: "Légumes",
+      weekdays: [1],
+      lines: [{ itemId: recurrent, amount: "3" }],
+    });
+    for (const [id, name] of [
+      [seuil, "Navet fictif"],
+      [recurrent, "Fenouil fictif"],
+    ] as const) {
+      expect(await importer(name)).toMatchObject({ repaired: 0, created: 1 });
+      expect((await getProduct(A.ctx, id))!.item.unit).toBe("pièce");
+    }
+  });
+
+  // Jonas, 25/12/2026 : « quand j'importe les mercuriale mettre les TVA, fruits légumes 5,5 %, viandes et volailles etc ».
+  describe("TVA à l'import", () => {
+    const vatOfItem = async (id: string) =>
+      (await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, id)))[0]!.vatRate;
+    const base = { fileName: "tva.csv", effectiveDate: "2026-12-20", basis: "unit" as const };
+
+    it("nouveaux produits : taux du fichier d'abord, sinon celui de la famille, sinon à choisir", async () => {
+      const s2 = (await createSupplier(A.ctx, { name: "Grossiste TVA" })).id;
+      const rows = csv(
+        "Désignation;Unité;Prix HT;Taux TVA\nCourgette verte;kg;2,10;\nFilet de poulet;kg;8,90;5,5\nMerlot rouge;Btl;6,20;20\nEssuie-mains;Pce;1,90;\nArticle 88X;Pce;3,00;\nGingembre confit bio;kg;9,00;10\n",
+      );
+      const p = await previewPriceList(A.ctx, s2, rows, "unit");
+      expect(p.map((l) => [l.vat!.rate, l.vat!.from])).toEqual([
+        ["0.0550", "famille"],
+        ["0.0550", "fichier"],
+        ["0.2000", "fichier"],
+        ["0.2000", "famille"],
+        [null, null],
+        ["0.1000", "fichier"],
+      ]);
+      const made = await createItemsFromPriceList(
+        A.ctx,
+        s2,
+        p.map((l) => ({
+          name: l.proposal!.name,
+          unit: l.proposal!.unit,
+          priceHt: l.proposal!.priceHt,
+          ...(l.vat!.from === "fichier" ? { vatRate: l.vat!.rate } : {}),
+        })),
+      );
+      const r = await applyPriceList(A.ctx, s2, { ...base, lines: made.lines });
+      expect(r.vatSet).toBe(0);
+      expect(await Promise.all(made.lines.map((l) => vatOfItem(l.itemId)))).toEqual([
+        "0.0550",
+        "0.0550",
+        "0.2000",
+        "0.2000",
+        null,
+        "0.1000",
+      ]);
+    });
+
+    it("produit connu : le fichier l'emporte, le taux de la fiche reste sinon, une case vide se remplit", async () => {
+      const mk = async (name: string, vatRate: string | null) =>
+        (await createProduct(A.ctx, { name, unit: "kg", category: "food", defaultSupplierId: sup, vatRate })).id;
+      const a = await mk("Carotte fane", "0.20"),
+        b = await mk("Navet boule", "0.10"),
+        c = await mk("Poireau botte", null),
+        d = await mk("Radis rose", null);
+      const line = (itemId: string, x: object = {}) => ({ itemId, priceHt: "2.00", ...x });
+      const r = await applyPriceList(A.ctx, sup, {
+        ...base,
+        lines: [line(a, { vatRate: "0.0550" }), line(b), line(c), line(d, { vatRate: null })],
+      });
+      expect(r.vatSet).toBe(2);
+      expect(await Promise.all([a, b, c, d].map(vatOfItem))).toEqual(["0.0550", "0.1000", "0.0550", null]);
+      await expect(applyPriceList(A.ctx, sup, { ...base, lines: [line(a, { vatRate: "0.22" })] })).rejects.toThrow();
+    });
+
+    it("produits déjà importés : les cases vides se remplissent, rien d'autre ne bouge", async () => {
+      const id = async (name: string, o: { vatRate?: string | null; family?: string | null } = {}) =>
+        (await createProduct(A.ctx, { name, unit: "pièce", category: "food", ...o })).id;
+      const viande = await id("Référence V1", { family: "Viandes et volailles" }),
+        verre = await id("Référence V2", { family: "Vaisselle et verrerie" }),
+        garde = await id("Aubergine graffiti", { vatRate: "0.10" }),
+        inconnu = await id("Référence V3");
+      const other = (await createProduct(B.ctx, { name: "Tomate B", unit: "kg", category: "food" })).id;
+      const before = await productsWithoutVat(A.ctx);
+      const r = await fillProductVat(A.ctx);
+      expect(r).toEqual({ filled: before.known, unknown: before.unknown });
+      expect(await Promise.all([viande, verre, garde, inconnu, other].map(vatOfItem))).toEqual([
+        "0.0550",
+        "0.2000",
+        "0.1000",
+        null,
+        null,
+      ]);
+      expect((await productsWithoutVat(A.ctx)).known).toBe(0);
+      const log = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "product.vat"));
+      expect(log.some((l) => l.organizationId === A.ctx.organizationId)).toBe(true);
+    });
   });
 });

@@ -40,6 +40,8 @@ export * from "./price-rise-impact";
 export * from "./planning-objectives";
 export * from "./my-money";
 export * from "./sig";
+export * from "./loans";
+export * from "./budget-year";
 export * from "./fixed-charges";
 export * from "./books-payroll";
 export * from "./sales-name-match";

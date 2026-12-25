@@ -1,3 +1,4 @@
+import { AllCodes } from "./all-codes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -7,15 +8,19 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../../scope-data";
-import { closeCorrectiveActionAction } from "../auto-actions";
+import { closeCorrectiveActionAction, decideCorrectiveActionAction } from "../auto-actions";
 import { checkRecallsNowAction } from "../hygiene-actions";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { pageDemandee } from "@/lib/format/pagination";
+import { pluriel } from "@/lib/format/pluriel";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Rappels de produits" };
 
 /** Rappels récents : 5 par page, les plus récents d'abord (v0.506, demande du porteur du 16/12/2026). */
 const RECALLS_PER_PAGE = 5;
+/** C01-070 : rappels qui vous concernent, à traiter puis traités, dix par page (la page pesait 2,4 Mo avec un an de rappels). */
+const MINE_PER_PAGE = 10;
 
 const day = (d: Date) =>
   new Date(d).toLocaleDateString("fr-FR", {
@@ -33,9 +38,10 @@ const QUICK_ANSWERS = [
   { label: "Déjà consommé", text: "Produit déjà consommé avant le rappel : rien à retirer" },
 ] as const;
 
-function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
+function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: boolean; canManage: boolean }) {
   const open = !!r.action && !r.action.closedAt;
   const strength = r.action ? strengthOfTitle(r.action.title) : null;
+  const waiting = open && !!r.action?.proposedAt;
   return (
     <Card
       className={open ? (strength === "a_verifier" ? "border-2 border-warning" : "border-2 border-danger") : undefined}
@@ -56,14 +62,16 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
         </div>
         {r.action ? (
           r.action.closedAt ? (
-            <Badge tone="success">traité</Badge>
+            <Badge tone="success">Traité</Badge>
+          ) : waiting ? (
+            <Badge tone="warning">À valider</Badge>
           ) : (
             <Badge tone={strength === "a_verifier" ? "warning" : "danger"}>
               {strength === "a_verifier"
-                ? "à vérifier"
+                ? "À vérifier"
                 : strength === "probable"
-                  ? "probablement concerné"
-                  : "concerné"}
+                  ? "Probablement concerné"
+                  : "Concerné"}
             </Badge>
           )
         ) : null}
@@ -72,46 +80,41 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
       <dl className="mt-2 grid gap-1 text-sm text-muted">
         {r.reason && (
           <div>
-            <dt className="inline font-medium text-fg">Motif : </dt>
+            <dt className="inline font-medium text-fg">Motif&nbsp;: </dt>
             <dd className="inline">{r.reason}</dd>
           </div>
         )}
         {r.risks && (
           <div>
-            <dt className="inline font-medium text-fg">Risque : </dt>
+            <dt className="inline font-medium text-fg">Risque&nbsp;: </dt>
             <dd className="inline">{r.risks}</dd>
           </div>
         )}
         {r.references && (
           <div>
-            <dt className="inline font-medium text-fg">Références : </dt>
+            <dt className="inline font-medium text-fg">Références&nbsp;: </dt>
             <dd className="inline">{r.references.replace(/¤/g, " · ")}</dd>
           </div>
         )}
         {r.lots.length > 0 && (
           <div>
-            <dt className="inline font-medium text-fg">Lots : </dt>
+            <dt className="inline font-medium text-fg">Lots&nbsp;: </dt>
             <dd className="inline">
-              {r.lots.slice(0, 12).join(", ")}
-              {r.lots.length > 12 ? "…" : ""}
+              <AllCodes codes={r.lots} max={12} />
             </dd>
           </div>
         )}
         {r.gtins.length > 0 && (
           <div>
-            <dt className="inline font-medium text-fg">Codes-barres : </dt>
+            <dt className="inline font-medium text-fg">Codes-barres&nbsp;: </dt>
             <dd className="inline">
-              {r.gtins
-                .slice(0, 6)
-                .map((g) => g.replace(/^0+(?=\d{13})/, ""))
-                .join(", ")}
-              {r.gtins.length > 6 ? "…" : ""}
+              <AllCodes codes={r.gtins.map((g) => g.replace(/^0+(?=\d{13})/, ""))} max={6} />
             </dd>
           </div>
         )}
         {r.distributors && (
           <div>
-            <dt className="inline font-medium text-fg">Distributeurs : </dt>
+            <dt className="inline font-medium text-fg">Distributeurs&nbsp;: </dt>
             <dd className="inline">{r.distributors}</dd>
           </div>
         )}
@@ -129,23 +132,38 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
       {r.action &&
         (r.action.closedAt ? (
           <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg">
-            <span className="font-medium">Action menée :</span> {r.action.actionTaken}
+            <span className="font-medium">Action menée&nbsp;:</span> {r.action.actionTaken}
             <span className="mt-1 block text-xs text-muted">{fmtDateTime(new Date(r.action.closedAt))}</span>
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            <div
-              className={`rounded-xl p-3 text-sm text-fg ${strength === "a_verifier" ? "bg-warning/[0.10]" : "bg-danger/[0.07]"}`}
-            >
-              <ol className="list-decimal space-y-0.5 pl-5 font-medium">
-                <li>Chercher le produit et le lot.</li>
-                <li>Trouvé : à part, ne pas servir.</li>
-                <li>Toucher ce que vous avez fait.</li>
-              </ol>
-            </div>
-            {canRecord && (
+            {/* C01-135 : la réponse de l'équipe ne se voyait nulle part ici, chacun la redonnait. */}
+            {waiting && (
+              <div className="rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg" data-recall-waiting>
+                <p>
+                  <span className="font-medium">Réponse de l&apos;équipe&nbsp;:</span> {r.action.proposedAction}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {fmtDateTime(new Date(r.action.proposedAt!))} · en attente du responsable
+                </p>
+                {canManage && (
+                  <ActionForm
+                    action={decideCorrectiveActionAction}
+                    hidden={{ id: r.action.id, decision: "valider" }}
+                    submit="Valider cette réponse"
+                    className="mt-2"
+                  />
+                )}
+              </div>
+            )}
+            {!waiting && r.action.refusalNote && (
+              <p className="rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+                Refusé&nbsp;: {r.action.refusalNote}
+              </p>
+            )}
+            {canRecord && (!waiting || canManage) && (
               <>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                   {QUICK_ANSWERS.map((a) => (
                     <ActionForm
                       key={a.label}
@@ -195,21 +213,29 @@ export default async function RecallsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const q = typeof sp.q === "string" ? sp.q : "";
   const canRecord = hasPermission(s.ctx, "haccp.record");
+  const canManage = hasPermission(s.ctx, "haccp.manage");
   const data = est ? await recallOverview(s.ctx, est.id, { search: q }) : null;
   const open = data?.mine.filter((r) => !r.action?.closedAt) ?? [];
   const closed = data?.mine.filter((r) => r.action?.closedAt) ?? [];
   const recentCount = data?.recent.length ?? 0;
+  // C01-051 : tant que RappelConso n'a jamais répondu, un « 0 » laisserait croire qu'il n'y a aucun rappel.
+  const neverRead = !data?.state?.lastSuccessAt && !recentCount && !data?.mine.length;
   const pages = Math.max(1, Math.ceil(recentCount / RECALLS_PER_PAGE));
   const askedPage = Number.parseInt(typeof sp.page === "string" ? sp.page : "1", 10);
   const page = Number.isFinite(askedPage) ? Math.min(Math.max(askedPage, 1), pages) : 1;
   const pageRows = data?.recent.slice((page - 1) * RECALLS_PER_PAGE, page * RECALLS_PER_PAGE) ?? [];
-  const pageHref = (n: number) => {
+  const todo = pageDemandee(sp.pt, open.length, MINE_PER_PAGE);
+  const done = pageDemandee(sp.pc, closed.length, MINE_PER_PAGE);
+  /** Change une seule des trois listes et garde la page des deux autres. */
+  const listHref = (key: "page" | "pt" | "pc", anchor: string) => (n: number) => {
     const u = new URLSearchParams();
     if (est) u.set("e", est.id);
     if (q) u.set("q", q);
-    if (n > 1) u.set("page", String(n));
-    return `/haccp/rappels?${u.toString()}#rappels-recents`;
+    for (const [k, v] of Object.entries({ page, pt: todo.page, pc: done.page, [key]: n }))
+      if (v > 1 || (k === "pc" && k === key)) u.set(k, String(v));
+    return `/haccp/rappels?${u.toString()}#${anchor}`;
   };
+  const pageHref = listHref("page", "rappels-recents");
   return (
     <>
       <PageHeader
@@ -239,30 +265,76 @@ export default async function RecallsPage({
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
-            <h2 className="text-lead font-semibold text-fg">Pour vous ({open.length} à traiter)</h2>
+            <h2 id="rappels-pour-vous" className="scroll-mt-20 text-lead font-semibold text-fg">
+              Pour vous{neverRead ? "" : ` (${open.length} à traiter)`}
+            </h2>
             {!data.mine.length ? (
-              <EmptyState title="Aucun rappel pour vous">
+              <EmptyState title={neverRead ? "Pas encore vérifié" : "Aucun rappel pour vous"}>
                 {data.state?.lastSuccessAt
                   ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.`
-                  : "Pas encore de vérification : la veille RappelConso démarre au premier passage du matin."}
+                  : "Vos achats seront comparés aux rappels officiels dès la première lecture de RappelConso."}
               </EmptyState>
             ) : (
-              [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)
+              <>
+                {/* C01-240 : la même consigne était recopiée sur chaque rappel ; une fois, au-dessus de la liste. */}
+                {open.length > 0 && (
+                  <ol
+                    className="grid list-decimal gap-x-6 gap-y-1 rounded-xl bg-danger/7 py-3 pl-8 pr-3 text-sm font-medium text-fg sm:grid-cols-3"
+                    aria-label="À faire pour chaque rappel"
+                    data-recall-steps
+                  >
+                    <li>Chercher le produit et le lot.</li>
+                    <li>Trouvé&nbsp;: à part, ne pas servir.</li>
+                    <li>Toucher ce que vous avez fait.</li>
+                  </ol>
+                )}
+                <ul className="space-y-4">
+                  {open.slice(todo.debut, todo.debut + MINE_PER_PAGE).map((r) => (
+                    <li key={r.id}>
+                      <RecallCard r={r} canRecord={canRecord} canManage={canManage} />
+                    </li>
+                  ))}
+                </ul>
+                <Pager
+                  page={todo.page}
+                  pages={todo.pages}
+                  href={listHref("pt", "rappels-pour-vous")}
+                  label="Pages des rappels à traiter"
+                />
+                {closed.length > 0 && (
+                  <details id="rappels-traites" className="scroll-mt-20 space-y-4" data-recalls-closed open={!!sp.pc}>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
+                      Voir {pluriel(closed.length, "rappel traité", "rappels traités")}
+                    </summary>
+                    {closed.slice(done.debut, done.debut + MINE_PER_PAGE).map((r) => (
+                      <RecallCard key={r.action?.id ?? r.id} r={r} canRecord={canRecord} canManage={canManage} />
+                    ))}
+                    <Pager
+                      page={done.page}
+                      pages={done.pages}
+                      href={listHref("pc", "rappels-traites")}
+                      label="Pages des rappels traités"
+                    />
+                  </details>
+                )}
+              </>
             )}
-            <h2 id="rappels-recents" className="scroll-mt-4 pt-2 text-body font-semibold text-fg">
-              {data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} (
-              {data.recent.length})
+            <h2 id="rappels-recents" className="scroll-mt-20 pt-2 text-body font-semibold text-fg">
+              {data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"}
+              {neverRead ? "" : ` (${data.recent.length})`}
             </h2>
             {!data.recent.length ? (
               <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>
                 {data.search
-                  ? "Aucune fiche récente ne correspond à cette recherche."
-                  : "Rien pour l'instant : la première lecture a lieu au premier passage du matin."}
+                  ? "Aucune fiche lue par ALTAIR depuis un an ne correspond à cette recherche."
+                  : data.state?.lastError
+                    ? "RappelConso n'a pas encore répondu : touchez « Vérifier maintenant »."
+                    : "La première lecture a lieu au premier passage du matin."}
               </EmptyState>
             ) : (
               <>
                 {pageRows.map((r) => (
-                  <RecallCard key={r.id} r={r} canRecord={false} />
+                  <RecallCard key={r.id} r={r} canRecord={false} canManage={false} />
                 ))}
                 <Pager page={page} pages={pages} href={pageHref} label="Pages des rappels alimentaires" />
               </>
@@ -273,7 +345,7 @@ export default async function RecallsPage({
               <CardTitle>Veille</CardTitle>
               <ul className="space-y-1 text-sm text-fg">
                 <li>
-                  Dernière lecture réussie :{" "}
+                  Dernière lecture réussie&nbsp;:{" "}
                   <span className="font-medium">
                     {data.state?.lastSuccessAt ? fmtDateTime(new Date(data.state.lastSuccessAt)) : "Donnée manquante"}
                   </span>
@@ -283,11 +355,12 @@ export default async function RecallsPage({
                   <li className="text-danger" title={data.state.lastError}>
                     Le site RappelConso n&apos;a pas répondu
                     {data.state.lastAttemptAt ? ` le ${fmtDateTime(new Date(data.state.lastAttemptAt))}` : ""} : nouvel
-                    essai tout seul, ou « Vérifier maintenant ».
+                    essai tout seul, ou «&nbsp;Vérifier maintenant&nbsp;».
                   </li>
                 )}
                 <li>
-                  Rappels alimentaires publiés sur 30 jours : <span className="font-medium">{data.last30}</span>
+                  Rappels alimentaires publiés sur 30&nbsp;jours&nbsp;:{" "}
+                  <span className="font-medium">{neverRead ? "Donnée manquante" : data.last30}</span>
                 </li>
               </ul>
               {canRecord && (
@@ -299,7 +372,9 @@ export default async function RecallsPage({
                   className="mt-3"
                 />
               )}
-              <p className="mt-3 text-xs leading-relaxed text-muted">Source : RappelConso (data.economie.gouv.fr).</p>
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                Source&nbsp;: RappelConso (data.economie.gouv.fr).
+              </p>
             </Card>
             <Card>
               <CardTitle>Chercher un produit</CardTitle>
@@ -308,9 +383,9 @@ export default async function RecallsPage({
                 <Input
                   name="q"
                   defaultValue={q}
-                  placeholder="Nom, marque ou code-barres"
+                  placeholder="Nom, marque, lot, code-barres"
                   maxLength={80}
-                  aria-label="Produit, marque ou code-barres"
+                  aria-label="Produit, marque, n° de lot ou code-barres"
                 />
                 <button
                   type="submit"
@@ -327,7 +402,9 @@ export default async function RecallsPage({
                   Effacer la recherche
                 </Link>
               )}
-              <p className="mt-2 text-xs text-muted">Recherche dans les rappels de 30 jours lus par ALTAIR.</p>
+              <p className="mt-2 text-xs text-muted">
+                Recherche dans les rappels des 12&nbsp;derniers mois lus par ALTAIR.
+              </p>
             </Card>
           </div>
         </div>

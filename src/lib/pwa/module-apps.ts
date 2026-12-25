@@ -65,7 +65,7 @@ export const MODULE_APPS: readonly ModuleAppDef[] = [
     code: "pointeuse",
     name: "ALTAIR Pointeuse",
     shortName: "Pointeuse",
-    description: "Pointage avec photo et signature, émargement.",
+    description: "Pointage avec signature (photo au choix), émargement.",
     startUrl: "/pointeuse",
     color: "#0b6b63",
     soft: "#dcf1ec",
@@ -109,6 +109,12 @@ export function moduleManifestUrl(code: ModuleAppCode): string {
 /** Version des icônes : à augmenter quand elles changent (les téléphones gardent l'ancienne en cache sinon). */
 const ICON_VERSION = 1;
 
+/**
+ * Barre du téléphone au-dessus d'ALTAIR installé : même gris que l'en-tête (`--bg`). L'ivoire de l'ancien design y faisait
+ * encore une bande beige. Les applications des stores ont leur propre réglage (`mobile/scripts/build-app.mjs`).
+ */
+export const FRAME_COLOR = "#f3f4f6";
+
 /** Manifeste d'application web du module. */
 export function moduleManifest(app: ModuleAppDef) {
   return {
@@ -123,8 +129,8 @@ export function moduleManifest(app: ModuleAppDef) {
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#f4f0e6",
-    theme_color: "#f4f0e6",
+    background_color: FRAME_COLOR,
+    theme_color: FRAME_COLOR,
     icons: [
       { src: `${moduleIcon(app.code, "192")}?v=${ICON_VERSION}`, sizes: "192x192", type: "image/png", purpose: "any" },
       { src: `${moduleIcon(app.code, "512")}?v=${ICON_VERSION}`, sizes: "512x512", type: "image/png", purpose: "any" },

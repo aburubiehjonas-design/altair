@@ -3,6 +3,7 @@
  * Les permissions sont vérifiées côté serveur à chaque action ; l'interface
  * ne fait que masquer ce qui est interdit.
  */
+import { REFUS_DROIT, REFUS_ETABLISSEMENT } from "@/lib/web/refus-acces";
 import { DomainError } from "@/lib/errors";
 export const ROLES = [
   "owner",
@@ -507,6 +508,8 @@ export function effectivePermissions(
   const known = new Set<string>(PERMISSIONS);
   const set = new Set<Permission>(ROLE_PERMISSIONS[role]);
   for (const p of added) if (known.has(p)) set.add(p as Permission);
+  // Rôle « Finance » donné avant le 24/12/2026 : enregistré sans la lecture des charges, dont ses chiffres ont besoin (C08-080).
+  if (role === "module" && set.has("finance.view")) set.add("expenses.view");
   for (const p of removed) set.delete(p as Permission);
   return set;
 }
@@ -525,10 +528,16 @@ export function memberSubject(m: {
   };
 }
 
+/**
+ * Référence transmise à l'écran d'erreur (Next garde la nôtre au lieu d'en calculer une) : un refus d'accès s'explique,
+ * il ne s'affiche pas comme une panne (audit 360°, chantier 11). Lue par `src/lib/web/refus-acces.ts`.
+ */
 export class PermissionDeniedError extends DomainError {
+  readonly digest: string;
   constructor(public readonly permission: Permission | "establishment") {
     super(permission === "establishment" ? "Accès refusé à cet établissement." : `Permission requise : ${permission}`);
     this.name = "PermissionDeniedError";
+    this.digest = permission === "establishment" ? REFUS_ETABLISSEMENT : REFUS_DROIT;
   }
 }
 
@@ -554,6 +563,14 @@ export function canReadPayroll(ctx: AccessContext): boolean {
   return (
     hasPermission(ctx, "clock.manage") || (hasPermission(ctx, "clock.view") && hasPermission(ctx, "team.sensitive"))
   );
+}
+/**
+ * Montants de paie d'une personne, ou d'un groupe qui peut n'en compter qu'une (poste, équipe) : voir l'équipe ne suffit pas,
+ * il faut lire la paie. Même règle que les contrats de la fiche (CY-02), sinon le résultat montrait au contrôleur de gestion
+ * le salaire que la fiche lui cache (C02-131).
+ */
+export function canSeePayByPerson(ctx: AccessContext): boolean {
+  return hasPermission(ctx, "team.view") && canReadPayroll(ctx);
 }
 export function assertPayrollRead(ctx: AccessContext): void {
   if (!canReadPayroll(ctx)) throw new PermissionDeniedError("clock.manage");

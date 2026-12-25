@@ -4,9 +4,11 @@
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { visiteBlanche, type Completion, type VisiteInput, type VisiteResult } from "@/lib/haccp/visite-blanche";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
 import { haccpDailyGrid, type DailyGrid, type DailyModule } from "@/lib/services/haccp/haccp-daily";
+import { fryerChecks } from "@/lib/services/haccp/haccp-huiles";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
@@ -17,9 +19,21 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 
 export const VISITE_WINDOW_DAYS = 30;
 
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Analyses non conformes de l'année qu'aucune analyse conforme n'a suivies (liste du plus récent au plus ancien). */
+export function openLabNonConform(
+  visits: readonly { visitOn: string; result: string | null; cancelledAt: Date | null }[],
+  since: string,
+): number {
+  let n = 0;
+  for (const v of visits) {
+    if (v.cancelledAt || v.visitOn < since) continue;
+    if (v.result === "conforme") break;
+    if (v.result === "non_conforme") n++;
+  }
+  return n;
+}
 const ageDays = (last: Date | null, now: Date) =>
   last ? Math.max(0, Math.floor((now.getTime() - last.getTime()) / 86_400_000)) : null;
 
@@ -50,8 +64,8 @@ export async function haccpVisiteBlanche(
 ): Promise<VisiteBlancheReport> {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const yesterday = addDays(parisDay(now), -1);
-  const [grid, [board], routines, traces, opened, corrective, pest, lab] = await Promise.all([
+  const yesterday = addDays(serviceDay(now), -1);
+  const [grid, [board], routines, traces, opened, corrective, pest, lab, fryers] = await Promise.all([
     haccpDailyGrid(ctx, establishmentId, { days: VISITE_WINDOW_DAYS, endDay: yesterday, now }, dbx),
     haccpDashboard(ctx, [establishmentId], now, dbx),
     routineStats(ctx, establishmentId, now, dbx),
@@ -60,8 +74,11 @@ export async function haccpVisiteBlanche(
     openCorrectiveCount(ctx, establishmentId, dbx),
     pestOverview(ctx, establishmentId, now, dbx),
     labOverview(ctx, establishmentId, now, dbx),
+    fryerChecks(ctx, establishmentId, dbx),
   ]);
   const zero: Completion = { done: 0, expected: 0, missedDays: 0 };
+  // C01-114 : la friteuse la moins suivie, pas la dernière contrôlée, qui cachait les autres.
+  const fryer = [...fryers].sort((a, b) => (a.last?.getTime() ?? 0) - (b.last?.getTime() ?? 0))[0];
   const lastPest = pest.visits.find((v) => !v.cancelledAt) ?? null;
   const input: VisiteInput = {
     windowDays: VISITE_WINDOW_DAYS,
@@ -74,8 +91,9 @@ export async function haccpVisiteBlanche(
     cleaning: completionOf(grid, "nettoyage") ?? zero,
     checklistTemplates: routines.checklists.templates,
     checklists: completionOf(grid, "checklists") ?? zero,
-    fryers: routines.oils.fryers,
-    oilLastDays: ageDays(routines.oils.last, now),
+    fryers: fryers.length,
+    oilLastDays: ageDays(fryer?.last ?? null, now),
+    oilFryer: fryers.length > 1 ? fryer!.name : null,
     traceLastDays: ageDays(traces.traces.last, now),
     openedExpired: opened.filter((o) => o.status === "depassee").length,
     coolingLate: traces.cooling.late,
@@ -86,9 +104,15 @@ export async function haccpVisiteBlanche(
       contract: !!pest.contract,
       contractExpired: pest.contractExpired,
       late: pest.late,
+      visited: !!lastPest,
+      scheduled: !!pest.nextDue,
       lastActivity: lastPest?.activity ?? null,
     },
-    lab: { contract: !!lab.contract, late: lab.late, nonConform12m: lab.nonConform },
+    lab: {
+      contract: !!lab.contract,
+      late: lab.late,
+      nonConform12m: openLabNonConform(lab.visits, addDays(serviceDay(now), -365)),
+    },
   };
   return { ...visiteBlanche(input, `?e=${establishmentId}`), from: grid.days[0]!.day, to: yesterday, computedAt: now };
 }

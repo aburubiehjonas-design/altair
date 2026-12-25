@@ -101,7 +101,8 @@ export function HaccpImportForm({
   const toSave = items.filter(ready);
   const rows = toSave.reduce((n, i) => n + (i.preview?.mode === "lignes" ? i.preview.fresh : 0), 0);
   const docs = toSave.filter((i) => i.preview?.mode === "document").length;
-  const done = items.length > 0 && items.every((i) => i.state === "fait" || i.state === "refus") && !busy;
+  // Un fichier déjà importé reste dans la liste : il ne cache pas la réussite des autres (C01-143).
+  const done = !busy && toSave.length === 0;
   const saved = items.filter((i) => i.state === "fait");
   // Lien direct sur la période importée : la page Historique s'ouvre sinon sur les derniers jours, vides.
   const days = saved.flatMap((i) => (i.preview?.period ? [i.preview.period.from, i.preview.period.to] : [])).sort();
@@ -249,7 +250,7 @@ function FileSummary({
           className="h-11 w-full sm:w-72"
         >
           <option value="" disabled>
-            Que contient ce fichier ?
+            Que contient ce fichier&nbsp;?
           </option>
           {kinds.map((k) => (
             <option key={k.code} value={k.code}>

@@ -3,8 +3,9 @@ import Link from "next/link";
 import { UtensilsCrossed } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listShiftTemplates, planningFavoriteAbsences, suggestShiftTemplates } from "@/lib/services/team/planning";
-import { teamNames } from "@/lib/services/team/team";
+import { listShiftTemplates, suggestShiftTemplates } from "@/lib/services/team/planning-rapide";
+import { planningFavoriteAbsences } from "@/lib/services/team/planning";
+import { teamNames } from "@/lib/services/team/team-lecture";
 import { ABSENCE_KINDS, fmtHours, shiftColor, templateHours, templateMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -49,7 +50,7 @@ export default async function ShiftTemplatesPage({
         title="Horaires types"
         description={`Vos horaires habituels pour ${est.name}. Sur le planning, glissez-les sur une case ou choisissez-les en un clic à l'ajout d'un shift.`}
         actions={
-          <Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">
+          <Link href={`/planning?e=${est.id}`} className="hidden text-sm text-muted hover:text-fg lg:inline">
             ← Retour au planning
           </Link>
         }
@@ -102,7 +103,7 @@ export default async function ShiftTemplatesPage({
                         >
                           Modifier
                         </Link>
-                        <DeleteTemplateButton c={c} id={t.id} />
+                        <DeleteTemplateButton c={c} id={t.id} name={t.name} />
                       </span>
                     )}
                   </div>
@@ -117,28 +118,10 @@ export default async function ShiftTemplatesPage({
           )}
         </Card>
         {canManage && (
-          <div className="space-y-6">
+          <div className="space-y-6 xl:row-span-2">
             <Card>
               <CardTitle>Nouveau shift prédéfini</CardTitle>
               <TemplateForm c={c} teams={teams} />
-            </Card>
-            <Card data-favorite-absences-card>
-              <CardTitle hint="Glissez-les sur la grille comme un shift prédéfini">Absences en favori</CardTitle>
-              <p className="mb-3 text-meta text-muted">
-                Touchez l&apos;étoile pour mettre une absence en favori : elle apparaît au-dessus de la grille et en un
-                clic dans le volet « + ».
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {ABSENCE_KINDS.map((k) => (
-                  <FavoriteAbsenceToggle
-                    key={k.code}
-                    c={c}
-                    kind={k.code}
-                    label={k.label}
-                    on={favorites.includes(k.code)}
-                  />
-                ))}
-              </div>
             </Card>
             {suggestions.length > 0 && (
               <Card data-suggestions>
@@ -174,6 +157,26 @@ export default async function ShiftTemplatesPage({
               </Card>
             )}
           </div>
+        )}
+        {canManage && (
+          <Card data-favorite-absences-card>
+            <CardTitle hint="Glissez-les sur la grille comme un shift prédéfini">Absences en favori</CardTitle>
+            <p className="mb-3 text-meta text-muted">
+              Touchez l&apos;étoile pour mettre une absence en favori : elle apparaît au-dessus de la grille et en un
+              clic dans le volet « + ».
+            </p>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2">
+              {ABSENCE_KINDS.map((k) => (
+                <FavoriteAbsenceToggle
+                  key={k.code}
+                  c={c}
+                  kind={k.code}
+                  label={k.label}
+                  on={favorites.includes(k.code)}
+                />
+              ))}
+            </div>
+          </Card>
         )}
       </div>
     </>

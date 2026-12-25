@@ -14,28 +14,79 @@ import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import {
   CreditRequestError,
+  MAX_CREDIT_PHOTOS,
   addCreditPhoto,
   createCreditRequest,
+  creditLineAmount,
   creditRequestEmailText,
   getCreditRequest,
   suggestionsFromOrder,
 } from "@/lib/services/finance/credit-requests";
+import { printableDossier } from "@/lib/services/administratif/administratif-dossier";
 import { logged } from "@/lib/fallback";
+import { connu } from "@/lib/format/dictionnaire";
 import { Money, formatEUR } from "@/lib/finance";
 
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 export const AUTO_CREDIT_COMMENT = "Créée automatiquement à la réception : écarts entre la livraison et la commande.";
 
-/** Dernier bon de livraison lu d'une commande (contenu et type), ou null. */
-async function latestDeliveryNote(organizationId: string, orderId: string, dbx: DB) {
+interface NotePage {
+  bytes: Uint8Array;
+  mime: string;
+}
+const NOTE_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+};
+/** Au-delà, une boîte e-mail refuse la pièce jointe (25 Mo chez Gmail, une fois encodée). */
+const MAX_NOTE_PDF = 15 * 1024 * 1024;
+
+/** Dernier bon de livraison lu d'une commande : toutes ses pages, dans l'ordre où elles ont été photographiées. */
+async function deliveryNotePages(organizationId: string, orderId: string, dbx: DB): Promise<NotePage[]> {
   const S = schema.deliveryNoteScans;
-  const [s] = await dbx
-    .select({ content: S.content, mime: S.mime })
+  const mine = and(eq(S.organizationId, organizationId), eq(S.orderId, orderId));
+  const [last] = await dbx
+    .select({ id: S.id, extracted: S.extracted })
     .from(S)
-    .where(and(eq(S.organizationId, organizationId), eq(S.orderId, orderId)))
+    .where(mine)
     .orderBy(desc(S.createdAt))
     .limit(1);
-  return s?.content ? { bytes: new Uint8Array(s.content), mime: s.mime } : null;
+  if (!last) return [];
+  const ids = [...(last.extracted?.pages ?? []), last.id];
+  const rows = await dbx
+    .select({ id: S.id, content: S.content, mime: S.mime })
+    .from(S)
+    .where(and(mine, inArray(S.id, ids)));
+  return ids.flatMap((id) => {
+    const p = rows.find((x) => x.id === id);
+    return p?.content ? [{ bytes: new Uint8Array(p.content), mime: p.mime }] : [];
+  });
+}
+
+/**
+ * Bon de livraison à joindre à l'e-mail : la photo telle quelle, ou un seul PDF quand il a plusieurs pages. Avant, seule la
+ * dernière page partait et la preuve de l'écart pouvait manquer. PDF impossible ou trop lourd : la dernière page, et on le dit.
+ */
+async function deliveryNoteAttachment(pages: readonly NotePage[], name: string) {
+  const last = pages.at(-1);
+  const ext = last ? connu(NOTE_EXT, last.mime) && NOTE_EXT[last.mime] : null;
+  if (!last || !ext) return null;
+  const alone = { ...last, fileName: `${name}.${ext}` };
+  if (pages.length === 1) return { ...alone, mention: "Le bon de livraison est joint." };
+  async function* entries() {
+    for (const [i, p] of pages.entries()) yield { name: `page-${i + 1}.${NOTE_EXT[p.mime] ?? "jpg"}`, bytes: p.bytes };
+  }
+  const pdf = await printableDossier(entries(), name).catch(logged("credit-auto.bon-de-livraison", null));
+  return pdf && pdf.length <= MAX_NOTE_PDF
+    ? {
+        bytes: pdf,
+        mime: "application/pdf",
+        fileName: `${name}.pdf`,
+        mention: `Le bon de livraison est joint (${pages.length} pages).`,
+      }
+    : { ...alone, mention: "La dernière page du bon de livraison est jointe ; les autres sont à votre disposition." };
 }
 
 /**
@@ -46,18 +97,9 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
   assertPermission(ctx, "purchases.manage");
   const s = await suggestionsFromOrder(ctx, orderId, dbx);
   if (!s) return null;
-  // Manquant livré plus tard (reliquat créé à la réception) : pas d'avoir pour ce manquant.
-  const [backorder] = await dbx
-    .select({ id: schema.purchaseOrders.id })
-    .from(schema.purchaseOrders)
-    .where(
-      and(
-        eq(schema.purchaseOrders.organizationId, ctx.organizationId),
-        eq(schema.purchaseOrders.backorderOfId, orderId),
-      ),
-    )
-    .limit(1);
-  const lines = backorder ? s.suggestions.filter((x) => x.reason !== "manquant") : s.suggestions;
+  // Manquant livré plus tard (reliquat créé à la réception) : déjà écarté des propositions.
+  // Produit offert ou commandé sans prix : rien à réclamer, et cette ligne à 0 € faisait refuser toute la demande (C19-147).
+  const lines = s.suggestions.filter((x) => !creditLineAmount(x.quantity, x.unitPriceHt).isZero());
   if (!lines.length) return null;
   const C = schema.creditRequests;
   const [existing] = await dbx
@@ -103,9 +145,10 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
     dbx,
   );
   // Photo du bon de livraison jointe comme preuve (photo seulement ; un BL en PDF part en pièce jointe de l'e-mail).
-  const note = await latestDeliveryNote(ctx.organizationId, o.id, dbx);
-  if (note?.mime.startsWith("image/"))
-    await addCreditPhoto(ctx, req.id, note.bytes, dbx).catch(logged("credit-auto", null));
+  // Bon de plus de pages que de photos permises : les premières pages, l'e-mail les porte toutes.
+  const photos = (await deliveryNotePages(ctx.organizationId, o.id, dbx)).filter((p) => p.mime.startsWith("image/"));
+  for (const p of photos.slice(0, MAX_CREDIT_PHOTOS))
+    await addCreditPhoto(ctx, req.id, p.bytes, dbx).catch(logged("credit-auto", null));
   return req;
 }
 
@@ -132,30 +175,26 @@ export async function emailCreditRequest(
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
   if (!cfg) return { emailed: false, reason: "sans_boite" };
   const mail = creditRequestEmailText(r, orgName);
-  const note = r.order ? await latestDeliveryNote(ctx.organizationId, r.order.id, dbx) : null;
-  const ext = note
-    ? ((
-        { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" } as Record<
-          string,
-          string
-        >
-      )[note.mime] ?? null)
+  const note = r.order
+    ? await deliveryNoteAttachment(
+        await deliveryNotePages(ctx.organizationId, r.order.id, dbx),
+        `bon-de-livraison-${r.order.number ?? r.req.number}`,
+      )
     : null;
-  const text = `${mail.body}\n${cfg.senderName || r.establishmentName}${note && ext ? "\n\nLe bon de livraison est joint." : ""}`;
+  const text = `${mail.body}\n${cfg.senderName || r.establishmentName}${note ? `\n\n${note.mention}` : ""}`;
   return dbx.transaction(async (tx) => {
-    const [att] =
-      note && ext
-        ? await tx
-            .insert(schema.emailAttachments)
-            .values({
-              organizationId: ctx.organizationId,
-              fileName: `bon-de-livraison-${r.order?.number ?? r.req.number}.${ext}`,
-              mime: note.mime,
-              content: Buffer.from(note.bytes),
-              size: note.bytes.length,
-            })
-            .returning({ id: schema.emailAttachments.id })
-        : [];
+    const [att] = note
+      ? await tx
+          .insert(schema.emailAttachments)
+          .values({
+            organizationId: ctx.organizationId,
+            fileName: note.fileName,
+            mime: note.mime,
+            content: Buffer.from(note.bytes),
+            size: note.bytes.length,
+          })
+          .returning({ id: schema.emailAttachments.id })
+      : [];
     const sent: string[] = [];
     for (const addr of to)
       if (
@@ -215,7 +254,8 @@ export async function remindCreditRequest(
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
   if (!cfg) return { emailed: false, reason: "sans_boite" };
   const mail = creditRequestEmailText(r, orgName);
-  const since = (r.req.lastRemindedAt ?? r.req.sentAt ?? r.req.createdAt).toLocaleDateString("fr-FR", {
+  // Date de la demande elle-même : la deuxième relance citait la date de la première (C19-044).
+  const since = (r.req.sentAt ?? r.req.createdAt).toLocaleDateString("fr-FR", {
     timeZone: "Europe/Paris",
   });
   // Avoir partiel reçu (audit Achats du 20/12/2026, AV-03) : la relance réclame le reste, avec les avoirs déjà reçus.

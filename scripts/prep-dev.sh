@@ -54,6 +54,7 @@ EOF
 fi
 
 # 5. Dépendances.
-[ -d node_modules ] || { echo "• pnpm install"; pnpm install --frozen-lockfile >/dev/null; }
+# Toujours, même si node_modules existe : une bibliothèque restée ancienne fait échouer des tests sans rapport (2 s à jour).
+[ -L node_modules ] || { echo "• pnpm install"; pnpm install --frozen-lockfile --prefer-offline >/dev/null; }
 
 echo "Prêt. Pendant le travail : pnpm test:touche (tests liés aux fichiers modifiés depuis main). La CI lance tout."

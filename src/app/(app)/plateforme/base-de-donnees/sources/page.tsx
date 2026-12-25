@@ -1,24 +1,17 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { CONNECTORS } from "@/lib/integrations/registry";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbSources } from "@/lib/services/platform/db-explorer";
 import { Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr } from "../../tabs";
-import { READ_ONLY_NOTE, num } from "../format";
+import { CHANNEL, READ_ONLY_NOTE, num } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Sources des données");
 export const dynamic = "force-dynamic";
 
-const CHANNEL: Record<string, string> = {
-  web: "Site (saisie ou clic)",
-  systeme: "Automatique (planificateur, synchronisations)",
-  assistance: "Assistance ALTAIR",
-  tablette: "Tablette",
-  api: "API",
-  import: "Import",
-};
 const OUTCOME: Record<string, ["success" | "warning" | "danger", string]> = {
   success: ["success", "Tout lu"],
   partial: ["warning", "En partie"],
@@ -36,7 +29,7 @@ export default async function DatabaseSourcesPage() {
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <div className="grid gap-6" data-db-sources>
         <Card>
-          <CardTitle hint="Logiciels branchés par les clients (Pennylane, caisse, Google…), toutes organisations. Aucun secret n'est lu.">
+          <CardTitle hint="Logiciels branchés par les clients (Pennylane, caisse, Google…), clients ouverts. Aucun secret n'est lu.">
             Connecteurs
           </CardTitle>
           {d.connectors.length ? (
@@ -64,7 +57,9 @@ export default async function DatabaseSourcesPage() {
                     const o = c.last ? OUTCOME[c.last.outcome] : undefined;
                     return (
                       <tr key={c.provider}>
-                        <td className="font-medium">{c.provider}</td>
+                        <td className="font-medium">
+                          {CONNECTORS.find((x) => x.provider === c.provider)?.name ?? c.provider}
+                        </td>
                         <td className="text-right tabular-nums">{num(c.orgs)}</td>
                         <td className="text-right tabular-nums">{num(c.connected)}</td>
                         <td className="text-right tabular-nums">
@@ -93,12 +88,18 @@ export default async function DatabaseSourcesPage() {
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {d.channels.map((c) => (
               <li key={c.source ?? "?"} className="rounded-xl border border-border p-4">
-                <p className="font-semibold text-fg">
+                <p className="text-sm text-muted">
                   {CHANNEL[c.source ?? ""] ?? c.source ?? "Non précisé (anciennes lignes)"}
                 </p>
-                <p className="text-sm text-muted">
-                  {num(c.n)} écritures ({total ? Math.round((c.n / total) * 100) : 0} %) ·{" "}
-                  {pluriel(num(c.orgs), "organisation")}
+                <p className="mt-1 text-xl font-semibold tabular-nums text-fg">{share(c.n, total)}</p>
+                <span className="mt-2 block h-1.5 rounded-full bg-surface-2" aria-hidden>
+                  <span
+                    className="block h-1.5 rounded-full bg-accent"
+                    style={{ width: `${total ? Math.max(1, Math.round((c.n / total) * 100)) : 0}%` }}
+                  />
+                </span>
+                <p className="mt-2 text-sm text-muted">
+                  {pluriel(num(c.n), "écriture")} · {pluriel(num(c.orgs), "organisation")}
                 </p>
               </li>
             ))}
@@ -108,4 +109,11 @@ export default async function DatabaseSourcesPage() {
       </div>
     </>
   );
+}
+
+/** Part d'un canal : une part infime n'est pas « 0 % ». */
+function share(n: number, total: number): string {
+  if (!total) return "0 %";
+  const pct = Math.round((n / total) * 100);
+  return pct === 0 && n > 0 ? "Moins de 1 %" : `${pct} %`;
 }

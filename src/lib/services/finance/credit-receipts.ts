@@ -24,6 +24,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { creditNoteKey, settleCredit, type Settlement } from "@/lib/purchasing/credit-settlement";
 import { DomainError } from "@/lib/errors";
+import { motifSaisi } from "@/lib/format/motif";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class CreditReceiptError extends DomainError {}
 
@@ -44,7 +46,8 @@ export const creditReceiptSchema = z.object({
     .max(60, "Numéro de l'avoir : 60 caractères au plus"),
   creditNoteDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'avoir invalide")
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'avoir incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date de l'avoir incomplète : choisissez le jour, le mois et l'année.")
     .refine((d) => d <= parisToday(), "La date de l'avoir ne peut pas être dans le futur"),
   amountHt: z
     .string()
@@ -177,7 +180,7 @@ export async function recordCreditReceipt(
 /** Annule un avoir noté par erreur (motif obligatoire) ; un avoir venant d'une pièce d'achat s'annule avec la pièce. */
 export async function cancelCreditReceipt(ctx: AccessContext, receiptId: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new CreditReceiptError("Indiquez pourquoi cet avoir est retiré.");
   if (!isUuid(receiptId)) throw new CreditReceiptError("Avoir introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
@@ -217,7 +220,7 @@ export async function cancelCreditReceipt(ctx: AccessContext, receiptId: string,
  */
 export async function waiveCreditRemainder(ctx: AccessContext, requestId: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.approve");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new CreditReceiptError("Indiquez pourquoi le reste n'est plus réclamé.");
   return dbx.transaction(async (tx) => {
     const r = await loadRequest(ctx, requestId, tx);
@@ -339,6 +342,8 @@ export async function pennylaneCreditCandidatesUnchecked(
         eq(R.establishmentId, req.establishmentId),
         eq(R.kind, "supplier_invoice"),
         sql`${R.amount} < 0`,
+        // Un avoir archivé ou supprimé dans Pennylane ne se propose plus (C19-114).
+        sql`${R.raw}->>'archived_at' IS NULL`,
         sql`${R.date} >= ${req.requestDate}`,
       ),
     )

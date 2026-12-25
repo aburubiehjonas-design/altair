@@ -80,11 +80,21 @@ export function OfferFields({
           </Select>
         </div>
         <div>
-          <Label htmlFor={id("ref")}>Référence fournisseur</Label>
+          <Label
+            htmlFor={id("ref")}
+            aide="Le code du produit dans le catalogue du fournisseur. Il est écrit sur ses factures et ses bons de livraison."
+          >
+            Référence fournisseur
+          </Label>
           <Input id={id("ref")} name="supplierRef" defaultValue={initial.supplierRef} maxLength={60} />
         </div>
         <div>
-          <Label htmlFor={id("label")}>Libellé chez le fournisseur</Label>
+          <Label
+            htmlFor={id("label")}
+            aide="Le nom du produit tel que le fournisseur l'écrit. Utile pour le retrouver sur ses factures."
+          >
+            Libellé chez le fournisseur
+          </Label>
           <Input
             id={id("label")}
             name="label"
@@ -129,7 +139,11 @@ export function OfferFields({
           </Select>
         </div>
         <div>
-          <Label htmlFor={id("pack")} required={mode === "colis"}>
+          <Label
+            htmlFor={id("pack")}
+            required={mode === "colis"}
+            aide="Combien il y a de produits dans un colis. Un carton de 6 bouteilles : écrivez 6."
+          >
             Conditionnement (unités par colis)
           </Label>
           <Input
@@ -197,7 +211,12 @@ export function OfferFields({
       )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <Label htmlFor={id("kind")}>Nature du prix</Label>
+          <Label
+            htmlFor={id("kind")}
+            aide="Pour vous souvenir d'où vient ce prix : tarif normal, promotion ou prix négocié."
+          >
+            Type de prix
+          </Label>
           <Select id={id("kind")} name="priceKind" defaultValue="">
             <option value="">Non précisée</option>
             <option value="tarif">Tarif</option>

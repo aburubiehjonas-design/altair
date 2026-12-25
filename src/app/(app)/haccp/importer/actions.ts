@@ -11,6 +11,7 @@ import {
   previewHaccpImport,
   type ImportPreview,
 } from "@/lib/services/haccp/haccp-import";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 type Failure = { ok: false; message: string };
@@ -20,7 +21,7 @@ export type CommitResult = { ok: true; added: number; already: boolean } | Failu
 function fail(e: unknown): Failure {
   if (e instanceof DomainError || e instanceof PermissionDeniedError) return { ok: false, message: e.message };
   console.error("[haccp import]", e);
-  return { ok: false, message: "Erreur technique : ce fichier n'a pas été importé." };
+  return { ok: false, message: "Erreur technique : ce fichier n'a pas été importé. Réessayez dans un instant." };
 }
 
 async function readInput(f: FormData) {
@@ -30,7 +31,7 @@ async function readInput(f: FormData) {
   return {
     establishmentId: String(f.get("establishmentId") ?? ""),
     fileName: file.name,
-    bytes: new Uint8Array(await file.arrayBuffer()),
+    bytes: await octetsRecus(file),
     kind: String(f.get("kind") ?? "") || null,
   };
 }
@@ -67,5 +68,5 @@ export async function cancelImportAction(_p: FormState, f: FormData): Promise<Fo
     return { status: "error", message: fail(e).message };
   }
   revalidatePath("/haccp/importer");
-  return { status: "success", message: "Import annulé." };
+  return { status: "success", message: "Import annulé : les lignes de ce fichier ne comptent plus." };
 }

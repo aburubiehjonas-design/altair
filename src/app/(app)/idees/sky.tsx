@@ -60,12 +60,15 @@ export function Sky({
   className,
   grand,
   arrive,
+  fixe,
 }: {
   children: ReactNode;
   className?: string;
   grand?: boolean;
   /** Juste après un envoi : le voyage dans les étoiles ralentit jusqu'à l'arrêt. */
   arrive?: boolean;
+  /** Dessin fixe, sans calcul en trois dimensions : page ouverte souvent, où la réponse prime. */
+  fixe?: boolean;
 }) {
   const dust = DUST.filter(([x, y]) => (grand ? !(x < 56 && y > 25 && y < 66) : x > 66 || y < 9 || y > 92));
   return (
@@ -77,7 +80,7 @@ export function Sky({
       data-sky
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <Sky3D grand={grand} arrive={arrive} />
+        {!fixe && <Sky3D grand={grand} arrive={arrive} />}
         <div className="sky-flat absolute inset-0">
           {grand && <span className="sky-glow absolute inset-0" />}
           {grand && <span className="sky-shoot absolute left-[38%] top-[12%] h-px w-24 opacity-0" />}

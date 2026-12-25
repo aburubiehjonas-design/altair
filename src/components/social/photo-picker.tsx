@@ -1,0 +1,118 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Img } from "@/components/ui/img";
+import { saisieEnAttente } from "@/lib/web/saisie-gardee";
+import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
+
+type Photo = { id: string; title: string; url: string; used: boolean };
+const PAGE = 12;
+/** Instagram accepte 10 photos au plus dans un carrousel. */
+const CAROUSEL_MAX = 10;
+
+/**
+ * Choix des photos d'une publication (audit de l'appli MARKETING, 23/12) : on ajoute une photo sans quitter l'écran, elle se
+ * coche seule et passe en tête ; l'ordre des photos d'un carrousel est celui des touchers, avec son numéro.
+ */
+export function PhotoPicker({
+  photos,
+  multiple,
+  establishmentId,
+  total,
+  initial = [],
+}: {
+  photos: Photo[];
+  multiple: boolean;
+  establishmentId: string;
+  /** Photos de la photothèque, dont une partie seulement est proposée ici. */
+  total: number;
+  /** Photos déjà choisies à l'ouverture (publication partie d'une idée). */
+  initial?: string[];
+}) {
+  const [picked, setPicked] = useState<string[]>(initial);
+  const [added, setAdded] = useState<string[]>([]);
+  const [shown, setShown] = useState(PAGE);
+  const max = multiple ? CAROUSEL_MAX : 1;
+  const known = new Set(photos.map((p) => p.id));
+  const list = [...photos.filter((p) => added.includes(p.id)), ...photos.filter((p) => !added.includes(p.id))];
+
+  // Texte et photos retrouvés (KeepInput) : une photo choisie après « Voir plus » doit être à l'écran pour être recochée.
+  useEffect(() => {
+    const rangs = (saisieEnAttente()?.appuis ?? []).map((id) => photos.findIndex((p) => p.id === id));
+    const loin = Math.max(-1, ...rangs) + 1;
+    if (loin <= PAGE) return;
+    const t = setTimeout(() => setShown((n) => Math.max(n, loin)), 0);
+    return () => clearTimeout(t);
+  }, [photos]);
+
+  const toggle = (id: string) =>
+    setPicked((cur) =>
+      !multiple ? [id] : cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < max ? [...cur, id] : cur,
+    );
+
+  return (
+    <div className="space-y-3">
+      {picked
+        .filter((id) => known.has(id))
+        .map((id) => (
+          <input key={id} type="hidden" name="mediaIds" value={id} />
+        ))}
+      <GooglePhotoUpload
+        establishmentId={establishmentId}
+        secondary={list.length > 0}
+        onAdded={(ids) => {
+          setAdded((cur) => [...new Set([...ids, ...cur])]);
+          setPicked((cur) => (multiple ? [...new Set([...cur, ...ids])].slice(0, max) : ids.slice(0, 1)));
+        }}
+      />
+      {list.length === 0 && <p className="text-sm text-muted">Aucune photo pour l&apos;instant.</p>}
+      {list.length > 0 && (
+        <div
+          role="group"
+          aria-label={multiple ? "Photos à publier, dans l'ordre choisi" : "Photo à publier"}
+          className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8"
+          data-pick-photos
+        >
+          {list.slice(0, shown).map((p) => {
+            const rank = picked.indexOf(p.id);
+            const on = rank >= 0;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={on}
+                data-choix={p.id}
+                data-rang={on ? rank : undefined}
+                aria-label={`${p.title}${p.used ? "" : ", jamais publiée"}`}
+                disabled={multiple && !on && picked.length >= max}
+                onClick={() => toggle(p.id)}
+                className={`relative block min-w-0 rounded-lg border p-1 text-left disabled:opacity-50 ${on ? "border-accent ring-2 ring-accent" : "border-border hover:border-border-strong"}`}
+              >
+                <Img src={p.url} alt="" className="aspect-square w-full rounded object-cover" loading="lazy" />
+                {on && (
+                  <span className="absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-white">
+                    {multiple ? rank + 1 : "✓"}
+                  </span>
+                )}
+                <span className="mt-1 block truncate text-xs">{p.used ? p.title : "Jamais publiée"}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {list.length > shown && (
+        <button
+          type="button"
+          onClick={() => setShown((n) => n * 2)}
+          className="inline-flex h-11 w-full items-center justify-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2 lg:h-9 lg:w-auto"
+        >
+          Voir plus de photos ({list.length - shown})
+        </button>
+      )}
+      {list.length <= shown && total > list.length && (
+        <p className="text-xs text-muted" data-pick-limit>
+          {list.length} photos proposées sur {total} : les plus récentes jamais publiées, puis celles à reprendre.
+        </p>
+      )}
+    </div>
+  );
+}

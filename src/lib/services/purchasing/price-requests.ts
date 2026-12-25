@@ -15,24 +15,34 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
   Money,
   compareRfq,
   deliveryFee,
+  offerUnitPrice,
   packsFor,
   stockQuantity,
   type DeliveryFeeMode,
   type RfqComparison,
 } from "@/lib/finance";
+import { convertQuantity } from "@/lib/finance/stock";
 import { priceRequestMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
-import { hashToken } from "@/lib/services/core/auth";
+import { hashToken, sousLimite } from "@/lib/services/core/auth";
 import { notify } from "@/lib/services/core/feedback";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
-import { stockLevels } from "@/lib/services/purchasing/products";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import {
+  offerPricesForSuppliers,
+  pickOffer,
+  recordOfferPriceUnchecked,
+  syncCatalogFromOfferUnchecked,
+} from "@/lib/services/purchasing/supplier-offers";
+import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
+import { PURCHASE_UNITS, orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -48,13 +58,13 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const amount = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
-  .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide");
+  .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité illisible (ex. 2,5).");
 /** Prix proposé : vide = ne peut pas fournir. */
 const price = z
   .string()
@@ -63,6 +73,11 @@ const price = z
   .refine(
     (v) => v === "" || /^\d{1,9}(\.\d{1,6})?$/.test(v),
     "Prix invalide (ex. 12,50 ; vide si vous ne pouvez pas fournir)",
+  )
+  // « 0 » veut dire « je n'en ai pas » : pris pour un prix, il gagnait le comparatif et passait au catalogue (C03-239).
+  .refine(
+    (v) => !/^0+(\.0+)?$/.test(v),
+    "Un prix à 0 € n'est pas accepté : laissez vide si vous ne pouvez pas fournir.",
   );
 const dup = (e: unknown, name: string) =>
   new RegExp(`${name}|duplicate key`).test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
@@ -81,7 +96,10 @@ export const priceRequestSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de livraison invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date de livraison incomplète : choisissez le jour, le mois et l'année.",
+    ),
   note: z
     .string()
     .trim()
@@ -133,7 +151,12 @@ export async function priceRequestCatalog(ctx: AccessContext, establishmentId: s
       .from(IL)
       .innerJoin(I, eq(I.id, IL.invoiceId))
       .where(
-        and(eq(I.organizationId, ctx.organizationId), sql`${IL.itemId} IS NOT NULL`, sql`${I.supplierId} IS NOT NULL`),
+        and(
+          eq(I.organizationId, ctx.organizationId),
+          isNull(I.cancelledAt),
+          sql`${IL.itemId} IS NOT NULL`,
+          sql`${I.supplierId} IS NOT NULL`,
+        ),
       ),
     dbx
       .selectDistinct({ itemId: schema.supplierOffers.itemId, supplierId: schema.supplierOffers.supplierId })
@@ -322,7 +345,12 @@ async function issueLinks(
   email: boolean,
 ): Promise<SupplierLink[]> {
   const sups = await tx
-    .select({ id: schema.suppliers.id, name: schema.suppliers.name, email: schema.suppliers.email })
+    .select({
+      id: schema.suppliers.id,
+      name: schema.suppliers.name,
+      email: schema.suppliers.email,
+      orderEmail: schema.suppliers.orderEmail,
+    })
     .from(schema.suppliers)
     .where(
       inArray(
@@ -341,7 +369,9 @@ async function issueLinks(
   const cfg = email ? await teamMailConfig(ctx.organizationId, tx) : null; // AC-06 : boîte ALTAIR en secours
   const out: SupplierLink[] = [];
   for (const row of rows) {
-    const s = sups.find((x) => x.id === row.supplierId)!;
+    const found = sups.find((x) => x.id === row.supplierId)!;
+    // Contact de la fiche, à défaut la première boîte « commandes » : sinon le fournisseur passait pour « sans e-mail ».
+    const s = { ...found, email: found.email || orderMailboxes(found)[0] || null };
     const token = randomBytes(32).toString("base64url");
     const link = `${appUrl}/demande-de-prix#jeton=${token}`;
     const mail = priceRequestMail({
@@ -526,9 +556,14 @@ async function byToken(token: string, dbx: DB | Tx) {
     .from(RS)
     .where(eq(RS.tokenHash, hashToken(token)))
     .limit(1);
-  if (!rs) throw new PriceRequestError("Ce lien n'est plus valable.");
-  const [r] = await dbx.select().from(R).where(eq(R.id, rs.requestId));
-  return { rs, r: r! };
+  const [r] = rs
+    ? await dbx
+        .select()
+        .from(R)
+        .where(and(eq(R.id, rs.requestId), organisationOuverte(R.organizationId)))
+    : [];
+  if (!rs || !r) throw new PriceRequestError("Ce lien n'est plus valable.");
+  return { rs, r };
 }
 
 /** Vue du fournisseur (lien personnel) : produits, quantités, sa réponse déjà donnée. Aucune donnée d'un autre fournisseur. */
@@ -573,9 +608,31 @@ export async function publicPriceRequest(token: string, dbx: DB = defaultDb) {
   };
 }
 
+/** Envois au plus par lien et par 24 heures : chaque réponse s'inscrit au journal du restaurant, qui ne s'efface pas. */
+export const ANSWERS_PER_DAY = 20;
+/** Une réponse corrigée dans la foulée ne prévient pas les acheteurs une seconde fois : le comparatif est déjà à jour. */
+const NOTICE_GAP_MS = 15 * 60_000;
+
 /** Réponse en ligne du fournisseur ; modifiable tant que la demande est ouverte. Prévient les acheteurs. */
 export async function answerPriceRequest(token: string, input: z.input<typeof answerSchema>, dbx: DB = defaultDb) {
   const v = answerSchema.parse(input);
+  const { rs: link } = await byToken(token, dbx);
+  // Compté par lien et non par connexion : c'est le lien, transmissible, qui ouvre l'écriture.
+  return sousLimite(
+    {
+      ip: `demande-de-prix:${link.id}`,
+      kind: "prix_reponse",
+      minutes: 1440,
+      max: ANSWERS_PER_DAY,
+      refus: () =>
+        new PriceRequestError("Votre réponse a été modifiée trop de fois aujourd'hui : appelez le restaurant."),
+    },
+    dbx,
+    () => saveAnswer(token, v, dbx),
+  );
+}
+
+function saveAnswer(token: string, v: z.output<typeof answerSchema>, dbx: DB) {
   return dbx.transaction(async (tx) => {
     const { rs, r } = await byToken(token, tx);
     const [locked] = await tx.select({ status: R.status }).from(R).where(eq(R.id, r.id)).for("update");
@@ -594,16 +651,19 @@ export async function answerPriceRequest(token: string, input: z.input<typeof an
       entityId: r.id,
       after: { supplierId: rs.supplierId, priced, name: v.name },
     });
+    if (rs.answeredAt && Date.now() - rs.answeredAt.getTime() < NOTICE_GAP_MS)
+      return { organizationId: r.organizationId, priced };
     const [sup] = await tx
       .select({ name: schema.suppliers.name })
       .from(schema.suppliers)
       .where(eq(schema.suppliers.id, rs.supplierId));
     try {
       const to = (await membersWithAccess(tx, r.organizationId, r.establishmentId))
-        .filter((m) => m.access && hasPermission(m.role, "purchases.manage"))
+        .filter((m) => m.access && hasPermission(m.subject, "purchases.manage"))
         .map((m) => m.id);
       await notify(tx, r.organizationId, to, {
         kind: "demande_prix_reponse",
+        establishmentId: r.establishmentId,
         title: `${sup?.name ?? "Un fournisseur"} a répondu à la demande de prix ${r.number}`,
         body: `${pluriel(priced, "prix proposé")}. Le comparatif est à jour.`,
         href: `/achats/demandes-de-prix/${r.id}`,
@@ -733,7 +793,11 @@ export async function getPriceRequest(ctx: AccessContext, id: string, dbx: DB = 
     (
       priceOf.get(o.price_request_suppliers.supplierId) ??
       priceOf.set(o.price_request_suppliers.supplierId, new Map()).get(o.price_request_suppliers.supplierId)!
-    ).set(o.price_request_offers.lineId, o.price_request_offers.unitPriceHt);
+    ).set(
+      o.price_request_offers.lineId,
+      // Réponse à 0 € enregistrée avant ce refus : « ne fournit pas », jamais une offre gratuite.
+      new D(o.price_request_offers.unitPriceHt ?? 0).gt(0) ? o.price_request_offers.unitPriceHt : null,
+    );
   const awarded = new Map(
     offers
       .filter((o) => o.price_request_offers.awarded)
@@ -823,6 +887,7 @@ export async function awardPriceRequest(
       ),
     );
   const itemById = new Map(items.map((i) => [i.id, i]));
+  const offerPacks = await offerPricesForSuppliers(ctx, [...bySupplier.keys()], items, dbx);
 
   return dbx.transaction(async (tx) => {
     const [locked] = await tx.select({ status: R.status }).from(R).where(eq(R.id, id)).for("update");
@@ -834,17 +899,20 @@ export async function awardPriceRequest(
       const orderLines = lineIds.map((lineId, i) => {
         const l = lineById.get(lineId)!;
         const it = itemById.get(l.itemId);
-        const packSize = it?.packSize ? new D(it.packSize) : null;
-        // Quantité en unité de stock : colis demandés × contenu du colis au moment de la demande (inchangé si le produit a changé depuis).
-        const quantity = stockQuantity(l);
+        // Quantité demandée, en unité de stock (colis demandés × contenu du colis ce jour-là), puis colis de CE fournisseur
+        // (sa mercuriale, sinon la fiche) : 18 bouteilles chez qui livre par 12 font 2 colis, soit 24.
+        const pack = it ? orderPack(it, offerPacks.get(supplierId)?.get(it.id)) : { size: null, label: null };
+        const packSize = pack.size ? new D(pack.size) : null;
+        const packs = amountInCurrentPack({ packs: null, packSize: null, quantity: stockQuantity(l) }, packSize);
+        const quantity = packSize ? packs.times(packSize) : packs;
         const unitPrice = new D(data.prices.get(supplierId)!.get(lineId)!);
         return {
           organizationId: ctx.organizationId,
           position: i + 1,
           itemId: l.itemId,
-          packs: packSize ? quantity.div(packSize).toFixed(4) : null,
-          packSize: it?.packSize ?? null,
-          packLabel: packSize ? (it?.packLabel ?? "colis") : null,
+          packs: packSize ? packs.toFixed(4) : null,
+          packSize: packSize?.toFixed(4) ?? null,
+          packLabel: packSize ? (pack.label ?? "Colis") : null,
           quantity: quantity.toFixed(4),
           unitPriceHt: unitPrice.toFixed(6),
           lineHt: Money.of(quantity.times(unitPrice)).round().toFixed(),
@@ -906,7 +974,11 @@ export async function awardPriceRequest(
   });
 }
 
-/** Offre « sans référence » de chaque fournisseur ayant donné un prix : créée ou mise à jour, prix tracé dans l'historique. */
+/**
+ * Prix proposés reportés sur l'offre que les commandes utilisent (référence de la fiche, sinon la plus récente), en gardant son
+ * conditionnement ; créée s'il n'y en a pas. Le prix catalogue suit si c'est le fournisseur habituel (C03-029 : une deuxième offre
+ * sans référence était créée, et la commande suivante repartait à l'ancien prix).
+ */
 async function updateSupplierOffers(
   tx: Tx,
   ctx: AccessContext,
@@ -921,7 +993,7 @@ async function updateSupplierOffers(
       const p = prices.get(l.id);
       const it = itemById.get(l.itemId);
       if (p === undefined || p === null || !it || !(PURCHASE_UNITS as readonly string[]).includes(it.unit)) continue;
-      const [cur] = await tx
+      const mine = await tx
         .select()
         .from(SO)
         .where(
@@ -930,53 +1002,42 @@ async function updateSupplierOffers(
             eq(SO.itemId, it.id),
             eq(SO.supplierId, supplierId),
             isNull(SO.archivedAt),
-            sql`coalesce(${SO.supplierRef}, '') = ''`,
           ),
-        )
-        .limit(1);
-      let offerId: string;
-      if (cur) {
-        if (new D(cur.priceHt).div(cur.contentQuantity).eq(p) && cur.contentUnit === it.unit) continue;
-        await tx
-          .update(SO)
-          .set({
-            priceHt: new D(p).toFixed(6),
-            contentQuantity: "1",
-            contentUnit: it.unit,
-            priceDate: today,
-            updatedBy: ctx.userId,
-            updatedAt: new Date(),
-          })
-          .where(eq(SO.id, cur.id));
-        offerId = cur.id;
-      } else {
-        const [ins] = await tx
-          .insert(SO)
-          .values({
-            organizationId: ctx.organizationId,
-            itemId: it.id,
-            supplierId,
-            label: `Demande de prix ${data.request.number}`,
-            priceHt: new D(p).toFixed(6),
-            contentQuantity: "1",
-            contentUnit: it.unit,
-            priceDate: today,
-            source: "demande_prix",
-            createdBy: ctx.userId,
-          })
-          .returning({ id: SO.id });
-        offerId = ins!.id;
-      }
-      await tx.insert(schema.supplierOfferPrices).values({
-        organizationId: ctx.organizationId,
-        offerId,
-        priceHt: new D(p).toFixed(6),
-        contentQuantity: "1",
-        contentUnit: it.unit,
-        effectiveDate: today,
-        source: "demande_prix",
-        createdBy: ctx.userId,
-      });
+        );
+      const visible = mine.filter((o) => !o.hiddenAt);
+      const cur = pickOffer(visible.length ? visible : mine, it.supplierRef);
+      const unit = cur && offerUnitPrice(cur, it.unit);
+      if (cur && unit?.eq(new D(p).toDecimalPlaces(6, D.ROUND_HALF_UP))) continue;
+      // Contenu de l'offre gardé (prix du colis = prix unitaire × contenu) ; contenu non convertible : prix pour une unité.
+      const price =
+        cur && unit
+          ? {
+              priceHt: new D(p).times(convertQuantity(cur.contentQuantity, cur.contentUnit, it.unit)).toFixed(6),
+              contentQuantity: cur.contentQuantity,
+              contentUnit: cur.contentUnit,
+            }
+          : { priceHt: new D(p).toFixed(6), contentQuantity: "1", contentUnit: it.unit };
+      const [offer] = cur
+        ? await tx
+            .update(SO)
+            .set({ ...price, priceDate: today, source: "demande_prix", updatedBy: ctx.userId, updatedAt: new Date() })
+            .where(eq(SO.id, cur.id))
+            .returning()
+        : await tx
+            .insert(SO)
+            .values({
+              ...price,
+              organizationId: ctx.organizationId,
+              itemId: it.id,
+              supplierId,
+              label: `Demande de prix ${data.request.number}`,
+              priceDate: today,
+              source: "demande_prix",
+              createdBy: ctx.userId,
+            })
+            .returning();
+      await recordOfferPriceUnchecked(tx, ctx, offer!, "demande_prix", cur);
+      await syncCatalogFromOfferUnchecked(tx, ctx, offer!);
       n++;
     }
   }

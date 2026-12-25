@@ -3,6 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { finishGoogleConnect, GoogleAccountError } from "@/lib/services/account/google-account";
 import { redirectTo } from "@/lib/http/redirect";
+import { raisonLisible } from "@/lib/errors";
 
 const FLOW_COOKIE = "altair_google_oauth";
 
@@ -27,9 +28,12 @@ export async function GET(req: Request) {
       { code: u.searchParams.get("code"), state: u.searchParams.get("state"), error: u.searchParams.get("error") },
       flow,
     );
-    target = `${back}?relie=${encodeURIComponent(`Compte Google ${r.email} relié.`)}`;
+    target = r.businessProfile
+      ? `${back}?relie=${encodeURIComponent(`Compte Google ${r.email} relié.`)}`
+      : `${back}?erreur=${encodeURIComponent(`Compte Google ${r.email} relié, mais sans l'accès à vos fiches : reliez-le à nouveau et cochez la gestion de vos fiches d'établissement sur la page de Google.`)}`;
   } catch (e) {
-    const msg = e instanceof GoogleAccountError ? e.message : "Connexion Google impossible pour le moment.";
+    const msg =
+      e instanceof GoogleAccountError ? e.message : raisonLisible(e, "Connexion Google impossible pour le moment.");
     target = `${back}?erreur=${encodeURIComponent(msg)}`;
   }
   return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "no-store" } });

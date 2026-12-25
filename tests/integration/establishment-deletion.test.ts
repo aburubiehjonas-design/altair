@@ -5,7 +5,8 @@ import { createCompany, createEstablishment, listEstablishments } from "@/lib/se
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { saveServicePeriod } from "@/lib/services/finance/sales-settings";
-import { addContract, createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { createReceptionControl, recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
 import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
@@ -19,6 +20,9 @@ import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { saveRegulatoryProfile, setComplianceItem } from "@/lib/services/compliance/compliance";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
+import { createTablet } from "@/lib/services/account/tablets";
+import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
+import { insertUser } from "@/lib/services/core/auth";
 import { makeTenant, resetTestDatabase, markArchivesTaken } from "./helpers";
 
 // REG-013 : archive marquée comme prise avant chaque test (organisations créées dans les tests comprises).
@@ -263,7 +267,23 @@ describe("Plusieurs établissements", () => {
     // Ce 3e établissement vide est supprimé tout de suite (aucune donnée : seule sa fiche).
     const p = await previewEstablishmentDeletion(A.ctx, e.id);
     expect(p).toMatchObject({ isLast: false, total: 0, blockers: [] });
+    // Prénom d'un salarié sur le compte de la tablette : effacé avec elle, celui de l'autre restaurant reste (C14-130).
+    const onTablet = async (establishmentId: string) => {
+      const t = await createTablet(A.ctx, { establishmentId, mode: "haccp", name: "Cuisine" });
+      const u = await insertUser(db, {
+        email: tabletPersonEmail(t.id, crypto.randomUUID()),
+        displayName: "Tom F. · Tablette HACCP Cuisine",
+        disabled: true,
+        createdByOrganizationId: A.ctx.organizationId,
+      });
+      return async () =>
+        (await db.select({ n: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, u.id)))[0]!.n;
+    };
+    const gone = await onTablet(e.id);
+    const kept = await onTablet(lyon);
     await deleteEstablishment(A.ctx, { establishmentId: e.id, confirmName: "Bistrot Test Accès" });
+    expect(await gone()).toBe("Compte supprimé");
+    expect(await kept()).toMatch(/^Tom F\./);
   });
 });
 

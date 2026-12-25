@@ -5,10 +5,11 @@ import { requirePage } from "@/lib/auth/session";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listTrackedItemNames } from "@/lib/services/purchasing/purchases-read";
 import { todayParis } from "@/lib/web/scope";
+import { invoiceDraftKey } from "@/lib/purchasing/form-drafts";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { InvoiceForm, type InvoicePrefill } from "./invoice-form";
-import { getOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { getCreditRequest } from "@/lib/services/finance/credit-requests";
 import { formatQuantity } from "@/lib/finance";
 
@@ -43,7 +44,8 @@ export default async function NewInvoicePage({
             category: l.category,
             quantity: formatQuantity(l.line.receivedQuantity!).replace(",", "."),
             unit: l.unit,
-            unitPriceHt: l.line.receivedUnitPriceHt!.replace(/0+$/, "").replace(/\.$/, ""),
+            unitPriceHt: l.line.receivedUnitPriceHt!,
+            vatRate: l.vatRate,
           })),
       };
     }
@@ -62,7 +64,8 @@ export default async function NewInvoicePage({
           category: l.category,
           quantity: l.quantity.replace(/0+$/, "").replace(/\.$/, ""),
           unit: l.unit,
-          unitPriceHt: l.unitPriceHt.replace(/0+$/, "").replace(/\.$/, ""),
+          unitPriceHt: l.unitPriceHt,
+          vatRate: items.find((i) => i.name === l.label)?.vatRate ?? null,
         })),
       };
     }
@@ -72,7 +75,7 @@ export default async function NewInvoicePage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Saisir une facture ou un avoir"
-        description="Recopiez les lignes de la pièce reçue. Les totaux HT, TVA par taux et TTC sont calculés au centime par le moteur financier ; une pièce enregistrée n'est plus modifiable (annulation tracée)."
+        description="Recopiez les lignes de la facture. ALTAIR calcule les totaux au centime. Une fois enregistrée, elle ne se modifie plus : en cas d'erreur, vous l'annulez, et l'annulation reste visible."
       />
       <Card>
         {!scope.establishments.length ? (
@@ -99,9 +102,18 @@ export default async function NewInvoicePage({
             }))}
             items={items}
             prefill={prefill}
+            draftKey={invoiceDraftKey(
+              s.ctx.organizationId,
+              s.ctx.userId,
+              prefill?.purchaseOrderId ?? prefill?.creditRequestId,
+            )}
             defaults={{
               establishmentId: estDefault,
-              supplierId: suppliers.some((x) => x.id === wanted) ? wanted : suppliers[0]!.id,
+              supplierId: suppliers.some((x) => x.id === wanted)
+                ? wanted
+                : suppliers.length === 1
+                  ? suppliers[0]!.id
+                  : "",
               invoiceDate: todayParis(),
             }}
           />

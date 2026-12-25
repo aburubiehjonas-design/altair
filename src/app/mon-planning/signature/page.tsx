@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { mySignatures } from "@/lib/services/team/signatures";
 import { myAutoInitials, mySignatureOnFile } from "@/lib/services/team/planning-signatures";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState } from "@/components/ui/primitives";
 import { signWithMySignatureAction } from "../actions";
 import { MySignatureForm } from "./my-signature-form";
+import { NotLinked } from "@/components/team/my-space/not-linked";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Ma signature" };
 const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
@@ -20,12 +20,7 @@ const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris
 export default async function MySignaturePage() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
-  if (!me)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
+  if (!me) return <NotLinked title="Ma signature" />;
   const [onFile, auto, signatures] = await Promise.all([
     mySignatureOnFile(s.ctx),
     myAutoInitials(s.ctx),
@@ -34,20 +29,16 @@ export default async function MySignaturePage() {
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
   return (
     <>
-      <Link
-        href="/mon-planning/moi"
-        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-medium text-muted hover:text-fg"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden />
-        Moi
-      </Link>
+      <BackLink href="/mon-planning/moi">Moi</BackLink>
       <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">Ma signature</h1>
       <p className="mb-4 text-sm text-muted">
         Tracée une fois, elle sert au planning et à tous vos documents (contrats, avenants…).
       </p>
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <section className={card} data-ma-signature>
           <MySignatureForm
+            // Signature enregistrée ou refaite : le cadre à tracer laisse la place à la nouvelle signature.
+            key={onFile?.createdAt.getTime() ?? 0}
             dataUrl={onFile?.dataUrl ?? null}
             initials={onFile?.initials ?? auto}
             autoInitials={auto}
@@ -77,7 +68,9 @@ export default async function MySignaturePage() {
                       buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
                     />
                   ) : (
-                    <p className="text-xs text-muted">Tracez d&apos;abord votre signature à gauche.</p>
+                    <p className="text-xs text-muted">
+                      Enregistrez d&apos;abord votre signature dans « Ma signature ».
+                    </p>
                   )}
                 </li>
               ))}

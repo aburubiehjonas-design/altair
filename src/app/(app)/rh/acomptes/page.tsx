@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, listAdvances, type AdvanceFilter } from "@/lib/services/team/payroll-deductions";
+import { pluriel } from "@/lib/format/pluriel";
 import { frShort } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
+import { Ailleurs } from "@/components/ui/ailleurs";
 import { ActionForm } from "@/components/ui/action-form";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { Card, EmptyState, Input, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
+import { deleteDeductionAction } from "../../pointeuse/paie/deductions-actions";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { decideAdvanceRhAction, markAdvancePaidAction } from "../actions";
 
@@ -22,7 +26,7 @@ const FILTERS: { key: AdvanceFilter; label: string }[] = [
   { key: "verses", label: "Versés" },
   { key: "refuses", label: "Refusés" },
 ];
-const btn = "inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold";
+const btn = "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold";
 
 /** RH › Acomptes (v0.295) : demandes des salariés et acomptes saisis par la direction, suivis jusqu'au versement. */
 export default async function RhAdvancesPage({
@@ -47,7 +51,7 @@ export default async function RhAdvancesPage({
       ests={scope.establishments}
       active="acomptes"
       title="Acomptes"
-      description="Demandes des salariés (depuis Mon espace) et acomptes saisis par la direction ; suivi jusqu'au versement."
+      description="Demandes des salariés (depuis Mon espace) et acomptes saisis par la direction ; suivi jusqu'au versement. Un salarié mensualisé a droit, sur demande à partir du 16, à un premier acompte de la moitié de son salaire mensuel (L3242-1)."
     >
       <div className="mb-4 flex flex-wrap items-center gap-1.5" data-advance-filters>
         {FILTERS.map((f) => (
@@ -83,12 +87,19 @@ export default async function RhAdvancesPage({
           )}
         </form>
       </div>
+      <Ailleurs
+        here={est.id}
+        restaurants={scope.establishments}
+        count={async (id) => (await listAdvances(s.ctx, id, { filter: "a_traiter", month: null })).rows.length}
+        label={(n) => `${pluriel(n, "demande")} à traiter`}
+        href={(id) => `/rh/acomptes?e=${id}&filtre=a_traiter`}
+      />
       <Card>
         {!rows.length ? (
           <p className="text-sm text-muted">Aucun acompte{filter !== "tous" ? " pour ce filtre" : ""}.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-advances>
+            <PhoneTable className={tableClass} data-advances>
               <thead>
                 <tr>
                   <th>Salarié</th>
@@ -100,7 +111,7 @@ export default async function RhAdvancesPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ d, firstName, lastName }) => (
+                {rows.map(({ d, firstName, lastName, granted }) => (
                   <tr key={d.id} data-advance={`${firstName} ${lastName}`}>
                     <td>
                       <b>
@@ -111,12 +122,19 @@ export default async function RhAdvancesPage({
                         <span className="block text-xs text-muted">saisi par la direction</span>
                       )}
                     </td>
-                    <td>{ml(d.monthFrom)}</td>
-                    <td className="num text-right">{fmtAmount(d.amount)}</td>
+                    <td className="whitespace-nowrap">{ml(d.monthFrom)}</td>
+                    <td className="num whitespace-nowrap text-right">{fmtAmount(d.amount)}</td>
                     <td className="num">{frShort(todayParis(d.createdAt))}</td>
                     <td data-status>
                       {d.status === "demande" ? (
-                        <span className="font-semibold text-wait-mid">À traiter</span>
+                        <span>
+                          <span className="font-semibold text-wait-mid">À traiter</span>
+                          {granted && (
+                            <span className="block text-xs text-muted" data-granted>
+                              déjà {fmtAmount(granted)} accordés pour ce mois
+                            </span>
+                          )}
+                        </span>
                       ) : d.status === "refuse" ? (
                         <span>
                           <span className="font-semibold text-ko">Refusé</span>
@@ -132,12 +150,13 @@ export default async function RhAdvancesPage({
                     </td>
                     <td className="text-right">
                       {d.status === "demande" ? (
-                        <div className="flex flex-col items-end gap-1.5">
+                        <div className="flex flex-col items-start gap-1.5 md:items-end">
                           <ActionForm
                             action={decideAdvanceRhAction}
                             hidden={{ id: d.id, accept: "1" }}
                             submit="Accepter"
                             buttonClass={`${btn} bg-ok-2 text-white`}
+                            className="space-y-0"
                           />
                           <ActionForm
                             action={decideAdvanceRhAction}
@@ -149,28 +168,38 @@ export default async function RhAdvancesPage({
                             <Input
                               name="note"
                               maxLength={200}
-                              placeholder="Motif (facultatif)"
+                              placeholder="Motif du refus"
                               className="h-8 w-36 text-xs"
                               aria-label="Motif du refus"
                             />
                           </ActionForm>
                         </div>
                       ) : d.status === "accepte" && !d.paidOn ? (
-                        <ActionForm
-                          action={markAdvancePaidAction}
-                          hidden={{ id: d.id }}
-                          submit="Marquer versé"
-                          buttonClass={`${btn} bg-accent text-white`}
-                          className="flex items-center justify-end gap-1.5"
-                        >
-                          <Input
-                            name="paidOn"
-                            type="date"
-                            defaultValue={today}
-                            className="h-8 w-36 text-xs"
-                            aria-label="Date du versement"
+                        <div className="flex flex-col items-start gap-1.5 md:items-end">
+                          <ActionForm
+                            action={markAdvancePaidAction}
+                            hidden={{ id: d.id }}
+                            submit="Marquer versé"
+                            buttonClass={`${btn} bg-accent text-white`}
+                            className="flex items-center gap-1.5"
+                          >
+                            <Input
+                              name="paidOn"
+                              type="date"
+                              defaultValue={today}
+                              className="h-8 w-36 text-xs"
+                              aria-label="Date du versement"
+                            />
+                          </ActionForm>
+                          <ActionForm
+                            action={deleteDeductionAction}
+                            hidden={{ id: d.id, unpaidOnly: "1" }}
+                            submit="Supprimer"
+                            confirm="Supprimer cet acompte ? Il n'a pas été versé : il ne sera plus déduit de la paie du mois."
+                            buttonClass={`${btn} text-danger`}
+                            className="space-y-0"
                           />
-                        </ActionForm>
+                        </div>
                       ) : d.status === "accepte" ? (
                         <span className="inline-flex items-center gap-2">
                           <a
@@ -183,8 +212,9 @@ export default async function RhAdvancesPage({
                             action={markAdvancePaidAction}
                             hidden={{ id: d.id, undo: "1" }}
                             submit="Annuler le versement"
-                            confirm="Annuler le versement ?"
+                            confirm="Annuler le versement ? L'acompte reste accepté et redevient « à verser ». Sa date de versement est effacée."
                             buttonClass={`${btn} text-muted`}
+                            className="space-y-0"
                           />
                         </span>
                       ) : null}
@@ -192,7 +222,7 @@ export default async function RhAdvancesPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

@@ -14,6 +14,7 @@ import {
   updateLibraryPhoto,
   type LibraryAddResult,
 } from "@/lib/services/purchasing/product-photo-library";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 export type LibraryAddState = ({ ok: true } & LibraryAddResult) | { ok: false; message: string };
@@ -24,8 +25,7 @@ export async function addLibraryPhotosAction(f: FormData): Promise<LibraryAddSta
   const s = await requirePage();
   const images: { file: string; bytes: Uint8Array }[] = [];
   for (const [k, v] of f.entries())
-    if (k.startsWith("img:") && v instanceof File)
-      images.push({ file: k.slice(4), bytes: new Uint8Array(await v.arrayBuffer()) });
+    if (k.startsWith("img:") && v instanceof File) images.push({ file: k.slice(4), bytes: await octetsRecus(v) });
   try {
     const r = await addLibraryPhotos(s.user.id, images);
     revalidatePath("/plateforme/phototheque");
@@ -33,7 +33,7 @@ export async function addLibraryPhotosAction(f: FormData): Promise<LibraryAddSta
   } catch (e) {
     if (e instanceof PlatformAccessError) return { ok: false, message: "Réservé à l'administration ALTAIR." };
     console.error("[phototheque]", e);
-    return { ok: false, message: "Erreur technique : les photos n'ont pas été ajoutées." };
+    return { ok: false, message: "Erreur technique, envoi arrêté. Relancez : les photos déjà ajoutées sont gardées." };
   }
 }
 
@@ -109,7 +109,7 @@ export async function addLibraryProductAction(f: FormData) {
     await addLibraryProduct(u, {
       name: String(f.get("name") ?? ""),
       folder: String(f.get("folder") ?? ""),
-      bytes: new Uint8Array(await photo.arrayBuffer()),
+      bytes: await octetsRecus(photo),
     });
     return "Produit ajouté : sa photo s'affiche déjà dans les comptes.";
   });

@@ -6,13 +6,24 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   MaintenanceError,
+  cancelIntervention,
+  correctIssue,
   recordIntervention,
   reportIssue,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
-import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/compliance/maintenance-repairs";
+import {
+  addQuote,
+  attachInvoice,
+  decideQuote,
+  detachInvoice,
+  releaseQuote,
+  withdrawQuote,
+} from "@/lib/services/compliance/maintenance-repairs";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -22,7 +33,7 @@ function toError(e: unknown): FormState {
   if (e instanceof MaintenanceError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[maintenance]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 async function run(
   perm: "maintenance.report" | "maintenance.manage" | "maintenance.approve",
@@ -36,6 +47,7 @@ async function run(
     return toError(e);
   }
   revalidatePath("/maintenance", "layout");
+  revalidatePath("/administratif", "layout");
   return { status: "success", message };
 }
 
@@ -45,12 +57,13 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
   const file = f.get("photo");
   let id: string;
   try {
-    const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+    const photo = file instanceof File && file.size > 0 ? await octetsRecus(file) : null;
     id = (
       await reportIssue(
         s.ctx,
         {
           equipmentId: str(f, "equipmentId"),
+          establishmentId: str(f, "establishmentId") || undefined,
           title: str(f, "title"),
           description: str(f, "description"),
           severity: str(f, "severity") as "mineur",
@@ -62,7 +75,40 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
     return toError(e);
   }
   revalidatePath("/maintenance", "layout");
+  revalidatePath("/administratif", "layout");
   redirect(`/maintenance/pannes/${id}?ok=1`);
+}
+export async function correctIssueAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.report", async (ctx) => {
+    const id = str(f, "id");
+    const other = await changedByOther(
+      ctx,
+      { entityType: "maintenance_issue", entityId: id, action: "maintenance_issue.correct" },
+      f,
+    );
+    if (other) throw new MaintenanceError(other);
+    const file = f.get("photo");
+    const photo =
+      file instanceof File && file.size > 0
+        ? await octetsRecus(file)
+        : str(f, "removePhoto") === "oui"
+          ? null
+          : undefined;
+    await correctIssue(
+      ctx,
+      id,
+      {
+        equipmentId: str(f, "equipmentId"),
+        title: str(f, "title"),
+        description: str(f, "description"),
+        severity: str(f, "severity") as "mineur",
+      },
+      undefined,
+      photo,
+    );
+    return "Signalement corrigé.";
+  });
 }
 export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -72,11 +118,13 @@ export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<
       status: str(f, "status"),
       resolution: str(f, "resolution"),
     });
+    if ("kept" in r && r.kept)
+      return `Cette panne était déjà marquée réparée. Le premier texte est gardé : ${r.kept.slice(0, 200)}`;
     return r.status === "resolu"
       ? "Panne marquée réparée."
       : r.status === "en_cours"
         ? "Panne prise en charge."
-        : "Panne réouverte.";
+        : "Panne rouverte.";
   });
 }
 export async function recordInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -93,6 +141,7 @@ export async function recordInterventionAction(_p: FormState, f: FormData): Prom
       invoiceRef: str(f, "invoiceRef"),
       nextDueOn: str(f, "nextDueOn"),
       resolveIssue: f.get("resolveIssue") === "on",
+      registerTopic: str(f, "registerTopic"),
     });
     return r.nextDueOn
       ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.`
@@ -100,11 +149,17 @@ export async function recordInterventionAction(_p: FormState, f: FormData): Prom
   });
 }
 
+export async function cancelInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.manage", async (ctx) => {
+    const { reopened } = await cancelIntervention(ctx, str(f, "id"), str(f, "reason"));
+    return `Intervention annulée. Elle reste visible avec le motif.${reopened ? " La panne qu'elle réparait est rouverte." : ""}`;
+  });
+}
+
 async function fileOf(f: FormData, key: string) {
   const v = f.get(key);
-  return v instanceof File && v.size > 0
-    ? { bytes: new Uint8Array(await v.arrayBuffer()), name: v.name || null }
-    : null;
+  return v instanceof File && v.size > 0 ? { bytes: await octetsRecus(v), name: v.name || null } : null;
 }
 const euros = (v: string | null) => (v ? formatEUR(Money.of(v)) : null);
 
@@ -138,6 +193,22 @@ export async function decideQuoteAction(_p: FormState, f: FormData): Promise<For
     return decision === "valide"
       ? "Devis validé. Sa facture sera rattachée automatiquement dès qu'elle arrive dans Pennylane."
       : "Devis refusé.";
+  });
+}
+export async function releaseQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.approve", async (ctx) => {
+    const { reopened } = await releaseQuote(ctx, { id: str(f, "id"), reason: str(f, "reason") });
+    return reopened
+      ? `Devis abandonné. ${reopened > 1 ? `Les ${reopened} autres devis sont` : "L'autre devis est"} de nouveau à valider.`
+      : "Devis abandonné.";
+  });
+}
+export async function withdrawQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.manage", async (ctx) => {
+    await withdrawQuote(ctx, { id: str(f, "id"), reason: str(f, "reason") });
+    return "Devis retiré. Vous pouvez en ajouter un autre.";
   });
 }
 export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {

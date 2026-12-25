@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -59,7 +60,7 @@ export async function updateEmployerAction(_p: ActionState, f: FormData): Promis
       String(f.get("establishmentId") ?? ""),
       Object.fromEntries(FIELDS.map((k) => [k, String(f.get(k) ?? "")])),
       undefined,
-      { keepEstablishment: f.get("keepEstablishment") === "1" },
+      { keepEstablishment: f.get("keepEstablishment") === "1", untouched: champsInchanges(f) },
     );
     revalidatePath("/equipe", "layout");
     revalidatePath("/administration", "layout");
@@ -73,7 +74,11 @@ export async function updateEmployerAction(_p: ActionState, f: FormData): Promis
     if (e instanceof HrDocumentError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message, fieldErrors: {} };
     console.error("[employeur]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+    return {
+      status: "error",
+      message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+      fieldErrors: {},
+    };
   }
 }
 
@@ -84,7 +89,7 @@ async function runSig(fn: () => Promise<void>, ok: string): Promise<FormState> {
     if (e instanceof HrDocumentError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[employeur] signature", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   revalidatePath("/equipe/employeur");
   revalidatePath("/administration", "layout");
@@ -106,7 +111,7 @@ export async function deleteEmployerSignatureAction(_p: FormState, f: FormData):
   return runSig(() => deleteEmployerSignature(s.ctx, String(f.get("establishmentId") ?? "")), "Signature supprimée.");
 }
 
-/* v0.286 : paraphe et tampon de la société (Administration › établissement). */
+/* v0.286 : paraphe et tampon de la société (Réglages › Mes restaurants). */
 export async function saveEmployerInitialsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
@@ -157,7 +162,7 @@ export async function saveDpaeLoginAction(_p: FormState, f: FormData): Promise<F
     if (e instanceof DpaeLoginError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[employeur] urssaf", e instanceof Error ? e.message : "erreur");
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -227,5 +232,5 @@ function dpaeFail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
   if (e instanceof DpaeLoginError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[employeur] urssaf", e instanceof Error ? e.message : "erreur");
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

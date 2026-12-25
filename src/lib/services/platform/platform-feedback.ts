@@ -3,16 +3,21 @@
  * (écrits depuis le logo IA.LTAIR, voir core/feedback.ts). Réservé aux administrateurs ALTAIR, droit relu en base à chaque appel.
  * Seules les demandes que les restaurants ont eux-mêmes envoyées à ALTAIR sont lues, jamais une donnée métier.
  */
+import { uneLigne } from "@/lib/platform/texte";
 import { and, asc, desc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
-import { STATUS_CODES, statusDef, type AdminFilter, KIND_CODES } from "@/lib/feedback/rules";
+import { STATUS_CODES, cleanText, statusDef, type AdminFilter, KIND_CODES } from "@/lib/feedback/rules";
 import { feedbackAnswerMail } from "@/lib/mail/messages";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 const F = schema.feedbackItems,
   C = schema.feedbackComments,
@@ -22,7 +27,12 @@ const F = schema.feedbackItems,
 const notFoundError = () => new PlatformActionError("Demande introuvable.", { code: "introuvable" });
 
 /** À traiter : aucun échange, ou dernier message écrit par le restaurant. */
-const toHandle = sql`coalesce((select c.kind from ${C} c where c.feedback_id = ${F.id} order by c.created_at desc, c.id limit 1), 'commentaire') = 'commentaire'`;
+const toHandle = sql`coalesce((select c.kind from ${C} c where c.feedback_id = ${F.id} order by c.created_at desc, c.id desc limit 1), 'commentaire') = 'commentaire'`;
+/**
+ * Depuis quand le restaurant attend : son premier message resté sans suite, sinon l'envoi de la demande. Trier sur la date de
+ * la demande faisait passer un « merci » d'hier sur une vieille demande avant un restaurant qui attend depuis dix jours (C14-067).
+ */
+const waitingSince = sql<string>`coalesce((select min(c.created_at) from ${C} c where c.feedback_id = ${F.id} and c.kind = 'commentaire' and c.created_at > (select max(a.created_at) from ${C} a where a.feedback_id = ${F.id} and a.kind <> 'commentaire')), ${F.createdAt})`;
 const FILTER: Record<AdminFilter, SQL> = {
   "a-traiter": toHandle,
   "en-cours": sql`${F.status} in ('etude', 'prevue', 'en_cours')`,
@@ -54,13 +64,16 @@ async function listRequestsUnscoped(
   const conds: SQL[] = [visible];
   const kind = z.enum(KIND_CODES).safeParse(input.kind);
   if (kind.success) conds.push(eq(F.kind, kind.data));
-  if (z.string().uuid().safeParse(input.organizationId).success)
-    conds.push(eq(F.organizationId, input.organizationId!));
-  const q = (input.q ?? "").trim().slice(0, 100);
+  // Client demandé depuis sa fiche : son nom est rendu, l'écran dit de qui sont les demandes (C14-086).
+  const [client] = z.string().uuid().safeParse(input.organizationId).success
+    ? await dbx.select({ id: O.id, name: O.name }).from(O).where(eq(O.id, input.organizationId!))
+    : [];
+  if (input.organizationId) conds.push(client ? eq(F.organizationId, client.id) : sql`false`);
+  const q = uneLigne(input.q ?? "").slice(0, 100);
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
     conds.push(
-      sql`(${F.title} ilike ${like} or ${F.body} ilike ${like} or ${O.name} ilike ${like} or ${E.name} ilike ${like})`,
+      sql`(${contient(F.title, like)} or ${contient(F.body, like)} or ${contient(O.name, like)} or ${contient(sql`coalesce(${E.name}, '')`, like)})`,
     );
   }
   const base = and(...conds)!;
@@ -92,6 +105,7 @@ async function listRequestsUnscoped(
       establishment: E.name,
       author: U.displayName,
       toHandle: sql<boolean>`${toHandle}`,
+      waitingSince,
       replied: sql<boolean>`${F.firstResponseAt} is not null`,
       hasScreenshot: sql<boolean>`${F.screenshot} is not null`,
     })
@@ -100,11 +114,17 @@ async function listRequestsUnscoped(
     .leftJoin(E, eq(E.id, F.establishmentId))
     .leftJoin(U, eq(U.id, F.authorId))
     .where(and(base, FILTER[input.filter]))
-    // À traiter : la plus ancienne d'abord, personne n'est oublié. Sinon la plus récente.
-    .orderBy(input.filter === "a-traiter" ? asc(F.createdAt) : desc(F.createdAt), F.id)
+    // À traiter : celui qui attend depuis le plus longtemps d'abord, personne n'est oublié. Sinon la plus récente.
+    .orderBy(input.filter === "a-traiter" ? asc(waitingSince) : desc(F.createdAt), F.id)
     .limit(REQUESTS_PER_PAGE)
     .offset((page - 1) * REQUESTS_PER_PAGE);
-  return { items, counts, page, pages };
+  return {
+    items: items.map((i) => ({ ...i, waitingSince: new Date(i.waitingSince) })),
+    counts,
+    page,
+    pages,
+    client: client ?? null,
+  };
 }
 
 async function getRequestUnscoped(adminUserId: string, id: string, dbx: DB = defaultDb) {
@@ -126,8 +146,10 @@ async function getRequestUnscoped(adminUserId: string, id: string, dbx: DB = def
       userAgent: F.userAgent,
       createdAt: F.createdAt,
       hasScreenshot: sql<boolean>`${F.screenshot} is not null`,
+      replied: sql<boolean>`${F.firstResponseAt} is not null`,
       organization: O.name,
       establishment: E.name,
+      organizationSuspended: sql<boolean>`${O.suspendedAt} is not null`,
       author: U.displayName,
       authorEmail: U.email,
       authorActive: sql<boolean>`${U.disabledAt} is null and exists (select 1 from ${schema.memberships} m where m.user_id = ${F.authorId} and m.organization_id = ${F.organizationId})`,
@@ -139,11 +161,19 @@ async function getRequestUnscoped(adminUserId: string, id: string, dbx: DB = def
     .where(and(eq(F.id, id), visible));
   if (!r) throw notFoundError();
   const thread = await dbx
-    .select({ id: C.id, kind: C.kind, body: C.body, toStatus: C.toStatus, createdAt: C.createdAt, name: U.displayName })
+    .select({
+      id: C.id,
+      kind: C.kind,
+      body: C.body,
+      fromStatus: C.fromStatus,
+      toStatus: C.toStatus,
+      createdAt: C.createdAt,
+      name: U.displayName,
+    })
     .from(C)
     .leftJoin(U, eq(U.id, C.userId))
     .where(eq(C.feedbackId, id))
-    .orderBy(asc(C.createdAt));
+    .orderBy(asc(C.createdAt), asc(C.id));
   return { ...r, thread };
 }
 
@@ -161,12 +191,45 @@ const answerSchema = z.object({
   seenStatus: z.enum(STATUS_CODES, { message: "Statut inconnu" }),
   message: z
     .string()
-    .trim()
-    .max(2000, "2 000 caractères au plus")
+    .transform((v) => cleanText(v).trim())
+    .pipe(z.string().max(2000, "2 000 caractères au plus"))
     .optional()
     .nullable()
     .transform((v) => v || null),
+  /** Dernier message affiché à l'ouverture de la page (vide : aucun). */
+  seenMessage: z.string().max(60).optional(),
 });
+
+/** Demande à traiter, prise pour écriture : ni regroupée, ni d'un client supprimé entre-temps. */
+async function lockRequest(tx: Tx, id: string) {
+  const [it] = await tx
+    .select({ item: sansFichiers(F), suspendedAt: O.suspendedAt })
+    .from(F)
+    .innerJoin(O, eq(O.id, F.organizationId))
+    .where(and(eq(F.id, id), visible))
+    .for("update", { of: F });
+  if (!it) throw notFoundError();
+  return it;
+}
+
+/**
+ * Dernier message de l'échange. Le restaurant a écrit pendant que l'administrateur lisait ou répondait : sans ce contrôle, la
+ * demande quittait « À traiter » et ce message n'était jamais lu (C14-054).
+ */
+async function assertLastMessageSeen(tx: Tx, id: string, seen: string | undefined) {
+  const [last] = await tx
+    .select({ id: C.id, kind: C.kind })
+    .from(C)
+    .where(eq(C.feedbackId, id))
+    .orderBy(desc(C.createdAt), desc(C.id))
+    .limit(1);
+  if (seen !== undefined && last?.kind === "commentaire" && last.id !== seen)
+    throw new PlatformActionError(
+      "Le restaurant a écrit un nouveau message entre-temps : il s'affiche maintenant dans les échanges. Lisez-le, puis envoyez.",
+      { code: "conflit" },
+    );
+  return last ?? null;
+}
 
 /** Répond au restaurant et/ou change le statut ; l'auteur est prévenu (cloche, e-mail, téléphone, selon ses préférences). */
 async function answerRequestUnscoped(
@@ -182,12 +245,8 @@ async function answerRequestUnscoped(
   const d = parsed.data;
   if (!z.string().uuid().safeParse(id).success) throw notFoundError();
   return dbx.transaction(async (tx) => {
-    const [it] = await tx
-      .select()
-      .from(F)
-      .where(and(eq(F.id, id), isNull(F.mergedIntoId)))
-      .for("update");
-    if (!it) throw notFoundError();
+    const { item: it, suspendedAt } = await lockRequest(tx, id);
+    await assertLastMessageSeen(tx, id, d.seenMessage);
     if (it.status !== d.seenStatus)
       throw new PlatformActionError(
         `Le statut a changé entre-temps (${statusDef(it.status).label}). Rechargez la page avant de répondre.`,
@@ -259,9 +318,48 @@ async function answerRequestUnscoped(
     return {
       organizationId: it.organizationId,
       changed,
+      suspended: !!suspendedAt,
       notified: sent.inApp + sent.email + sent.push > 0,
       email: sent.email + more.email > 0,
     };
+  });
+}
+
+/**
+ * Message du restaurant qui n'attend rien (« merci ») : retiré d'« À traiter » sans rien lui envoyer (C14-053). Avant, la seule
+ * façon de le faire était de lui écrire. Une demande qui n'a jamais eu de réponse en attend toujours une.
+ */
+async function closeWithoutAnswerUnscoped(
+  adminUserId: string,
+  id: string,
+  seenMessage: string,
+  meta: { ip: string | null } = { ip: null },
+  dbx: DB = defaultDb,
+) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!z.string().uuid().safeParse(id).success) throw notFoundError();
+  await dbx.transaction(async (tx) => {
+    const { item: it } = await lockRequest(tx, id);
+    const last = await assertLastMessageSeen(tx, id, seenMessage);
+    if (!it.firstResponseAt)
+      throw new PlatformActionError("Cette demande n'a pas encore eu de réponse : répondez-lui.");
+    if (last?.kind !== "commentaire") throw new PlatformActionError("Cette demande n'est plus à traiter.");
+    await tx.insert(C).values({
+      organizationId: it.organizationId,
+      feedbackId: id,
+      userId: adminUserId,
+      kind: "statut",
+      fromStatus: it.status,
+      toStatus: it.status,
+    });
+    await writeAudit(tx, {
+      organizationId: it.organizationId,
+      userId: adminUserId,
+      action: "feedback.close_without_answer",
+      entityType: "feedback",
+      entityId: id,
+      ip: meta.ip,
+    });
   });
 }
 
@@ -276,3 +374,5 @@ export const readRequestScreenshot = (...a: Parameters<typeof readRequestScreens
   withoutTenant(() => readRequestScreenshotUnscoped(...a));
 export const answerRequest = (...a: Parameters<typeof answerRequestUnscoped>) =>
   withoutTenant(() => answerRequestUnscoped(...a));
+export const closeWithoutAnswer = (...a: Parameters<typeof closeWithoutAnswerUnscoped>) =>
+  withoutTenant(() => closeWithoutAnswerUnscoped(...a));

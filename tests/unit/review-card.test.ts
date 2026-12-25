@@ -10,6 +10,7 @@ import {
   layoutCard,
   parseCard,
   qrPath,
+  reporterChangements,
   reviewCardSchema,
   textOps,
   type CardOp,
@@ -154,5 +155,19 @@ describe("carte d'avis : PDF", () => {
     );
     expect(doc.getPageCount()).toBe(2);
     expect(Math.round((doc.getPage(0).getSize().width * 25.4) / 72)).toBe(210);
+  });
+});
+
+describe("carte d'avis : annuler un message", () => {
+  it("n'annule que ce message : le changement fait ensuite reste", () => {
+    const depart = defaultCard(D);
+    const noir = say("fond noir", depart).card;
+    const sansEtoiles = say("enlève les étoiles", noir).card;
+    expect(reporterChangements(sansEtoiles, noir, depart)).toEqual({ ...depart, stars: false });
+  });
+  it("taille libre annulée : le format d'avant revient entier", () => {
+    const depart = defaultCard(D);
+    const libre = say("90 x 60 mm", depart).card;
+    expect(reporterChangements(libre, libre, depart)).toEqual(depart);
   });
 });

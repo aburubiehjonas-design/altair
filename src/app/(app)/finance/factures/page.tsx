@@ -1,5 +1,7 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
@@ -17,6 +19,8 @@ import { ScopeFilter } from "@/components/shell/period-filter";
 import { cn } from "@/components/ui/cn";
 import { DISPUTE_REASONS, type DisputeReason } from "@/lib/services/finance/pennylane-write";
 import { loadScope } from "../../scope-data";
+import { NeverReadAlert } from "@/components/finance/never-read";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { disputeAction } from "./actions";
 
@@ -88,7 +92,7 @@ const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   },
   lecture_seule: {
     ok: false,
-    text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR.",
+    text: "Clé Pennylane en lecture seule : créez une clé « Lecture et écriture » dans Pennylane, puis collez-la dans ALTAIR.",
   },
   refusee: {
     ok: false,
@@ -168,7 +172,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
         ) : (
           <>
             <input type="hidden" name="action" value="dispute" />
-            <select
+            <KeptSelect
               name="reason"
               defaultValue={suggested(r)}
               aria-label="Motif"
@@ -179,7 +183,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
                   {x.label}
                 </option>
               ))}
-            </select>
+            </KeptSelect>
           </>
         )}
         <span className="basis-full text-xs text-muted">Le fournisseur sera prévenu par Pennylane.</span>
@@ -281,11 +285,16 @@ export default async function InvoicesPage({
   const shown = rows.filter(
     (r) => !filter || (filter === "ecart" ? r.state === "ecart" || r.state === "doublon" : r.state === filter),
   );
+  // Une période longue compte des milliers de factures : les 100 premières, le reste sur demande (comme À payer).
+  const visible = sp.tout === "1" ? shown : shown.slice(0, 100);
   const q = (voir: string) =>
     `/finance/factures?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, ...(voir ? { voir } : {}) })}`;
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
+  const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);
+  const unknown = neverRead.length > 0 && neverRead.length === scope.establishmentIds.length;
   const back = q(filter);
-  const pl = typeof sp.pl === "string" ? (PL_MESSAGES[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL_MESSAGES, sp.pl);
+  const pl = plKey ? PL_MESSAGES[plKey]! : null;
 
   return (
     <>
@@ -327,7 +336,13 @@ export default async function InvoicesPage({
       {!canPurchases && (
         <Alert tone="warning" title="Il faut aussi le droit « Achats » pour relier les factures aux commandes." />
       )}
-      {board && (
+      <NeverReadAlert
+        names={neverRead.map((id) => names.get(id) ?? "")}
+        all={unknown}
+        what="les factures"
+        canConnect={hasPermission(s.ctx, "bank.view")}
+      />
+      {board && !unknown && (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-section="invoice-tiles">
             <Tile
@@ -364,22 +379,33 @@ export default async function InvoicesPage({
             items={FILTERS.map((f) => ({ key: f.key, label: f.label, href: q(f.key) }))}
           />
           {shown.length ? (
-            <ul
-              className="rounded-[var(--radius-card)] border border-border bg-surface px-4"
-              data-section="invoice-list"
-            >
-              {shown.map((r) => (
-                <Row
-                  key={r.id}
-                  r={r}
-                  multi={scope.establishmentIds.length > 1}
-                  names={names}
-                  canCredit={hasPermission(s.ctx, "purchases.manage")}
-                  canDispute={hasPermission(s.ctx, "pennylane.write")}
-                  back={back}
-                />
-              ))}
-            </ul>
+            <>
+              <ul
+                className="rounded-[var(--radius-card)] border border-border bg-surface px-4"
+                data-section="invoice-list"
+              >
+                {visible.map((r) => (
+                  <Row
+                    key={r.id}
+                    r={r}
+                    multi={scope.establishmentIds.length > 1}
+                    names={names}
+                    canCredit={hasPermission(s.ctx, "purchases.manage")}
+                    canDispute={hasPermission(s.ctx, "pennylane.write")}
+                    back={back}
+                  />
+                ))}
+              </ul>
+              {visible.length < shown.length && (
+                <Link
+                  href={`${back}&tout=1`}
+                  className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
+                  data-show-all
+                >
+                  Voir les {shown.length} factures
+                </Link>
+              )}
+            </>
           ) : (
             <EmptyState
               title={rows.length ? "Aucune facture dans ce filtre" : "Aucune facture Pennylane sur la période"}

@@ -1,6 +1,8 @@
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, fmtHours, shortDate } from "@/lib/team/planning";
-import { Card, CardTitle } from "@/components/ui/primitives";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
+import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { BudgetForm, ValidateDayButton } from "./editors";
 import { pluriel } from "@/lib/format/pluriel";
 import type { PlanningView } from "./view-data";
@@ -10,12 +12,18 @@ export function HoursView({ v }: { v: PlanningView }) {
   const eur = (d: D | null) => (d ? formatEUR(Money.of(d.toFixed(2))) : "Donnée manquante");
   const pct = (d: D | null) => (d ? `${d.toString().replace(".", ",")} %` : "Donnée manquante");
   const eph = (d: D | null) => (d ? `${formatEUR(Money.of(d.toFixed(2)))}/h` : "Donnée manquante");
+  const reserved = <span className="text-muted">Réservé à la paie</span>;
   const t = perf.totals,
     f = perf.forecast;
+  const total = (d: D | null) => (d || perf.laborSeen ? eur(d) : "réservé à la paie");
+  const partial =
+    perf.salesDaysCount && perf.salesDaysCount < 7
+      ? `sur ${perf.salesDaysCount > 1 ? `les ${perf.salesDaysCount} jours` : "le jour"} dont le chiffre d'affaires est connu`
+      : "";
   const missingSales = perf.canSales ? "Aucune vente importée" : "Ventes non visibles avec votre rôle";
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
             label: "Chiffre d'affaires HT",
@@ -35,13 +43,13 @@ export function HoursView({ v }: { v: PlanningView }) {
             label: "Productivité (CA HT / heure)",
             prev: f.productivity ? eph(f.productivity) : "Donnée manquante",
             real: eph(t.productivity),
-            hint: "",
+            hint: t.productivity ? partial : "",
           },
           {
             label: "Coût brut en % du CA",
-            prev: f.costPct ? pct(f.costPct) : "Donnée manquante",
-            real: pct(t.costPct),
-            hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${eur(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans RH › Masse salariale"}`,
+            prev: !f.costPct && f.salesHt && !perf.laborSeen ? "Réservé à la paie" : pct(f.costPct),
+            real: !t.costPct && t.salesHt && !perf.laborSeen ? "Réservé à la paie" : pct(t.costPct),
+            hint: `${t.costPct && partial ? `${partial} · ` : ""}coût brut estimé ${total(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${total(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans RH › Masse salariale"}`,
           },
         ].map((k) => (
           <Card key={k.label}>
@@ -65,11 +73,11 @@ export function HoursView({ v }: { v: PlanningView }) {
           />
         </Card>
       )}
-      <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="Jour par jour (défilement horizontal)">
+      <Card>
         <CardTitle hint="Coût brut estimé = heures × taux horaire du contrat, hors charges, majorations et primes. Estimation de gestion, pas la paie.">
           Jour par jour
         </CardTitle>
-        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50">
+        <PhoneTable className={tableClass} data-hours-days>
           <thead>
             <tr>
               <th>Jour</th>
@@ -92,7 +100,7 @@ export function HoursView({ v }: { v: PlanningView }) {
                   </td>
                   <td className="num text-right">{fmtHours(d.plannedMinutes)}</td>
                   <td className="num text-right">{d.realMinutes !== null ? fmtHours(d.realMinutes) : "—"}</td>
-                  <td className="text-xs">
+                  <td className="col-span-full text-xs">
                     {!d.shiftCount ? (
                       <span className="text-muted">Aucun shift</span>
                     ) : d.allValidated ? (
@@ -106,20 +114,40 @@ export function HoursView({ v }: { v: PlanningView }) {
                     )}
                   </td>
                   <td className="num text-right">
-                    {d.salesHt ? eur(d.salesHt) : <span className="text-muted">Donnée manquante</span>}
+                    {d.salesHt ? (
+                      eur(d.salesHt)
+                    ) : (
+                      <span
+                        data-manque="Les ventes de ce jour ne sont pas arrivées, ou votre rôle ne les montre pas."
+                        className="text-muted"
+                      >
+                        Donnée manquante
+                      </span>
+                    )}
                   </td>
-                  <td className="num text-right">{eur(d.allValidated ? d.realCost : d.plannedCost)}</td>
+                  <td className="num text-right">
+                    {!perf.laborSeen ? reserved : eur(d.allValidated ? d.realCost : d.plannedCost)}
+                  </td>
                   <td className="num text-right">{d.productivity ? eph(d.productivity) : "—"}</td>
                   <td className="num text-right">{d.costPct ? pct(d.costPct) : "—"}</td>
                 </tr>
               );
             })}
           </tbody>
-        </table>
+        </PhoneTable>
+        <MotsDuTableau
+          mots={{
+            Planifié: "Les heures prévues au planning.",
+            Réel: "Les heures vraiment faites, une fois les shifts validés.",
+            "Coût brut": "Les heures multipliées par le salaire horaire, sans les cotisations ni les primes.",
+            "€ / h": "Les ventes hors taxes pour une heure travaillée. À comparer d'un jour à l'autre.",
+            "% du CA": "Sur 100 € vendus hors taxes, combien paient le salaire brut de l'équipe.",
+          }}
+        />
       </Card>
-      <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="Par salarié (défilement horizontal)">
+      <Card>
         <CardTitle>Par salarié</CardTitle>
-        <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50">
+        <PhoneTable className={tableClass} data-hours-staff>
           <thead>
             <tr>
               <th>Salarié</th>
@@ -145,11 +173,11 @@ export function HoursView({ v }: { v: PlanningView }) {
                   {r.validated}/{r.shifts.length}
                 </td>
                 <td className="num text-right">{r.meals || "—"}</td>
-                <td className="num text-right">{r.cost ? eur(r.cost) : "Donnée manquante"}</td>
+                <td className="num text-right">{!w.paySeen ? reserved : r.cost ? eur(r.cost) : "Donnée manquante"}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </PhoneTable>
       </Card>
     </div>
   );

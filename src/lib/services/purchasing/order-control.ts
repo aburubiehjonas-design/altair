@@ -17,11 +17,14 @@
  */
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { groupBy } from "@/lib/cache/memo";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, type DocumentMatch, type Period } from "@/lib/finance";
+import { Money, overchargedHt, type DocumentMatch, type Period } from "@/lib/finance";
 import {
   deliveryNoteControlUnchecked,
-  pennylaneInvoiceUnchecked,
+  invoiceGapsAcknowledged,
+  noteGapsAcknowledged,
+  invoicesByOrderUnchecked,
   prefetchLatestScans,
   prefetchPennylaneInvoices,
   type PennylaneInvoiceState,
@@ -87,7 +90,8 @@ export interface PendingCredit {
   supplierName: string;
   orderId: string | null;
   orderNumber: string | null;
-  status: "open" | "sent";
+  status: "open" | "sent" | "partial";
+  /** Montant encore attendu : demande moins avoirs déjà reçus. */
   totalHt: Money;
   since: string;
   days: number;
@@ -97,16 +101,6 @@ export interface PendingCredit {
 const parisDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const daysBetween = (from: string, to: string) =>
   Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000));
-
-/** Surfacturation ligne à ligne : somme des incidences positives seulement. */
-export function overchargedHt(m: DocumentMatch): Money {
-  return Money.sum(
-    // Ligne sans écart signalé (prix dans la tolérance réglée, lot 2 de l'audit du 20/12) : rien à réclamer.
-    m.lines.map((l) =>
-      l.gaps.length && l.impactHt && !l.impactHt.isNegative() && !l.impactHt.isZero() ? l.impactHt : Money.zero(),
-    ),
-  );
-}
 
 /** Statut d'une commande à partir de ses documents (fonction pure, testée seule). */
 export function controlStatus(
@@ -119,12 +113,15 @@ export function controlStatus(
   if (r.invoice.state === "non_connecte") missing.push("Pennylane non connecté");
   else if (r.invoice.state === "aucune_facture") missing.push("facture pas encore dans Pennylane");
   else if (r.invoice.state === "lignes_absentes") missing.push("facture Pennylane sans détail des lignes");
-  const gap = r.bl.status === "ecart" || r.invoice.status === "ecart";
+  // Facture conforme à la réception : l'écart du bon de livraison n'a rien coûté, il n'y a rien à réclamer (C03-004).
+  const gap = r.invoice.status === "ecart" || (r.invoice.status !== "ok" && r.bl.status === "ecart");
   if (gap) {
     if (r.credits.open > 0 || !r.credits.creditedHt.isZero())
       return { status: r.credits.open > 0 ? "avoir" : "traite", missing };
     return { status: r.acknowledged ? "traite" : "ecart", missing };
   }
+  // Demande d'avoir en cours sans document comparé (C03-036) : le litige est ouvert, la commande n'est pas « à compléter ».
+  if (r.credits.open > 0) return { status: "avoir", missing };
   const invoiceOk = r.invoice.status === "ok";
   return {
     status:
@@ -156,7 +153,6 @@ export async function orderControlBoard(
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
   if (!scope.length) return { rows: [] as OrderControlRow[], truncated: false };
   const O = schema.purchaseOrders,
-    L = schema.purchaseOrderLines,
     C = schema.creditRequests;
   const day = sql<string>`coalesce(${O.receivedDate}, ${O.expectedDate})`;
   const orders = await dbx
@@ -179,18 +175,6 @@ export async function orderControlBoard(
   const truncated = orders.length > MAX_CONTROLLED_ORDERS;
   const list = orders.slice(0, MAX_CONTROLLED_ORDERS);
   const ids = list.map((r) => r.order.id);
-  const lines = ids.length
-    ? await dbx
-        .select({
-          orderId: L.orderId,
-          quantity: L.quantity,
-          unitPriceHt: L.unitPriceHt,
-          receivedQuantity: L.receivedQuantity,
-          receivedUnitPriceHt: L.receivedUnitPriceHt,
-        })
-        .from(L)
-        .where(and(eq(L.organizationId, ctx.organizationId), inArray(L.orderId, ids)))
-    : [];
   const credits = ids.length
     ? await dbx
         .select({ orderId: C.purchaseOrderId, status: C.status, totalHt: C.totalHt, creditedHt: C.creditedHt })
@@ -198,10 +182,6 @@ export async function orderControlBoard(
         .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.purchaseOrderId, ids)))
     : [];
 
-  // Facture Pennylane de chaque commande ; une même facture n'est rattachée qu'à une commande (la reçue, puis la plus
-  // proche en date) : les autres commandes du même fournisseur restent « facture pas encore dans Pennylane ».
-  const invoices = new Map<string, Awaited<ReturnType<typeof pennylaneInvoiceUnchecked>>>();
-  const owner = new Map<string, { orderId: string; received: boolean; dist: number }>();
   // Audit Finance F-22 + test de charge 20 restaurants (v0.468) : factures, lignes attendues et bons de livraison lus une fois pour tout le tableau.
   const [pre, scans] = await Promise.all([
     prefetchPennylaneInvoices(
@@ -211,23 +191,18 @@ export async function orderControlBoard(
     ),
     prefetchLatestScans(ctx, ids, dbx),
   ]);
-  for (const { order: o } of list) {
-    const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, pre);
-    invoices.set(o.id, pl);
-    if (!pl.invoice) continue;
-    const cand = {
-      orderId: o.id,
-      received: o.status === "received",
-      dist: Math.abs(Date.parse(pl.invoice.date ?? o.expectedDate) - Date.parse(o.receivedDate ?? o.expectedDate)),
-    };
-    const cur = owner.get(pl.invoice.id);
-    if (!cur || (cand.received && !cur.received) || (cand.received === cur.received && cand.dist < cur.dist))
-      owner.set(pl.invoice.id, cand);
-  }
+  const invoices = await invoicesByOrderUnchecked(
+    ctx,
+    list.map((x) => x.order),
+    dbx,
+    pre,
+  );
 
+  // Les lignes viennent du même relevé que le rapprochement : elles étaient lues deux fois (audit vitesse, lot 4).
+  const creditsByOrder = groupBy(credits, (x) => x.orderId ?? "");
   const rows: OrderControlRow[] = [];
   for (const { order: o, supplierName, establishmentName } of list) {
-    const own = lines.filter((l) => l.orderId === o.id);
+    const own = (pre.expected.lines.get(o.id) ?? []).map((l) => l.line);
     const orderedHt = Money.sum(own.map((l) => Money.of(l.quantity).mul(l.unitPriceHt).round()));
     const receivedHt =
       o.status === "received"
@@ -239,7 +214,7 @@ export async function orderControlBoard(
             ),
           )
         : null;
-    const c = credits.filter((x) => x.orderId === o.id && x.status !== "cancelled" && x.status !== "refused");
+    const c = (creditsByOrder.get(o.id) ?? []).filter((x) => x.status !== "cancelled" && x.status !== "refused");
     const cr = {
       requestedHt: Money.sum(c.map((x) => Money.of(x.totalHt))),
       creditedHt: Money.sum(
@@ -259,11 +234,7 @@ export async function orderControlBoard(
       gapHt: blc.match ? overchargedHt(blc.match) : null,
     };
     // La facture se compare aux quantités reçues : avant réception, seule la présence de la facture compte.
-    const found = invoices.get(o.id)!;
-    const pl =
-      found.invoice && owner.get(found.invoice.id)?.orderId !== o.id
-        ? { state: "aucune_facture" as PennylaneInvoiceState, invoice: null, match: null, how: null }
-        : found;
+    const pl = invoices.get(o.id)!;
     const compared = pl.match && o.status === "received" ? pl.match : null;
     const invoice: OrderControlRow["invoice"] = {
       state: pl.state,
@@ -280,7 +251,9 @@ export async function orderControlBoard(
       bl,
       invoice,
       credits: cr,
-      acknowledged: !!o.supplierGapsAckAt,
+      // Même document que celui qui fait l'écart (`controlStatus`) : la facture si elle est comparée, sinon le bon.
+      acknowledged:
+        invoice.status === "ecart" ? invoiceGapsAcknowledged(o, pl.invoice) : noteGapsAcknowledged(o, blc.scan),
     });
     const gapSource = invoice.gapHt ? ("facture" as const) : bl.gapHt ? ("bon_de_livraison" as const) : null;
     rows.push({
@@ -333,13 +306,25 @@ export async function pendingCredits(
       and(
         eq(C.organizationId, ctx.organizationId),
         inArray(C.establishmentId, scope),
-        inArray(C.status, ["open", "sent"]),
+        inArray(C.status, ["open", "sent", "partial"]),
       ),
     );
+  // Avoir partiel reçu (C03-005) : le reste se relance comme une demande sans réponse, compté depuis le dernier avoir reçu.
+  const partial = rows.filter((x) => x.r.status === "partial").map((x) => x.r.id);
+  const R = schema.creditRequestReceipts;
+  const receipts = partial.length
+    ? await dbx
+        .select({ id: R.requestId, amountHt: R.amountHt, createdAt: R.createdAt })
+        .from(R)
+        .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.requestId, partial), isNull(R.cancelledAt)))
+    : [];
   return rows
     .map(({ r, supplierName, establishmentName, orderNumber }) => {
-      const last = r.lastRemindedAt ?? r.sentAt;
-      const since = r.status === "sent" && last ? parisDate(last) : r.requestDate;
+      const got = receipts.filter((x) => x.id === r.id);
+      const last = [r.lastRemindedAt ?? r.sentAt, ...got.map((x) => x.createdAt)]
+        .filter((d): d is Date => !!d)
+        .sort((a, b) => b.getTime() - a.getTime())[0];
+      const since = r.status !== "open" && last ? parisDate(last) : r.requestDate;
       return {
         id: r.id,
         number: r.number,
@@ -347,8 +332,8 @@ export async function pendingCredits(
         supplierName,
         orderId: r.purchaseOrderId,
         orderNumber,
-        status: r.status as "open" | "sent",
-        totalHt: Money.of(r.totalHt),
+        status: r.status as PendingCredit["status"],
+        totalHt: Money.of(r.totalHt).sub(Money.sum(got.map((x) => Money.of(x.amountHt)))),
         since,
         days: daysBetween(since, asOf),
         reminders: r.reminderCount,

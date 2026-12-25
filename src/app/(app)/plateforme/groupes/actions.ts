@@ -22,6 +22,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 import { adminCodeError } from "../admin-code";
 import { asForm } from "@/lib/web/action-args";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
 /** Groupes d'établissements (v0.343) : super-administrateur seulement, droit relu en base à chaque action. */
 async function admin() {
@@ -48,14 +49,16 @@ const refresh = () => {
 export async function createGroupAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const a = await admin();
-  let id: string;
-  try {
-    id = (await createEstablishmentGroup(a.userId, str(f, "name"), a.meta)).id;
-  } catch (e) {
-    return fail(e);
-  }
-  refresh();
-  redirect(`/plateforme/groupes/${id}`);
+  return uneSeuleFois(f, a.userId, async () => {
+    let id: string;
+    try {
+      id = (await createEstablishmentGroup(a.userId, str(f, "name"), a.meta)).id;
+    } catch (e) {
+      return fail(e);
+    }
+    refresh();
+    redirect(`/plateforme/groupes/${id}`);
+  });
 }
 
 export async function renameGroupAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -82,6 +85,7 @@ export async function setGroupEstablishmentsAction(_p: FormState, f: FormData): 
         ...a.meta,
         demande: str(f, "demande"),
         onMailQueued: deliverAfterResponse,
+        seen: f.getAll("seen").map(String),
       })
     ).length;
   } catch (e) {
@@ -97,34 +101,37 @@ export async function setGroupEstablishmentsAction(_p: FormState, f: FormData): 
 export async function addGroupManagerAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const a = await admin();
-  const refused = await adminCodeError(a.userId, f, a.meta);
-  if (refused) return refused;
-  try {
-    const r = await addGroupManager(
-      a.userId,
-      str(f, "groupId"),
-      { name: str(f, "name"), email: str(f, "email") },
-      { ...a.meta, demande: str(f, "demande"), onMailQueued: deliverAfterResponse },
-    );
-    refresh();
-    if (!r.token)
+  return uneSeuleFois(f, a.userId, async () => {
+    const refused = await adminCodeError(a.userId, f, a.meta);
+    if (refused) return refused;
+    try {
+      const r = await addGroupManager(
+        a.userId,
+        str(f, "groupId"),
+        { name: str(f, "name"), email: str(f, "email") },
+        { ...a.meta, demande: str(f, "demande"), onMailQueued: deliverAfterResponse },
+      );
+      refresh();
+      if (!r.token)
+        return {
+          status: "success",
+          message: r.notOpened.length
+            ? `Gérant ajouté, avec son mot de passe habituel. Il ne voit pas ${r.notOpened.join(", ")} : son accès y est géré par le restaurant, qui doit l'élargir.`
+            : "Gérant ajouté. Il se connecte avec son mot de passe habituel et voit maintenant tous les établissements du groupe.",
+        };
+      if (r.emailed) deliverAfterResponse(r.organizationId);
       return {
         status: "success",
-        message:
-          "Gérant ajouté. Il se connecte avec son mot de passe habituel et voit maintenant tous les établissements du groupe.",
+        message: r.emailed
+          ? "Invitation envoyée par e-mail. Vous pouvez aussi lui transmettre ce lien :"
+          : "Gérant ajouté. Transmettez-lui ce lien pour choisir son mot de passe :",
+        link: `${await origin()}/bienvenue#jeton=${r.token}`,
+        linkLabel: "Lien à transmettre (valable 7 jours, une seule utilisation) :",
       };
-    if (r.emailed) deliverAfterResponse(r.organizationId);
-    return {
-      status: "success",
-      message: r.emailed
-        ? "Invitation envoyée par e-mail. Vous pouvez aussi lui transmettre ce lien :"
-        : "Gérant ajouté. Transmettez-lui ce lien pour choisir son mot de passe :",
-      link: `${await origin()}/bienvenue#jeton=${r.token}`,
-      linkLabel: "Lien à transmettre (valable 7 jours, une seule utilisation) :",
-    };
-  } catch (e) {
-    return fail(e);
-  }
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 export async function removeGroupManagerAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -1,11 +1,25 @@
+import { pourquoiManque } from "@/lib/help/manques";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { Money, formatEUR, figureChange, type Figure, type GroupBreakdown } from "@/lib/finance";
+import {
+  Money,
+  comparisonPeriod,
+  daysInPeriod,
+  formatEURRond,
+  figureChange,
+  type Figure,
+  type GroupBreakdown,
+} from "@/lib/finance";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
-import { previousPeriod, sameLastYear } from "@/lib/reports/period";
+import { lateSalesSeen } from "@/lib/services/finance/forecast";
+import { previousPeriod } from "@/lib/reports/period";
+import { todayParis } from "@/lib/web/scope";
+import { yearCompareMode } from "@/lib/services/team/my-money";
 import {
   Alert,
   Badge,
@@ -21,6 +35,8 @@ import { loadScope } from "../../scope-data";
 import { DetailFilterForm, detailQuery, parseDetailFilters } from "../detail-filters";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneFold } from "@/components/ui/phone-fold";
+import { Ensuite } from "@/components/ui/ensuite";
+import { connu } from "@/lib/format/dictionnaire";
 
 export const metadata: Metadata = { title: "Ventes détaillées" };
 
@@ -31,7 +47,12 @@ function V({ f, className = "" }: { f: Figure; className?: string }) {
   const title = [f.formula, ...f.warnings].join(" · ");
   if (f.value === null)
     return (
-      <span className={`text-xs text-muted ${className}`} title={title} data-figure={f.key}>
+      <span
+        data-manque={pourquoiManque(f)}
+        className={`text-xs text-muted ${className}`}
+        title={title}
+        data-figure={f.key}
+      >
         Donnée manquante
       </span>
     );
@@ -93,7 +114,7 @@ function GroupTable({
       ) : (
         // Audit design (v0.755) : un tableau qui défile de côté est atteignable au clavier (axe scrollable-region-focusable).
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
-          <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
+          <PhoneTable className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
             <thead>
               <tr>
                 <th>{first}</th>
@@ -179,7 +200,14 @@ function GroupTable({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
+          <MotsDuTableau
+            mots={{
+              Part: "Sur 100 € de ventes hors taxes, combien viennent de cette ligne.",
+              "Ticket moyen TTC": "Ce que rapporte un ticket en moyenne, taxes comprises.",
+              "Articles / ticket": "Combien d'articles sont vendus sur un ticket, en moyenne.",
+            }}
+          />
           <Coverage f={g.coverage} />
         </div>
       )}
@@ -206,8 +234,25 @@ export default async function SalesDetailPage({
   const scope = await loadScope(s.ctx, sp);
   const filters = parseDetailFilters(sp);
   const cmp = sp.cmp === "n1" ? "n1" : sp.cmp === "aucune" ? "aucune" : "prec";
-  const compare = cmp === "n1" ? sameLastYear(scope.period) : cmp === "prec" ? previousPeriod(scope.period) : null;
-  const sort: SortKey = typeof sp.tri === "string" && sp.tri in SORTS ? (sp.tri as SortKey) : "ca";
+  // C19-086 : même règle que Mon argent et Budget (mois entiers : mêmes dates ; sinon mêmes jours de la semaine).
+  const whole =
+    cmp === "n1"
+      ? comparisonPeriod(scope.period, yearCompareMode(scope.period))
+      : cmp === "prec"
+        ? previousPeriod(scope.period)
+        : null;
+  // Dernières ventes pas encore reçues (C19-181) : la période de comparaison perd les mêmes jours, sinon fausse baisse.
+  const late = whole ? await lateSalesSeen(s.ctx, scope.establishmentIds, scope.period, todayParis()) : [];
+  const until = late
+    .map((l) => l.until)
+    .sort()
+    .at(-1);
+  const short = !!until && until >= scope.period.from && late.length === scope.establishmentIds.length;
+  const compare =
+    whole && short
+      ? { from: whole.from, to: addDaysIso(whole.to, 1 - daysInPeriod({ from: until, to: scope.period.to })) }
+      : whole;
+  const sort: SortKey = typeof sp.tri === "string" && connu(SORTS, sp.tri) ? sp.tri : "ca";
   const d = await getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { compare, filters }).catch(
     (e: unknown) => {
       if (e instanceof SalesVolumeError) return e;
@@ -354,7 +399,7 @@ export default async function SalesDetailPage({
             tone="warning"
             title="Ventes de la période au format « fichier de caisse simple » : le détail par produit, heure, service, serveur et table n'est pas disponible."
           >
-            Importez vos ventes au format ALTAIR v2 (une ligne par article, avec heure, produit, serveur, table) depuis{" "}
+            Importez vos ventes au format détaillé (une ligne par article, avec heure, produit, serveur, table) depuis{" "}
             <Link href="/ventes" className="text-accent hover:underline">
               Ventes
             </Link>
@@ -383,6 +428,8 @@ export default async function SalesDetailPage({
             aria-label="Indicateurs"
             className="grid items-stretch grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
+            <h2 className="sr-only">Chiffres clés</h2>
+
             {(
               [
                 ["revenueHt", false],
@@ -407,130 +454,152 @@ export default async function SalesDetailPage({
           </section>
           {compare && (
             <p className="mt-2 text-xs text-muted">
-              Comparaison : {cmpLabel.toLowerCase()} du {fmtDay(compare.from)} au {fmtDay(compare.to)}, mêmes filtres.
+              Comparaison : {cmp === "n1" ? "N-1" : "période précédente"} du {fmtDay(compare.from)} au{" "}
+              {fmtDay(compare.to)}, mêmes filtres.
+              {until && (
+                <span data-late-sales>
+                  {" "}
+                  {short
+                    ? `Ventes reçues jusqu'au ${fmtDay(until)} : les jours manquants sont retirés de la comparaison.`
+                    : `Les dernières ventes de ${late.map((l) => scope.establishments.find((e) => e.id === l.id)?.name).join(", ")} ne sont pas encore reçues : l'évolution peut paraître trop basse.`}
+                </span>
+              )}
             </p>
           )}
 
-          <Card className="mt-6" data-section="products">
-            <CardTitle
-              hint="Produits tels que libellés dans la caisse (regroupés sans tenir compte des majuscules, accents et espaces). Prix moyen = encaissé après remise."
-              action={
-                <span className="flex max-w-44 shrink-0 flex-wrap justify-end gap-0.5 rounded-btn bg-surface-2 p-0.5 text-xs sm:max-w-none sm:flex-nowrap">
-                  {(Object.keys(SORTS) as SortKey[]).map((sk) => (
-                    <Link
-                      key={sk}
-                      href={`/ventes/analyse?${q({ tri: sk })}`}
-                      className={
-                        sk === sort
-                          ? "whitespace-nowrap rounded-lg bg-surface px-2.5 py-1 font-semibold text-accent shadow-xs"
-                          : "whitespace-nowrap rounded-lg px-2.5 py-1 font-medium text-muted hover:text-fg"
-                      }
-                    >
-                      {SORTS[sk]}
-                    </Link>
-                  ))}
-                </span>
-              }
-            >
-              Produits vendus
-            </CardTitle>
-            {products.length === 0 ? (
-              <p className="text-sm text-muted">Donnée manquante : {d.products.coverage.warnings[0]}</p>
-            ) : (
-              <div className="max-h-[36rem] overflow-auto">
-                <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Produit</th>
-                      <th>Catégorie</th>
-                      <th className="text-right">Quantité</th>
-                      <th className="text-right">CA HT</th>
-                      <th className="text-right">Part</th>
-                      <th className="text-right">Prix moyen TTC</th>
-                      <th className="text-right">Tickets</th>
-                      <th className="text-right">Présence</th>
-                      <th className="text-right">Offerts TTC</th>
-                      {compare && (
-                        <>
-                          <th className="text-right">CA HT {cmp === "n1" ? "N-1" : "préc."}</th>
-                          <th className="text-right">Évol.</th>
-                        </>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {products.map((r) => (
-                      <tr key={r.key} data-product={r.label}>
-                        <td className="num text-xs text-muted">
-                          {r.rank}
-                          {r.previousRank !== null && r.previousRank !== r.rank && (
-                            <span
-                              className={`ml-1 ${r.previousRank > r.rank ? "text-success" : "text-danger"}`}
-                              title={`Rang sur la période de comparaison : ${r.previousRank}`}
-                            >
-                              {r.previousRank > r.rank ? "▲" : "▼"}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          {r.label}
-                          {r.code && <span className="ml-1 text-xs text-muted">({r.code})</span>}
-                        </td>
-                        <td className="text-xs text-muted">{r.category ?? "—"}</td>
-                        <td className="text-right">
-                          <V f={r.quantity} />
-                        </td>
-                        <td className="text-right">
-                          <V f={r.ht} />
-                        </td>
-                        <td className="text-right">
-                          <V f={r.sharePct} />
-                        </td>
-                        <td className="text-right">
-                          <V f={r.averagePriceTtc} />
-                        </td>
-                        <td className="text-right">
-                          <V f={r.tickets} />
-                        </td>
-                        <td className="text-right">
-                          <V f={r.attachRatePct} />
-                        </td>
-                        <td className="text-right">
-                          <V f={r.compTtc} />
-                        </td>
+          <Ensuite>
+            <Card className="mt-6" data-section="products">
+              <CardTitle
+                wrap
+                hint="Produits tels que libellés dans la caisse (regroupés sans tenir compte des majuscules, accents et espaces). Prix moyen = encaissé après remise."
+                action={
+                  <span className="flex shrink-0 gap-0.5 rounded-btn bg-surface-2 p-0.5 text-xs">
+                    {(Object.keys(SORTS) as SortKey[]).map((sk) => (
+                      <Link
+                        key={sk}
+                        href={`/ventes/analyse?${q({ tri: sk })}`}
+                        aria-current={sk === sort ? "true" : undefined}
+                        className={
+                          sk === sort
+                            ? "whitespace-nowrap rounded-lg bg-surface px-2.5 py-1 font-semibold text-accent shadow-xs"
+                            : "whitespace-nowrap rounded-lg px-2.5 py-1 font-medium text-muted hover:text-fg"
+                        }
+                      >
+                        {SORTS[sk]}
+                      </Link>
+                    ))}
+                  </span>
+                }
+              >
+                Produits vendus
+              </CardTitle>
+              {products.length === 0 ? (
+                <p className="text-sm text-muted">Donnée manquante : {d.products.coverage.warnings[0]}</p>
+              ) : (
+                <div className="max-h-144 overflow-auto">
+                  <PhoneTable className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
+                    <thead>
+                      <tr>
+                        <th>Produit</th>
+                        <th>Catégorie</th>
+                        <th className="text-right">Quantité</th>
+                        <th className="text-right">CA HT</th>
+                        <th className="text-right">Part</th>
+                        <th className="text-right">Prix moyen TTC</th>
+                        <th className="text-right">Tickets</th>
+                        <th className="text-right">Présence</th>
+                        <th className="text-right">Offerts TTC</th>
                         {compare && (
                           <>
-                            <td className="text-right">
-                              <V f={r.previousHt} />
-                            </td>
-                            <td className="text-right">
-                              <Delta cur={r.ht} prev={r.previousHt} />
-                            </td>
+                            <th className="text-right">CA HT {cmp === "n1" ? "N-1" : "préc."}</th>
+                            <th className="text-right">Évol.</th>
                           </>
                         )}
                       </tr>
+                    </thead>
+                    <tbody>
+                      {products.map((r) => (
+                        <tr key={r.key} data-product={r.label}>
+                          {/* Le produit en premier : au téléphone, il est le titre de sa carte (le rang seul n'y disait rien). */}
+                          <td>
+                            <span className="num mr-2 inline-block min-w-5 text-xs font-normal text-muted">
+                              {r.rank}
+                              {r.previousRank !== null && r.previousRank !== r.rank && (
+                                <span
+                                  className={`ml-1 ${r.previousRank > r.rank ? "text-success" : "text-danger"}`}
+                                  title={`Rang sur la période de comparaison : ${r.previousRank}`}
+                                >
+                                  {r.previousRank > r.rank ? "▲" : "▼"}
+                                </span>
+                              )}
+                            </span>
+                            {r.label}
+                            {r.code && <span className="ml-1 text-xs text-muted">({r.code})</span>}
+                          </td>
+                          <td className="text-xs text-muted">{r.category ?? "—"}</td>
+                          <td className="text-right">
+                            <V f={r.quantity} />
+                          </td>
+                          <td className="text-right">
+                            <V f={r.ht} />
+                          </td>
+                          <td className="text-right">
+                            <V f={r.sharePct} />
+                          </td>
+                          <td className="text-right">
+                            <V f={r.averagePriceTtc} />
+                          </td>
+                          <td className="text-right">
+                            <V f={r.tickets} />
+                          </td>
+                          <td className="text-right">
+                            <V f={r.attachRatePct} />
+                          </td>
+                          <td className="text-right">
+                            <V f={r.compTtc} />
+                          </td>
+                          {compare && (
+                            <>
+                              <td className="text-right">
+                                <V f={r.previousHt} />
+                              </td>
+                              <td className="text-right">
+                                <Delta cur={r.ht} prev={r.previousHt} />
+                              </td>
+                            </>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </PhoneTable>
+                  <MotsDuTableau
+                    mots={{
+                      Part: "Sur 100 € de ventes hors taxes, combien viennent de ce produit.",
+                      Présence: "Sur 100 tickets, combien contiennent ce produit.",
+                      "Offerts TTC":
+                        "La valeur, au prix de la carte, de ce qui a été offert. Elle n'est pas comptée dans les ventes.",
+                    }}
+                  />
+                </div>
+              )}
+              <Coverage f={d.products.coverage} />
+              {d.products.gone.length > 0 && (
+                <details className="mt-3" data-section="products-gone">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {pluriel(d.products.gone.length, "produit vendu")} sur la période de comparaison mais pas sur
+                    celle-ci
+                  </summary>
+                  <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
+                    {d.products.gone.map((g) => (
+                      <li key={g.key}>
+                        {g.label} : <V f={g.previousHt} /> HT, quantité <V f={g.previousQuantity} />
+                      </li>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <Coverage f={d.products.coverage} />
-            {d.products.gone.length > 0 && (
-              <details className="mt-3" data-section="products-gone">
-                <summary className="cursor-pointer text-sm font-medium">
-                  {pluriel(d.products.gone.length, "produit vendu")} sur la période de comparaison mais pas sur celle-ci
-                </summary>
-                <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
-                  {d.products.gone.map((g) => (
-                    <li key={g.key}>
-                      {g.label} : <V f={g.previousHt} /> HT, quantité <V f={g.previousQuantity} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </Card>
+                  </ul>
+                </details>
+              )}
+            </Card>
+          </Ensuite>
 
           <PhoneFold label="Voir l’affluence par jour et par heure" className="max-sm:mt-6">
             <Card className="mt-6" data-section="heatmap">
@@ -572,9 +641,7 @@ export default async function SalesDetailPage({
                                 title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${pluriel(c.tickets.value ?? 0, "ticket")} · ${c.averageHt.formula}`}
                                 data-cell={`${w.weekday}-${h}`}
                               >
-                                {c.averageHt.value === null
-                                  ? ""
-                                  : formatEUR(Money.of(c.averageHt.value)).replace(/,\d\d/, "")}
+                                {c.averageHt.value === null ? "" : formatEURRond(Money.of(c.averageHt.value))}
                               </td>
                             );
                           })}
@@ -637,7 +704,7 @@ export default async function SalesDetailPage({
                       </strong>{" "}
                       ticket par table et par service.
                     </p>
-                    <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
+                    <PhoneTable className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
                       <thead>
                         <tr>
                           <th>Table</th>
@@ -674,7 +741,15 @@ export default async function SalesDetailPage({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </PhoneTable>
+                    <MotsDuTableau
+                      mots={{
+                        "Services occupés":
+                          "Le nombre de services (par exemple midi ou soir) où cette table a servi au moins une fois.",
+                        Rotation:
+                          "Le nombre de tickets par service sur cette table. 2 veut dire que la table a servi deux fois dans le service.",
+                      }}
+                    />
                     <Coverage f={d.tables.coverage} />
                   </div>
                 )}

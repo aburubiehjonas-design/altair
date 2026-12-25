@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { ProductPicker } from "@/components/purchasing/product-picker";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { cancelTransferAction, createTransferAction, type TransferState } from "./actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -17,7 +18,7 @@ export function TransferForm({
   items: Item[];
   today: string;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createTransferAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createTransferAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [rows, setRows] = useState<{ key: number; itemId: string }[]>([{ key: 0, itemId: "" }]);
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -71,21 +72,12 @@ export function TransferForm({
           const it = byId.get(r.itemId);
           return (
             <div key={r.key} className="grid items-center gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
-              <Select
-                aria-label={`Produit ${i + 1}`}
-                name="itemId"
+              <ProductPicker
+                label={`Produit ${i + 1}`}
+                items={items}
                 value={r.itemId}
-                onChange={(e) =>
-                  setRows((xs) => xs.map((x) => (x.key === r.key ? { ...x, itemId: e.target.value } : x)))
-                }
-              >
-                <option value="">Choisir un produit…</option>
-                {items.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name} ({x.unit})
-                  </option>
-                ))}
-              </Select>
+                onChange={(itemId) => setRows((xs) => xs.map((x) => (x.key === r.key ? { ...x, itemId } : x)))}
+              />
               <Input aria-label={`Quantité ${i + 1}`} name="quantity" inputMode="decimal" placeholder="Quantité" />
               <Select aria-label={`Unité ${i + 1}`} name="unit" key={r.itemId} defaultValue={it?.unit}>
                 {(it?.units ?? [""]).map((u) => (

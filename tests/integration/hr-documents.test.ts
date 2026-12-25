@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addContract, createEmployee, endContract } from "@/lib/services/team/team";
+import { addContract, endContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import {
   HrDocumentError,
   availableDocuments,
@@ -77,7 +78,7 @@ describe("Documents RH", () => {
       "avertissement",
       "acompte",
     ]);
-    expect(docs[0]!.missing).toContain("Nom du représentant de l'employeur (Administration › établissement)");
+    expect(docs[0]!.missing).toContain("Nom du représentant de l'employeur (Réglages › Mes restaurants)");
     await expect(generateHrDocument(A.ctx, emp, "contrat", c0!)).rejects.toThrow(HrDocumentError);
   });
 

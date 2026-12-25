@@ -2,7 +2,7 @@
  * Transfert d'un salarié vers un autre établissement du même groupe (v0.343, demande du porteur du 11/12/2026).
  *
  * - Même compte client : le salarié change simplement d'établissement à partir de la date choisie (contrats et historique
- *   inchangés ; les shifts déjà posés à partir de cette date dans l'ancien établissement sont signalés, jamais déplacés).
+ *   inchangés ; son accès d'équipe, ses saisies, acomptes et primes suivent ; les shifts déjà posés à partir de cette date dans l'ancien établissement sont signalés, jamais déplacés).
  * - Autre compte client du même groupe (autre employeur) : la fiche est recopiée dans le compte d'arrivée avec un nouveau
  *   contrat aux mêmes conditions à partir de la date choisie (DPAE à faire par le nouvel employeur, aucun envoi) ; le contrat
  *   d'origine se termine la veille, motif « Mutation dans le groupe ». Le compte de l'application salarié n'est pas recopié.
@@ -16,20 +16,23 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { moveEmployee, type MovedAccess } from "@/lib/services/team/employee-move";
 import { addDays } from "@/lib/finance";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
-import { TeamError, endContract } from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
+import { endContract } from "@/lib/services/team/team-contrats";
 import { todayParis } from "@/lib/web/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 
 export type TransferTarget = {
   id: string;
@@ -39,7 +42,12 @@ export type TransferTarget = {
   sameAccount: boolean;
 };
 export type TransferResult =
-  | { mode: "meme_compte"; employeeId: string; futureShifts: number }
+  | {
+      mode: "meme_compte";
+      employeeId: string;
+      futureShifts: number;
+      access: MovedAccess;
+    }
   | { mode: "autre_compte"; employeeId: string; organizationId: string; sensitiveCopied: boolean };
 
 /** Établissements des groupes qui contiennent `establishmentId` (lui excepté). */
@@ -109,6 +117,19 @@ async function transferTargetsUnscoped(
   );
 }
 
+const ALREADY_MOVED = "Ce transfert vient d'être fait, ou son contrat a changé : rechargez la page.";
+
+/** Tient la fiche du salarié et vérifie qu'il est toujours dans l'établissement lu : deux transferts passent l'un après l'autre. */
+async function assertStillThere(tx: Tx, e: { id: string; establishmentId: string }) {
+  const E = schema.employees;
+  const [row] = await tx
+    .select({ id: E.id })
+    .from(E)
+    .where(and(eq(E.id, e.id), eq(E.establishmentId, e.establishmentId), isNull(E.archivedAt)))
+    .for("no key update");
+  if (!row) throw new TeamError(ALREADY_MOVED);
+}
+
 async function transferEmployeeUnscoped(
   ctx: AccessContext,
   employeeId: string,
@@ -147,23 +168,16 @@ async function transferEmployeeUnscoped(
           gte(schema.shifts.date, date),
         ),
       )) as [{ n: number }];
-    await dbx.transaction(async (tx) => {
+    const access = await dbx.transaction(async (tx) => {
+      await assertStillThere(tx, e);
+      const followed = await moveEmployee(tx, ctx, e, target.id, date, (m) => new TeamError(m));
       await tx
         .update(schema.employees)
         .set({ establishmentId: target.id, updatedAt: new Date() })
         .where(eq(schema.employees.id, e.id));
-      await writeAudit(tx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "employee.transfer",
-        entityType: "employee",
-        entityId: e.id,
-        establishmentId: target.id,
-        before: { establishmentId: e.establishmentId },
-        after: { establishmentId: target.id, date },
-      });
+      return followed;
     });
-    return { mode: "meme_compte", employeeId: e.id, futureShifts: n };
+    return { mode: "meme_compte", employeeId: e.id, futureShifts: n, access };
   }
 
   // Autre compte client : nouvel employeur. Contrat en cours à la veille du transfert, recopié à partir de la date.
@@ -182,6 +196,23 @@ async function transferEmployeeUnscoped(
     )
     .orderBy(desc(C.startDate))
     .limit(1);
+  // Contrat déjà arrêté par un transfert : le refaire à une autre date créait une deuxième fiche (C12-073).
+  const [already] = await dbx
+    .select({ endDate: C.endDate })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        eq(C.employeeId, e.id),
+        eq(C.endReason, "mutation_groupe"),
+        gte(C.endDate, eve),
+      ),
+    )
+    .limit(1);
+  if (already?.endDate)
+    throw new TeamError(
+      `Le transfert de ce salarié est déjà fait, au ${addDays(already.endDate, 1).split("-").reverse().join("/")}. Pour changer la date, corrigez ses contrats des deux côtés.`,
+    );
   if (!contract)
     throw new TeamError(
       "Aucun contrat ne court jusqu'à cette date : choisissez une date pendant son contrat (au plus tôt le lendemain de son début).",
@@ -198,6 +229,20 @@ async function transferEmployeeUnscoped(
   const sensitive = hasPermission(ctx, "team.sensitive") && hasPermission(tctx, "team.sensitive");
   return dbx.transaction(async (tx) => {
     const t = tx;
+    await assertStillThere(tx, e);
+    // Contrat relu sous verrou : la même demande envoyée deux fois créait deux fiches chez le nouvel employeur (C12-066).
+    const [same] = await tx
+      .select({ id: C.id })
+      .from(C)
+      .where(
+        and(
+          eq(C.id, contract.id),
+          sql`${C.endDate} is not distinct from ${contract.endDate}`,
+          sql`${C.endReason} is not distinct from ${contract.endReason}`,
+        ),
+      )
+      .for("no key update");
+    if (!same) throw new TeamError(ALREADY_MOVED);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + target.organizationId}))`);
     const [m] = await tx
       .select({ n: max(schema.employees.registryNumber) })

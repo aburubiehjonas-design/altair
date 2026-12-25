@@ -1,3 +1,5 @@
+import { createExpense } from "@/lib/services/finance/expenses";
+import { lateSalesOn } from "@/lib/services/finance/forecast";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -5,7 +7,8 @@ import { seal } from "@/lib/auth/secret-box";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct, recordLoss } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import { setPreference } from "@/lib/services/core/notification-center";
 import {
   compareEstablishments,
@@ -104,9 +107,8 @@ describe("comparer les établissements (lot 6 Achats)", () => {
     expect(row(nord).figures.stockGap.value).toBeNull();
     expect(row(nord).figures.stockGap.warnings[0]).toMatch(/Deux inventaires/);
     expect(row(nord).rank).toBeNull();
-    // Meilleur et moins bon : seulement entre valeurs connues et différentes.
-    expect(c.flags.purchases.get(sud)).toBe("best");
-    expect(c.flags.purchases.get(nord)).toBe("worst");
+    // Un montant d'achats suit la taille du restaurant : affiché, jamais classé (C03-019).
+    expect(c.flags.purchases.size).toBe(0);
     expect(c.flags.foodCost.size).toBe(0);
   });
 
@@ -155,5 +157,135 @@ describe("comparer les établissements (lot 6 Achats)", () => {
       .from(schema.purchasingWeeklyDigests)
       .where(eq(schema.purchasingWeeklyDigests.organizationId, A.org.id));
     expect(w).toMatchObject({ weekFrom: WEEK.from, recipients: 1 });
+  });
+
+  it("factures du mois manquantes : ratio matière affiché, signalé, ni classé ni en vert (C03-046)", async () => {
+    const C = await makeTenant("Factures");
+    const co = await createCompany(C.ctx, { legalName: "Factures SAS" });
+    const sup = (await createSupplier(C.ctx, { name: "Boucher Test" })).id;
+    const make = async (name: string, decemberHt: string) => {
+      const id = (await createEstablishment(C.ctx, { companyId: co.id, name })).id;
+      const [batch] = await db
+        .insert(schema.salesImportBatches)
+        .values({
+          organizationId: C.org.id,
+          establishmentId: id,
+          source: "csv",
+          fileName: "t.csv",
+          fileSha256: id,
+          rowCount: 2,
+          totalHt: "0",
+          totalTtc: "0",
+          periodFrom: "2026-11-10",
+          periodTo: "2026-12-05",
+          status: "completed",
+          importedBy: C.userId,
+        })
+        .returning();
+      await db.insert(schema.salesEntries).values(
+        ["2026-11-10", "2026-12-05"].map((d) => ({
+          organizationId: C.org.id,
+          establishmentId: id,
+          batchId: batch!.id,
+          businessDate: d,
+          ticketRef: d,
+          amountHt: "1000.00",
+          vatRate: "0.1000",
+          vatAmount: "0",
+          amountTtc: "1000.00",
+          rowHash: `${id}-${d}`,
+        })),
+      );
+      for (const [date, ht] of [
+        ["2026-11-10", "300.00"],
+        ["2026-12-05", decemberHt],
+      ] as const)
+        await createInvoice(C.ctx, {
+          establishmentId: id,
+          supplierId: sup,
+          invoiceNumber: `${name}-${date}`,
+          invoiceDate: date,
+          lines: [
+            {
+              label: "Bœuf",
+              category: "food",
+              quantity: "1",
+              unit: "kg",
+              unitPriceHt: ht,
+              vatRate: "5,5",
+              trackPrice: false,
+            },
+          ],
+        });
+      return id;
+    };
+    const late = await make("En retard", "3.00"),
+      full = await make("À jour", "310.00");
+    const c = await compareEstablishments(C.ctx, { from: "2026-12-01", to: "2026-12-07" }, "2026-12-07");
+    const row = (id: string) => c.rows.find((r) => r.establishmentId === id)!;
+    expect(row(late).figures.foodCost.value).not.toBeNull();
+    expect(row(late)).toMatchObject({ purchasesIncomplete: true, rank: null });
+    expect(row(late).figures.foodCost.warnings[0]).toMatch(/Factures d'achat/);
+    expect(row(full)).toMatchObject({ purchasesIncomplete: false, rank: 1 });
+    expect(c.flags.foodCost.size).toBe(0);
+
+    // C19-124 : regardé le 20 décembre, les ventes s'arrêtent au 5. Aucun des deux n'est classé.
+    const month = { from: "2026-12-01", to: "2026-12-20" };
+    const later = await compareEstablishments(C.ctx, month, "2026-12-20");
+    expect(later.rows.map((r) => [r.salesLateSince, r.rank])).toEqual([
+      ["2026-12-05", null],
+      ["2026-12-05", null],
+    ]);
+    expect(later.rows[0]!.figures.foodCost.warnings[0]).toContain("Ventes reçues jusqu'au 05/12/2026 seulement");
+    // Un mois passé suivi d'autres ventes : c'était une fermeture, rien ne manque.
+    expect(await lateSalesOn(C.ctx, [full], { from: "2026-11-01", to: "2026-11-30" }, "2026-12-07")).toEqual([]);
+    expect(await lateSalesOn(C.ctx, [full], month, "2026-12-20")).toEqual([
+      { id: full, until: "2026-12-05", missing: 14 },
+    ]);
+    expect(await lateSalesOn(C.ctx, [full], month, "2026-12-01")).toEqual([]);
+
+    // C19-129 : ni facture détaillée ni réception, mais des achats saisis en charges : la colonne suit le ratio.
+    const charges = (await createEstablishment(C.ctx, { companyId: co.id, name: "Charges" })).id;
+    await createExpense(C.ctx, {
+      establishmentId: charges,
+      category: "food",
+      label: "Marché",
+      periodStart: "2026-12-02",
+      periodEnd: "2026-12-02",
+      amountHt: "120",
+      vatRate: "5.5",
+      dataStatus: "real_unvalidated",
+    });
+    const withCharges = await compareEstablishments(C.ctx, { from: "2026-12-01", to: "2026-12-07" }, "2026-12-07");
+    const p = withCharges.rows.find((r) => r.establishmentId === charges)!.figures.purchases;
+    expect(p).toMatchObject({ value: "120.00", status: "estimated" });
+    expect(p.warnings[0]).toContain("Aucune facture détaillée");
+  });
+
+  // En dernier : un bon reçu est figé en base, il ne peut pas être retiré ensuite.
+  it("livraisons reçues sans facture : signalées à côté du montant facturé, jamais ignorées (C03-166)", async () => {
+    const [est] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, sud));
+    const [sup] = await db
+      .select()
+      .from(schema.suppliers)
+      .where(and(eq(schema.suppliers.organizationId, A.ctx.organizationId), eq(schema.suppliers.name, "Primeur Test")));
+    await db.insert(schema.purchaseOrders).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est!.id,
+      supplierId: sup!.id,
+      status: "received",
+      expectedDate: "2026-12-05",
+      receivedDate: "2026-12-05",
+      receivedHt: "300.00",
+      createdBy: A.ctx.userId,
+    });
+    const c = await compareEstablishments(A.ctx, WEEK, "2026-12-07");
+    const row = (id: string) => c.rows.find((r) => r.establishmentId === id)!;
+    // 40 € facturés pour 300 € livrés : le montant facturé reste, mais n'est plus dit fiable.
+    expect(row(sud).figures.purchases).toMatchObject({ value: "40.00", status: "estimated", reliability: "low" });
+    expect(row(sud).figures.purchases.warnings.join(" ")).toMatch(/300,00\s€ HT/);
+    expect(row(sud).receivedAhead!.toFixed()).toBe("300.00");
+    expect(row(nord)).toMatchObject({ receivedAhead: null });
+    expect(row(nord).figures.purchases.reliability).toBe("high");
   });
 });

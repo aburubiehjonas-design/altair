@@ -32,7 +32,7 @@ export default async function HaccpGroupPage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className={tableClass} data-testid="haccp-groupe">
+            <table data-cartes className={tableClass} data-testid="haccp-groupe">
               <thead>
                 <tr>
                   <th>Établissement</th>
@@ -53,10 +53,15 @@ export default async function HaccpGroupPage() {
                         {x.name}
                       </Link>
                     </td>
-                    <td>
-                      <Badge tone={LEVEL[x.level].tone}>{LEVEL[x.level].label}</Badge>
+                    <td data-label="État">
+                      {/* C01-053 : sans équipement suivi, rien n'est contrôlé ; « À jour » en vert serait faux. */}
+                      {x.level === "vert" && !x.readings.expected ? (
+                        <Badge>À configurer</Badge>
+                      ) : (
+                        <Badge tone={LEVEL[x.level].tone}>{LEVEL[x.level].label}</Badge>
+                      )}
                     </td>
-                    <td className="text-sm">
+                    <td data-label="Écarts ouverts" className="text-sm">
                       {x.openActions ? (
                         <Link
                           href={`/haccp/actions-correctives?e=${x.establishmentId}`}
@@ -71,10 +76,16 @@ export default async function HaccpGroupPage() {
                         "0"
                       )}
                     </td>
-                    <td className="text-sm">
-                      {x.readings.expected ? `${x.readings.done}/${x.readings.expected}` : "Aucun équipement suivi"}
+                    <td data-label="Relevés du jour" className="text-sm">
+                      {!x.readings.expected
+                        ? "Aucun équipement suivi"
+                        : !x.openToday && !x.readings.done
+                          ? "Fermé aujourd'hui"
+                          : `${x.readings.done}/${x.readings.expected}`}
                     </td>
-                    <td className="text-sm">{x.nonConform7d}</td>
+                    <td data-label="Non conformes (7 j)" className="text-sm">
+                      {x.nonConform7d}
+                    </td>
                   </tr>
                 ))}
               </tbody>

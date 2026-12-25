@@ -1,25 +1,35 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
+import { splitMentions } from "@/lib/team/contract-mentions";
 import { EmployerForm } from "@/app/(app)/equipe/employeur/employer-form";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { DpaeLoginCard } from "@/components/team/dpae-login-card";
 import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { coversCompany, requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
 import { isOutdatedApe } from "@/lib/structure/naf";
-import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
+import { CURRENT_ESTABLISHMENT } from "@/lib/shell/settings-index";
+import { loadScope } from "../../../scope-data";
 import { EstablishmentEditForm } from "../../forms";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Fiche de l'établissement" };
+
+const DESCRIPTION: Record<string, string> = {
+  identite: "Reprise sur vos contrats et devis. Tapez le SIRET : la fiche se remplit seule.",
+  employeur: "Ce que vos contrats et vos DPAE reprennent sur l'employeur.",
+  signature: "Signature, paraphe et tampon de l'employeur.",
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,6 +43,14 @@ export default async function EstablishmentPage({
   const s = await requirePage("structure.manage");
   const { id } = await params;
   const asked = (await searchParams).onglet;
+  // Adresse de la recherche (audit 360° C07-001) : la fiche du restaurant retenu, ou du premier, au bon onglet.
+  if (id === CURRENT_ESTABLISHMENT) {
+    const { establishments, selection } = await loadScope(s.ctx, {}, { allowAll: false });
+    const current = selection === "all" ? establishments[0]?.id : selection;
+    if (!current) redirect("/administration");
+    const tab = asked === "employeur" || asked === "signature" ? `?onglet=${asked}` : "";
+    redirect(`/administration/etablissements/${current}${tab}`);
+  }
   if (!UUID.test(id)) notFound();
   let e: Awaited<ReturnType<typeof requireEstablishment>>;
   try {
@@ -45,6 +63,7 @@ export default async function EstablishmentPage({
   // v0.286 : signataire des documents (président ou gérant), signature, paraphe et tampon de la société.
   // Mentions employeur (avant : page cachée Équipe › Employeur) : l'employeur, c'est la société de l'établissement.
   const canTeam = hasPermission(s.ctx, "team.manage");
+  const locked = !(await coversCompany(s.ctx, e.companyId));
   const [signatory, employer, dpaeLogin, dpaeMandate] = canTeam
     ? await Promise.all([
         employerSignatureInfo(s.ctx, e.id).catch(logged("etablissements/[id]", null)),
@@ -59,9 +78,11 @@ export default async function EstablishmentPage({
   // Fiche en 3 onglets (audit Réglages RG-13, lot 2, 17/12/2026) : Identité, Employeur, Signature ; un bouton par onglet,
   // un point orange sur l'onglet à compléter (avant : 5 boutons Enregistrer sur une seule page de 2 873 px).
   const need = employer ? contractMentionsMissing(employer) : [];
+  // C07-100 : chaque onglet ne réclame que ce qui s'y saisit.
+  const { identite: needIdentity, employeur: needEmployer } = splitMentions(need);
   const tabs = [
     { code: "identite", label: "Identité", todo: missing.length > 0 },
-    ...(employer ? [{ code: "employeur", label: "Employeur", todo: need.length > 0 }] : []),
+    ...(employer ? [{ code: "employeur", label: "Employeur", todo: needEmployer.length > 0 }] : []),
     ...(signatory ? [{ code: "signature", label: "Signature", todo: !signatory.dataUrl }] : []),
   ];
   const tab = tabs.find((t) => t.code === asked)?.code ?? "identite";
@@ -69,11 +90,7 @@ export default async function EstablishmentPage({
     `/administration/etablissements/${e.id}${code === "identite" ? "" : `?onglet=${code}`}`;
   return (
     <>
-      <PageHeader
-        eyebrow="Mes restaurants"
-        title={`Fiche de « ${e.name} »`}
-        description="Identité reprise sur les contrats, devis et documents d'employeur. Tapez le SIRET : la fiche se remplit depuis l'annuaire public des entreprises."
-      />
+      <PageHeader eyebrow="Mes restaurants" title={`Fiche de « ${e.name} »`} description={DESCRIPTION[tab]} />
       {tabs.length > 1 && (
         <nav
           aria-label="Parties de la fiche"
@@ -95,7 +112,7 @@ export default async function EstablishmentPage({
         </nav>
       )}
       {tab === "identite" && (
-        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <div className="grid items-start gap-6 xl:grid-cols-[1.4fr_1fr]">
           <Card>
             <CardTitle>Coordonnées et identité</CardTitle>
             <EstablishmentEditForm
@@ -116,21 +133,26 @@ export default async function EstablishmentPage({
           </Card>
           <Card>
             <CardTitle>État de la fiche</CardTitle>
+            {/* Une seule phrase d'état ; le détail est ligne par ligne dessous (avant : deux encadrés et la même liste). */}
             {missing.length ? (
-              <Alert tone="warning" title={`À compléter : ${missing.join(", ")}.`} />
+              <Badge tone="warning">{pluriel(missing.length, "information")} à compléter</Badge>
             ) : (
-              <Alert tone="success" title="Fiche complète." />
+              <Badge tone="success">Fiche complète</Badge>
             )}
             <dl className="mt-3 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dt className="text-muted">Adresse</dt>
+              <dd className={e.addressLine ? undefined : "text-wait-deep"}>
+                {e.addressLine ? [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") : "Donnée manquante"}
+              </dd>
               <dt className="text-muted">SIRET</dt>
-              <dd className="num">
+              <dd className={e.siret ? "num" : "text-wait-deep"}>
                 {e.siret
                   ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}`
                   : "Donnée manquante"}
               </dd>
               <dt className="text-muted">Code APE</dt>
               <dd>
-                <span className="num">{e.apeCode ?? "Donnée manquante"}</span>
+                <span className={e.apeCode ? "num" : "text-wait-deep"}>{e.apeCode ?? "Donnée manquante"}</span>
                 {isOutdatedApe(e.apeCode) && (
                   <span className="block text-xs text-muted">
                     Code d'avant 2027. ALTAIR reprend le nouveau chaque jour dans l'annuaire public, dès qu'il y paraît.
@@ -138,27 +160,29 @@ export default async function EstablishmentPage({
                 )}
               </dd>
               <dt className="text-muted">Convention</dt>
-              <dd>
+              <dd className={idccLabel(e.idcc) ? undefined : "text-wait-deep"}>
                 {idccLabel(e.idcc) ?? "Donnée manquante"}
                 {e.idcc && <span className="block text-xs text-muted">À confirmer avec votre expert-comptable.</span>}
               </dd>
             </dl>
             {employer &&
-              (need.length ? (
-                <div className="mt-3" data-contract-missing>
-                  <Alert tone="warning" title={`Pour remplir les contrats, il manque : ${need.join(", ")}.`} />
-                  <Link
-                    href={href("employeur")}
-                    className="mt-2 inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white no-underline"
-                  >
+              (needEmployer.length ? (
+                <div className="mt-4 border-t border-border pt-3 text-sm" data-contract-missing>
+                  <p>
+                    Pour remplir les contrats, il manque :{" "}
+                    <span className="text-wait-deep">{needEmployer.join(", ")}.</span>
+                  </p>
+                  <Link href={href("employeur")} className={`${buttonClass("secondary", "sm")} mt-3`}>
                     Compléter les mentions employeur
                   </Link>
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-ok" data-contract-ready>
-                  <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour remplir
-                  les contrats est renseigné.
-                </p>
+                need.length === 0 && (
+                  <p className="mt-3 text-sm text-ok" data-contract-ready>
+                    <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour
+                    remplir les contrats est renseigné.
+                  </p>
+                )
               ))}
           </Card>
         </div>
@@ -183,7 +207,15 @@ export default async function EstablishmentPage({
           >
             Mentions employeur
           </CardTitle>
-          <EmployerForm key={e.id} establishmentId={e.id} compact values={employer} />
+          {needIdentity.length > 0 && (
+            <p className="mb-4 text-sm text-muted" data-contract-identity>
+              Il manque aussi : {needIdentity.join(", ")}.{" "}
+              <Link href={href("identite")} className="text-accent hover:underline">
+                Compléter dans Identité
+              </Link>
+            </p>
+          )}
+          <EmployerForm key={e.id} establishmentId={e.id} compact locked={locked} values={employer} />
         </Card>
       )}
       {tab === "employeur" && employer && dpaeLogin && dpaeMandate && (
@@ -206,7 +238,7 @@ export default async function EstablishmentPage({
       {tab === "signature" && signatory && (
         <Card className="max-w-3xl" id="signataire">
           <CardTitle hint="Sert à contresigner tous les documents RH de l'établissement">Signataire</CardTitle>
-          <EmployerSignatory establishmentId={e.id} info={signatory} />
+          <EmployerSignatory establishmentId={e.id} info={signatory} locked={locked} />
         </Card>
       )}
       {/* RG-10 : suppression à part, tout en bas de la fiche (avant : bouton rouge dans la liste, à côté de « Modifier »). */}

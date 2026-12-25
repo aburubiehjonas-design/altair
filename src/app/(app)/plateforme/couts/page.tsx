@@ -1,0 +1,247 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Plus } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { formatEUR, type Money } from "@/lib/finance/money";
+import { pluriel } from "@/lib/format/pluriel";
+import { COST_CATEGORIES, costCategoryLabel, underOneCent } from "@/lib/platform/costs";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
+import { platformCosts } from "@/lib/services/platform/platform-costs";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { AdminDialog } from "../admin-dialog";
+import { platformMetadata } from "../metadata";
+import { iconButton } from "../tabs";
+import { addCostAction, deleteCostAction, stopCostAction } from "./actions";
+
+export const generateMetadata = platformMetadata("Administration ALTAIR · Coûts");
+export const dynamic = "force-dynamic";
+
+const MANQUANTE = "Donnée manquante";
+const eur = (m: Money | null) => (m ? formatEUR(m) : MANQUANTE);
+const dayFr = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const monthFr = (m: string) =>
+  new Date(`${m}-01T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+const nf = new Intl.NumberFormat("fr-FR");
+
+/** Admin ALTAIR › Clients › Coûts (audit 360° chantier 14) : ce que coûte ALTAIR, d'après les factures saisies ici. */
+export default async function PlatformCostsPage() {
+  const s = await requirePage();
+  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  const today = todayParis();
+  const c = await platformCosts(s.user.id, today);
+  const tiles: [string, Money | null, string][] = [
+    ["Coût d'ALTAIR ce mois-ci", c.total, monthFr(c.month)],
+    ["Par restaurant ouvert", c.perRestaurant, pluriel(nf.format(c.restaurants), "restaurant")],
+    ["Sur un an à ce rythme", c.yearly, "12 mois aux prix d'aujourd'hui"],
+  ];
+  return (
+    <div className="grid gap-6" data-couts>
+      <section aria-label="Coût d'ALTAIR">
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {tiles.map(([label, value, hint]) => (
+            <li key={label} className="rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3">
+              <span className="block text-xs text-muted">{label}</span>
+              <span
+                className={value ? "num mt-0.5 block text-2xl font-semibold text-fg" : "mt-1 block text-sm text-muted"}
+              >
+                {value && underOneCent(value) ? "Moins de 0,01 €" : eur(value)}
+              </span>
+              <span className="block text-xs text-muted">{hint}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-muted">
+          Suivi d&apos;après les montants TTC saisis ici, pas un résultat comptable : Pennylane reste la comptabilité.
+        </p>
+      </section>
+
+      <Card data-couts-liste>
+        <CardTitle
+          hint="Un prix change ? Arrêtez la ligne et ajoutez-en une autre : l'historique reste juste."
+          action={
+            <AdminDialog
+              id="ajouter-cout"
+              title="Ajouter un coût"
+              triggerClass={`${iconButton} shrink-0 pointer-coarse:h-11`}
+              trigger={
+                <>
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  Ajouter
+                </>
+              }
+            >
+              <ActionForm action={addCostAction} submit="Ajouter le coût" pending="…" reset>
+                <div>
+                  <Label htmlFor="ct-label" required>
+                    Nom
+                  </Label>
+                  <Input id="ct-label" name="label" required minLength={2} maxLength={80} placeholder="Ex. : serveur" />
+                </div>
+                <div>
+                  <Label htmlFor="ct-cat">Type</Label>
+                  <Select id="ct-cat" name="category" defaultValue="serveur">
+                    {COST_CATEGORIES.map((x) => (
+                      <option key={x.code} value={x.code}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="ct-amount" required>
+                      Montant TTC (€)
+                    </Label>
+                    <Input
+                      id="ct-amount"
+                      name="amount"
+                      required
+                      inputMode="decimal"
+                      maxLength={30}
+                      placeholder="12,50"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="ct-period">Payé</Label>
+                    <Select id="ct-period" name="period" defaultValue="mois">
+                      <option value="mois">par mois</option>
+                      <option value="an">par an</option>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="ct-start" required>
+                    Depuis le
+                  </Label>
+                  <Input id="ct-start" name="startedOn" type="date" required defaultValue={today} />
+                </div>
+              </ActionForm>
+            </AdminDialog>
+          }
+        >
+          Coûts enregistrés
+        </CardTitle>
+        {c.lines.length === 0 ? (
+          <EmptyState title="Aucun coût enregistré">
+            Ajoutez le serveur, le nom de domaine et les comptes Apple et Google d&apos;après vos factures.
+          </EmptyState>
+        ) : (
+          <ul className="divide-y divide-border text-sm">
+            {c.lines.map((l) => (
+              <li
+                key={l.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
+                data-cout={l.id}
+              >
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-1.5">
+                    <span className="break-words font-medium text-fg">{l.label}</span>
+                    {!l.active && <Badge tone="neutral">{l.startedOn > today ? "À venir" : "Arrêté"}</Badge>}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {costCategoryLabel(l.category)} · depuis le {dayFr(l.startedOn)}
+                    {l.endedOn ? `, jusqu'au ${dayFr(l.endedOn)}` : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="num mr-1 text-right font-semibold">
+                    {formatEUR(l.monthly)} <span className="text-xs font-normal text-muted">par mois</span>
+                  </span>
+                  <AdminDialog
+                    key={l.endedOn ?? "en-cours"}
+                    id={`arreter-${l.id}`}
+                    title={l.endedOn ? `Fin de « ${l.label} »` : `Arrêter « ${l.label} »`}
+                    triggerClass={`${iconButton} pointer-coarse:h-11`}
+                    trigger={l.endedOn ? "Changer la fin" : "Arrêter"}
+                  >
+                    <ActionForm
+                      action={stopCostAction}
+                      hidden={{ id: l.id }}
+                      submit={l.endedOn ? "Enregistrer" : "Arrêter ce coût"}
+                      pending="…"
+                    >
+                      <Label htmlFor={`fin-${l.id}`}>
+                        {l.endedOn ? "Dernier jour payé (vide : toujours en cours)" : "Dernier jour payé"}
+                      </Label>
+                      <Input
+                        id={`fin-${l.id}`}
+                        name="endedOn"
+                        type="date"
+                        required={!l.endedOn}
+                        min={l.startedOn}
+                        defaultValue={l.endedOn ?? (today < l.startedOn ? l.startedOn : today)}
+                      />
+                    </ActionForm>
+                  </AdminDialog>
+                  <ActionForm
+                    action={deleteCostAction}
+                    className="space-y-0"
+                    hidden={{ id: l.id }}
+                    submit="Supprimer"
+                    pending="…"
+                    buttonClass={`${iconButton} hover:border-danger hover:text-danger pointer-coarse:h-11`}
+                    confirm={`Supprimer « ${l.label} » ? À utiliser pour une erreur de saisie : la ligne disparaît aussi des mois passés. Pour un abonnement terminé, choisissez « Arrêter ».`}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid gap-6">
+          <Card data-couts-ia>
+            <CardTitle>Intelligence artificielle</CardTitle>
+            <p className="text-sm">
+              ALTAIR n&apos;appelle aucun service d&apos;IA payant : IA.LTAIR répond avec ses propres règles et vos
+              données. Son coût est inclus dans le serveur.
+            </p>
+          </Card>
+          <Card data-couts-mois>
+            <CardTitle hint="Un coût annuel est réparti en douze, un mois entamé compte pour ses jours.">
+              Coût par mois
+            </CardTitle>
+            <ul className="divide-y divide-border text-sm">
+              {[...c.months]
+                .reverse()
+                .filter((m, i) => i < 3 || m.total)
+                .map((m) => (
+                  <li key={m.month} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                    <span className="first-letter:uppercase">{monthFr(m.month)}</span>
+                    <span className={m.total ? "num font-semibold" : "text-xs text-muted"}>{eur(m.total)}</span>
+                  </li>
+                ))}
+            </ul>
+          </Card>
+        </div>
+        <Card data-couts-usage>
+          <CardTitle hint="Les 10 restaurants qui utilisent le plus ALTAIR sur 30 jours.">Consommation</CardTitle>
+          {c.usage.length === 0 ? (
+            <p className="text-sm text-muted">Aucune activité ces 30 derniers jours.</p>
+          ) : (
+            <ul className="divide-y divide-border text-sm">
+              {c.usage.map((u) => (
+                <li key={u.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                  <Link
+                    href={`/plateforme/${u.id}`}
+                    className="inline-flex min-h-6 min-w-0 items-center break-words font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                  >
+                    {u.name}
+                  </Link>
+                  <span className="num shrink-0 text-right text-xs text-muted">
+                    {pluriel(nf.format(u.actions), "action")}
+                    <span className="block">{pluriel(nf.format(u.emails), "e-mail")}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

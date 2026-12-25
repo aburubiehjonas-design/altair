@@ -5,9 +5,22 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { importedMoment, importKindLabel, searchImportedLot } from "@/lib/services/haccp/haccp-import";
 import { decisionLabel } from "@/lib/services/haccp/haccp";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { closeReasonLabel } from "@/lib/services/haccp/stock-expiry";
+import { traceUsageLabel } from "@/lib/haccp/rules";
+import {
+  Alert,
+  Badge,
+  Card,
+  CardTitle,
+  EmptyState,
+  PageHeader,
+  tableClass,
+  SEARCH_INPUT,
+} from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { fmtDateTime, fmtLabelTime } from "@/lib/format/date-heure";
+import { MapPin } from "lucide-react";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Retrouver un lot" };
@@ -22,12 +35,22 @@ export default async function LotSearchPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const q = typeof sp.q === "string" ? sp.q : "";
-  const [r, imported] = await Promise.all([
+  const [r, { rows: imported, incomplete }] = await Promise.all([
     searchLot(s.ctx, scope.establishmentIds, q),
     searchImportedLot(s.ctx, scope.establishmentIds, q),
   ]);
   const canAlert = hasPermission(s.ctx, "haccp.record");
   const total = r.receptions.length + r.labels.length + r.lots.length + r.preparations.length + imported.length;
+  const sites = [...new Set([...r.sites, ...imported.map((x) => x.establishmentName)])].sort((a, b) =>
+    a.localeCompare(b, "fr"),
+  );
+  const sections = [
+    { id: "lot-preparations", n: r.preparations.length, label: pluriel(r.preparations.length, "préparation") },
+    { id: "lot-livraisons", n: r.receptions.length, label: pluriel(r.receptions.length, "livraison") },
+    { id: "lot-etiquettes", n: r.labels.length, label: pluriel(r.labels.length, "étiquette") },
+    { id: "lot-stock", n: r.lots.length, label: `${pluriel(r.lots.length, "lot")} en stock` },
+    { id: "lot-importes", n: imported.length, label: pluriel(imported.length, "ligne importée", "lignes importées") },
+  ].filter((x) => x.n > 0);
   return (
     <>
       <PageHeader
@@ -43,6 +66,7 @@ export default async function LotSearchPage({
           <input
             id="lot-q"
             name="q"
+            {...SEARCH_INPUT}
             defaultValue={q}
             minLength={2}
             maxLength={60}
@@ -58,7 +82,9 @@ export default async function LotSearchPage({
         </button>
       </form>
       {r.query.length < 2 ? (
-        <EmptyState title="Saisissez au moins 2 caractères" />
+        <EmptyState title="Saisissez au moins 2 caractères">
+          Tapez le début du numéro de lot écrit sur l&apos;étiquette, ou le nom du produit.
+        </EmptyState>
       ) : !total ? (
         <EmptyState title={`Rien trouvé pour « ${r.query} »`}>
           Le n° de lot se note au contrôle à réception, sur la photo d&apos;étiquette ou à la réception d&apos;une
@@ -66,214 +92,263 @@ export default async function LotSearchPage({
         </EmptyState>
       ) : (
         <div className="space-y-6">
-          {r.incomplete && (
+          {(r.incomplete || incomplete) && (
             <Alert tone="warning" title="Trop de résultats : la liste est incomplète">
               Un site ou une livraison peut manquer. Tapez le n° de lot complet, ou choisissez un seul établissement.
             </Alert>
           )}
           <Card data-testid="lot-sites">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm">
-                <strong>{pluriel(r.sites.length, "site concerné", "sites concernés")} :</strong> {r.sites.join(", ")}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger">
+                  <MapPin className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-lead font-semibold leading-snug text-fg">
+                    {pluriel(sites.length, "site concerné", "sites concernés")}
+                  </h2>
+                  <p className="mt-0.5 text-sm text-muted">{sites.join(", ")}</p>
+                </div>
+              </div>
               {canAlert && (
                 <Link
                   href={`/haccp/alerte?lot=${encodeURIComponent(r.query)}`}
-                  className="inline-flex h-11 items-center rounded-btn bg-danger px-4 text-sm font-semibold text-white"
+                  className="inline-flex h-11 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white hover:brightness-110 max-sm:w-full"
                 >
                   Lancer un rappel
                 </Link>
               )}
             </div>
+            {sections.length > 1 && (
+              <nav aria-label="Résultats trouvés" className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                {sections.map((x) => (
+                  <a
+                    key={x.id}
+                    href={`#${x.id}`}
+                    className="inline-flex h-9 items-center rounded-full border border-border bg-surface px-3 text-meta font-semibold text-fg hover:border-border-strong hover:bg-surface-2"
+                  >
+                    {x.label}
+                  </a>
+                ))}
+              </nav>
+            )}
           </Card>
           {r.preparations.length > 0 && (
-            <Card>
+            <Card id="lot-preparations" className="scroll-mt-24">
               <CardTitle hint="Étiquettes cuisine">{pluriel(r.preparations.length, "préparation")}</CardTitle>
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Faite le</th>
-                      <th>Préparation</th>
-                      <th>Lot</th>
-                      <th>DLC</th>
-                      <th>Lien avec le lot</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {r.preparations.map((x) => (
-                      <tr key={x.id}>
-                        <td className="whitespace-nowrap text-sm">
-                          {fmtDateTime(new Date(x.producedAt))}
-                          <p className="text-xs text-muted">{x.establishmentName}</p>
-                        </td>
-                        <td>{x.productLabel}</td>
-                        <td className="font-mono text-xs">{x.lotNumber}</td>
-                        <td>{fr(x.dlc)}</td>
-                        <td className="text-sm">
-                          {x.link === "lot" ? (
-                            <Badge tone="danger">lot noté sur l&apos;étiquette</Badge>
-                          ) : (
-                            <>
-                              <Badge tone="warning">à vérifier</Badge>{" "}
-                              {x.link === "ingredient"
-                                ? `contient « ${x.via} », faite pendant la vie du lot`
-                                : "production notée sur la photo d'étiquette"}
-                            </>
-                          )}
-                        </td>
+              <PhoneMore count={r.preparations.length} step={10} partout>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Faite le</th>
+                        <th>Préparation</th>
+                        <th>Lot</th>
+                        <th>DLC</th>
+                        <th>Lien avec le lot</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {r.preparations.map((x) => (
+                        <tr key={x.id}>
+                          <td className="whitespace-nowrap text-sm">
+                            {fmtLabelTime(new Date(x.producedAt))}
+                            <p className="text-xs text-muted">{x.establishmentName}</p>
+                          </td>
+                          <td data-label="Préparation">{x.productLabel}</td>
+                          <td data-label="Lot">
+                            <span className="font-mono text-xs">{x.lotNumber}</span>
+                          </td>
+                          <td data-label="DLC">{fr(x.dlc)}</td>
+                          <td data-label="Lien avec le lot" className="text-sm">
+                            {x.link === "lot" ? (
+                              <Badge tone="danger">Lot noté sur l&apos;étiquette</Badge>
+                            ) : (
+                              <>
+                                <Badge tone="warning">À vérifier</Badge>{" "}
+                                {x.link === "ingredient"
+                                  ? `contient « ${x.via} », faite pendant la vie du lot`
+                                  : "production notée sur la photo d'étiquette"}
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             </Card>
           )}
           {r.receptions.length > 0 && (
-            <Card>
+            <Card id="lot-livraisons" className="scroll-mt-24">
               <CardTitle hint="Contrôles à réception">{pluriel(r.receptions.length, "livraison")}</CardTitle>
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Reçu le</th>
-                      <th>Produit</th>
-                      <th>Lot</th>
-                      <th>DLC</th>
-                      <th>Fournisseur</th>
-                      <th>Décision</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {r.receptions.map((x) => (
-                      <tr key={x.line.id}>
-                        <td className="whitespace-nowrap text-sm">
-                          <Link className="text-accent hover:underline" href={`/haccp/receptions/${x.controlId}`}>
-                            {fmtDateTime(new Date(x.receivedAt))}
-                          </Link>
-                          <p className="text-xs text-muted">{x.establishmentName}</p>
-                        </td>
-                        <td>
-                          {x.line.label}
-                          {!x.line.conform && (
-                            <>
-                              {" "}
-                              <Badge tone="danger">non conforme</Badge>
-                            </>
-                          )}
-                        </td>
-                        <td className="font-mono text-xs">{x.line.lotNumber ?? "—"}</td>
-                        <td>{fr(x.line.dlc)}</td>
-                        <td>{x.supplierName}</td>
-                        <td className="text-sm">{decisionLabel(x.decision)}</td>
+              <PhoneMore count={r.receptions.length} step={10} partout>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Reçu le</th>
+                        <th>Produit</th>
+                        <th>Lot</th>
+                        <th>DLC</th>
+                        <th>Fournisseur</th>
+                        <th>Décision</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {r.receptions.map((x) => (
+                        <tr key={x.line.id}>
+                          <td className="whitespace-nowrap text-sm">
+                            <Link className="text-accent hover:underline" href={`/haccp/receptions/${x.controlId}`}>
+                              {fmtDateTime(new Date(x.receivedAt))}
+                            </Link>
+                            <p className="text-xs text-muted">{x.establishmentName}</p>
+                          </td>
+                          <td data-label="Produit">
+                            {x.line.label}
+                            {!x.line.conform && (
+                              <>
+                                {" "}
+                                <Badge tone="danger">Non conforme</Badge>
+                              </>
+                            )}
+                          </td>
+                          <td data-label="Lot">
+                            <span className="font-mono text-xs">{x.line.lotNumber ?? "—"}</span>
+                          </td>
+                          <td data-label="DLC">{fr(x.line.dlc)}</td>
+                          <td data-label="Fournisseur">{x.supplierName}</td>
+                          <td data-label="Décision" className="text-sm">
+                            {x.decision === "accepte" ? (
+                              decisionLabel(x.decision)
+                            ) : (
+                              <Badge tone={x.decision === "refuse" ? "danger" : "warning"}>
+                                {decisionLabel(x.decision)}
+                              </Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             </Card>
           )}
           {r.labels.length > 0 && (
-            <Card>
+            <Card id="lot-etiquettes" className="scroll-mt-24">
               <CardTitle hint="Photos d'étiquettes">{pluriel(r.labels.length, "étiquette")}</CardTitle>
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Prise le</th>
-                      <th>Produit</th>
-                      <th>Lot</th>
-                      <th>DLC</th>
-                      <th>Usage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {r.labels.map((x) => (
-                      <tr key={x.id}>
-                        <td className="whitespace-nowrap text-sm">
-                          {fmtDateTime(new Date(x.takenAt))}
-                          <p className="text-xs text-muted">{x.establishmentName}</p>
-                        </td>
-                        <td>
-                          {x.productLabel}
-                          {x.brand ? ` · ${x.brand}` : ""}
-                          {x.hasPhoto ? (
-                            <>
-                              {" "}
-                              ·{" "}
-                              <Link className="text-accent hover:underline" href={`/haccp/tracabilite/photo/${x.id}`}>
-                                photo
-                              </Link>
-                            </>
-                          ) : null}
-                        </td>
-                        <td className="font-mono text-xs">{x.lotNumber ?? "—"}</td>
-                        <td>{fr(x.dlc)}</td>
-                        <td className="text-sm">{x.usage}</td>
+              <PhoneMore count={r.labels.length} step={10} partout>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Prise le</th>
+                        <th>Produit</th>
+                        <th>Lot</th>
+                        <th>DLC</th>
+                        <th>Usage</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {r.labels.map((x) => (
+                        <tr key={x.id}>
+                          <td className="whitespace-nowrap text-sm">
+                            {fmtDateTime(new Date(x.takenAt))}
+                            <p className="text-xs text-muted">{x.establishmentName}</p>
+                          </td>
+                          <td data-label="Produit">
+                            {x.productLabel}
+                            {x.brand ? ` · ${x.brand}` : ""}
+                            {x.hasPhoto ? (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <Link className="text-accent hover:underline" href={`/haccp/tracabilite/photo/${x.id}`}>
+                                  photo
+                                </Link>
+                              </>
+                            ) : null}
+                          </td>
+                          <td data-label="Lot">
+                            <span className="font-mono text-xs">{x.lotNumber ?? "—"}</span>
+                          </td>
+                          <td data-label="DLC">{fr(x.dlc)}</td>
+                          <td data-label="Usage" className="text-sm">
+                            {traceUsageLabel(x.usage)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             </Card>
           )}
           {r.lots.length > 0 && (
-            <Card>
+            <Card id="lot-stock" className="scroll-mt-24">
               <CardTitle hint="Inventaire › Dates limites">{pluriel(r.lots.length, "lot")} en stock</CardTitle>
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Produit</th>
-                      <th>Lot</th>
-                      <th>Date limite</th>
-                      <th>Reçu le</th>
-                      <th>État</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {r.lots.map((x) => (
-                      <tr key={x.id}>
-                        <td>
-                          {x.item}
-                          <p className="text-xs text-muted">{x.establishmentName}</p>
-                        </td>
-                        <td className="font-mono text-xs">{x.lotNumber ?? "—"}</td>
-                        <td>
-                          {x.kind.toUpperCase()} {fr(x.expiresOn)}
-                        </td>
-                        <td>{fr(x.receivedOn)}</td>
-                        <td>
-                          {x.closedReason ? (
-                            <Badge>clos ({x.closedReason})</Badge>
-                          ) : (
-                            <Badge tone="warning">ouvert</Badge>
-                          )}
-                        </td>
+              <PhoneMore count={r.lots.length} step={10} partout>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Produit</th>
+                        <th>Lot</th>
+                        <th>Date limite</th>
+                        <th>Reçu le</th>
+                        <th>État</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {r.lots.map((x) => (
+                        <tr key={x.id}>
+                          <td>
+                            {x.item}
+                            <p className="text-xs text-muted">{x.establishmentName}</p>
+                          </td>
+                          <td data-label="Lot">
+                            <span className="font-mono text-xs">{x.lotNumber ?? "—"}</span>
+                          </td>
+                          <td data-label="Date limite">
+                            {x.kind.toUpperCase()} {fr(x.expiresOn)}
+                          </td>
+                          <td data-label="Reçu le">{fr(x.receivedOn)}</td>
+                          <td data-label="État">
+                            {x.closedReason ? (
+                              <Badge>Clos : {closeReasonLabel(x.closedReason)}</Badge>
+                            ) : (
+                              <Badge tone="warning">Ouvert</Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             </Card>
           )}
           {imported.length > 0 && (
-            <Card>
+            <Card id="lot-importes" className="scroll-mt-24">
               <CardTitle hint="Historique d'un autre logiciel">
                 {pluriel(imported.length, "ligne importée", "lignes importées")}
               </CardTitle>
-              <ul className="divide-y divide-border text-sm" data-imported-lots>
-                {imported.map((x) => (
-                  <li key={x.id} className="py-2.5">
-                    <p className="font-medium text-fg">{x.item}</p>
-                    <p className="text-xs text-muted">
-                      {[importedMoment(x), importKindLabel(x.kind), x.detail, x.value, x.establishmentName]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <PhoneMore count={imported.length} step={10} partout>
+                <ul className="divide-y divide-border text-sm" data-imported-lots>
+                  {imported.map((x) => (
+                    <li key={x.id} className="py-2.5">
+                      <p className="font-medium text-fg">{x.item}</p>
+                      <p className="text-xs text-muted">
+                        {[importedMoment(x), importKindLabel(x.kind), x.detail, x.value, x.establishmentName]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </PhoneMore>
             </Card>
           )}
         </div>

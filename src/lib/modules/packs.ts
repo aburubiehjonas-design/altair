@@ -8,7 +8,6 @@
  * rien supprimer : les pages, les calculs et les données restent en place. Pour le réactiver, passer
  * `SIDES["finance-pilotage"]` à `true` (idem pour `autres-modules`). Règles pures, sans base.
  */
-import type { Permission } from "@/lib/auth/permissions";
 import { MODULES, type ModuleDef } from "./registry";
 import { pathRemoved } from "./removed";
 
@@ -26,8 +25,6 @@ export interface PackDef {
   dashboard: string;
   /** Modules du registre qui appartiennent au pack. */
   modules: readonly string[];
-  /** Raccourcis montrés sur l'accueil (chemin, libellé). */
-  shortcuts: readonly { href: string; label: string; permission: Permission }[];
 }
 
 export const PACKS: readonly PackDef[] = [
@@ -39,26 +36,15 @@ export const PACKS: readonly PackDef[] = [
       "Relevés de température, réceptions, nettoyage, traçabilité et étiquettes sur tablette ou téléphone ; dossier HACCP prêt pour un contrôle.",
     replaces: "Application HACCP sur tablette, registres papier",
     modules: ["haccp"],
-    shortcuts: [
-      { href: "/haccp", label: "Tableau de bord HACCP", permission: "haccp.view" },
-      { href: "/haccp/releves", label: "Relevés de température", permission: "haccp.record" },
-      { href: "/haccp/historique", label: "Historique", permission: "haccp.view" },
-    ],
   },
   {
     code: "rh",
     label: "RH & Planning",
     dashboard: "/planning",
-    pitch: "Planning de l'équipe, pointeuse avec photo et signature, émargement, contrats, congés et documents RH.",
+    pitch:
+      "Planning de l'équipe, pointeuse avec signature (photo au choix), émargement, contrats, congés et documents RH.",
     replaces: "Logiciel de planning et de pointage",
     modules: ["rh", "rh-suivi", "planning", "pointeuse"],
-    shortcuts: [
-      { href: "/planning", label: "Planning", permission: "team.view" },
-      { href: "/pointeuse", label: "Pointeuse", permission: "clock.view" },
-      { href: "/equipe", label: "Équipe", permission: "team.view" },
-      { href: "/equipe/conges", label: "Congés", permission: "team.view" },
-      { href: "/rh", label: "RH", permission: "team.view" },
-    ],
   },
   {
     code: "achats",
@@ -68,13 +54,6 @@ export const PACKS: readonly PackDef[] = [
       "Commandes fournisseurs, réceptions, factures et avoirs, stocks et inventaires, fiches techniques et coût matière.",
     replaces: "Logiciel de commandes, de stocks et de fiches techniques",
     modules: ["achats", "fournisseurs", "stocks", "menus"],
-    shortcuts: [
-      { href: "/achats", label: "Tableau de bord Achats", permission: "purchases.view" },
-      { href: "/achats/commandes", label: "Commandes", permission: "purchases.view" },
-      { href: "/stocks", label: "Stocks", permission: "stock.view" },
-      { href: "/stocks/inventaires", label: "Inventaires", permission: "stock.view" },
-      { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
-    ],
   },
   {
     // Marketing (v0.266, demande du porteur du 08/12/2026). Ma carte, Affichage et le Calendrier marketing retirés en v0.523
@@ -102,11 +81,6 @@ export const PACKS: readonly PackDef[] = [
       "marketing",
       "whatsapp",
       "xiaohongshu",
-    ],
-    shortcuts: [
-      { href: "/marketing-aujourdhui", label: "Aujourd'hui", permission: "marketing.view" },
-      { href: "/mes-fichiers", label: "Mes fichiers", permission: "marketing.view" },
-      { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
     ],
   },
   {
@@ -138,12 +112,6 @@ export const PACKS: readonly PackDef[] = [
       "simulations",
       "abonnements",
       "masse-salariale",
-    ],
-    shortcuts: [
-      { href: "/finance/mon-argent", label: "Mon argent", permission: "finance.view" },
-      { href: "/finance/factures", label: "Factures", permission: "finance.view" },
-      { href: "/banque", label: "Trésorerie", permission: "bank.view" },
-      { href: "/banque/pennylane", label: "Pennylane", permission: "bank.view" },
     ],
   },
 ];
@@ -271,6 +239,9 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   // Ventes ↔ fiches ouvert avec les fiches techniques du pack Achats (audit « chiffres complets », 20/12/2026) : sans ces
   // liaisons, ni marge par plat, ni stock théorique, ni ratio matière par plat.
   { prefix: "/menus/correspondances", owner: "achats" },
+  // Pertes, produits, dates limites (appli HACCP, tour 29) : seul Inventaires est au registre, le reste du stock restait ouvert
+  // sans le module Achats, avec des onglets qui ramenaient à l'accueil.
+  { prefix: "/stocks", owner: "achats" },
 ];
 /** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
 const ALWAYS_OPEN = [
@@ -280,13 +251,21 @@ const ALWAYS_OPEN = [
   "/nouveautes",
   "/notifications",
   "/idees",
+  "/ialtair",
   "/aide",
   "/modules",
   "/recherche",
   "/tablettes",
+  // Boîte Gmail d'envoi (tour 29) : proposée à toutes les offres dans Administration › Connexions.
+  "/equipe/emails",
   "/acces-refuse",
   "/fichiers",
   "/media",
+  // Pannes : suivies dans Administratif › Pannes et entretien depuis l'audit 360° (chantier 06), pour toutes les offres.
+  "/maintenance/panne",
+  "/maintenance/pannes",
+  "/maintenance/photo",
+  "/maintenance/document",
 ];
 
 /**

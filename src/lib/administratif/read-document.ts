@@ -17,24 +17,33 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
   ["statuts", [/statuts (de la societe|constitutifs|mis a jour)/, /assemblee generale/, /^statuts/]],
   ["bail", [/bail commercial/, /\bbailleur\b/, /\bpreneur\b/]],
   ["assur", [/attestation d.?assurance/, /multirisque/, /responsabilite civile professionnelle/]],
-  ["licence", [/licence (iv|4|iii|3)\b/, /debit de boissons/, /petite licence/]],
+  ["licence", [/licence (iv|4|iii|3|restaurant)\b/, /debit de boissons/, /petite licence/]],
   ["permis", [/permis d.?exploitation/]],
   ["voirie", [/droits? de voirie/, /redevance.{0,40}domaine public/]],
   ["terr", [/autorisation.{0,40}terrasse/, /occupation (temporaire )?du domaine public/, /\bterrasse\b/]],
   ["enseigne", [/\benseigne\b/]],
-  ["secu", [/registre de securite/]],
+  ["avis", [/commission.{0,30}securite/, /proces.?verbal de visite/]],
+  ["alarme", [/alarme incendie/, /\bdesenfumage\b/, /eclairage de securite/, /\bbaes\b/]],
+  // « À annexer au registre de sécurité » est écrit sur presque tous les rapports : ce n'est pas le registre.
+  ["secu", [/(?<!\b(?:au|dans le|dans votre|sur le) )registre de securite/]],
   ["ext", [/extincteurs?/]],
-  ["hotte", [/ramonage/, /degraissage/, /\bhotte\b/]],
+  ["hotte", [/ramonage/, /degraissage/, /\bhotte\b/, /(?:nettoyage|entretien).{0,40}\bextraction\b/]],
   ["gaz", [/installations? (de )?gaz/, /appareils de cuisson/]],
   ["elec", [/installations? electriques?/, /verification electrique/, /\bq18\b/]],
   ["access", [/registre public d.?accessibilite/, /accessibilite/]],
   ["ddpp", [/13984/, /denrees animales/]],
-  ["hyg", [/hygiene alimentaire/]],
+  ["hyg", [/hygiene alimentaire/, /formation.{0,30}\bhaccp\b/]],
+  ["pms", [/plan de maitrise sanitaire/]],
   ["nuis", [/deratisation/, /desinsectisation/, /nuisibles/]],
   ["caisse", [/logiciel.{0,30}caisse/, /systeme de caisse/, /\bnf ?525\b/]],
   ["z", [/cloture de caisse/, /ticket z\b/]],
   ["compta", [/liasse fiscale/, /grand.?livre/, /\bbilan\b/, /compte de resultat/]],
   ["paie", [/bulletin de (paie|salaire)/, /declaration sociale nominative/]],
+  // Tenues par le module RH ou HACCP quand il est ouvert ; sans lui, elles se déposent ici.
+  ["rup", [/registre unique du personnel/]],
+  ["dpae", [/declaration prealable a l'embauche/, /\bdpae\b/]],
+  ["contrats", [/contrat de travail/]],
+  ["med", [/visite d'information et de prevention/, /avis d'(?:in)?aptitude/]],
   ["frais", [/notes? de frais/]],
   ["sacem", [/\bsacem\b/, /\bspre\b/]],
   ["cam", [/video ?protection/, /video ?surveillance/, /registre des traitements/]],
@@ -66,36 +75,108 @@ const MONTHS = [
   "novembre",
   "decembre",
 ];
-const DATE = String.raw`(\d{1,2})(?:er)?[ /.-](\d{1,2}|${MONTHS.join("|")})[ /.-](\d{4})`;
+/** « 31/12/2026 », « 1er mars 2027 » ou « 31/12/26 ». Année courte : jamais avec des espaces, un téléphone y ressemblerait. */
+const DATE_CORE = String.raw`(\d{1,2})(?:er)?(?:[ /.-](\d{1,2}|${MONTHS.join("|")})[ /.-](\d{4})|[/.-](\d{1,2})[/.-](\d{2}))`;
+const DATE = String.raw`${DATE_CORE}(?![/.-]?\d)`;
+/** Entre un mot et sa date : 40 caractères au plus, sans chiffre, sans changer de phrase ni passer à la date d'une facture. */
+const GAP = String.raw`(?:(?!\. ?[a-z]|facture du )[^0-9]){0,40}`;
+/** Entre les deux dates d'une période : « au », « inclus au » ou un tiret. */
+const TO = "(?: (?:inclus )?au | ?[-\u2013\u2014] ?)";
+/** Date d'une correspondance dont les groupes de `DATE` commencent à `at`. */
+const dateOf = (m: RegExpMatchArray, at: number) =>
+  iso(m[at]!, (m[at + 1] ?? m[at + 3])!, m[at + 2] ?? `20${m[at + 4]}`);
 
 function iso(d: string, m: string, y: string): string | null {
   const month = /^\d+$/.test(m) ? Number(m) : MONTHS.indexOf(m) + 1;
   const out = `${y}-${String(month).padStart(2, "0")}-${d.padStart(2, "0")}`;
   return /^\d{4}-\d{2}-\d{2}$/.test(out) && isCalendarDay(out) ? out : null;
 }
-/** Première date écrite juste après un mot qui l'annonce (40 caractères au plus entre les deux). */
+/**
+ * Première date écrite juste après un mot qui l'annonce . « Échéance : du … au … » : la
+ * seconde date, sinon le début du contrat passerait pour sa fin.
+ */
 function dateAfter(text: string, cue: string): string | null {
-  for (const m of text.matchAll(new RegExp(`(?:${cue})[^0-9]{0,40}${DATE}`, "g"))) {
-    const d = iso(m[1]!, m[2]!, m[3]!);
-    if (d) return d;
+  for (const m of text.matchAll(new RegExp(`(?:${cue})${GAP}(?:${DATE_CORE}${TO}${DATE}|${DATE})`, "g"))) {
+    const d = dateOf(m, m[1] ? 1 : 11),
+      end = m[6] ? dateOf(m, 6) : null;
+    if (d) return end && end > d ? end : d;
+  }
+  return null;
+}
+/**
+ * « Valable du 01/01/26 au 31/12/26 », « période de garantie : du … au … » : la fin de la période est l'échéance. Le début
+ * s'écrit parfois sans année : « valable du 1er janvier au 31 décembre 2027 ».
+ */
+const PERIOD = "valable|valide|validite|garantie|periode|couverture|effet";
+function endOfPeriod(text: string): string | null {
+  for (const m of text.matchAll(new RegExp(`(?:${PERIOD})${GAP}${DATE_CORE}${TO}${DATE}`, "g"))) {
+    const from = dateOf(m, 1),
+      to = dateOf(m, 6);
+    if (from && to && from < to) return to;
+  }
+  const short = new RegExp(
+    `(?:${PERIOD})${GAP}\\bdu \\d{1,2}(?:er)? (?:${MONTHS.join("|")}) (?:inclus )?au ${DATE}`,
+    "g",
+  );
+  for (const m of text.matchAll(short)) {
+    const to = dateOf(m, 1);
+    if (to) return to;
   }
   return null;
 }
 const EXPIRY =
-  "valable jusqu|valide jusqu|date de validite|fin de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)";
+  "valable jusqu|valide jusqu|date de validite|fin de (?:validite|garantie|contrat)|date de fin|limite de validite|expire le|expiration|echeance|jusqu'au|prochaine?s? (?:verification|visite|echeance|controle|entretien|passage|intervention|maintenance|inspection|revision|ramonage|degraissage|nettoyage)s?|a (?:renouveler|verifier|controler|refaire) (?:le|avant)|expirant le|prend fin le|se termine(?:r|ra)? le";
 const ISSUED =
   "fait a [a-z' -]{2,30},? ?le|fait le|delivre[e]? le|date d'emission|emis le|en date du|a jour au|signe[e]? le";
 
+/** Ce que le document dit être : le reste du texte cite souvent d'autres pièces (C06-135). */
+const TITLE =
+  /\b(?:rapport|certificat|attestation|proces.?verbal|registre (?!du commerce)|compte.?rendu|bon d'|document unique|contrat|bail commercial|statuts|facture|extrait|bulletin)/;
+/** Pièce citée la première dans un extrait. */
+function firstPiece(extract: string): string | null {
+  let first: { piece: string; at: number } | null = null;
+  for (const [piece, patterns] of WORDS)
+    for (const p of patterns) {
+      const at = extract.search(p);
+      if (at >= 0 && (!first || at < first.at)) first = { piece, at };
+    }
+  return first?.piece ?? null;
+}
+/** Pièce nommée juste après le mot de titre (un en-tête de société peut le précéder), sinon la première du début. */
+function titlePiece(body: string): string | null {
+  const at = body.slice(0, 1500).search(TITLE);
+  return (at >= 0 ? firstPiece(body.slice(at, at + 120)) : null) ?? firstPiece(body.slice(0, 400));
+}
+
+/** Rapports de sécurité, passages nuisibles et enlèvements : la date qui compte est celle du contrôle, pas celle du papier (C06-134). */
+const CONTROLS = new Set(["avis", "alarme", "secu", "ext", "hotte", "gaz", "elec", "nuis", "huile", "bio"]);
+const ACT =
+  "(?:verification|visite|controle|entretien|passage|intervention|maintenance|inspection|ramonage|degraissage|nettoyage|enlevement|collecte)s?";
+const DONE = String.raw`\bdates? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s? (?:le|les|du)\b|\b${ACT} du\b`;
+/** « Dernière vérification : 12/03/2025 », « prochain passage le … » : ni l'une ni l'autre n'est la date du contrôle. */
+const OTHER_VISIT = new RegExp(String.raw`\b(?:derni|preced|prochain)[a-z]*\b${GAP}${DATE}`, "g");
+function controlDate(body: string): string | null {
+  const text = body.replace(OTHER_VISIT, " ; ");
+  return dateAfter(text, DONE) ?? dateAfter(text, ISSUED) ?? dateAfter(text, String.raw`\bdate ?:`);
+}
+
 export function guessDocument(text: string, fileName: string): DocumentGuess {
-  const body = plain(text).trim(),
+  // « 2027-05-04 », la date des logiciels : remise dans l'ordre français, sauf dans un numéro (« F-2026-12-01 »).
+  const body = plain(text)
+      .replace(/(?<![\w./-])(\d{4})-(\d{2})-(\d{2})(?![\w/-])/g, "$3/$2/$1")
+      .trim(),
     name = plain(fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_.]+/g, " ")).trim();
+  const title = titlePiece(body);
   let best: { piece: string; score: number } | null = null;
   for (const [piece, patterns] of WORDS) {
-    const score = patterns.reduce((a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0), 0);
+    const score = patterns.reduce(
+      (a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0),
+      piece === title ? 5 : 0,
+    );
     if (score && (!best || score > best.score)) best = { piece, score };
   }
-  const expiresOn = dateAfter(body, EXPIRY);
-  const issuedOn = dateAfter(body, ISSUED);
+  const expiresOn = dateAfter(body, EXPIRY) ?? endOfPeriod(body);
+  const issuedOn = best && CONTROLS.has(best.piece) ? controlDate(body) : dateAfter(body, ISSUED);
   return {
     piece: best?.piece ?? null,
     expiresOn,

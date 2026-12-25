@@ -7,7 +7,8 @@ import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
-import { createOrder, emailOrderToSupplier, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { emailOrderToSupplier } from "@/lib/services/purchasing/orders-envoi";
 import { orderMailStates, ordersToTransmit } from "@/lib/services/purchasing/order-mail";
 import { PLATFORM_FALLBACK_NEW_PER_HOUR, enqueueMailId, teamMailConfig } from "@/lib/services/core/mail";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -58,7 +59,7 @@ beforeAll(async () => {
       supplierId,
       priceHt: "2",
       contentQuantity: "1",
-      contentUnit: "kg",
+      contentUnit: itemId === pain ? "pièce" : "kg",
       priceMode: "unite",
     });
 });

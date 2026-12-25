@@ -34,7 +34,7 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
   f = asForm(f);
   const s = await requirePage("bank.manage");
   const provider = str(f, "provider");
-  if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };
+  if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service non reconnu : rechargez la page." };
   try {
     if (provider === CASHPAD_PROVIDER) {
       const c = await syncCashpad(s.ctx, str(f, "establishmentId"));
@@ -48,7 +48,7 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
       return x ? (x.error ? `${k.label} : ${x.error}` : `${k.label} : ${x.count}`) : null;
     }).filter(Boolean);
     const anyOk = Object.values(r).some((x) => x && !x.error);
-    return { status: anyOk ? "success" : "error", message: `Synchronisation terminée. ${parts.join(" · ")}` };
+    return { status: anyOk ? "success" : "error", message: `Lecture terminée. ${parts.join(" · ")}` };
   } catch (e) {
     return fail(e);
   }
@@ -58,7 +58,7 @@ export async function autoSyncAction(_p: FormState, f: FormData): Promise<FormSt
   f = asForm(f);
   const s = await requirePage("connect.manage");
   const provider = str(f, "provider");
-  if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };
+  if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service non reconnu : rechargez la page." };
   const enabled = str(f, "enabled") === "1";
   const raw = str(f, "intervalHours");
   const intervalHours = /^\d{1,3}$/.test(raw) ? Number(raw) : NaN;
@@ -68,8 +68,8 @@ export async function autoSyncAction(_p: FormState, f: FormData): Promise<FormSt
     return {
       status: "success",
       message: enabled
-        ? `Synchronisation automatique activée (toutes les ${intervalHours} h).`
-        : "Synchronisation automatique désactivée.",
+        ? `Lecture automatique activée (toutes les ${intervalHours} h).`
+        : "Lecture automatique désactivée.",
     };
   } catch (e) {
     return fail(e);
@@ -80,7 +80,7 @@ export async function disconnectConnectorAction(_p: FormState, f: FormData): Pro
   f = asForm(f);
   const s = await requirePage("connect.manage");
   const provider = str(f, "provider");
-  if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };
+  if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service non reconnu : rechargez la page." };
   const establishmentId = str(f, "establishmentId") || null;
   let r: { recordsDeleted: number; historyDeleted: number };
   try {

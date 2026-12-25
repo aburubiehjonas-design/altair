@@ -72,6 +72,14 @@ export type Change = {
   after: string;
 };
 
+/** Colonne des fériés telle qu'elle était écrite avant la v0.889 : sans les heures après minuit. */
+const feriesSansMinuit = (v: string) =>
+  v
+    .split(" · ")
+    .filter((x) => !x.includes("(après minuit"))
+    .map((x) => x.replace(/ \(dont [^)]*après minuit\)$/, ""))
+    .join(" · ");
+
 /**
  * Différences entre la version envoyée et les données d'aujourd'hui : ligne par ligne, colonne par colonne. Un salarié
  * apparu ou disparu depuis l'envoi donne une différence sur chaque colonne non vide. `sensitive` false : les montants
@@ -90,6 +98,8 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
     for (const f of fields) {
       const x = b?.values[f.key] ?? EMPTY,
         y = a?.values[f.key] ?? EMPTY;
+      // Un mois envoyé avant que les heures après minuit soient précisées n'est pas « modifié » pour autant.
+      if (f.key === "feries" && !x.includes("après minuit") && x === feriesSansMinuit(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }
   }
@@ -113,12 +123,20 @@ export type CheckInput = {
   pendingClock: number;
   /** Arrivée pointée sans départ, journée non validée (RH-16) : ces heures ne comptent pas. */
   incompleteClock?: { name: string; days: string[] }[];
+  /** Validé « non venu » alors que l'arrivée est pointée : 0 heure comptée (C02-152). */
+  absentClocked?: { name: string; days: string[] }[];
+  /** Semaines à deux durées de contrat, avec des heures complémentaires (C02-182). */
+  mixedWeeks?: { name: string; days: string[] }[];
   noShows: { name: string; count: number }[];
   withoutContract: { id: string; name: string }[];
+  /** Services passés ni pointés ni validés, après la fin du dernier contrat : hors du compte (C02-181). */
+  afterEnd?: { id: string; name: string; days: string[] }[];
   withoutHours: { id: string; name: string }[];
   /** Sous contrat dans le mois, sans aucune heure ni absence (RH-04) : la ligne est gardée, à vérifier. */
   idle?: { id: string; name: string }[];
   pendingAdvances: number;
+  /** Acomptes accordés sur ce mois sans date de versement : ils sont pourtant déduits dans l'export (C02-122). */
+  unpaidAdvances?: { month: string; people: { name: string }[] };
   sickness: { name: string; days: number }[];
   entriesWithoutDpae: { id: string; name: string }[];
   exits: { id: string; name: string; date: string }[];
@@ -129,6 +147,8 @@ export type CheckInput = {
   /** Navigo et transports (audit RH 20/12) : abonnement sans justificatif pour ce mois, ou justificatif à vérifier. */
   transportMissing?: { id: string; name: string }[];
   transportPending?: { id: string; name: string }[];
+  /** Justificatif vérifié et montant fixe de transports publics le même mois. */
+  transportTwice?: { id: string; name: string }[];
 };
 
 const plural = (n: number, w: string) => `${String(n).replace(".", ",")} ${w}${n > 1 ? "s" : ""}`;
@@ -180,7 +200,22 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
         .join(
           ", ",
         )}${incomplete.length > 6 ? ` et ${pluriel(incomplete.length - 6, "autre")}` : ""} : départ non pointé, heures non comptées`,
-      href: `/pointeuse/emargement${e}`,
+      href: `/pointeuse/emargement${e}&d=${incomplete.flatMap((x) => x.days).sort()[0]}`,
+      action: "Émargement",
+    });
+  const absentClocked = (i.absentClocked ?? []).filter((x) => x.days.length);
+  if (absentClocked.length)
+    out.push({
+      key: "absent-pointe",
+      severity: "rouge",
+      title: "Marqué absent, mais pointé",
+      detail: `${absentClocked
+        .slice(0, 6)
+        .map((x) => `${x.name} (${x.days.map(fr).join(", ")})`)
+        .join(
+          ", ",
+        )}${absentClocked.length > 6 ? ` et ${pluriel(absentClocked.length - 6, "autre")}` : ""} : aucune heure comptée. Corrigez l'absence si la personne est venue`,
+      href: `/pointeuse/emargement${e}&d=${absentClocked.flatMap((x) => x.days).sort()[0]}`,
       action: "Émargement",
     });
   if (i.withoutContract.length)
@@ -192,6 +227,24 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       href: i.withoutContract.length === 1 ? `/equipe/${i.withoutContract[0]!.id}?onglet=contrats` : "/equipe",
       action: "Contrat",
     });
+  const afterEnd = (i.afterEnd ?? []).filter((x) => x.days.length);
+  if (afterEnd.length)
+    out.push({
+      key: "apres-contrat",
+      severity: "rouge",
+      title: "Shifts après la fin du contrat",
+      detail: `${afterEnd
+        .slice(0, 6)
+        .map(
+          (x) =>
+            `${x.name} (${x.days.slice(0, 5).map(fr).join(", ")}${x.days.length > 5 ? ` et ${pluriel(x.days.length - 5, "autre")}` : ""})`,
+        )
+        .join(
+          ", ",
+        )}${afterEnd.length > 6 ? ` et ${pluriel(afterEnd.length - 6, "autre")}` : ""} : heures non comptées. Si la personne a travaillé, ajoutez son nouveau contrat ; sinon, supprimez ces shifts`,
+      href: afterEnd.length === 1 ? `/equipe/${afterEnd[0]!.id}?onglet=contrats` : "/equipe?statut=sortis",
+      action: "Contrat",
+    });
   if (i.withoutHours.length)
     out.push({
       key: "sans-duree",
@@ -200,6 +253,21 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       detail: `${names(i.withoutHours)} : heures par semaine non renseignées, heures complémentaires et supplémentaires non calculées`,
       href: i.withoutHours.length === 1 ? `/equipe/${i.withoutHours[0]!.id}?onglet=contrats` : "/equipe",
       action: "Contrat",
+    });
+  const mixed = (i.mixedWeeks ?? []).filter((x) => x.days.length);
+  if (mixed.length)
+    out.push({
+      key: "avenant-semaine",
+      severity: "orange",
+      title: "Contrat changé en milieu de semaine",
+      detail: `${mixed
+        .slice(0, 6)
+        .map((x) => `${x.name} (semaine du ${x.days.map(fr).join(", ")})`)
+        .join(
+          ", ",
+        )}${mixed.length > 6 ? ` et ${pluriel(mixed.length - 6, "autre")}` : ""} : heures complémentaires comptées au prorata des deux contrats, à vérifier`,
+      href: `/pointeuse/paie${e}`,
+      action: "Paie",
     });
   if (i.idle?.length)
     out.push({
@@ -217,6 +285,16 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       title: "Demandes d'acompte à traiter",
       detail: `${plural(i.pendingAdvances, "demande")} sans réponse`,
       href: `/rh/acomptes${e}&filtre=a_traiter`,
+      action: "Acomptes",
+    });
+  const unpaid = i.unpaidAdvances?.people ?? [];
+  if (unpaid.length)
+    out.push({
+      key: "acomptes-non-verses",
+      severity: "orange",
+      title: "Acomptes accordés, versement non noté",
+      detail: `${plural(unpaid.length, "acompte")} (${names(unpaid)}) : déduit${unpaid.length > 1 ? "s" : ""} de la paie de ce mois. Notez la date de versement, ou supprimez l'acompte s'il n'a pas été remis.`,
+      href: `/rh/acomptes${e}&filtre=acceptes&mois=${i.unpaidAdvances!.month}`,
       action: "Acomptes",
     });
   const ns = i.noShows.filter((x) => x.count > 0);
@@ -261,6 +339,17 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       action: "Fiche",
     });
   // Navigo et transports : un justificatif à vérifier ne compte pas encore dans la paie ; un mois sans justificatif non plus.
+  // Les deux montants sont dans la colonne Transport : la direction choisit lequel garder (C02-187).
+  const tt = i.transportTwice ?? [];
+  if (tt.length)
+    out.push({
+      key: "transport_double",
+      severity: "orange",
+      title: "Transport compté deux fois",
+      detail: `${names(tt)} : un justificatif vérifié et un montant mensuel fixe de transports publics sur la fiche. Arrêtez l'un des deux`,
+      href: `/equipe/${tt[0]!.id}?onglet=contrats`,
+      action: "Voir la fiche",
+    });
   const tp = i.transportPending ?? [];
   if (tp.length)
     out.push({

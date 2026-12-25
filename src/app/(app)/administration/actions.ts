@@ -1,9 +1,10 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import {
   createCompany,
   updateCompany,
@@ -11,29 +12,35 @@ import {
   createHolding,
   deleteHolding,
   updateEstablishment,
+  sameSiretName,
 } from "@/lib/services/account/structure";
+import { saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
+import { SharedSettingError } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
+import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
 
 export type AdminState = { status: "idle" | "success" | "error"; message: string | null };
 
-async function run(fn: () => Promise<unknown>, ok: string): Promise<AdminState> {
+async function run<T>(fn: () => Promise<T>, ok: string | ((r: T) => string)): Promise<AdminState> {
   try {
-    await fn();
+    const r = await fn();
     revalidatePath("/", "layout");
-    return { status: "success", message: ok };
+    return { status: "success", message: typeof ok === "string" ? ok : ok(r) };
   } catch (e) {
+    if (e instanceof SharedSettingError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError)
-      return { status: "error", message: "Vous n'avez pas le droit de faire cette modification." };
+      return { status: "error", message: "Votre accès ne permet pas cette modification. Demandez à la direction." };
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
     if (
       e instanceof Error &&
       /duplicate key|holdings_pair_uq/.test(e.message + String((e as { cause?: unknown }).cause))
     )
       return { status: "error", message: "Cette participation existe déjà." };
-    if (e instanceof Error && !/^Failed query/.test(e.message)) return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[administration]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -59,14 +66,52 @@ export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage("structure.manage");
   return run(
-    () => updateCompany(s.ctx, String(f.get("companyId") ?? ""), companyFields(f)),
+    () =>
+      updateCompany(
+        s.ctx,
+        String(f.get("companyId") ?? ""),
+        {
+          ...companyFields(f),
+          // Une page ouverte avant ce champ ne l'envoie pas : l'information reste alors inchangée.
+          ...(f.has("holdingField") ? { isHolding: f.get("isHolding") === "on" } : {}),
+        },
+        undefined,
+        champsInchanges(f),
+      ),
     "Fiche de la société enregistrée.",
   );
 }
+
+/** Exercice, impôt sur les sociétés et date de DSN : lus par le bénéfice, le pré-bilan et les dates à payer (C07-053). */
+export async function saveCompanyFiscalAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  return run(
+    () =>
+      saveCalendarSettings(
+        s.ctx,
+        {
+          companyId: String(f.get("companyId") ?? ""),
+          fiscalYearEndMonth: String(f.get("fiscalYearEndMonth") ?? ""),
+          corporateTax: String(f.get("corporateTax") ?? "") as "oui",
+          dsnDay: String(f.get("dsnDay") ?? "") as "5",
+        },
+        undefined,
+        champsInchanges(f),
+      ),
+    "Exercice et impôt enregistrés.",
+  );
+}
+
+/** « Établissement créé. » et, si un autre restaurant du compte porte le même SIRET, un avertissement (rien n'est refusé). */
+const siretTwin = async (ctx: AccessContext, e: { id: string; siret: string | null }) =>
+  sameSiretName(ctx, e).catch(logged("administration/siret", null));
+const siretNote = (twin: string | null) => (twin ? ` Attention : « ${twin} » porte déjà ce SIRET.` : "");
+
 /** Champs communs à la création et à la modification d'un établissement (IDCC : liste courte ou « autre » + numéro). */
 function establishmentFields(f: FormData) {
   const idcc = parseIdccChoice(String(f.get("idccChoice") ?? ""), String(f.get("idccOther") ?? ""));
-  if ("error" in idcc) throw new Error(idcc.error);
+  if ("error" in idcc) throw new DomainError(idcc.error);
   return {
     name: String(f.get("name") ?? ""),
     kind: String(f.get("kind") ?? "restaurant") as "restaurant",
@@ -81,13 +126,23 @@ function establishmentFields(f: FormData) {
   };
 }
 
+/** La convention tient en deux champs (liste, puis numéro « autre ») : elle est inchangée si aucun des deux n'a bougé. */
+function establishmentUntouched(f: FormData): ReadonlySet<string> {
+  const same = champsInchanges(f);
+  return same.has("idccChoice") && same.has("idccOther") ? new Set([...same, "idcc"]) : same;
+}
+
 export async function createEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
   f = asForm(f);
   const s = await requirePage("structure.manage");
   return uneSeuleFois(f, s.ctx.userId, () =>
     run(
-      () => createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
-      "Établissement créé.",
+      async () =>
+        siretTwin(
+          s.ctx,
+          await createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
+        ),
+      (twin) => `Établissement créé.${siretNote(twin)}`,
     ),
   );
 }
@@ -96,8 +151,18 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
   f = asForm(f);
   const s = await requirePage("structure.manage");
   return run(
-    () => updateEstablishment(s.ctx, String(f.get("establishmentId") ?? ""), establishmentFields(f)),
-    "Fiche de l'établissement enregistrée.",
+    async () =>
+      siretTwin(
+        s.ctx,
+        await updateEstablishment(
+          s.ctx,
+          String(f.get("establishmentId") ?? ""),
+          establishmentFields(f),
+          undefined,
+          establishmentUntouched(f),
+        ),
+      ),
+    (twin) => `Fiche de l'établissement enregistrée.${siretNote(twin)}`,
   );
 }
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {

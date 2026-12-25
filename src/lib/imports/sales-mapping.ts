@@ -7,10 +7,15 @@
  * Aucune hypothèse sur un format natif de caisse (Cashpad ou autre) : les suggestions viennent seulement des noms de
  * colonnes, et c'est l'utilisateur qui valide l'association la première fois.
  */
+import { valeurDe } from "@/lib/format/dictionnaire";
 import Papa from "papaparse";
+import { MAX_IMPORT_COLUMNS, TOO_WIDE, parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance/money";
+import { addDays } from "@/lib/finance/recurrence";
+import { pluriel } from "@/lib/format/pluriel";
+import { SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
 import {
   HEADER_ALIASES,
   MAX_IMPORT_BYTES,
@@ -158,6 +163,8 @@ export function sniffCsv(content: string): SniffResult {
     skipEmptyLines: "greedy",
     delimitersToGuess: [";", ",", "\t", "|"],
   });
+  if ((parsed.data[0]?.length ?? 0) > MAX_IMPORT_COLUMNS)
+    return { headers: [], delimiter: ";", rowCount: 0, sample: [], errors: [{ line: 1, message: TOO_WIDE }] };
   const [head, ...rows] = parsed.data;
   const headers = (head ?? []).map((h) => String(h).trim());
   const errors: ImportIssue[] = parsed.errors
@@ -181,7 +188,13 @@ export function sniffCsv(content: string): SniffResult {
 /** Le fichier est-il déjà au format ALTAIR (v1 ou v2) ? Il faut les quatre colonnes obligatoires, sous un nom reconnu. */
 export function isAltairFormat(headers: readonly string[]): boolean {
   const known = new Set(
-    headers.map((h) => HEADER_ALIASES[normalizeHeader(h)] ?? V2_HEADER_ALIASES[normalizeHeader(h)]).filter(Boolean),
+    headers
+      .map(
+        (h) =>
+          valeurDe<string>(HEADER_ALIASES, normalizeHeader(h)) ??
+          valeurDe<string>(V2_HEADER_ALIASES, normalizeHeader(h)),
+      )
+      .filter(Boolean),
   );
   return ["date", "reference", "montant_ttc", "taux_tva"].every((k) => known.has(k as never));
 }
@@ -200,14 +213,16 @@ export function suggestMapping(headers: readonly string[]): SalesMapping {
       .replace(/[^a-z0-9_]/g, "_")
       .replace(/_+/g, "_")
       .replace(/^_|_$/g, "");
-    const target = (SYNONYMS[n] ?? HEADER_ALIASES[n] ?? V2_HEADER_ALIASES[n]) as
-      MappingTarget | "type_ligne" | undefined;
+    const target = (valeurDe<string>(SYNONYMS, n) ??
+      valeurDe<string>(HEADER_ALIASES, n) ??
+      valeurDe<string>(V2_HEADER_ALIASES, n)) as MappingTarget | "type_ligne" | undefined;
     if (!target || target === "type_ligne" || !TARGET_KEYS.has(target) || columns[target]) continue;
     columns[target] = h;
   }
   if (columns.date_heure && columns.date && columns.date === columns.date_heure) delete columns.date;
   const priceLike = columns.montant_ttc ? /prix|unit|pu_/i.test(normalizeHeader(columns.montant_ttc)) : false;
-  return { columns, amountMode: priceLike ? "unit_price" : "line_total", fixedVatRate: null };
+  // Sans colonne Quantité, « prix unitaire » serait refusé : une ligne vaut son prix (C19-126).
+  return { columns, amountMode: priceLike && columns.quantite ? "unit_price" : "line_total", fixedVatRate: null };
 }
 
 /** Problèmes bloquants d'une association (avant toute conversion). */
@@ -285,12 +300,11 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
   for (const msg of problems) errors.push({ line: 1, message: msg });
   if (errors.length) return { content: "", errors, warnings, rows: 0 };
   const text = content.replace(/^﻿/, "");
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t", "|"],
     transformHeader: (h) => h.trim(),
   });
+  if (!parsed) return { content: "", errors, warnings, rows: 0 };
   const outCols = V2_ORDER.filter((c) => !(c === "montant_ht" && m.amountMode === "unit_price")).filter(
     (c) =>
       c === "type_ligne" ||
@@ -300,6 +314,8 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
       m.columns[c as MappingTarget],
   );
   const lines = [outCols.join(";")];
+  let afterMidnight = 0,
+    noQuantity = 0;
   parsed.data.forEach((r, i) => {
     const line = i + 2;
     const get = (k: MappingTarget) => (m.columns[k] ? String(r[m.columns[k]!] ?? "").trim() : "");
@@ -309,7 +325,11 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
       if (m.columns.date_heure) {
         const raw = get("date_heure");
         const dt = raw ? parseDateTime(raw) : null;
-        if (!m.columns.date) v.date = dt?.date ?? "";
+        // C19-078 : la colonne « date et heure » donne l'instant de la vente. Une vente de 0 h à 5 h appartient à la soirée de
+        // la veille (journée de service), sinon la soirée est coupée en deux et le lendemain gonflé.
+        const night = !m.columns.date && !!dt?.time && Number(dt.time.slice(0, 2)) < SERVICE_DAY_CUTOFF_HOUR;
+        if (night) afterMidnight++;
+        if (!m.columns.date) v.date = dt ? (night ? addDays(dt.date, -1) : dt.date) : "";
         if (!m.columns.heure) v.heure = dt?.time ? dt.time.slice(0, 5) : "";
       }
       if (m.columns.taux_tva) v.taux_tva = normalizeVatCell(get("taux_tva"));
@@ -322,13 +342,23 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
             .mul(toDecimal(parseFrenchDecimal(qty), "quantité"))
             .round();
           v.montant_ttc = total.toFixed().replace(".", ",");
-        }
+        } else if (price) noQuantity++;
       }
     } catch (e) {
       errors.push({ line, message: (e as Error).message });
     }
     lines.push(outCols.map((c) => cell(v[c] ?? "")).join(";"));
   });
+  if (afterMidnight)
+    warnings.push({
+      line: 1,
+      message: `${pluriel(afterMidnight, "ligne vendue entre minuit et 5 h rattachée", "lignes vendues entre minuit et 5 h rattachées")} à la soirée de la veille.`,
+    });
+  if (noQuantity)
+    warnings.push({
+      line: 1,
+      message: `${pluriel(noQuantity, "ligne")} sans quantité : prix compté une seule fois.`,
+    });
   if (m.amountMode === "unit_price" && m.columns.montant_ht) {
     // Le HT du fichier serait unitaire : il n'est pas repris (le HT est recalculé depuis le TTC par l'import).
     warnings.push({

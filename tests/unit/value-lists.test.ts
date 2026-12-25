@@ -3,6 +3,7 @@
  * CHECK de la migration 0238) doit contenir exactement les codes que l'application propose à l'écran. Un code ajouté d'un
  * côté sans l'autre ferait refuser une saisie par la base, ou laisserait passer une valeur inconnue.
  */
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as L from "@/lib/db/value-lists";
 import { RESERVATION_SOURCES } from "@/lib/reservations/rules";
@@ -14,7 +15,7 @@ import { LEAD_SOURCES, ACTIVITY_KINDS } from "@/lib/commercial/rules";
 import { ESTABLISHMENT_KINDS } from "@/lib/compliance/rules";
 import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
 import { CONSENT_SOURCES } from "@/lib/services/reservations/customers";
-import { PHOTO_MODES } from "@/lib/services/team/clock";
+import { PHOTO_MODES } from "@/lib/services/team/clock-preuves";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 
 const codes = (xs: readonly { code: string }[]) => xs.map((x) => x.code).sort();
@@ -35,6 +36,22 @@ describe("listes fermées de la base = listes de l'application", () => {
     ["unités d'achat", L.PURCHASE_UNIT_CODES, sorted(PURCHASE_UNITS)],
   ])("%s", (_name, db, app) => {
     expect(sorted(db)).toEqual(app);
+  });
+
+  it("aucune liste connue n'est recopiée à la main dans le schéma : la copie vieillit seule (C12-020)", () => {
+    const known = Object.entries(L).flatMap(([name, v]): [string, readonly string[]][] =>
+      Array.isArray(v) ? [[name, v]] : [],
+    );
+    const copies: string[] = [];
+    for (const f of readdirSync("src/lib/db/schema"))
+      for (const m of readFileSync(`src/lib/db/schema/${f}`, "utf8").matchAll(/IN \(('[^)]*')\)/g)) {
+        const list = [...m[1]!.matchAll(/'([^']*)'/g)].map((x) => x[1]!);
+        for (const [name, codes] of known) {
+          const same = list.filter((c) => codes.includes(c)).length;
+          if (same >= 5 && same / Math.max(list.length, codes.length) > 0.8) copies.push(`${f} : ${name}`);
+        }
+      }
+    expect(copies).toEqual([]);
   });
 
   it("consentement : les choix de l'écran plus les origines automatiques", () => {

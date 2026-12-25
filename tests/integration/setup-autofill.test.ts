@@ -113,16 +113,19 @@ describe("fournisseurs repris de Pennylane", () => {
       thirdParty: third,
       date: "2026-11-0" + id.slice(-1),
     });
-    await db
-      .insert(schema.pennylaneRecords)
-      .values([
-        rec(A.ctx.organizationId, est, "f1", "Metro"),
-        rec(A.ctx.organizationId, est, "f2", "METRO "),
-        rec(A.ctx.organizationId, est, "f3", "Primeur Dupont"),
-        rec(A.ctx.organizationId, est, "c4", "Client SA", "customer_invoice"),
-        rec(A.ctx.organizationId, est, "f5", null),
-        rec(B.ctx.organizationId, estB, "b1", "Fournisseur B"),
-      ]);
+    await db.insert(schema.pennylaneRecords).values([
+      rec(A.ctx.organizationId, est, "f1", "Metro"),
+      rec(A.ctx.organizationId, est, "f2", "METRO "),
+      rec(A.ctx.organizationId, est, "f3", "Primeur Dupont"),
+      rec(A.ctx.organizationId, est, "c4", "Client SA", "customer_invoice"),
+      rec(A.ctx.organizationId, est, "f5", null),
+      // Facture retirée de Pennylane : son fournisseur n'est pas proposé (C19-210).
+      {
+        ...rec(A.ctx.organizationId, est, "f6", "Erreur de saisie"),
+        raw: { archived_at: "2026-01-02T10:00:00Z" },
+      },
+      rec(B.ctx.organizationId, estB, "b1", "Fournisseur B"),
+    ]);
     const c = await supplierCandidates(A.ctx);
     expect(c.map((x) => [x.name, x.invoices])).toEqual([
       ["Metro", 2],
@@ -234,5 +237,46 @@ describe("import de fichiers", () => {
       (await importEmployeesFile(A.ctx, { establishmentId: est, fileName: "x.csv", bytes: bad, dryRun: true }))
         .lines[0]!.message,
     ).toMatch(/illisible/);
+  });
+
+  it("salariés : homonymes nés à des dates différentes, zéros perdus par Excel, heures du mois refusées (C02-030 à 032)", async () => {
+    const run = (csv: string, dryRun: boolean) =>
+      importEmployeesFile(A.ctx, { establishmentId: est, fileName: "excel.csv", bytes: enc(csv), dryRun });
+    const csv =
+      "Prénom;Nom;Date de naissance;Téléphone;Code postal\nMohamed;Ali;01/02/1990;612345678;1000\nMohamed;Ali;05/06/1998;;\nMohamed;Ali;01/02/1990;;\nMohamed;Ali;;;\n";
+    expect((await run(csv, true)).lines.map((l) => l.status)).toEqual(["new", "new", "duplicate", "duplicate"]);
+    expect((await run(csv, false)).created).toBe(2);
+    const rows = await db
+      .select()
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, A.ctx.organizationId), eq(schema.employees.birthName, "Ali")));
+    expect(rows.map((e) => [e.birthDate, e.phone, e.postalCode]).sort()).toEqual([
+      ["1990-02-01", "+33612345678", "01000"],
+      ["1998-06-05", null, null],
+    ]);
+    expect((await run(csv, true)).lines.every((l) => l.status === "duplicate")).toBe(true);
+    const month =
+      "Prénom;Nom;Poste;Type de contrat;Date d'entrée;Heures;Taux\nInes;Roy;Serveur;CDI;01/12/2026;151,67;13\nPaul;Roy;Serveur;CDI;01/12/2026;35;13\n";
+    const lines = (await run(month, true)).lines;
+    expect(lines.map((l) => l.status)).toEqual(["error", "new"]);
+    expect(lines[0]!.message).toMatch(/par semaine, pas par mois/);
+  });
+});
+
+describe("import lancé deux fois au même instant", () => {
+  it("C07-079 : un seul passe, l'autre demande de relancer l'aperçu", async () => {
+    const bytes = enc("Prénom;Nom\nIris;Fictive\nOdin;Fictif\n");
+    // Connexions ouvertes d'avance : sans elles, le premier import finit avant que le second ne lise.
+    await Promise.all([1, 2, 3, 4].map(() => pool.query("select pg_sleep(0.05)")));
+    const r = await Promise.allSettled(
+      [1, 2].map(() =>
+        importEmployeesFile(A.ctx, { establishmentId: est, fileName: "equipe.csv", bytes, dryRun: false }),
+      ),
+    );
+    expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const non = r.find((x) => x.status === "rejected") as PromiseRejectedResult;
+    expect(String(non.reason.message)).toMatch(/vient de changer|Aucun nouveau salarié/);
+    const n = await db.select().from(schema.employees).where(eq(schema.employees.firstName, "Iris"));
+    expect(n).toHaveLength(1);
   });
 });

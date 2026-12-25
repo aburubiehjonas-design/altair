@@ -1,5 +1,5 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
@@ -8,7 +8,7 @@ import {
   listUnmappedLabels,
   since90Days,
 } from "@/lib/services/finance/sales-settings";
-import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: "Réglages des ventes" };
 const input =
   "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted";
 const small =
-  "inline-flex h-8 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+  "inline-flex h-8 shrink-0 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function SalesSettingsPage({
   searchParams,
@@ -55,12 +55,7 @@ export default async function SalesSettingsPage({
       <PageHeader
         eyebrow="ALTAIR Ventes"
         title="Réglages des ventes"
-        description="Familles de reporting et horaires de service. Ils s'appliquent à la lecture des ventes importées, y compris le passé : aucune vente n'est modifiée, chaque changement est inscrit au journal."
-        actions={
-          <Link href="/ventes" className={buttonClass("secondary", "sm")}>
-            Retour à l&apos;import
-          </Link>
-        }
+        description="Vos familles de produits et vos horaires de service. Ils servent à lire toutes vos ventes, même passées : aucune vente n'est modifiée, et chaque changement est noté au journal."
       />
       {!canEdit && <Alert tone="info" title="Votre rôle permet la consultation des réglages, pas leur modification." />}
       {canEdit && !orgWide && (
@@ -72,12 +67,10 @@ export default async function SalesSettingsPage({
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
         <Card>
-          <CardTitle hint="Regroupent catégories et produits dans le reporting (Résultat › Ventes par famille).">
-            Familles
-          </CardTitle>
+          <CardTitle hint="Elles rangent vos produits dans Résultat › Ventes par famille.">Familles</CardTitle>
           {families.length === 0 ? (
             <EmptyState title="Aucune famille">
-              Sans famille, les ventes par famille restent « Donnée manquante ».
+              Sans famille, les ventes par famille restent «&nbsp;Donnée manquante&nbsp;».
               {canFamilies && (
                 <ActionForm
                   action={suggestedFamiliesAction}
@@ -101,9 +94,9 @@ export default async function SalesSettingsPage({
                     <>
                       <ActionForm
                         action={saveFamilyAction}
-                        hidden={{ id: f.id, sortOrder: String(f.sortOrder) }}
+                        hidden={{ id: f.id }}
                         submit="Renommer"
-                        className="flex flex-1 items-end gap-2 space-y-0"
+                        className="flex flex-1 basis-48 items-end gap-2 space-y-0"
                         buttonClass={small}
                       >
                         <label className="sr-only" htmlFor={`fam-${f.id}`}>
@@ -152,13 +145,17 @@ export default async function SalesSettingsPage({
             <p className="text-sm text-muted">Aucune correspondance.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className={`${tableClass} [&_th.text-right]:text-right`}>
+              <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
                 <thead>
                   <tr>
                     <th>Type</th>
                     <th>Libellé</th>
                     <th>Famille</th>
-                    {canFamilies && <th />}
+                    {canFamilies && (
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -173,6 +170,7 @@ export default async function SalesSettingsPage({
                             action={deleteRuleAction}
                             hidden={{ id: r.id }}
                             submit="Retirer"
+                            confirm={`Retirer « ${r.matchLabel} » ? Ses ventes, passées comprises, ne seront plus classées par cette correspondance.`}
                             className="space-y-0"
                             buttonClass={small}
                           />
@@ -181,7 +179,7 @@ export default async function SalesSettingsPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           )}
           {canFamilies && families.length > 0 && (
@@ -238,7 +236,7 @@ export default async function SalesSettingsPage({
       </div>
 
       <Card className="mt-6">
-        <CardTitle hint="Déduit le service d'une vente horodatée quand le fichier ne l'indique pas. Une plage peut passer minuit (22:00 → 02:00) ; deux plages ne se chevauchent pas.">
+        <CardTitle hint="Quand le fichier ne dit pas si c'était le midi ou le soir, ALTAIR le trouve avec l'heure de la vente. Un service peut finir après minuit (22:00 → 02:00) ; deux services ne se chevauchent pas.">
           Horaires de service
         </CardTitle>
         {scope.establishments
@@ -294,6 +292,7 @@ export default async function SalesSettingsPage({
                               action={deleteServiceAction}
                               hidden={{ id: p.id, establishmentId: e.id }}
                               submit="Supprimer"
+                              confirm={`Supprimer « ${p.name} » ? Les ventes, passées comprises, ne seront plus rangées dans ce service d'après leur heure.`}
                               className="space-y-0"
                               buttonClass={small}
                             />

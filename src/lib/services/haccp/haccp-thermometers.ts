@@ -12,6 +12,7 @@ import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { parseTemperature } from "@/lib/haccp/rules";
@@ -30,8 +31,15 @@ import {
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { organisationOuverte } from "@/lib/services/core/access";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
+import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -265,6 +273,10 @@ export async function recordThermometerCheck(
   const action = d.action as ThermoAction | null;
 
   return dbx.transaction(async (tx) => {
+    // C01-199 : « remplacé » touché sur deux tablettes à la fois créait deux thermomètres neufs.
+    const [cur] = await tx.select({ archivedAt: H.archivedAt }).from(H).where(eq(H.id, t.id)).for("update");
+    if (!cur || cur.archivedAt)
+      throw new HaccpError("Un collègue vient de retirer ou de remplacer ce thermomètre : rechargez la page.");
     const [row] = await tx
       .insert(C)
       .values({
@@ -303,6 +315,16 @@ export async function recordThermometerCheck(
           closedBy: ctx.userId,
         })
         .where(and(eq(schema.haccpCorrectiveActions.id, ca), isNull(schema.haccpCorrectiveActions.closedAt)));
+      // C01-085 : l'écart est clos par le geste de l'équipe ; sans ce message, le responsable ne savait pas que les relevés
+      // faits avec ce thermomètre étaient à revoir.
+      const managers = await membersWith(tx, ctx.organizationId, "haccp.manage", t.establishmentId, ctx.userId);
+      await dispatchNotification(tx, ctx.organizationId, managers, {
+        category: "hygiene",
+        kind: "thermometre_a_verifier",
+        title: `Thermomètre « ${t.name} » non fiable : écart de ${fmtT(r.deviation)}`,
+        body: `${thermoActionLabel(action)}. Les températures relevées avec lui depuis sa dernière vérification sont à revoir.`,
+        href: `/haccp/thermometres?e=${t.establishmentId}`,
+      });
       if (action === "retire" || action === "remplace") {
         await tx.update(H).set({ archivedAt: now }).where(eq(H.id, t.id));
         if (action === "remplace") {
@@ -343,7 +365,7 @@ export async function recordThermometerCheck(
 /** Annule une vérification saisie par erreur (responsable HACCP) : elle reste visible avec le motif. */
 export async function cancelThermometerCheck(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new HaccpError("Vérification introuvable.", { code: "introuvable" });
   const [row] = await dbx
@@ -367,6 +389,52 @@ export async function cancelThermometerCheck(ctx: AccessContext, id: string, rea
       entityType: "thermometer_check",
       entityId: id,
       after: { reason: why },
+    });
+    await closeForCancelledSourceTx(tx, ctx, { source: "thermometre", sourceIds: [id], why });
+    // C01-086 : la vérification annulée avait retiré le thermomètre ; il revient dans la liste. Le neuf créé avec elle est
+    // retiré s'il n'a jamais servi.
+    if (row.action !== "retire" && row.action !== "remplace") return;
+    const [back] = await tx
+      .update(H)
+      .set({ archivedAt: null })
+      .where(
+        and(eq(H.id, row.thermometerId), eq(H.organizationId, ctx.organizationId), eq(H.archivedAt, row.checkedAt)),
+      )
+      .returning({ id: H.id, name: H.name });
+    if (!back) return;
+    let removedId: string | null = null;
+    if (row.action === "remplace") {
+      const A = schema.auditLog;
+      const [log] = await tx
+        .select({ after: A.after })
+        .from(A)
+        .where(and(eq(A.organizationId, ctx.organizationId), eq(A.action, "thermometer.check"), eq(A.entityId, id)))
+        .limit(1);
+      const newId = (log?.after as { replacementId?: string | null } | undefined)?.replacementId;
+      if (newId)
+        removedId =
+          (
+            await tx
+              .update(H)
+              .set({ archivedAt: new Date() })
+              .where(
+                and(
+                  eq(H.id, newId),
+                  eq(H.organizationId, ctx.organizationId),
+                  isNull(H.archivedAt),
+                  sql`NOT EXISTS (SELECT 1 FROM ${C} k WHERE k.thermometer_id = ${newId})`,
+                ),
+              )
+              .returning({ id: H.id })
+          )[0]?.id ?? null;
+    }
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "thermometer.restore",
+      entityType: "haccp_thermometer",
+      entityId: back.id,
+      after: { name: back.name, cancelledCheckId: id, removedReplacementId: removedId },
     });
   });
 }
@@ -425,43 +493,60 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
     .where(
       and(
         isNull(H.archivedAt),
+        organisationOuverte(H.organizationId), // C16-126 : rien ne part d'une société suspendue
         sql`(${H.lastReminderAt} IS NULL OR ${H.lastReminderAt} < ${since})`,
         // Un thermomètre ajouté aujourd'hui n'est rappelé que le lendemain (le temps de le vérifier).
         sql`${H.createdAt} < ${new Date(now.getTime() - 86_400_000)}`,
       ),
     );
+  const suite = chacun("thermomètres");
+  // Tous vérifiés ou retirés depuis (C16-130) : le rappel ne reste pas « non lu ».
+  for (const w of await unreadReminders(dbx, "thermometre_a_verifier", now)) {
+    const est = w.est;
+    if (!est || !w.href) continue;
+    await suite.essayer(`établissement ${est}`, async () => {
+      const list = await thermometersOf(dbx, w.org, est, now);
+      if (!list.some((r) => r.status === "a_verifier" || r.status === "non_fiable"))
+        await settleNotifications(dbx, w.org, { kinds: ["thermometre_a_verifier"], title: w.title, href: w.href! });
+    });
+  }
   let sent = 0;
   for (const e of estRows) {
-    const names = (await thermometersOf(dbx, e.org, e.est, now)).filter(
-      (r) =>
-        (r.status === "a_verifier" || r.status === "non_fiable") &&
-        (!r.lastReminderAt || r.lastReminderAt < since) &&
-        r.createdAt.getTime() < now.getTime() - 86_400_000,
-    );
-    if (!names.length) continue;
-    await dbx.transaction(async (tx) => {
-      const who = await membersWith(tx, e.org, "haccp.manage", e.est);
-      await dispatchNotification(tx, e.org, who, {
-        category: "hygiene",
-        kind: "thermometre_a_verifier",
-        title:
-          names.length > 1
-            ? `${e.estName} : ${names.length} thermomètres à vérifier`
-            : `${e.estName} : thermomètre « ${names[0]!.name} » à vérifier`,
-        body: `${names.map((n) => `${n.name} (${n.status === "non_fiable" ? "non fiable" : n.last ? "plus d'un mois" : "jamais vérifié"})`).join(", ")}. Eau glacée, 3 minutes, la valeur doit être entre −1 et +1 °C.`,
-        href: `/haccp/thermometres?e=${e.est}`,
+    await suite.essayer(`établissement ${e.est}`, async () => {
+      const names = (await thermometersOf(dbx, e.org, e.est, now)).filter(
+        (r) =>
+          (r.status === "a_verifier" || r.status === "non_fiable") &&
+          r.createdAt.getTime() < now.getTime() - 86_400_000,
+      );
+      if (!names.some((r) => !r.lastReminderAt || r.lastReminderAt < since)) return;
+      await dbx.transaction(async (tx) => {
+        const who = await membersWith(tx, e.org, "haccp.manage", e.est);
+        const href = `/haccp/thermometres?e=${e.est}`;
+        // Le nouveau rappel nomme tous ceux à vérifier : il remplace le précédent, encore non lu (C16-141).
+        await settleNotifications(tx, e.org, { kinds: ["thermometre_a_verifier"], href });
+        await dispatchNotification(tx, e.org, who, {
+          category: "hygiene",
+          kind: "thermometre_a_verifier",
+          title:
+            names.length > 1
+              ? `${e.estName} : ${names.length} thermomètres à vérifier`
+              : `${e.estName} : thermomètre « ${names[0]!.name} » à vérifier`,
+          body: `${names.map((n) => `${n.name} (${n.status === "non_fiable" ? "non fiable" : n.last ? "plus d'un mois" : "jamais vérifié"})`).join(", ")}. Eau glacée, 3 minutes, la valeur doit être entre −1 et +1 °C.`,
+          href,
+        });
+        await tx
+          .update(H)
+          .set({ lastReminderAt: now })
+          .where(
+            inArray(
+              H.id,
+              names.map((n) => n.id),
+            ),
+          );
       });
-      await tx
-        .update(H)
-        .set({ lastReminderAt: now })
-        .where(
-          inArray(
-            H.id,
-            names.map((n) => n.id),
-          ),
-        );
+      sent++;
     });
-    sent++;
   }
+  suite.conclure();
   return sent;
 }

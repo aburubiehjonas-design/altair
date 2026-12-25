@@ -5,13 +5,18 @@ import { Money, formatEUR, addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ledgerEntryLines, listJournals, listLedgerEntries } from "@/lib/services/finance/accounting-ledger";
+import { PhoneTable } from "@/components/ui/phone-table";
+import { PennylaneError } from "@/lib/pennylane/client";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { loadScope } from "../../../scope-data";
 import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Écritures" };
+/** Montant d'un côté de l'écriture : vide à zéro, comme dans un journal comptable ; illisible : « Donnée manquante ». */
+const side = (v: string | null) =>
+  v === null ? "Donnée manquante" : Money.of(v).isZero() ? "" : formatEUR(Money.of(v));
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const field = "h-10 rounded-lg border border-border bg-surface px-2 text-sm text-fg";
 
 /** Écritures comptables lues dans Pennylane (lot 5), avec leurs lignes. Lecture seule. */
@@ -26,15 +31,19 @@ export default async function EntriesPage({
   const est = scope.establishmentIds[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const today = todayParis();
-  const from = ISO.test(one(sp.du)) ? one(sp.du) : addDays(today, -30);
-  const to = ISO.test(one(sp.au)) ? one(sp.au) : today;
+  const to = isCalendarDay(one(sp.au)) ? one(sp.au) : today;
+  const from = isCalendarDay(one(sp.du)) ? one(sp.du) : addDays(to, -30);
   const journal = /^\d+$/.test(one(sp.j)) ? one(sp.j) : "";
   const open = /^\d+$/.test(one(sp.voir)) ? one(sp.voir) : "";
   const [journals, listed] = await Promise.all([
     listJournals(s.ctx, est).catch(logged("comptable/ecritures", null)),
     listLedgerEntries(s.ctx, est, { from, to, journalId: journal, cursor: one(sp.c) || null }).then(
-      (value) => ({ value, error: false }),
-      () => ({ value: null, error: true }),
+      (value) => ({ value, error: null }),
+      // C19-073 : la vraie raison (jeton refusé, droit manquant, réseau, trop de lectures), pas toujours « le token ».
+      (e: unknown) => {
+        logged("comptable/ecritures", null)(e);
+        return { value: null, error: e instanceof PennylaneError ? e.message : "Réessayez dans un instant." };
+      },
     ),
   ]);
   const list = listed.value;
@@ -48,8 +57,14 @@ export default async function EntriesPage({
       <PageHeader eyebrow="Finance" title="Écritures" description="La comptabilité lue dans Pennylane." />
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="e" value={est} />
-        <input name="du" type="date" defaultValue={from} aria-label="Du" className={field} />
-        <input name="au" type="date" defaultValue={to} aria-label="Au" className={field} />
+        <label className="text-xs text-muted">
+          Du
+          <input name="du" type="date" defaultValue={from} className={`${field} mt-1 block w-full`} />
+        </label>
+        <label className="text-xs text-muted">
+          Au
+          <input name="au" type="date" defaultValue={to} className={`${field} mt-1 block w-full`} />
+        </label>
         <select name="j" defaultValue={journal} aria-label="Journal" className={field}>
           <option value="">Tous les journaux</option>
           {(journals ?? []).map((j) => (
@@ -61,8 +76,8 @@ export default async function EntriesPage({
         <button className="h-10 rounded-lg border border-border bg-surface px-3 text-sm font-semibold">Afficher</button>
       </form>
       {list === null ? (
-        <EmptyState title={error ? "Pennylane n'a pas répondu" : "Pennylane n'est pas relié"}>
-          {error ? "Le token doit avoir « Écritures comptables » et « Journaux » en lecture." : null}
+        <EmptyState title={error ? "Les écritures n'ont pas pu être lues" : "Pennylane n'est pas relié"}>
+          {error}
         </EmptyState>
       ) : list.entries.length ? (
         <Card className="p-0">
@@ -84,38 +99,43 @@ export default async function EntriesPage({
                   </div>
                   <span className="text-xs text-accent">{open === e.id ? "Fermer" : "Détail"}</span>
                 </Link>
+                {open === e.id && !lines && (
+                  <p className="px-4 pb-3 text-sm text-muted" role="status">
+                    Le détail n&apos;a pas pu être lu dans Pennylane. Réessayez dans un instant.
+                  </p>
+                )}
                 {open === e.id && lines && (
-                  <table className="mx-4 mb-3 w-[calc(100%-2rem)] text-sm" data-lines>
-                    <thead>
-                      <tr className="text-left text-xs text-muted">
-                        <th className="py-1 font-medium">Compte</th>
-                        <th className="py-1 font-medium">Libellé</th>
-                        <th className="py-1 text-right font-medium">Débit</th>
-                        <th className="py-1 text-right font-medium">Crédit</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lines.map((l, i) => (
-                        <tr key={i} className="border-t border-border/60">
-                          <td className="num py-1.5">{l.account ?? "—"}</td>
-                          <td className="py-1.5">{l.label}</td>
-                          <td className="num py-1.5 text-right">
-                            {Money.of(l.debit).isZero() ? "" : formatEUR(Money.of(l.debit))}
-                          </td>
-                          <td className="num py-1.5 text-right">
-                            {Money.of(l.credit).isZero() ? "" : formatEUR(Money.of(l.credit))}
-                          </td>
+                  <div className="px-4 pb-3">
+                    <PhoneTable className="w-full text-sm" data-lines>
+                      <thead>
+                        <tr className="text-left text-xs text-muted">
+                          <th className="py-1 font-medium">Compte</th>
+                          <th className="py-1 font-medium">Libellé</th>
+                          <th className="py-1 text-right font-medium">Débit</th>
+                          <th className="py-1 text-right font-medium">Crédit</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {lines.map((l, i) => (
+                          <tr key={i} className="border-t border-border/60">
+                            <td className="num py-1.5">{l.account ?? "—"}</td>
+                            <td className="py-1.5">{l.label}</td>
+                            <td className="num py-1.5 text-right">{side(l.debit)}</td>
+                            <td className="num py-1.5 text-right">{side(l.credit)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </PhoneTable>
+                  </div>
                 )}
               </li>
             ))}
           </ul>
         </Card>
       ) : (
-        <EmptyState title="Aucune écriture sur la période" />
+        <EmptyState title={from > to ? "La date de début est après la date de fin" : "Aucune écriture sur la période"}>
+          {from > to ? "Échangez les deux dates, puis relancez." : "Essayez une période plus longue."}
+        </EmptyState>
       )}
       {list?.next && (
         <div className="mt-4 flex justify-end">

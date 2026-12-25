@@ -8,7 +8,7 @@ import { CircleCheck, TriangleAlert, X } from "lucide-react";
  * la barre du téléphone, 5 secondes. `ToastHost` est posé une fois dans la mise en page racine.
  */
 type Ton = "ok" | "erreur";
-type Toast = { id: number; text: string; ton: Ton };
+type Toast = { id: number; text: string; ton: Ton; ms: number };
 let current: Toast | null = null;
 let seq = 0;
 const listeners = new Set<() => void>();
@@ -22,12 +22,21 @@ const subscribe = (l: () => void) => {
   };
 };
 
-export function showToast(text: string, ton: Ton = "ok"): void {
-  current = { id: ++seq, text, ton };
+/** Rend le numéro du message, pour le retirer avant la fin (`hideToast`). */
+export function showToast(text: string, ton: Ton = "ok", ms = ton === "erreur" ? 12_000 : 5000): number {
+  current = { id: ++seq, text, ton, ms };
   emit();
+  return seq;
 }
 
-const hide = (id: number) => {
+/** Ajoute une phrase au message déjà affiché, sans l'effacer (« Réglages enregistrés. Votre saisie est retrouvée. »). */
+export function joindreToast(text: string, ton: Ton = "ok", avant = false): void {
+  const deja = current;
+  if (!deja) showToast(text, ton);
+  else showToast(avant ? `${text} ${deja.text}` : `${deja.text} ${text}`, deja.ton === "erreur" ? deja.ton : ton);
+}
+
+export const hideToast = (id: number) => {
   if (current?.id === id) {
     current = null;
     emit();
@@ -49,7 +58,7 @@ export function ToastHost() {
   );
   useEffect(() => {
     if (!t) return;
-    const timer = setTimeout(() => hide(t.id), t.ton === "erreur" ? 12_000 : 5000);
+    const timer = setTimeout(() => hideToast(t.id), t.ms);
     return () => clearTimeout(timer);
   }, [t]);
   return (
@@ -57,12 +66,14 @@ export function ToastHost() {
       role="status"
       aria-live="polite"
       data-toast-host
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+1rem)] z-[60] flex justify-center px-4 lg:bottom-6 print:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+1rem)] z-[60] flex justify-center px-4 lg:bottom-[calc(var(--tabbar-h,0px)+1.5rem)] print:hidden"
     >
       {t && (
         <div
           key={t.id}
           data-toast
+          // Posé sur le bouton du bas de l'écran : un toucher n'importe où l'efface, sans viser la croix (appli HACCP, tour 25).
+          onClick={() => hideToast(t.id)}
           className="pointer-events-auto flex max-w-[min(560px,100%)] animate-pop items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-sm font-medium text-white shadow-float"
         >
           {t.ton === "erreur" ? (
@@ -74,7 +85,7 @@ export function ToastHost() {
           <span data-toast-text={t.text} className="min-w-0 flex-1 before:content-[attr(data-toast-text)]" />
           <button
             type="button"
-            onClick={() => hide(t.id)}
+            onClick={() => hideToast(t.id)}
             aria-label="Fermer"
             className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/10 pointer-coarse:h-11 pointer-coarse:w-11"
           >

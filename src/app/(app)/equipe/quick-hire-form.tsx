@@ -41,11 +41,16 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
   const boss = kind === "dirigeant";
   const [position, setPosition] = useState("");
   const err = (k: string) => (fe[k] ? <p className="mt-1 text-xs text-danger">{fe[k]}</p> : null);
-  const pickPosition = (v: string) => {
-    const pos = hcrPosition(v);
-    if (!pos || rate.trim()) return;
-    const m = minimumHourlyOn(pos.level, pos.step, /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : today());
-    if (m) setRate(fr(m.hourlyGross));
+  // Minimum proposé par ALTAIR : tant que personne ne l'a corrigé, il suit le poste et la date. Il restait celui du
+  // premier poste choisi, donc trop bas pour un poste mieux classé (C02-135).
+  const [proposed, setProposed] = useState("");
+  const propose = (posLabel: string, on: string) => {
+    const pos = hcrPosition(posLabel);
+    if (!pos || (rate.trim() && rate !== proposed)) return;
+    const m = minimumHourlyOn(pos.level, pos.step, /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : today());
+    if (!m) return;
+    setRate(fr(m.hourlyGross));
+    setProposed(fr(m.hourlyGross));
   };
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-5" data-quick-hire>
@@ -91,7 +96,7 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
             value={position}
             onChange={(e) => {
               setPosition(e.target.value);
-              if (!boss) pickPosition(e.target.value);
+              if (!boss) propose(e.target.value, start);
             }}
             aria-invalid={!!fe.position}
           >
@@ -146,7 +151,10 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
             name="startDate"
             type="date"
             value={start}
-            onChange={(e) => setStart(e.target.value)}
+            onChange={(e) => {
+              setStart(e.target.value);
+              if (!boss) propose(position, e.target.value);
+            }}
             aria-invalid={!!fe.startDate}
           />
           {err("startDate")}
@@ -226,6 +234,7 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
           <span className="block text-xs text-muted">
             Il y voit son planning et complète lui-même sa date de naissance, son adresse, sa sécurité sociale et son
             IBAN. Vous êtes prévenu pour vérifier.
+            {!email.trim() && " Notez d'abord son e-mail."}
           </span>
         </span>
       </label>

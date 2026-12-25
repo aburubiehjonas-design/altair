@@ -200,11 +200,11 @@ export default async function parcours({ browser, step, shot, owner }) {
       // Tour 4 HACCP 100/100 (v0.784) : au téléphone, le formulaire d'ajout est replié sous la liste.
       await p.click("summary:has-text('Brancher une nouvelle sonde')");
       await p.fill("#sn-name", "Sonde e2e");
-      await p.click("button:has-text('Créer la sonde et son jeton')");
+      await p.click("button:has-text('Créer la sonde et sa clé')");
       await p.getByText("Sonde « Sonde e2e » ajoutée.").waitFor();
       assert.match(await p.getByLabel("Lien à copier").inputValue(), /^alts_/);
       await p.reload();
-      const row = p.locator("tr", { hasText: "Sonde e2e" });
+      const row = p.locator("[data-sondes] li", { hasText: "Sonde e2e" });
       await row.getByLabel("Température de démonstration").fill("9");
       await row.locator("button:has-text('Envoyer une mesure de démonstration')").click();
       await row.getByText("Mesure hors plage enregistrée : action corrective ouverte au registre.").waitFor();
@@ -214,6 +214,9 @@ export default async function parcours({ browser, step, shot, owner }) {
       await pick();
       const card = p.locator("section", { hasText: "Mesure de la sonde « Sonde e2e »" });
       // v0.611 (HX-01) : mesure choisie en un geste ; une sonde hors plage se clôt après retour dans la plage ou produits déplacés/jetés.
+      // C01-036 : seul le premier écart est déplié.
+      if (await card.getByText("Dire ce qui a été fait").isVisible())
+        await card.getByText("Dire ce qui a été fait").click();
       await card.getByText("Produits mis dans un autre froid").click();
       await card.getByLabel("En quelques mots").fill("Porte refermée, produits contrôlés à cœur (e2e)");
       await card.getByRole("button", { name: "Clore l'écart" }).click();
@@ -419,6 +422,7 @@ export default async function parcours({ browser, step, shot, owner }) {
       );
       return Buffer.from(await d.save());
     })();
+    await p.getByText("Ajouter le devis du réparateur").click();
     await p.setInputFiles("#qf-doc", { name: "devis.pdf", mimeType: "application/pdf", buffer: quotePdf });
     await p.fill("#qf-r", "Lavage Pro Service");
     await p.getByRole("button", { name: "Ajouter le devis" }).click();
@@ -427,6 +431,7 @@ export default async function parcours({ browser, step, shot, owner }) {
     await p.locator('[data-quote="valide"]').waitFor();
     await p.locator('[data-stage="valide"]').waitFor();
     await shot(p, "49b-maintenance-devis-valide");
+    await p.getByText("Noter une intervention").click();
     await p.fill("#in-desc", "Résistance de rinçage remplacée");
     await p.fill("#in-c", "245,80");
     await p.getByRole("button", { name: "Enregistrer l'intervention" }).click();

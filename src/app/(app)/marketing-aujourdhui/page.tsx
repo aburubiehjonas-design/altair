@@ -1,5 +1,8 @@
+import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
+import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Camera, MapPin, Megaphone, MessageSquareText, QrCode } from "lucide-react";
 import { monthShort } from "@/lib/reputation/trend";
@@ -14,6 +17,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/compone
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Stars } from "@/components/ui/stars";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -33,6 +37,9 @@ export default async function MarketingTodayPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
+  // Ni les avis ni le marketing : page « Accès refusé » au lieu d'une erreur (chantier 13, C13-004).
+  if (!hasPermission(s.ctx, "reviews.view") && !hasPermission(s.ctx, "marketing.view"))
+    redirect("/acces-refuse?permission=marketing.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -44,6 +51,7 @@ export default async function MarketingTodayPage({
   const e = `e=${est.id}`;
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         eyebrow={`Marketing · ${est.name}`}
         title="Aujourd'hui"
@@ -61,7 +69,7 @@ export default async function MarketingTodayPage({
       {t.alerts.length > 0 && (
         <div className="mb-4 space-y-2" data-today-alerts>
           {t.alerts.map((a) => (
-            <Link key={a.text} href={a.href} className="block">
+            <Link key={a.text} href={lienEtablissement((inApp && a.appHref) || a.href, est.id)} className="block">
               <Alert tone={a.tone} title={a.text} />
             </Link>
           ))}
@@ -70,7 +78,7 @@ export default async function MarketingTodayPage({
 
       <nav
         aria-label="Gestes rapides"
-        className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5"
+        className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5 max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
         data-today-actions
       >
         {t.social && manageSocial && (
@@ -86,24 +94,28 @@ export default async function MarketingTodayPage({
           </Link>
         )}
         {t.reviews && (
-          <Link href="/reputation?f=a_repondre" className={`${big} relative`} data-today-reply>
+          <Link
+            href={`/reputation?f=${t.toReviewCount > 0 ? "a_relire" : "a_repondre"}&${e}`}
+            className={`${big} relative`}
+            data-today-reply
+          >
             {t.toReviewCount > 0 && (
               <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white">
                 {t.toReviewCount}
               </span>
             )}
             <MessageSquareText aria-hidden className="h-6 w-6" />
-            Répondre aux avis
+            {hasPermission(s.ctx, "reviews.manage") ? "Répondre aux avis" : "Avis à répondre"}
           </Link>
         )}
         {t.reviews && hasPermission(s.ctx, "reviews.manage") && (
-          <Link href="/reputation/actualites/nouvelle" className={big}>
+          <Link href={`/reputation/actualites/nouvelle?${e}`} className={big}>
             <Megaphone aria-hidden className="h-6 w-6" />
             Actualité Google
           </Link>
         )}
         {t.reviews && !inApp && (
-          <Link href="/reputation/fiche" className={big}>
+          <Link href={`/reputation/fiche?${e}`} className={big}>
             <MapPin aria-hidden className="h-6 w-6" />
             Ma fiche Google
           </Link>
@@ -117,11 +129,12 @@ export default async function MarketingTodayPage({
             {t.groups.next.map((g) => (
               <li key={g.id}>
                 <Link href={`/groupes/${g.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
-                  <span className="num w-20 shrink-0 font-semibold">
+                  <span className="num w-24 shrink-0 whitespace-nowrap font-semibold">
                     {frDay(g.day)} {g.time.slice(0, 5)}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {g.name} · {g.pax} couverts
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2">{g.name}</span>
+                    <span className="block text-xs text-muted">{pluriel(g.pax, "couvert")}</span>
                   </span>
                   {g.toValidate && <Badge tone="warning">À valider</Badge>}
                 </Link>
@@ -149,15 +162,14 @@ export default async function MarketingTodayPage({
               {t.posts.map((p) => (
                 <li key={p.id}>
                   <Link href={`/reseaux-sociaux/${p.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
-                    <span className="num w-20 shrink-0 font-semibold">
+                    <span className="num w-24 shrink-0 whitespace-nowrap font-semibold">
                       {frDay(p.day)} {p.time}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{p.caption}</span>
-                    {p.status === "a_valider" ? (
-                      <Badge tone="warning">À valider</Badge>
-                    ) : (
-                      <span className="text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
-                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2">{p.caption}</span>
+                      <span className="block text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
+                    </span>
+                    {p.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
                   </Link>
                 </li>
               ))}
@@ -176,7 +188,7 @@ export default async function MarketingTodayPage({
           {t.reviews && (
             <>
               <Card className="mb-4" data-today-review={t.toReviewCount}>
-                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles, dans une autre langue) et avis 1-2 ★ du dernier mois sans réponse.">
+                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles) ou non prises par Google, et avis 1-2 ★ du dernier mois sans réponse.">
                   {t.toReviewCount === 0
                     ? "Aucun avis à relire"
                     : `${t.toReviewCount.toLocaleString("fr-FR")} avis à relire`}
@@ -187,12 +199,24 @@ export default async function MarketingTodayPage({
                       <li key={r.id}>
                         <Link href={`/reputation/${r.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
                           <Stars n={r.rating} />
-                          <span className="font-semibold">{r.author ?? "Client"}</span>
-                          <span className="min-w-0 flex-1 truncate text-muted">{r.text ?? "(sans texte)"}</span>
+                          <span dir="auto" className="font-semibold">
+                            {r.author ?? "Client"}
+                          </span>
+                          <span dir="auto" className="min-w-0 flex-1 truncate text-muted">
+                            {r.text ?? "(sans texte)"}
+                          </span>
                         </Link>
                       </li>
                     ))}
                   </ul>
+                )}
+                {t.toReviewCount > t.toReview.length && (
+                  <Link
+                    href={`/reputation?f=a_relire&${e}`}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+                  >
+                    Voir les {t.toReviewCount.toLocaleString("fr-FR")}
+                  </Link>
                 )}
               </Card>
 
@@ -258,17 +282,19 @@ export default async function MarketingTodayPage({
             </Card>
           )}
 
-          <Link
-            href={`/marketing-aujourdhui/publicite?${e}`}
-            className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
-            data-today-ads
-          >
-            Publicité : dépenses lues et budget prévu
-          </Link>
-          {scope.establishments.length > 1 && (
+          {hasPermission(s.ctx, "marketing.view") && (
+            <Link
+              href={`/marketing-aujourdhui/publicite?${e}`}
+              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-2"
+              data-today-ads
+            >
+              Publicité : dépenses lues et budget prévu
+            </Link>
+          )}
+          {scope.establishments.length > 1 && hasPermission(s.ctx, "marketing.view") && (
             <Link
               href="/marketing-aujourdhui/campagnes"
-              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-2"
               data-today-campaigns
             >
               Campagnes du groupe : écrire une fois, chaque établissement valide
@@ -277,7 +303,7 @@ export default async function MarketingTodayPage({
 
           {t.bookings && (
             <Card className="mb-4" data-today-bookings={t.bookings.total}>
-              <CardTitle hint="30 derniers jours. Liens « Réserver » suivis : Réservations › Horaires.">
+              <CardTitle hint="30 derniers jours. Liens « Réserver » suivis par ALTAIR.">
                 D&apos;où viennent les réservations
               </CardTitle>
               <ul className="mt-2 space-y-1 text-sm">

@@ -105,7 +105,8 @@ export function purchasingTabs(path: string, opts: PurchasingTabsOptions | null)
   // les fiches techniques passent alors dans « Plus » (menu Achats). La tablette appairée, sans menu, les garde en bas.
   const recipes = opts.recipes && (opts.tablet || !opts.inventory);
   return [
-    "/achats/catalogue",
+    // Sans droit sur le stock (rôle « Finance »), « Commander » serait refusé : la liste des commandes à la place (C08-081).
+    opts.inventory ? "/achats/catalogue" : "/achats/commandes",
     "/achats/receptions",
     "/achats/accueil",
     ...(opts.inventory ? ["/stocks/inventaires"] : []),
@@ -331,7 +332,7 @@ export function TabBar({
                 <NavIcon name={t.iconName ?? ""} className="h-5 w-5" />
               )}
             </span>
-            <span className="max-w-full truncate px-0.5">{t.label}</span>
+            <span className="max-w-full truncate px-0.5 max-[359px]:px-0 max-[359px]:tracking-tighter">{t.label}</span>
           </Link>
         );
       })}
@@ -390,7 +391,7 @@ function UnifiedTabBar({
         >
           <NavIcon name={t.iconName} className="h-5 w-5" />
         </span>
-        <span className="max-w-full truncate px-0.5">{t.label}</span>
+        <span className="max-w-full truncate px-0.5 max-[359px]:px-0 max-[359px]:tracking-tighter">{t.label}</span>
       </Link>
     );
   };
@@ -478,7 +479,7 @@ const MODULE_LABELS: Record<string, string> = {
 function ModuleTabBar({ hrefs, path, more }: { hrefs: string[]; path: string; more: boolean }) {
   const current =
     activeTab(path, hrefs) ??
-    (path.startsWith("/achats/commandes")
+    (path.startsWith("/achats/commandes") && hrefs.includes("/achats/catalogue")
       ? "/achats/catalogue"
       : path.startsWith("/fournisseurs") || path.startsWith("/achats")
         ? "/achats/accueil"
@@ -500,7 +501,7 @@ function ModuleTabBar({ hrefs, path, more }: { hrefs: string[]; path: string; mo
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-xl text-tab font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}
+            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-xl couche:flex-row couche:gap-2 text-tab font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}
           >
             {href === "/achats/accueil" ? (
               <AltairMark className="h-7 w-7 shrink-0" title="" />
@@ -514,7 +515,7 @@ function ModuleTabBar({ hrefs, path, more }: { hrefs: string[]; path: string; mo
       {more && (
         <label
           htmlFor="nav-toggle"
-          className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-tab font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
+          className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-xl couche:flex-row couche:gap-2 text-tab font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
           data-module-more
         >
           <Menu className="h-6 w-6 shrink-0" aria-hidden />

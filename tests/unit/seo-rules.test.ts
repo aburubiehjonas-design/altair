@@ -67,8 +67,14 @@ describe("référencement : règles", () => {
   });
   it("fiche texte, mots-clés et description proposés", () => {
     expect(plainProfile(base)).toContain("Adresse : 1 rue de la Paix, 75002 Paris");
-    expect(suggestKeywords("Paris", ["Française"])).toContain("restaurant française Paris");
+    expect(suggestKeywords("Paris", ["Française"])).toContain("restaurant français Paris");
     expect(suggestKeywords(null, [])).toEqual([]);
+    // Tour 27 : pas de mot doublé, « au Havre », et « ouvert dimanche » seulement si le restaurant l'est.
+    const k = suggestKeywords("Le Havre", ["Restaurant italien", "Restaurant"], true);
+    expect(k).toContain("restaurant italien Le Havre");
+    expect(k).toContain("où manger au Havre");
+    expect(k.join("|")).not.toMatch(/restaurant restaurant|dimanche/);
+    expect(suggestKeywords("Paris", []).join("|")).toContain("ouvert dimanche");
     expect(draftDescription(base)).toContain("à Paris");
   });
   it("audit : score pondéré, annuaire à corriger quand l'information change", () => {
@@ -88,6 +94,15 @@ describe("référencement : règles", () => {
     });
     const sc = auditScore(full);
     expect(sc.earned).toBe(sc.total);
+    // La même description écrite sans accent cite bien la ville et la cuisine (comme la page Mots-clés).
+    const bare = auditChecks({
+      input: { ...base, city: "Orléans", cuisines: ["crêperie"], description: "Creperie bretonne a Orleans." },
+      listings: [],
+      reviewUrl: null,
+      recentReviews: 0,
+      repliedRecentReviews: 0,
+    });
+    expect(bare.find((c) => c.code === "local_words")!.ok).toBe(true);
     const stale = auditChecks({
       input: base,
       listings: [{ directory: "google", status: "en_ligne", stale: true }],

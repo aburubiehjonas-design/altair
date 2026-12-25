@@ -53,6 +53,13 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(o.tables.find((t) => t.name === "employees")!.rls).toBe(true);
   });
 
+  it("compteurs de PostgreSQL perdus après un arrêt brutal : jamais « 0 ligne » pour une table remplie (C14-031)", async () => {
+    await pool.query("ANALYZE employees");
+    await pool.query("SELECT pg_stat_reset_single_table_counters('employees'::regclass)");
+    const o = await dbOverview(admin.userId);
+    expect(o.tables.find((t) => t.name === "employees")!.rows).toBe(1);
+  });
+
   it("fiche d'une table : jamais de valeur personnelle ni secrète, ouverture journalisée une fois par heure", async () => {
     const t = await dbTable(admin.userId, "employees");
     const flat = JSON.stringify(t.preview);
@@ -82,7 +89,7 @@ describe("Admin ALTAIR › Base de données", () => {
   it("santé : les règles de rangement sont toutes respectées sur une base neuve", async () => {
     const h = await dbHealth(admin.userId);
     const bad = h.rules.filter(
-      (r) => ["index", "float", "argent", "fuseau", "date", "rls", "domaine"].includes(r.key) && r.count,
+      (r) => ["index", "float", "argent", "fuseau", "date", "rls", "restaurants", "domaine"].includes(r.key) && r.count,
     );
     expect(bad.map((r) => `${r.key}: ${r.examples.join(", ")}`)).toEqual([]);
     expect(h.personal).toBeGreaterThan(100);
@@ -96,6 +103,56 @@ describe("Admin ALTAIR › Base de données", () => {
     const mine = await dbActivity(admin.userId, { org: client.org.id });
     expect(mine.events.every((e) => e.orgId === client.org.id)).toBe(true);
     expect(all.orgs.some((o) => o.id === client.org.id)).toBe(true);
+  });
+
+  it("qui a fait quoi : la recherche comprend les mots affichés, accents compris ou non (C14-141)", async () => {
+    for (const q of ["Société", "societe", "company"]) {
+      const { events } = await dbActivity(admin.userId, { org: client.org.id, q });
+      expect(events.some((e) => e.entityType === "company")).toBe(true);
+    }
+    expect((await dbActivity(admin.userId, { q: "mot introuvable" })).events).toEqual([]);
+  });
+
+  it("sources : connecteur débranché exprès, client suspendu ou supprimé jamais comptés en erreur (C14-056)", async () => {
+    const IC = schema.integrationConnections;
+    const read = async () => (await dbSources(admin.userId)).connectors.find((c) => c.provider === "pennylane");
+    const org = (v: Partial<typeof schema.organizations.$inferInsert>) =>
+      db.update(schema.organizations).set(v).where(eq(schema.organizations.id, client.org.id));
+    await db
+      .insert(IC)
+      .values({ organizationId: client.org.id, provider: "pennylane", status: "error", lastError: "Refusé" });
+    expect(await read()).toMatchObject({ orgs: 1, connected: 0, errors: 1 });
+    await org({ suspendedAt: new Date() });
+    expect(await read()).toBeUndefined();
+    await org({ suspendedAt: null, deletedAt: new Date() });
+    expect(await read()).toBeUndefined();
+    await org({ deletedAt: null });
+    await db.update(IC).set({ status: "disabled" }).where(eq(IC.organizationId, client.org.id));
+    expect(await read()).toBeUndefined();
+  });
+
+  it("sources : dernier résultat et tablettes des clients ouverts seulement (C14-087)", async () => {
+    const IC = schema.integrationConnections;
+    const other = await makeTenant("Brasserie");
+    await db.insert(IC).values({ organizationId: other.org.id, provider: "cashpad", status: "connected" });
+    const run = (organizationId: string, outcome: string, at: string) =>
+      db.insert(schema.integrationSyncRuns).values({
+        organizationId,
+        provider: "cashpad",
+        trigger: "auto",
+        outcome,
+        startedAt: new Date(at),
+        finishedAt: new Date(at),
+      });
+    await run(other.org.id, "success", "2026-12-20T10:00:00Z");
+    await run(client.org.id, "error", "2026-12-21T10:00:00Z");
+    const last = async () => (await dbSources(admin.userId)).connectors.find((c) => c.provider === "cashpad")?.last;
+    expect(await last()).toMatchObject({ outcome: "error" });
+    const suspend = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, client.org.id));
+    await suspend(new Date());
+    expect(await last()).toMatchObject({ outcome: "success" });
+    await suspend(null);
   });
 
   it("la lecture se fait en transaction en lecture seule (aucune écriture possible)", async () => {

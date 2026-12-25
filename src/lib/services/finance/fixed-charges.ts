@@ -4,7 +4,7 @@
  * Lecture seule ; la saisie passe par `createExpense` (charges récurrentes). Rien n'est jamais écrit dans Pennylane.
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { listExpenses } from "@/lib/services/finance/expenses";
@@ -37,7 +37,7 @@ export async function fixedChargesOfMonth(
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
-  const result = operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
+  const result = operatingResultFromInputs(inputs, period, establishmentIds, canSeePayByPerson(ctx));
   const ests = new Set(establishmentIds);
   const penny = pennylaneChargeLines({
     invoices: inputs.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
@@ -46,8 +46,16 @@ export async function fixedChargesOfMonth(
     spreads: inputs.pennylane.spreads,
     decisions: inputs.pennylane.decisions,
   });
+  // C19-089 : la pièce d'un bien du registre des immobilisations n'est pas une charge du mois (sa dotation l'est).
+  const assetRecords = new Set(
+    inputs.assets.filter((a) => ests.has(a.establishmentId)).map((a) => a.pennylaneRecordId),
+  );
   const pennyLines = penny.lines.filter(
-    (l) => isFixedCategory(l.category) && l.periodStart <= period.to && l.periodEnd >= period.from,
+    (l) =>
+      !assetRecords.has(l.recordId) &&
+      isFixedCategory(l.category) &&
+      l.periodStart <= period.to &&
+      l.periodEnd >= period.from,
   );
   const byCat = new Map(result.chargesByCategory.map((c) => [c.category, c.amountHt] as const));
   const rows: FixedChargeRow[] = FIXED_CATEGORIES.map((category) => ({

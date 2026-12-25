@@ -1,13 +1,11 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useHeureServeur } from "@/lib/haccp/heure-serveur";
+import { aMoment, fmtTime } from "@/lib/format/date-heure";
+import { dureeEcoulee, dureeMinutes as dur } from "@/lib/haccp/service-time";
+import { useActionState, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
-import {
-  archiveCoolingMethodAction,
-  coolingMeasureAction,
-  saveCoolingMethodAction,
-  startCoolingAction,
-} from "./actions";
-import { Alert, Input, Label, Select } from "@/components/ui/primitives";
+import { coolingMeasureAction, startCoolingAction } from "./actions";
+import { Alert, Input, Label } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -15,11 +13,13 @@ import { kgText } from "@/lib/haccp/cooling-text";
 import { HACCP_WAIT_MS, TECHNICAL_FAILURE, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { coolingFromForm } from "@/lib/haccp/offline-actions";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { impossibleTemperature, temperatureTapee } from "@/lib/haccp/offline-queue";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à l'écran seulement : la conformité officielle est recalculée par le serveur. */
-const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
+const num = temperatureTapee;
 const big = "h-12 text-base";
 const signBtn = "h-12 w-12 shrink-0 rounded-btn border border-border bg-surface-2 text-xl font-semibold text-fg";
 const tempInput = "h-12 w-full min-w-0 rounded-btn border bg-field px-3 text-base text-fg shadow-xs";
@@ -29,7 +29,6 @@ const hm = (d: number) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(
     new Date(d),
   );
-const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`);
 
 export type MethodChoice = {
   id: string;
@@ -49,7 +48,7 @@ export function StartCoolingForm({
   methods: MethodChoice[];
   products: string[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(startCoolingAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(startCoolingAction, { uneFois: true }), idle);
   const submit = useKeptSubmit(s, action);
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
   const [temp, setTemp] = useState("");
@@ -142,7 +141,7 @@ export function StartCoolingForm({
         <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
         {low && (
           <p className="mt-1 text-xs text-warning">
-            Départ sous 63 °C : le chrono part quand même de cette mesure (noté au registre).
+            Départ sous 63&nbsp;°C&nbsp;: le chrono part quand même de cette mesure (noté au registre).
           </p>
         )}
       </div>
@@ -151,8 +150,8 @@ export function StartCoolingForm({
         <Input id="cr-c" name="comment" maxLength={500} className={big} />
       </div>
       <p className="text-xs text-muted">
-        L&apos;heure de départ est prise maintenant par le serveur. Ajoutez des points pendant le service : la courbe
-        est tracée avec les heures réelles.
+        L&apos;heure de départ est prise maintenant par le serveur. Ajoutez des points pendant le service&nbsp;: la
+        courbe est tracée avec les heures réelles.
       </p>
       <div aria-live="polite">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
@@ -180,6 +179,7 @@ export function MeasureForm({
   maxMinutes,
   checkEveryMinutes,
   steps,
+  depart,
 }: {
   id: string;
   establishmentId: string;
@@ -191,6 +191,8 @@ export function MeasureForm({
   maxMinutes: number;
   checkEveryMinutes: number | null;
   steps: string[];
+  /** Heure du serveur à la préparation de la page (voir useHeureServeur). */
+  depart: number;
 }) {
   // HACCP-09 : sans réseau (ou serveur injoignable), la mesure est gardée sur l'appareil avec son heure réelle et
   // envoyée toute seule au retour du réseau (bandeau en haut des pages HACCP).
@@ -205,6 +207,15 @@ export function MeasureForm({
           ? { status: "success", message: "Pas de réseau : mesure gardée sur l'appareil, envoyée au retour du réseau." }
           : { status: "error", message: "Pas de réseau et stockage indisponible : notez la mesure et refaites-la." };
       };
+      if (impossibleTemperature(String(fd.get("temperature") ?? "")))
+        return {
+          status: "error",
+          message: "Ce n'est pas une température possible (−60 à 300 °C). Corrigez la valeur.",
+        };
+      // Écart déjà visible à l'écran : l'action se demande pendant que la personne est là, pas au retour du réseau (C01-088).
+      const vague =
+        finishBad && fd.get("intent") === "fin" && correctiveTextProblem(String(fd.get("correctiveAction")));
+      if (vague) return { status: "error", message: `Action corrective : ${vague}` };
       if (isOffline()) return keep();
       try {
         const r = await avecDelai(coolingMeasureAction(prev, fd), HACCP_WAIT_MS);
@@ -216,14 +227,10 @@ export function MeasureForm({
     }),
     idle,
   );
-  const submit = useKeptSubmit(s, action);
+  const submit = useKeptSubmit(s, action, { offline: true });
   const [temp, setTemp] = useState("");
   const [note, setNote] = useState("");
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 20_000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useHeureServeur(20_000, depart);
   if (useChanged(s) && s.status === "success") {
     setTemp("");
     setNote("");
@@ -239,7 +246,13 @@ export function MeasureForm({
   const finishBad = temp !== "" && !Number.isNaN(t) && (!(t < target) || (exitMin ?? elapsed) > maxMinutes);
   const pct = Math.min(100, Math.round((elapsed / maxMinutes) * 100));
   return (
-    <form action={action} onSubmit={submit} className="space-y-2" data-testid="cooling-measure">
+    <form
+      action={action}
+      onSubmit={submit}
+      className="space-y-2"
+      aria-label={`Mesure de ${productLabel}, départ ${fmtTime(startAt)}`}
+      data-testid="cooling-measure"
+    >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="e" value={establishmentId} />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -251,11 +264,13 @@ export function MeasureForm({
         >
           {exitMin !== null
             ? `Sorti de la zone de danger en ${dur(exitMin)}`
-            : `${dur(elapsed)} écoulées sur ${dur(maxMinutes)}${late ? " : délai dépassé" : ""}`}
+            : `${dureeEcoulee(elapsed)} sur ${dur(maxMinutes)}${late ? " : délai dépassé" : ""}`}
         </span>
         {due && (
           <span className={now > due ? "font-semibold text-warning" : "text-muted"}>
-            {now > due ? `Mesure attendue depuis ${hm(due)}` : `Prochaine mesure vers ${hm(due)}`}
+            {now > due
+              ? `Mesure attendue depuis ${aMoment(new Date(due), new Date(now)).replace(/^à /, "")}`
+              : `Prochaine mesure vers ${hm(due)}`}
           </span>
         )}
       </div>
@@ -301,7 +316,7 @@ export function MeasureForm({
         onChange={(e) => setNote(e.target.value)}
         maxLength={160}
         aria-label="Étape ou geste (facultatif)"
-        placeholder="Étape ou geste (facultatif) : passage en cellule, glace ajoutée…"
+        placeholder="Étape, ex. glace ajoutée"
         className="h-11 text-sm"
       />
       {finishBad && (
@@ -343,180 +358,6 @@ export function MeasureForm({
             <p className="text-xs text-success">{s.message}</p>
           ))}
       </div>
-    </form>
-  );
-}
-
-export type MethodRow = {
-  id: string;
-  name: string;
-  method: string;
-  equipmentId: string | null;
-  maxQuantityKg: string | null;
-  container: string | null;
-  targetTemp: string;
-  maxMinutes: number;
-  checkEveryMinutes: number | null;
-  steps: string | null;
-  archived: boolean;
-};
-
-export function MethodForm({
-  establishmentId,
-  kinds,
-  equipment,
-  initial,
-}: {
-  establishmentId: string;
-  kinds: readonly { code: string; label: string }[];
-  equipment: { id: string; name: string }[];
-  initial?: MethodRow;
-}) {
-  const [s, action, pending] = useActionState(sansCoupure(saveCoolingMethodAction), idle);
-  const submit = useKeptSubmit(s, action);
-  const [kind, setKind] = useState(initial?.method ?? "cellule");
-  const p = initial?.id ?? "new";
-  return (
-    <form
-      action={action}
-      onSubmit={submit}
-      className="space-y-3"
-      data-testid={`cooling-method-${initial ? "edit" : "new"}`}
-    >
-      <input type="hidden" name="establishmentId" value={establishmentId} />
-      {initial && <input type="hidden" name="id" value={initial.id} />}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <Label htmlFor={`m-n-${p}`} required>
-            Nom
-          </Label>
-          <Input
-            id={`m-n-${p}`}
-            name="name"
-            required
-            maxLength={80}
-            defaultValue={initial?.name}
-            placeholder="Ex. Cellule cuisine"
-          />
-        </div>
-        <div>
-          <Label htmlFor={`m-k-${p}`} required>
-            Type
-          </Label>
-          <Select id={`m-k-${p}`} name="method" value={kind} onChange={(e) => setKind(e.target.value)}>
-            {kinds.map((k) => (
-              <option key={k.code} value={k.code}>
-                {k.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-        {kind === "cellule" && (
-          <div>
-            <Label htmlFor={`m-e-${p}`}>Cellule utilisée</Label>
-            <Select id={`m-e-${p}`} name="equipmentId" defaultValue={initial?.equipmentId ?? ""}>
-              <option value="">Non précisée</option>
-              {equipment.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
-        <div>
-          <Label htmlFor={`m-q-${p}`}>Quantité max. conseillée (kg)</Label>
-          <Input
-            id={`m-q-${p}`}
-            name="maxQuantityKg"
-            inputMode="decimal"
-            defaultValue={initial?.maxQuantityKg?.replace(".", ",") ?? ""}
-            placeholder="Ex. 10"
-          />
-        </div>
-        <div>
-          <Label htmlFor={`m-c-${p}`}>Contenant conseillé</Label>
-          <Input
-            id={`m-c-${p}`}
-            name="container"
-            maxLength={80}
-            defaultValue={initial?.container ?? ""}
-            placeholder="Ex. bac GN 1/1, 5 cm max."
-          />
-        </div>
-        <div>
-          <Label htmlFor={`m-t-${p}`}>T° à atteindre (°C, 10 au plus)</Label>
-          <Input
-            id={`m-t-${p}`}
-            name="targetTemp"
-            inputMode="decimal"
-            defaultValue={initial?.targetTemp.replace(".", ",") ?? "10"}
-          />
-        </div>
-        <div>
-          <Label htmlFor={`m-d-${p}`}>Délai (minutes, 120 au plus)</Label>
-          <Input
-            id={`m-d-${p}`}
-            name="maxMinutes"
-            inputMode="numeric"
-            defaultValue={String(initial?.maxMinutes ?? 120)}
-          />
-        </div>
-        <div>
-          <Label htmlFor={`m-r-${p}`}>Rappel : une mesure toutes les (min)</Label>
-          <Input
-            id={`m-r-${p}`}
-            name="checkEveryMinutes"
-            inputMode="numeric"
-            defaultValue={initial?.checkEveryMinutes ? String(initial.checkEveryMinutes) : "30"}
-            placeholder="Vide : pas de rappel"
-          />
-        </div>
-      </div>
-      <div>
-        <Label htmlFor={`m-s-${p}`}>Étapes (une par ligne, proposées en un toucher pendant la mesure)</Label>
-        <textarea
-          id={`m-s-${p}`}
-          name="steps"
-          rows={3}
-          maxLength={600}
-          defaultValue={initial?.steps ?? (kind === "paliers" ? "Bain glacé\nPassage en cellule\nChambre froide" : "")}
-          className="w-full rounded-btn border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs"
-        />
-      </div>
-      <div aria-live="polite">
-        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
-      </div>
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
-      >
-        {pending ? "…" : initial ? "Enregistrer" : "Ajouter la méthode"}
-      </button>
-    </form>
-  );
-}
-
-export function ArchiveMethod({ id, archived }: { id: string; archived: boolean }) {
-  const [s, action, pending] = useActionState(sansCoupure(archiveCoolingMethodAction), idle);
-  const submit = useKeptSubmit(s, action);
-  return (
-    <form action={action} onSubmit={submit} className="inline">
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="archived" value={archived ? "0" : "1"} />
-      <button
-        type="submit"
-        disabled={pending}
-        className="text-xs text-muted underline underline-offset-2 hover:text-fg"
-      >
-        {archived ? "Remettre dans la liste" : "Retirer de la liste"}
-      </button>
-      {s.status === "error" && (
-        <span role="alert" className="ml-2 text-xs text-danger">
-          {s.message}
-        </span>
-      )}
     </form>
   );
 }

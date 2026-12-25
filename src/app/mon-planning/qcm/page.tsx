@@ -4,7 +4,9 @@ import { requirePage } from "@/lib/auth/session";
 import { fmtMark, quizDayLabel } from "@/lib/administratif/sales-steps";
 import { myQuiz } from "@/lib/services/administratif/administratif-qcm";
 import { EmptyState, buttonClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 import { QuizForm } from "./quiz-form";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "QCM" };
 
@@ -16,17 +18,27 @@ export default async function MyQuizPage() {
   if (!q)
     return (
       <div className="max-w-xl">
+        <BackLink href="/mon-planning">Mon planning</BackLink>
         <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">QCM des étapes de vente</h1>
-        <EmptyState title="Pas de QCM pour le moment" />
+        <EmptyState title="Pas de QCM pour le moment">
+          Quand votre responsable en prépare un, il s&apos;ouvre ici. Vous n&apos;avez rien à faire.
+        </EmptyState>
       </div>
     );
   const history = q.history.filter((h) => h.day !== q.day);
   return (
     <div className="max-w-xl">
+      <BackLink href="/mon-planning">Mon planning</BackLink>
       <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">QCM des étapes de vente</h1>
       <p className="mb-4 text-sm text-muted">
         {q.size} questions, QCM du {quizDayLabel(q.day)}
       </p>
+      {q.state === "sans_note" && (
+        <EmptyState title="Vous n'avez rien à faire pour l'instant">
+          Votre responsable doit d&apos;abord vous envoyer une note qui explique le QCM. Elle arrivera dans vos
+          documents.
+        </EmptyState>
+      )}
       {q.state === "note" && (
         <EmptyState
           title="Une note à signer d'abord"
@@ -44,14 +56,15 @@ export default async function MyQuizPage() {
           Pointez votre arrivée, puis revenez ici. Il ne se fait jamais sur votre temps libre.
         </EmptyState>
       )}
-      {q.state === "ouvert" && <QuizForm quizId={q.quizId} questions={q.questions} />}
+      {q.state === "ouvert" && <QuizForm key={q.quizId} quizId={q.quizId} questions={q.questions} />}
       {q.state === "fait" && (
         <>
           <section className="rounded-2xl border border-border bg-surface p-5 text-center" data-my-mark>
             <p className="text-sm text-muted">Votre note</p>
             <p className="num text-4xl font-bold tracking-[-0.03em]">{fmtMark(q.mark)} / 20</p>
             <p className="mt-1 text-sm text-muted">
-              {q.correct} bonnes réponses sur {q.size}. Vous et la direction êtes les seuls à la voir.
+              {pluriel(q.correct, "bonne réponse", "bonnes réponses")} sur {q.size}. Vous et la direction êtes les seuls
+              à la voir.
             </p>
           </section>
           <h2 className="mb-2 mt-5 font-semibold">La correction</h2>

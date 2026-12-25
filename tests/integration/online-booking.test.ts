@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
-import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
+import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations-services";
 import {
   getOnlineSettings,
   publicBook,
@@ -153,7 +153,13 @@ describe("réservation en ligne", () => {
 
   it("garde-fous : champ piège, limite par IP, confirmation automatique, lien renouvelé, compte retiré", async () => {
     await expect(publicBook(token, guest({ time: "19:30", website: "spam" }), META, NOW)).rejects.toThrow(/refusée/);
+    await expect(publicBook(token, guest({ time: "19:30", phone: "0612" }), META, NOW)).rejects.toThrow(/incomplet/);
     await expect(publicBook(token, guest({ time: "19:30", name: "X" }), META, NOW)).rejects.toThrow(/Votre nom/);
+    // C13-029 : pas de lien glissé dans l'e-mail envoyé au nom du restaurant.
+    for (const piege of [{ name: "Gagnez https://piege.test" }, { request: "Votre compte : www.piege.test" }])
+      await expect(publicBook(token, guest({ time: "19:30", ...piege }), META, NOW)).rejects.toThrow(
+        /adresse de site|lien/,
+      );
     await saveOnlineSettings(A.ctx, settings({ autoConfirm: true }));
     const ip2 = { ...META, ip: "198.51.100.8" };
     expect((await publicBook(token, guest({ time: "19:30", name: "Auto" }), ip2, NOW)).status).toBe("confirmee");

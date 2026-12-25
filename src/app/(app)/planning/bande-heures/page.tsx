@@ -1,3 +1,5 @@
+import { Ensuite } from "@/components/ui/ensuite";
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -7,7 +9,7 @@ import {
   hourBankBalances,
   hourBankEnabled,
   hourBankYear,
-  hourBankYearEndAlert,
+  staffToPost,
   hourBankYearStart,
 } from "@/lib/services/team/hour-bank";
 import { addDays, fmtHours } from "@/lib/team/planning";
@@ -64,8 +66,7 @@ export default async function HourBankPage({
   ]);
   const pick = typeof sp.salarie === "string" ? sp.salarie : null;
   const sel = list.find((e) => e.id === pick) ?? list.find((e) => e.weeks.length) ?? null;
-  const yearEnd = !past && hourBankYearEndAlert(today);
-  const toPost = list.filter((e) => e.daysToPost > 0);
+  const toPost = staffToPost(list, { on, past, today });
   const back = (
     <div className="flex flex-wrap gap-x-4 gap-y-1">
       <Link
@@ -74,7 +75,7 @@ export default async function HourBankPage({
       >
         {past ? `Revenir à ${thisYear}` : `Voir ${thisYear - 1}`}
       </Link>
-      <Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">
+      <Link href={`/planning?e=${est.id}`} className="hidden text-sm text-muted hover:text-fg lg:inline">
         ← Retour au planning
       </Link>
     </div>
@@ -87,13 +88,14 @@ export default async function HourBankPage({
         description={`Lissage annuel ${year} · compteurs remis à 0 au 1er janvier ${year + 1} (chaque semaine compte dans l'année de son lundi)`}
         actions={back}
       />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,26rem)_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <div className="space-y-4">
           <form
             action={toggleHourBankAction}
             className="flex items-center gap-3 rounded-tile border border-border bg-surface p-3 shadow-xs"
             data-hour-bank-toggle
           >
+            <FormPending />
             <input type="hidden" name="establishmentId" value={est.id} />
             <input type="hidden" name="on" value={on ? "0" : "1"} />
             <button
@@ -103,16 +105,19 @@ export default async function HourBankPage({
               aria-checked={on}
               aria-label={on ? "Désactiver la bande d'heures" : "Activer la bande d'heures"}
               className={cn(
-                "relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-60",
-                on ? "bg-accent" : "bg-border-strong",
+                "grid shrink-0 place-items-center disabled:opacity-60",
+                on ? "text-accent" : "text-border-strong",
               )}
             >
-              <span
-                className={cn(
-                  "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all",
-                  on ? "right-0.5" : "left-0.5",
-                )}
-              />
+              {/* Le bouton s'agrandit à 44 px au doigt ; l'interrupteur, lui, garde sa forme (C02-159). */}
+              <span className="relative block h-5 w-9 rounded-full bg-current transition-colors">
+                <span
+                  className={cn(
+                    "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all",
+                    on ? "right-0.5" : "left-0.5",
+                  )}
+                />
+              </span>
             </button>
             <div className="text-sm">
               <p className="font-semibold">{on ? "Activée pour ce restaurant" : "Désactivée pour ce restaurant"}</p>
@@ -174,7 +179,7 @@ export default async function HourBankPage({
                 </tbody>
               </table>
             )}
-            {yearEnd && toPost.length > 0 && (
+            {toPost.length > 0 && (
               <div
                 className="mt-4 rounded-btn border border-wait-line bg-wait-soft p-3 text-sm text-wait-deep"
                 data-hour-bank-alert
@@ -191,86 +196,96 @@ export default async function HourBankPage({
           </Card>
         </div>
         <Card>
-          {!sel ? (
-            <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
-          ) : (
-            <div data-hour-bank-detail>
-              <h2 className="text-lead font-semibold [overflow-wrap:anywhere]">
-                {sel.name}
-                {sel.contractMinutes ? ` · contrat ${fmtHours(sel.contractMinutes)}` : ""}
-              </h2>
-              <p className="mb-3 text-sm text-muted">
-                Compteur semaine par semaine ; les semaines à venir suivent le planning prévu.
-              </p>
-              {!sel.weeks.length ? (
-                <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
-              ) : (
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Semaine</th>
-                      <th>Jour par jour</th>
-                      <th className="!text-right">Base</th>
-                      <th className="!text-right">Heures réalisées</th>
-                      <th className="!text-right">Écart</th>
-                      <th className="!text-right">Solde cumulé</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sel.weeks.map((w) => (
-                      <tr key={w.monday} data-week={w.label} className={cn(w.monday > today && "text-muted")}>
-                        <td className="whitespace-nowrap">
-                          {w.label}{" "}
-                          <span className="text-xs text-muted">
-                            {w.monday.slice(8)}/{w.monday.slice(5, 7)}
-                          </span>
-                          {w.rbDays > 0 && (
-                            <span className="ml-1.5 rounded bg-navy-tint px-1 text-xs font-bold text-accent">
-                              RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <div className="flex gap-1" data-week-days>
-                            {w.days.map((d, i) => (
-                              <span
-                                key={d.date}
-                                title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`}
-                                className={cn(
-                                  "w-11 whitespace-nowrap rounded-md border border-border py-0.5 text-center text-xs leading-tight",
-                                  d.absence && "bg-surface-2",
-                                )}
-                              >
-                                <span className="block text-xs text-muted">{WEEKDAYS[i]}</span>
-                                <span className="num block font-semibold">
-                                  {d.absence && !d.done ? d.absence : d.done ? fmtHours(d.done) : "–"}
-                                </span>
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="num text-right">{fmtHours(w.base)}</td>
-                        <td className="num text-right">{fmtHours(w.done)}</td>
-                        <td className={cn("num text-right", diffCls(w.diff))}>{signed(w.diff)}</td>
-                        <td className="text-right">
-                          <span className={pill(w.balance)}>{signed(w.balance)}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              <details className="mt-3 text-xs text-muted">
-                <summary className="cursor-pointer">Comment c&apos;est compté</summary>
-                <p className="mt-1">
-                  Heures réalisées : validées, sinon pointées, sinon planifiées. Un congé, un arrêt ou un férié compte
-                  comme fait pour la base. Une récupération RB ne compte pas : elle fait baisser le solde. Conversion en
-                  jours : 1 jour = 8 h (ex. +9h = 1 j 1h). Le lissage doit être prévu par un accord collectif : à
-                  vérifier avec votre comptable.
+          <Ensuite>
+            {!sel ? (
+              <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
+            ) : (
+              <div data-hour-bank-detail>
+                <h2 className="text-lead font-semibold [overflow-wrap:anywhere]">
+                  {sel.name}
+                  {sel.contractMinutes ? ` · contrat ${fmtHours(sel.contractMinutes)}` : ""}
+                </h2>
+                <p className="mb-3 text-sm text-muted">
+                  Compteur semaine par semaine ; les semaines à venir suivent le planning prévu.
                 </p>
-              </details>
-            </div>
-          )}
+                {!sel.weeks.length ? (
+                  <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
+                ) : (
+                  <div className="@container overflow-x-auto">
+                    <table className={cn(tableClass, "@max-lg:table-cartes")}>
+                      <thead>
+                        <tr>
+                          <th>Semaine</th>
+                          <th>Jour par jour</th>
+                          <th className="!text-right">Base</th>
+                          <th className="!text-right">Heures réalisées</th>
+                          <th className="!text-right">Écart</th>
+                          <th className="!text-right">Solde cumulé</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sel.weeks.map((w) => (
+                          <tr key={w.monday} data-week={w.label} className={cn(w.monday > today && "text-muted")}>
+                            <td className="whitespace-nowrap">
+                              {w.label}{" "}
+                              <span className="text-xs text-muted">
+                                {w.monday.slice(8)}/{w.monday.slice(5, 7)}
+                              </span>
+                              {w.rbDays > 0 && (
+                                <span className="ml-1.5 rounded bg-navy-tint px-1 text-xs font-bold text-accent">
+                                  RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}
+                                </span>
+                              )}
+                            </td>
+                            <td className="col-span-full">
+                              <div className="flex gap-1" data-week-days>
+                                {w.days.map((d, i) => (
+                                  <span
+                                    key={d.date}
+                                    title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`}
+                                    className={cn(
+                                      "w-11 min-w-0 whitespace-nowrap rounded-md border border-border py-0.5 text-center text-xs leading-tight",
+                                      d.absence && "bg-surface-2",
+                                    )}
+                                  >
+                                    <span className="block text-xs text-muted">{WEEKDAYS[i]}</span>
+                                    <span className="num block font-semibold">
+                                      {d.absence && !d.done ? d.absence : d.done ? fmtHours(d.done) : "–"}
+                                    </span>
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="num text-right" data-label="Base">
+                              {fmtHours(w.base)}
+                            </td>
+                            <td className="num text-right" data-label="Heures réalisées">
+                              {fmtHours(w.done)}
+                            </td>
+                            <td className={cn("num text-right", diffCls(w.diff))} data-label="Écart">
+                              {signed(w.diff)}
+                            </td>
+                            <td className="text-right" data-label="Solde cumulé">
+                              <span className={pill(w.balance)}>{signed(w.balance)}</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <details className="mt-3 text-xs text-muted">
+                  <summary className="cursor-pointer">Comment c&apos;est compté</summary>
+                  <p className="mt-1">
+                    Heures réalisées : validées, sinon pointées, sinon planifiées. Un congé, un arrêt ou un férié compte
+                    comme fait pour la base. Une récupération RB ne compte pas : elle fait baisser le solde. Conversion
+                    en jours : 1 jour = 8 h (ex. +9h = 1 j 1h). Le lissage doit être prévu par un accord collectif : à
+                    vérifier avec votre comptable.
+                  </p>
+                </details>
+              </div>
+            )}
+          </Ensuite>
         </Card>
       </div>
     </>

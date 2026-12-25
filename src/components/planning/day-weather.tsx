@@ -5,20 +5,20 @@
  */
 import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun } from "lucide-react";
 import { cn } from "@/components/ui/cn";
-import { degrees, rainLabel, type DayWeather, type WeatherIcon } from "@/lib/weather/parse";
+import { WEATHER_LABELS, degrees, rainLabel, type DayWeather, type WeatherIcon } from "@/lib/weather/parse";
 
-const ICONS: Record<WeatherIcon, { C: typeof Sun; cls: string; label: string }> = {
-  soleil: { C: Sun, cls: "text-wait-2", label: "Soleil" },
-  eclaircies: { C: CloudSun, cls: "text-wait-2", label: "Éclaircies" },
-  nuages: { C: Cloud, cls: "text-muted", label: "Nuageux" },
-  brouillard: { C: CloudFog, cls: "text-muted", label: "Brouillard" },
-  pluie: { C: CloudRain, cls: "text-sky", label: "Pluie" },
-  neige: { C: CloudSnow, cls: "text-sky-2", label: "Neige" },
-  orage: { C: CloudLightning, cls: "text-violet", label: "Orage" },
+const ICONS: Record<WeatherIcon, { C: typeof Sun; cls: string }> = {
+  soleil: { C: Sun, cls: "text-wait-2" },
+  eclaircies: { C: CloudSun, cls: "text-wait-2" },
+  nuages: { C: Cloud, cls: "text-muted" },
+  brouillard: { C: CloudFog, cls: "text-muted" },
+  pluie: { C: CloudRain, cls: "text-sky" },
+  neige: { C: CloudSnow, cls: "text-sky-2" },
+  orage: { C: CloudLightning, cls: "text-violet" },
 };
 
 export function weatherTitle(w: DayWeather, station: string | null): string {
-  const what = w.icon ? `${ICONS[w.icon].label}. ` : "";
+  const what = w.icon ? `${WEATHER_LABELS[w.icon]}. ` : "";
   return w.kind === "observe"
     ? `${what}Observé par Météo-France${station ? `, station ${station}` : ""}`
     : `${what}Prévision, données MET Norway (CC BY 4.0)`;
@@ -52,7 +52,7 @@ export function DayWeatherBadge({
       data-day-weather={date}
       data-weather-kind={w.kind}
     >
-      {I && <I.C className={cn("h-4 w-4 shrink-0", I.cls)} aria-label={I.label} />}
+      {I && w.icon && <I.C className={cn("h-4 w-4 shrink-0", I.cls)} aria-label={WEATHER_LABELS[w.icon]} />}
       {max && <span className="font-semibold text-fg">{max}</span>}
       {min && <span className="text-muted">{min}</span>}
       {rain && <span className="text-xs text-sky">{rain}</span>}

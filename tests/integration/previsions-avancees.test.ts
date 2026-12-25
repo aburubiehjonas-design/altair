@@ -14,7 +14,7 @@ import {
   listForecastEvents,
 } from "@/lib/services/finance/forecast-calendar";
 import { applyAutoPlanning, autoPlanningProposal, AutoPlanningError } from "@/lib/services/team/auto-planning";
-import { strategyBase, strategyPeriod } from "@/lib/services/finance/strategy";
+import { sinceFirstSale, strategyBase, strategyPeriod } from "@/lib/services/finance/strategy";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { simulateHire } from "@/lib/finance";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -248,6 +248,42 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect(rh.warnings[0]).toMatch(/ne voit pas les prévisions/);
   });
 
+  it("disponibilités déclarées et shift dans un autre établissement (C02-024, C02-025)", async () => {
+    const tue = plus(MONDAY, 1);
+    const mine = (p: Awaited<ReturnType<typeof autoPlanningProposal>>) =>
+      p.shifts.filter((s) => s.employeeId === alice).map((s) => s.date);
+    const before = await autoPlanningProposal(A.ctx, est, MONDAY);
+    expect(mine(before)).toContain(tue);
+    const [av] = await db
+      .insert(schema.employeeAvailabilities)
+      .values({ organizationId: A.org.id, employeeId: alice, weekday: 2, status: "indisponible" })
+      .returning();
+    const [away] = await db
+      .insert(schema.shifts)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: other,
+        employeeId: bruno,
+        team: "Salle",
+        date: tue,
+        startTime: "08:00",
+        endTime: "18:00",
+        breakMinutes: 60,
+        createdBy: A.userId,
+      })
+      .returning();
+    try {
+      const p = await autoPlanningProposal(A.ctx, est, MONDAY);
+      expect(mine(p)).not.toContain(tue);
+      expect(p.days[1]!.existingMinutes).toBe(before.days[1]!.existingMinutes);
+      expect(p.days[1]!.proposedMinutes).toBe(before.days[1]!.proposedMinutes);
+      expect(p.shifts.some((s) => s.date === tue && s.employeeId === bruno)).toBe(false);
+    } finally {
+      await db.delete(schema.employeeAvailabilities).where(eq(schema.employeeAvailabilities.id, av!.id));
+      await db.delete(schema.shifts).where(eq(schema.shifts.id, away!.id));
+    }
+  });
+
   it("mois clos (FIN-004) : la proposition ne s'ajoute pas dans un mois clôturé", async () => {
     const [closed] = await db
       .insert(schema.periodCloses)
@@ -303,6 +339,16 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
 });
 
 describe("simulations stratégiques (FIN-STRATEGY-001)", () => {
+  it("restaurant récent : la moyenne ne se divise que par les mois écoulés depuis la première vente", () => {
+    const p = strategyPeriod("2026-12-01");
+    expect(sinceFirstSale(p, null)).toEqual({ period: p, months: 3 });
+    expect(sinceFirstSale(p, "2024-05-02")).toEqual({ period: p, months: 3 });
+    expect(sinceFirstSale(p, "2026-10-03")).toEqual({ period: { from: "2026-10-01", to: p.to }, months: 2 });
+    expect(sinceFirstSale(p, "2026-10-20")).toEqual({ period: { from: "2026-11-01", to: p.to }, months: 1 });
+    expect(sinceFirstSale(p, "2026-11-20")).toEqual({ period: { from: "2026-11-01", to: p.to }, months: 1 });
+    expect(sinceFirstSale(p, "2026-12-01")).toEqual({ period: p, months: 3 });
+  });
+
   it("base des 3 derniers mois complets, taux de charges des paramètres", async () => {
     expect(strategyPeriod("2026-12-01")).toEqual({ from: "2026-09-01", to: "2026-11-30" });
     const b = await strategyBase(A.ctx, [est], "2026-12-01");

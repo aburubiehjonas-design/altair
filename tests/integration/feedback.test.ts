@@ -9,6 +9,7 @@ import { DAILY_LIMIT } from "@/lib/feedback/rules";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
 import {
   answerRequest,
+  closeWithoutAnswer,
   countToHandle,
   getRequest,
   listRequests,
@@ -90,7 +91,7 @@ describe("Idées et demandes à ALTAIR", () => {
     );
     id = r.id;
     expect(r).toMatchObject({ number: 1, mailOrganizations: [altair.org.id] });
-    const [n] = await listNotifications(altair.ctx);
+    const [n] = (await listNotifications(altair.ctx)).items;
     expect(n).toMatchObject({
       title: "Soleil · Modification : Trier l'inventaire par rayon",
       href: `/plateforme/demandes/${id}`,
@@ -179,9 +180,21 @@ describe("Idées et demandes à ALTAIR", () => {
     expect(r.counts).toMatchObject({ "a-traiter": 3, toutes: 3, faites: 0 });
     expect(r.items[0]).toMatchObject({ organization: "Soleil", establishment: "Soleil Gare", author: "Lea" });
     expect((await listRequests(altair.userId, { filter: "toutes", q: "gare" })).items).toHaveLength(1);
+    // Sans tenir compte des accents (C14-026).
+    expect((await listRequests(altair.userId, { filter: "toutes", q: "GÀRE" })).items).toHaveLength(1);
     expect((await listRequests(altair.userId, { filter: "toutes", q: "100%_" })).items).toHaveLength(0);
     expect((await listRequests(altair.userId, { filter: "toutes", kind: "idee", page: 99 })).items).toHaveLength(1);
     expect((await readRequestScreenshot(altair.userId, id)).mime).toBe("image/png");
+    // Depuis la fiche d'un client : son nom est rendu ; un client inconnu ne montre pas les demandes des autres (C14-086).
+    const one = await listRequests(altair.userId, { filter: "toutes", organizationId: A.org.id });
+    expect(one.client).toEqual({ id: A.org.id, name: "Soleil" });
+    expect(one.items.every((i) => i.organization === "Soleil")).toBe(true);
+    for (const organizationId of ["abc", crypto.randomUUID()])
+      expect(await listRequests(altair.userId, { filter: "toutes", organizationId })).toMatchObject({
+        client: null,
+        items: [],
+      });
+    expect(r.client).toBeNull();
   });
 
   it("la réponse arrive au restaurant, signée ALTAIR, sans le nom de l'administrateur", async () => {
@@ -203,7 +216,7 @@ describe("Idées et demandes à ALTAIR", () => {
       as(staff, () => withdrawFeedback(staff, id)),
       "déjà répondu",
     );
-    expect((await listNotifications(staff))[0]).toMatchObject({
+    expect((await listNotifications(staff)).items[0]).toMatchObject({
       title: expect.stringContaining("Prévue"),
       href: `/idees/${id}`,
     });
@@ -223,6 +236,82 @@ describe("Idées et demandes à ALTAIR", () => {
     await answerRequest(altair.userId, id, { status: "livree", seenStatus: "prevue" });
     expect((await getFeedback(staff, id)).item.deliveredAt).not.toBeNull();
     expect((await listRequests(altair.userId, { filter: "faites" })).items).toHaveLength(1);
+  });
+
+  it("« merci » du restaurant : classé sans rien lui envoyer ; un message arrivé entre-temps n'est jamais perdu", async () => {
+    const lastId = async () => (await getRequest(altair.userId, id)).thread.at(-1)!.id;
+    const before = await lastId();
+    await rejects(closeWithoutAnswer(altair.userId, id, before), "plus à traiter");
+    await as(staff, () => addComment(staff, id, { body: "Merci beaucoup" }));
+    const n = await countToHandle(altair.userId);
+    // Page ouverte avant ce message : ni la réponse ni le classement ne passent par-dessus.
+    await rejects(
+      answerRequest(altair.userId, id, {
+        status: "livree",
+        seenStatus: "livree",
+        message: "Autre chose ?",
+        seenMessage: before,
+      }),
+      "nouveau message",
+    );
+    await rejects(closeWithoutAnswer(altair.userId, id, before), "nouveau message");
+    await rejects(closeWithoutAnswer(A.userId, id, before), PlatformAccessError);
+    expect(await countToHandle(altair.userId)).toBe(n);
+
+    const shown = (await as(staff, () => getFeedback(staff, id))).thread.length;
+    const bells = await unreadNotificationCount(staff);
+    await closeWithoutAnswer(altair.userId, id, await lastId());
+    expect(await countToHandle(altair.userId)).toBe(n - 1);
+    // Le restaurant ne voit rien de plus et ne reçoit rien ; l'administration garde la trace.
+    expect((await as(staff, () => getFeedback(staff, id))).thread).toHaveLength(shown);
+    expect(await unreadNotificationCount(staff)).toBe(bells);
+    expect((await getRequest(altair.userId, id)).thread).toHaveLength(shown + 1);
+    expect((await getRequest(altair.userId, id)).status).toBe("livree");
+    await as(staff, () => addComment(staff, id, { body: "Une dernière question" }));
+    expect(await countToHandle(altair.userId)).toBe(n);
+    await answerRequest(altair.userId, id, {
+      status: "livree",
+      seenStatus: "livree",
+      message: "Voi\u0000là.",
+      seenMessage: await lastId(),
+    });
+    expect((await getFeedback(staff, id)).thread.at(-1)!.body).toBe("Voilà.");
+  });
+
+  it("« À traiter » : celui qui attend depuis le plus longtemps d'abord, pas la demande la plus ancienne (C14-067)", async () => {
+    const C = schema.feedbackComments,
+      F = schema.feedbackItems;
+    const day = (n: number) => new Date(Date.UTC(2020, 0, n, 9));
+    const make = async (title: string, created: Date, thread: [string, Date][]) => {
+      const { id } = await submitFeedback(staff, { kind: "question", title }, null);
+      await db
+        .update(F)
+        .set({ createdAt: created, firstResponseAt: thread.length ? created : null })
+        .where(eq(F.id, id));
+      for (const [kind, createdAt] of thread)
+        await db.insert(C).values({ organizationId: A.org.id, feedbackId: id, userId: staff.userId, kind, createdAt });
+      return id;
+    };
+    // Vieille demande, déjà répondue, dont le restaurant a réécrit deux fois ; demande plus récente, jamais répondue.
+    const old = await make("Vieille demande", day(1), [
+      ["commentaire", day(2)],
+      ["reponse", day(3)],
+      ["commentaire", day(20)],
+      ["commentaire", day(25)],
+    ]);
+    const waiting = await make("Jamais lue", day(10), []);
+    const { items } = await listRequests(altair.userId, { filter: "a-traiter" });
+    expect(items.slice(0, 2).map((i) => [i.id, i.waitingSince.toISOString()])).toEqual([
+      [waiting, day(10).toISOString()],
+      [old, day(20).toISOString()],
+    ]);
+    for (const id of [old, waiting]) await db.delete(F).where(eq(F.id, id));
+  });
+
+  it("une première demande ne se classe pas sans réponse", async () => {
+    const r = await submitFeedback(staff, { kind: "idee", title: "Jamais répondue" }, null);
+    await rejects(closeWithoutAnswer(altair.userId, r.id, ""), "répondez-lui");
+    await as(staff, () => withdrawFeedback(staff, r.id));
   });
 
   it("auteur parti : la réponse est gardée, et l'administrateur sait que personne n'est prévenu", async () => {
@@ -253,7 +342,7 @@ describe("Idées et demandes à ALTAIR", () => {
       "24 heures",
     );
     expect(JSON.stringify(await db.select().from(schema.auditLog))).not.toContain(secret);
-    expect(JSON.stringify(await listNotifications(altair.ctx, 500))).not.toContain(secret);
+    expect(JSON.stringify(await listNotifications(altair.ctx, { perPage: 500 }))).not.toContain(secret);
   });
 
   it("texte nettoyé, message envoyé deux fois gardé une fois, direction qui a écrit prévenue de la réponse", async () => {
@@ -273,7 +362,7 @@ describe("Idées et demandes à ALTAIR", () => {
     expect((await as(A.ctx, () => getFeedback(A.ctx, r.id))).thread).toHaveLength(1);
     await answerRequest(altair.userId, r.id, { status: "etude", seenStatus: "recue" });
     for (const c of [lina, A.ctx])
-      expect((await as(c, () => listNotifications(c)))[0]).toMatchObject({ href: `/idees/${r.id}` });
+      expect((await as(c, () => listNotifications(c))).items[0]).toMatchObject({ href: `/idees/${r.id}` });
   });
 
   it("la liste se lit par pages", async () => {

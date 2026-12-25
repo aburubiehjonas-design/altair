@@ -37,6 +37,9 @@ beforeAll(async () => {
   };
   await mk("ok", { firstName: "Léa", phone: "0612345678" }, true, false);
   await mk("emailSeul", { firstName: "Marc", email: "marc.sms@example.com" }, false, true);
+  // C04-205 : un fixe ou un numéro incomplet ne reçoit pas de SMS ; un mobile étranger, si.
+  await mk("fixe", { firstName: "Paul", phone: "0142030405" }, true, false);
+  await mk("belge", { firstName: "Nora", phone: "+32470123456" }, true, false);
   await mk("sansAccord", { firstName: "Zoé", phone: "0698765432" }, false, false);
 });
 afterAll(async () => {
@@ -50,14 +53,17 @@ describe("version SMS et retour estimé", () => {
     expect(plain.smsText).toBeNull();
     const c = await createCampaign(A.ctx, draft({ smsText: "{prénom}, soirée jazz jeudi 20 h !" }));
     expect((await duplicateCampaign(A.ctx, c.id)).smsText).toBe("{prénom}, soirée jazz jeudi 20 h !");
-    expect((await getCampaign(A.ctx, c.id, TODAY)).smsAudienceCount).toBe(1);
+    expect((await getCampaign(A.ctx, c.id, TODAY)).smsAudienceCount).toBe(2);
     await expect(smsExport(A.ctx, plain.id, TODAY)).rejects.toThrow(/pas de version SMS/);
   });
 
   it("export : seulement les clients d'accord SMS avec un numéro, message personnalisé, tracé ; rien n'est envoyé", async () => {
     const c = await createCampaign(A.ctx, draft({ smsText: "{prénom}, soirée jazz jeudi !" }));
     const r = await smsExport(A.ctx, c.id, TODAY);
-    expect(r.rows).toEqual([{ phone: "+33612345678", firstName: "Léa", message: "Léa, soirée jazz jeudi !" }]);
+    expect(r.rows).toEqual([
+      { phone: "+33612345678", firstName: "Léa", message: "Léa, soirée jazz jeudi !" },
+      { phone: "+32470123456", firstName: "Nora", message: "Nora, soirée jazz jeudi !" },
+    ]);
     expect((await getCampaign(A.ctx, c.id, TODAY)).status).toBe("brouillon");
     const audit = await db
       .select()

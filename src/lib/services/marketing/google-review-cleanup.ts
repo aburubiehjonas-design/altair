@@ -97,7 +97,7 @@ export async function forgetSyncedReviews(tx: Tx, organizationId: string, where:
       );
     await tx
       .update(V)
-      .set({ externalId: null, externalName: null, externalUpdatedAt: null })
+      .set({ externalId: null, externalName: null, externalUpdatedAt: null, photos: null })
       .where(
         inArray(
           V.id,
@@ -115,6 +115,14 @@ export async function forgetSyncedReviews(tx: Tx, organizationId: string, where:
  * annulées et publication automatique des actualités coupée (v0.133).
  */
 export async function releaseGoogleReviewData(tx: Tx, organizationId: string, now: Date): Promise<GoogleReviewRelease> {
+  const C = schema.integrationConnections;
+  // Une lecture des avis en train de s'enregistrer finit d'abord (même ordre de verrous) ; les suivantes n'écrivent plus rien.
+  const listings = and(
+    eq(C.organizationId, organizationId),
+    eq(C.provider, GOOGLE_LISTING_PROVIDER),
+    isNotNull(C.establishmentId),
+  );
+  await tx.select({ id: C.id }).from(C).where(listings).orderBy(C.id).for("update");
   const cancelled = await tx
     .update(P)
     .set({ status: "cancelled", lastError: "Compte Google déconnecté.", nextAttemptAt: null, updatedAt: now })
@@ -124,13 +132,7 @@ export async function releaseGoogleReviewData(tx: Tx, organizationId: string, no
     .delete(schema.reviewAutopublish)
     .where(eq(schema.reviewAutopublish.organizationId, organizationId))
     .returning({ id: schema.reviewAutopublish.establishmentId });
-  const C = schema.integrationConnections;
-  await tx
-    .update(C)
-    .set({ status: "disabled", publicConfig: {}, lastError: null, lastSyncAt: null })
-    .where(
-      and(eq(C.organizationId, organizationId), eq(C.provider, GOOGLE_LISTING_PROVIDER), isNotNull(C.establishmentId)),
-    );
+  await tx.update(C).set({ status: "disabled", publicConfig: {}, lastError: null, lastSyncAt: null }).where(listings);
   const forgot = await forgetSyncedReviews(tx, organizationId, undefined, now);
   const posts = await releaseGooglePostData(tx, organizationId, null, "Compte Google déconnecté.", now);
   return {

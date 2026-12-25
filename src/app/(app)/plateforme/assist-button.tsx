@@ -1,3 +1,5 @@
+"use client";
+import { useId } from "react";
 import { LogIn } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input } from "@/components/ui/primitives";
@@ -25,7 +27,8 @@ export function AssistButton({
   className: string;
   iconOnly?: boolean;
 }) {
-  const key = `${organizationId}-${userId ?? "owner"}`;
+  // La liste des clients a une version téléphone et une version tableau : le même numéro y était deux fois (C14-119).
+  const key = useId();
   const who = accountName ? `${accountName} (${clientName})` : clientName;
   return (
     <AdminDialog
@@ -35,7 +38,7 @@ export function AssistButton({
       triggerLabel={iconOnly ? `Se connecter en tant que ${who}` : undefined}
       trigger={
         <>
-          <LogIn className="h-4 w-4" aria-hidden />
+          <LogIn className="h-4 w-4 shrink-0" aria-hidden />
           {!iconOnly && "Se connecter"}
         </>
       }

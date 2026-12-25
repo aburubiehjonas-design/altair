@@ -5,6 +5,7 @@
 import { and, eq, gte, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -70,17 +71,20 @@ export async function aiMonthSpend(organizationId: string, now: Date, dbx: DB): 
 /** Retire la clé d'IA enregistrée (Réglages › Connexions) : l'assistant a été retiré (v0.760) ; la clé facultative sert encore à la lecture des bons de livraison et aux actualités Google. */
 export async function removeAiKey(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
+  await requireAllEstablishments(ctx, dbx);
   const c = await aiConnection(ctx.organizationId, dbx);
   if (!c) return;
-  await dbx
-    .update(schema.integrationConnections)
-    .set({ secretEnc: null, status: "not_configured", lastError: null })
-    .where(eq(schema.integrationConnections.id, c.id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "ai.disconnect",
-    entityType: "integration",
-    entityId: null,
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.integrationConnections)
+      .set({ secretEnc: null, status: "not_configured", lastError: null })
+      .where(eq(schema.integrationConnections.id, c.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ai.disconnect",
+      entityType: "integration",
+      entityId: null,
+    });
   });
 }

@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setAbsence, validateShift } from "@/lib/services/team/planning";
-import { createDeduction } from "@/lib/services/team/payroll-deductions";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
+import { createDeduction, listAdvances, markAdvancePaid } from "@/lib/services/team/payroll-deductions";
 import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { addTransport } from "@/lib/services/team/employee-file";
 import {
@@ -108,6 +109,16 @@ afterAll(async () => {
 });
 
 describe("RH › Fin de mois", () => {
+  it("acompte accordé sans versement noté : signalé avant l'envoi, car il est déduit de la paie (C02-122)", async () => {
+    const alerte = async () =>
+      (await monthCloseView(A.ctx, est, "2026-11")).checks.find((c) => c.key === "acomptes-non-verses");
+    expect(await alerte()).toMatchObject({ severity: "orange", detail: expect.stringContaining("1 acompte (Eva") });
+    const [a] = (await listAdvances(A.ctx, est, { filter: "acceptes", month: "2026-11" })).rows;
+    await markAdvancePaid(A.ctx, a!.d.id, "2026-11-20");
+    expect(await alerte()).toBeUndefined();
+    await markAdvancePaid(A.ctx, a!.d.id, null);
+  });
+
   it("droits et cloisonnement", async () => {
     await expect(monthCloseView({ ...A.ctx, role: "staff" }, est, "2026-11")).rejects.toThrow(PermissionDeniedError);
     await expect(monthCloseView(B.ctx, est, "2026-11")).rejects.toThrow();
@@ -152,6 +163,7 @@ describe("RH › Fin de mois", () => {
     expect(v.checks.map((c) => c.key)).toEqual([
       "planning",
       "sans-activite",
+      "acomptes-non-verses",
       "dpae",
       "arrets",
       "sorties",
@@ -166,11 +178,15 @@ describe("RH › Fin de mois", () => {
   });
 
   it("envoi enregistré en version, corrections montrées ensuite, nouvel envoi = version 2", async () => {
-    const v1 = await closeMonth(A.ctx, { establishmentId: est, month: "2026-11", note: "Envoyé par e-mail" });
-    expect(v1.version).toBe(1);
+    // C02-103 : double appui sur « Marquer comme envoyé », une seule version.
+    const envoi = { establishmentId: est, month: "2026-11", note: "Envoyé par e-mail" };
+    const [v1, again] = await Promise.all([closeMonth(A.ctx, envoi), closeMonth(A.ctx, envoi)]);
+    expect(v1!.version).toBe(1);
+    expect(again!.id).toBe(v1!.id);
     expect(v1.openChecks).toEqual([
       "Heures non confirmées",
       "Sous contrat, sans heure ni absence",
+      "Acomptes accordés, versement non noté",
       "Entrée sans DPAE enregistrée",
     ]);
     const [audit] = await db
@@ -221,13 +237,21 @@ describe("RH › Fin de mois", () => {
     });
     await db.insert(schema.memberships).values({ userId: accId, organizationId: A.org.id, role: "accountant" });
     const acc = { userId: accId, organizationId: A.org.id, role: "accountant" as const, establishmentIds: null };
-    await logGeneratedDownload(acc, {
-      permission: "clock.view",
-      source: "data_export",
-      fileName: "altair-variables-paie-2026-11.xlsx",
-      disposition: "attachment",
-      bytes: new Uint8Array([1, 2, 3]),
-    });
+    // C19-115 : le fichier du même mois d'un autre restaurant porte le même nom et ne compte pas ici.
+    const co = await createCompany(A.ctx, { legalName: "Voisin de paie SAS" });
+    const other = await createEstablishment(A.ctx, { companyId: co.id, name: "Autre restaurant" });
+    const open = (entityId?: string) =>
+      logGeneratedDownload(acc, {
+        permission: "clock.view",
+        source: "data_export",
+        entityId,
+        fileName: "altair-variables-paie-2026-11.xlsx",
+        disposition: "attachment",
+        bytes: new Uint8Array([1, 2, 3]),
+      });
+    await open(other.id);
+    expect((await monthFollowUp(A.ctx, est, "2026-11")).opened).toBeNull();
+    await open(est);
     // Un bulletin déposé pour le premier salarié de la version envoyée.
     const first = (await monthFollowUp(A.ctx, est, "2026-11")).payslips!.missing[0]!;
     const sent = (await closingSnapshot(A.ctx, est, "2026-11", f0.sent!.version)).snapshot as {

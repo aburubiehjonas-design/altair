@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
@@ -33,12 +33,40 @@ describe("historique d'une fiche", () => {
 });
 
 describe("contrôle de la chaîne chaque nuit", () => {
+  // Audit 360° C12-005 : à 1 000 restaurants, ce contrôle prenait 17 minutes et retardait les autres tâches de la passe.
+  it("temps du passage épuisé : le reste attend le passage suivant, rien n'est perdu", async () => {
+    const now = new Date("2026-12-14T02:30:00Z");
+    const none = await runAuditChainChecks(now, { hour: 3, budgetMs: 0 });
+    expect(none.checked).toBe(0);
+    expect(none.left).toBeGreaterThanOrEqual(2);
+    const next = await runAuditChainChecks(now, { hour: 3 });
+    expect(none.platformOk).toBeNull();
+    expect(next).toMatchObject({ checked: none.left, left: 0, failed: 0, platformOk: true, platform: "intact" });
+  });
+
+  it("les lignes non chaînées se cherchent par leur index, sans relire tout le journal", async () => {
+    const plan = await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+      return tx.execute(sql`EXPLAIN SELECT a.id FROM audit_log a WHERE COALESCE(a.organization_id::text, 'plateforme') = 'x'
+        AND (a.chain_key IS NULL OR a.chain_seq IS NULL OR a.prev_hash IS NULL OR a.row_hash IS NULL) LIMIT 1`);
+    });
+    expect(JSON.stringify(plan.rows)).toContain("audit_log_unchained_idx");
+  });
+
   it("chaîne intacte : une ligne par organisation, une seule fois par nuit, rien avant 3 h", async () => {
     const now = new Date("2026-12-16T02:30:00Z");
-    expect(await runAuditChainChecks(now, { hour: 2 })).toEqual({ checked: 0, broken: 0 });
+    expect(await runAuditChainChecks(now, { hour: 2 })).toEqual({
+      checked: 0,
+      broken: 0,
+      left: 0,
+      failed: 0,
+      platformOk: null,
+      platform: null,
+    });
     const r = await runAuditChainChecks(now, { hour: 3 });
     expect(r.broken).toBe(0);
     expect(r.checked).toBeGreaterThanOrEqual(2);
+    expect(r.left).toBe(0);
     const again = await runAuditChainChecks(new Date(now.getTime() + 3600_000), { hour: 4 });
     expect(again.checked).toBe(0);
     const last = await lastChainCheck(A.ctx);
@@ -88,5 +116,22 @@ describe("contrôle de la chaîne chaque nuit", () => {
     });
     const r = await checkOneChain(B.ctx.organizationId, new Date("2026-12-18T02:00:00Z"));
     expect(r).toMatchObject({ ok: false, reason: "fin de la chaîne réécrite depuis le contrôle précédent" });
+  });
+
+  it("journal de la plateforme (lignes sans restaurant) contrôlé aussi : une ligne manquante est signalée (C12-008)", async () => {
+    const erreurs = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Données fictives : on pose directement une ligne dont le numéro saute, comme si la précédente avait été effacée.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+      await tx.execute(sql`INSERT INTO audit_log (action, entity_type, chain_key, chain_seq, prev_hash, row_hash)
+        VALUES ('essai.fictif', 'essai', 'plateforme', 900000, 'x', 'y')`);
+    });
+    try {
+      const r = await runAuditChainChecks(new Date("2026-12-20T02:30:00Z"), { hour: 3 });
+      expect(r.platformOk).toBe(false);
+      expect(erreurs.mock.calls.flat().join(" ")).toContain("journal de la plateforme altéré");
+    } finally {
+      erreurs.mockRestore();
+    }
   });
 });

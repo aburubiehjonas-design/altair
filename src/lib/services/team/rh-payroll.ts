@@ -13,14 +13,22 @@ import {
   bookedGap,
   bookedPayroll,
   compareYears,
-  previousYearPeriod,
+  comparisonPeriod,
   type BookedPayrollCharge,
   type DataStatus,
   type Figure,
   type Period,
 } from "@/lib/finance";
-import { getPayrollTracking } from "@/lib/services/team/payroll-tracking";
+import { addDays } from "@/lib/team/planning";
+import { yearCompareMode } from "@/lib/services/team/my-money";
+import { getPayrollTracking, getPayrollTrackingUntil } from "@/lib/services/team/payroll-tracking";
 import { expenseInputs } from "@/lib/services/finance/expenses";
+
+/**
+ * Même période un an plus tôt, avec la règle des pages Finance (C19-196) : mois entiers face aux mêmes mois, sinon les mêmes
+ * jours de semaine. Aux mêmes dates, un lundi et un mardi étaient comparés à un dimanche et un lundi de l'an dernier.
+ */
+const oneYearBefore = (p: Period) => comparisonPeriod(p, yearCompareMode(p))!;
 
 type Tracking = Awaited<ReturnType<typeof getPayrollTracking>>;
 
@@ -49,10 +57,27 @@ export async function getRhPayroll(
   today: string,
   dbx: DB = defaultDb,
 ) {
-  const previousPeriod = previousYearPeriod(period);
-  // getPayrollTracking vérifie la permission, l'établissement et la longueur de la période.
-  const current = await getPayrollTracking(ctx, establishmentId, period, today, dbx);
-  const previous: Tracking = await getPayrollTracking(ctx, establishmentId, previousPeriod, today, dbx);
+  const previousPeriod = oneYearBefore(period);
+  // Période en cours : journées terminées des deux côtés. Quatre jours de janvier contre le mois entier de l'an dernier
+  // annonçaient −85 % (C02-115). `null` : aucune journée terminée, la comparaison démarre demain.
+  const running = period.from <= today && today <= period.to;
+  const yesterday = addDays(today, -1);
+  const compared: Period | null = !running
+    ? period
+    : yesterday < period.from
+      ? null
+      : { from: period.from, to: yesterday };
+  const comparedPrevious = compared && oneYearBefore(compared);
+  // Le suivi vérifie la permission, l'établissement et la longueur de la période. Les journées terminées sortent de la
+  // même lecture que la période entière ; l'an dernier est lu en même temps.
+  const [{ whole: current, part: done }, previous]: [{ whole: Tracking; part: Tracking }, Tracking] = await Promise.all(
+    [
+      running && compared
+        ? getPayrollTrackingUntil(ctx, establishmentId, period, compared.to, today, dbx)
+        : getPayrollTracking(ctx, establishmentId, period, today, dbx).then((t) => ({ whole: t, part: t })),
+      getPayrollTracking(ctx, establishmentId, comparedPrevious ?? previousPeriod, today, dbx),
+    ],
+  );
   const canBooked = hasPermission(ctx, "expenses.view");
   const org = await dbx
     .select({ isDemo: schema.organizations.isDemo })
@@ -77,12 +102,16 @@ export async function getRhPayroll(
   return {
     period,
     previousPeriod,
+    /** Journées comparées cette année et l'an dernier (la paie déclarée, elle, reste sur la période entière). */
+    compared,
+    comparedPrevious,
+    running,
     current,
     previous,
     canBooked,
     bookedN,
     bookedN1,
-    comparison: compareYears(side(current, bookedN), side(previous, bookedN1)),
+    comparison: compared ? compareYears(side(done, bookedN), side(previous, bookedN1)) : [],
     // Écart paie déclarée − estimation : sur une période terminée seulement (sinon le réel à date est incomplet).
     gap: period.to < today ? bookedGap(bookedN?.value ?? null, current.actualLoaded.value) : null,
   };

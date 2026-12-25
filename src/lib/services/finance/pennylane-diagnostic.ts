@@ -8,7 +8,7 @@
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, pennylaneGet, type Fetcher } from "@/lib/pennylane/client";
 import {
   CHECKS,
@@ -20,7 +20,7 @@ import {
   type CheckResult,
   type Diagnostic,
 } from "@/lib/pennylane/diagnostic";
-import { connection, type PennylaneConfig } from "@/lib/services/finance/pennylane";
+import { connection, mergeConfig } from "@/lib/services/finance/pennylane";
 import { writeAudit } from "@/lib/services/core/audit";
 
 /** Pause entre deux appels : Pennylane accepte 25 requêtes toutes les 5 secondes par jeton. */
@@ -46,11 +46,12 @@ export async function diagnosePennylane(
   fetcher?: Fetcher,
 ): Promise<Diagnostic> {
   assertPermission(ctx, "connect.manage");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new PennylaneError("Date du jour invalide.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today))
+    throw new PennylaneError("Date du jour incomplète : choisissez le jour, le mois et l'année.");
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled")
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
-  const token = open(c.secretEnc);
+  const token = openPennylaneToken(c.secretEnc);
   const results: CheckResult[] = [];
   let invoice: Record<string, unknown> | null = null;
   let invoiceFailed = false;
@@ -104,7 +105,7 @@ export async function diagnosePennylane(
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.integrationConnections)
-      .set({ publicConfig: { ...(c.publicConfig as PennylaneConfig), lastDiagnostic: diagnostic } })
+      .set({ publicConfig: mergeConfig({ lastDiagnostic: diagnostic }) })
       .where(eq(schema.integrationConnections.id, c.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

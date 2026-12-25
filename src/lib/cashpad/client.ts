@@ -18,8 +18,11 @@
  *   hors formule).
  * Rien n'est jamais écrit chez Cashpad : la caisse reste la caisse officielle (données fiscales jamais modifiées).
  */
+import { appelExterne } from "@/lib/http/appel-externe";
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { INJOIGNABLE } from "@/lib/integrations/health";
 
 export class CashpadError extends DomainError {
   constructor(
@@ -70,7 +73,7 @@ export function normalizeBaseUrl(raw: string): string {
 }
 
 export const validInstallationId = (s: string) => /^[A-Za-z0-9_-]{1,80}$/.test(s);
-export const validEmail = (s: string) => s.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+export const validEmail = (s: string) => estAdresseMail(s);
 export const validToken = (s: string) => /^[\w.~+/=-]{8,500}$/.test(s);
 
 function explainStatus(status: number): string {
@@ -83,16 +86,14 @@ function explainStatus(status: number): string {
   return `Réponse inattendue de Cashpad (code ${status}).`;
 }
 
+const MUET = "Cashpad ne répond pas : réessayez dans quelques minutes.";
+
 function defaultFetcher(): Fetcher {
   return async (url, init) => {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-    try {
-      const r = await fetch(url, { headers: init.headers, signal: ctrl.signal, redirect: "error", cache: "no-store" });
-      return { status: r.status, text: () => r.text() };
-    } finally {
-      clearTimeout(t);
-    }
+    // Le délai couvre aussi la lecture de la réponse : une réponse figée en route n'était jamais abandonnée (C12-109).
+    const signal = AbortSignal.timeout(TIMEOUT_MS);
+    const r = await appelExterne(url, { headers: init.headers, signal, redirect: "error", cache: "no-store" });
+    return { status: r.status, text: () => r.text() };
   };
 }
 
@@ -108,12 +109,15 @@ async function cashpadGet(
   try {
     res = await fetcher(url, { headers: { Accept: "application/json" } });
   } catch {
-    throw new CashpadError("Cashpad injoignable depuis le serveur ALTAIR (réseau ou délai dépassé).");
+    throw new CashpadError(MUET, INJOIGNABLE);
   }
   if (res.status < 200 || res.status >= 300) throw new CashpadError(explainStatus(res.status), res.status);
+  const texte = await res.text().catch(() => {
+    throw new CashpadError(MUET, INJOIGNABLE);
+  });
   let body: unknown;
   try {
-    body = JSON.parse(await res.text());
+    body = JSON.parse(texte);
   } catch {
     throw new CashpadError("Réponse illisible de Cashpad.");
   }

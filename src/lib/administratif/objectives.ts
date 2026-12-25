@@ -1,7 +1,7 @@
 /**
  * Objectif et analyses de l'établissement (v0.805) : calculs purs, sans base ni flottant.
  * Un seul chiffre est tapé (l'objectif du mois). Il est réparti sur les jours d'après les ventes des 8 semaines qui précèdent
- * le mois, les fermetures et les événements saisis, au centime près : la somme des jours redonne toujours l'objectif.
+ * le mois (ou aujourd'hui, si le mois est plus loin), les fermetures et les événements saisis, au centime près : la somme des jours redonne toujours l'objectif.
  * Une vente ou un couvert absent reste null (« Donnée manquante »), jamais zéro.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -32,6 +32,9 @@ export interface DayGoal {
   closed: boolean;
   labels: string[];
 }
+
+/** Fin (exclue) des 8 semaines de référence : le 1er du mois, ou aujourd'hui pour un mois préparé à l'avance. */
+export const historyEnd = (monthStart: string, today: string) => (today < monthStart ? today : monthStart);
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const shiftMonth = (month: string, by: number): string => {
@@ -73,7 +76,7 @@ export interface WeekdayProfile {
   /** Vrai : le profil vient des ventes. Faux : pas assez de ventes, les jours comptent tous pareil. */
   known: boolean;
 }
-export function weekdayProfile(history: readonly DaySales[]): WeekdayProfile {
+export function weekdayProfile(history: readonly Pick<DaySales, "date" | "ttc">[]): WeekdayProfile {
   const sold = history.filter((h) => new D(h.ttc).gt(0));
   if (sold.length < MIN_HISTORY_DAYS) return { average: Array.from({ length: 7 }, () => new D(1)), known: false };
   const first = sold.reduce((a, h) => (h.date < a ? h.date : a), sold[0]!.date);

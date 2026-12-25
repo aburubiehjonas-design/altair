@@ -5,24 +5,37 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
-import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import {
+  fermeturesPassees,
+  reglagesPasses,
+  relevesAttendus,
+  rythmeQuotidien,
+} from "@/lib/services/haccp/reglages-passes";
+import { pluriel } from "@/lib/format/pluriel";
+import { aLieu } from "@/lib/format/lieu";
+import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
+import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { chacun } from "@/lib/ops/chacun";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { organisationOuverte } from "@/lib/services/core/access";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
-import { previousDay, sensorSilent, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
+import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
+import { previousDay, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openFromSettings } from "@/lib/haccp/opening";
+import { countsAsRound } from "@/lib/db/reading-rounds";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
+export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const CA = schema.haccpCorrectiveActions;
 
 export type OpenInput = {
@@ -48,7 +61,7 @@ export async function openCorrectiveActionTx(tx: Tx | DB, o: OpenInput): Promise
       sourceId: o.sourceId ?? null,
       dedupKey: o.dedupKey,
       title: o.title.slice(0, 200),
-      detail: o.detail?.slice(0, 1000) ?? null,
+      detail: o.detail?.slice(0, 2000) ?? null,
       detectedAt: o.detectedAt ?? new Date(),
       createdBy: o.createdBy ?? null,
     })
@@ -73,7 +86,7 @@ export async function openCorrectiveActionTx(tx: Tx | DB, o: OpenInput): Promise
 }
 
 /**
- * K-808 (chantier HACCP 23/12) : un contrôle saisi non conforme (huile, température produit, refroidissement) garde
+ * K-808 (chantier HACCP 23/12) : un contrôle saisi non conforme (huile, température produit, refroidissement, liste de contrôle) garde
  * l'action immédiate sur sa ligne ET ouvre une action corrective suivie, comme un relevé hors plage : les responsables
  * HACCP sont prévenus et la clôturent après vérification. Idempotent (une action par contrôle).
  */
@@ -82,7 +95,7 @@ export async function openRecordedNcTx(
   ctx: AccessContext,
   o: {
     establishmentId: string;
-    source: Extract<CorrectiveSource, "huile" | "temperature_produit" | "refroidissement">;
+    source: Extract<CorrectiveSource, "huile" | "temperature_produit" | "refroidissement" | "liste_controle">;
     sourceId: string;
     title: string;
     action: string | null;
@@ -110,6 +123,67 @@ export async function openRecordedNcTx(
     href: o.href,
   });
   return id;
+}
+
+/**
+ * C01-003 : l'enregistrement à l'origine d'un écart vient d'être annulé (faute de frappe : 40 au lieu de 4,0) ou corrigé en
+ * conforme. L'écart encore ouvert est clos avec le motif ; sans cela il était relancé à 2 h, 24 h et 72 h pour rien.
+ * Rien n'est effacé : l'écart et sa raison de clôture restent au registre et au journal d'audit.
+ */
+export async function closeForCancelledSourceTx(
+  tx: Tx | DB,
+  ctx: AccessContext,
+  o: { source: CorrectiveSource; sourceIds: string[]; why: string; label?: string },
+): Promise<number> {
+  if (!o.sourceIds.length) return 0;
+  const open = await tx
+    .select()
+    .from(CA)
+    .where(
+      and(
+        eq(CA.organizationId, ctx.organizationId),
+        eq(CA.source, o.source),
+        inArray(CA.sourceId, o.sourceIds),
+        isNull(CA.closedAt),
+      ),
+    );
+  for (const before of open) {
+    const [after] = await tx
+      .update(CA)
+      .set({
+        actionTaken: `${o.label ?? "Enregistrement annulé"} : ${o.why}`.slice(0, 1000),
+        closedAt: new Date(),
+        closedBy: ctx.userId,
+      })
+      .where(and(eq(CA.id, before.id), isNull(CA.closedAt)))
+      .returning();
+    if (after)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "haccp_corrective.close_source_cancelled",
+        entityType: "haccp_corrective_action",
+        entityId: before.id,
+        before,
+        after,
+      });
+  }
+  return open.length;
+}
+
+/**
+ * C01-174 : lots périmés sortis du stock (jetés, rendus, écoulés, saisie erronée). Leur écart « DLC dépassée » demande
+ * exactement ce geste ; il restait ouvert et relancé jusqu'à 72 h. Seul un responsable HACCP clôt un écart (HX-01) : fait
+ * par quelqu'un d'autre, l'écart l'attend.
+ */
+export async function closeForSettledLotsTx(tx: Tx | DB, ctx: AccessContext, lotIds: string[], how: string) {
+  if (!hasPermission(ctx, "haccp.manage")) return 0;
+  return closeForCancelledSourceTx(tx, ctx, {
+    source: "date_limite",
+    sourceIds: lotIds,
+    why: how,
+    label: "Lot sorti du stock",
+  });
 }
 
 export const manualSchema = z.object({
@@ -186,20 +260,24 @@ async function assertBackInRange(dbx: DB, row: typeof CA.$inferSelect, immediate
     .innerJoin(schema.equipment, eq(schema.equipment.id, R.equipmentId))
     .where(and(eq(R.id, row.sourceId), eq(R.organizationId, row.organizationId)));
   if (!src) return;
+  // Sonde (C01-080) : un seul écart couvre tout l'épisode, c'est donc la dernière mesure qui compte. Une mesure bonne entre
+  // deux mauvaises laissait clore l'écart d'un froid encore en panne. Relevé à la main : chaque mauvais relevé a son écart.
+  const probe = row.source === "sonde_hors_plage";
   const [ok] = await dbx
-    .select({ id: R.id })
+    .select({ conform: R.conform })
     .from(R)
     .where(
       and(
         eq(R.organizationId, row.organizationId),
         eq(R.equipmentId, src.eq),
         gt(R.readAt, src.at),
-        eq(R.conform, true),
+        probe ? undefined : eq(R.conform, true),
         isNull(R.cancelledAt),
       ),
     )
+    .orderBy(desc(R.readAt))
     .limit(1);
-  if (!ok)
+  if (!ok?.conform)
     throw new HaccpError(
       `${src.name} : pas encore de relevé revenu dans la plage. Faites un nouveau relevé, ou choisissez « Produits jetés » ou « Produits mis dans un autre froid ».`,
     );
@@ -247,9 +325,23 @@ export async function closeCorrectiveAction(
     const [after] = await tx
       .update(CA)
       .set(set)
-      .where(and(eq(CA.id, id), isNull(CA.closedAt)))
+      .where(
+        and(
+          eq(CA.id, id),
+          isNull(CA.closedAt),
+          // Appli HACCP, tour 15 : la proposition d'un collègue attend sa réponse, une autre tablette ne l'efface pas.
+          manager ? undefined : or(isNull(CA.proposedAt), eq(CA.proposedBy, ctx.userId)),
+        ),
+      )
       .returning();
-    if (!after) throw new HaccpError("Cette action corrective est déjà close.");
+    if (!after) {
+      const [cur] = await tx.select({ closedAt: CA.closedAt }).from(CA).where(eq(CA.id, id));
+      throw new HaccpError(
+        cur?.closedAt
+          ? "Cette action corrective est déjà close."
+          : "Un collègue a déjà proposé une action pour cet écart : elle attend la réponse du responsable.",
+      );
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -259,7 +351,8 @@ export async function closeCorrectiveAction(
       before: row,
       after,
     });
-    if (!manager) {
+    if (manager) await settleProposal(tx, row);
+    else {
       const who = await membersWith(tx, ctx.organizationId, "haccp.manage", row.establishmentId, ctx.userId);
       await dispatchNotification(tx, ctx.organizationId, who, {
         category: "hygiene",
@@ -271,6 +364,30 @@ export async function closeCorrectiveAction(
     }
     return { closed: manager };
   });
+}
+
+/** Proposition traitée : son alerte n'est plus « non lue », sauf si un autre écart de même titre attend encore ici. */
+async function settleProposal(tx: Parameters<typeof settleNotifications>[0], row: typeof CA.$inferSelect) {
+  const [waiting] = await tx
+    .select({ id: CA.id })
+    .from(CA)
+    .where(
+      and(
+        eq(CA.organizationId, row.organizationId),
+        eq(CA.establishmentId, row.establishmentId),
+        eq(CA.title, row.title),
+        ne(CA.id, row.id),
+        isNotNull(CA.proposedAt),
+        isNull(CA.closedAt),
+      ),
+    )
+    .limit(1);
+  if (!waiting)
+    await settleNotifications(tx, row.organizationId, {
+      kinds: ["ecart_a_valider"],
+      title: `Écart à valider : ${row.title}`,
+      href: `/haccp/actions-correctives?e=${row.establishmentId}`,
+    });
 }
 
 /**
@@ -310,9 +427,10 @@ export async function decideCorrectiveAction(
     const [after] = await tx
       .update(CA)
       .set(set)
-      .where(and(eq(CA.id, id), isNull(CA.closedAt)))
+      // Seulement la proposition lue : une autre, arrivée entre-temps, n'est ni validée ni refusée à sa place.
+      .where(and(eq(CA.id, id), isNull(CA.closedAt), eq(CA.proposedAt, row.proposedAt!)))
       .returning();
-    if (!after) throw new HaccpError("Cette action corrective vient d'être close : rechargez la page.");
+    if (!after) throw new HaccpError("Cette action corrective vient de changer : rechargez la page.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -322,12 +440,14 @@ export async function decideCorrectiveAction(
       before: row,
       after,
     });
+    await settleProposal(tx, row);
     if (decision === "refuser" && row.proposedBy !== ctx.userId)
       await dispatchNotification(tx, ctx.organizationId, [row.proposedBy!], {
         category: "hygiene",
         kind: "ecart_a_valider",
         title: `Action refusée : ${row.title}`.slice(0, 200),
         body: why.slice(0, 300),
+        stillAt: row.establishmentId,
         href: `/haccp/actions-correctives?e=${row.establishmentId}`,
       });
   });
@@ -336,7 +456,13 @@ export async function decideCorrectiveAction(
 export async function listCorrectiveActions(
   ctx: AccessContext,
   establishmentIds: string[],
-  opts: { status?: "ouvertes" | "closes" | "toutes"; limit?: number; period?: { from: string; to: string } } = {},
+  opts: {
+    status?: "ouvertes" | "closes" | "toutes";
+    limit?: number;
+    offset?: number;
+    /** Dossier de contrôle : écarts détectés sur la période, et ceux d'avant encore à traiter quand elle commence. */
+    period?: { from: string; to: string };
+  } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.view");
@@ -360,11 +486,34 @@ export async function listCorrectiveActions(
         eq(CA.organizationId, ctx.organizationId),
         inArray(CA.establishmentId, establishmentIds),
         opts.status === "closes" ? isNotNull(CA.closedAt) : opts.status === "toutes" ? undefined : isNull(CA.closedAt),
-        opts.period ? parisDayBetween(CA.detectedAt, opts.period.from, opts.period.to) : undefined,
+        opts.period
+          ? or(
+              serviceDayBetween(CA.detectedAt, opts.period.from, opts.period.to),
+              and(
+                lt(CA.detectedAt, serviceDayStart(opts.period.from)),
+                or(isNull(CA.closedAt), gte(CA.closedAt, serviceDayStart(opts.period.from))),
+              ),
+            )
+          : undefined,
       ),
     )
-    .orderBy(opts.status === "closes" ? desc(CA.closedAt) : desc(CA.detectedAt))
-    .limit(opts.limit ?? 500);
+    .orderBy(opts.status === "closes" ? desc(CA.closedAt) : desc(CA.detectedAt), desc(CA.id))
+    .limit(opts.limit ?? 500)
+    .offset(opts.offset ?? 0);
+}
+
+/** Nombre d'écarts à traiter et clos de l'établissement : la liste se lit page par page, le total reste exact. */
+export async function correctiveCounts(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [r] = await dbx
+    .select({
+      ouvertes: sql<number>`(count(*) filter (where ${CA.closedAt} is null))::int`,
+      closes: sql<number>`(count(*) filter (where ${CA.closedAt} is not null))::int`,
+    })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.establishmentId, establishmentId)));
+  return { ouvertes: Number(r!.ouvertes), closes: Number(r!.closes) };
 }
 
 export async function openCorrectiveCount(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -377,6 +526,37 @@ export async function openCorrectiveCount(ctx: AccessContext, establishmentId: s
       and(eq(CA.organizationId, ctx.organizationId), eq(CA.establishmentId, establishmentId), isNull(CA.closedAt)),
     );
   return { open: Number(r!.n), oldest: r!.oldest ? new Date(r!.oldest) : null };
+}
+
+export type OpenGap = {
+  establishmentId: string;
+  source: string;
+  title: string;
+  detectedAt: Date;
+  /** Un salarié a dit ce qu'il a fait : un responsable doit valider. */
+  proposed: boolean;
+};
+
+/** Écarts et rappels de produits encore ouverts de plusieurs restaurants, en une lecture (accueil « À faire »). */
+export async function openGaps(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<OpenGap[]> {
+  assertPermission(ctx, "haccp.view");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!allowed.length) return [];
+  return dbx
+    .select({
+      establishmentId: CA.establishmentId,
+      source: CA.source,
+      title: CA.title,
+      detectedAt: CA.detectedAt,
+      proposed: sql<boolean>`${CA.proposedAt} is not null`,
+    })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), inArray(CA.establishmentId, allowed), isNull(CA.closedAt)))
+    .orderBy(desc(CA.detectedAt), desc(CA.id));
 }
 
 /* ──────────────── Détection automatique (planificateur) ──────────────── */
@@ -393,31 +573,76 @@ export { openFromSettings };
  * été fait : un relevé, un nettoyage, une liste, une réception, un pointage ou une vente le rouvre (C-01, audit 21/12).
  */
 export async function openOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
+  return (await openDaysOf(dbx, [establishmentId], [day])).has(`${establishmentId}|${day}`);
+}
+
+const weekOf = (day: string) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+};
+
+/**
+ * Même règle pour plusieurs jours ou plusieurs établissements : les couples ouverts, sous la forme « établissement|jour ».
+ * Réglages et planning sont lus une seule fois ; un dossier de six mois posait plus de trois cents questions à la base.
+ */
+export async function openDaysOf(
+  dbx: DB,
+  establishmentIds: readonly string[],
+  days: readonly string[],
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!establishmentIds.length || !days.length) return out;
   // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les fermetures exceptionnelles (HACCP-01)
   // et les jours de fermeture habituels ; sinon le planning.
   const HS = schema.haccpDaySettings;
-  const [st] = await dbx
-    .select({ closed: HS.closedWeekdays, openOn: HS.openOn, openDays: HS.openDays, closures: HS.closures })
-    .from(HS)
-    .where(eq(HS.establishmentId, establishmentId));
-  const rule = openFromSettings(st ?? null, day);
-  if (rule !== null) return rule;
+  const settings = new Map(
+    (
+      await dbx
+        .select({
+          est: HS.establishmentId,
+          org: HS.organizationId,
+          closed: HS.closedWeekdays,
+          openOn: HS.openOn,
+          openDays: HS.openDays,
+          closures: HS.closures,
+        })
+        .from(HS)
+        .where(inArray(HS.establishmentId, [...establishmentIds]))
+    ).map((x) => [x.est, x]),
+  );
+  const closedAt = await fermeturesPassees(
+    dbx,
+    [...new Set([...settings.values()].map((x) => x.org))],
+    [...settings.keys()],
+    [...days].sort()[0]!,
+  );
+  const unset: { est: string; day: string }[] = [];
+  for (const est of establishmentIds)
+    for (const day of days) {
+      const st = settings.get(est);
+      const rule = openFromSettings(st ? { ...st, closed: closedAt(est, day, st.closed) } : null, day);
+      if (rule) out.add(`${est}|${day}`);
+      else if (rule === null) unset.push({ est, day });
+    }
+  if (!unset.length) return out;
+  const weeks = unset.map((x) => weekOf(x.day)).sort();
   const sh = schema.shifts;
-  const [r] = await dbx
-    .select({
-      week: sql<number>`count(*)::int`,
-      onDay: sql<number>`count(*) filter (where ${sh.date} = ${day}::date)::int`,
-    })
+  // Semaines entières (lundi-dimanche) : l'index (établissement, date) ne lit que cette période.
+  const planned = await dbx
+    .selectDistinct({ est: sh.establishmentId, day: sql<string>`${sh.date}::text` })
     .from(sh)
-    // Semaine du jour seulement (lundi-dimanche) : l'index (établissement, date) lit 7 jours.
     .where(
       and(
-        eq(sh.establishmentId, establishmentId),
-        sql`${sh.date} between date_trunc('week', ${day}::date)::date and (date_trunc('week', ${day}::date)::date + 6)`,
+        inArray(sh.establishmentId, [...new Set(unset.map((x) => x.est))]),
+        sql`${sh.date} between ${weeks[0]!}::date and ${weeks.at(-1)!}::date + 6`,
       ),
     );
-  if (Number(r!.week) === 0 || Number(r!.onDay) > 0) return true;
-  return activityOnDay(dbx, establishmentId, day);
+  const onDay = new Set(planned.map((p) => `${p.est}|${p.day}`)),
+    inWeek = new Set(planned.map((p) => `${p.est}|${weekOf(p.day)}`));
+  for (const { est, day } of unset)
+    if (!inWeek.has(`${est}|${weekOf(day)}`) || onDay.has(`${est}|${day}`) || (await activityOnDay(dbx, est, day)))
+      out.add(`${est}|${day}`);
+  return out;
 }
 
 /** Quelque chose a été fait ce jour-là dans l'établissement (enregistrement HACCP, pointage ou vente). */
@@ -429,10 +654,10 @@ async function activityOnDay(dbx: DB, establishmentId: string, day: string): Pro
     CE = schema.clockEvents,
     S = schema.salesEntries;
   const res = await dbx.execute<{ any: boolean }>(sql`select (
-      exists (select 1 from ${R} where ${R.establishmentId} = ${establishmentId} and ${R.cancelledAt} is null and ${parisDayIs(R.readAt, day)})
-      or exists (select 1 from ${C} where ${C.establishmentId} = ${establishmentId} and ${C.cancelledAt} is null and ${parisDayIs(C.doneAt, day)})
-      or exists (select 1 from ${K} where ${K.establishmentId} = ${establishmentId} and ${K.cancelledAt} is null and ${parisDayIs(K.doneAt, day)})
-      or exists (select 1 from ${RC} where ${RC.establishmentId} = ${establishmentId} and ${RC.cancelledAt} is null and ${parisDayIs(RC.receivedAt, day)})
+      exists (select 1 from ${R} where ${R.establishmentId} = ${establishmentId} and ${R.cancelledAt} is null and ${serviceDayIs(R.readAt, day)})
+      or exists (select 1 from ${C} where ${C.establishmentId} = ${establishmentId} and ${C.cancelledAt} is null and ${serviceDayIs(C.doneAt, day)})
+      or exists (select 1 from ${K} where ${K.establishmentId} = ${establishmentId} and ${K.cancelledAt} is null and ${serviceDayIs(K.doneAt, day)})
+      or exists (select 1 from ${RC} where ${RC.establishmentId} = ${establishmentId} and ${RC.cancelledAt} is null and ${serviceDayIs(RC.receivedAt, day)})
       or exists (select 1 from ${CE} where ${CE.establishmentId} = ${establishmentId} and ${CE.day} = ${day}::date)
       or exists (select 1 from ${S} where ${S.establishmentId} = ${establishmentId} and ${S.businessDate} = ${day}::date)
     ) as any`);
@@ -455,7 +680,9 @@ export type AutomationReport = {
  */
 export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defaultDb): Promise<AutomationReport> {
   const today = parisDay(now),
-    yesterday = previousDay(today);
+    // Journée de service (C01-001) : avant 4 h, l'équipe du soir ferme encore ; la veille n'est jugée qu'à partir de 4 h.
+    yesterday = previousDay(serviceDay(now));
+  const suite = chacun("HACCP");
   const rep: AutomationReport = { opened: 0, silent: 0, missingReadings: 0, missingCleaning: 0, expired: 0 };
   const open = async (o: OpenInput) => {
     const before = await dbx
@@ -468,28 +695,83 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     return true;
   };
 
-  // 1. Sondes muettes (une action par sonde et par jour).
+  // 1. Sondes muettes (un écart ouvert à la fois par sonde ; clos sans réparation, un autre le lendemain).
   const sensors = await dbx
-    .select({ s: schema.temperatureSensors, eqName: schema.equipment.name })
+    .select({ s: schema.temperatureSensors, eqName: schema.equipment.name, estName: schema.establishments.name })
     .from(schema.temperatureSensors)
     .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
-    .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
-  for (const { s, eqName } of sensors) {
-    if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) continue;
-    if (
-      await open({
-        organizationId: s.organizationId,
-        establishmentId: s.establishmentId,
-        source: "sonde_muette",
-        sourceId: s.id,
-        dedupKey: `sonde_muette:${s.id}:${today}`,
-        title: `Sonde « ${s.name} » (${eqName}) muette`,
-        detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
-        detectedAt: now,
-      })
-    )
-      rep.silent++;
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.temperatureSensors.establishmentId))
+    .where(
+      and(
+        isNull(schema.temperatureSensors.archivedAt),
+        isNull(schema.equipment.archivedAt),
+        // Frigo dont le suivi est coupé : ses mesures sont refusées, sa sonde n'est pas en panne (C01-224).
+        eq(schema.equipment.tempTracked, true),
+      ),
+    );
+  const silentIds = await silentSensorIds(
+    dbx,
+    sensors.map((x) => x.s),
+    now,
+  );
+  const silentByEst = new Map<string, { org: string; estName: string; items: string[] }>();
+  for (const { s, eqName, estName } of sensors) {
+    await suite.essayer(
+      `sonde ${s.id}`,
+      async () => {
+        if (!silentIds.has(s.id)) return;
+        // C01-173 : une sonde en panne une semaine ouvrait sept écarts à clore. Le premier suffit tant qu'il est ouvert.
+        const [waiting] = await dbx
+          .select({ id: CA.id })
+          .from(CA)
+          .where(
+            and(
+              eq(CA.organizationId, s.organizationId),
+              eq(CA.source, "sonde_muette"),
+              eq(CA.sourceId, s.id),
+              isNull(CA.closedAt),
+            ),
+          )
+          .limit(1);
+        if (waiting) return;
+        if (
+          await open({
+            organizationId: s.organizationId,
+            establishmentId: s.establishmentId,
+            source: "sonde_muette",
+            sourceId: s.id,
+            dedupKey: `sonde_muette:${s.id}:${today}`,
+            title: `Sonde « ${s.name} » (${eqName}) muette`,
+            detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
+            detectedAt: now,
+          })
+        ) {
+          rep.silent++;
+          const m = silentByEst.get(s.establishmentId) ?? { org: s.organizationId, estName, items: [] };
+          m.items.push(eqName);
+          silentByEst.set(s.establishmentId, m);
+        }
+      },
+      s.establishmentId,
+    );
   }
+  // C16-107 : une sonde qui se tait ne prévenait personne avant la relance des 2 h, alors qu'une coupure de courant arrête
+  // la sonde et le frigo. Un message par restaurant : une passerelle en panne fait taire toutes ses sondes à la fois.
+  for (const [est, m] of silentByEst)
+    await suite.essayer(`établissement ${est}`, () =>
+      dbx.transaction(async (tx) => {
+        await dispatchNotification(tx, m.org, await membersWith(tx, m.org, "haccp.manage", est), {
+          category: "hygiene",
+          kind: "sonde_muette",
+          title:
+            m.items.length === 1
+              ? `${m.items[0]} : la sonde n'envoie plus de mesure ${aLieu(m.estName)}`.slice(0, 200)
+              : `${m.items.length} sondes n'envoient plus de mesure ${aLieu(m.estName)}`,
+          body: `${m.items.length > 1 ? `${m.items.join(", ")}. ` : ""}Rien reçu depuis plus de ${SENSOR_SILENT_MINUTES / 60} h : vérifier que le frigo est alimenté, puis la pile et le réseau. Faire les relevés à la main en attendant.`,
+          href: `/haccp/actions-correctives?e=${est}`,
+        });
+      }),
+    );
 
   // 2. Relevés de température de la veille : un écart par établissement et par jour.
   const E = schema.equipment,
@@ -501,31 +783,48 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       est: E.establishmentId,
       name: E.name,
       per: E.readingsPerDay,
-      n: sql<number>`(select count(*)::int from ${R} r where r.equipment_id = ${E.id} and r.cancelled_at is null and (r.read_at at time zone 'Europe/Paris')::date = ${yesterday}::date)`,
+      // « equipment"."id » écrit en entier (C01-058) : sur une seule table, Drizzle écrit « id » tout court, que la
+      // sous-requête prenait pour celui du relevé. Le compte valait toujours 0 et l'écart s'ouvrait chaque jour.
+      n: sql<number>`(select count(*)::int from ${R} r where r.equipment_id = "equipment"."id" and r.cancelled_at is null and ${serviceDayIs(sql`r.read_at`, yesterday)} and ${countsAsRound("r")})`,
     })
     .from(E)
-    .where(and(isNull(E.archivedAt), eq(E.tempTracked, true), sql`${dayOf(E.createdAt)} < ${yesterday}::date`));
+    .where(and(isNull(E.archivedAt), eq(E.tempTracked, true), sql`${serviceDayOf(E.createdAt)} < ${yesterday}::date`));
+  // C01-201 : un frigo passé à 2 relevés, ou réactivé, le matin même n'était pas en défaut la veille.
+  const manque = eqs.filter((e) => Number(e.n) < e.per);
+  const eqAt = await reglagesPasses(
+    dbx,
+    [...new Set(manque.map((e) => e.org))],
+    "equipment",
+    manque.map((e) => e.id),
+    yesterday,
+  );
   const missingByEst = new Map<string, { org: string; items: string[] }>();
-  for (const e of eqs) {
-    if (Number(e.n) >= e.per) continue;
+  for (const e of manque) {
+    const per = relevesAttendus(
+      eqAt(e.id, yesterday, { archivedAt: null, readingsPerDay: e.per, tempTracked: true }),
+      yesterday,
+    );
+    if (Number(e.n) >= per) continue;
     const m = missingByEst.get(e.est) ?? { org: e.org, items: [] };
-    m.items.push(`${e.name} (${Number(e.n)}/${e.per})`);
+    m.items.push(`${e.name} (${Number(e.n)}/${per})`);
     missingByEst.set(e.est, m);
   }
   for (const [est, m] of missingByEst) {
-    if (!(await openOnDay(dbx, est, yesterday))) continue;
-    if (
-      await open({
-        organizationId: m.org,
-        establishmentId: est,
-        source: "releves_manquants",
-        dedupKey: `releves_manquants:${est}:${yesterday}`,
-        title: `Relevés de température incomplets le ${yesterday.split("-").reverse().join("/")}`,
-        detail: `${m.items.join(", ")}. Un relevé oublié ne se saisit pas après coup : noter la cause et la mesure prise (rappel, sonde, organisation).`,
-        detectedAt: now,
-      })
-    )
-      rep.missingReadings++;
+    await suite.essayer(`établissement ${est}`, async () => {
+      if (!(await openOnDay(dbx, est, yesterday))) return;
+      if (
+        await open({
+          organizationId: m.org,
+          establishmentId: est,
+          source: "releves_manquants",
+          dedupKey: `releves_manquants:${est}:${yesterday}`,
+          title: `Relevés de température incomplets le ${yesterday.split("-").reverse().join("/")}`,
+          detail: `${m.items.join(", ")}. Un relevé oublié ne se saisit pas après coup : noter la cause et la mesure prise (rappel, sonde, organisation).`,
+          detectedAt: now,
+        })
+      )
+        rep.missingReadings++;
+    });
   }
 
   // 3. Nettoyage quotidien (« chaque jour », « après chaque service ») non fait la veille.
@@ -539,13 +838,14 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       name: T.name,
       freq: T.frequency,
       est: Z.establishmentId,
+      zoneId: Z.id,
       zone: Z.name,
       lastBefore: sql<
         string | null
-      >`(select max((c.done_at at time zone 'Europe/Paris')::date)::text from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date < ${yesterday}::date)`,
-      onDay: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date = ${yesterday}::date)`,
+      >`(select max(${serviceDayOf(sql`c.done_at`)})::text from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayOf(sql`c.done_at`)} < ${yesterday}::date)`,
+      onDay: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayIs(sql`c.done_at`, yesterday)})`,
       // HACCP-03 : passage du soir (à partir de 17 h) attendu si quelqu'un était au planning après 18 h ce jour-là.
-      evening: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date = ${yesterday}::date and to_char(c.done_at at time zone 'Europe/Paris', 'HH24:MI') >= ${SERVICE_SPLIT})`,
+      evening: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayIs(sql`c.done_at`, yesterday)} and ${serviceTimeOf(sql`c.done_at`)} >= ${SERVICE_SPLIT})`,
       eveningShift: sql<boolean>`exists (select 1 from ${schema.shifts} s where s.establishment_id = ${Z.establishmentId} and s.date = ${yesterday}::date and (s.end_time > '18:00' or s.end_time < s.start_time))`,
     })
     .from(T)
@@ -555,31 +855,51 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
         isNull(T.archivedAt),
         isNull(Z.archivedAt),
         inArray(T.frequency, ["jour", "service"]),
-        sql`${dayOf(T.createdAt)} < ${yesterday}::date`,
+        sql`${serviceDayOf(T.createdAt)} < ${yesterday}::date`,
       ),
     );
   const cleanByEst = new Map<string, { org: string; items: string[] }>();
-  for (const t of tasks) {
-    const eveningMissing = t.freq === "service" && Number(t.onDay) > 0 && t.eveningShift && Number(t.evening) === 0;
+  const aJuger = tasks.filter((t) => t.freq === "service" || Number(t.onDay) === 0);
+  const cleanOrgs = [...new Set(aJuger.map((t) => t.org))];
+  const [taskAt, zoneAt] = await Promise.all([
+    reglagesPasses(
+      dbx,
+      cleanOrgs,
+      "cleaning_task",
+      aJuger.map((t) => t.id),
+      yesterday,
+    ),
+    reglagesPasses(dbx, cleanOrgs, "cleaning_zone", [...new Set(aJuger.map((t) => t.zoneId))], yesterday),
+  ]);
+  for (const t of aJuger) {
+    const rythme = rythmeQuotidien(
+      taskAt(t.id, yesterday, { archivedAt: null, frequency: t.freq }),
+      zoneAt(t.zoneId, yesterday, { archivedAt: null }),
+      yesterday,
+    );
+    if (!rythme) continue;
+    const eveningMissing = rythme === "service" && Number(t.onDay) > 0 && t.eveningShift && Number(t.evening) === 0;
     if (!eveningMissing && (Number(t.onDay) > 0 || !cleaningDue(t.freq, t.lastBefore, yesterday))) continue;
     const m = cleanByEst.get(t.est) ?? { org: t.org, items: [] };
     m.items.push(`${t.zone} › ${t.name}${eveningMissing ? " (soir)" : ""}`);
     cleanByEst.set(t.est, m);
   }
   for (const [est, m] of cleanByEst) {
-    if (!(await openOnDay(dbx, est, yesterday))) continue;
-    if (
-      await open({
-        organizationId: m.org,
-        establishmentId: est,
-        source: "nettoyage_manquant",
-        dedupKey: `nettoyage_manquant:${est}:${yesterday}`,
-        title: `Nettoyage non enregistré le ${yesterday.split("-").reverse().join("/")}`,
-        detail: `${m.items.join(", ")}. Refaire le poste aujourd'hui et noter la cause.`,
-        detectedAt: now,
-      })
-    )
-      rep.missingCleaning++;
+    await suite.essayer(`établissement ${est}`, async () => {
+      if (!(await openOnDay(dbx, est, yesterday))) return;
+      if (
+        await open({
+          organizationId: m.org,
+          establishmentId: est,
+          source: "nettoyage_manquant",
+          dedupKey: `nettoyage_manquant:${est}:${yesterday}`,
+          title: `Nettoyage non enregistré le ${yesterday.split("-").reverse().join("/")}`,
+          detail: `${m.items.join(", ")}. Refaire le poste aujourd'hui et noter la cause.`,
+          detectedAt: now,
+        })
+      )
+        rep.missingCleaning++;
+    });
   }
 
   // 4. Lots à DLC dépassée encore ouverts en stock (la DDM dépassée n'est pas un risque sanitaire : non signalée ici).
@@ -608,21 +928,28 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       ),
     );
   for (const l of lots) {
-    if (
-      await open({
-        organizationId: l.org,
-        establishmentId: l.est,
-        source: "date_limite",
-        sourceId: l.id,
-        dedupKey: `date_limite:${l.id}`,
-        title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
-        detail:
-          "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
-        detectedAt: now,
-      })
-    )
-      rep.expired++;
+    await suite.essayer(
+      `lot ${l.id}`,
+      async () => {
+        if (
+          await open({
+            organizationId: l.org,
+            establishmentId: l.est,
+            source: "date_limite",
+            sourceId: l.id,
+            dedupKey: `date_limite:${l.id}`,
+            title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
+            detail:
+              "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
+            detectedAt: now,
+          })
+        )
+          rep.expired++;
+      },
+      l.est,
+    );
   }
+  suite.conclure();
   return rep;
 }
 
@@ -635,6 +962,8 @@ export const REMINDER_STEPS = [
   { key: "72h", hours: 72, direction: true },
 ] as const;
 const REMINDER_LOOKBACK_DAYS = 30;
+/** Établissements lus à la fois. */
+const REMINDER_BATCH = 100;
 
 export function reminderStep(detectedAt: Date, now: Date) {
   const h = (now.getTime() - detectedAt.getTime()) / 3_600_000;
@@ -651,72 +980,101 @@ export async function runCorrectiveReminders(
 ): Promise<{ sent: number; establishments: number }> {
   const A = schema.haccpLateAlerts;
   const since = new Date(now.getTime() - REMINDER_LOOKBACK_DAYS * 86_400_000);
-  const open = await dbx
-    .select({
-      id: CA.id,
-      org: CA.organizationId,
-      est: CA.establishmentId,
-      title: CA.title,
-      detectedAt: CA.detectedAt,
-      proposed: CA.proposedAt,
-      estName: schema.establishments.name,
-    })
-    .from(CA)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, CA.establishmentId))
-    .where(
-      and(
-        isNull(CA.closedAt),
-        gte(CA.detectedAt, since),
-        lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
-      ),
-    )
-    .orderBy(CA.detectedAt)
-    .limit(5000);
-  const byEst = new Map<string, typeof open>();
-  for (const r of open) byEst.set(r.est, [...(byEst.get(r.est) ?? []), r]);
+  const aRappeler = and(
+    isNull(CA.closedAt),
+    // Société suspendue (C16-126) : la relance partira à sa réouverture au lieu d'être notée sans être partie.
+    organisationOuverte(CA.organizationId),
+    gte(CA.detectedAt, since),
+    lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
+  );
+  // Lus par lots d'établissements (C12-111) : un plafond commun de 5 000 écarts, les plus anciens d'abord, laissait les écarts
+  // récents de tout le monde sans relance dès que quelques restaurants n'en fermaient plus.
+  const concernes = (await dbx.selectDistinct({ id: CA.establishmentId }).from(CA).where(aRappeler)).map((x) => x.id);
+  const suite = chacun("écarts HACCP ouverts");
   let sent = 0,
     touched = 0;
-  for (const [est, rows] of byEst) {
-    const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
-    if (!due.length) continue;
-    const inserted = await dbx
-      .insert(A)
-      .values(
-        due.map(({ r, step }) => ({
-          organizationId: r.org,
-          establishmentId: est,
-          day: parisDay(new Date(r.detectedAt)),
-          taskKey: `ca:${r.id}:${step.key}`,
-          title: r.title.slice(0, 200),
-        })),
-      )
-      .onConflictDoNothing()
-      .returning({ k: A.taskKey });
-    const keys = new Set(inserted.map((x) => x.k));
-    const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
-    if (!fresh.length) continue;
-    touched++;
-    const org = fresh[0]!.r.org,
-      name = fresh[0]!.r.estName;
-    const managers = await membersWith(dbx, org, "haccp.manage", est);
-    const direction = fresh.some((x) => x.step.direction) ? await membersWith(dbx, org, "members.manage", est) : [];
-    const who = [...new Set([...managers, ...direction])];
-    const oldest = fresh.reduce((a, b) => (a.step.hours >= b.step.hours ? a : b));
-    const age = oldest.step.hours >= 24 ? `depuis plus de ${oldest.step.hours} h` : "depuis plus de 2 h";
-    await dispatchNotification(dbx, org, who, {
-      category: "hygiene",
-      kind: "ecart_en_retard",
-      title:
-        fresh.length === 1
-          ? `Écart ouvert ${age} à ${name} : ${fresh[0]!.r.title}`.slice(0, 200)
-          : `${fresh.length} écarts HACCP ouverts ${age} à ${name}`,
-      body: fresh
-        .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`)
-        .join(" · ")
-        .slice(0, 900),
-      href: `/haccp/actions-correctives?e=${est}`,
-    });
-    sent += fresh.length;
+  for (let i = 0; i < concernes.length; i += REMINDER_BATCH) {
+    const lot = concernes.slice(i, i + REMINDER_BATCH);
+    const open = await dbx
+      .select({
+        id: CA.id,
+        org: CA.organizationId,
+        est: CA.establishmentId,
+        title: CA.title,
+        detectedAt: CA.detectedAt,
+        proposed: CA.proposedAt,
+        estName: schema.establishments.name,
+      })
+      .from(CA)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, CA.establishmentId))
+      .where(and(aRappeler, inArray(CA.establishmentId, lot)))
+      .orderBy(CA.detectedAt);
+    const byEst = new Map<string, typeof open>();
+    for (const r of open) {
+      const list = byEst.get(r.est);
+      if (list) list.push(r);
+      else byEst.set(r.est, [r]);
+    }
+    for (const [est, rows] of byEst) {
+      await suite.essayer(`établissement ${est}`, async () => {
+        const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
+        if (!due.length) return;
+        // Marque et message ensemble (C12-027) : une coupure entre les deux perdait la relance pour toujours.
+        await dbx.transaction(async (tx) => {
+          // Par paquets (règle 23) : au-delà de 13 000 écarts, une seule écriture dépassait la limite de la base (C12-116).
+          const keys = new Set<string>();
+          for (let k = 0; k < due.length; k += 500) {
+            const inserted = await tx
+              .insert(A)
+              .values(
+                due.slice(k, k + 500).map(({ r, step }) => ({
+                  organizationId: r.org,
+                  establishmentId: est,
+                  day: parisDay(new Date(r.detectedAt)),
+                  taskKey: `ca:${r.id}:${step.key}`,
+                  title: r.title.slice(0, 200),
+                })),
+              )
+              .onConflictDoNothing()
+              .returning({ k: A.taskKey });
+            for (const x of inserted) keys.add(x.k);
+          }
+          const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
+          if (!fresh.length) return;
+          touched++;
+          const org = fresh[0]!.r.org,
+            name = fresh[0]!.r.estName;
+          const managers = await membersWith(tx, org, "haccp.manage", est);
+          const direction = fresh.some((x) => x.step.direction)
+            ? await membersWith(tx, org, "members.manage", est)
+            : [];
+          const who = [...new Set([...managers, ...direction])];
+          // Le message dit tout ce qui reste ouvert, la nouveauté d'abord, et remplace le précédent chez les mêmes personnes.
+          const all = [...fresh, ...due.filter(({ r, step }) => !keys.has(`ca:${r.id}:${step.key}`))];
+          const age = `depuis plus de ${Math.max(...all.map((x) => x.step.hours))} h`;
+          const href = `/haccp/actions-correctives?e=${est}`;
+          await settleNotifications(tx, org, { kinds: ["ecart_en_retard"], href, userIds: who });
+          await dispatchNotification(tx, org, who, {
+            category: "hygiene",
+            kind: "ecart_en_retard",
+            title:
+              all.length === 1
+                ? `Écart ouvert ${age} ${aLieu(name)} : ${all[0]!.r.title}`.slice(0, 200)
+                : `${all.length} écarts HACCP ouverts ${aLieu(name)}, le plus ancien ${age}`,
+            // Au-delà de quatre, le compte suffit : la liste complète est sur la page.
+            body: [
+              ...all
+                .slice(0, 4)
+                .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`.slice(0, 100)),
+              ...(all.length > 4 ? [`et ${pluriel(all.length - 4, "autre")}`] : []),
+            ].join(" · "),
+            href,
+          });
+          sent += fresh.length;
+        });
+      });
+    }
   }
+  suite.conclure();
   return { sent, establishments: touched };
 }

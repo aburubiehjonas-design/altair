@@ -1,10 +1,18 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { postingByCode } from "@/lib/compliance/postings";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
-import { fillPostingFields, markPostingsPosted, savePosting } from "@/lib/services/compliance/compliance-postings";
+import {
+  fillPostingFields,
+  markPostingsPosted,
+  postingRecordId,
+  savePosting,
+} from "@/lib/services/compliance/compliance-postings";
+import { postingConcerned } from "@/lib/administratif/catalogue";
+import { loadActivity } from "@/lib/services/administratif/administratif-board";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -18,9 +26,16 @@ const scopeOf = (ctx: AccessContext) => ({ rh: !hasPermission(ctx, "compliance.m
 export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage();
-  const model = postingByCode(str(f, "code"));
-  const values = Object.fromEntries((model?.fields ?? []).map((x) => [x.key, str(f, `v_${x.key}`)]));
   try {
+    const fiche = await postingRecordId(s.ctx, str(f, "establishmentId"), str(f, "code"));
+    const autre = await changedByOther(
+      s.ctx,
+      { entityType: "posting_record", entityId: fiche ?? "", action: "posting.save", label: "cette affiche" },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
+    const model = postingByCode(str(f, "code"));
+    const values = Object.fromEntries((model?.fields ?? []).map((x) => [x.key, str(f, `v_${x.key}`)]));
     await savePosting(
       s.ctx,
       { establishmentId: str(f, "establishmentId"), code: str(f, "code"), values, location: str(f, "location") },
@@ -31,7 +46,7 @@ export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<F
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[affichage]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   revalidatePath("/administratif", "layout");
   return { status: "success", message: "Enregistré." };
@@ -53,7 +68,7 @@ export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[affichage]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -62,13 +77,16 @@ export async function markRhPostedAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage();
   try {
+    const est = str(f, "establishmentId");
+    const activity = await loadActivity(s.ctx, est);
     const n = await markPostingsPosted(
       s.ctx,
-      str(f, "establishmentId"),
+      est,
       str(f, "code") || null,
       todayParis(),
       undefined,
       scopeOf(s.ctx),
+      (code) => !postingConcerned(code, activity),
     );
     revalidatePath("/administratif", "layout");
     return { status: "success", message: n > 1 ? `${n} affiches notées au mur.` : "Notée au mur." };
@@ -76,6 +94,6 @@ export async function markRhPostedAction(_p: FormState, f: FormData): Promise<Fo
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[affichage]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

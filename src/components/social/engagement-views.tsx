@@ -1,14 +1,17 @@
 /**
  * Réseaux sociaux, lot 4 du Marketing complet (v0.699) : Commentaires (Instagram et Facebook) et Comparer (Instagram).
  */
+import { Suspense } from "react";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { requirePage } from "@/lib/auth/session";
+import { pluriel } from "@/lib/format/pluriel";
 import { requestNow } from "@/lib/request-now";
 import { parisDay, parisTime, type SocialNetwork } from "@/lib/social/rules";
-import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import {
   COMMENT_POSTS_DAYS,
+  COMMENT_POSTS_MAX,
   getCompetitorBenchmark,
   getCompetitors,
   listRecentComments,
@@ -16,6 +19,7 @@ import {
 import { COMPETITORS_MAX } from "@/lib/social/engagement";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Label, PageHeader, tableClass } from "@/components/ui/primitives";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { NotLinked, oneEstablishment } from "@/components/social/network-views";
 import { replyCommentAction, saveCompetitorsAction } from "@/app/(app)/reseaux-sociaux/engagement-actions";
 
@@ -33,18 +37,45 @@ const when = (iso: string) => {
 export async function NetworkComments({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, `/${network}/commentaires`);
   const meta = await getMetaStatus(s.ctx, est.id);
-  const r = await listRecentComments(s.ctx, est.id, network, requestNow());
-  const manage = hasPermission(s.ctx, "marketing.manage");
-  const showAll = sp.tous === "1";
   return (
     <>
       <PageHeader
         eyebrow={`Marketing · ${LABEL[network]}`}
         title="Commentaires"
-        description={`Les commentaires de vos publications des ${COMMENT_POSTS_DAYS} derniers jours, lus en direct. Vous répondez d'ici : la réponse part tout de suite, à votre nom de page, jamais toute seule.`}
+        description={`${COMMENT_POSTS_DAYS} derniers jours. Votre réponse part tout de suite, au nom de votre page.`}
         actions={filter}
       />
-      <NotLinked network={network} state={meta.state} />
+      <NotLinked network={network} state={meta.state} manque="aucun commentaire à lire" />
+      {/* L'écran s'ouvre tout de suite ; les commentaires, lus en direct chez Meta, arrivent ensuite (tour 38). */}
+      <Suspense
+        key={est.id}
+        fallback={
+          <p role="status" className="text-sm text-muted" data-comments-loading>
+            Lecture des commentaires sur {LABEL[network]}…
+          </p>
+        }
+      >
+        <CommentList s={s} network={network} establishmentId={est.id} showAll={sp.tous === "1"} />
+      </Suspense>
+    </>
+  );
+}
+
+async function CommentList({
+  s,
+  network,
+  establishmentId,
+  showAll,
+}: {
+  s: Session;
+  network: SocialNetwork;
+  establishmentId: string;
+  showAll: boolean;
+}) {
+  const r = await listRecentComments(s.ctx, establishmentId, network, requestNow());
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  return (
+    <>
       {r?.error && (
         <div className="mb-4">
           <Alert tone="warning" title={r.error} />
@@ -52,13 +83,41 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
       )}
       {r && (
         <div className="mb-4 flex flex-wrap items-center gap-3 text-sm" data-comments-summary>
-          <Badge tone={r.toAnswer ? "warning" : "success"}>
-            {r.toAnswer ? `${r.toAnswer} sans réponse` : "Tout est répondu"}
-          </Badge>
-          <Link href={`/${network}/commentaires${showAll ? "" : "?tous=1"}`} className="text-accent underline">
+          {/* Une lecture ratée n'est pas « tout est répondu » (C04-125). */}
+          {(r.toAnswer > 0 || !r.error) && (
+            <Badge tone={r.toAnswer ? "warning" : "success"}>
+              {r.toAnswer
+                ? `${r.toAnswer} sans réponse`
+                : r.posts.some((p) => p.more)
+                  ? "Commentaires récents répondus"
+                  : "Tout est répondu"}
+            </Badge>
+          )}
+          <Link
+            href={`/${network}/commentaires?e=${establishmentId}${showAll ? "" : "&tous=1"}`}
+            className="text-accent underline"
+          >
             {showAll ? "Seulement ceux sans réponse" : "Voir aussi ceux déjà répondus"}
           </Link>
         </div>
+      )}
+      {r && r.notRead > 0 && (
+        <p className="mb-4 text-xs text-muted" data-comments-limit>
+          Commentaires lus sous vos {COMMENT_POSTS_MAX} dernières publications ; {pluriel(r.notRead, "plus ancienne")}{" "}
+          {r.notRead > 1 ? "sont" : "est"} à regarder directement sur {LABEL[network]}.
+        </p>
+      )}
+      {r && r.gone > 0 && (
+        <p className="mb-4 text-xs text-muted" data-comments-gone>
+          {pluriel(r.gone, "publication introuvable", "publications introuvables")} sur {LABEL[network]}, sans doute
+          supprimée{r.gone > 1 ? "s" : ""} : aucun commentaire à lire.
+        </p>
+      )}
+      {r?.posts.some((p) => p.more) && (
+        <p className="mb-4 text-xs text-muted" data-comments-more>
+          Une publication a trop de commentaires pour être lue en entier : les plus anciens sont à regarder sur{" "}
+          {LABEL[network]}.
+        </p>
       )}
       {r && r.posts.every((p) => p.comments.length === 0) && !r.error && (
         <EmptyState title="Aucun commentaire récent">
@@ -84,32 +143,40 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
                   .map((c) => (
                     <li key={c.id} className="py-3 text-sm" data-comment={c.id}>
                       <p className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{c.author ?? "Client"}</span>
+                        <span dir="auto" className="font-semibold">
+                          {c.author ?? "Client"}
+                        </span>
                         <span className="text-xs text-muted">{when(c.createdAt)}</span>
                         {c.answered && <Badge tone="success">Répondu</Badge>}
                       </p>
-                      <p className="mt-1 whitespace-pre-line">{c.text}</p>
+                      <p dir="auto" className="mt-1 whitespace-pre-line">
+                        {c.text}
+                      </p>
                       {manage && !c.answered && (
-                        <ActionForm
-                          action={replyCommentAction}
-                          hidden={{ postId: p.postId, network: p.network, commentId: c.id }}
-                          submit="Répondre"
-                          pending="Envoi…"
-                          reset
-                          className="mt-2 grid gap-2"
-                        >
-                          <label htmlFor={`m-${c.id}`} className="sr-only">
-                            Votre réponse à {c.author ?? "ce client"}
-                          </label>
-                          <textarea
-                            id={`m-${c.id}`}
-                            name="message"
-                            required
-                            maxLength={2200}
-                            className={area}
-                            placeholder={c.author ? `Merci @${c.author} …` : "Votre réponse…"}
-                          />
-                        </ActionForm>
+                        <details className="group mt-1" data-reply>
+                          <summary className="inline-flex w-fit min-h-11 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 font-semibold shadow-xs hover:bg-surface-2 lg:min-h-9 [&::-webkit-details-marker]:hidden">
+                            Répondre
+                          </summary>
+                          <ActionForm
+                            action={replyCommentAction}
+                            hidden={{ postId: p.postId, network: p.network, commentId: c.id }}
+                            submit="Envoyer la réponse"
+                            pending="Envoi…"
+                            reset
+                            className="mt-2 space-y-2"
+                          >
+                            <label htmlFor={`m-${c.id}`} className="sr-only">
+                              Votre réponse à {c.author ?? "ce client"}
+                            </label>
+                            <textarea
+                              id={`m-${c.id}`}
+                              name="message"
+                              required
+                              className={area}
+                              placeholder={c.author ? `Merci @${c.author} …` : "Votre réponse…"}
+                            />
+                          </ActionForm>
+                        </details>
                       )}
                     </li>
                   ))}
@@ -164,7 +231,38 @@ export async function InstagramCompare({ s, sp }: { s: Session; sp: SP }) {
       )}
       {rows.length > 0 && (
         <Card className="mb-4" data-compare-table>
-          <div className="overflow-x-auto" role="region" aria-label="Comptes comparés" tabIndex={0}>
+          {/* Au téléphone, une carte par compte : le tableau de six colonnes défilait sur le côté (C04-129). */}
+          <ul className="divide-y divide-border sm:hidden" data-compare-cards>
+            {rows.map((r) => (
+              <li key={r.username} className="py-3 text-sm">
+                <p className="break-words font-semibold">
+                  @{r.username}
+                  {r.mine ? " (vous)" : ""}
+                </p>
+                {"error" in r ? (
+                  <p className="mt-1 text-muted">{r.error}</p>
+                ) : (
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+                    {(
+                      [
+                        ["Abonnés", fmt(r.followers)],
+                        ["Publications / semaine", r.perWeek ?? dash],
+                        ["J'aime moyens", fmt(r.avgLikes)],
+                        ["Commentaires moyens", fmt(r.avgComments)],
+                        ["Réactions / 1 000 abonnés", fmt(r.engagementPerThousand)],
+                      ] as const
+                    ).map(([k, v]) => (
+                      <div key={k} className="min-w-0">
+                        <dt className="text-xs text-muted">{k}</dt>
+                        <dd className="num font-semibold">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block" role="region" aria-label="Comptes comparés" tabIndex={0}>
             <table className={tableClass}>
               <thead>
                 <tr>
@@ -207,15 +305,16 @@ export async function InstagramCompare({ s, sp }: { s: Session; sp: SP }) {
           </p>
         </Card>
       )}
-      <Card data-compare-form>
+      <Card className="max-w-2xl" data-compare-form>
         <CardTitle hint={`${COMPETITORS_MAX} au plus`}>Comptes à comparer</CardTitle>
         {manage ? (
           <ActionForm
             action={saveCompetitorsAction}
             hidden={{ establishmentId: est.id }}
             submit="Enregistrer"
-            className="grid gap-2"
+            className="space-y-2"
           >
+            <OpenedSince />
             <Label htmlFor="competitors">Noms de comptes Instagram, séparés par des virgules</Label>
             <textarea
               id="competitors"

@@ -1,5 +1,5 @@
 "use server";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { cookies } from "next/headers";
 import {
   requestMeta,
@@ -60,7 +60,7 @@ export async function pairAction(_p: FormState, f: FormData): Promise<FormState>
   await clearTabletOperatorCookie();
   // Un témoin par module : un appairage HACCP ne remplace plus celui d'Achats ou de la borne sur le même téléphone (v0.253).
   await setTabletCookie(paired.token, paired.mode);
-  redirect(TABLET_HOME[paired.mode]);
+  redirect(TABLET_HOME[paired.mode], RedirectType.replace);
 }
 
 /**
@@ -87,7 +87,7 @@ export async function unpairDeviceAction(form: FormData) {
     }
     await clearTabletOperatorCookie();
   }
-  redirect("/tablette?deconnecte=1");
+  redirect("/tablette?deconnecte=1", RedirectType.replace);
 }
 
 /** « Qui enregistre ? » sur la tablette HACCP (audit 60 métiers A-08) : un appui sur un prénom, sans code. */
@@ -110,6 +110,9 @@ export async function chooseHaccpPersonAction(f: FormData): Promise<void> {
       maxAge: 12 * 3600,
     });
   else await clearTabletOperatorCookie();
+  // Tour 12 : le témoin modifié suffit à rafraîchir la page ouverte. La redirection la recréait et vidait le formulaire en
+  // cours ; elle ne sert plus qu'au bouton touché avant le chargement du JavaScript.
+  if ((await headers()).get("next-action")) return;
   const back = String(f.get("back") ?? "/haccp");
   redirect(back.startsWith("/haccp") ? back : "/haccp");
 }
@@ -139,8 +142,11 @@ export async function saveTabletPushAction(input: { platform: string; token: str
   } catch (e) {
     if (e instanceof NotificationError) return { status: "error", message: e.message };
     if ((e as { name?: string }).name === "ZodError")
-      return { status: "error", message: "Jeton de notification refusé." };
+      return {
+        status: "error",
+        message: "Cet appareil n'a pas pu être enregistré. Fermez l'application, rouvrez-la, puis réessayez.",
+      };
     console.error("[tablette:notifications]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }
 }

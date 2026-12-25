@@ -6,6 +6,7 @@ import { getSession, keepAdminSessionUntil } from "@/lib/services/core/auth";
 import {
   cancelClientDeletion,
   deleteClient,
+  deleteClientNow,
   renameClient,
   setEstablishmentStyle,
   startAssistance,
@@ -19,13 +20,10 @@ import {
   setSignupOpen,
   suspendOrganization,
 } from "@/lib/services/platform/platform";
+import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
+import { setClientModules } from "@/lib/services/platform/platform-accounts";
 import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
-import {
-  allowDespiteDebt,
-  clearBillingAlert,
-  setFreeUntil,
-  settleDisputes,
-} from "@/lib/services/billing/billing-admin";
+import { allowDespiteDebt, clearBillingAlert, setFreeUntil } from "@/lib/services/billing/billing-admin";
 import { openOfferToMembers } from "@/lib/services/billing/billing-run";
 import { pluriel } from "@/lib/format/pluriel";
 import { setCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -56,7 +54,14 @@ export async function setSignupOpenAction(_p: FormState, f: FormData): Promise<F
   if (refused) return refused;
   const open = f.get("open") === "1";
   try {
-    await setSignupOpen(a.userId, open, a.meta);
+    const r = await setSignupOpen(a.userId, open, a.meta);
+    if (!r.changed) {
+      revalidatePath("/plateforme/site");
+      return {
+        status: "success",
+        message: `Rien n'a changé : les inscriptions étaient déjà ${open ? "ouvertes" : "fermées"}.`,
+      };
+    }
   } catch (e) {
     return fail(e);
   }
@@ -120,11 +125,6 @@ export async function allowDespiteDebtAction(_p: FormState, f: FormData): Promis
   return billingGesture(f, "Ce compte peut maintenant s'abonner.", allowDespiteDebt);
 }
 
-export async function settleDisputesAction(_p: FormState, f: FormData): Promise<FormState> {
-  f = asForm(f);
-  return billingGesture(f, "Litige réglé : l'accès est rouvert.", settleDisputes);
-}
-
 export async function clearBillingAlertAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return billingGesture(f, "Noté.", clearBillingAlert);
@@ -136,29 +136,41 @@ export async function suspendOrganizationAction(_p: FormState, f: FormData): Pro
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
   try {
-    await suspendOrganization(a.userId, String(f.get("organizationId") ?? ""), {
+    const r = await suspendOrganization(a.userId, String(f.get("organizationId") ?? ""), {
       ...a.meta,
       reason: String(f.get("reason") ?? ""),
       notify: f.get("notify") === "1",
       onMailQueued: deliverAfterResponse,
     });
+    revalidatePath("/plateforme", "layout");
+    if (!r.changed) return { status: "success", message: "Ce client était déjà suspendu : rien n'a changé." };
+    return {
+      status: "success",
+      message:
+        f.get("notify") !== "1"
+          ? "Client suspendu, sans e-mail."
+          : r.emailed
+            ? "Client suspendu. Le propriétaire est prévenu par e-mail."
+            : "Client suspendu, mais aucun e-mail n'a pu partir (pas de boîte d'envoi) : prévenez le propriétaire vous-même.",
+    };
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/plateforme", "layout");
-  return { status: "success", message: "Client suspendu." };
 }
 
 export async function reactivateOrganizationAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const a = await admin();
   try {
-    await reactivateOrganization(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+    const r = await reactivateOrganization(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+    revalidatePath("/plateforme", "layout");
+    return {
+      status: "success",
+      message: r.changed ? "Client réactivé." : "Ce client était déjà actif : rien n'a changé.",
+    };
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/plateforme", "layout");
-  return { status: "success", message: "Client réactivé." };
 }
 
 export async function setPlatformMailAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -167,17 +179,21 @@ export async function setPlatformMailAction(_p: FormState, f: FormData): Promise
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
   const id = String(f.get("organizationId") ?? "").trim();
+  let changed: boolean;
   try {
-    await setPlatformMailOrganization(a.userId, id || null, a.meta);
+    ({ changed } = await setPlatformMailOrganization(a.userId, id || null, a.meta));
   } catch (e) {
     return fail(e);
   }
+  if (!changed) return { status: "success", message: "Rien n'a changé : ce choix était déjà enregistré." };
   revalidatePath("/plateforme/site");
   return {
     status: "success",
     message: id
       ? "Boîte d'envoi de la plateforme enregistrée."
-      : "Boîte d'envoi retirée : l'inscription en ligne est indisponible tant qu'aucune boîte n'est choisie.",
+      : (await platformMailOrganizationId())
+        ? "Choix retiré : la boîte prévue par la configuration du serveur prend le relais."
+        : "Boîte d'envoi retirée : l'inscription en ligne est indisponible tant qu'aucune boîte n'est choisie.",
   };
 }
 
@@ -234,20 +250,60 @@ export async function deleteClientAction(_p: FormState, f: FormData): Promise<Fo
   redirect(`/plateforme/${String(f.get("organizationId") ?? "")}?suppression=1`);
 }
 
-/** Annule la suppression programmée d'un client (AA-03) : rien n'a été effacé, le client reste suspendu. */
+/** Efface un client tout de suite, sans retour : code à 6 chiffres et nom retapé. */
+export async function deleteClientNowAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
+  try {
+    await deleteClientNow(
+      a.userId,
+      { organizationId: String(f.get("organizationId") ?? ""), confirmName: String(f.get("confirmName") ?? "") },
+      a.meta,
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/plateforme", "layout");
+  redirect("/plateforme?supprime=1");
+}
+
+/** Annule la suppression programmée d'un client (AA-03) : rien n'a été effacé. */
 export async function cancelClientDeletionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const a = await admin();
+  let r: Awaited<ReturnType<typeof cancelClientDeletion>>;
   try {
-    await cancelClientDeletion(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+    r = await cancelClientDeletion(a.userId, String(f.get("organizationId") ?? ""), a.meta);
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/plateforme", "layout");
   return {
     status: "success",
-    message: "Suppression annulée : rien n'a été effacé. Le client reste suspendu (« Réactiver » pour le rouvrir).",
+    message: [
+      r.cancelled ? "Suppression annulée : rien n'a été effacé." : "Aucune suppression n'était prévue.",
+      r.suspended ? "Le client reste suspendu (« Réactiver » pour le rouvrir)." : "Le compte du client reste ouvert.",
+    ].join(" "),
   };
+}
+
+/** Modules d'un client (audit 360° chantier 14) : ajoutés ou masqués à sa demande, sans rien effacer. */
+export async function setClientModulesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  try {
+    const r = await setClientModules(a.userId, String(f.get("organizationId") ?? ""), f.getAll("packs").map(String), {
+      ...a.meta,
+      seen: f.getAll("seen").map(String),
+    });
+    if (!r.changed) return { status: "success", message: "Aucun changement." };
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/plateforme", "layout");
+  return { status: "success", message: "Modules enregistrés : le restaurant les voit dès sa prochaine page." };
 }
 
 export async function renameClientAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -79,6 +79,13 @@ export const HACCP_REGISTER_GROUPS = [
         keywords: "sonde étalonnage eau glacée vérification",
       },
       {
+        // C01-031 : sans cette entrée, la page n'était atteignable que depuis « Rappels produits » ou la recherche de lot.
+        href: "/haccp/alerte",
+        label: "Alerte sanitaire",
+        hint: "Un fournisseur rappelle un lot, des clients malades : quoi faire, et l'écart ouvert.",
+        keywords: "intoxication tiac malade clients rappel lot retrait fournisseur listeria salmonelle urgence",
+      },
+      {
         href: "/haccp/nuisibles",
         label: "Nuisibles",
         hint: "Passages du prestataire et constats.",
@@ -205,5 +212,7 @@ export type HaccpHubGroupCode = (typeof HACCP_REGISTER_GROUPS)[number]["code"];
 /** Chemins rattachés à l'onglet « Registres et réglages ». */
 export const HACCP_REGISTER_PATHS = [
   "/haccp/registres",
+  // Ouverte depuis « Dossier PDF » : même rubrique, sinon la page n'était rattachée à rien dans le menu.
+  "/haccp/archives",
   ...HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href)),
 ];

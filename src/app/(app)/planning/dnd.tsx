@@ -165,12 +165,8 @@ export function TimelineBar({
     }
     const ns = toHHMM(start + delta.s),
       ne = toHHMM(end + delta.e);
-    run(
-      moveShiftDnd({ id, startTime: ns, endTime: ne }).then((r) => {
-        setDelta(null);
-        return r;
-      }),
-    );
+    // Réseau coupé compris : la barre revient aux horaires enregistrés, elle restait à l'endroit du dépôt.
+    run(moveShiftDnd({ id, startTime: ns, endTime: ne }).finally(() => setDelta(null)));
   };
   return (
     <div
@@ -194,7 +190,7 @@ export function TimelineBar({
         setDelta(null);
       }}
       className={cn(
-        "absolute inset-y-0 z-[1] flex touch-none items-center overflow-hidden rounded-md border px-2.5 text-xs",
+        "absolute inset-y-0 z-[1] flex touch-pan-y items-center overflow-hidden rounded-md border px-2.5 text-xs",
         canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default",
         pending && "opacity-60",
         className,

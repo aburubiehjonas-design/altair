@@ -8,16 +8,22 @@
  *   crée OU REMPLACE la réponse existante (ALTAIR vérifie donc lui-même qu'aucune réponse n'existe) ; 4096 octets au plus ;
  * - comptes : GET https://mybusinessaccountmanagement.googleapis.com/v1/accounts (pageSize ≤ 20) ;
  * - établissements : GET https://mybusinessbusinessinformation.googleapis.com/v1/{accounts/*}/locations (readMask obligatoire, pageSize ≤ 100),
- *   `name` = « locations/{id} » sans le compte : le chemin v4 est reconstitué « {compte}/locations/{id} » (à vérifier au premier appel réel, K-222) ;
+ *   `name` = « locations/{id} » sans le compte : le chemin v4 est reconstitué « {compte}/locations/{id} » (vérifié en vrai, K-222) ;
  * - accès : jeton du compte Google relié par l'unique connexion Google d'ALTAIR (google-account.ts, droit business.manage) ;
  *   aucune connexion OAuth propre à ce client (ADR-142).
- * - Actualités Google (v0.133, ADR-144), d'après la référence v4 accounts.locations.localPosts (NON relue depuis le conteneur :
- *   réseau bloqué le 30/11/2026, à relire au premier appel réel, K-230) : création POST {accounts/*\/locations/*}/localPosts (corps
+ * - Actualités Google (v0.133, ADR-144), d'après la référence v4 accounts.locations.localPosts : création POST {accounts/*\/locations/*}/localPosts (corps
  *   LocalPost : languageCode, summary ≤ 1 500 caractères, topicType STANDARD | EVENT | OFFER, callToAction {actionType, url},
  *   event {title, schedule}, offer {couponCode, redeemOnlineUrl, termsConditions}, media [{mediaFormat, sourceUrl}]) → name, state,
  *   searchUrl ; liste GET …/localPosts (pageSize ≤ 100) ; lecture GET {name} ; suppression DELETE {name}.
- * L'accès aux API n'est PAS accordé à ce jour (K-221) : aucun appel réel n'a jamais été fait. Les tests n'appellent jamais Google.
+ * - Photos de la fiche (v0.916, référence v4 accounts.locations.media et guide « Upload media », lus le 23/12/2026) :
+ *   POST {accounts/*\/locations/*}/media:startUpload → {resourceName} ; octets par POST /upload/v1/media/{resourceName}?upload_type=media ;
+ *   création POST …/media {mediaFormat, locationAssociation {category}, dataRef {resourceName}} → name ; retrait DELETE {name}.
+ *   Image d'au moins 250 pixels de côté et 10 240 octets.
+ * - Photos des avis : reviewMediaItems [{thumbnailUrl, thumbnailLabel, videoUrl}] (lecture seule).
+ * Accès aux API accordé par Google le 10/12/2026 (300 requêtes par minute) ; avis, réponses, Réserver et actualités appelés en
+ * vrai (K-221 à K-223, K-230). Documentation v4 relue le 23/12/2026. Les tests n'appellent jamais Google.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 export const GBP_V4 = "https://mybusiness.googleapis.com/v4";
 export const GBP_ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
 export const GBP_INFO = "https://mybusinessbusinessinformation.googleapis.com/v1";
@@ -27,7 +33,7 @@ export const REPLY_MAX_BYTES = 4096;
 export type GoogleMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type GoogleFetcher = (
   url: string,
-  init: { method: GoogleMethod; headers: Record<string, string>; body?: string },
+  init: { method: GoogleMethod; headers: Record<string, string>; body?: string; bytes?: Uint8Array },
 ) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 /** Erreur à montrer telle quelle (français, jamais de jeton). `retryable` : un nouvel essai plus tard a un sens. */
@@ -48,10 +54,10 @@ export function defaultFetcher(): GoogleFetcher {
   if (process.env.VITEST || process.env.ALTAIR_ENV === "test")
     throw new Error("Appel réseau vers Google interdit pendant les tests : passez un fetcher simulé.");
   return async (url, init) => {
-    const r = await fetch(url, {
+    const r = await appelExterne(url, {
       method: init.method,
       headers: init.headers,
-      body: init.body,
+      body: init.bytes ? new Uint8Array(init.bytes) : init.body,
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",
     });
@@ -60,6 +66,17 @@ export function defaultFetcher(): GoogleFetcher {
 }
 
 /* ───────── Appels aux API ───────── */
+
+/**
+ * Jetons d'accès refusés par Google (401) avant leur date de fin : accès retiré ou jeton annulé. Le prochain appel demande un
+ * nouveau jeton au lieu de réutiliser celui-ci jusqu'à une heure. En mémoire seulement, partagé par les paquets de Next.js.
+ */
+const refusedTokens = ((globalThis as { __altairGoogleRefused?: Set<string> }).__altairGoogleRefused ??= new Set());
+export const isTokenRefused = (token: string) => refusedTokens.has(token);
+function markTokenRefused(token: string) {
+  if (refusedTokens.size >= 200) refusedTokens.clear();
+  refusedTokens.add(token);
+}
 
 /** Message d'erreur selon le code HTTP (et le corps de l'erreur Google, sans rien recopier d'autre que des codes). */
 export function classifyError(status: number, body: string): GoogleError {
@@ -73,11 +90,15 @@ export function classifyError(status: number, body: string): GoogleError {
   } catch {
     /* corps non JSON */
   }
-  if (status === 401) return new GoogleError("Jeton d'accès Google refusé.", 401, true);
+  if (status === 401)
+    return new GoogleError("Google a refusé l'accès : ALTAIR le renouvelle au prochain essai.", 401, true);
   if (status === 403) {
+    // Débit dépassé (passager) : à distinguer d'une API fermée, sinon une réponse prévue échouait pour de bon.
+    if (/RATE_LIMIT|rateLimitExceeded/i.test(reason) && !/limit 0\b/i.test(message))
+      return new GoogleError("Trop de requêtes vers Google : nouvel essai plus tard.", 403, true);
     if (/quota|RATE_LIMIT|RESOURCE_EXHAUSTED|SERVICE_DISABLED/i.test(`${reason} ${message}`))
       return new GoogleError(
-        "Accès API non accordé par Google (quota 0 ou API non activée) : demande d'accès Business Profile à faire ou en attente.",
+        "Google n'a pas encore donné à ALTAIR l'accès aux fiches. Vous n'avez rien à faire : réessayez plus tard.",
         403,
         false,
         "no_access",
@@ -105,6 +126,7 @@ export async function call(
   url: string,
   f: GoogleFetcher,
   body?: unknown,
+  file?: { bytes: Uint8Array; mime: string },
 ): Promise<Record<string, unknown>> {
   let res, text;
   try {
@@ -113,19 +135,22 @@ export async function call(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(file ? { "Content-Type": file.mime } : body ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
+      ...(file ? { bytes: file.bytes } : {}),
     });
     text = await res.text();
   } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
+    throw new GoogleError("Google ne répond pas : réessayez dans quelques minutes.", null, true);
   }
+  if (res.status === 401) markTokenRefused(token);
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
   try {
     return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
   } catch {
-    throw new GoogleError("Réponse illisible de Google.");
+    // Acceptée mais illisible : l'effet chez Google est inconnu, à revérifier comme après une coupure.
+    throw new GoogleError("Réponse illisible de Google.", null, true);
   }
 }
 
@@ -286,6 +311,25 @@ export interface MappedReview {
   createdAt: Date;
   externalUpdatedAt: Date;
   reply: { text: string; at: Date } | null;
+  photos: ReviewPhoto[];
+}
+export interface ReviewPhoto {
+  url: string;
+  label: string | null;
+  video: boolean;
+}
+/** Miniatures servies par Google seulement : ALTAIR ne va jamais chercher une image à une autre adresse. */
+export const isGooglePhotoUrl = (u: string) => /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[^\s]{1,2000}$/i.test(u);
+export const REVIEW_PHOTOS_MAX = 10;
+function reviewPhotos(v: unknown): ReviewPhoto[] {
+  return arr(v)
+    .flatMap((m) => {
+      const url = str(m.thumbnailUrl);
+      return url && isGooglePhotoUrl(url)
+        ? [{ url, label: str(m.thumbnailLabel)?.slice(0, 200) ?? null, video: !!str(m.videoUrl) }]
+        : [];
+    })
+    .slice(0, REVIEW_PHOTOS_MAX);
 }
 
 /** Avis Google → avis ALTAIR (lecture tolérante) ; null si la note n'est pas précisée ou l'identifiant absent. */
@@ -300,7 +344,13 @@ export function mapReview(o: Record<string, unknown>): MappedReview | null {
   const reviewer = (o.reviewer ?? {}) as { displayName?: unknown; isAnonymous?: unknown };
   const author = reviewer.isAnonymous === true ? null : str(reviewer.displayName)?.trim().slice(0, 120) || null;
   const text = str(o.comment)?.trim().slice(0, 5000) || null;
-  const rr = (o.reviewReply ?? null) as { comment?: unknown; updateTime?: unknown } | null;
+  // Réponse refusée par Google : invisible des clients, l'avis reste « à répondre ».
+  const sent = (o.reviewReply ?? null) as {
+    comment?: unknown;
+    updateTime?: unknown;
+    reviewReplyState?: unknown;
+  } | null;
+  const rr = sent?.reviewReplyState === "REJECTED" ? null : sent;
   const replyText = rr ? str(rr.comment)?.trim() : null;
   const replyAt = rr ? new Date(str(rr.updateTime) ?? "") : null;
   const name = str(o.name);
@@ -316,6 +366,7 @@ export function mapReview(o: Record<string, unknown>): MappedReview | null {
     reply: replyText
       ? { text: replyText.slice(0, 5000), at: replyAt && !Number.isNaN(replyAt.getTime()) ? replyAt : updated }
       : null,
+    photos: reviewPhotos(o.reviewMediaItems),
   };
 }
 
@@ -456,4 +507,52 @@ export async function deleteLocalPost(
 ): Promise<void> {
   if (!POST_RE.test(postName)) throw new GoogleError("Actualité Google invalide.");
   await call(token, "DELETE", `${GBP_V4}/${postName}`, f);
+}
+
+/* ───────── Photos de la fiche (media, v0.916) ───────── */
+
+const MEDIA_RE = /^accounts\/[\w-]+\/locations\/[\w-]+\/media\/[\w-]+$/;
+/** Taille minimale d'une photo de fiche acceptée par Google (octets). */
+export const LISTING_PHOTO_MIN_BYTES = 10_240;
+
+/**
+ * Ajoute une photo à la fiche : réservation, envoi des octets, puis création. Seule la dernière étape la rend publique :
+ * une coupure avant n'a rien publié ; `onCreate` est appelé juste avant elle.
+ */
+export async function createListingPhoto(
+  token: string,
+  locationName: string,
+  photo: { bytes: Uint8Array; mime: string; category: string },
+  f: GoogleFetcher = defaultFetcher(),
+  onCreate: () => void = () => {},
+): Promise<string | null> {
+  if (!LOCATION_RE.test(locationName)) throw new GoogleError("Établissement Google invalide.");
+  if (photo.bytes.length < LISTING_PHOTO_MIN_BYTES)
+    throw new GoogleError("Photo trop légère pour Google (10 Ko au moins).");
+  const start = await call(token, "POST", `${GBP_V4}/${locationName}/media:startUpload`, f);
+  const resourceName = str(start.resourceName);
+  if (!resourceName || !/^[\w\-./:=~%+]{1,1000}$/.test(resourceName) || resourceName.includes(".."))
+    throw new GoogleError("Réponse illisible de Google.");
+  await call(
+    token,
+    "POST",
+    `https://mybusiness.googleapis.com/upload/v1/media/${resourceName}?upload_type=media`,
+    f,
+    undefined,
+    photo,
+  );
+  onCreate();
+  const o = await call(token, "POST", `${GBP_V4}/${locationName}/media`, f, {
+    mediaFormat: "PHOTO",
+    locationAssociation: { category: photo.category },
+    dataRef: { resourceName },
+  });
+  const name = str(o.name);
+  return name && MEDIA_RE.test(name) ? name : null;
+}
+
+/** Retire une photo de la fiche (DELETE {name}). */
+export async function deleteListingPhoto(token: string, mediaName: string, f: GoogleFetcher = defaultFetcher()) {
+  if (!MEDIA_RE.test(mediaName)) throw new GoogleError("Photo Google invalide.");
+  await call(token, "DELETE", `${GBP_V4}/${mediaName}`, f);
 }

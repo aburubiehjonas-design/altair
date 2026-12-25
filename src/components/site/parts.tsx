@@ -3,9 +3,25 @@ import { SiteLink as Link } from "@/components/site/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Shot } from "@/lib/site/catalog";
+import { frNode } from "@/lib/site/typo";
 import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
 
 /** Briques du site public : cadres d'appareils (captures réelles), en-têtes de section, appel final. */
+
+const VIDE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+/**
+ * Une capture chargée tout de suite l'est même cachée (`display: none`) : le téléphone téléchargeait d'abord celle de
+ * l'ordinateur. Sur les écrans `horsDe`, une image vide la remplace.
+ */
+function SelonEcran({ horsDe, children }: { horsDe?: string; children: ReactNode }) {
+  if (!horsDe) return children;
+  return (
+    <picture className="contents">
+      <source media={horsDe} srcSet={VIDE} />
+      {children}
+    </picture>
+  );
+}
 
 /**
  * `eager` : capture chargée tout de suite (haut de page). `priority` (par défaut = `eager`) : demandée en priorité
@@ -17,11 +33,14 @@ export function Browser({
   eager = false,
   priority = eager,
   className = "",
+  horsDe,
 }: {
   shot: Shot;
   eager?: boolean;
   priority?: boolean;
   className?: string;
+  /** Écrans où la capture est cachée : une image vide y prend sa place, rien n'est téléchargé pour rien. */
+  horsDe?: string;
 }) {
   return (
     <figure className={`st-browser ${className}`}>
@@ -29,19 +48,21 @@ export function Browser({
         <i />
         <i />
         <i />
-        <span>altair</span>
+        <span>altair.paris</span>
       </div>
-      <Img
-        src={shot.src}
-        srcSet={shotSrcSet(shot.src)}
-        sizes="(max-width: 1120px) 94vw, 1080px"
-        alt={shot.alt}
-        width={1600}
-        height={1000}
-        loading={eager ? "eager" : "lazy"}
-        fetchPriority={eager && priority ? "high" : undefined}
-        decoding="async"
-      />
+      <SelonEcran horsDe={horsDe}>
+        <Img
+          src={shot.src}
+          srcSet={shotSrcSet(shot.src)}
+          sizes="(max-width: 1120px) 94vw, 1080px"
+          alt={shot.alt}
+          width={1600}
+          height={1000}
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager && priority ? "high" : undefined}
+          decoding="async"
+        />
+      </SelonEcran>
     </figure>
   );
 }
@@ -63,20 +84,36 @@ export function Tablet({ shot, className = "" }: { shot: Shot; className?: strin
     </figure>
   );
 }
-export function Phone({ shot, className = "" }: { shot: Shot; className?: string }) {
+/** Capture de téléphone. `sizes` : sa largeur réelle, sinon le navigateur prend un fichier trop petit et l'image est floue. */
+export function Phone({
+  shot,
+  className = "",
+  sizes = "(max-width: 1120px) 24vw, 260px",
+  eager = false,
+  horsDe,
+}: {
+  shot: Shot;
+  className?: string;
+  sizes?: string;
+  eager?: boolean;
+  horsDe?: string;
+}) {
   return (
     <figure className={`st-phone ${className}`}>
       <div>
-        <Img
-          src={shot.src}
-          srcSet={shotSrcSet(shot.src)}
-          sizes="(max-width: 1120px) 24vw, 260px"
-          alt={shot.alt}
-          width={560}
-          height={1212}
-          loading="lazy"
-          decoding="async"
-        />
+        <SelonEcran horsDe={horsDe}>
+          <Img
+            src={shot.src}
+            srcSet={shotSrcSet(shot.src)}
+            sizes={sizes}
+            alt={shot.alt}
+            width={560}
+            height={1212}
+            loading={eager ? "eager" : "lazy"}
+            fetchPriority={eager ? "high" : undefined}
+            decoding="async"
+          />
+        </SelonEcran>
       </div>
     </figure>
   );
@@ -91,8 +128,14 @@ export function AdaptiveShot({ shot, eager = false }: { shot: Shot; eager?: bool
   if (!phoneSrc) return <Browser shot={shot} eager={eager} />;
   return (
     <>
-      <Browser shot={shot} eager={eager} className="hidden sm:block" />
-      <Phone shot={{ src: phoneSrc, alt: shot.alt }} className="mx-auto w-[68%] max-w-[280px] sm:hidden" />
+      <Browser shot={shot} eager={eager} className="hidden sm:block" horsDe={eager ? "(width < 40rem)" : undefined} />
+      <Phone
+        shot={{ src: phoneSrc, alt: shot.alt }}
+        className="mx-auto w-[68%] max-w-[280px] sm:hidden"
+        sizes="280px"
+        eager={eager}
+        horsDe={eager ? "(width >= 40rem)" : undefined}
+      />
     </>
   );
 }
@@ -116,11 +159,11 @@ export function DeviceTrio({
       <div className="st-stage-inner relative">
         <Browser shot={desktop} eager={eager} priority={priority} />
         {tablet && (
-          <div className="st-float-a absolute -bottom-10 -left-3 hidden w-[36%] sm:block lg:-left-14">
+          <div className="st-float-a absolute -bottom-10 -left-3 hidden w-[36%] sm:block xl:-left-14">
             <Tablet shot={tablet} />
           </div>
         )}
-        <div className="st-float-b absolute -bottom-8 right-1 w-[24%] min-w-[104px] sm:-bottom-14 sm:right-2 sm:w-[19%] lg:-right-8">
+        <div className="st-float-b absolute -bottom-8 right-1 w-[24%] min-w-[104px] sm:-bottom-14 sm:right-2 sm:w-[19%] xl:-right-8">
           <Phone shot={phone} />
         </div>
       </div>
@@ -130,7 +173,7 @@ export function DeviceTrio({
 
 export function Captured() {
   return (
-    <p className="mt-4 text-center text-xs text-muted">
+    <p className="mt-4 px-5 text-center text-xs text-muted">
       Captures réelles de l&apos;application, avec des données de démonstration fictives.
     </p>
   );
@@ -155,11 +198,11 @@ export function SectionHead({
         {eyebrow}
       </p>
       <h2 className="st-h2 mt-4" data-reveal style={{ "--d": "80ms" } as React.CSSProperties}>
-        {title}
+        {frNode(title)}
       </h2>
       {lead && (
         <p className="st-lead mt-5" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>
-          {lead}
+          {frNode(lead)}
         </p>
       )}
       {children}
@@ -189,14 +232,14 @@ export function PageHero({
           {eyebrow}
         </p>
         <h1
-          className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(2.4rem,6.4vw,5rem)]"
+          className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(min(10vw,2.4rem),6.4vw,5rem)]"
           data-reveal
           style={{ "--d": "80ms" } as React.CSSProperties}
         >
-          {title}
+          {frNode(title)}
         </h1>
         <p className="st-lead mx-auto mt-6 max-w-2xl" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>
-          {lead}
+          {frNode(lead)}
         </p>
         {children && (
           <div
@@ -214,7 +257,7 @@ export function PageHero({
 
 export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
   return (
-    <section className="st-wrap py-20 sm:py-28">
+    <section className="st-wrap st-ecran py-20 sm:py-28">
       <div
         className="ink st-night st-spot rounded-4xl px-6 py-16 text-center shadow-float sm:px-12 sm:py-24"
         data-reveal="scale"
@@ -225,8 +268,8 @@ export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
           Le futur de la restauration <span className="st-grad">commence ici.</span>
         </h2>
         <p className="st-lead mx-auto mt-5 max-w-xl">
-          Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. Sans carte bancaire et sans
-          engagement.
+          Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. L&apos;essai est gratuit et sans
+          carte bancaire.
         </p>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
           <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">

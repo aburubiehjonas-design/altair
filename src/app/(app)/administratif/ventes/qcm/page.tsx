@@ -36,7 +36,11 @@ export default async function QcmPage({
 }) {
   const s = await requirePage("compliance.view");
   if (!hasPermission(s.ctx, "team.view"))
-    return <EmptyState title="Cette page est réservée aux responsables d'équipe" />;
+    return (
+      <EmptyState title="Cette page est réservée aux responsables d'équipe">
+        Pour répondre à un QCM, ouvrez votre espace personnel, puis QCM.
+      </EmptyState>
+    );
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
@@ -58,7 +62,7 @@ export default async function QcmPage({
       quiz
       results={team}
     >
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card>
           <CardTitle
             hint={
@@ -66,7 +70,13 @@ export default async function QcmPage({
                 ? `Pour le ${quizDayLabel(b.day)}`
                 : "Aperçu, rien n'est envoyé tant que le QCM n'est pas activé"
             }
-            action={<Badge tone={g.enabled ? "success" : "neutral"}>{g.enabled ? "Activé" : "Pas activé"}</Badge>}
+            action={
+              g.enabled && !b.questions.length ? (
+                <Badge tone="warning">En pause</Badge>
+              ) : (
+                <Badge tone={g.enabled ? "success" : "neutral"}>{g.enabled ? "Activé" : "Pas activé"}</Badge>
+              )
+            }
           >
             {b.questions.length ? `${b.questions.length} questions, 4 réponses chacune` : "Pas assez de questions"}
           </CardTitle>
@@ -87,10 +97,10 @@ export default async function QcmPage({
         <div className="space-y-5">
           <Card>
             <SettingsForm
-              key={`${g.enabled}-${g.updatedAt?.getTime() ?? 0}`}
+              key={JSON.stringify([g.enabled, g.size, g.days, b.chosen])}
               establishmentId={est.id}
               enabled={g.enabled}
-              initial={{ size: g.size, days: g.days, positions: g.positions }}
+              initial={{ size: g.size, days: g.days, positions: b.chosen }}
               positions={b.positions}
               manage={manage}
             />

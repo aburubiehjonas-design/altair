@@ -5,11 +5,19 @@
  * Google Ads : pas d'accès (l'API Google Ads demande un niveau d'accès « Explorer » puis « Basic » au projet Google Cloud,
  * avec vérification de la marque) : affiché « Non relié », jamais simulé.
  */
+import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gte, isNotNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lte, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open, seal } from "@/lib/auth/secret-box";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  reachedSomeone,
+} from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { Money } from "@/lib/finance/money";
@@ -25,12 +33,13 @@ import {
 } from "@/lib/social/meta";
 import {
   META_FLOW_TTL_MS,
-  SocialError,
   readMetaFlow,
   requireMetaApp,
   type MetaFlow,
-} from "@/lib/services/marketing/social";
+} from "@/lib/services/marketing/social-connexion";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import { DomainError } from "@/lib/errors";
+import { todayParis } from "@/lib/web/scope";
 
 export const META_ADS_PROVIDER = "meta_ads";
 export const ADS_BACK = "/marketing-aujourdhui/publicite";
@@ -51,6 +60,8 @@ type AdsConfig = {
   currency?: string | null;
   tokenExpiresAt?: string | null;
   connectedBy?: string | null;
+  /** Dernière alerte de budget envoyée : une par mois, par budget et par palier (C16-116). */
+  budgetAlert?: { month: string; budget: string; level: AdsLevel } | null;
 };
 
 async function adsRow(organizationId: string, establishmentId: string, dbx: DB) {
@@ -189,17 +200,23 @@ export async function chooseMetaAdAccount(
   const cfg = (row?.publicConfig ?? {}) as AdsConfig;
   const a = cfg.accounts?.find((x) => x.id === accountId);
   if (!row || !a) throw new AdsError("Compte publicitaire introuvable : reliez de nouveau la publicité Meta.");
-  await dbx
-    .update(IC)
-    .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
-    .where(eq(IC.id, row.id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "ads.meta_account",
-    entityType: "integration",
-    entityId: e.id,
-    after: { accountId: a.id },
+  // Publicité reliée de nouveau entre l'affichage et le choix (C12-053) : la nouvelle liaison n'est pas écrasée.
+  await dbx.transaction(async (tx) => {
+    const [fait] = await tx
+      .update(IC)
+      .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
+      .where(connexionInchangee(row))
+      .returning({ id: IC.id });
+    if (!fait)
+      throw new AdsError("La publicité Meta vient d'être reliée de nouveau : rechargez la page et choisissez.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ads.meta_account",
+      entityType: "integration",
+      entityId: e.id,
+      after: { accountId: a.id },
+    });
   });
 }
 
@@ -209,14 +226,16 @@ export async function disconnectMetaAds(ctx: AccessContext, establishmentId: str
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const row = await adsRow(ctx.organizationId, e.id, dbx);
   if (!row) return;
-  await dbx.delete(IC).where(eq(IC.id, row.id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "ads.meta_disconnect",
-    entityType: "integration",
-    entityId: e.id,
-    after: {},
+  await dbx.transaction(async (tx) => {
+    await tx.delete(IC).where(eq(IC.id, row.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ads.meta_disconnect",
+      entityType: "integration",
+      entityId: e.id,
+      after: {},
+    });
   });
 }
 
@@ -237,28 +256,30 @@ export async function setAdBudget(
     throw new AdsError((err as Error).message);
   }
   if (v !== null && Money.of(v).isZero()) v = null;
-  if (v === null) await dbx.delete(B).where(and(eq(B.establishmentId, e.id), eq(B.platform, platform)));
-  else
-    await dbx
-      .insert(B)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: e.id,
-        platform,
-        monthlyBudget: v,
-        updatedBy: ctx.userId,
-      })
-      .onConflictDoUpdate({
-        target: [B.establishmentId, B.platform],
-        set: { monthlyBudget: v, updatedBy: ctx.userId, updatedAt: new Date() },
-      });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "ads.budget",
-    entityType: "establishment",
-    entityId: e.id,
-    after: { platform, monthlyBudget: v },
+  await dbx.transaction(async (tx) => {
+    if (v === null) await tx.delete(B).where(and(eq(B.establishmentId, e.id), eq(B.platform, platform)));
+    else
+      await tx
+        .insert(B)
+        .values({
+          organizationId: ctx.organizationId,
+          establishmentId: e.id,
+          platform,
+          monthlyBudget: v,
+          updatedBy: ctx.userId,
+        })
+        .onConflictDoUpdate({
+          target: [B.establishmentId, B.platform],
+          set: { monthlyBudget: v, updatedBy: ctx.userId, updatedAt: new Date() },
+        });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ads.budget",
+      entityType: "establishment",
+      entityId: e.id,
+      after: { platform, monthlyBudget: v },
+    });
   });
 }
 
@@ -287,6 +308,7 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
         isNotNull(IC.secretEnc),
         isNotNull(IC.establishmentId),
         eq(schema.organizations.isDemo, false),
+        organisationOuverte(IC.organizationId),
       ),
     );
   for (const { c } of rows) {
@@ -296,7 +318,27 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
     const { since, until } = adsReadRange(today);
     try {
       const days = await readMetaAdDays(open(c.secretEnc!), cfg.accountId, since, until, fetcher);
-      await dbx.transaction(async (tx) => {
+      const kept = await dbx.transaction(async (tx) => {
+        // Compte retiré ou remplacé pendant la lecture (C12-050) : les dépenses de l'ancien ne vont pas dans le nouveau.
+        const live = await connexionTenue(tx, c);
+        if (!live || (live.publicConfig as AdsConfig | null)?.accountId !== cfg.accountId) return false;
+        // Meta ne rend que les jours où une publicité a tourné : un jour gardé qu'il ne rend plus (autre compte choisi,
+        // dépense annulée) s'ajouterait à tort au total du mois.
+        await tx.delete(D).where(
+          and(
+            eq(D.organizationId, c.organizationId),
+            eq(D.establishmentId, c.establishmentId!),
+            eq(D.platform, "meta"),
+            gte(D.day, since),
+            lte(D.day, until),
+            days.length
+              ? notInArray(
+                  D.day,
+                  days.map((d) => d.day),
+                )
+              : undefined,
+          ),
+        );
         for (const d of days)
           await tx
             .insert(D)
@@ -324,19 +366,79 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
               },
             });
         await tx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+        return true;
       });
-      out.read++;
+      if (kept) {
+        out.read++;
+        // Alerte en échec : la lecture, elle, a réussi et ne doit pas passer en erreur.
+        await alertBudget(c, today, dbx).catch((e) => console.error("[publicités] alerte de budget", c.id, e));
+      }
     } catch (err) {
       out.failed++;
+      if (!(err instanceof MetaError)) console.error("[publicités] lecture", err);
       const msg = err instanceof MetaError ? err.message : "Lecture impossible pour le moment.";
       const stop = err instanceof MetaError && !err.retryable;
       await dbx
         .update(IC)
         .set({ lastError: msg, lastSyncAt: now, ...(stop ? { status: "error" as const } : {}) })
-        .where(eq(IC.id, c.id));
+        // Autre compte choisi pendant la lecture (C12-054) : l'erreur de l'ancien ne retarde pas le nouveau.
+        .where(and(connexionInchangee(c), sql`${IC.publicConfig}->>'accountId' = ${cfg.accountId}`));
     }
   }
   return out;
+}
+
+/** Après chaque lecture : 80 % puis 100 % du budget prévu, une fois chacun (C16-116). Sans montant : le texte s'affiche sur un téléphone verrouillé. */
+async function alertBudget(
+  c: { id: string; organizationId: string; establishmentId: string | null },
+  today: string,
+  dbx: DB,
+) {
+  const est = c.establishmentId!;
+  const month = today.slice(0, 7);
+  const href = `${ADS_BACK}?e=${est}`;
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.select().from(IC).where(eq(IC.id, c.id)).for("update");
+    if (!row) return;
+    const [b] = await tx
+      .select({ v: B.monthlyBudget })
+      .from(B)
+      .where(and(eq(B.establishmentId, est), eq(B.platform, "meta")));
+    const days = await tx
+      .select({ spend: D.spend, currency: D.currency })
+      .from(D)
+      .where(and(eq(D.establishmentId, est), eq(D.platform, "meta"), gte(D.day, `${month}-01`), lte(D.day, today)));
+    const level =
+      b?.v && days.length && days.every((d) => d.currency === "EUR")
+        ? budgetLevel(Money.sum(days.map((d) => Money.of(d.spend))), Money.of(b.v))
+        : "ok";
+    // Budget relevé ou retiré, mois nouveau : l'alerte précédente ne vaut plus.
+    if (level === "ok") {
+      await settleNotifications(tx, c.organizationId, { kinds: ["publicite_budget"], href });
+      return;
+    }
+    const last = (row.publicConfig as AdsConfig | null)?.budgetAlert;
+    if (last?.month === month && last.budget === b!.v && (last.level === level || last.level === "depasse")) return;
+    const users = await membersWith(tx, c.organizationId, "marketing.manage", est);
+    await settleNotifications(tx, c.organizationId, { kinds: ["publicite_budget"], href });
+    const r = await dispatchNotification(tx, c.organizationId, users, {
+      category: "publicite",
+      kind: "publicite_budget",
+      title:
+        level === "depasse" ? "Publicité Meta : budget du mois dépassé" : "Publicité Meta : 80 % du budget dépensés",
+      body: "ALTAIR n'arrête pas vos publicités : pour les réduire ou les mettre en pause, passez par Meta.",
+      href,
+      establishmentId: est,
+    });
+    // Sujet coupé par tous (C16-127) : rien n'est noté, l'alerte partira s'il est rallumé dans le mois.
+    if (!reachedSomeone(r)) return;
+    await tx
+      .update(IC)
+      .set({
+        publicConfig: sql`${IC.publicConfig} || ${JSON.stringify({ budgetAlert: { month, budget: b!.v, level } })}::jsonb`,
+      })
+      .where(eq(IC.id, c.id));
+  });
 }
 
 export type AdsLevel = "ok" | "attention" | "depasse";
@@ -379,9 +481,17 @@ export async function adsOverview(
       .orderBy(asc(D.day)),
   ]);
   const budgetOf = (p: string) => budgets.find((b) => b.platform === p)?.monthlyBudget ?? null;
-  const currencies = [...new Set(days.map((d) => d.currency))];
+  // Compte lu ce mois-ci sans aucun jour rendu : aucune publicité n'a tourné, la dépense est un vrai zéro.
+  const readEmpty =
+    !days.length &&
+    row?.status === "connected" &&
+    !!cfg.accountId &&
+    !row.lastError &&
+    !!row.lastSyncAt &&
+    todayParis(row.lastSyncAt) >= `${month}-01`;
+  const currencies = readEmpty ? [cfg.currency ?? "EUR"] : [...new Set(days.map((d) => d.currency))];
   const read = days.length > 0;
-  const spend = read ? Money.sum(days.map((d) => Money.of(d.spend))) : null;
+  const spend = read ? Money.sum(days.map((d) => Money.of(d.spend))) : readEmpty ? Money.zero() : null;
   const mb = budgetOf("meta");
   const comparable = spend !== null && mb !== null && currencies.length === 1 && currencies[0] === "EUR";
   const expires = cfg.tokenExpiresAt ? new Date(cfg.tokenExpiresAt) : null;
@@ -391,7 +501,11 @@ export async function adsOverview(
       accountName: cfg.accountName ?? null,
       accounts: !cfg.accountId ? (cfg.accounts ?? []).map((a) => ({ id: a.id, name: a.name })) : [],
       lastError: row?.lastError ?? null,
-      lastReadAt: read ? days.reduce((m, d) => (d.readAt > m ? d.readAt : m), days[0]!.readAt) : null,
+      lastReadAt: read
+        ? days.reduce((m, d) => (d.readAt > m ? d.readAt : m), days[0]!.readAt)
+        : readEmpty
+          ? row!.lastSyncAt
+          : null,
       tokenSoon: !!expires && expires.getTime() - now.getTime() < 7 * 86_400_000,
       spend,
       currency: currencies.length === 1 ? currencies[0]! : currencies.length ? "plusieurs" : null,
@@ -404,7 +518,7 @@ export async function adsOverview(
     google: {
       state: "non_relie" as const,
       reason:
-        "Google Ads n'est pas relié : l'API Google Ads demande au projet Google Cloud d'ALTAIR un niveau d'accès « Explorer » puis « Basic » (avec vérification de la marque). Rien n'est lu ni simulé.",
+        "ALTAIR ne lit pas encore Google Ads : Google doit d'abord donner son accord. Vos dépenses se voient dans votre compte Google Ads.",
       budget: budgetOf("google"),
     },
   };
