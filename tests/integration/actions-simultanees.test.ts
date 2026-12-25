@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCompany, createEstablishment, updateCompany } from "@/lib/services/account/structure";
+import { createCleaningPreset } from "@/lib/services/haccp/haccp-routines";
+import { createCustomer, updateCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { saveMailSettings } from "@/lib/services/core/mail";
@@ -173,5 +175,36 @@ describe("la même action lancée deux fois en même temps", () => {
       const r = await Promise.allSettled(["a", "b", "c", "d"].map((d) => open(`${d}${i}`)));
       expect(r.filter((x) => x.status === "rejected")).toEqual([]);
     }
+  });
+});
+
+// Tour 48 de la cybersécurité (C13-127) : l'unicité vérifiée par le code tient aussi quand deux personnes enregistrent ensemble.
+describe("une seule fiche, même créée deux fois au même instant (C13-127)", () => {
+  it("client : même téléphone à la création, puis donné à deux fiches", async () => {
+    await twice(() => createCustomer(A.ctx, { firstName: "Camille", lastName: "Fictif", phone: "06 00 00 00 11" }));
+    const un = await createCustomer(A.ctx, { firstName: "Un", lastName: "Fictif" });
+    const deux = await createCustomer(A.ctx, { firstName: "Deux", lastName: "Fictif" });
+    const fiches = [un, deux];
+    await twice(() => {
+      const f = fiches.pop()!;
+      return updateCustomer(A.ctx, f.id, { firstName: f.firstName, lastName: f.lastName, phone: "06 00 00 00 12" });
+    });
+  });
+
+  it("société : même SIREN à la création et à la modification", async () => {
+    await twice(() => createCompany(A.ctx, { legalName: "Jumelle SAS", siren: "732829320" }));
+    const a = await createCompany(A.ctx, { legalName: "Fictive A" });
+    const b = await createCompany(A.ctx, { legalName: "Fictive B" });
+    const fiches = [a, b];
+    await twice(() => {
+      const f = fiches.pop()!;
+      return updateCompany(A.ctx, f.id, { legalName: f.legalName, siren: "552100554" });
+    });
+  });
+
+  it("plan de nettoyage : un seul jeu de zones", async () => {
+    await twice(() => createCleaningPreset(A.ctx, est));
+    const zones = await db.select().from(schema.cleaningZones).where(eq(schema.cleaningZones.establishmentId, est));
+    expect(new Set(zones.map((z) => z.name)).size).toBe(zones.length);
   });
 });

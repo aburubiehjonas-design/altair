@@ -24,6 +24,7 @@ import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { saveRotationAction } from "./actions";
 import { Pager } from "@/components/ui/pager";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
@@ -92,15 +93,17 @@ export default async function RotationPage({
           Afficher
         </button>
       </form>
-      {r.warnings.map((w) => (
-        <Alert key={w} tone="info" title={w} />
-      ))}
-      {!r.alertable && !r.stale && r.coverage.value !== null && (
-        <Alert
-          tone="warning"
-          title="Couverture des ventes par les fiches inférieure à 80 % : les jours de couverture sont surestimés, aucune alerte de surstock n'est émise."
-        />
-      )}
+      <div className="space-y-3">
+        {r.warnings.map((w) => (
+          <Alert key={w} tone="info" title={w} />
+        ))}
+        {!r.alertable && !r.stale && r.coverage.value !== null && (
+          <Alert
+            tone="warning"
+            title="Couverture des ventes par les fiches inférieure à 80 % : les jours de couverture sont surestimés, aucune alerte de surstock n'est émise."
+          />
+        )}
+      </div>
       <div className="my-6 grid gap-4 sm:grid-cols-3">
         <FigureCard figure={r.coverage} />
         <Card>
@@ -117,61 +120,63 @@ export default async function RotationPage({
         </Card>
       </div>
 
-      <Card className="mb-6">
-        <CardTitle hint="Seuil vide = aucune alerte de surstock (aucun seuil n'est inventé). Un seuil propre à un produit se règle dans Seuils de stock.">
-          Réglages de l&apos;établissement
-        </CardTitle>
-        {canManage ? (
-          <ActionForm
-            action={saveRotationAction}
-            hidden={{ establishmentId: est }}
-            lus={{
-              overstockDays: String(r.settings.overstockDays ?? ""),
-              lookbackDays: String(r.settings.lookbackDays),
-            }}
-            submit="Enregistrer les réglages"
-            className="flex flex-wrap items-end gap-3 space-y-0"
-          >
-            <div>
-              <Label
-                htmlFor="r-over"
-                aide="Cette page signale un produit quand son stock dure plus longtemps que ce nombre de jours. Vide : rien n'est signalé."
-              >
-                Trop de stock au-delà de (jours)
-              </Label>
-              <input
-                id="r-over"
-                name="overstockDays"
-                defaultValue={r.settings.overstockDays ?? ""}
-                inputMode="numeric"
-                placeholder="Aucun"
-                className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56"
-              />
-            </div>
-            <div>
-              <Label
-                htmlFor="r-look"
-                aide="ALTAIR regarde ce que vous avez utilisé sur ces jours pour dire combien de temps dure le stock."
-              >
-                Consommation calculée sur (jours)
-              </Label>
-              <input
-                id="r-look"
-                name="lookbackDays"
-                defaultValue={r.settings.lookbackDays}
-                inputMode="numeric"
-                className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56"
-              />
-            </div>
-          </ActionForm>
-        ) : (
-          <p className="text-sm text-muted">
-            Alerte de trop de stock :{" "}
-            {r.settings.overstockDays === null ? "aucun" : `${r.settings.overstockDays} jours`} · consommation calculée
-            sur {r.settings.lookbackDays} jours.
-          </p>
-        )}
-      </Card>
+      <PhoneFold label="Réglages de l'établissement" className="max-sm:mb-6">
+        <Card className="mb-6">
+          <CardTitle hint="Seuil vide = aucune alerte de surstock (aucun seuil n'est inventé). Un seuil propre à un produit se règle dans Seuils de stock.">
+            Réglages de l&apos;établissement
+          </CardTitle>
+          {canManage ? (
+            <ActionForm
+              action={saveRotationAction}
+              hidden={{ establishmentId: est }}
+              lus={{
+                overstockDays: String(r.settings.overstockDays ?? ""),
+                lookbackDays: String(r.settings.lookbackDays),
+              }}
+              submit="Enregistrer les réglages"
+              className="flex flex-wrap items-end gap-3 space-y-0"
+            >
+              <div>
+                <Label
+                  htmlFor="r-over"
+                  aide="Cette page signale un produit quand son stock dure plus longtemps que ce nombre de jours. Vide : rien n'est signalé."
+                >
+                  Trop de stock au-delà de (jours)
+                </Label>
+                <input
+                  id="r-over"
+                  name="overstockDays"
+                  defaultValue={r.settings.overstockDays ?? ""}
+                  inputMode="numeric"
+                  placeholder="Aucun"
+                  className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56"
+                />
+              </div>
+              <div>
+                <Label
+                  htmlFor="r-look"
+                  aide="ALTAIR regarde ce que vous avez utilisé sur ces jours pour dire combien de temps dure le stock."
+                >
+                  Consommation calculée sur (jours)
+                </Label>
+                <input
+                  id="r-look"
+                  name="lookbackDays"
+                  defaultValue={r.settings.lookbackDays}
+                  inputMode="numeric"
+                  className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56"
+                />
+              </div>
+            </ActionForm>
+          ) : (
+            <p className="text-sm text-muted">
+              Alerte de trop de stock :{" "}
+              {r.settings.overstockDays === null ? "aucun" : `${r.settings.overstockDays} jours`} · consommation
+              calculée sur {r.settings.lookbackDays} jours.
+            </p>
+          )}
+        </Card>
+      </PhoneFold>
 
       <Card>
         <CardTitle
@@ -183,7 +188,9 @@ export default async function RotationPage({
           <EmptyState title="Aucun produit">Aucun stock n&apos;a encore été compté.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS_TROIS} [&_th.text-right]:text-right`}>
+            <table
+              className={`${tableClass} ${PHONE_CARDS_TROIS} [&_th.text-right]:text-right max-md:[&_td:has(>span.text-muted:not(.rounded-full))]:col-span-2`}
+            >
               <thead>
                 <tr>
                   <th>Produit</th>

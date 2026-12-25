@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState } from "react";
 import { useRetrouve } from "@/lib/web/retrouve";
 import Link from "next/link";
 import { ExternalLink, Mail, Pencil, Phone, Plus, Search } from "lucide-react";
@@ -9,6 +9,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { Card, CardTitle, Input, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { useLoadedAt } from "@/components/ui/opened-since";
+import { choiceLink } from "../link-button";
 import { ContactDialog, EMPTY_CONTACT, type ContactDraft } from "./contact-dialog";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -78,7 +79,9 @@ export function DirectoryList({
   const [q, setQ] = useState(search);
   const [limit, setLimit] = useRetrouve("contacts", STEP);
   const loadedAt = useLoadedAt(contacts);
-  const [draft, setDraft] = useState<ContactDraft | null>(null);
+  const [draft, show] = useState<ContactDraft | null>(null);
+  // La liste entière est redessinée avec la fenêtre : le toucher répond d'abord, la fenêtre suit (C05-095).
+  const setDraft = (d: ContactDraft | null) => startTransition(() => show(d));
   const suppliers = linked.filter((l) => l.source === "Achats").length;
   const rows = useMemo<Row[]>(
     () => [
@@ -140,7 +143,7 @@ export function DirectoryList({
             <li key={n.phone}>
               <a
                 href={telHref(n.phone)}
-                className="flex min-h-16 flex-col justify-center rounded-xl border border-danger/40 px-3 py-2 hover:bg-danger/5"
+                className="flex min-h-16 flex-col justify-center rounded-xl border border-danger/40 px-3 py-2 hover:bg-danger/8"
               >
                 <span className="text-xs text-muted">{n.label}</span>
                 <span className="num text-xl font-bold text-danger">{n.phone}</span>
@@ -196,7 +199,7 @@ export function DirectoryList({
                     })
                   }
                   title={`Trouvé dans ${l.source}`}
-                  className={buttonClass("secondary", "md") + " max-w-full"}
+                  className={choiceLink()}
                 >
                   <Plus className="h-4 w-4 shrink-0" aria-hidden />
                   <span className="min-w-0 max-w-64 truncate">{l.name}</span>

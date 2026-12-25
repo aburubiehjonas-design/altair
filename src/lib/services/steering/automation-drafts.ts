@@ -36,7 +36,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { pickOffer } from "@/lib/services/purchasing/supplier-offers";
-import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders";
+import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders-controle";
 import { suggestionsFromOrder, type CreditReason } from "@/lib/services/finance/credit-requests";
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
 import { parisDate } from "@/lib/team/clock";

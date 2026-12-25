@@ -21,6 +21,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { estInfecte } from "@/lib/services/core/fichiers-recus";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { platformInboxBox } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
@@ -343,6 +344,8 @@ type OrgOutcome = {
   pending: PendingPriceLine[];
 };
 
+/** Taux écrit dans le fichier ; sans lui, la fiche garde le sien ou reçoit celui de sa famille. */
+const fileRate = (l: PreviewLine) => (l.vat?.from === "fichier" ? { vatRate: l.vat.rate } : {});
 const pendingLine = (
   l: PreviewLine,
   variation: string | null,
@@ -355,6 +358,7 @@ const pendingLine = (
   itemId: l.item?.id ?? null,
   itemName: l.item?.name ?? null,
   unit: l.item?.unit ?? null,
+  ...fileRate(l),
   newPrice: l.newPrice,
   oldPrice: l.oldPrice,
   variation,
@@ -419,7 +423,7 @@ async function applyInOrg(
     if (d === "appliquer") {
       // Prix inchangé : rien à écrire (l'historique ne garde que les changements).
       if (l.status !== "identique")
-        toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref, unit: l.item!.unit });
+        toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref, unit: l.item!.unit, ...fileRate(l) });
     } else pending.push(pendingLine(l, variation, d));
   }
   let applied = 0,
@@ -664,7 +668,10 @@ type ReadFile = NonNullable<Awaited<ReturnType<typeof readPriceList>>> & { att: 
  * jointes avant le tarif le faisaient perdre. `unread` : à défaut, la pièce qui aurait dû être lue. `late` : la première pièce
  * laissée de côté parce que les autres ont pris tout le temps de lecture.
  */
-async function readAttachments(attachments: InboxMessage["attachments"]) {
+async function readAttachments(recues: InboxMessage["attachments"]) {
+  // Une pièce jointe infectée est écartée : ni lue, ni gardée, ni transmise à l'équipe.
+  const attachments: typeof recues = [];
+  for (const att of recues) if (!(await estInfecte(att.content))) attachments.push(att);
   const ranks = priceListAttachments(attachments);
   const debut = performance.now();
   let late: InboxMessage["attachments"][number] | null = null;
@@ -894,7 +901,13 @@ export async function applyPendingPriceLines(
         fileName: "Mercuriale reçue par e-mail (vérifiée)",
         effectiveDate: todayParis(mail && mail.receivedAt < now ? mail.receivedAt : now),
         basis: "unit",
-        lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref, unit: p.unit })),
+        lines: chosen.map((p) => ({
+          itemId: p.itemId!,
+          priceHt: p.newPrice!,
+          ref: p.ref,
+          unit: p.unit,
+          vatRate: p.vatRate,
+        })),
       },
       tx as unknown as DB,
     );

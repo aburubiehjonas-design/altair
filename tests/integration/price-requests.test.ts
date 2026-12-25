@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { getOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import {
   addGroupEstablishment,
   cancelOrderGroup,
@@ -168,6 +169,11 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     await expect(answerPriceRequest(t1, { name: "Marc", prices: { [lc!.id]: "abc" } })).rejects.toThrow(
       /Prix invalide/,
     );
+    // C03-239 : « 0 » (« je n'en ai pas ») gagnait le comparatif et écrasait le prix catalogue.
+    for (const zero of ["0", "0,00"])
+      await expect(answerPriceRequest(t1, { name: "Marc", prices: { [lc!.id]: zero } })).rejects.toThrow(
+        /laissez vide/,
+      );
     await answerPriceRequest(t1, { name: "Marc Un", prices: { [lc!.id]: "2,00", [lb!.id]: "18" } });
     expect((await publicPriceRequest(t1)).lines.map((l) => l.unitPriceHt)).toEqual(["2.000000", "18.000000"]);
     // C13-072 : corrigée dans la foulée, la réponse change sans alerter de nouveau ; au plafond du jour, elle est refusée.
@@ -199,6 +205,18 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     expect(c.perLine!.totalHt.toFixed()).toBe("208.00"); // 18 + 180 + 10
     expect(c.recommended!.kind).toBe("par_ligne");
     expect(c.suppliers.find((s) => s.supplierId === s2)).toMatchObject({ covered: 1, complete: false });
+  });
+
+  it("réponse à 0 € enregistrée avant le refus : lue « ne fournit pas », jamais la moins chère (C03-239)", async () => {
+    const O = schema.priceRequestOffers;
+    const before = (await getPriceRequest(A.ctx, id)).comparison;
+    const line = before.lines.find((l) => l.bestSupplierId === s2)!.lineId;
+    const [o] = (await db.select().from(O).where(eq(O.lineId, line))).filter((x) => x.unitPriceHt === "1.800000");
+    await db.update(O).set({ unitPriceHt: "0" }).where(eq(O.id, o!.id));
+    const after = (await getPriceRequest(A.ctx, id)).comparison.lines.find((l) => l.lineId === line)!;
+    expect(after.offers.get(s2)).toBeNull();
+    expect(after.bestSupplierId).toBe(s1);
+    await db.update(O).set({ unitPriceHt: "1.8" }).where(eq(O.id, o!.id));
   });
 
   it("nouveau lien et fournisseur ajouté ; cloisonnement", async () => {

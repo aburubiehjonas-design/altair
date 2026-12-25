@@ -3,6 +3,7 @@
  * Une offre est archivée, jamais supprimée ; chaque écriture est auditée. Le comparatif exclut les transferts entre établissements.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
+import { productVatField } from "@/lib/purchasing/product-vat";
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -144,6 +145,25 @@ async function orgIsDemo(ctx: AccessContext, dbx: DB) {
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
+type OfferAmount = Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit">;
+type PricedOffer = OfferAmount & Pick<OfferRow, "id" | "priceDate">;
+type OfferPriceSource = "manual" | "import" | "demande_prix";
+const samePrice = (offer: OfferAmount, before?: OfferAmount | null) =>
+  !!before &&
+  new D(before.priceHt).eq(offer.priceHt) &&
+  new D(before.contentQuantity).eq(offer.contentQuantity) &&
+  before.contentUnit === offer.contentUnit;
+const pricePoint = (ctx: AccessContext, offer: PricedOffer, source: OfferPriceSource) => ({
+  organizationId: ctx.organizationId,
+  offerId: offer.id,
+  priceHt: offer.priceHt,
+  contentQuantity: offer.contentQuantity,
+  contentUnit: offer.contentUnit,
+  effectiveDate: offer.priceDate ?? today(),
+  source,
+  createdBy: ctx.userId,
+});
+
 /**
  * Historique des prix d'offre (K-120) : ajoute un point si le prix ou le contenu a changé (ou à la création). Appelée dans la
  * transaction de l'écriture d'origine (droits et organisation déjà vérifiés). Aussi utilisée par l'import de mercuriale.
@@ -152,30 +172,28 @@ export async function recordOfferPriceUnchecked(
   tx: Tx | DB,
   ctx: AccessContext,
   offer: OfferRow,
-  source: "manual" | "import" | "demande_prix",
-  before?: Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit"> | null,
+  source: OfferPriceSource,
+  before?: OfferAmount | null,
   note: { priceKind?: PriceKind | null; reason?: string | null } = {},
 ) {
-  if (
-    before &&
-    new D(before.priceHt).eq(offer.priceHt) &&
-    new D(before.contentQuantity).eq(offer.contentQuantity) &&
-    before.contentUnit === offer.contentUnit
-  )
-    return false;
+  if (samePrice(offer, before)) return false;
   await tx.insert(schema.supplierOfferPrices).values({
-    organizationId: ctx.organizationId,
-    offerId: offer.id,
-    priceHt: offer.priceHt,
-    contentQuantity: offer.contentQuantity,
-    contentUnit: offer.contentUnit,
-    effectiveDate: offer.priceDate ?? today(),
-    source,
+    ...pricePoint(ctx, offer, source),
     priceKind: note.priceKind ?? null,
     reason: note.reason ?? null,
-    createdBy: ctx.userId,
   });
   return true;
+}
+
+/** Même historique pour une mercuriale entière, écrit par lots de 500 (C12-121). */
+export async function recordOfferPricesUnchecked(
+  tx: Tx | DB,
+  ctx: AccessContext,
+  changes: { offer: PricedOffer; before?: OfferAmount | null }[],
+  source: OfferPriceSource,
+) {
+  const rows = changes.filter((c) => !samePrice(c.offer, c.before)).map((c) => pricePoint(ctx, c.offer, source));
+  for (let i = 0; i < rows.length; i += 500) await tx.insert(schema.supplierOfferPrices).values(rows.slice(i, i + 500));
 }
 
 /**
@@ -279,6 +297,7 @@ export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb) {
       itemName: schema.purchaseItems.name,
       itemUnit: schema.purchaseItems.unit,
       family: schema.purchaseItems.family,
+      vatRate: schema.purchaseItems.vatRate,
     })
     .from(schema.supplierOffers)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.supplierOffers.supplierId))
@@ -737,7 +756,14 @@ export type OfferBulkOp =
   | { kind: "show" }
   | { kind: "delete" }
   | { kind: "family"; family: string }
-  | { kind: "category"; category: string };
+  | { kind: "category"; category: string }
+  /** TVA des produits cochés : « » la retire (à choisir). */
+  | { kind: "vat"; vatRate: string };
+const bulkVat = (raw: string): string | null => {
+  const r = productVatField.safeParse(raw);
+  if (!r.success) throw new SupplierOfferError("Taux de TVA : 0 %, 5,5 %, 10 % ou 20 %.");
+  return r.data ?? null;
+};
 export const OFFER_BULK_MAX = 5000;
 export async function bulkOffers(
   ctx: AccessContext,
@@ -745,7 +771,8 @@ export async function bulkOffers(
   op: OfferBulkOp,
   dbx: DB = defaultDb,
 ): Promise<{ offers: number; products: number; value: string | null }> {
-  if (op.kind === "family" || op.kind === "category") {
+  if (op.kind === "vat") assertPermission(ctx, "stock.manage");
+  else if (op.kind === "family" || op.kind === "category") {
     if (!hasPermission(ctx, "stock.manage") && !hasPermission(ctx, "purchases.manage"))
       throw new PermissionDeniedError("purchases.manage");
   } else assertPermission(ctx, "purchases.manage");
@@ -756,6 +783,7 @@ export async function bulkOffers(
     throw new SupplierOfferError(`Trop de références d'un coup (${OFFER_BULK_MAX} au plus).`);
   if (op.kind === "category" && !PRODUCT_CATEGORIES.some((c) => c.code === op.category))
     throw new SupplierOfferError("Type de produit inconnu.");
+  const vat = op.kind === "vat" ? bulkVat(op.vatRate) : null;
   const family = op.kind === "family" ? await orgFamily(ctx, op.family, dbx) : null;
   return dbx.transaction(async (tx) => {
     const O = schema.supplierOffers,
@@ -814,16 +842,24 @@ export async function bulkOffers(
               .set({ family, updatedAt: now })
               .where(and(where, sql`${I.family} IS DISTINCT FROM ${family}`))
               .returning({ id: I.id })
-          : await tx
-              .update(I)
-              .set({ category: op.category, updatedAt: now })
-              .where(and(where, sql`${I.category} <> ${op.category}`))
-              .returning({ id: I.id });
+          : op.kind === "vat"
+            ? await tx
+                .update(I)
+                .set({ vatRate: vat, updatedAt: now })
+                .where(and(where, sql`${I.vatRate} IS DISTINCT FROM ${vat}::numeric`))
+                .returning({ id: I.id })
+            : await tx
+                .update(I)
+                .set({ category: op.category, updatedAt: now })
+                .where(and(where, sql`${I.category} <> ${op.category}`))
+                .returning({ id: I.id });
       products = r.length;
       after =
         op.kind === "family"
           ? { family, items: r.map((x) => x.id) }
-          : { category: op.category, items: r.map((x) => x.id) };
+          : op.kind === "vat"
+            ? { vatRate: vat, items: r.map((x) => x.id) }
+            : { category: op.category, items: r.map((x) => x.id) };
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -833,7 +869,7 @@ export async function bulkOffers(
       entityId: null,
       after: { ...after, offers, products },
     });
-    return { offers, products, value: op.kind === "family" ? family : op.kind === "category" ? op.category : null };
+    return { offers, products, value: op.kind === "family" ? family : op.kind === "category" ? op.category : vat };
   });
 }
 

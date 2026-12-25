@@ -12,7 +12,8 @@ import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
 import { addReview } from "@/lib/services/marketing/reputation";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
-import { createEmployee, listEmployees } from "@/lib/services/team/team";
+import { createEmployee } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -444,7 +445,9 @@ describe("questions de chef, de comptable et de salarié (24/12/2026)", () => {
     expect(b.texte).toMatch(/^0 planning signé sur 1 /);
   });
   it("les pannes signalées, et non les contrôles d'hygiène", async () => {
-    expect((await un("le frigo est en panne")).texte).toMatch(/^Aucune panne signalée n'est en cours/);
+    expect((await un("quels frigos sont en panne")).texte).toMatch(/^Aucune panne signalée n'est en cours/);
+    // Depuis le tour 41, un frigo qui vient de lâcher donne d'abord ce qu'il faut faire des produits.
+    expect((await un("le frigo est en panne")).texte).toMatch(/^Gardez la porte fermée/);
     const four = await saveEquipment(A.ctx, null, {
       establishmentId: est,
       name: "Four mixte",

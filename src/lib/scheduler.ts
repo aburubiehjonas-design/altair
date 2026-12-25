@@ -1,7 +1,9 @@
+import { purgeOldMarks } from "@/lib/cache/empreinte";
 import { pluriel } from "@/lib/format/pluriel";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
+import { runBounces } from "@/lib/services/core/mail-retours";
 import { runPriceRiseNotices } from "@/lib/services/purchasing/price-rise-notices";
 import { runHygieneTrainingReminders } from "@/lib/services/haccp/hygiene-training-reminders";
 import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
@@ -11,7 +13,12 @@ import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupee
 import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
-import { deliverPendingPush, purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
+import {
+  deliverPendingPush,
+  purgeOldDeliveries,
+  purgeOldNotifications,
+  resumePushFlush,
+} from "@/lib/services/core/notification-center";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
@@ -37,6 +44,7 @@ import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
+import { entretenirDossierPreuves } from "@/lib/services/team/preuves-pointage";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
@@ -47,7 +55,7 @@ import { runRhDeadlineReminders } from "@/lib/services/team/rh-deadlines";
 import { runRequestReminders } from "@/lib/services/team/request-reminders";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
-import { syncTeamsFromContracts } from "@/lib/services/team/team";
+import { syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
 import { syncAdSpend } from "@/lib/services/marketing/ads";
@@ -58,6 +66,7 @@ import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
 import { recordIncidents } from "@/lib/services/platform/platform-incidents";
+import { passFailure, safeTaskError } from "@/lib/platform/incidents";
 import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-guard";
 import { pool } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
@@ -65,12 +74,8 @@ import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaoh
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
-import {
-  generateAutoPosts,
-  refreshSocialStats,
-  renderPendingImages,
-  runSocialPublisher,
-} from "@/lib/services/marketing/social";
+import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
+import { refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/marketing/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -477,6 +482,17 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (n) info(`preuves de pointage : ${n} photo(s) ou signature(s) de plus de 31 jours effacée(s)`);
       },
     },
+    // Dossier des preuves (C12-010) : déplacement et ménage, une fois par nuit, après la sauvegarde de 3 h.
+    {
+      name: "dossier des preuves de pointage",
+      quotidienne: true,
+      run: async () => {
+        const r = await entretenirDossierPreuves(now, { hour: parisHour(now) });
+        if (r?.deplaces) info(`preuves de pointage : ${r.deplaces} fichier(s) déplacé(s) entre la base et le dossier`);
+        if (r?.effaces) info(`preuves de pointage : ${r.effaces} fichier(s) sans pointage effacé(s) du dossier`);
+        return r !== null;
+      },
+    },
     // QCM des étapes de vente : notes effacées après 12 mois, comme l'annonce la note d'information (v0.804).
     {
       name: "notes de QCM",
@@ -595,6 +611,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const pl = await runPriceListInbox(now);
         if (pl.messages) info(`mercuriales par e-mail : ${pl.messages} reçue(s), ${pl.accounts} compte(s) mis à jour`);
+      },
+    },
+    // Adresse fausse ou boîte pleine : Gmail le dit après coup, par un avis dans la boîte d'ALTAIR (C16-142).
+    {
+      name: "e-mails non remis",
+      run: async () => {
+        const n = await runBounces(now);
+        if (n) info(`e-mails non remis : ${n}`);
       },
     },
     {
@@ -750,6 +774,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       name: "notifications push",
       run: async () => {
         const pp = await deliverPendingPush(undefined, now);
+        resumePushFlush();
         if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`);
       },
     },
@@ -768,6 +793,11 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         const cm = await purgeOldClientMeasures(now);
         if (cm) info(`mesures de vitesse de plus de 30 jours effacées : ${cm}`);
       },
+    },
+    // Témoins de modification (vitesse, tour 29) : deux jours, plus le dernier de chacun.
+    {
+      name: "témoins de modification",
+      run: async () => void (await purgeOldMarks(now)),
     },
     {
       name: "historique des notifications",
@@ -855,10 +885,9 @@ export async function tick(now = new Date()) {
     await recordIncidents(r.failed, now, undefined, undefined, r.dailyDone).catch((e) =>
       console.error("[planificateur] relevé des incidents", e),
     );
-    if (r.failed.length)
-      failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
+    if (r.failed.length) failure = new Error(passFailure(r.failed));
   } catch (e) {
-    failure = e;
+    failure = new Error(safeTaskError(e instanceof Error ? e.message : String(e)));
     console.error("[planificateur]", e);
   } finally {
     running = false;

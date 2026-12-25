@@ -2220,6 +2220,27 @@
       "when": 1798183963547,
       "tag": "0319_ecarts_factures_vues",
       "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1798201569726,
+      "tag": "0320_publications_automatiques",
+      "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1798212102381,
+      "tag": "0321_temoins_modification",
+      "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1798222367921,
+      "tag": "0322_empreintes_dossiers_scelles",
+      "breakpoints": true
     }
   ]
 }

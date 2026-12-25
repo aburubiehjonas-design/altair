@@ -21,6 +21,7 @@ import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
 import { DomainError, seulementRefus } from "@/lib/errors";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 
 export class CustomerError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -415,17 +416,30 @@ async function duplicateOf(
   return d ?? null;
 }
 
+/** Une seule fiche par téléphone ou e-mail, même si deux personnes enregistrent au même instant (C13-127). */
+async function assertNoDuplicate(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  organizationId: string,
+  phone: string | null,
+  email: string | null,
+  exceptId: string | null,
+) {
+  if (!phone && !email) return;
+  await unSeulGeste(tx, `clients:${organizationId}`);
+  const dup = await duplicateOf(tx, organizationId, phone, email, exceptId);
+  if (dup)
+    throw new CustomerError(
+      `Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`,
+    );
+}
+
 export async function createCustomer(ctx: AccessContext, input: CustomerInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
   const { allergyConsent, ...d } = customerSchema.parse(input);
   if (d.allergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
-  const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, null);
-  if (dup)
-    throw new CustomerError(
-      `Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`,
-    );
   return dbx.transaction(async (tx) => {
+    await assertNoDuplicate(tx, ctx.organizationId, phone, d.email, null);
     const [row] = await tx
       .insert(schema.customers)
       .values({ organizationId: ctx.organizationId, ...d, phone })
@@ -442,7 +456,10 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
   });
 }
 
-/** Fiche fusionnée ou effacée entre l'ouverture et l'enregistrement (C12-039) : avant, la réponse était un succès, sans rien écrire. */
+/**
+ * Fiche fusionnée ou effacée entre l'ouverture et l'enregistrement (C12-039) : avant, la réponse était un succès, sans rien
+ * écrire. Effacée au même instant (C13-131) : le nom et le téléphone revenaient sur la fiche rendue anonyme.
+ */
 const FICHE_PARTIE =
   "Cette fiche vient d'être fusionnée ou effacée : rien n'a été enregistré. Recherchez le client et recommencez.";
 
@@ -454,16 +471,12 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
   const newAllergies = !!d.allergies && d.allergies !== before.allergies;
   if (newAllergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
-  const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, id);
-  if (dup)
-    throw new CustomerError(
-      `Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`,
-    );
   return dbx.transaction(async (tx) => {
+    await assertNoDuplicate(tx, ctx.organizationId, phone, d.email, id);
     const [row] = await tx
       .update(schema.customers)
       .set({ ...d, phone, updatedAt: new Date() })
-      .where(eq(schema.customers.id, id))
+      .where(and(eq(schema.customers.id, id), isNull(schema.customers.anonymizedAt)))
       .returning();
     if (!row) throw new CustomerError(FICHE_PARTIE, { code: "introuvable" });
     const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) =>
@@ -524,7 +537,7 @@ export async function setConsent(
         consentSource: any ? d.source : "retrait",
         updatedAt: now,
       })
-      .where(eq(schema.customers.id, id))
+      .where(and(eq(schema.customers.id, id), isNull(schema.customers.anonymizedAt)))
       .returning();
     if (!row) throw new CustomerError(FICHE_PARTIE, { code: "introuvable" });
     await writeAudit(tx, {
@@ -653,7 +666,7 @@ async function forgetNameInAlerts(tx: Tx, org: string, name: string) {
     .where(
       and(
         eq(N.organizationId, org),
-        inArray(N.kind, ["reservation_en_ligne", "reservation_annulee_client"]),
+        inArray(N.kind, ["reservation_en_ligne", "reservation_annulee_client", "reservation_non_remise"]),
         sql`position(${marked} in ${N.title}) > 0`,
       ),
     )

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-import { MethodForm, type MethodRow } from "@/app/(app)/haccp/refroidissement/cooling-forms";
+import { MethodForm, type MethodRow } from "@/app/(app)/haccp/refroidissement/method-forms";
 
 const method: MethodRow = {
   id: "m",

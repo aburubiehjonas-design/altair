@@ -2,6 +2,8 @@
 import { estCoupureReseau, sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import { CoupureLien } from "@/app/reinitialiser/reset-form";
 import Link from "next/link";
+import { Link2Off } from "lucide-react";
+import { AuthResult } from "@/app/inscription/auth-result";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
@@ -15,21 +17,28 @@ type LinkStatus = Awaited<ReturnType<typeof inviteInfoAction>>;
 /** Lien inutilisable : jamais d'impasse, toujours un chemin vers la connexion (v0.530). */
 function DeadLink({ status }: { status: "expired" | "invalid" | "missing" }) {
   return (
-    <div className="space-y-4">
-      <p role="alert" className="text-sm text-muted">
+    <AuthResult
+      icon={Link2Off}
+      tone="warning"
+      title={status === "expired" ? "Ce lien a expiré ou a été remplacé" : "Ce lien est incomplet ou inconnu"}
+      data-lien-mort
+      actions={
+        <>
+          <Link href="/login" className={buttonClass("primary")}>
+            Se connecter
+          </Link>
+          <Link href="/mot-de-passe-oublie" className={buttonClass("secondary")}>
+            Mot de passe oublié ?
+          </Link>
+        </>
+      }
+    >
+      <p>
         {status === "expired"
-          ? "Ce lien a expiré ou a été remplacé. Si vous avez déjà choisi votre mot de passe, connectez-vous. Sinon, demandez un nouveau lien à votre responsable."
-          : "Ce lien est incomplet ou inconnu. Ouvrez-le directement depuis l'e-mail reçu, ou connectez-vous si votre accès est déjà créé."}
+          ? "Si vous avez déjà choisi votre mot de passe, connectez-vous. Sinon, demandez un nouveau lien à votre responsable."
+          : "Ouvrez-le directement depuis l'e-mail reçu, ou connectez-vous si votre accès est déjà créé."}
       </p>
-      <Link href="/login" className={buttonClass("primary") + " w-full"}>
-        Se connecter
-      </Link>
-      <p className="text-center text-sm">
-        <Link href="/mot-de-passe-oublie" className="font-medium text-accent hover:underline">
-          Mot de passe oublié ?
-        </Link>
-      </p>
-    </div>
+    </AuthResult>
   );
 }
 
@@ -86,7 +95,17 @@ export function WelcomeForm() {
         <Label htmlFor="password" required>
           Mot de passe (12 caractères minimum)
         </Label>
-        <PasswordInput id="password" name="password" required minLength={12} autoComplete="new-password" />
+        <PasswordInput
+          id="password"
+          name="password"
+          required
+          minLength={12}
+          autoComplete="new-password"
+          aria-describedby="pw-aide"
+        />
+        <p id="pw-aide" className="mt-1 text-xs text-muted">
+          Par exemple trois mots sans rapport entre eux.
+        </p>
       </div>
       <div>
         <Label htmlFor="confirm" required>

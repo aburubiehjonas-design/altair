@@ -19,13 +19,13 @@ import {
   parseClientSort,
   sortClients,
 } from "@/lib/platform/client-filters";
-import { Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
 import { pageParam, param } from "@/lib/web/params";
 import { pluriel } from "@/lib/format/pluriel";
 import { AssistButton } from "./assist-button";
-import { dateFr, dateTimeFr, iconButton } from "./tabs";
+import { dateFr, dateTimeFr, iconButton, num } from "./tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR");
@@ -94,16 +94,16 @@ export default async function PlatformPage({
   const stats: { label: string; value: ReactNode; hint?: string; href?: string }[] = [
     {
       label: "Restaurants inscrits",
-      value: sum.restaurants,
+      value: num(sum.restaurants),
       hint: [
-        pluriel(sum.establishments, "établissement"),
-        sum.suspended ? pluriel(sum.suspended, "suspendu") : "",
-        sum.closing ? pluriel(sum.closing, "suppression prévue", "suppressions prévues") : "",
+        pluriel(num(sum.establishments), "établissement"),
+        sum.suspended ? pluriel(num(sum.suspended), "suspendu") : "",
+        sum.closing ? pluriel(num(sum.closing), "suppression prévue", "suppressions prévues") : "",
       ]
         .filter(Boolean)
         .join(" · "),
     },
-    { label: "Nouveaux cette semaine", value: sum.newThisWeek, href: href({ filtre: "nouveaux" }) },
+    { label: "Nouveaux cette semaine", value: num(sum.newThisWeek), href: href({ filtre: "nouveaux" }) },
     {
       label: "Santé du site",
       value: <Badge tone={HEALTH[health].tone}>{HEALTH[health].label}</Badge>,
@@ -145,6 +145,17 @@ export default async function PlatformPage({
     );
   return (
     <>
+      {param(sp.supprime) === "1" && (
+        <div className="mb-6" role="status" data-client-supprime>
+          <Alert tone="success" title="Client supprimé définitivement">
+            Ses données sont effacées. La trace de la suppression est dans{" "}
+            <Link href="/plateforme/journal" className="inline-flex min-h-6 items-center underline">
+              Technique › Journal
+            </Link>
+            .
+          </Alert>
+        </div>
+      )}
       <section aria-label="ALTAIR en chiffres" className="mb-6" data-founder-summary>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((x) => {
@@ -352,8 +363,7 @@ export default async function PlatformPage({
         </Card>
       )}
       <p className="mt-3 text-center text-xs text-muted" data-clients-count>
-        {pluriel(found.length, "client")}
-        {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
+        {pluriel(num(found.length), "client")}
       </p>
       <Pager page={page} pages={pages} href={(n) => href({ page: n })} label="Pages des clients" className="mt-3" />
     </>

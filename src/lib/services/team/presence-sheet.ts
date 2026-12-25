@@ -8,6 +8,7 @@
  * Lecture seule : rien n'est modifié ici. Droit « team.view » ; photos et signatures de borne seulement avec
  * « clock.manage » (comme l'émargement).
  */
+import { lirePreuve } from "@/lib/services/team/preuves-pointage";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -16,7 +17,7 @@ import { and, asc, eq, gte, inArray, isNotNull, lte, ne, or } from "drizzle-orm"
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { mapLimit } from "@/lib/db/concurrency";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { buildSessions, parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { addDays, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
@@ -194,6 +195,7 @@ async function absencesHere(org: string, establishmentId: string, start: string,
           : eq(E.establishmentId, establishmentId),
         gte(PA.date, start),
         lte(PA.date, end),
+        absenceWhileEmployed(),
       ),
     );
   return rows
@@ -594,7 +596,11 @@ export async function presenceSheetPdf(
             inArray(schema.clockEventSignatures.eventId, part),
           ),
         );
-      for (const r of rows) if (r.mime === "image/png") kioskSignatures.set(r.id, new Uint8Array(r.data));
+      for (const r of rows) {
+        if (r.mime !== "image/png") continue;
+        const data = await lirePreuve("signature", ctx.organizationId, r.id, r.data);
+        if (data) kioskSignatures.set(r.id, new Uint8Array(data));
+      }
     }
   }
   const generatedAt = new Intl.DateTimeFormat("fr-FR", {

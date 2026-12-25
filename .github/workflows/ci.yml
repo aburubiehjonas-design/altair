@@ -139,7 +139,7 @@ jobs:
       - name: Moteurs PDF (mêmes paquets que l'image du serveur)
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fontconfig libheif-examples \
+          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fonts-droid-fallback fonts-nanum fonts-tlwg-garuda-ttf fontconfig libheif-examples \
             libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui
           soffice --version; qpdf --version | head -1; gs --version; tesseract --version | head -1; pdftoppm -v 2>&1 | head -1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -309,7 +309,13 @@ jobs:
       - run: pnpm build
       - name: Démarrer l'application
         run: |
-          DATABASE_URL=postgres://altair_app:ci_only_app_password_0123456789@localhost:5432/altair_e2e nohup pnpm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          # Le serveur autonome, comme dans l'image de production : `next start` voit tout node_modules et cachait une
+          # bibliothèque absente de l'image (lecture des PDF, C12-124).
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public versions .next/standalone/
+          mkdir -p .next/standalone/drizzle/meta && cp drizzle/meta/_journal.json .next/standalone/drizzle/meta/
+          cp scripts/cluster-server.cjs .next/standalone/cluster.cjs
+          (cd .next/standalone && NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 DATABASE_URL=postgres://altair_app:ci_only_app_password_0123456789@localhost:5432/altair_e2e nohup node cluster.cjs > "$RUNNER_TEMP/server.log" 2>&1 &)
           for i in $(seq 1 60); do curl -sf -o /dev/null "$BASE_URL/login" && exit 0; sleep 2; done
           cat "$RUNNER_TEMP/server.log"; exit 1
       - name: Parcours e2e
@@ -434,7 +440,7 @@ jobs:
       - name: Copier la configuration de déploiement
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/Caddyfile.edge deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/restore.sh deploy/demenagement.sh deploy/watchdog.sh deploy/worker.sh deploy/backup-public.pem deploy/activer-http2.sh \
+            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/Caddyfile.edge deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/restore.sh deploy/demenagement.sh deploy/watchdog.sh deploy/worker.sh deploy/antivirus.sh deploy/backup-public.pem deploy/activer-http2.sh \
             "altair@${{ secrets.VPS_HOST }}:/opt/altair/"
       - name: Déployer
         env:
@@ -484,7 +490,7 @@ jobs:
             "$DPAE_URSSAF_SIRET" "$(b64 "$DPAE_URSSAF_NOM")" "$(b64 "$DPAE_URSSAF_PRENOM")" "$(b64 "$DPAE_URSSAF_MOTDEPASSE")" "$DPAE_URSSAF_MODE" \
             "$(printf '%s' "$APPLE_WALLET_PASS_TYPE_ID" | tr -d ' \t\r\n')" "$(if [ -n "$APPLE_WALLET_P12" ]; then printf '%s' "$APPLE_WALLET_TEAM_ID"; fi)" "$(printf '%s' "$APPLE_WALLET_P12" | tr -d ' \r\n')" "$(b64 "$APPLE_WALLET_P12_PASSWORD")" "$(b64 "$APPLE_WALLET_WWDR")" \
             "$(printf '%s' "$GOOGLE_WALLET_ISSUER_ID" | tr -d ' \t\r\n')" "$(b64 "$GOOGLE_WALLET_SERVICE_ACCOUNT")" "$(printf '%s' "$SENTRY_DSN" | tr -d ' \t\r\n')" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
-            "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/restore.sh /opt/altair/demenagement.sh /opt/altair/watchdog.sh /opt/altair/worker.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"
+            "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/restore.sh /opt/altair/demenagement.sh /opt/altair/watchdog.sh /opt/altair/worker.sh /opt/altair/antivirus.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"
 
   # Une étiquette vX.Y.Z par version mise en ligne (audit d'architecture ARC-04, v0.619) : retrouver le code exact d'une
   # version en production, comparer deux versions, revenir à l'une d'elles. Job séparé : seul lui peut écrire dans le dépôt.

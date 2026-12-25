@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import nodemailer, { type SendMailOptions } from "nodemailer";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
@@ -9,13 +10,18 @@ import {
   PLATFORM_FALLBACK_NEW_PER_HOUR,
   PLATFORM_FALLBACK_PER_HOUR,
   activeMailConfig,
+  canResend,
   fallbackLimits,
   senderLabel,
   deliverOutbox,
   enqueueMailId,
+  retryFailedMails,
   teamMailConfig,
 } from "@/lib/services/core/mail";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { inviteMember, resendInvite } from "@/lib/services/account/members";
+import { runBounces } from "@/lib/services/core/mail-retours";
+import { dispatchNotification, getPreferences } from "@/lib/services/core/notification-center";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createCampaign, sendCampaign, sendTest } from "@/lib/services/marketing/marketing";
 import { sendForSignature } from "@/lib/services/team/signatures";
@@ -93,6 +99,61 @@ describe("boîte ALTAIR en secours", () => {
     const sent = await withTenant(R.org.id, () => deliverOutbox(R.org.id));
     expect(sent).toEqual({ sent: 1, failed: 0 });
     expect((await rowsOf(R.org.id))[0]!.status).toBe("envoye");
+  });
+
+  it("adresse fausse : l'avis de Gmail marque l'e-mail en échec, la personne et celui qui l'a invitée le savent (C16-142)", async () => {
+    const avis = (id: string) =>
+      `From: mailer-daemon@googlemail.com\r\n\r\nAction: failed\r\nStatus: 5.1.1\r\n\r\nX-Altair-Envoi: ${id}\r\n`;
+    const pass = (...list: string[]) => runBounces(new Date(), async () => list);
+    // Chaque e-mail porte son numéro, que l'avis recopie.
+    const sent: SendMailOptions[] = [];
+    const real = nodemailer.createTransport({ jsonTransport: true });
+    const made = vi.spyOn(nodemailer, "createTransport").mockReturnValue({
+      ...real,
+      sendMail: async (m: SendMailOptions) => (sent.push(m), real.sendMail(m)),
+      close: () => {},
+    } as unknown as ReturnType<typeof nodemailer.createTransport>);
+    await inviteMember(R.ctx, {
+      email: "Lea@Faute.test",
+      name: "Léa",
+      role: "manager",
+      allEstablishments: true,
+    } as Parameters<typeof inviteMember>[1]);
+    await deliverOutbox(R.org.id);
+    const invite = (await rowsOf(R.org.id)).find((r) => r.kind === "invitation")!;
+    expect(sent.map((m) => m.headers)).toContainEqual(expect.objectContaining({ "X-Altair-Envoi": invite.id }));
+    made.mockRestore();
+
+    const mine = (await rowsOf(R.org.id)).find((r) => r.kind !== "invitation" && r.status === "envoye")!;
+    expect(await pass(avis(crypto.randomUUID()))).toBe(0);
+    expect(await pass(avis(invite.id), avis(mine.id))).toBe(2);
+    expect(await pass(avis(invite.id))).toBe(0);
+    const row = (await rowsOf(R.org.id)).find((r) => r.id === invite.id)!;
+    expect(row).toMatchObject({ status: "echec", lastError: "Adresse du destinataire refusée par Gmail." });
+    // Liens masqués après l'envoi : le renvoi à la main enverrait un e-mail inutilisable.
+    expect(canResend((await rowsOf(R.org.id)).find((r) => r.id === mine.id)!)).toBe(false);
+    await expect(retryFailedMails(R.ctx, mine.id)).rejects.toThrow("ne peut plus être renvoyé");
+    expect((await getPreferences(R.ctx)).mailFailure).toMatchObject({ address: expect.stringContaining("@") });
+
+    const bell = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "invitation_non_remise"))).map(
+        (n) => ({ ...n, unread: !n.readAt }),
+      );
+    expect(await bell()).toMatchObject([
+      { userId: R.userId, title: "Invitation non remise à Léa", href: "/administration/membres", unread: true },
+    ]);
+    await settleSolvedAlerts();
+    expect((await bell())[0]!.unread).toBe(true);
+    // Invitation renvoyée : l'alerte ne compte plus.
+    const [m] = await db
+      .select({ id: schema.memberships.id })
+      .from(schema.memberships)
+      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(eq(schema.users.email, "lea@faute.test"));
+    await resendInvite(R.ctx, m!.id);
+    await deliverOutbox(R.org.id);
+    await settleSolvedAlerts();
+    expect((await bell())[0]!.unread).toBe(false);
   });
 
   it("le restaurant de l'exploitant et un restaurant avec sa propre boîte gardent leur boîte", async () => {

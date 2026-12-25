@@ -5,13 +5,8 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  monthPlanningData,
-  monthPlanningPdf,
-  monthPlanningXlsx,
-  updateShift,
-} from "@/lib/services/team/planning";
+import { createShift, updateShift } from "@/lib/services/team/planning";
+import { monthPlanningData, monthPlanningPdf, monthPlanningXlsx } from "@/lib/services/team/planning-export-mois";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
@@ -64,7 +59,7 @@ beforeAll(async () => {
     })
   ).id;
   const g = await grantEmployeeAccess(A.ctx, lina);
-  const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  const s = await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.9", userAgent: "vitest" });
   linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
 });
 afterAll(async () => {

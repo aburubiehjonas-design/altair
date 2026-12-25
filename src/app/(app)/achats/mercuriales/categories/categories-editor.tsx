@@ -2,6 +2,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
+import { cleNom } from "@/lib/format/sans-accent";
 import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 import { Check, ChevronLeft, ChevronRight, ImagePlus, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { ProductThumb } from "@/components/purchasing/module-header";
@@ -82,6 +83,17 @@ export function CategoriesEditor({
     const to = name.trim();
     setEditing(null);
     if (!to || to === from) return;
+    // Nom d'une autre catégorie : les deux seraient regroupées sans retour. Le panneau de suppression le demande d'abord.
+    const other = rows.find((r) => r.family !== from && cleNom(r.family) === cleNom(to));
+    if (other && canDelete) {
+      setRemoving(from);
+      setTarget(other.family);
+      setMsg({
+        tone: "danger",
+        text: `« ${other.family} » existe déjà. Pour y regrouper les produits, supprimez « ${from} » ci-dessous.`,
+      });
+      return;
+    }
     start(async () => done(await gesteSansCoupure(renameFamilyAction(from, to))));
   };
   const add = () => {
@@ -159,7 +171,8 @@ export function CategoriesEditor({
       {suggestions.length > 0 && (
         <div className="mb-5" data-category-suggestions>
           <p className="mb-2 text-xs font-medium text-muted">Catégories proposées : un clic pour l&apos;ajouter</p>
-          <div className="flex flex-wrap gap-2">
+          {/* Au téléphone, une seule ligne qui défile : les catégories du restaurant restent en haut de l'écran. */}
+          <div className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1">
             {suggestions.map((sg) => (
               <button
                 key={sg.family}
@@ -167,7 +180,7 @@ export function CategoriesEditor({
                 disabled={pending}
                 onClick={() => addPreset(sg.family)}
                 data-category-suggestion={sg.family}
-                className="flex h-10 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-meta font-semibold hover:border-accent disabled:opacity-50 touch-manipulation"
+                className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-meta font-semibold hover:border-accent disabled:opacity-50 touch-manipulation"
               >
                 <ProductThumb src={sg.visual} size="sm" />
                 <Plus className="h-3.5 w-3.5 text-muted" aria-hidden />
@@ -219,7 +232,7 @@ export function CategoriesEditor({
             </div>
             {editing === r.family ? (
               <form
-                className="flex w-full items-center gap-1"
+                className="flex w-full flex-wrap items-center justify-center gap-1"
                 onSubmit={(e) => {
                   e.preventDefault();
                   rename(r.family);
@@ -234,7 +247,7 @@ export function CategoriesEditor({
                   onKeyDown={(e) => {
                     if (e.key === "Escape") setEditing(null);
                   }}
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-sm"
+                  className="h-9 min-w-0 basis-full rounded-lg border border-border bg-surface px-2 text-sm"
                 />
                 <button
                   type="submit"

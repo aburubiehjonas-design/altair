@@ -12,7 +12,8 @@ import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
+import { awayDuring, type AwaySpan } from "@/lib/team/absence-overlap";
 import { changedContact, type ContactValues } from "@/lib/team/contact-shown";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -44,7 +45,7 @@ import { open } from "@/lib/auth/secret-box";
 import { isErasedEmail } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   hashPassword,
@@ -78,6 +79,7 @@ import {
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
@@ -496,10 +498,15 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
   };
   const { socialSecurityEnc, ibanEnc, notes: _notes, ...rest } = me;
   const t = todayParis();
+  const current = contracts.find((c) => isActiveOn(c, t)) ?? null;
   return {
     employee: rest,
     establishmentName: est?.name ?? "",
-    current: contracts.find((c) => isActiveOn(c, t)) ?? null,
+    current,
+    /** Fin d'essai, renouvellement signé compris (C02-155). */
+    trialEndDate: current
+      ? ((await renewedTrialEnds(ctx.organizationId, [current], dbx)).get(current.id) ?? current.trialEndDate)
+      : null,
     contracts,
     socialSecurity: masked(socialSecurityEnc),
     iban: masked(ibanEnc),
@@ -614,12 +621,13 @@ export function sniffMime(b: Uint8Array): string | null {
   return null;
 }
 
-async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB) {
+async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB, lock = false) {
   if (!isUuid(employeeId)) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
-  const [e] = await dbx
+  const query = dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  const [e] = await (lock ? query.for("no key update") : query);
   if (!e) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
@@ -845,6 +853,26 @@ export async function uploadMyFile(
   const fileName = input.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "document";
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `depot_document:${me.id}`);
+    // Renvoyé parce que la réponse s'est perdue en route : le responsable recevait deux fois le même papier (tour 59).
+    const F = schema.employeeFiles;
+    const [same] = await tx
+      .select({ title: F.title, createdAt: F.createdAt })
+      .from(F)
+      .where(
+        and(
+          eq(F.organizationId, ctx.organizationId),
+          eq(F.employeeId, me.id),
+          eq(F.category, cat.code),
+          eq(F.sha256, sha256),
+          eq(F.visibleToEmployee, true),
+        ),
+      )
+      .limit(1);
+    if (same)
+      throw new SpaceError(
+        `Ce document est déjà dans vos documents depuis le ${frDay(jourParis(same.createdAt))} (« ${same.title} ») : pas besoin de le renvoyer.`,
+      );
     const [row] = await tx
       .insert(schema.employeeFiles)
       .values({
@@ -951,7 +979,7 @@ export async function readEmployeeFile(
     await dbx.transaction(async (tx) => {
       await tx.insert(schema.fileDownloads).values({
         organizationId: ctx.organizationId,
-        userId: ctx.userId,
+        userId: lecteurReel(ctx),
         source: "employee_file",
         entityId: f.f.id,
         fileName: f.f.fileName,
@@ -1274,6 +1302,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
       firstName: schema.employees.firstName,
       lastName: schema.employees.lastName,
       team: schema.employees.team,
+      establishmentId: schema.employees.establishmentId,
       postalCode: schema.establishments.postalCode,
     })
     .from(schema.absenceRequests)
@@ -1289,25 +1318,68 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
   const rows = found.map((x) => ({ ...x, r: withVisibleKinds(ctx, [x.r])[0]! }));
   const waiting = found.filter((x) => x.r.status === "en_attente");
   // Absences déjà posées sur les jours demandés : accepter les garde (C02-074), le responsable le sait avant de répondre.
-  const P = schema.planningAbsences;
+  const P = schema.planningAbsences,
+    E = schema.employees;
+  const during = and(
+    eq(P.organizationId, ctx.organizationId),
+    gte(
+      P.date,
+      waiting.reduce((m, x) => (x.r.startDate < m ? x.r.startDate : m), "9999-12-31"),
+    ),
+    lte(
+      P.date,
+      waiting.reduce((m, x) => (x.r.endDate > m ? x.r.endDate : m), "0001-01-01"),
+    ),
+  );
+  // Collègues de la même équipe déjà absents : le responsable les voit avant d'accepter (C02-169).
+  const teamKey = (x: { establishmentId: string | null; team: string }) => `${x.establishmentId}/${x.team}`;
+  const away = waiting.length
+    ? await dbx
+        .select({
+          employeeId: P.employeeId,
+          firstName: E.firstName,
+          lastName: E.lastName,
+          team: E.team,
+          establishmentId: E.establishmentId,
+          date: P.date,
+          part: P.part,
+        })
+        .from(P)
+        .innerJoin(E, eq(E.id, P.employeeId))
+        .where(
+          and(
+            during,
+            isNull(E.archivedAt),
+            notInArray(P.kind, ["repos_hebdo", "ferie"]),
+            inArray(E.establishmentId, [...new Set(waiting.map((x) => x.establishmentId))]),
+          ),
+        )
+    : [];
+  const spans = new Map<string, AwaySpan[]>();
+  const addSpan = (key: string, s: AwaySpan) => spans.set(key, [...(spans.get(key) ?? []), s]);
+  for (const a of away)
+    addSpan(teamKey(a), {
+      employeeId: a.employeeId,
+      name: `${a.firstName} ${a.lastName}`.trim(),
+      from: a.date,
+      to: a.date,
+      part: a.part,
+      waiting: false,
+    });
+  for (const w of waiting)
+    addSpan(teamKey(w), {
+      employeeId: w.r.employeeId,
+      name: `${w.firstName} ${w.lastName}`.trim(),
+      from: w.r.startDate,
+      to: w.r.endDate,
+      part: w.r.part,
+      waiting: true,
+    });
   const posted = waiting.length
     ? await dbx
         .select({ employeeId: P.employeeId, date: P.date, kind: P.kind, part: P.part })
         .from(P)
-        .where(
-          and(
-            eq(P.organizationId, ctx.organizationId),
-            inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))]),
-            gte(
-              P.date,
-              waiting.reduce((m, x) => (x.r.startDate < m ? x.r.startDate : m), waiting[0]!.r.startDate),
-            ),
-            lte(
-              P.date,
-              waiting.reduce((m, x) => (x.r.endDate > m ? x.r.endDate : m), waiting[0]!.r.endDate),
-            ),
-          ),
-        )
+        .where(and(during, inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))])))
     : [];
   const keptFor = (r: typeof schema.absenceRequests.$inferSelect): PostedAbsence[] =>
     withVisibleKinds(
@@ -1324,7 +1396,11 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
   return {
     pending: rows
       .filter((x) => x.r.status === "en_attente")
-      .map((x) => ({ ...x, kept: keptFor(waiting.find((w) => w.r.id === x.r.id)!.r) })),
+      .map((x) => ({
+        ...x,
+        kept: keptFor(waiting.find((w) => w.r.id === x.r.id)!.r),
+        away: awayDuring(x.r, spans.get(teamKey(x)) ?? []),
+      })),
     decided: rows
       .filter((x) => x.r.status !== "en_attente")
       .sort((a, b) => (b.r.decidedAt ?? b.r.createdAt).getTime() - (a.r.decidedAt ?? a.r.createdAt).getTime())
@@ -1673,11 +1749,12 @@ export async function grantEmployeeAccess(
   const want = accessForParts(parts);
   const kind = want.role;
   assertCanGive(ctx, want.permissions);
-  const e = await loadEmployeeFor(ctx, employeeId, dbx);
-  if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
-  if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
-  const email = e.email.trim().toLowerCase();
   return dbx.transaction(async (tx) => {
+    // Fiche verrouillée : accès donné et retiré, ou départ enregistré, au même instant (C13-130).
+    const e = await loadEmployeeFor(ctx, employeeId, tx, true);
+    if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
+    if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
+    const email = e.email.trim().toLowerCase();
     // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
     let [u] = await tx
       .select(userColumns)
@@ -2060,10 +2137,11 @@ export async function grantEmployeeAccessBulk(
 export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
-  const e = await loadEmployeeFor(ctx, employeeId, dbx);
-  if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");
-  if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
   await dbx.transaction(async (tx) => {
+    // Fiche verrouillée : un accès donné au même instant est vu, donc bien retiré (C13-130).
+    const e = await loadEmployeeFor(ctx, employeeId, tx, true);
+    if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");
+    if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
     const [m] = await tx
       .select()
       .from(schema.memberships)
@@ -2155,6 +2233,8 @@ export async function acceptInvite(
   const [u] = await dbx.select(userColumns).from(schema.users).where(eq(schema.users.id, inv.userId));
   if (!u || u.disabledAt || u.lastLoginAt)
     throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
+  const adresse = validatePasswordPolicy(password, u.email);
+  if (adresse) throw new SpaceError(adresse);
   // Le compte a rejoint une autre organisation depuis l'invitation : ce lien ne peut plus fixer son mot de passe.
   if (await hasOwnMembershipOutside(dbx, u.id, inv.organizationId))
     throw new SpaceError("Ce lien n'est plus valable : utilisez « mot de passe oublié » sur la page de connexion.");

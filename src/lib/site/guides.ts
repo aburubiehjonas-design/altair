@@ -24,7 +24,8 @@ export interface Guide {
   shot: Shot;
   /** Page générale : le second bouton mène à tous les modules, pas à un seul. */
   allModules?: boolean;
-  sections: { h2: string; paragraphs: string[]; bullets?: string[] }[];
+  /** `shot` : l'écran dont parle la partie, montré dessous (tour 36). */
+  sections: { h2: string; paragraphs: string[]; bullets?: string[]; shot?: Shot }[];
   faq: { q: string; a: string }[];
 }
 
@@ -34,8 +35,8 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     label: "Logiciel de restaurant tout-en-un",
     module: "haccp",
     shot: {
-      src: "/site/finance-d.webp",
-      alt: "Mon argent dans ALTAIR : chiffre d'affaires, bénéfice avant et après impôt",
+      src: "/site/accueil-d.webp",
+      alt: "Accueil d'ALTAIR : l'essentiel du jour, les chiffres clés, l'équipe et l'hygiène sur un seul écran",
     },
     allModules: true,
     metaTitle: "Logiciel de restaurant tout-en-un : HACCP, planning",
@@ -54,8 +55,9 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       },
       {
         h2: "Ce que contient ALTAIR aujourd'hui",
+        shot: { src: "/site/planning-d.webp", alt: "Planning de la semaine dans ALTAIR" },
         paragraphs: [
-          "Vous choisissez les modules dont vous avez besoin à l'inscription, et vous en ajoutez d'autres quand vous voulez.",
+          "Vous choisissez les modules dont vous avez besoin à la première connexion, et vous en ajoutez d'autres quand vous voulez.",
         ],
         bullets: [
           "HACCP : relevés de température, contrôle à réception, plan de nettoyage, traçabilité par photo d'étiquette, étiquettes de date limite, accès en lecture seule pour l'inspecteur.",
@@ -130,6 +132,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       },
       {
         h2: "Le jour du contrôle sanitaire",
+        shot: {
+          src: "/site/haccp_visite-d.webp",
+          alt: "Visite blanche : ce qu'un inspecteur remarquerait, et où le corriger",
+        },
         paragraphs: [
           "L'historique se retrouve par période et s'exporte vers Excel ; le dossier HACCP sort en PDF pour les dates choisies. Vous pouvez aussi remettre à l'inspecteur un accès en lecture seule, par lien ou QR code, sans compte ni papier.",
           "Chaque saisie est horodatée et signée, et ne peut plus être modifiée : une correction s'ajoute à l'historique, elle n'efface rien.",
@@ -195,6 +201,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       },
       {
         h2: "La fin de mois sans ressaisie",
+        shot: { src: "/site/rh_fin_de_mois-d.webp", alt: "Fin de mois : heures et absences prêtes pour le comptable" },
         paragraphs: [
           "L'export mensuel réunit les heures, les absences et les variables du mois dans un document clair, prêt à transmettre au cabinet comptable. ALTAIR ne fait pas la paie : il vous évite de la préparer deux fois.",
         ],
@@ -235,6 +242,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       },
       {
         h2: "Comment fonctionne la pointeuse ALTAIR",
+        shot: {
+          src: "/site/rh_fin_de_mois-d.webp",
+          alt: "Fin de mois : les heures de chacun, prêtes pour le comptable",
+        },
         paragraphs: [],
         bullets: [
           "Sur la tablette de l'établissement, sans code à retenir : une signature, l'heure est enregistrée. La photo de contrôle se règle : jamais, au hasard ou à chaque pointage.",
@@ -258,6 +269,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       {
         q: "Faut-il un badge par salarié ?",
         a: "Non. Toute l'équipe pointe sur la même tablette, sans badge ni code à retenir.",
+      },
+      {
+        q: "Un salarié peut-il pointer avec son téléphone ?",
+        a: "Oui, si vous l'activez. Vous pouvez aussi régler une zone autour du restaurant : en dehors, le pointage est refusé. ALTAIR garde la distance, jamais sa position.",
       },
       {
         q: "Et si Internet coupe à l'heure du service ?",
@@ -297,6 +312,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       },
       {
         h2: "L'inventaire, chiffré immédiatement",
+        shot: { src: "/site/stocks_inventaires-d.webp", alt: "Inventaires : comptage et valeur du stock" },
         paragraphs: [
           "L'inventaire se compte par zone et par famille, au téléphone ou sur tablette, à plusieurs en même temps. La valeur du stock est calculée à partir de vos prix d'achat.",
         ],
@@ -364,6 +380,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       },
       {
         h2: "Relié au reste du restaurant",
+        shot: {
+          src: "/site/achats_catalogue-d.webp",
+          alt: "Catalogue des produits dans ALTAIR : les mêmes que dans vos fiches",
+        },
         paragraphs: [
           "Les mêmes produits servent aux commandes, aux réceptions et aux inventaires : vous ne saisissez rien deux fois. Le chef retrouve ses fiches sur la tablette de la cuisine.",
         ],

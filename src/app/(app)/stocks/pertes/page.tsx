@@ -178,13 +178,22 @@ export default async function LossesPage({
                         <span className="block text-xs text-muted">
                           {[establishmentName, loss.comment].filter(Boolean).join(" · ")}
                         </span>
+                        {/* Au téléphone, date, motif et quantité tiennent sur une ligne : une déclaration par quart d'écran. */}
+                        <span className="num block text-sm md:hidden">
+                          {day(loss.lossDate)} · {reasonLabel(loss.reason)} · {unitCount(loss.quantity, unit)}
+                        </span>
+                        {loss.cancelledAt && (
+                          <span className="block text-xs md:hidden">
+                            <Badge>annulée</Badge> {loss.cancelReason}
+                          </span>
+                        )}
                       </span>
                     </span>
                   </td>
-                  <td className="num px-3 py-3" data-label="Date">
+                  <td className="num px-3 py-3 max-md:hidden!" data-label="Date">
                     {day(loss.lossDate)}
                   </td>
-                  <td className="px-3 py-3" data-label="Motif">
+                  <td className="px-3 py-3 max-md:hidden!" data-label="Motif">
                     <Badge tone="neutral">{reasonLabel(loss.reason)}</Badge>
                     {loss.cancelledAt && (
                       <p className="mt-1 text-xs">
@@ -192,10 +201,11 @@ export default async function LossesPage({
                       </p>
                     )}
                   </td>
-                  <td className="num px-3 py-3 text-right" data-label="Quantité">
+                  <td className="num px-3 py-3 text-right max-md:hidden!" data-label="Quantité">
                     {unitCount(loss.quantity, unit)}
                   </td>
-                  <td className="num px-3 py-3 text-right font-semibold" data-label="Valeur HT">
+                  <td className="num px-3 py-3 case-large text-right font-semibold max-md:-my-2 max-md:self-center">
+                    <span className="font-normal text-muted md:hidden">Valeur HT : </span>
                     {loss.value ? (
                       formatEUR(Money.of(loss.value))
                     ) : (
@@ -207,7 +217,7 @@ export default async function LossesPage({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-right">
+                  <td className="px-3 py-3 text-right max-md:-my-2">
                     {canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} name={name} />}
                   </td>
                 </tr>

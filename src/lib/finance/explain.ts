@@ -7,6 +7,7 @@
 import { D, toDecimal } from "./decimal";
 import { Money, formatEUR } from "./money";
 import type { ProfitLine, ProfitRow } from "./profit";
+import { linesPurchasesGap } from "./purchases-check";
 import type { DishProfitResult } from "./dish-profit";
 
 export type ExplainTone = "good" | "bad" | "neutral" | "warning";
@@ -44,12 +45,16 @@ export function explainProfit(input: {
     out.push({ tone: "warning", text: "Aucune vente sur la période : reliez la caisse." });
     return out;
   }
+  // C19-232 : des factures d'achat manquent sans doute. Un bénéfice en hausse ou des marchandises sous le repère ne sont
+  // alors pas une bonne nouvelle : la phrase reste, sans pastille verte, et la cause est dite.
+  const missing = linesPurchasesGap(t, input.compare?.line);
+  const good: ExplainTone = missing ? "neutral" : "good";
   if (after !== null && before !== null) {
     const margin = after.div(rev).times(100);
     out.push(
       after.isNegative()
         ? { tone: "bad", text: `Perte : ${eur(after.abs())} après impôt, pour ${eur(rev)} de CA HT.` }
-        : { tone: "good", text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` },
+        : { tone: good, text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` },
     );
   }
 
@@ -72,7 +77,7 @@ export function explainProfit(input: {
       else {
         const main = effects.slice(0, 2).map((e) => `${e.d.name} ${signedEur(e.delta)}`);
         out.push({
-          tone: diff.isNegative() ? "bad" : "good",
+          tone: diff.isNegative() ? "bad" : good,
           text: `Avant impôt : ${signedEur(diff)} vs ${c.label}${main.length ? ` (${main.join(", ")})` : ""}.`,
         });
       }
@@ -90,7 +95,12 @@ export function explainProfit(input: {
             tone: "warning",
             text: `Marchandises : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.materialPct)}.`,
           }
-        : { tone: "good", text: `Marchandises : ${pct(p)} du CA (repère ${pct(BENCHMARKS.materialPct)} max).` },
+        : missing
+          ? {
+              tone: "warning",
+              text: `Marchandises : ${pct(p)} du CA, contre ${missing.usualPct.replace(".", ",")} % sur la période comparée. Des factures d'achat manquent sans doute : le bénéfice est trop beau.`,
+            }
+          : { tone: "good", text: `Marchandises : ${pct(p)} du CA (repère ${pct(BENCHMARKS.materialPct)} max).` },
     );
   }
   if (pay !== null) {

@@ -181,6 +181,83 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and x.updated_at < ${N}.created_at and ${HREF} = '/reservations-google?e=' || x.establishment_id::text`,
   },
   {
+    // C16-134 : demande de groupe déjà rappelée, chiffrée, gagnée ou perdue.
+    kinds: ["groupe_en_ligne"],
+    open: sql`select 1 from ${schema.leads} x where x.organization_id = ${N}.organization_id and x.stage = 'nouveau'
+      and ${HREF} like '%demande=' || x.id::text || '%'`,
+  },
+  {
+    // C16-134 : jour de la réservation passé (sa date est dans le lien), ou plus aucune réservation à confirmer ce jour-là.
+    kinds: ["reservation_en_ligne", "reservation_annulee_client", "reservation_non_remise"],
+    open: sql`select 1 where coalesce(substring(${HREF} from '[?&][dj]=([0-9]{4}-[0-9]{2}-[0-9]{2})'), '9999')
+        >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')
+      and (${N}.title not like '%Réservation en ligne à confirmer%' or exists (
+        select 1 from ${schema.reservations} x where x.status = 'en_attente' and ${sameScope(sql`x`)}
+          and ${HREF} ~ ('[?&][dj]=' || x.day::text)))`,
+  },
+  {
+    // C16-134 : demande de prix attribuée ou annulée, ses réponses n'attendent plus personne.
+    kinds: ["demande_prix_reponse"],
+    open: sql`select 1 from ${schema.priceRequests} x where x.organization_id = ${N}.organization_id
+      and x.status in ('brouillon', 'envoyee') and ${HREF} like '/achats/demandes-de-prix/' || x.id::text || '%'`,
+  },
+  {
+    // C16-134 : commentaires regardés (« C'est vu »), ou publication annulée.
+    kinds: ["xiaohongshu_commentaires"],
+    open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.comments_due and x.status in ('publiee', 'programmee')
+      and ${sameScope(sql`x`)}`,
+  },
+  {
+    // C16-134 : fermeture du compte annulée, plus rien ne sera effacé.
+    kinds: ["fermeture_demandee", "fermeture_rappel"],
+    open: sql`select 1 from ${schema.organizations} x where x.id = ${N}.organization_id and x.closure_requested_at is not null`,
+  },
+  {
+    // C16-142 : invitation renvoyée, adresse corrigée, ou accès retiré.
+    kinds: ["invitation_non_remise"],
+    open: sql`select 1 from ${schema.accountInvites} x join ${schema.users} u on u.id = x.user_id
+      where x.organization_id = ${N}.organization_id and x.used_at is null and x.created_at <= ${N}.created_at
+        and starts_with(${N}.body, lower(u.email) || ' : ')
+        and exists (select 1 from ${schema.emailOutbox} o where o.organization_id = x.organization_id
+          and o.kind = 'invitation' and o.status = 'echec' and lower(o.to_email) = lower(u.email))`,
+  },
+  {
+    // C16-149 : adresse corrigée (elle ouvre le texte de l'alerte).
+    kinds: ["adresse_refusee"],
+    open: sql`select 1 from ${schema.users} x where x.id = ${N}.user_id and starts_with(${N}.body, lower(x.email) || ' : ')`,
+  },
+  {
+    // C16-146 : adresse corrigée, salarié parti, planning reçu depuis, ou nouvelle alerte pour la même personne.
+    kinds: ["planning_non_remis"],
+    open: sql`select 1 from ${schema.employees} x join ${schema.emailOutbox} o
+        on o.organization_id = x.organization_id and lower(o.to_email) = lower(x.email)
+      where x.organization_id = ${N}.organization_id and x.archived_at is null and ${HREF} like '/equipe/' || x.id::text || '%'
+        and o.kind = 'planning' and o.status = 'echec' and o.created_at <= ${N}.created_at
+        and not exists (select 1 from ${schema.emailOutbox} o2 where o2.organization_id = o.organization_id
+          and o2.kind = 'planning' and o2.status = 'envoye' and lower(o2.to_email) = lower(o.to_email)
+          and o2.created_at > o.created_at)
+        and not exists (select 1 from ${schema.notifications} n2 where n2.organization_id = ${N}.organization_id
+          and n2.user_id = ${N}.user_id and n2.kind = ${N}.kind and n2.href = ${N}.href
+          and n2.created_at > ${N}.created_at)`,
+  },
+  {
+    // C16-145 : demande soldée ou annulée, ou fournisseur relancé depuis.
+    kinds: ["avoir_non_remis"],
+    open: sql`select 1 from ${schema.creditRequests} x where x.organization_id = ${N}.organization_id
+      and x.status in ('sent', 'partial') and ${HREF} like '/achats/avoirs/' || x.id::text || '%'
+      and (x.last_reminded_at is null or x.last_reminded_at <= ${N}.created_at)`,
+  },
+  {
+    // C16-143 : document signé, annulé ou expiré, renvoyé, ou relancé à une autre adresse.
+    kinds: ["signature_non_remise"],
+    open: sql`select 1 from ${schema.signatureRequests} x join ${schema.emailOutbox} o on o.signature_request_id = x.id
+      where x.organization_id = ${N}.organization_id and x.status = 'en_attente' and x.expires_at > now()
+        and ${HREF} like '/equipe/' || x.employee_id::text || '?%' and o.kind = 'signature_demande' and o.status = 'echec'
+        and o.created_at <= ${N}.created_at and not exists (select 1 from ${schema.emailOutbox} o2
+          where o2.signature_request_id = x.id and o2.created_at > o.created_at
+            and (o2.kind = 'signature_demande' or (o2.kind = 'signature_relance' and o2.to_email <> o.to_email)))`,
+  },
+  {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
     kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id

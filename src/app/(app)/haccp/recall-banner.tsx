@@ -4,6 +4,7 @@ import type { OpenRecallAlert } from "@/lib/services/haccp/product-recalls";
 import { cn } from "@/components/ui/cn";
 import type { OpenSanitaryAlert } from "@/lib/services/haccp/haccp-alerts";
 import { pluriel } from "@/lib/format/pluriel";
+import { regrouperRappels } from "@/lib/haccp/rappels-bandeau";
 
 const day = (d: Date) =>
   new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short" });
@@ -22,10 +23,13 @@ export function RecallBanner({
   large?: boolean;
 }) {
   if (!alerts.length) return null;
-  const sure = alerts.filter((a) => a.strength !== "a_verifier").length;
+  const produits = regrouperRappels(alerts);
+  const sure = produits.filter((a) => a.strength !== "a_verifier").length;
+  const reste = produits.slice(3);
+  const resteSur = reste.filter((a) => a.strength !== "a_verifier").length;
   const title = sure
     ? `${sure > 1 ? `${sure} produits rappelés` : "Produit rappelé"} : ne pas servir`
-    : `${alerts.length > 1 ? `${alerts.length} rappels` : "Rappel"} à vérifier`;
+    : `${produits.length > 1 ? `${produits.length} produits` : "Produit"} à vérifier`;
   return (
     <section
       role="alert"
@@ -33,7 +37,7 @@ export function RecallBanner({
       data-recall-banner
       className={cn(
         "rounded-2xl border-2 p-4 shadow-xs",
-        sure ? "border-danger bg-danger/[0.08]" : "border-warning bg-warning/[0.10]",
+        sure ? "border-danger bg-danger/8" : "border-warning bg-warning/10",
       )}
     >
       <div className="flex items-start gap-3">
@@ -44,7 +48,7 @@ export function RecallBanner({
         <div className="min-w-0 flex-1">
           <p className={cn("font-bold text-fg", large ? "text-lg" : "text-body")}>{title}</p>
           <ul className="mt-1 space-y-0.5 text-sm text-fg">
-            {alerts.slice(0, 3).map((a) => (
+            {produits.slice(0, 3).map((a) => (
               <li key={a.actionId}>
                 <span className="font-semibold">{a.label}</span>
                 {a.brand ? ` · ${a.brand}` : ""}
@@ -60,10 +64,22 @@ export function RecallBanner({
                       ? "probablement concerné"
                       : "concerné"}
                 </span>
-                <span className="ml-2 text-xs text-muted">rappel du {day(a.publishedAt)}</span>
+                <span className="ml-2 text-xs text-muted">
+                  {a.rappels > 1 ? `${a.rappels} rappels, le dernier du` : "rappel du"} {day(a.publishedAt)}
+                </span>
               </li>
             ))}
-            {alerts.length > 3 && <li className="text-xs text-muted">et {pluriel(alerts.length - 3, "autre")}</li>}
+            {reste.length > 0 && (
+              <li className="text-xs text-muted">
+                et{" "}
+                {[
+                  resteSur > 0 && `${pluriel(resteSur, "autre")} à ne pas servir`,
+                  reste.length > resteSur && `${pluriel(reste.length - resteSur, "autre")} à vérifier`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </li>
+            )}
           </ul>
           <Link
             href={`/haccp/rappels${query}`}
@@ -108,7 +124,7 @@ export function SanitaryAlertBanner({
       role="alert"
       aria-label="Alertes sanitaires en cours"
       data-sanitary-banner
-      className="rounded-2xl border-2 border-danger bg-danger/[0.08] p-4 shadow-xs"
+      className="rounded-2xl border-2 border-danger bg-danger/8 p-4 shadow-xs"
     >
       <div className="flex items-start gap-3">
         <ShieldAlert className={cn("shrink-0 text-danger", large ? "h-8 w-8" : "h-6 w-6")} aria-hidden />

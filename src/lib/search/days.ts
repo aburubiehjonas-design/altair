@@ -6,7 +6,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { addDaysIso } from "@/lib/reports/period";
 import { mondayOf } from "@/lib/team/planning";
-import { isLinkWord, withoutPeriod } from "@/lib/search/phrase";
+import { isLinkWord, sansPronom, withoutPeriod } from "@/lib/search/phrase";
 import type { SearchGroup } from "@/lib/services/core/search";
 
 const MOIS = [
@@ -24,16 +24,40 @@ const MOIS = [
   ["decembre", "dec"],
 ];
 const PROCHES: Record<string, number> = { "avant-hier": -2, hier: -1, "aujourd'hui": 0, demain: 1, "apres-demain": 2 };
-const JOUR = /^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) /;
+const JOUR = /^(?:le )?(?:(lun|mar|mer|jeu|ven|sam|dim)(?:di|credi|dredi|edi|anche|\.)? )?/;
 
 /** Date ISO tapée, ou null. Sans année, la plus proche d'aujourd'hui : « 28/12 » le 3 janvier, c'est l'an dernier. */
 export function typedDay(raw: string, today: string): string | null {
-  const q = sansAccent(raw).trim().replace(/\s+/g, " ");
+  const q = sansAccent(raw)
+    .trim()
+    .replace(/\s+/g, " ")
+    // « 15 / 12 / 2026 », « 15dec », « 15/12/2026 12h30 » : copié d'un ticket ou tapé vite.
+    .replace(/(\d) ?([/.-]) ?(?=\d)/g, "$1$2")
+    .replace(/^(\d{1,2})(?=[a-z]{3,})/, "$1 ")
+    .replace(/(\d{4}) (?:a )?\d{1,2}[h:]\d{0,2}$/, "$1")
+    .replace(/^(\d{4})[/.](\d{2})[/.](\d{2})$/, "$1-$2-$3")
+    .replace(/^(\d{2})(?: (\d{2}) |(\d{2}))(20\d{2})$/, "$1/$2$3/$4");
   if (Object.hasOwn(PROCHES, q)) return addDaysIso(today, PROCHES[q]!);
+  const weekday = JOUR.exec(q)![1];
   const text = q.replace(JOUR, "");
+  const gap = (d: string) => Math.abs(Date.parse(d) - Date.parse(today));
+  const nearest = (days: string[]) => days.filter((d) => isCalendarDay(d)).sort((a, b) => gap(a) - gap(b))[0] ?? null;
+  // « Mardi 15 », « le 15 » : le plus proche, qui tombe bien ce jour de la semaine.
+  if (text !== q && /^\d{1,2}(?:er)?$/.test(text)) {
+    const index = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+    return nearest(
+      Array.from({ length: weekday ? 25 : 3 }, (_, i) => index + i - (weekday ? 12 : 1))
+        .map(
+          (n) =>
+            `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}-${text.replace("er", "").padStart(2, "0")}`,
+        )
+        .filter((d) => isCalendarDay(d))
+        .filter((d) => !weekday || SEMAINE[new Date(`${d}T12:00:00Z`).getUTCDay()]!.startsWith(weekday)),
+    );
+  }
   if (isCalendarDay(text)) return text;
   const n = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?$/.exec(text);
-  const m = n ? null : /^(\d{1,2})(?:er)? ([a-z]+)\.?(?: (\d{4}))?$/.exec(text);
+  const m = n ? null : /^(\d{1,2})(?:er)? ([a-z]+)\.?(?: (\d{4}|\d{2}))?$/.exec(text);
   const day = (n ?? m)?.[1];
   if (!day) return null;
   // « 12.50 » ou « 12-50 » n'est pas une date : le mois est contrôlé avec le jour.
@@ -44,14 +68,8 @@ export function typedDay(raw: string, today: string): string | null {
     const d = iso(Number(year.length === 2 ? `20${year}` : year));
     return isCalendarDay(d) ? d : null;
   }
-  const gap = (d: string) => Math.abs(Date.parse(d) - Date.parse(today));
   const y = Number(today.slice(0, 4));
-  return (
-    [y - 1, y, y + 1]
-      .map(iso)
-      .filter((d) => isCalendarDay(d))
-      .sort((a, b) => gap(a) - gap(b))[0] ?? null
-  );
+  return nearest([y - 1, y, y + 1].map(iso));
 }
 
 /** Ce que la phrase demande à voir, page par page. */
@@ -145,6 +163,9 @@ function typedPeriod(text: string, today: string, ahead: boolean | null): TypedP
     to: addDaysIso(first(index + 1), -1),
   });
   const year = (y: number): TypedPeriod => ({ kind: "annee", from: `${y}-01-01`, to: `${y}-12-31` });
+  // « 12/2026 » : un mois écrit en chiffres.
+  const digits = /^(0?[1-9]|1[0-2])[/.-](20\d{2})$/.exec(text);
+  if (digits) return month(Number(digits[2]) * 12 + Number(digits[1]) - 1);
   const m =
     /^(?:(semaine|mois|annee|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|(?:mois )?([a-z]+)(?: (20\d{2}))?|(?:annee )?(20\d{2}))(?: (derniere?|passee?|prochaine?|cours))?$/.exec(
       // « La dernière semaine » se lit comme « la semaine dernière ».
@@ -181,7 +202,7 @@ function typedPeriod(text: string, today: string, ahead: boolean | null): TypedP
  * autre chose (« facture Metro décembre ») ou une page que la personne ne peut pas ouvrir.
  */
 export function periodGroup(phrase: string, today: string, can: (permission: string) => boolean): SearchGroup | null {
-  const words = sansAccent(phrase)
+  const words = sansPronom(sansAccent(phrase))
     .replace(/(?<![a-z])([cdjlmnst]|qu)'/g, "$1 ")
     .split(/\s+/)
     .map((w) => w.replace(/[?!.,;:]+$/, ""))

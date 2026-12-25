@@ -1,3 +1,5 @@
+import "@/components/ui/phone-cards.css";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
@@ -209,7 +211,7 @@ export default async function RhMonthClosePage({
               action={validateMatchingAction}
               submit={`Tout valider (${matching.length})`}
               pending="Validation…"
-              className="shrink-0"
+              className="shrink-0 space-y-0"
               hidden={{ establishmentId: est.id, from: v.extras.from, to: v.extras.to }}
             />
           </div>
@@ -226,16 +228,16 @@ export default async function RhMonthClosePage({
                 <li
                   key={c.key}
                   data-check={c.key}
-                  className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
+                  className={cn("flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
                 >
                   <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 basis-56">
                     <b>{c.title}</b> · {c.detail}
                   </span>
                   {href && (
                     <Link
                       href={href}
-                      className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+                      className="ml-auto shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
                     >
                       {href === c.href ? c.action : "Voir"}
                     </Link>
@@ -272,14 +274,14 @@ export default async function RhMonthClosePage({
           </EmptyState>
         ) : (
           <Card className="!p-0">
-            <div className="overflow-x-auto">
-              <table className={cn(tableClass, "text-xs")} data-variables>
+            <div className="overflow-x-auto px-4 lg:px-0">
+              <PhoneTable className={cn(tableClass, "text-xs")} data-variables>
                 <thead>
                   <tr>
-                    <th>Salarié</th>
+                    <th className="align-bottom">Salarié</th>
                     {fields.map((f) => (
                       <th key={f.key} className="min-w-22 align-bottom">
-                        {f.label}
+                        {f.label.replace(/ (?=%|h\b|\d)/g, "\u00a0")}
                       </th>
                     ))}
                   </tr>
@@ -287,7 +289,7 @@ export default async function RhMonthClosePage({
                 <tbody>
                   {v.rows.map((r) => (
                     <tr key={r.employeeId} data-variable-row={r.name}>
-                      <td className="whitespace-nowrap">
+                      <td className="whitespace-nowrap align-top">
                         <Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">
                           {r.name}
                         </Link>
@@ -301,6 +303,7 @@ export default async function RhMonthClosePage({
                             "align-top",
                           )}
                           data-field={f.key}
+                          data-vide={!r.values[f.key] || undefined}
                         >
                           {r.values[f.key] || "—"}
                         </td>
@@ -308,7 +311,7 @@ export default async function RhMonthClosePage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </Card>
         )}
@@ -464,7 +467,7 @@ export default async function RhMonthClosePage({
           ) : (
             <Card className="!p-0">
               <div className="overflow-x-auto">
-                <table className={cn(tableClass, "text-xs")} data-changes>
+                <PhoneTable className={cn(tableClass, "text-xs")} data-changes>
                   <thead>
                     <tr>
                       <th>Salarié</th>
@@ -483,7 +486,7 @@ export default async function RhMonthClosePage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </Card>
           )}

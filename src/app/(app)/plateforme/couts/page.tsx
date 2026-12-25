@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { formatEUR, type Money } from "@/lib/finance/money";
 import { pluriel } from "@/lib/format/pluriel";
-import { COST_CATEGORIES, costCategoryLabel } from "@/lib/platform/costs";
+import { COST_CATEGORIES, costCategoryLabel, underOneCent } from "@/lib/platform/costs";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { platformCosts } from "@/lib/services/platform/platform-costs";
 import { todayParis } from "@/lib/web/scope";
@@ -34,7 +34,7 @@ export default async function PlatformCostsPage() {
   const c = await platformCosts(s.user.id, today);
   const tiles: [string, Money | null, string][] = [
     ["Coût d'ALTAIR ce mois-ci", c.total, monthFr(c.month)],
-    ["Par restaurant ouvert", c.perRestaurant, pluriel(c.restaurants, "restaurant")],
+    ["Par restaurant ouvert", c.perRestaurant, pluriel(nf.format(c.restaurants), "restaurant")],
     ["Sur un an à ce rythme", c.yearly, "12 mois aux prix d'aujourd'hui"],
   ];
   return (
@@ -47,7 +47,7 @@ export default async function PlatformCostsPage() {
               <span
                 className={value ? "num mt-0.5 block text-2xl font-semibold text-fg" : "mt-1 block text-sm text-muted"}
               >
-                {eur(value)}
+                {value && underOneCent(value) ? "Moins de 0,01 €" : eur(value)}
               </span>
               <span className="block text-xs text-muted">{hint}</span>
             </li>

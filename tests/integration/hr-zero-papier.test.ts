@@ -3,7 +3,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addContract, createEmployee, endContract } from "@/lib/services/team/team";
+import { addContract, endContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import {
   HrDocumentError,

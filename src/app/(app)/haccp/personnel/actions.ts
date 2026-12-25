@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { requestMeta, refusPrenom, requirePage } from "@/lib/auth/session";
 import { addHygieneProof, setHygieneRenewal, signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
-import { createEmployee, setEmployeeArchived, TeamError } from "@/lib/services/team/team";
+import { createEmployee } from "@/lib/services/team/team";
+import { setEmployeeArchived } from "@/lib/services/team/team-depart";
+import { TeamError } from "@/lib/services/team/team-commun";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { asForm } from "@/lib/web/action-args";
@@ -20,7 +23,7 @@ export async function addHygieneProofAction(_p: FormState, f: FormData): Promise
       const photo = f.get("photo");
       const file =
         photo instanceof File && photo.size > 0
-          ? { fileName: photo.name || "attestation.jpg", bytes: new Uint8Array(await photo.arrayBuffer()) }
+          ? { fileName: photo.name || "attestation.jpg", bytes: await octetsRecus(photo) }
           : null;
       withFile = file !== null;
       await addHygieneProof(

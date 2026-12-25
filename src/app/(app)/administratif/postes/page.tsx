@@ -11,6 +11,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, linkButton } from "../admin-shell";
+import { choiceLink } from "../link-button";
 import { RetiredList } from "../retired-list";
 import { createMissingAction, restoreSheetAction } from "./actions";
 
@@ -161,7 +162,7 @@ export default async function PostesPage({
           <ul className="flex flex-wrap gap-2">
             {templates.map((t) => (
               <li key={t.code}>
-                <Link href={`/administratif/postes/nouvelle${q}&modele=${t.code}`} className={linkButton()}>
+                <Link href={`/administratif/postes/nouvelle${q}&modele=${t.code}`} className={choiceLink()}>
                   {t.title}
                 </Link>
               </li>

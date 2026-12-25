@@ -206,7 +206,10 @@ const periodesEnLettres = (texte: string): string =>
     )
     .replace(/(?<= |^)[sw] ?(0?[1-9]|[1-4]\d|5[0-3])(?= |$)/g, (_m, n: string) => `semaine ${Number(n)}`)
     .replace(/(?<= |^)(?:week|wk|w) ?ends?(?= |$)/g, "week end")
-    .replace(/(?<=(?: |^)(?:ce|le|du|ca|chaque|les) )we(?= |$)/g, "week end");
+    .replace(/(?<=(?: |^)(?:ce|le|du|ca|chaque|les) )we(?= |$)/g, "week end")
+    .replace(/(?<=(?: |^)(?:semaine|mois|week end) )(?:pro|proch)(?= |$)/g, (_m, i: number, tout: string) =>
+      /semaine $/.test(tout.slice(0, i)) ? "prochaine" : "prochain",
+    );
 
 /** « Où en est l'œuf ? » → « ou en est l oeuf ». Les séparateurs des dates (15/11) et des nombres (12,5) sont gardés. */
 export function normaliser(v: string): string {
@@ -224,6 +227,12 @@ export function normaliser(v: string): string {
       .replace(/(?<=\b(?:le|la|les|de|en) ?)\+(?= ?[a-z])/g, " plus ")
       .replace(/\bc\.\s?a\.?(?=\W|$)/g, "ca")
       .replace(/(\d)[\s\u202f\u00a0](?=\d{3}(?!\d))/g, "$1")
+      // « 1 200 + 350 », « 12 × 14,50 », « 145 ÷ 5 » : le signe d'un calcul, écrit entre deux nombres.
+      .replace(/(?<=[\d€] ?)\+(?= ?\d)/g, " plus ")
+      .replace(/(?<=[\d€] ?)[×*](?= ?\d)/g, " fois ")
+      .replace(/(?<=[\d€] ?)÷(?= ?\d)|(?<=[\d€] )\/(?= \d)/g, " divise par ")
+      // « Le congélateur est à -20 degrés », « arrivés à -10 » : le signe disparaissait, et 20 °C se lisait hors limite.
+      .replace(/(?<=\b(?:a|de|est) )[-−–](?=\d{1,2}(?:[.,]\d)? ?(?:°|deg|c\b|[?!. ]*$))/g, "moins ")
       .replace(/(\d)([.,/])(?=\d)/g, (_m, a: string, sep: string) => `${a}${sep === "/" ? "/" : ","}`)
       .replace(/[^a-z0-9/,%€]+/g, " ")
       .replace(/,(?!\d)/g, " ")

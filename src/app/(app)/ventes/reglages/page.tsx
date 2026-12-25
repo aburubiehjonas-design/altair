@@ -1,6 +1,5 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
@@ -9,7 +8,7 @@ import {
   listUnmappedLabels,
   since90Days,
 } from "@/lib/services/finance/sales-settings";
-import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
@@ -57,11 +56,6 @@ export default async function SalesSettingsPage({
         eyebrow="ALTAIR Ventes"
         title="Réglages des ventes"
         description="Vos familles de produits et vos horaires de service. Ils servent à lire toutes vos ventes, même passées : aucune vente n'est modifiée, et chaque changement est noté au journal."
-        actions={
-          <Link href="/ventes" className={buttonClass("secondary", "sm")}>
-            Retour à l&apos;import
-          </Link>
-        }
       />
       {!canEdit && <Alert tone="info" title="Votre rôle permet la consultation des réglages, pas leur modification." />}
       {canEdit && !orgWide && (
@@ -76,7 +70,7 @@ export default async function SalesSettingsPage({
           <CardTitle hint="Elles rangent vos produits dans Résultat › Ventes par famille.">Familles</CardTitle>
           {families.length === 0 ? (
             <EmptyState title="Aucune famille">
-              Sans famille, les ventes par famille restent « Donnée manquante ».
+              Sans famille, les ventes par famille restent «&nbsp;Donnée manquante&nbsp;».
               {canFamilies && (
                 <ActionForm
                   action={suggestedFamiliesAction}
@@ -157,7 +151,11 @@ export default async function SalesSettingsPage({
                     <th>Type</th>
                     <th>Libellé</th>
                     <th>Famille</th>
-                    {canFamilies && <th />}
+                    {canFamilies && (
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>

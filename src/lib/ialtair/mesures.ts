@@ -26,11 +26,13 @@ export type Mesure =
   /** « Il me reste combien à faire pour battre novembre ». */
   | { genre: "battre"; contre: string }
   /** « Si je fais 9 000 € par jour » : la fin du mois à ce montant. */
-  | { genre: "rythme_vise"; montant: string };
+  | { genre: "rythme_vise"; montant: string }
+  /** « Si mon loyer passe à 5 000 € » : l'écart avec ce que cette charge coûte aujourd'hui. */
+  | { genre: "charge_passe"; quoi: string; montant: string };
 
 /** Un horaire de travail, un relevé, une réservation : ces heures-là ne sont pas celles des ventes. */
 const PAS_DES_VENTES = ici(
-  "plannings?|equipe|personnel|qui|salarie\\w*|serveu\\w*|cuisini\\w*|travaill\\w*|bosse\\w*|heures? sup\\w*|absences?|conges?|repos|reserv\\w*|tables?|livr\\w*|commande\\w*|fournisseurs?|releves?|temperatures?|haccp|retards?|pointage\\w*|meteo|temps|achats?|ferme\\w*|ouvr\\w*|couverts?|clients?|monde|ticket|avis",
+  "menages?|nettoyages?|controles?|plannings?|equipe|personnel|qui|salarie\\w*|serveu\\w*|cuisini\\w*|travaill\\w*|bosse\\w*|heures? sup\\w*|absences?|conges?|repos|reserv\\w*|tables?|livr\\w*|commande\\w*|fournisseurs?|releves?|temperatures?|haccp|retards?|pointage\\w*|meteo|temps|achats?|ferme\\w*|ouvr\\w*|couverts?|clients?|monde|ticket|avis",
 );
 const VENTES = ici("ca|chiffres?|ventes?|vendu\\w*|recettes?|encaisse\\w*|fait|faisons|fais|combien");
 const H = "(\\d{1,2})(?: ?(?:h|heures?) ?(\\d{2})?|(?= (?:et|a) ))";
@@ -147,7 +149,13 @@ const RYTHME_VISE = new RegExp(
   `(?<= |^)(?:si |en )(?:je |on |nous )?(?:fais|fait|faisant|faisons|faisais|faisait|vends|vend) (?:a |encore )?${NOMBRE} ?(?:€|euros?|k|e)? ?(?:ht )?(?:de ca |de chiffre |de ventes )?(?:par|chaque) jour(?= |$)`,
 );
 
+const CHARGE_PASSE = new RegExp(
+  `(?<= |^)si (?:mon |ma |mes |le |la |l |les )?((?:loyer|electricite|energie|gaz|eau|assurance|telephone|internet|comptable|publicite|maintenance)s?) (?:passe(?:nt|rait)?|monte(?:nt|rait)?|grimpe|descend|baisse|tombe|est|etait) a ${NOMBRE} ?(?:€|euros?)?(?: par mois)?$`,
+);
+
 export function mesureDemande(texte: string): Mesure | null {
+  const passe = CHARGE_PASSE.exec(texte);
+  if (passe) return { genre: "charge_passe", quoi: passe[1]!, montant: montant(passe[2]!, undefined) };
   const vise = RYTHME_VISE.exec(texte);
   if (vise && !ici("couverts?|clients?|plats?").test(texte))
     return { genre: "rythme_vise", montant: montant(vise[1]!, vise[2]) };
@@ -216,6 +224,8 @@ export function phraseDeLaMesure(c: Mesure): string {
       return `combien il reste pour battre ${c.contre}`;
     case "rythme_vise":
       return `si je fais ${fr(c.montant)} euros par jour`;
+    case "charge_passe":
+      return `si mon ${c.quoi} passe a ${fr(c.montant)} euros`;
   }
 }
 
@@ -255,6 +265,8 @@ export function sansMotsDeLaMesure(texte: string, c: { genre: string }): string 
       return reste(texte.replace(BATTRE, " "));
     case "rythme_vise":
       return reste(texte.replace(RYTHME_VISE, " "));
+    case "charge_passe":
+      return "";
     default:
       return null;
   }

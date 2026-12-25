@@ -57,8 +57,14 @@ export default async function EntriesPage({
       <PageHeader eyebrow="Finance" title="Écritures" description="La comptabilité lue dans Pennylane." />
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="e" value={est} />
-        <input name="du" type="date" defaultValue={from} aria-label="Du" className={field} />
-        <input name="au" type="date" defaultValue={to} aria-label="Au" className={field} />
+        <label className="text-xs text-muted">
+          Du
+          <input name="du" type="date" defaultValue={from} className={`${field} mt-1 block w-full`} />
+        </label>
+        <label className="text-xs text-muted">
+          Au
+          <input name="au" type="date" defaultValue={to} className={`${field} mt-1 block w-full`} />
+        </label>
         <select name="j" defaultValue={journal} aria-label="Journal" className={field}>
           <option value="">Tous les journaux</option>
           {(journals ?? []).map((j) => (
@@ -128,7 +134,7 @@ export default async function EntriesPage({
         </Card>
       ) : (
         <EmptyState title={from > to ? "La date de début est après la date de fin" : "Aucune écriture sur la période"}>
-          {from > to ? "Échangez les deux dates, puis relancez." : "Essayez une période plus longue.."}
+          {from > to ? "Échangez les deux dates, puis relancez." : "Essayez une période plus longue."}
         </EmptyState>
       )}
       {list?.next && (

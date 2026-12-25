@@ -8,7 +8,8 @@ import { createCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createLead } from "@/lib/services/marketing/commercial";
-import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation } from "@/lib/services/reservations/reservations";
 import { globalSearch, searchFamily, type SearchFamily, likePattern } from "@/lib/services/core/search";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -185,6 +186,19 @@ describe("recherche globale", () => {
       })
       .returning();
     for (const q of ["1 200,00", "1000.00 €"]) expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
+    // Tour 39 : mêmes informations, écrites ou collées autrement.
+    for (const q of ["SIRET : 123.456.789.00012", "siren 123 456 789", "FR12123456789", "tel:+33199001234"])
+      expect(await items(B.ctx, q), q).toEqual([sup!.id]);
+    for (const q of ["€ 1 200,00", "-1200,00 EUR", "montant 1200,00", "1,200.00"])
+      expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
+    await db
+      .update(schema.purchaseInvoices)
+      .set({ invoiceNumber: "FA-2026-77" })
+      .where(eq(schema.purchaseInvoices.id, inv!.id));
+    for (const q of ["FA202677", "FA/2026/77", "facture n°FA‑2026‑77"]) {
+      expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
+      expect(await items(A.ctx, q, "factures"), q).toEqual([]);
+    }
     expect(await items(B.ctx, "1200,01", "factures")).toEqual([]);
     expect(await items(A.ctx, "1200,00", "factures")).toEqual([]);
   });

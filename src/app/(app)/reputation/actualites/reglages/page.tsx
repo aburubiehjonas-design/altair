@@ -110,7 +110,8 @@ export default async function GooglePostSettingsPage({
               <input type="checkbox" name="enabled" defaultChecked={st.enabled} className="h-5 w-5" /> Préparer
               automatiquement les actualités de {est.name}
             </label>
-            <fieldset className="mt-3 min-w-0 space-y-2">
+            {/* Seuls les réglages du choix coché sont montrés ; l'autre garde ses valeurs. */}
+            <fieldset className="group/quand mt-3 min-w-0 space-y-2">
               <legend className="mb-1 text-sm font-medium">Quand publier</legend>
               <label className={check}>
                 <input
@@ -120,9 +121,9 @@ export default async function GooglePostSettingsPage({
                   defaultChecked={st.scheduleMode === "weekdays"}
                   className="h-5 w-5"
                 />{" "}
-                Des jours précis :
+                Des jours précis
               </label>
-              <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 pl-7">
+              <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 pl-7 group-has-[[value=weekdays]:not(:checked)]/quand:hidden">
                 {DAYS.map((d, i) => (
                   <label key={d} className={check}>
                     <input
@@ -144,9 +145,9 @@ export default async function GooglePostSettingsPage({
                   defaultChecked={st.scheduleMode === "per_week"}
                   className="h-5 w-5"
                 />{" "}
-                Un nombre par semaine (jours répartis par ALTAIR) :
+                Un nombre par semaine (jours répartis par ALTAIR)
               </label>
-              <div className="min-w-0 pl-7">
+              <div className="min-w-0 pl-7 group-has-[[value=weekdays]:checked]/quand:hidden">
                 <Select
                   name="perWeek"
                   defaultValue={String(st.perWeek)}
@@ -303,8 +304,8 @@ export default async function GooglePostSettingsPage({
               buttonClass={primary}
             >
               <p className="text-sm">
-                Les actualités préparées par ALTAIR partent à leur heure sans validation. Désactiver : celles déjà
-                planifiées sans validation repassent « à valider ».
+                Les actualités préparées par ALTAIR partent à leur heure sans validation, sauf si elles parlent
+                d&apos;alcool. Désactiver : celles déjà planifiées sans validation repassent « à valider ».
               </p>
             </ActionForm>
           ) : !canAuto ? (

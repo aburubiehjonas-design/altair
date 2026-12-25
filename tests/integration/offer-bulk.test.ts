@@ -67,6 +67,7 @@ const items = (ids: string[]) =>
       family: schema.purchaseItems.family,
       category: schema.purchaseItems.category,
       defaultSupplierId: schema.purchaseItems.defaultSupplierId,
+      vatRate: schema.purchaseItems.vatRate,
     })
     .from(schema.purchaseItems)
     .where(inArray(schema.purchaseItems.id, ids));
@@ -100,6 +101,18 @@ describe("Références fournisseurs en lot (v0.425)", () => {
     expect((await items([beurre, vin])).map((x) => x.family)).toEqual(["Crèmerie", "Crèmerie"]);
     await bulkOffers(A.ctx, [o2], { kind: "family", family: "" });
     expect((await items([vin]))[0]!.family).toBeNull();
+  });
+
+  it("met la TVA des produits cochés en une fois ; un taux inconnu est refusé, un autre restaurant intouché", async () => {
+    expect(await bulkOffers(A.ctx, [o1, o2, o3], { kind: "vat", vatRate: "0.20" })).toMatchObject({
+      products: 2,
+      value: "0.2000",
+    });
+    expect((await items([beurre, vin])).map((x) => x.vatRate)).toEqual(["0.2000", "0.2000"]);
+    await expect(bulkOffers(A.ctx, [o2], { kind: "vat", vatRate: "0.22" })).rejects.toThrow(/TVA/);
+    await expect(bulkOffers(B.ctx, [o1], { kind: "vat", vatRate: "0.055" })).rejects.toThrow(/introuvables/);
+    await bulkOffers(A.ctx, [o2], { kind: "vat", vatRate: "" });
+    expect((await items([vin]))[0]!.vatRate).toBeNull();
   });
 
   it("change le type (catégorie de la fiche) ; un type inconnu est refusé", async () => {

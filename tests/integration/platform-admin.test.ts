@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { and, eq, sql } from "drizzle-orm";
+import type { PoolClient } from "pg";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createSession, getSession } from "@/lib/services/core/auth";
 import {
@@ -14,6 +15,7 @@ import {
   cancelClientDeletion,
   clientDeletionPreview,
   deleteClient,
+  deleteClientNow,
   endAssistance,
   assistanceHistory,
   getPlatformClient,
@@ -243,6 +245,89 @@ describe("suppression définitive d'un client", () => {
     // Les autres clients ne sont pas touchés.
     expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
   }, 120_000);
+
+  it("suppression immédiate : tout est effacé sans attendre, trace au journal, mêmes refus que la suppression à 30 jours", async () => {
+    const N = await makeTenant("Pressé");
+    await populateDemoOrganization(N.ctx, todayParis(), () => {});
+    const now = (userId: string, organizationId: string, confirmName: string) =>
+      deleteClientNow(userId, { organizationId, confirmName }, META);
+    await expect(now(R.userId, N.org.id, "Pressé")).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(now(A.userId, N.org.id, "Presse")).rejects.toThrow(/ne correspond pas/);
+    await expect(now(A.userId, A.org.id, "ALTAIR")).rejects.toThrow(/test/);
+    expect((await getPlatformClient(A.userId, N.org.id)).suspendedAt).toBeNull(); // rien n'a bougé
+
+    const r = await now(A.userId, N.org.id, "Pressé");
+    expect(r.rows).toBeGreaterThan(0);
+    expect(r.accountsAnonymized).toBeGreaterThanOrEqual(1);
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, N.org.id));
+    expect(org?.deletedAt).not.toBeNull();
+    const left = await db.select().from(schema.employees).where(eq(schema.employees.organizationId, N.org.id));
+    expect(left).toEqual([]);
+    const [trace] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, N.org.id), eq(schema.auditLog.action, "platform.client_delete")));
+    expect(trace).toMatchObject({ userId: A.userId, before: { name: "Pressé" } });
+    // Deuxième clic ou page restée ouverte : rien d'autre n'est touché.
+    await expect(now(A.userId, N.org.id, "Pressé")).rejects.toThrow(/introuvable/);
+    expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
+  }, 120_000);
+
+  /** Efface le client pendant qu'une écriture, déjà partie, n'est validée qu'une seconde et demie plus tard. */
+  async function eraseWhileWriting(
+    name: string,
+    write: (c: PoolClient, orgId: string, estId: string) => Promise<unknown>,
+  ) {
+    const W = await makeTenant(name);
+    const company = await createCompany(W.ctx, { legalName: `${name} SARL` });
+    const est = await createEstablishment(W.ctx, { companyId: company.id, name });
+    const writer = await pool.connect();
+    try {
+      await writer.query("BEGIN");
+      await write(writer, W.org.id, est.id);
+      const erasing = deleteClientNow(A.userId, { organizationId: W.org.id, confirmName: name }, META);
+      const settled = erasing.catch(() => {});
+      await new Promise((r) => setTimeout(r, 1500));
+      await writer.query("COMMIT");
+      await settled;
+      await erasing;
+    } finally {
+      writer.release();
+    }
+    return W;
+  }
+
+  it("un restaurant en plein service s'efface quand même : l'écriture en cours fait recommencer (C14-149)", async () => {
+    const W = await eraseWhileWriting("En service", (c, org, est) =>
+      c.query(
+        "INSERT INTO inventories (organization_id, establishment_id, count_date, created_by) VALUES ($1, $2, '2026-12-25', $3)",
+        [org, est, A.userId],
+      ),
+    );
+    const left = await db.select().from(schema.inventories).where(eq(schema.inventories.organizationId, W.org.id));
+    expect(left).toEqual([]);
+    await expect(getPlatformClient(A.userId, W.org.id)).rejects.toThrow(/introuvable/);
+  }, 60_000);
+
+  it("une ligne validée juste après l'effacement est retirée au passage suivant du planificateur (C14-149)", async () => {
+    const W = await eraseWhileWriting("Réservation", (c, org) =>
+      c.query("INSERT INTO customers (organization_id, last_name) VALUES ($1, 'Client fictif')", [org]),
+    );
+    const left = () => db.select().from(schema.customers).where(eq(schema.customers.organizationId, W.org.id));
+    const lines: string[] = [];
+    await closeDueAccounts((l) => lines.push(l));
+    expect(await left()).toEqual([]);
+    expect(lines.join()).toMatch(/pendant un effacement, retirées : 1/);
+    expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
+  }, 60_000);
+
+  it("suppression immédiate d'un client dont l'effacement était déjà prévu", async () => {
+    const P = await makeTenant("Prévu");
+    await deleteClient(A.userId, { organizationId: P.org.id, confirmName: "Prévu" }, META);
+    expect((await clientDeletionPreview(A.userId, P.org.id)).blocker).toBeNull();
+    await deleteClientNow(A.userId, { organizationId: P.org.id, confirmName: "Prévu" }, META);
+    await expect(getPlatformClient(A.userId, P.org.id)).rejects.toThrow(/introuvable/);
+  });
 
   it("un membre qui a une autre société garde son compte", async () => {
     const D = await makeTenant("Cave");

@@ -22,7 +22,13 @@ import {
 import { canReadSensitivity } from "@/lib/business-docs/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith, reachedSomeone } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  reachedSomeone,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
 import { todayParis } from "@/lib/web/scope";
 
 export const REMINDER_CATEGORY = "papiers";
@@ -58,6 +64,7 @@ export async function runDocumentReminders(
   dbx: DB = defaultDb,
 ): Promise<{ establishments: number; reminders: number }> {
   const out = { establishments: 0, reminders: 0 };
+  await settleRenewed(now, dbx);
   if (opts.hour !== undefined && (opts.hour < FROM_HOUR || opts.hour > TO_HOUR)) return out;
   const today = todayParis(now);
   const near = sql`(${B.expiresOn} <= ${today}::date + ${B.reminderDays} OR ${B.noticeOn} <= ${today}::date + ${B.reminderDays})`;
@@ -82,27 +89,51 @@ export async function runDocumentReminders(
   return out;
 }
 
+const DATED = {
+  id: B.id,
+  organizationId: B.organizationId,
+  establishmentId: B.establishmentId,
+  establishment: E.name,
+  title: B.title,
+  party: B.party,
+  checklistCode: B.checklistCode,
+  expiresOn: B.expiresOn,
+  noticeOn: B.noticeOn,
+  reminderDays: B.reminderDays,
+  sensitivity: B.sensitivity,
+};
+const datedDocs = (dbx: Pick<DB, "select">, org: string, est: string): Promise<Row[]> =>
+  dbx
+    .select(DATED)
+    .from(B)
+    .innerJoin(E, eq(E.id, B.establishmentId))
+    .where(and(eq(B.organizationId, org), eq(B.establishmentId, est), isNull(B.archivedAt)));
+
+/** Papier renouvelé, archivé ou date corrigée (C16-129) : son rappel ne reste pas « non lu » pour toujours. */
+async function settleRenewed(now: Date, dbx: DB) {
+  const today = todayParis(now);
+  const suite = chacun("papiers renouvelés");
+  const docs = new Map<string, Promise<Row[]>>();
+  for (const w of await unreadReminders(dbx, REMINDER_KIND, now)) {
+    const est = w.est;
+    if (!est || !w.href) continue;
+    await suite.essayer(`établissement ${est}`, async () => {
+      if (!docs.has(est)) docs.set(est, datedDocs(dbx, w.org, est));
+      const doc = new URLSearchParams(w.href!.split("?")[1]).get("doc");
+      const due = stillCurrent(await docs.get(est)!).some(
+        (d) => (!doc || d.id === doc) && remindersOf(d, today).length > 0,
+      );
+      if (!due) await settleNotifications(dbx, w.org, { kinds: [REMINDER_KIND], title: w.title, href: w.href! });
+    });
+  }
+  suite.conclure();
+}
+
 async function remindEstablishment(org: string, est: string, today: string, dbx: DB): Promise<number> {
   return dbx.transaction(async (tx) => {
     // Deux passages du planificateur en même temps : un seul envoie.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${REMINDER_ACTION}:${est}`}))`);
-    const rows: Row[] = await tx
-      .select({
-        id: B.id,
-        organizationId: B.organizationId,
-        establishmentId: B.establishmentId,
-        establishment: E.name,
-        title: B.title,
-        party: B.party,
-        checklistCode: B.checklistCode,
-        expiresOn: B.expiresOn,
-        noticeOn: B.noticeOn,
-        reminderDays: B.reminderDays,
-        sensitivity: B.sensitivity,
-      })
-      .from(B)
-      .innerJoin(E, eq(E.id, B.establishmentId))
-      .where(and(eq(B.organizationId, org), eq(B.establishmentId, est), isNull(B.archivedAt)));
+    const rows = await datedDocs(tx, org, est);
     const due: Due[] = stillCurrent(rows).flatMap((doc) =>
       remindersOf(doc, today).map((reminder) => ({ doc, reminder })),
     );
@@ -119,26 +150,29 @@ async function remindEstablishment(org: string, est: string, today: string, dbx:
         ),
       );
     const done = new Set(seen.map((x) => `${x.id}|${x.key}`));
-    const fresh = due
-      .filter((x) => !done.has(`${x.doc.id}|${reminderKey(x.reminder)}`))
-      .sort((a, b) => a.reminder.days - b.reminder.days);
-    if (!fresh.length) return 0;
+    const isDone = (x: Due) => done.has(`${x.doc.id}|${reminderKey(x.reminder)}`);
+    due.sort((a, b) => a.reminder.days - b.reminder.days);
+    if (due.every(isDone)) return 0;
 
     const told = new Set<Due>();
     // Un seul envoi pour ceux qui lisent les mêmes papiers : le centre sait alors qui, parmi eux, est en congé.
-    const groups = new Map<string, { users: string[]; mine: Due[] }>();
+    const groups = new Map<string, { users: string[]; mine: Due[]; waiting: Due[] }>();
     for (const userId of await membersWith(tx, org, "documents.manage", est)) {
       const ctx = await loadAccessContext(userId, org, tx as unknown as DB);
       if (!ctx || !hasPermission(ctx, "compliance.view")) continue;
-      const mine = fresh.filter((x) => canReadSensitivity(ctx, x.doc.sensitivity));
+      const all = due.filter((x) => canReadSensitivity(ctx, x.doc.sensitivity));
+      const mine = all.filter((x) => !isDone(x));
       if (!mine.length) continue;
-      const key = mine.map((x) => `${x.doc.id}|${reminderKey(x.reminder)}`).join();
+      const key = all.map((x) => `${x.doc.id}|${reminderKey(x.reminder)}`).join();
       const g = groups.get(key);
       if (g) g.users.push(userId);
-      else groups.set(key, { users: [userId], mine });
+      else groups.set(key, { users: [userId], mine, waiting: all.filter(isDone) });
     }
-    for (const { users, mine } of groups.values()) {
-      const { title, body, href } = reminderMessage(mine, est);
+    for (const { users, mine, waiting } of groups.values()) {
+      const { title, body, href } = reminderMessage(mine, est, waiting);
+      // Le nouveau rappel dit tout ce qui reste à faire : il remplace les précédents, encore non lus (CA16-03).
+      for (const old of new Set([listHref(est), ...[...mine, ...waiting].map((x) => docHref(est, x.doc.id))]))
+        await settleNotifications(tx, org, { kinds: [REMINDER_KIND], href: old, userIds: users });
       const r = await dispatchNotification(tx, org, users, {
         category: REMINDER_CATEGORY,
         kind: REMINDER_KIND,
@@ -166,23 +200,31 @@ async function remindEstablishment(org: string, est: string, today: string, dbx:
 }
 
 /** Texte d'une notification : un document nommé dans le titre, ou la liste des plus urgents. */
-export function reminderMessage(list: readonly Due[], est: string): { title: string; body: string; href: string } {
+export function reminderMessage(
+  list: readonly Due[],
+  est: string,
+  waiting: readonly Due[] = [],
+): { title: string; body: string; href: string } {
   const first = list[0]!;
-  const docs = new Set(list.map((x) => x.doc.id));
-  if (docs.size === 1)
+  const count = (l: readonly Due[]) => new Set(l.map((x) => x.doc.id)).size;
+  const still = waiting.length ? ` Toujours à faire : ${named(waiting)}` : "";
+  if (count(list) === 1)
     return {
       title: `${first.doc.title} : ${list.map((x) => reminderText(x.reminder)).join(", ")}`,
-      body: `${first.doc.establishment}. Déposez le nouveau document, ou corrigez sa date.`,
-      href: `/administratif/documents?e=${est}&doc=${first.doc.id}`,
+      body: `${first.doc.establishment}. Déposez le nouveau document, ou corrigez sa date.${still}`,
+      href: count([...list, ...waiting]) === 1 ? docHref(est, first.doc.id) : listHref(est),
     };
-  const more = list.length - LISTED;
   return {
-    title: `${first.doc.establishment} : ${docs.size} documents à renouveler`,
-    body:
-      list
-        .slice(0, LISTED)
-        .map((x) => `${x.doc.title.slice(0, 60)} (${reminderText(x.reminder)})`)
-        .join(", ") + (more > 0 ? `, et ${more} autre${more > 1 ? "s" : ""}.` : "."),
-    href: `/administratif/documents?e=${est}&voir=traiter`,
+    title: `${first.doc.establishment} : ${count([...list, ...waiting])} documents à renouveler`,
+    body: named(list) + still,
+    href: listHref(est),
   };
 }
+
+const docHref = (est: string, id: string) => `/administratif/documents?e=${est}&doc=${id}`;
+const listHref = (est: string) => `/administratif/documents?e=${est}&voir=traiter`;
+const named = (list: readonly Due[]) => {
+  const more = list.length - LISTED;
+  const shown = list.slice(0, LISTED).map((x) => `${x.doc.title.slice(0, 60)} (${reminderText(x.reminder)})`);
+  return shown.join(", ") + (more > 0 ? `, et ${more} autre${more > 1 ? "s" : ""}.` : ".");
+};

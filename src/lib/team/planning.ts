@@ -187,19 +187,26 @@ export function freeParts<P extends "journee" | "matin" | "apres_midi">(
 
 /** « Arrêt maladie du 12/01 au 14/01, Jour férié chômé le 25/12 » : jours qui se suivent et même motif regroupés. */
 export function postedAbsencesText(rows: readonly { date: string; kind: string; part: string }[]): string {
+  const d = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  return absenceSpans(rows)
+    .map(
+      (g) =>
+        `${absenceLabel(g.kind)} ${g.from === g.to ? `le ${d(g.from)}` : `du ${d(g.from)} au ${d(g.to)}`}${g.part === "matin" ? " (matin)" : g.part === "apres_midi" ? " (après-midi)" : ""}`,
+    )
+    .join(", ");
+}
+
+/** Absences posées jour par jour, regroupées quand les jours se suivent avec le même motif, de la plus ancienne à la dernière. */
+export function absenceSpans(
+  rows: readonly { date: string; kind: string; part: string }[],
+): { kind: string; part: string; from: string; to: string }[] {
   const groups: { kind: string; part: string; from: string; to: string }[] = [];
   for (const r of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
     const g = groups.at(-1);
     if (g && g.kind === r.kind && g.part === r.part && addDays(g.to, 1) === r.date) g.to = r.date;
     else groups.push({ kind: r.kind, part: r.part, from: r.date, to: r.date });
   }
-  const d = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-  return groups
-    .map(
-      (g) =>
-        `${absenceLabel(g.kind)} ${g.from === g.to ? `le ${d(g.from)}` : `du ${d(g.from)} au ${d(g.to)}`}${g.part === "matin" ? " (matin)" : g.part === "apres_midi" ? " (après-midi)" : ""}`,
-    )
-    .join(", ");
+  return groups;
 }
 
 /**

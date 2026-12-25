@@ -1,4 +1,4 @@
-import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -115,7 +115,7 @@ export default async function PricesPage({
               placeholder="Article ou fournisseur"
               aria-label="Rechercher un article"
             />
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="secondary" className="shrink-0">
               Rechercher
             </Button>
           </form>
@@ -174,14 +174,17 @@ export default async function PricesPage({
                           </span>
                         </span>
                       </td>
-                      <td className="num text-right text-muted whitespace-nowrap" data-label="Précédent">
+                      <td
+                        className={`num text-right text-muted whitespace-nowrap ${vide(!i.previous)}`}
+                        data-label="Précédent"
+                      >
                         {i.previous ? formatUnitPrice(i.previous.price) : "—"}
                       </td>
-                      <td className="text-right" data-label="Dernier achat">
+                      <td className={`text-right ${vide(i.changePct === null)}`} data-label="Dernier achat">
                         <ChangeBadge pct={i.changePct} thresholdPct={threshold} />
                       </td>
                       <td
-                        className="text-right"
+                        className={`text-right ${vide(!r?.measure.pct)}`}
                         title={r?.measure.method}
                         data-label={`Sur ${control.riseWindowDays} jours`}
                       >
@@ -191,7 +194,7 @@ export default async function PricesPage({
                           <span className="text-xs text-muted">Donnée manquante</span>
                         )}
                       </td>
-                      <td className="text-right whitespace-nowrap" data-label="Impact annuel">
+                      <td className="case-ligne text-right whitespace-nowrap" data-label="Impact annuel">
                         {r ? (
                           <FigureInline figure={r.impact} prefix="+" />
                         ) : (

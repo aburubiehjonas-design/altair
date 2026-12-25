@@ -26,18 +26,28 @@ export function DisplayForm({ hidden, withFigures }: { hidden: ReadonlySet<HomeI
         {kept.map((i) => (
           <input key={i.key} type="hidden" name="voir" value={i.key} />
         ))}
+        {/* Ce que cet écran montrait : un choix fait entre-temps sur un autre appareil n'est pas effacé. */}
+        <input type="hidden" name="avant" value="" />
+        {[...HOME_BLOCKS, ...HOME_TILES]
+          .filter((i) => !hidden.has(i.key))
+          .map((i) => (
+            <input key={i.key} type="hidden" name="avant" value={i.key} />
+          ))}
         {groups.map((g) => (
           <fieldset key={g.label}>
             <legend className="mb-1 text-sm font-semibold text-fg">{g.label}</legend>
-            <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4 lg:grid-cols-4">
               {g.items.map((i) => (
-                <label key={i.key} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-fg">
+                <label
+                  key={i.key}
+                  className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 text-sm leading-snug text-fg"
+                >
                   <input
                     type="checkbox"
                     name="voir"
                     value={i.key}
                     defaultChecked={!hidden.has(i.key)}
-                    className="h-5 w-5 accent-[var(--accent)]"
+                    className="h-5 w-5 shrink-0 accent-[var(--accent)]"
                   />
                   {i.label}
                 </label>

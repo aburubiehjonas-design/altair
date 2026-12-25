@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FreshMarketing } from "@/components/social/fresh-marketing";
@@ -77,7 +78,7 @@ export default async function MarketingTodayPage({
 
       <nav
         aria-label="Gestes rapides"
-        className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5"
+        className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5 max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
         data-today-actions
       >
         {t.social && manageSocial && (
@@ -128,11 +129,12 @@ export default async function MarketingTodayPage({
             {t.groups.next.map((g) => (
               <li key={g.id}>
                 <Link href={`/groupes/${g.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
-                  <span className="num w-20 shrink-0 font-semibold">
+                  <span className="num w-24 shrink-0 whitespace-nowrap font-semibold">
                     {frDay(g.day)} {g.time.slice(0, 5)}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {g.name} · {g.pax} couverts
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2">{g.name}</span>
+                    <span className="block text-xs text-muted">{pluriel(g.pax, "couvert")}</span>
                   </span>
                   {g.toValidate && <Badge tone="warning">À valider</Badge>}
                 </Link>
@@ -160,15 +162,14 @@ export default async function MarketingTodayPage({
               {t.posts.map((p) => (
                 <li key={p.id}>
                   <Link href={`/reseaux-sociaux/${p.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
-                    <span className="num w-20 shrink-0 font-semibold">
+                    <span className="num w-24 shrink-0 whitespace-nowrap font-semibold">
                       {frDay(p.day)} {p.time}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{p.caption}</span>
-                    {p.status === "a_valider" ? (
-                      <Badge tone="warning">À valider</Badge>
-                    ) : (
-                      <span className="text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
-                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2">{p.caption}</span>
+                      <span className="block text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
+                    </span>
+                    {p.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
                   </Link>
                 </li>
               ))}
@@ -187,7 +188,7 @@ export default async function MarketingTodayPage({
           {t.reviews && (
             <>
               <Card className="mb-4" data-today-review={t.toReviewCount}>
-                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles, dans une autre langue) ou non prises par Google, et avis 1-2 ★ du dernier mois sans réponse.">
+                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles) ou non prises par Google, et avis 1-2 ★ du dernier mois sans réponse.">
                   {t.toReviewCount === 0
                     ? "Aucun avis à relire"
                     : `${t.toReviewCount.toLocaleString("fr-FR")} avis à relire`}

@@ -49,6 +49,7 @@ import {
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { cutText } from "@/lib/format/couper";
 import {
   BODY_MAX,
@@ -78,6 +79,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
+import { controleDesAlertes } from "@/lib/services/core/alerte-permise";
 import { listUserOrganizations, loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import {
   deliverOutbox,
@@ -85,7 +87,6 @@ import {
   mailLimitReached,
   teamMailConfig,
   type MailConfig,
-  ADDRESS_REFUSED,
 } from "@/lib/services/core/mail";
 import { aLieu } from "@/lib/format/lieu";
 import { DomainError } from "@/lib/errors";
@@ -726,6 +727,18 @@ export async function settleNotifications(
   return done.length;
 }
 
+/**
+ * Rappels encore non lus de ce genre, toutes sociétés, pour que leur module dise s'ils valent toujours (C16-129, C16-130) : sa
+ * règle est la seule juste, une copie en SQL finirait par en différer.
+ */
+export async function unreadReminders(dbx: DB | Tx, kind: string, now = new Date()) {
+  const rows = await dbx
+    .selectDistinct({ org: N.organizationId, title: N.title, href: N.href })
+    .from(N)
+    .where(and(eq(N.kind, kind), isNull(N.readAt), gte(N.createdAt, new Date(now.getTime() - 60 * 86_400_000))));
+  return rows.map((r) => ({ ...r, est: new URLSearchParams(r.href?.split(/[?#]/)[1] ?? "").get("e") }));
+}
+
 /** Membres actifs ayant un droit (et l'accès à l'établissement, s'il est donné) : destinataires d'une notification d'équipe. */
 export async function membersWith(
   dbx: DB | Tx,
@@ -875,8 +888,8 @@ async function deliverOnePush(
       .where(eq(D.id, d.id));
     return "plus_tard";
   }
-  // Accès retiré ou compte fermé entre-temps (alerte de nuit gardée jusqu'à 8 h) : plus rien de la société n'arrive.
-  if (!(await stillReachable(dbx, d.organizationId, s.userId))) {
+  // Accès retiré ou réduit, ou compte fermé entre-temps (alerte de nuit gardée jusqu'à 8 h) : plus rien de la société n'arrive.
+  if (!(await stillReachable(dbx, d.organizationId, s.userId)) || !(await controleDesAlertes(dbx)(d))) {
     await dbx
       .update(D)
       .set({ status: "echec", error: "Accès retiré avant l'envoi.", payload: null, nextAttemptAt: null })
@@ -984,9 +997,14 @@ async function groupPush(dbx: DB, now: Date, mode: "night" | "grouped") {
       rows.filter((r) => r.readAt).map((r) => r.d.id),
       "Déjà lue dans ALTAIR avant l'envoi.",
     );
+    // Avant le résumé : il reprend les titres.
+    const permise = controleDesAlertes(tx as unknown as DB);
+    const refused = new Set<string>();
+    for (const { d, readAt } of rows) if (!readAt && !(await permise(d))) refused.add(d.id);
+    await drop([...refused], "Accès retiré avant l'envoi.");
     const byDevice = new Map<string, (typeof D.$inferSelect)[]>();
     for (const { d, readAt } of rows)
-      if (!readAt && d.pushSubscriptionId)
+      if (!readAt && !refused.has(d.id) && d.pushSubscriptionId)
         byDevice.set(d.pushSubscriptionId, [...(byDevice.get(d.pushSubscriptionId) ?? []), d]);
     for (const list of byDevice.values()) {
       if (list.length <= (day ? GROUP_OVER : NIGHT_SUMMARY_OVER)) continue;
@@ -1092,7 +1110,12 @@ async function nextPushRetryMs(dbx: DB = defaultDb): Promise<number | null> {
     .select({ at: sql<string | null>`min(${D.nextAttemptAt})` })
     .from(D)
     .where(and(eq(D.channel, "push"), eq(D.status, "en_attente"), gte(D.nextAttemptAt, new Date())));
-  const ms = r?.at ? new Date(r.at).getTime() - Date.now() : null;
+  return soon(r?.at);
+}
+
+/** Délai jusqu'à cette heure si elle tombe dans la demi-heure. */
+function soon(at: string | null | undefined): number | null {
+  const ms = at ? new Date(at).getTime() - Date.now() : null;
   return ms !== null && ms < 35 * 60_000 ? Math.max(1000, ms + 1000) : null;
 }
 
@@ -1114,6 +1137,22 @@ function schedulePushFlush() {
   g.__altairPushFlush();
 }
 
+/**
+ * Passe du planificateur : reprend les heures prévues (nouvel essai, 7 h au matin), perdues à chaque redémarrage du serveur.
+ * Sans elle, elles attendaient le quart d'heure suivant (C16-140).
+ */
+export const resumePushFlush = schedulePushFlush;
+
+/** Prochain nouvel essai d'un e-mail de cette société dans la demi-heure, en millisecondes ; null : aucun. */
+export async function nextMailRetryMs(organizationId: string, dbx: DB = defaultDb): Promise<number | null> {
+  const E = schema.emailOutbox;
+  const [r] = await dbx
+    .select({ at: sql<string | null>`min(${E.nextAttemptAt})` })
+    .from(E)
+    .where(and(eq(E.organizationId, organizationId), eq(E.status, "en_attente"), gte(E.nextAttemptAt, new Date())));
+  return soon(r?.at);
+}
+
 /** E-mails de notification envoyés juste après, comme les push : une alerte de température attendait jusqu'à 15 minutes. */
 function scheduleMailFlush(organizationId: string) {
   if (process.env.ALTAIR_ENV === "test") return;
@@ -1126,6 +1165,7 @@ function scheduleMailFlush(organizationId: string) {
         withoutTenant(async () => {
           for (let i = 0; i < 10; i++) if ((await deliverOutbox(organizationId)).sent < 50) break;
         }),
+      next: () => withoutTenant(() => nextMailRetryMs(organizationId)),
       onError: (e) => console.error("[notifications e-mail]", e),
     });
     all.set(organizationId, flush);

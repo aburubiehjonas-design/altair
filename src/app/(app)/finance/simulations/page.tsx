@@ -6,6 +6,7 @@ import { strategyBase } from "@/lib/services/finance/strategy";
 import {
   STRATEGY_DISCLAIMER,
   StrategyInputError,
+  awaitingInput,
   baseGapsText,
   simulateHire,
   simulateProfitGoal,
@@ -58,13 +59,30 @@ function Field({
   );
 }
 
-function Figures({ figures }: { figures: Figure[] }) {
+function Figures({
+  figures,
+  noSales,
+  waiting,
+}: {
+  figures: Figure[];
+  noSales: boolean;
+  waiting?: { keys: readonly string[]; ask: string } | null;
+}) {
+  // Sans aucune vente, l'encadré du haut dit déjà quoi faire : seuls les chiffres connus restent (C19-229).
+  const shown = figures.filter((f) => (noSales ? f.value !== null : !waiting?.keys.includes(f.key)));
   return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {figures.map((f, i) => (
-        <FigureCard key={f.key} figure={f} emphasis={i === 0} />
-      ))}
-    </div>
+    <>
+      {waiting && (
+        <p className="mt-4 text-sm text-muted" data-sim-waiting>
+          {waiting.ask}
+        </p>
+      )}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {shown.map((f, i) => (
+          <FigureCard key={f.key} figure={f} emphasis={i === 0} />
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -242,7 +260,7 @@ export default async function SimulationsPage({
             {hire.value.verdict}
           </p>
         )}
-        <Figures figures={hire.value.figures} />
+        <Figures noSales={base.revenueHt === null} figures={hire.value.figures} waiting={awaitingInput.hire(hireIn)} />
       </Card>
 
       <Card className="mt-6" data-sim-site>
@@ -292,12 +310,12 @@ export default async function SimulationsPage({
             {site.value.verdict}
           </p>
         )}
-        <Figures figures={site.value.figures} />
+        <Figures noSales={base.revenueHt === null} figures={site.value.figures} waiting={awaitingInput.site(siteIn)} />
       </Card>
 
       <Card className="mt-6" data-sim-goal>
         <CardTitle hint="Chaque ligne indique l'effort qui suffirait seul. En pratique, combinez plusieurs leviers plus petits.">
-          Comment gagner {goal.value.target === "5000.00" ? "5 000 €" : "ce montant"} de plus par mois ?
+          Comment gagner {goal.value.target === "5000.00" ? "5\u00a0000\u00a0€" : "ce montant"} de plus par mois ?
         </CardTitle>
         {goal.error && (
           <div className="mb-3">
@@ -322,7 +340,7 @@ export default async function SimulationsPage({
             Calculer
           </button>
         </form>
-        <Figures figures={goal.value.figures} />
+        <Figures noSales={base.revenueHt === null} figures={goal.value.figures} />
         <p className="mt-3 text-sm text-muted">
           Pour passer à l&apos;action : le{" "}
           <Link className="text-accent hover:underline" href="/finance/previsions">

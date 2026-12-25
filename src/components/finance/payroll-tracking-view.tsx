@@ -46,6 +46,11 @@ export function PayrollTrackingView({
   resultLink?: boolean;
 }) {
   const over = t.daysOverThreshold.length;
+  // Aucun montant (prime comprise) et aucune heure connue : rien à détailler. Le détail absent faute de droit ne compte pas.
+  const noHours =
+    [t.plannedLoaded, t.actualLoaded, t.plannedGross, t.actualGross, t.extras].every((f) => f.value === null) &&
+    t.withDetail &&
+    !t.days.some((d) => d.planned.minutes > 0 || d.actual);
   const varianceUp =
     t.variance.value !== null && t.variance.value.startsWith("-") === false && t.variance.value !== "0.00";
   return (
@@ -66,39 +71,68 @@ export function PayrollTrackingView({
           </Alert>
         </div>
       )}
-      <section aria-label="Prévu et réel" className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4">
-        <FigureCard compact figure={t.plannedLoaded} />
-        <FigureCard compact figure={t.actualLoaded} emphasis />
-        <FigureCard compact figure={t.variance} />
-        <FigureCard compact figure={t.projection} />
-      </section>
-      <section
-        aria-label="Ratio au chiffre d'affaires"
-        className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"
-      >
-        <FigureCard compact figure={t.salesHt} />
-        <FigureCard compact figure={t.ratioActual} lowerIsBetter />
-        <FigureCard compact figure={t.ratioPlanned} lowerIsBetter />
-        <FigureCard compact figure={t.threshold} />
-      </section>
-      <p className="mt-2 text-xs text-muted">
-        Du {frDate(period.from)} au {frDate(period.to)} ; réel arrêté au {frDate(today < period.to ? today : period.to)}
-        . Brut : prévu {eur(t.plannedGross.value)}, réel {eur(t.actualGross.value)}. Primes et repas inclus :{" "}
-        {t.extras.value === null ? "aucun" : eur(t.extras.value)}.
-        {resultLink && (
-          <>
-            {" "}
-            Détail et recoupements avec la paie saisie :{" "}
-            <Link
-              className="text-accent hover:underline"
-              href={`/finance/resultat?e=${est}&from=${period.from}&to=${period.to}`}
-            >
-              Finance › Résultat
-            </Link>
-            .
-          </>
-        )}
-      </p>
+      {noHours ? (
+        // C19-222 : sans aucune heure, six cartes et une ligne par jour répétaient « Donnée manquante ». Une phrase le dit, avec quoi faire.
+        <>
+          <div data-no-hours>
+            <Alert tone="info" title="Aucune heure sur cette période">
+              Le coût de l&apos;équipe se calcule avec les heures du planning publié et de la pointeuse. Il n&apos;y en
+              a pas du {frDate(period.from)} au {frDate(period.to)}.{" "}
+              <Link href="/planning" className="font-semibold text-accent hover:underline">
+                Ouvrir le planning
+              </Link>
+            </Alert>
+          </div>
+          <section aria-label="Repères" className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4">
+            <h2 className="sr-only">Chiffres clés</h2>
+            <FigureCard compact figure={t.salesHt} />
+            <FigureCard compact figure={t.threshold} />
+          </section>
+        </>
+      ) : (
+        <>
+          <section
+            aria-label="Prévu et réel"
+            className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"
+          >
+            <h2 className="sr-only">Chiffres clés</h2>
+            <FigureCard compact figure={t.plannedLoaded} />
+            <FigureCard compact figure={t.actualLoaded} emphasis />
+            <FigureCard compact figure={t.variance} />
+            <FigureCard compact figure={t.projection} />
+          </section>
+          <section
+            aria-label="Ratio au chiffre d'affaires"
+            className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"
+          >
+            <FigureCard compact figure={t.salesHt} />
+            <FigureCard compact figure={t.ratioActual} lowerIsBetter />
+            <FigureCard compact figure={t.ratioPlanned} lowerIsBetter />
+            <FigureCard compact figure={t.threshold} />
+          </section>
+        </>
+      )}
+      {!noHours && (
+        <p className="mt-2 text-xs text-muted">
+          Du {frDate(period.from)} au {frDate(period.to)} ; réel arrêté au{" "}
+          {frDate(today < period.to ? today : period.to)}. Brut : prévu {eur(t.plannedGross.value)}, réel{" "}
+          {eur(t.actualGross.value)}. Primes et repas inclus : {t.extras.value === null ? "aucun" : eur(t.extras.value)}
+          .
+          {resultLink && (
+            <>
+              {" "}
+              Détail et recoupements avec la paie saisie :{" "}
+              <Link
+                className="text-accent hover:underline"
+                href={`/finance/resultat?e=${est}&from=${period.from}&to=${period.to}`}
+              >
+                Finance › Résultat
+              </Link>
+              .
+            </>
+          )}
+        </p>
+      )}
       {t.warnings.length > 0 && (
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">
           {t.warnings.map((w) => (
@@ -107,7 +141,7 @@ export function PayrollTrackingView({
         </ul>
       )}
 
-      {!t.withDetail ? (
+      {noHours ? null : !t.withDetail ? (
         <p className="mt-6 text-xs text-muted">
           Détail par jour, par semaine et par équipe : réservé aux rôles qui voient l&apos;équipe (un montant journalier
           pourrait révéler un salaire).

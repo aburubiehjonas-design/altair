@@ -141,7 +141,7 @@ describe("préparer, publier, suivre", () => {
   it("« C'est publié » touché trop tôt se rattrape (tour 33) : à publier de nouveau, sans rappel de commentaires", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
     const id = await saveXhsPost(A.ctx, draft(), NOW);
-    await expect(reopenXhsPost(A.ctx, id, NOW)).rejects.toThrow(/déjà changé/);
+    await expect(reopenXhsPost(A.ctx, id, NOW)).rejects.toThrow(/est validée et reste à publier/);
     await markXhsPublished(A.ctx, id, NOW);
     await expect(reopenXhsPost(as("viewer"), id, NOW)).rejects.toThrow(PermissionDeniedError);
     await expect(reopenXhsPost(B.ctx, id, NOW)).rejects.toThrow(/introuvable/);
@@ -219,7 +219,9 @@ describe("préparer, publier, suivre", () => {
     await snoozeXhsPost(A.ctx, id, due);
     expect(await runXhsReminders(new Date(due.getTime() + 3_600_000))).toBe(1);
     await markXhsPublished(A.ctx, id, due);
-    await expect(markXhsPublished(A.ctx, id, due)).rejects.toThrow(/déjà changé/);
+    // Renvoyé après une coupure de réseau, ou noté par un collègue : le message dit ce qui est fait (tour 50).
+    await expect(markXhsPublished(A.ctx, id, due)).rejects.toThrow(/déjà notée comme publiée/);
+    await expect(cancelXhsPost(A.ctx, id, due)).rejects.toThrow(/déjà notée comme publiée/);
     // Publiée à 18 h 30 : rappel à 20 h 30, puis le lendemain, puis à trois jours, puis plus rien.
     expect(await runXhsReminders(new Date("2026-12-22T19:29:00Z"))).toBe(0);
     expect(await runXhsReminders(new Date("2026-12-22T19:30:00Z"))).toBe(1);
@@ -391,5 +393,61 @@ describe("préparation automatique", () => {
       await db.delete(schema.recipes).where(eq(schema.recipes.id, dish!.id));
       await db.delete(M).where(inArray(M.id, [old, lost, ...many.map((m) => m.id)]));
     }
+  });
+});
+
+describe("sans validation et jours choisis (v0.2510)", () => {
+  it("prête d'office aux jours et à l'heure choisis, et le téléphone sonne", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Annexe SAS" });
+    const other = await createEstablishment(A.ctx, { companyId: co.id, name: "Annexe fictive" });
+    await linkXhsAccount(A.ctx, { establishmentId: other.id, name: "巴黎分店", profile: `${PROFILE}9` });
+    await photo(other.id, "Tartare de bœuf");
+    await expect(saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [], time: "19:00" })).rejects.toThrow(
+      /au moins un jour/,
+    );
+    await saveXhsSettings(
+      A.ctx,
+      other.id,
+      { autoPhotos: true, autoReady: true, remindPublish: false },
+      NOW,
+      undefined,
+      {
+        weekdays: [3],
+        time: "19:00",
+      },
+    );
+    // Sans validation, la sonnerie ne peut pas être coupée.
+    expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({ remindPublish: true, autoWeekdays: [3] });
+    await prepareXhsPosts(NOW);
+    const [p] = await db
+      .select()
+      .from(schema.xiaohongshuPosts)
+      .where(eq(schema.xiaohongshuPosts.establishmentId, other.id));
+    expect(p).toMatchObject({ status: "prete", source: "photo" });
+    expect(p!.scheduledAt.toISOString()).toBe("2026-12-23T18:00:00.000Z");
+    expect(p!.remindAt).toEqual(p!.scheduledAt);
+    // Fermé ce jour-là depuis la préparation : le téléphone prévient de ne pas publier (C04-211).
+    await db.insert(schema.reservationExceptions).values({
+      organizationId: A.org.id,
+      establishmentId: other.id,
+      day: "2026-12-23",
+      closed: true,
+      createdBy: A.ctx.userId,
+    });
+    const before = (await bells("xiaohongshu_publier")).length;
+    await runXhsReminders(p!.scheduledAt);
+    expect(await bells("xiaohongshu_publier")).toHaveLength(before);
+    expect((await bells("xiaohongshu_a_valider")).some((b) => /fermé aujourd'hui/.test(b.body ?? ""))).toBe(true);
+    expect((await getXhsPost(A.ctx, p!.id)).status).toBe("a_valider");
+    // De nouveau ouvert, mais la photo a été retirée depuis : pas de « C'est l'heure de publier » non plus (C04-216).
+    await db.delete(schema.reservationExceptions).where(eq(schema.reservationExceptions.establishmentId, other.id));
+    await db.update(schema.mediaAssets).set({ archivedAt: NOW }).where(eq(schema.mediaAssets.id, p!.mediaIds[0]!));
+    await db
+      .update(schema.xiaohongshuPosts)
+      .set({ status: "prete", remindAt: p!.scheduledAt })
+      .where(eq(schema.xiaohongshuPosts.id, p!.id));
+    await runXhsReminders(p!.scheduledAt);
+    expect(await bells("xiaohongshu_publier")).toHaveLength(before);
+    expect((await bells("xiaohongshu_a_valider")).some((b) => /photo a été retirée/.test(b.body ?? ""))).toBe(true);
   });
 });

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
+import { compteOuvert } from "@/lib/web/compte-ouvert";
+import { cleEnvoi, exigerMemeCompte } from "@/lib/web/envoi-par-compte";
+import { avecReprises, estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import {
   ecouterVideo,
   etatVideo,
@@ -8,8 +10,11 @@ import {
   noterVideo,
   quitterVideo,
   type EtatVideo,
+  type RepriseVideo,
 } from "@/lib/web/envoi-video";
 import { finishVideoAction, putVideoPartAction, startVideoAction } from "@/app/(app)/reseaux-sociaux/actions";
+
+const pctOf = (r: Pick<RepriseVideo, "from" | "parts">) => Math.round((r.from / r.parts) * 100);
 
 /**
  * Envoi d'une vidéo (v0.637) : le fichier est découpé en morceaux de 4 Mo (limite des envois du site) et envoyé morceau
@@ -17,42 +22,43 @@ import { finishVideoAction, putVideoPartAction, startVideoAction } from "@/app/(
  * caché `videoId` du formulaire de programmation. L'envoi continue si l'on change d'écran (`envoi-video.ts`).
  */
 export function VideoUpload({ establishmentId }: { establishmentId: string }) {
-  const state = useSyncExternalStore(ecouterVideo, () => etatVideo(establishmentId), etatVideoServeur);
-  const setState = (e: EtatVideo) => noterVideo(establishmentId, e);
+  const state = useSyncExternalStore(ecouterVideo, () => etatVideo(cleEnvoi(establishmentId)), etatVideoServeur);
   const zone = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const form = zone.current?.closest("form");
+    const cle = cleEnvoi(establishmentId);
     let programmee: string | null = null;
     const envoi = () => {
-      const e = etatVideo(establishmentId);
+      const e = etatVideo(cle);
       programmee = e.s === "ready" ? e.id : null;
     };
     form?.addEventListener("submit", envoi);
     return () => {
       form?.removeEventListener("submit", envoi);
-      quitterVideo(establishmentId, programmee);
+      quitterVideo(cle, programmee);
     };
   }, [establishmentId]);
 
-  /** Trois essais espacés : une coupure de 4G de quelques secondes ne fait pas recommencer 100 Mo. */
-  async function putPart(f: FormData) {
-    for (let n = 1; ; n++) {
-      try {
-        const r = await putVideoPartAction(f);
-        if (r.ok || n >= 3) return r;
-      } catch (e) {
-        if (!estCoupureReseau(e) || n >= 3) throw e;
-      }
-      await new Promise((ok) => setTimeout(ok, n * 2000));
-    }
-  }
-
-  async function send(file: File) {
-    setState({ s: "sending", pct: 0 });
+  async function send(file: File, reprise: RepriseVideo | null = null) {
+    const compte = compteOuvert();
+    const cle = cleEnvoi(establishmentId, compte);
+    if (etatVideo(cle).s === "sending") return;
+    const setState = (e: EtatVideo) => noterVideo(cle, e);
+    const suivi: { reprise: RepriseVideo | null } = { reprise };
+    setState({ s: "sending", pct: reprise ? pctOf(reprise) : 0 });
     try {
-      await sendParts(file);
+      await sendParts(file, compte, setState, suivi);
     } catch (e) {
+      if (estCoupureReseau(e) && suivi.reprise)
+        return setState({
+          s: "error",
+          message: selonPanne(
+            e,
+            `Pas de connexion : l'envoi s'est arrêté à ${pctOf(suivi.reprise)} %. Vérifiez le réseau, puis reprenez.`,
+          ),
+          reprise: suivi.reprise,
+        });
       // Sans ce message, l'écran restait bloqué sur « Envoi… 40 % », bouton éteint (audit de l'appli MARKETING, 23/12).
       setState({
         s: "error",
@@ -66,29 +72,52 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
     }
   }
 
-  async function sendParts(file: File) {
+  /** `suivi.reprise` avance avec les morceaux arrivés : après une coupure, on repart de là. */
+  async function sendParts(
+    file: File,
+    compte: string | null,
+    setState: (e: EtatVideo) => void,
+    suivi: { reprise: RepriseVideo | null },
+  ) {
+    const r0 = suivi.reprise ?? (await begin(file, setState));
+    if (!r0) return;
+    for (let i = r0.from; i < r0.parts; i++) {
+      suivi.reprise = { ...r0, from: i };
+      const f = new FormData();
+      f.set("id", r0.id);
+      f.set("idx", String(i));
+      f.set("part", file.slice(i * r0.partBytes, (i + 1) * r0.partBytes));
+      const r = await avecReprises(
+        async () => {
+          exigerMemeCompte(compte);
+          return putVideoPartAction(f);
+        },
+        (x) => !x.ok,
+      );
+      if (!r.ok) return setState({ s: "error", message: r.message });
+      setState({ s: "sending", pct: pctOf({ ...r0, from: i + 1 }) });
+    }
+    suivi.reprise = { ...r0, from: r0.parts };
+    exigerMemeCompte(compte);
+    const done = await finishVideoAction(r0.id);
+    if (!done.ok) return setState({ s: "error", message: done.message });
+    setState({ s: "ready", id: r0.id, name: file.name, seconds: done.seconds ?? null });
+  }
+
+  async function begin(file: File, setState: (e: EtatVideo) => void): Promise<RepriseVideo | null> {
     const mime = file.type || (file.name.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4");
     const start = await startVideoAction(establishmentId, file.name, mime, file.size);
-    if (!start.ok || !start.id || !start.parts || !start.partBytes)
-      return setState({ s: "error", message: start.ok ? "Envoi refusé." : start.message });
-    for (let i = 0; i < start.parts; i++) {
-      const f = new FormData();
-      f.set("id", start.id);
-      f.set("idx", String(i));
-      f.set("part", file.slice(i * start.partBytes, (i + 1) * start.partBytes));
-      const r = await putPart(f);
-      if (!r.ok) return setState({ s: "error", message: r.message });
-      setState({ s: "sending", pct: Math.round(((i + 1) / start.parts) * 100) });
+    if (!start.ok || !start.id || !start.parts || !start.partBytes) {
+      setState({ s: "error", message: start.ok ? "Envoi refusé." : start.message });
+      return null;
     }
-    const done = await finishVideoAction(start.id);
-    if (!done.ok) return setState({ s: "error", message: done.message });
-    setState({ s: "ready", id: start.id, name: file.name, seconds: done.seconds ?? null });
+    return { file, id: start.id, parts: start.parts, partBytes: start.partBytes, from: 0 };
   }
 
   return (
     <div ref={zone} data-video-upload={state.s}>
       <input type="hidden" name="videoId" value={state.s === "ready" ? state.id : ""} />
-      <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-btn border border-dashed border-border-strong px-4 text-sm font-semibold hover:bg-surface-2">
+      <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-btn border border-dashed border-border-strong px-4 py-2 text-center text-sm font-semibold hover:bg-surface-2">
         <input
           type="file"
           accept="video/mp4,video/quicktime,.mp4,.mov"
@@ -101,13 +130,24 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
             if (f) void send(f);
           }}
         />
-        {state.s === "ready" ? "Choisir une autre vidéo" : "Choisir une vidéo (MP4 ou MOV, 100 Mo au plus)"}
+        {state.s === "ready" ? "Choisir une autre vidéo" : "Choisir une vidéo"}
       </label>
+      <p className="mt-2 text-xs text-muted">MP4 ou MOV, 100 Mo au plus.</p>
       <p className="mt-2 text-sm" role="status" aria-live="polite">
         {state.s === "sending" && `Envoi… ${state.pct} %. Vous pouvez changer d'écran, sans fermer l'appli.`}
         {state.s === "ready" && `Vidéo prête : ${state.name}${state.seconds !== null ? ` (${state.seconds} s)` : ""}.`}
         {state.s === "error" && <span className="text-danger">{state.message}</span>}
       </p>
+      {state.s === "error" && state.reprise && (
+        <button
+          type="button"
+          onClick={() => void send(state.reprise!.file, state.reprise)}
+          className="mt-2 inline-flex h-11 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"
+          data-video-resume
+        >
+          Reprendre l&apos;envoi
+        </button>
+      )}
       <p className="mt-1 text-xs text-muted">
         Instagram : 3 secondes à 15 minutes, vertical 9:16 conseillé. La vidéo est effacée d&apos;ALTAIR deux jours
         après la publication.

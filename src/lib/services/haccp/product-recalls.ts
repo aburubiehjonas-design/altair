@@ -6,6 +6,7 @@
  *
  * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
@@ -24,6 +25,7 @@ import {
   type RecallProduct,
 } from "@/lib/haccp/recalls";
 import { HaccpError } from "@/lib/haccp/errors";
+import { lotPattern } from "@/lib/haccp/lot-number";
 import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -37,6 +39,8 @@ const UA = { "User-Agent": "ALTAIR-restaurant-os (veille RappelConso)", Accept: 
 export const MATCH_WINDOW_DAYS = 90;
 /** Produits pris en compte : reçus, photographiés ou en stock depuis 120 jours. */
 const PRODUCT_WINDOW_DAYS = 120;
+/** Une recherche sur la page des rappels porte sur les fiches publiées depuis un an. */
+const SEARCH_DAYS = 365;
 const MIN_INTERVAL_MS = 20 * 3600_000;
 
 async function markSource(dbx: DB, ok: boolean, rows: number | null, error: string | null, now: Date) {
@@ -314,7 +318,7 @@ export async function runRecallWatch(
       ? new Date(state.lastSuccessAt.getTime() - 3 * 86_400_000)
       : new Date(now.getTime() - MATCH_WINDOW_DAYS * 86_400_000);
     try {
-      fetched = await syncRecalls(opts.fetchImpl ?? fetch, dbx, now, from.toISOString().slice(0, 10));
+      fetched = await syncRecalls(opts.fetchImpl ?? appelExterne, dbx, now, from.toISOString().slice(0, 10));
       await markSource(dbx, true, fetched, null, now);
     } catch (e) {
       await markSource(dbx, false, null, String((e as Error).message ?? e).slice(0, 300), now);
@@ -381,18 +385,22 @@ export async function recallOverview(
         refusalNote: a.refusalNote,
       },
     }));
-  const days = Math.min(Math.max(opts.days ?? 30, 1), 365);
   const s = (opts.search ?? "").trim().slice(0, 80);
+  // C01-228 : une recherche porte sur un an. Limitée à 30 jours, elle répondait « aucun rappel » pour un rappel encore croisé.
+  const days = Math.min(Math.max(opts.days ?? (s ? SEARCH_DAYS : 30), 1), SEARCH_DAYS);
   const where = [gte(RC.publishedAt, new Date(Date.now() - days * 86_400_000))];
   if (s) {
     const like = `%${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     const digits = s.replace(/\D/g, "");
+    const lot = lotPattern(s);
     where.push(
       or(
         contient(RC.label, like),
         contient(RC.brand, like),
         contient(RC.references, like),
         contient(RC.subcategory, like),
+        // C01-229 : le n° de lot lu sur l'emballage.
+        ...(lot ? [sql`EXISTS (SELECT 1 FROM unnest(${RC.lots}) AS l(v) WHERE l.v ~ ${lot})`] : []),
         ...(digits.length >= 8 ? [sql`${digits.padStart(14, "0")} = ANY(${RC.gtins})`] : []),
       )!,
     );

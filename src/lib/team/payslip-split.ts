@@ -122,6 +122,18 @@ export const namesSomeone = (rawPage: string, normPage: string) =>
   /\b(MME|MLLE|MADAME|MONSIEUR|M) [A-Z]/.test(normPage) ||
   /\b[12]\s?\d{2}\s?(0[1-9]|1[0-2]|[2-9]\d)\s?(\d{2}|2A|2B)\s?\d{3}\s?\d{3}\b/i.test(rawPage);
 
+/**
+ * Deux bulletins entiers qui se suivent : la deuxième page n'est pas la suite de la première, même sans civilité ni numéro.
+ * Le bulletin d'une personne inconnue (nom mal écrit, pas encore de fiche) était proposé à son collègue de la page d'avant
+ * (C02-168). Un vrai bulletin sur deux pages ne répète pas son salaire de base chiffré ni, avec son titre, son net à payer.
+ */
+const PAYSLIP_MARKS = [
+  (n: string) => /\bSALAIRE (?:MENSUEL )?DE BASE \d/.test(n),
+  (n: string) => /\bBULLETIN DE (?:PAIE|SALAIRE)\b/.test(n) && /\bNET (?:A PAYER|PAYE)\b/.test(n),
+];
+const startsNewPayslip = (norm: string, before: readonly string[]) =>
+  PAYSLIP_MARKS.some((has) => has(norm) && before.some(has));
+
 const excerptOf = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 160);
 
 /** Rattache chaque page à un salarié (ou la laisse à classer), dans l'ordre du PDF. */
@@ -176,7 +188,14 @@ export function matchPages(pageTexts: readonly string[], candidates: readonly Sp
       return;
     }
     const prev = out[out.length - 1];
-    if (prev?.employeeId && ["nir", "nom", "verifier", "suite"].includes(prev.reason) && !namesSomeone(text, norm)) {
+    // Toutes les pages déjà rattachées à ce bulletin, pas seulement la précédente.
+    const started = out.findLastIndex((p) => p.reason !== "suite");
+    if (
+      prev?.employeeId &&
+      ["nir", "nom", "verifier", "suite"].includes(prev.reason) &&
+      !namesSomeone(text, norm) &&
+      !startsNewPayslip(norm, pageTexts.slice(started, i).map(normalizeText))
+    ) {
       out.push({ page, employeeId: prev.employeeId, reason: "suite", excerpt });
       return;
     }

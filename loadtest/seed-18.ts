@@ -13,7 +13,9 @@ import { createCleaningPreset, cleaningDueOn, recordCleaning } from "@/lib/servi
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
-import { createOrder, saveOrderDraft, sendOrder, receiveOrder, getOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
 import { mondayOf } from "@/lib/team/planning";
 import { PACK_CODES } from "@/lib/modules/packs";

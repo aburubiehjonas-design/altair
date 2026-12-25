@@ -16,6 +16,10 @@ export type Avant = {
   produit: string | null;
   /** La question d'avant nommait un jour de la semaine ou une date. */
   nommeUnJour?: boolean;
+  /** La période à laquelle la réponse d'avant était comparée : « octobre ». */
+  contre?: string | null;
+  /** Les mêmes jours, un an plus tôt : « du 01/01/2025 au 23/12/2025 ». */
+  unAnAvant?: string | null;
 };
 
 type Suite = {
@@ -26,6 +30,10 @@ type Suite = {
   dite?: RegExp;
   question: (a: Avant, m: RegExpExecArray) => string | null;
 };
+
+/** « La première semaine de décembre », « 2e quinzaine de mai ». */
+const SEMAINE_DU_MOIS =
+  /(^| )(?:premiere|1ere|deuxieme|seconde|2e|2eme|troisieme|3e|3eme|quatrieme|4e|4eme|derniere) (semaine|quinzaine)(?= (?:de |d |du |des )?(?:mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))/;
 
 const seule = (re: string) => new RegExp(`^(?:(?:et|ok|oui|mais|donc|alors) )*(?:${re})$`);
 /** « pire jour de décembre », et non « pire jour décembre ». */
@@ -75,6 +83,51 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « CA depuis le 1er janvier », puis « et sur la même période l'an dernier ? », « ça fait quelle progression ? »
+  {
+    mots: seule(
+      "(?:(?:sur|a|pour|pendant) )?(?:la )?meme (?:periode|date|epoque)(?: (?:de|en))? (?:l an(?:nee)? (?:dernier|derniere|passee?|d avant)|il y a un an|en \\d{4}|un an (?:avant|plus tot))",
+    ),
+    apres: ["ca", "couverts", "resultat", "personnel", "charges", "achats"],
+    question: (a) => {
+      if (!a.quand || !a.unAnAvant) return null;
+      const dit = a.question.replace(a.quand, a.unAnAvant);
+      return dit === a.question ? null : dit;
+    },
+  },
+  {
+    mots: seule(
+      "(?:ca |cela )?(?:fait|represente|donne) (?:quelle? |une? |combien (?:de |d |en |comme )?)?(?:progression|evolution|hausse|baisse|difference|ecart|pourcentage)(?: de combien)?|quelle (?:progression|evolution|difference)",
+    ),
+    apres: ["ca"],
+    question: (a) => {
+      const m = /(?<= |^)du (\d{2}\/\d{2})\/(\d{4}) au (\d{2}\/\d{2})\/(\d{4})$/.exec(a.question);
+      return m ? `ca du ${m[1]}/${Number(m[2]) + 1} au ${m[3]}/${Number(m[4]) + 1} par rapport a l an dernier` : null;
+    },
+  },
+  // « Lou est en CDI ? », puis « elle fait combien d'heures ? »
+  {
+    mots: seule(
+      "(?:il |elle )?(?:fait|travaille|a fait) combien d heures?(?: par semaine)?|combien d heures?(?: par semaine)?",
+    ),
+    apres: ["documents"],
+    dite: /(?<= |^)(?:contrat|cdi|cdd|embauche\w*|commence\w*|arrivee?)(?= |$)/,
+    question: (a) => a.question,
+  },
+  // « Quelle est ma marge brute ? », puis « et nette ? »
+  { mots: seule("(?:la )?(?:marge )?nette"), apres: ["marge", "plats"], question: avec("marge nette") },
+  // « Compare novembre et octobre », puis « en couverts ? » : les deux mêmes mois.
+  {
+    mots: seule("(?:en |combien (?:en |de ))(?:nombre de )?(?:couverts?|clients?)"),
+    apres: ["ca"],
+    question: (a) => (a.quand && a.contre ? `couverts ${duMois(a.quand)} par rapport a ${a.contre}` : null),
+  },
+  // « Quel produit a le plus augmenté ? », puis « et le beurre ? » : son prix, avec le dernier achat.
+  {
+    mots: /^et (?:(?:pour|sur) )?(?:le |la |les |l |mon |mes )(?!mois|an |annee|semaine|midi|soir|reste|total|plus|moins|pire|matin|jour|week|dernier|prochain|baisse|charges?|loyer|salaires?)([a-z]{4,})$/,
+    apres: ["hausses", "prix_produit"],
+    question: (_, m) => `prix ${/s$/.test(m[1]!) ? "des" : "du"} ${m[1]}`,
+  },
   // « Combien hier midi », « et hier soir », puis « lequel des deux est le mieux ? ».
   {
     mots: seule(
@@ -124,6 +177,14 @@ const SUITES: readonly Suite[] = [
       return `${poste ?? "charges"} mois par mois`;
     },
   },
+  // « Alex commence à quelle heure samedi ? », puis « et il finit quand ? » : l'heure est dans ses horaires.
+  {
+    apres: ["equipe_jour"],
+    mots: seule(
+      "(?:il |elle |ils |elles )?(?:finit|finissent|termine|terminent|commence|commencent|arrive|arrivent|part|partent) (?:quand|a quelle heure)|(?:quand|a quelle heure) (?:il |elle |ils |elles )?(?:finit|termine|commence|arrive|part)(?: il| elle)?",
+    ),
+    question: pareil,
+  },
   // « Combien de réservations ce soir », puis « à quelle heure la première ? » : l'heure est dans la liste.
   {
     mots: seule(
@@ -131,6 +192,30 @@ const SUITES: readonly Suite[] = [
     ),
     apres: ["reservations"],
     question: pareil,
+  },
+  // « Combien de congés il reste à Lou ? », puis « et pour Alex ? » : son compteur, et non ses absences à venir (CA15-47).
+  {
+    mots: seule(
+      "(?:a |pour |de |d |celui de |celle de )?(?!(?:jan|fev|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec|lun|mar(?:di)|mer(?:credi)|jeu|ven|sam(?:edi)|dim|noel|demain|hier|midi|soir|toute|tous|chacun|equipe|cette|combien|quand|pourquoi|comment))([a-z]{3,}(?: [a-z]{2,})?)",
+    ),
+    apres: ["absences"],
+    dite: /(?<= |^)(?:conges?|vacances)(?= |$).*(?<= )(?:reste|restent|restants?)(?= |$)|(?<= |^)(?:reste|restent|solde|compteurs?)(?= |$).*(?<= )conges?(?= |$)/,
+    question: (_, m) => `combien de conges il reste a ${m[1]}`,
+  },
+  // « Les ventes à emporter ? », puis « et en livraison ? » : le même tableau de ventes, et non les fournisseurs (CA15-48).
+  {
+    mots: seule("(?:(?:en|la|les|pour la|a|sur) )?(livraisons?|emporter|place)"),
+    apres: VENTES,
+    dite: /(?<= |^)(?:emporter|sur place|livraisons?|canal|canaux)(?= |$)/,
+    question: (a, m) =>
+      `ventes ${m[1] === "emporter" ? "a emporter" : m[1] === "place" ? "sur place" : "en livraison"} ${a.quand}`.trim(),
+  },
+  // « Si je fais 20 couverts de plus par jour ? », puis « et 30 ? » : la même simulation, avec cet autre nombre.
+  {
+    mots: seule("(?:a |de |avec |pour |si c est )?(\\d{1,7}(?:,\\d{1,2})?) ?(?:€|euros?|%|couverts?)?"),
+    apres: ["ca", "couverts", "personnel", "achats", "charges"],
+    dite: /^(?:et )?si \D*\d+(?:,\d+)?\D*$/,
+    question: (a, m) => a.question.replace(/\d+(?:,\d+)?/, m[1]!),
   },
   // « Qui était en salle samedi soir ? », puis « et en cuisine ? ».
   {
@@ -230,6 +315,33 @@ const SUITES: readonly Suite[] = [
     mots: seule("(?:pour |c est |a payer |je (?:la )?paie |on (?:la )?paie )*quand|(?:avant|pour) quelle date"),
     apres: ["tva"],
     question: () => "quand payer la tva",
+  },
+  // « Quels produits se vendent le mieux ? », puis « les 10 premiers ».
+  {
+    mots: seule(
+      "(?:donne moi |montre moi )?(?:les )?(\\d{1,2}) (?:premiers?|meilleurs?|plus vendus?)|(?:le |les )?top (\\d{1,2})",
+    ),
+    apres: ["meilleures_ventes"],
+    question: (a, m) => `top ${m[1] ?? m[2]} des produits les plus vendus ${a.quand}`.trim(),
+  },
+  // « Mes ventes de novembre », puis « par jour », « le meilleur jour » : une date de ce mois.
+  {
+    mots: seule(
+      "(?:quel(?:le)? (?:est |etait )?(?:le |la )?|le |la )?(meilleure?|pire|plus (?:gros|fort|calme|faible)) jour(?:nee)?",
+    ),
+    apres: ["ca"],
+    question: (a, m) =>
+      MOIS.test(a.quand)
+        ? `${/^(?:pire|plus (?:calme|faible))/.test(m[1]!) ? "pire" : "meilleur"} jour ${duMois(a.quand)}`
+        : null,
+  },
+  // « Mes avis », puis « qu'est-ce qu'ils reprochent ? ».
+  {
+    mots: seule(
+      "(?:qu est ce qu(?:e| ils| on nous|e les clients)|que|quoi)(?: ils)? (?:me |nous )?(?:reproch\\w*|critiqu\\w*|dis\\w*)(?: les clients| ils)?|(?:ils|les clients) (?:me |nous )?(?:reproch\\w*|critiqu\\w*|se plaignent de) quoi",
+    ),
+    apres: ["avis"],
+    question: () => "les avis negatifs",
   },
   // « Produit le plus vendu », puis « il représente combien ? », « et le pire ? ».
   {
@@ -387,6 +499,14 @@ const SUITES: readonly Suite[] = [
     apres: ["resultat"],
     question: (a, m) => `resultat ${m[1]} impots ${a.quand}`.trim(),
   },
+  // « Le CA de la première semaine de décembre », puis « la deuxième ? » : l'autre semaine du même mois.
+  {
+    mots: seule(
+      "(?:pour |sur )?(?:la )?(premiere|deuxieme|seconde|troisieme|quatrieme|derniere)(?: semaine| quinzaine)?",
+    ),
+    dite: SEMAINE_DU_MOIS,
+    question: (a, m) => a.question.replace(SEMAINE_DU_MOIS, `$1${m[1]} $2`),
+  },
   // « Meilleure semaine de l'année », puis « la pire ? » : la même réponse donne les deux.
   { mots: ENVERS, apres: VENTES, dite: /semaine par semaine|semaine(?= |$)/, question: pareil },
   // « Heures de Lou en décembre », puis « et en tout ? » : toute l'équipe.
@@ -495,6 +615,20 @@ const SUITES: readonly Suite[] = [
     dite: /(?<= |^)factures?(?= |$)/,
     question: pareil,
   },
+  // « Combien je dois à mes fournisseurs ? », puis « dont en retard ? ».
+  {
+    mots: seule(
+      "(?:dont |et )*(?:combien |lesquel(?:le)?s |quelles |laquelle )?(?:(?:sont|est|de|d) )?(?:factures? )?(?:en retard|en retards|echues?|depassees?)",
+    ),
+    apres: ["a_payer"],
+    question: avec("factures en retard"),
+  },
+  // « Mes plus grosses dépenses », « et le mois d'avant ? », puis « qu'est-ce qui a changé ? ».
+  {
+    mots: seule("(?:qu est ce qui|quoi|ce qui) (?:a |ont )?(?:change|bouge|augmente|monte)(?: le plus)?"),
+    apres: ["charges"],
+    question: avec("quelles charges ont augmente"),
+  },
   // « Où est-ce que je perds de l'argent ? », puis « comment corriger ça ? ».
   {
     mots: seule(
@@ -531,7 +665,7 @@ const SUITES: readonly Suite[] = [
   // « Mon seuil de rentabilité », puis « je l'atteins quel jour ? », « et si le loyer augmente de 200 € ? ».
   {
     mots: seule(
-      "(?:je |on )?l (?:atteins|atteint|ai atteint|a atteint|atteindrai) (?:quel jour|quand|a quelle date)|quand (?:est ce que )?(?:je |on )l (?:atteins|atteint)",
+      "(?:je |on )?l (?:atteins|atteint|ai atteint|a atteint|atteindrai) (?:(?:a )?quel jour|quand|a quelle date)(?: du mois)?|(?:quand|quel jour) (?:est ce que )?(?:je |on )l (?:atteins|atteint)",
     ),
     apres: ["seuil"],
     question: avec("seuil de rentabilite"),
@@ -583,6 +717,21 @@ const SUITES: readonly Suite[] = [
     mots: seule("(?:est ce que )?(?:c est |ca |ce sera )?(?:suffisant|suffit|suffira|assez)(?: pour .+)?"),
     apres: ["tresorerie"],
     question: pareil,
+  },
+  // « Mes charges ont-elles augmenté ? », puis « laquelle surtout ? ».
+  {
+    mots: seule("(?:lesquelles|laquelle|quoi)(?: (?:surtout|le plus|en particulier|principalement))?"),
+    apres: ["charges"],
+    dite: /(?<= |^)(?:augment|mont|hauss)\w*(?= |$)/,
+    question: avec("quelle charge a le plus augmente"),
+  },
+  // « Dernier avis reçu ? », puis « je réponds quoi ? ».
+  {
+    mots: seule(
+      "(?:je |on |il faut |comment |qu est ce que je )*(?:lui |leur |y )?(?:reponds?|repondre)(?: quoi| comment| a ca)?",
+    ),
+    apres: ["avis"],
+    question: () => "comment repondre a un avis",
   },
   { mots: seule("chez (?:quels? fournisseurs?|qui)|a qui"), apres: ["a_payer"], question: pareil },
   // « Température du frigo 1 », puis « hier soir ? ».

@@ -4,6 +4,7 @@
  * moments de l'année (calendrier fixe), extrait d'avis anonymisé, lecture prudente d'une suggestion de l'IA.
  * Aucune valeur inventée : une source sans donnée est simplement ignorée.
  */
+import { ALCOHOL_WARNING } from "@/lib/marketing/alcohol";
 import {
   LOCAL_POST_ACTIONS,
   LOCAL_POST_SUMMARY_MAX,
@@ -233,7 +234,7 @@ const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const clip = (s: string, n = SUMMARY_MAX) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…`);
 
 /** « le jeudi 24 décembre », « du … au … », ou « jusqu'au … » quand la fermeture a commencé. */
-const closedWhen = (f: { day: string; until?: string | null }, today: string) =>
+export const closedWhen = (f: { day: string; until?: string | null }, today: string) =>
   !f.until || f.until === f.day
     ? `le ${frLongDay(f.day, today)}`
     : f.day < today
@@ -566,11 +567,13 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       const emoji = MOMENT_EMOJIS[f.moment.code.replace(/-\d{4}$/, "")] ?? "✨";
       const arrive = f.moment.code.startsWith("ete-")
         ? "est là"
-        : f.moment.day === (e.publishDay ?? e.today)
-          ? "c'est aujourd'hui"
-          : /^les\s/i.test(f.moment.label)
-            ? "approchent"
-            : "approche";
+        : f.moment.code.startsWith("fetes-") && f.moment.day === (e.publishDay ?? e.today)
+          ? "sont là"
+          : f.moment.day === (e.publishDay ?? e.today)
+            ? "c'est aujourd'hui"
+            : /^les\s/i.test(f.moment.label)
+              ? "approchent"
+              : "approche";
       summary = end(
         `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
       );
@@ -732,14 +735,14 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         code: `epiphanie-${yy}`,
         label: "l'Épiphanie",
         day: fixed("01-06", yy),
-        hint: "La galette des rois est de retour.",
+        hint: "L'occasion de se retrouver autour d'une bonne table.",
         window: 7,
       },
       {
         code: `chandeleur-${yy}`,
         label: "la Chandeleur",
         day: fixed("02-02", yy),
-        hint: "Place aux crêpes.",
+        hint: "Et si on se retrouvait autour d'une bonne table ?",
         window: 7,
       },
       {
@@ -795,7 +798,7 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         code: `beaujolais-${yy}`,
         label: "le beaujolais nouveau",
         day: nthWeekday(yy, 11, 4, 3),
-        hint: "Le beaujolais nouveau arrive.",
+        hint: `À partager entre amis ou entre collègues. ${ALCOHOL_WARNING}`,
         window: 7,
       },
       {

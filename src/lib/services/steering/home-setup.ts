@@ -15,7 +15,7 @@ import { getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { supplierReferenceCounts } from "@/lib/services/purchasing/supplier-directory";
-import { orderCounts } from "@/lib/services/purchasing/orders";
+import { orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { setupSteps, type SetupFacts, type SetupStep } from "@/lib/home/setup";
 
 async function safe<T>(label: string, fn: () => Promise<T>): Promise<T | null> {

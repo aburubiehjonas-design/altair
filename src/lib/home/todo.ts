@@ -13,6 +13,8 @@ import { toDecimal } from "@/lib/finance";
 import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
 import { strengthOfTitle } from "@/lib/haccp/recalls";
+import { pluriel } from "@/lib/format/pluriel";
+import { trainingObligationMet, type PersonnelStatus } from "@/lib/haccp/personnel";
 
 export type TodoLevel = "urgent" | "semaine" | "temps";
 export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance" | "administratif";
@@ -49,7 +51,7 @@ export interface TodoTask {
   action: string;
   /** Établissement de la tâche quand le compte en a plusieurs : sert à regrouper la même tâche (UX-28). */
   place?: string;
-  /** Danger pour un client : passe avant toute autre tâche urgente, quel que soit le moment de la journée. */
+  /** Danger pour un client ou délai légal compté en heures : avant toute autre tâche urgente, à tout moment de la journée. */
   first?: boolean;
   /** Titre qui porte un nombre (« 5 nettoyages ») : la même tâche ailleurs s'y ajoute, au lieu de garder le premier nombre. */
   tally?: { key: string; n: number; one: string; many: string; end: string };
@@ -153,16 +155,58 @@ export function dayMoment(hour: number): DayMoment {
  * puis plus gros montant, puis titre (ordre stable).
  */
 export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoTask[] {
-  const rank = (m: TodoModule) => (moment ? moment.order.indexOf(m) : 0);
+  // Dans « Urgent », l'ordre est le même toute la journée : un relevé de température en retard passe avant un planning,
+  // même l'après-midi (C08-153).
+  const rank = (t: TodoTask) => (moment ? (t.level === "urgent" ? SERVICE_ORDER : moment.order).indexOf(t.module) : 0);
   return [...tasks].sort(
     (a, b) =>
       LEVEL_RANK[a.level] - LEVEL_RANK[b.level] ||
       Number(!!b.first) - Number(!!a.first) ||
-      rank(a.module) - rank(b.module) ||
+      rank(a) - rank(b) ||
       (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99") ||
       toDecimal(b.amount ?? "0").comparedTo(toDecimal(a.amount ?? "0")) ||
       a.title.localeCompare(b.title, "fr"),
   );
+}
+
+/** Le moment de la journée a-t-il départagé des tâches ? Les urgences ont leur ordre fixe et ne comptent pas. */
+export const sortedByMoment = (tasks: readonly TodoTask[]) => {
+  const rest = tasks.filter((t) => t.level !== "urgent");
+  return rest.some((t) => rest.some((o) => o.level === t.level && o.module !== t.module));
+};
+
+/**
+ * Formation à l'hygiène (C08-162) : une personne formée par restaurant est obligatoire. HACCP l'affichait en rouge, l'accueil
+ * n'en disait rien. Un recyclage n'a pas de durée légale : il se rappelle à la date choisie par le restaurant.
+ */
+export function fromHygieneTraining(
+  s: Pick<PersonnelStatus, "staff" | "trained" | "renewals">,
+  o: { establishmentId: string; place: string | null },
+): TodoTask[] {
+  const past = s.renewals.filter((r) => r.state === "rappel_depasse");
+  const missing = s.staff > 0 && !trainingObligationMet(s);
+  if (!missing && !past.length) return [];
+  const what = missing
+    ? "obligatoire : une personne formée par restaurant"
+    : past
+        .slice(0, 2)
+        .map((r) => r.name)
+        .join(", ") + (past.length > 2 ? "…" : "");
+  return [
+    {
+      key: `haccp-formation-${o.establishmentId}`,
+      module: "haccp",
+      level: "semaine",
+      title: missing ? "Personne n'est formé à l'hygiène" : "Formation à l'hygiène à renouveler",
+      detail: [what, o.place].filter(Boolean).join(" · "),
+      date: missing ? null : past.map((r) => r.validUntil).sort()[0]!,
+      amount: null,
+      minutes: 10,
+      href: `/haccp/personnel?e=${o.establishmentId}`,
+      action: missing ? "Régler" : "Prévoir",
+      ...(o.place ? { place: o.place } : {}),
+    },
+  ];
 }
 
 /** Choix « J'ai … » de l'accueil, en minutes ; null = tout afficher. */
@@ -182,8 +226,11 @@ export function parseTimeChoice(raw: unknown): number | null {
  * Les tâches les plus importantes qui tiennent dans `budget` minutes, dans l'ordre de priorité. Une tâche trop longue
  * est sautée et la suivante essayée. Si même la première ne tient pas, elle est montrée seule : on ne laisse pas l'écran vide.
  */
-export function fitInTime(ranked: readonly TodoTask[], budget: number | null): { shown: TodoTask[]; hidden: number } {
-  if (budget === null) return { shown: [...ranked], hidden: 0 };
+export function fitInTime(
+  ranked: readonly TodoTask[],
+  budget: number | null,
+): { shown: TodoTask[]; hidden: number; hiddenUrgent: number } {
+  if (budget === null) return { shown: [...ranked], hidden: 0, hiddenUrgent: 0 };
   const shown: TodoTask[] = [];
   let left = budget;
   for (const t of ranked)
@@ -192,10 +239,22 @@ export function fitInTime(ranked: readonly TodoTask[], budget: number | null): {
       left -= t.minutes;
     }
   if (!shown.length && ranked.length) shown.push(ranked[0]!);
-  return { shown, hidden: ranked.length - shown.length };
+  const urgent = (list: readonly TodoTask[]) => list.filter((t) => t.level === "urgent").length;
+  return { shown, hidden: ranked.length - shown.length, hiddenUrgent: urgent(ranked) - urgent(shown) };
+}
+
+/** « 13 autres tâches, dont 3 urgentes, quand vous aurez plus de temps » : une tâche urgente écartée se dit (C08-154). */
+export function laterText(hidden: number, urgent: number): string {
+  const what = hidden > 1 ? `${hidden} autres tâches` : urgent ? "1 autre tâche urgente" : "1 autre tâche";
+  const which = hidden < 2 || !urgent ? "" : urgent === hidden ? " urgentes" : `, dont ${pluriel(urgent, "urgente")},`;
+  return `${what}${which} quand vous aurez plus de temps`;
 }
 
 export const totalMinutes = (tasks: readonly TodoTask[]) => tasks.reduce((n, t) => n + t.minutes, 0);
+
+/** « J'ai 15 min » ne sert que si tout ne tient pas dans le plus petit choix : deux tâches de 5 min donnaient quatre boutons sans effet. */
+export const offersTimeChoice = (tasks: readonly TodoTask[], time: number | null) =>
+  time !== null || (tasks.length > 1 && totalMinutes(tasks) > TIME_CHOICES[0]!.minutes!);
 
 /** « 5 min », « 1 h », « 1 h 15 ». */
 export function formatMinutes(m: number): string {
@@ -206,6 +265,19 @@ export function formatMinutes(m: number): string {
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+/** Tâches montrées d'abord dans un niveau qui n'est pas urgent. */
+export const TASKS_FIRST = 5;
+
+/**
+ * Au-delà de cinq, la suite d'un niveau se déplie d'un toucher : 16 tâches faisaient presque cinq écrans de téléphone (tour 40).
+ * L'urgent reste toujours entier, et un repli ne cache jamais une seule tâche.
+ */
+export function foldTasks<T>(level: TodoLevel, list: readonly T[]): { first: readonly T[]; rest: readonly T[] } {
+  return level === "urgent" || list.length <= TASKS_FIRST + 1
+    ? { first: list, rest: [] }
+    : { first: list.slice(0, TASKS_FIRST), rest: list.slice(TASKS_FIRST) };
+}
 
 /* ── RH : alertes « À surveiller » (src/lib/team/rh.ts) ───────────────────── */
 
@@ -222,28 +294,54 @@ const RH_MINUTES: Record<string, number> = {
   bande: 10,
   signatures: 2,
 };
-/** Libellé du bouton : plus parlant que le « Fiche » ou « Voir » de la page RH. */
+/** Libellé du bouton : ce qu'il y a à faire, pas le nom de la page (« Fiche », « Congés », « Émargement »). Clé entière d'abord. */
 const RH_ACTION: Record<string, string> = {
+  essai: "Décider",
+  sejour: "Vérifier",
+  autorisation: "Vérifier",
+  cdd: "Préparer",
+  retour: "Informer",
+  "cp-a-confirmer": "Confirmer",
+  "cp-n1": "Planifier",
+  bande: "Régler",
+  "planning-alertes": "Regarder",
+  "heures-a-confirmer": "Confirmer",
+  "pointages-a-valider": "Valider",
+  visite: "Convoquer",
   dpae: "Déclarer",
   entretien: "Planifier",
   signatures: "Voir",
   visites: "Convoquer",
 };
 
+/**
+ * Mêmes alertes que le suivi RH, dites sans jargon sur l'accueil (C08-157) : « CP N-1 » et « Bande d'heures ≠ 0 » ne parlent
+ * qu'à la paie, et « rien n'est bloqué » contredisait « Urgent ».
+ */
+const RH_PLAIN: Record<string, (i: WatchItem) => Partial<Pick<WatchItem, "title" | "detail">>> = {
+  "cp-n1": (i) => ({ title: i.title.replace(/^CP N-1 /, "Congés de l'an dernier ") }),
+  bande: () => ({ title: "Compteurs d'heures à solder au 31/12" }),
+  "planning-alertes": (i) => ({
+    title: "Alertes sur le planning de la semaine",
+    detail: i.detail.replace(/ : à regarder, rien n'est bloqué$/, ""),
+  }),
+};
+
 /** Une alerte RH devient une tâche : rouge = urgent, orange = cette semaine, bleu = quand vous avez le temps. */
 export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
   const kind = item.key.split("-")[0] === "cp" ? "cp-n1" : item.key.split("-")[0]!;
+  const said = { ...item, ...RH_PLAIN[item.key]?.(item) };
   return {
     key: `rh-${item.key}${suffix}`,
     module: "rh",
     level: item.severity === "rouge" ? "urgent" : item.severity === "orange" ? "semaine" : "temps",
-    title: item.title,
-    detail: item.detail,
+    title: said.title,
+    detail: said.detail,
     date: item.date ?? null,
     amount: null,
     minutes: RH_MINUTES[kind] ?? 5,
     href: item.href,
-    action: RH_ACTION[kind] ?? item.action,
+    action: RH_ACTION[item.key] ?? RH_ACTION[kind] ?? item.action,
   };
 }
 
@@ -311,10 +409,12 @@ export function fromHaccpNow(
         level: late ? "urgent" : "semaine",
         title: tallyTitle(tally),
         tally,
+        // Plusieurs : l'heure et le restaurant d'abord, la liste des noms peut être coupée au téléphone.
         detail: [
-          what,
+          one ? what : null,
           due ? (late ? `prévu ${opts.eve && due >= "04:00" ? "hier " : ""}à ${due}` : `avant ${due}`) : null,
           opts.establishment,
+          one ? null : what,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -428,7 +528,10 @@ export function fromOpenGaps(
         module: "haccp",
         title: tallyTitle(tally),
         tally,
-        detail: [names(list), more, o.place].filter(Boolean).join(" · "),
+        // Plusieurs : le restaurant d'abord, la liste des noms peut être coupée au téléphone.
+        detail: (list.length > 1 ? [o.place, names(list), more] : [names(list), more, o.place])
+          .filter(Boolean)
+          .join(" · "),
         date: null,
         amount: null,
         minutes: Math.min(5 * list.length, 30),
@@ -701,7 +804,7 @@ export function fromDueDocuments(docs: readonly DueDocument[], place: (d: DueDoc
           .join(" · "),
         date,
         minutes: 10,
-        action: state === "expired" ? "Renouveler" : "Voir",
+        action: notice ? "Décider" : "Renouveler",
       };
     });
   });

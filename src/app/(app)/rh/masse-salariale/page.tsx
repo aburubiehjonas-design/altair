@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { getRhPayroll } from "@/lib/services/team/rh-payroll";
 import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
 import { salesArrivals } from "@/lib/services/finance/forecast";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { Alert, Card, CardTitle, EmptyState, Input, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { PayrollTrackingView, eur } from "@/components/finance/payroll-tracking-view";
@@ -219,7 +220,7 @@ export default async function RhPayrollPage({
                 Comparé à l&apos;an dernier
               </CardTitle>
               {data.compared ? (
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Indicateur</th>
@@ -240,7 +241,7 @@ export default async function RhPayrollPage({
                         </tr>
                       ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               ) : (
                 <p className="text-sm text-muted">
                   La période commence aujourd&apos;hui : la comparaison démarre demain, avec une première journée

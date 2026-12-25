@@ -291,9 +291,12 @@ for i in $(seq 1 30); do
       echo "Tâches planifiées : worker non démarré, planificateur remis dans l'application" >&2
       sed -i '/^ALTAIR_APP_SCHEDULER=/d' .env; $COMPOSE up -d app || true
     fi
+    # Antivirus des fichiers reçus : seulement avec ALTAIR_ANTIVIRUS=on. Un échec ne défait pas la mise en ligne : les fichiers
+    # sont alors acceptés sans analyse et la supervision le dit.
+    if [ -x ./antivirus.sh ] && ! ./antivirus.sh; then echo "Antivirus : ne répond pas (voir docker compose logs antivirus)" >&2; fi
     # PERF-24 (audit performance du 19/12) : les pages principales sont ouvertes une fois tout de suite (code chargé à
     # la demande), pour que le premier vrai utilisateur ne paie pas 1 à 1,4 s d'attente. Sans effet sur le résultat.
-    timeout 90 docker exec -i -e RENDER_CHECK_MAX=1 -e RENDER_CHECK_PAGES="${WARM_PAGES:-/,/haccp,/planning,/achats/catalogue,/rh,/moi}" \
+    timeout 90 docker exec -i -e RENDER_CHECK_WARM=1 -e RENDER_CHECK_MAX=1 -e RENDER_CHECK_PAGES="${WARM_PAGES:-/,/haccp,/planning,/achats/catalogue,/rh,/moi,/finance/benefice,/finance/mon-argent}" \
       "$($COMPOSE ps -q app | head -1)" node - < render-check.js >/dev/null 2>&1 || true
     echo "Déploiement réussi : $APP_IMAGE"; ./prune-images.sh 5 || true; ensure_cron || true; exit 0
   fi

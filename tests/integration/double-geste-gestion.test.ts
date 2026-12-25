@@ -16,7 +16,7 @@ import { adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketi
 import { createCampaign } from "@/lib/services/marketing/marketing";
 import { addPlatformCost } from "@/lib/services/platform/platform-costs";
 import { addTransport } from "@/lib/services/team/employee-file";
-import { saveShiftTemplate } from "@/lib/services/team/planning";
+import { saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

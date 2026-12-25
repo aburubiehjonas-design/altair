@@ -45,7 +45,7 @@ export default async function GroupCampaignsPage({
         description="Écrivez une fois : chaque établissement reçoit sa version à valider, peut l'adapter, et rien ne part sans sa validation."
       />
       {manage && scope.establishments.length > 1 && (
-        <Card className="mb-4" data-campaign-form>
+        <Card className="mb-4 max-w-3xl" data-campaign-form>
           <CardTitle hint="Marqueurs : {etablissement} (nom de l'établissement), {ville}. Le budget est un montant prévu, pour suivre le total du groupe : ALTAIR ne dépense rien.">
             Nouvelle campagne
           </CardTitle>
@@ -119,8 +119,8 @@ export default async function GroupCampaignsPage({
                 <legend className="mb-1 text-meta font-medium">Établissements et budget prévu</legend>
                 <ul className="space-y-2">
                   {scope.establishments.map((e) => (
-                    <li key={e.id} className="flex flex-wrap items-center gap-3">
-                      <label className="inline-flex min-h-11 min-w-48 items-center gap-2 text-sm">
+                    <li key={e.id} className="flex items-center gap-3">
+                      <label className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm">
                         <input type="checkbox" name="site" value={e.id} defaultChecked className="shrink-0" />
                         <span className="min-w-0 flex-1">
                           {e.name}
@@ -132,7 +132,7 @@ export default async function GroupCampaignsPage({
                         inputMode="decimal"
                         placeholder="Budget prévu (€)"
                         aria-label={`Budget prévu pour ${e.name}`}
-                        className="w-40"
+                        className="w-40 shrink-0"
                       />
                     </li>
                   ))}

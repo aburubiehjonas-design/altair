@@ -31,6 +31,7 @@ import {
 } from "@/lib/platform/db-catalog";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { DomainError } from "@/lib/errors";
+import { codesOfWords } from "@/lib/compliance/journal-labels";
 
 export class DbExplorerError extends DomainError {}
 
@@ -190,6 +191,7 @@ const AUDIT_NAME: Record<string, string> = {
   feedback_items: "feedback",
   integration_connections: "integration",
   marketing_campaigns: "campaign",
+  planning_absences: "accident_stop",
   retention_states: "retention_rule",
   sales_quizzes: "sales_quiz",
 };
@@ -455,7 +457,23 @@ export async function dbActivity(
   const conds: SQL[] = [];
   if (filter.org && UUID.test(filter.org)) conds.push(sql`l.organization_id = ${filter.org}::uuid`);
   const q = (filter.q ?? "").trim().slice(0, 60);
-  if (q) conds.push(sql`(l.action ILIKE ${`%${q}%`} OR l.entity_type ILIKE ${`%${q}%`})`);
+  if (q) {
+    // La page affiche les libellés français : la recherche les comprend, en plus des codes.
+    const found = codesOfWords(q);
+    const list = (codes: string[]) =>
+      sql.join(
+        codes.map((c) => sql`${c}`),
+        sql`, `,
+      );
+    const any = [sql`l.action ILIKE ${`%${q}%`}`, sql`l.entity_type ILIKE ${`%${q}%`}`];
+    if (found.actions.length) any.push(sql`l.action IN (${list(found.actions)})`);
+    if (found.subjects.length)
+      any.push(
+        sql`l.entity_type IN (${list(found.subjects)})`,
+        sql`split_part(l.action, '.', 1) IN (${list(found.subjects)})`,
+      );
+    conds.push(sql`(${sql.join(any, sql` OR `)})`);
+  }
   const where = conds.length ? sql`WHERE ${sql.join(conds, sql` AND `)}` : sql``;
   return readOnly(dbx, async (tx) => {
     const events = await rows<{

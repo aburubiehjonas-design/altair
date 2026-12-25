@@ -10,10 +10,12 @@
  * - Avis 1 à 3 ★ dont un mot sort des reproches ordinaires (attente, prix, bruit, goût) : à relire (tours 29 et 31).
  * - Avis 4 et 5 ★ : à relire s'il raconte un sujet grave, s'il contient un mot inhabituel dans une réserve (« mais… »), ou s'il
  *   ne contient aucun compliment (tour 36, CA21-06).
- * - Avis écrit dans une autre langue que la réponse : à relire (ou réponse ALTAIR écrite dans la langue de l'avis).
+ * - Avis dans une autre langue : réponse écrite dans cette langue et envoyée sans relecture, sauf fait grave (25/12/2026).
  */
 
-import { unusualWords } from "./ordinary-words";
+import { alarmingEmoji, unusualWords } from "./ordinary-words";
+import { foreignGrave } from "./replies-foreign";
+import { detectReviewLanguage, type ReplyLanguage } from "./review-language";
 
 /** Marqueurs restés tels quels : @[…], […] avec des lettres, {{…}}, {…}. */
 const MARKER_RE = /@\[[^\]\n]{0,40}\]|\[[^\]\n]*[A-Za-zÀ-ÿ][^\]\n]{0,38}\]|\{\{[^}\n]{0,40}\}\}|\{[^{}\n]{0,40}\}/g;
@@ -206,7 +208,6 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       "hopital",
       "pompiers",
       "samu",
-      "hospital",
       "emergency",
       "fainted",
       "evanoui",
@@ -225,6 +226,8 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
     ],
     // « s'est étouffée », sans retenir « une chaleur étouffante » ni un plat « à l'étouffée ».
     patterns: [
+      // « hospital », « hospitalisé », sans retenir « hospitalité » (« hospitality », « hospitalidad »).
+      /\bhospital(?!it|id|ier)/,
       /(?<!a l')\betouff(?:er|ee?s?)\b/,
       // Morsure, sans retenir « mordu de cuisine italienne ».
       /\bmord(?:ue?s?|re|ait)\b(?! d[e'])/,
@@ -322,64 +325,28 @@ export function sensitiveTopics(reviewText: string | null | undefined): { code: 
   }));
 }
 
-const FR_WORDS = new Set(
-  "le la les un une des et est tres pas pour avec nous vous il elle mais tout bien bon tres plat service etait sont plus que qui dans au aux du ce cette c'est j'ai on".split(
-    " ",
-  ),
-);
-const EN_WORDS = new Set(
-  "the and was is very not for with we you it but all good great food service were are more than that which in of this it's i we've i've our my they had".split(
-    " ",
-  ),
-);
+/** Texte écrit par le client : Google garde l'original après « (Original) ». */
+const originalOf = (text: string) => text.split(/\(Original\)/i).pop() ?? text;
+
+/** Langue d'un avis d'après son texte d'origine, ou null si elle n'est pas sûre. */
+export const reviewLanguage = (text: string | null | undefined): ReplyLanguage | null =>
+  text ? detectReviewLanguage(originalOf(text)) : null;
 
 /**
- * Langue d'un avis (français ou anglais) d'après ses mots courants. Un texte traduit par Google garde l'original après
- * « (Original) ». null : trop court ou indécis.
+ * Langue de la réponse : celle de l'avis quand elle est reconnue, sinon celle du modèle écrit par le restaurant, sinon celle
+ * des réglages (français). Même règle pour la réponse proposée à l'écran et pour la publication automatique.
+ * `template` : le modèle du restaurant, gardé seulement si le client écrit dans sa langue. Un avis en espagnol reçoit une
+ * réponse en espagnol, jamais le modèle français (demande de Jonas du 25/12/2026).
  */
-export function reviewLanguage(text: string | null | undefined): "fr" | "en" | null {
-  if (!text) return null;
-  const original = text.split(/\(Original\)/i).pop() ?? text;
-  const words = norm(original)
-    .replace(/[^a-z' ]+/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length < 4) return null;
-  let fr = 0,
-    en = 0;
-  for (const w of words) {
-    if (FR_WORDS.has(w)) fr++;
-    if (EN_WORDS.has(w)) en++;
-  }
-  if (fr + en < 2) return null;
-  if (en >= 2 * Math.max(1, fr)) return "en";
-  if (fr >= 2 * Math.max(1, en)) return "fr";
-  return null;
-}
-
-/** Mots qui suffisent à reconnaître un avis anglais de deux ou trois mots (« Great food », « Very good »). */
-const EN_SHORT = new Set(
-  "great good very the food staff friendly amazing awesome lovely delicious tasty loved perfect was recommended highly wonderful".split(
-    " ",
-  ),
-);
-
-/**
- * Langue du brouillon d'ALTAIR : celle de l'avis (texte d'origine, sans la traduction de Google) quand elle est reconnue,
- * sinon celle des réglages. Un modèle écrit par le restaurant garde toujours sa langue. Même règle pour la réponse
- * proposée à l'écran et pour la publication automatique.
- */
-export function draftLanguage(original: string | null, hasTemplate: boolean, fallback: "fr" | "en"): "fr" | "en" {
-  if (hasTemplate) return fallback;
-  const known = reviewLanguage(original);
-  if (known) return known;
-  const words = norm(original ?? "")
-    .replace(/[^a-z' ]+/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length > 1 && words.length < 4 && words.some((w) => EN_SHORT.has(w)) && !words.some((w) => FR_WORDS.has(w)))
-    return "en";
-  return fallback;
+export function draftLanguage(
+  original: string | null,
+  template: string | null,
+  fallback: "fr" | "en",
+): { language: ReplyLanguage; template: string | null } {
+  const written = reviewLanguage(template);
+  const own = template && (written === "fr" || written === "en") ? written : fallback;
+  const language = reviewLanguage(original) ?? own;
+  return { language, template: language === own ? template : null };
 }
 
 /** Sujets cités en bien dans un avis à 4 ou 5 ★ : jamais retenus pour eux seuls. « Malgré mon handicap, accueil parfait ». */
@@ -419,20 +386,26 @@ function unusualInPraise(text: string): string[] {
 const gravesInPraise = (text: string) =>
   sensitiveTopics(cheerless(text).replace(OFTEN_PRAISED, " ")).filter((t) => t.code !== "allergie");
 
+/**
+ * Faits graves en anglais que les sujets communs ne connaissent pas. L'anglais n'est plus contrôlé mot à mot (la réponse part
+ * sans relecture) : cette liste est donc plus large que pour les autres sujets.
+ */
+const ENGLISH_GRAVE =
+  /\b(?:glass|metal|plastic|staples?|screws?|nails?|needle|blood|maggots?|worms?|feces|urine) (?:was |were )?(?:in|on|inside) (?:the|my|our|his|her|a)\b|\b(?:followed|filmed|recorded|photographed|spied on|spying on|watched|stalked|hit on|threatened|beat|kicked|attacked|spat at) (?:me|us|my|our|her|him)\b|\b(?:beaten|collapsed|passed out|unconscious|seizure|bleeding|choked|electrocuted|electric shock|gas leak|smell of gas|caught fire|underage|minors?|drugged|spiked|illegal|undeclared|fraud\w*|cloned|skimmed|disappeared|went missing|missing (?:wallet|bag|phone|purse)|robbed|theft|thief|thieves|police|racial slur|slurs?|because (?:we|i) (?:are|were|am|was) (?:black|asian|arab|muslim|jewish|gay|indian|chinese|african|foreign\w*)|(?:food|was|were|got|felt|feeling|terribly|violently) (?:ill|nauseous)|diarrh\w*|bed ?bugs?|expired|out of date|dead (?:fly|bug|insect|mouse|rat))\b|\b(?:ignored|forgot|dismissed|despite|nobody|no one|didn'?t|did not|warned|laughed)\b[^.!?]{0,40}\b(?:allerg\w*|celiac|coeliac)\b|\b(?:allerg\w*|celiac|coeliac)\b[^.!?]{0,40}\b(?:ignored|forgot\w*|dismissed|nobody|no one|didn'?t|did not|not warned|reaction|laughed|refused)\b/;
+
 export interface AutoReplyCheck {
   /** Raisons de ne pas publier sans relecture (vide : publiable). */
   hold: string[];
   markers: string[];
   wrongRatings: number[];
   topics: string[];
-  language: "fr" | "en" | null;
+  language: ReplyLanguage | null;
 }
 
 /** Contrôles d'une réponse avant publication sans relecture. */
 export function checkAutoReply(
   review: { rating: number; text: string | null; translation?: string | null },
   reply: string,
-  replyLanguage: "fr" | "en",
 ): AutoReplyCheck {
   const markers = leftoverMarkers(reply);
   const wrongRatings = ratingMismatch(reply, review.rating);
@@ -441,10 +414,18 @@ export function checkAutoReply(
   const low = review.rating <= 3;
   // CA21-06 : « Super cuisine, mais le serveur a fait une remarque raciste » (4 ★) ne reçoit pas un remerciement tout prêt.
   const topics = (low ? sensitiveTopics(whole) : gravesInPraise(whole)).map((t) => t.label);
-  // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
-  const read = review.translation || review.text;
-  const unusual = topics.length || !read ? [] : low ? unusualWords(read) : unusualInPraise(read);
   const language = reviewLanguage(review.text);
+  const written = originalOf(review.text ?? "");
+  if (!topics.length && language !== "fr")
+    if (
+      (language && alarmingEmoji(written)) ||
+      (language === "en" ? ENGLISH_GRAVE.test(norm(written)) : foreignGrave(written, review.rating))
+    )
+      topics.push("fait grave");
+  // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
+  // Avis dans une autre langue que le français : la réponse part sans relecture (Jonas, 25/12/2026), sauf fait grave.
+  const read = language === null || language === "fr" ? review.translation || review.text : null;
+  const unusual = topics.length || !read ? [] : low ? unusualWords(read) : unusualInPraise(read);
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
   if (wrongRatings.length)
@@ -455,10 +436,6 @@ export function checkAutoReply(
   if (unusual.length)
     hold.push(
       `${low ? `avis ${review.rating === 3 ? "mitigé" : "négatif"}` : "avis positif qui contient peut-être un reproche"}, mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
-    );
-  if (language && language !== replyLanguage)
-    hold.push(
-      `avis en ${language === "en" ? "anglais" : "français"}, réponse en ${replyLanguage === "en" ? "anglais" : "français"}`,
     );
   return { hold, markers, wrongRatings, topics, language };
 }

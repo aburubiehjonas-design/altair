@@ -13,7 +13,8 @@ import {
   reputationComparison,
   reputationMonthly,
 } from "@/lib/services/marketing/reputation";
-import { oldReviewsState, publicationsFor } from "@/lib/services/marketing/review-autopublish";
+import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
+import { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { todayParis } from "@/lib/web/scope";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -117,14 +118,17 @@ export default async function ReputationPage({
           <h2 className="sr-only">Chiffres clés</h2>
           <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" data-review-figures>
             <FigureCard figure={figs.average} compact />
-            <div className="flex flex-col gap-1.5">
-              <FigureCard figure={figs.average90} compact />
-              {trend !== null && (
-                <p className={`px-1 text-xs ${trend >= 0 ? "text-success" : "text-danger"}`}>
-                  {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
-                </p>
-              )}
-            </div>
+            <FigureCard
+              figure={figs.average90}
+              compact
+              note={
+                trend !== null && (
+                  <span className={trend >= 0 ? "text-success" : "text-danger"}>
+                    {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
+                  </span>
+                )
+              }
+            />
             <FigureCard figure={figs.responseRate} compact />
             <FigureCard figure={figs.lateNegative} compact />
           </div>
@@ -238,7 +242,7 @@ export default async function ReputationPage({
                         </span>
                         {r.assignedTo && !r.repliedAt && <Badge tone="info">Transmis</Badge>}
                         <GoogleReplyBadge origin={r.replyOrigin} pub={pubs.get(r.id)} />
-                        <span className="ml-auto">
+                        <span className="sm:ml-auto">
                           {r.repliedAt ? (
                             <Badge tone="success">Répondu</Badge>
                           ) : (
@@ -247,7 +251,7 @@ export default async function ReputationPage({
                         </span>
                       </span>
                       {r.text && (
-                        <span dir="auto" className="mt-1 line-clamp-2 block text-sm text-fg">
+                        <span dir="auto" className="mt-1 line-clamp-2 text-sm text-fg">
                           {splitTranslation(r.text).original}
                         </span>
                       )}

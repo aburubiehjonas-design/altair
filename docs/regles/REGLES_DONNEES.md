@@ -77,7 +77,17 @@ DROP INDEX IF EXISTS "purchase_order_lines_order_idx";
 
 `drizzle/meta` garde tous ses instantanés (rien retiré). Piste : une ligne de base (baseline) figée pour les bases neuves, les migrations historiques restant pour la production ; ne garder que le dernier instantané. À décider avec Jonas (change la façon de créer une base de test).
 
-## 8. Fichiers hors de la base (ARC-01) : prêt mais éteint
+## 8. Fichiers hors de la base (ARC-01, C12-010) : prêt mais éteint
+
+Photos et signatures de pointage : `src/lib/services/team/preuves-pointage.ts`, dossier du serveur, éteint par défaut (RUNBOOK).
+
+- Le fichier s'écrit avant la ligne ; un contenu vide en base veut dire « dans le dossier ». Toute lecture passe par `lirePreuve`, jamais
+  par la colonne `data` seule. Un fichier absent rend `null` et une ligne au journal, un fichier abîmé (empreinte) est refusé.
+- Rien n'est effacé d'un côté avant d'avoir été relu, identique, de l'autre. Le ménage n'efface que ce que la base ne désigne plus depuis
+  36 h : une sauvegarde de la nuit retrouve toujours ses fichiers.
+- Une autre table suivra le même chemin ; `trace_label_photos` a une garde d'immuabilité, il lui faut une migration.
+
+### Stockage S3
 
 `src/lib/storage/file-store.ts` : mode `base` par défaut (les fichiers restent dans PostgreSQL, rien ne change). Mode `s3` seulement si :
 
@@ -90,7 +100,7 @@ ALTAIR_FILE_S3_ACCESS_KEY=…            # dans .env.local uniquement
 ALTAIR_FILE_S3_SECRET_KEY=…            # dans .env.local uniquement
 ```
 
-Aucun écran ni service ne l'appelle encore ; aucune donnée déplacée. Prochaines étapes (après choix du fournisseur par Jonas) : table de métadonnées `files`, chiffrement, puis déplacement table par table en commençant par les photos d'étiquettes et de pointage. Tests : `tests/unit/file-store.test.ts` (signature vérifiée sur le vecteur officiel AWS, faux S3).
+Aucun écran ni service n'appelle ce mode S3 ; aucune donnée déplacée. Prochaines étapes (après choix du fournisseur par Jonas) : table de métadonnées `files`, chiffrement, puis déplacement table par table en commençant par les photos d'étiquettes et de pointage. Tests : `tests/unit/file-store.test.ts` (signature vérifiée sur le vecteur officiel AWS, faux S3).
 
 Un `.select()` sans liste rapporte aussi le fichier (`bytea`) de la ligne (C12-094). Pour afficher une fiche ou une liste :
 `.select(sansFichiers(table))` (`src/lib/db/sans-fichiers.ts`), et `colonne is not null` pour savoir si le fichier existe. Une lecture
@@ -305,3 +315,31 @@ personne qui l'a demandé.
 - `Money` et `Decimal` coûtent cher ligne à ligne : au-delà de quelques milliers de lignes, additionner avec `ExactSum`.
 - Mesurer avec un très gros restaurant fictif (`loadtest/gros-restaurant.sql`), et comparer les résultats au centime avec
   l'ancien code.
+
+## 29. Un gros fichier importé (C12-119 à C12-121)
+
+- Rapprocher deux listes : ranger l'une par clé (montant, nom, référence) dans une `Map`, puis chercher ; jamais `filter` ou `find`
+  sur toute la liste pour chaque ligne du fichier (`invoicesByAmount`, `nameFinder`).
+- Appliquer un fichier : tout lire en une requête, calculer ligne à ligne, écrire par lots de 500. Une requête par ligne tient les
+  fiches verrouillées pendant tout l'import (`applyPriceList`).
+- Une boucle sur les lignes du fichier appelle `souffleur()`.
+- Pour réécrire un import, faire tourner l'ancien et le nouveau code sur les mêmes fichiers fictifs tirés au hasard et comparer toutes
+  les tables écrites, journal compris.
+
+## 30. Aucun service extérieur attendu pendant une transaction (C12-052, C12-122)
+
+- Lire l'annuaire, envoyer un dépôt ou un e-mail se fait avant ou après la transaction, jamais dedans : la connexion et les lignes
+  verrouillées attendraient la réponse. Le test `transactions-sans-reseau` suit les appels de fichier en fichier.
+- Empêcher deux envois en même temps : `siLibre` (`src/lib/db/verrou.ts`), dont le verrou vit hors du pool.
+
+## 31. Compter sur des millions de lignes (C12-012)
+
+- Réduire d'abord la grande table à ses colonnes utiles (`GROUP BY` sur les colonnes brutes, date ramenée à une tranche par
+  `width_bucket`), puis joindre les noms et calculer les textes sur le résultat.
+- Plusieurs chiffres d'une même page se calculent sur une seule lecture (`WITH … AS MATERIALIZED`).
+
+## 32. Une connexion empruntée revient toujours (CA12-01)
+
+- Une transaction passe par `db.transaction` : `src/lib/db/pool.ts` rend la connexion même quand « begin » échoue. Un `pool.connect()`
+  à la main se termine par un `finally { client.release() }`.
+- Après chaque mise à jour de Drizzle, relancer `connexions-rendues.test.ts`.

@@ -9,10 +9,13 @@ import { normaliser } from "@/lib/ialtair/texte";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { addDaysIso } from "@/lib/reports/period";
-import { END_REASONS, listEmployees, seesCivilStatus } from "@/lib/services/team/team";
+import { END_REASONS } from "@/lib/services/team/team-contrats";
+import { listEmployees } from "@/lib/services/team/team-lecture";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import {
   SITES_MAX,
   blocChiffres,
@@ -369,6 +372,78 @@ export const departs: Reponseur = async (d) => {
   });
 };
 
+/** « Quels papiers manquent pour Yanis ? » : ils se lisent dans sa fiche. `null` si personne n'est nommé. */
+export async function papiersDe(d: Demande): Promise<Bloc | null> {
+  if (!hasPermission(d.ctx, "team.view")) return null;
+  const xs = nommees(
+    (await fiches(d)).map((x) => x.employee),
+    d.ecrit,
+  );
+  if (!xs.length) return null;
+  return blocChiffres("documents", d, null, {
+    titre: `Papiers : ${xs.map(nomDe).join(", ")}`,
+    texte: `Je ne vérifie pas ici les papiers d'une seule personne : ${xs.length > 1 ? "leurs fiches montrent" : "sa fiche montre"} ceux qui sont déposés et ceux qui manquent.`,
+    chiffres: [],
+    certitude: "absente",
+    liens: xs.slice(0, 3).map((e) => ({ href: `/equipe/${e.id}`, label: `Ouvrir la fiche de ${nomDe(e)}` })),
+  });
+}
+
+/** « Quand finit l'essai de Lina ? » : la date écrite dans son contrat. `null` si personne n'est nommé. */
+export async function essaiDe(d: Demande): Promise<Bloc | null> {
+  if (!hasPermission(d.ctx, "team.view")) return null;
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  const xs = tous.filter((x) => cites.includes(x.employee)).slice(0, LIGNES);
+  if (!xs.length) return null;
+  // La vraie fin : celle du contrat d'origine, repoussée si le renouvellement est signé.
+  const tousContrats = await db
+    .select()
+    .from(schema.employeeContracts)
+    .where(
+      and(
+        eq(schema.employeeContracts.organizationId, d.ctx.organizationId),
+        inArray(
+          schema.employeeContracts.employeeId,
+          xs.map((x) => x.employee.id),
+        ),
+      ),
+    );
+  const origine = (id: string | undefined) => {
+    let c = tousContrats.find((x) => x.id === id);
+    for (let n = 0; n < 50 && c?.amendsId; n++)
+      c = tousContrats.find((x) => x.id === c!.amendsId) ?? { ...c, amendsId: null };
+    return c;
+  };
+  const renouveles = await renewedTrialEnds(d.ctx.organizationId, tousContrats);
+  const finDe = (c: (typeof xs)[number]["contract"]) => {
+    const o = origine(c?.id);
+    return (o && (renouveles.get(o.id) ?? o.trialEndDate)) ?? c?.trialEndDate ?? null;
+  };
+  const dire = ({ employee: e, contract: c }: (typeof xs)[number]) => {
+    if (!c) return `Aucun contrat n'est enregistré pour ${nomDe(e)}.`;
+    const fin = finDe(c);
+    if (!fin) return `Aucune période d'essai n'est notée dans le contrat de ${nomDe(e)}.`;
+    const renouvelee = renouveles.has(origine(c.id)?.id ?? "") ? " renouvelée" : "";
+    return `La période d'essai${renouvelee} de ${nomDe(e)} ${fin < d.today ? "s'est terminée" : "se termine"} le ${frDate(fin)}.`;
+  };
+  return blocChiffres("equipe_jour", d, null, {
+    titre: "Période d'essai",
+    texte: xs.map(dire).join(" "),
+    chiffres: [],
+    certitude: xs.every((x) => finDe(x.contract)) ? "sure" : "absente",
+    sources: ["Équipe › contrats"],
+    liens: [
+      xs.length === 1
+        ? { href: `/equipe/${xs[0]!.employee.id}`, label: "Ouvrir sa fiche" }
+        : lienSite(d, "/equipe", "Voir l'équipe"),
+    ],
+  });
+}
+
 /** Fins de contrat, périodes d'essai et titres de séjour : les mêmes alertes que la page RH. `null` sans le droit. */
 export async function echeancesRh(d: Demande): Promise<Bloc | null> {
   if (!hasPermission(d.ctx, "team.view")) return null;
@@ -381,12 +456,12 @@ export async function echeancesRh(d: Demande): Promise<Bloc | null> {
   const cles = sejour
     ? /^(?:sejour|autorisation)-/
     : essai
-      ? /^essai-/
+      ? /^(?:rupture-)?essai-/
       : signature
         ? /^signatures$/
         : visite
           ? /^visites/
-          : /^(?:cdd|essai)-/;
+          : /^(?:cdd|(?:rupture-)?essai)-/;
   const xs = items.filter((x) => cles.test(x.key)).sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
   const cache = (sejour || visite) && !hasPermission(d.ctx, "team.sensitive");
   return blocChiffres("equipe_jour", d, null, {

@@ -940,10 +940,10 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "Plateforme de comptes openaccount.xiaohongshu.com (OAuth, QR code) : seul basic_info (nom, photo, région) est ouvert à toutes les applications validées ; read_notes, write_notes et user_profile sont en test fermé, sur dossier ; aucun droit sur les commentaires. Partage agora.xiaohongshu.com : nouveaux accès suspendus.",
     verification: "documented_unverified",
     verificationNote:
-      "Pages officielles lues le 22/12/2026, aucun appel réel. ALTAIR ne se connecte pas à Xiaohongshu : le lien du profil est noté par établissement, une personne publie et colle les réponses. Les comptes tenus par un robot sont fermés (annonce du 10/03/2026) : aucune automatisation par navigateur, aucune API non officielle. Demande de validation d'ALTAIR possible seulement avec l'accord du porteur ; rien ne dit si une société française est acceptée.",
+      "Pages officielles lues le 22/12/2026, droits relus le 25/12/2026 : write_notes toujours en test fermé (« 仅特定场景开放 », dossier et examen par une personne), aucun appel réel. ALTAIR ne se connecte pas à Xiaohongshu : le lien du profil est noté par établissement, une personne publie et colle les réponses. Les comptes tenus par un robot sont fermés (annonce du 10/03/2026) : aucune automatisation par navigateur, aucune API non officielle. Demande de validation d'ALTAIR possible seulement avec l'accord du porteur ; rien ne dit si une société française est acceptée.",
     source:
-      "https://openaccount.xiaohongshu.com/docs/scope et https://agora.xiaohongshu.com/doc/js (lus le 22/12/2026) ; annonce du 10/03/2026 : https://finance.sina.com.cn/tob/2026-03-10/doc-inhqpaek6193855.shtml",
-    checkedOn: "2026-12-22",
+      "https://openaccount.xiaohongshu.com/docs/scope (relu le 25/12/2026) et https://agora.xiaohongshu.com/doc/js (lu le 22/12/2026) ; annonce du 10/03/2026 : https://finance.sina.com.cn/tob/2026-03-10/doc-inhqpaek6193855.shtml",
+    checkedOn: "2026-12-25",
     auth: "Aucune aujourd'hui (OAuth par QR code possible après validation)",
     dataScope: "Aucune donnée lue. Statistiques recopiées à la main.",
     fallback: "Publications préparées en chinois, sonnerie à l'heure, réponses proposées (Marketing › Xiaohongshu).",
@@ -1025,7 +1025,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     checkedOn: "2026-12-23",
     auth: "OAuth 2.0 (Se connecter avec Google), jetons chiffrés AES-256-GCM dans ALTAIR",
     dataScope:
-      "Identité du compte (e-mail) ; fiche d'établissement et avis une fois l'accès Google accordé ; réponses aux avis et actualités Google seulement après validation ou publication automatique confirmée (v0.132, v0.136).",
+      "Identité du compte (e-mail) ; fiche d'établissement et avis une fois l'accès Google accordé ; réponses aux avis et actualités Google seulement après validation ou publication automatique confirmée.",
     fallback:
       "Aucune : les avis restent lisibles sur votre fiche Google, ALTAIR les reprend dès que le compte est relié",
     fallbackHref: "/reputation",

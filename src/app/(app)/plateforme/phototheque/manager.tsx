@@ -1,6 +1,6 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FolderInput, FolderPlus, ImagePlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
@@ -79,6 +79,11 @@ function FolderOptions({ folders, except }: { folders: ManagedFolder[]; except?:
   );
 }
 
+/** Photos montrées par catégorie avant « Voir les autres » : une rangée sur ordinateur, trois au téléphone. */
+const FIRST = 8;
+/** Pendant une recherche : assez pour trouver, sans redessiner des centaines d'images à chaque lettre. */
+const FIRST_FOUND = 24;
+
 type Open =
   | { kind: "photo"; photo: ManagedPhoto }
   | { kind: "add"; name?: string; folder?: string }
@@ -106,9 +111,21 @@ export function LibraryManager({
   // Une photo supprimée depuis sa fiche ne reste pas comptée parmi les cochées.
   const selected = new Set(photos.filter((p) => checked.has(p.id)).map((p) => p.id));
   const [search, setSearch] = useState("");
-  const searching = search.trim() !== "";
-  const shown = searching ? photos.filter((p) => photoMatchesSearch(p, search)) : photos;
+  // La lettre tapée s'affiche tout de suite, les photos suivent.
+  const query = useDeferredValue(search);
+  const searching = query.trim() !== "";
+  const shown = searching ? photos.filter((p) => photoMatchesSearch(p, query)) : photos;
+  const first = searching ? FIRST_FOUND : FIRST;
   const [open, setOpen] = useState<Open>(null);
+  // Catégories dépliées. Avec des centaines de photos, tout montrer d'un coup faisait près de vingt écrans au téléphone.
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const unfold = (folder: string, on: boolean) =>
+    setUnfolded((s) => {
+      const n = new Set(s);
+      if (on) n.add(folder);
+      else n.delete(folder);
+      return n;
+    });
   const [msg, setMsg] = useState<LibraryManageState | null>(null);
   const [pending, start] = useTransition();
   const allFolders = folders.some((f) => f.folder === "")
@@ -223,6 +240,9 @@ export function LibraryManager({
           .map((f) => {
             const list = shown.filter((p) => p.folder === f.folder);
             const allOn = list.length > 0 && list.every((p) => selected.has(p.id));
+            const full = unfolded.has(f.folder) || list.length <= first;
+            // Une photo cochée reste toujours visible, même catégorie repliée.
+            const visible = full ? list : list.filter((p, i) => i < first || selected.has(p.id));
             return (
               <Card key={f.folder} className="mb-4" data-library-folder={f.folder}>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -230,12 +250,14 @@ export function LibraryManager({
                     <input
                       type="checkbox"
                       checked={allOn}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        // On voit tout ce qu'on coche.
+                        if (e.target.checked) unfold(f.folder, true);
                         toggle(
                           list.map((p) => p.id),
                           e.target.checked,
-                        )
-                      }
+                        );
+                      }}
                       aria-label={`Tout cocher : ${f.label}`}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
@@ -278,7 +300,7 @@ export function LibraryManager({
                   </p>
                 ) : (
                   <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
-                    {list.map((p) => (
+                    {visible.map((p) => (
                       <li key={p.id} className="relative" data-library-photo={p.name}>
                         <button
                           type="button"
@@ -318,6 +340,22 @@ export function LibraryManager({
                       </li>
                     ))}
                   </ul>
+                )}
+                {list.length > first && (visible.length < list.length || full) && (
+                  <button
+                    type="button"
+                    aria-expanded={full}
+                    onClick={() => unfold(f.folder, !full)}
+                    className="mt-2 flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
+                    data-library-more={f.folder}
+                  >
+                    {full
+                      ? "Réduire"
+                      : list.length - visible.length === 1
+                        ? "Voir la dernière"
+                        : `Voir les ${list.length - visible.length} autres`}
+                    <span className="sr-only"> : {f.label}</span>
+                  </button>
                 )}
               </Card>
             );

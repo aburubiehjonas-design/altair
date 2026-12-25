@@ -1,5 +1,7 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { deMois } from "@/lib/home/dates";
 import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -7,7 +9,7 @@ import { listPayslipBatches, payslipMonthStatus, previousMonth } from "@/lib/ser
 import { monthLabel, needsCheck } from "@/lib/team/payslip-split";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, CardTitle, EmptyState, Input, Label, tableClass } from "@/components/ui/primitives";
+import { Card, CardTitle, EmptyState, Input, Label, fileInputClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { uploadPayslipBatchAction } from "./actions";
@@ -109,7 +111,14 @@ export default async function RhPayslipsPage({
               <Label htmlFor="b-file" required>
                 PDF des bulletins
               </Label>
-              <Input id="b-file" name="file" type="file" accept="application/pdf,.pdf" required />
+              <Input
+                id="b-file"
+                name="file"
+                type="file"
+                accept="application/pdf,.pdf"
+                required
+                className={fileInputClass}
+              />
             </div>
             <div>
               <Label htmlFor="b-period">Mois de paie</Label>
@@ -120,6 +129,7 @@ export default async function RhPayslipsPage({
         </Card>
         <Card data-payslip-month>
           <CardTitle
+            wrap
             hint={
               status.length
                 ? missing
@@ -130,7 +140,14 @@ export default async function RhPayslipsPage({
             action={
               <form action="/rh/bulletins" className="flex flex-wrap items-center gap-2 text-xs">
                 <input type="hidden" name="e" value={est.id} />
-                <Input name="mois" type="month" defaultValue={month} className="h-8 w-40" aria-label="Mois suivi" />
+                <Input
+                  name="mois"
+                  type="month"
+                  defaultValue={month}
+                  className="h-8 w-44 shrink-0"
+                  aria-label="Mois suivi"
+                />
+                <SubmitOnChange />
                 <button
                   type="submit"
                   className="inline-flex h-8 items-center rounded-full border border-border px-3 font-semibold"
@@ -213,8 +230,8 @@ export default async function RhPayslipsPage({
           <p className="text-sm text-muted">Aucun salarié dans les variables envoyées.</p>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
+            <div className="@container overflow-x-auto">
+              <table className={cn(tableClass, "@max-lg:table-cartes")}>
                 <thead>
                   <tr>
                     <th>Salarié</th>
@@ -243,7 +260,7 @@ export default async function RhPayslipsPage({
                           {VERDICT[r.verdict].label}
                         </span>
                       </td>
-                      <td className="text-sm">
+                      <td className="col-span-full text-sm">
                         {!r.items.length ? (
                           <span className="text-muted">
                             {r.verdict === "illisible"
@@ -285,7 +302,7 @@ export default async function RhPayslipsPage({
           <p className="text-sm text-muted">Aucun dépôt pour l&apos;instant.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-batches>
+            <PhoneTable className={tableClass} data-batches>
               <thead>
                 <tr>
                   <th>Fichier</th>
@@ -315,7 +332,7 @@ export default async function RhPayslipsPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

@@ -89,7 +89,6 @@ export default async function ReceptionsPage({
                     <th>Fournisseur</th>
                     <th>Livré, contrôles</th>
                     <th>Décision</th>
-                    <th>Fait par</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -103,7 +102,9 @@ export default async function ReceptionsPage({
                         >
                           {fmtDateTime(c.receivedAt)}
                         </Link>
-                        {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
+                        <p className="text-xs font-normal text-muted">
+                          {scope.establishments.length > 1 ? `${establishmentName} · ${by}` : `par ${by}`}
+                        </p>
                       </td>
                       <td data-label="Fournisseur">
                         <Link
@@ -134,9 +135,6 @@ export default async function ReceptionsPage({
                             {decisionLabel(c.decision)}
                           </Badge>
                         )}
-                      </td>
-                      <td data-label="Fait par" className="text-xs">
-                        {by}
                       </td>
                     </tr>
                   ))}

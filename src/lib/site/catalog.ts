@@ -123,6 +123,18 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         text: "Le résultat publié par l'État sur Alim'confiance est lu chaque semaine à partir de votre SIRET, sans rien modifier.",
       },
       {
+        title: "Nuisibles et laboratoire",
+        text: "Le contrat, les passages prévus et chaque compte rendu, avec le bon ou le rapport en photo. Tout rejoint le dossier de contrôle.",
+      },
+      {
+        title: "Formation et thermomètres",
+        text: "La formation à l'hygiène de l'équipe et la vérification de vos thermomètres sont suivies au même endroit.",
+      },
+      {
+        title: "Un client malade",
+        text: "Vous notez le repas et les symptômes, sans aucun nom : ALTAIR rappelle quoi faire. C'est vous qui prévenez les autorités.",
+      },
+      {
         title: "Enregistrements inaltérables",
         text: "Chaque saisie est horodatée, signée et ne peut plus être modifiée : une correction s'ajoute, elle n'efface rien.",
       },
@@ -189,7 +201,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       extra: [
         shot("pointeuse", "d", "Pointeuse : heures prévues, pointées et écarts"),
         shot("equipe", "d", "Équipe : collaborateurs, rôles et rattachements"),
-        shot("rh", "d", "RH à faire : contrats, congés, bande d'heures"),
+        shot("rh", "d", "RH à faire : congés, planning et heures à confirmer"),
       ],
     },
     problems: [
@@ -217,6 +229,14 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       {
         title: "Pointeuse et émargement",
         text: "Sur la tablette de l'établissement, sans code à retenir : une signature, et l'heure est enregistrée. La photo de contrôle se règle, et les écarts avec le planning ressortent jour par jour.",
+      },
+      {
+        title: "Pointage au téléphone",
+        text: "Une option que vous activez : le salarié pointe depuis son téléphone. Vous pouvez l'exiger sur place, dans une zone autour du restaurant : ALTAIR garde la distance, jamais sa position.",
+      },
+      {
+        title: "Embauche en huit champs",
+        text: "Vous saisissez l'essentiel du contrat. Le salarié complète sa fiche depuis son téléphone, et la déclaration d'embauche se prépare avec ces informations.",
       },
       {
         title: "Fiche salarié et contrats",
@@ -395,7 +415,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Instagram et Facebook",
-        text: "Une fois votre page reliée : vos publications et leurs statistiques depuis ALTAIR.",
+        text: "Une fois votre page reliée : vos publications, les réponses aux commentaires et vos statistiques, depuis ALTAIR.",
       },
       {
         title: "Votre page de réservation",
@@ -485,7 +505,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Trésorerie et charges fixes",
-        text: "Le solde lu dans Pennylane, et le bail, l'énergie ou l'assurance reconnus tout seuls ; vous complétez seulement ce qui manque.",
+        text: "Le solde lu dans Pennylane, et le bail, l'énergie ou l'assurance reconnus tout seuls ; vous complétez seulement ce qui manque. Les commissions des plateformes de livraison comptent dans le résultat.",
       },
       {
         title: "Prévisions",
@@ -627,7 +647,14 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       desktop: shot("administration", "d", "Mes restaurants dans ALTAIR : établissements, sociétés et participations"),
       tablet: shot("equipe", "t", "Équipe par établissement dans ALTAIR sur tablette"),
       phone: shot("administration", "m", "Restaurants et sociétés du groupe dans ALTAIR sur téléphone"),
-      extra: [shot("equipe", "d", "Collaborateurs et rattachements par établissement")],
+      extra: [
+        shot(
+          "finance_restaurants",
+          "d",
+          "Restaurants comparés dans ALTAIR : chiffre d'affaires, personnel, achats et bénéfice de chacun",
+        ),
+        shot("equipe", "d", "Collaborateurs et rattachements par établissement"),
+      ],
     },
     problems: [
       "Un compte par restaurant, et autant de mots de passe.",
@@ -669,7 +696,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Restaurants comparés",
-        text: "Demandez à IA.LTAIR quel restaurant gagne le plus : il les classe, et dit quand il manque des données pour trancher.",
+        text: "Hygiène du jour, coût matière, bénéfice : trois tableaux où vos restaurants sont côte à côte. Et IA.LTAIR répond à « Quel restaurant gagne le plus ? ».",
       },
     ],
     useCases: [
@@ -752,7 +779,7 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
   {
     q: "Dois-je utiliser tous les modules ?",
-    a: "Non. À l'inscription, vous choisissez les modules dont vous avez besoin. Vous pouvez n'utiliser que l'HACCP, ou seulement les commandes, et en ajouter d'autres plus tard.",
+    a: "Non. À votre première connexion, vous choisissez les modules dont vous avez besoin. Vous pouvez n'utiliser que l'HACCP, ou seulement les commandes, et en ajouter d'autres plus tard.",
   },
   {
     q: "Faut-il installer quelque chose ?",
@@ -793,9 +820,30 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
 ]);
 
+/** Page FAQ : les questions rangées par thème (début de chaque question). Un test vérifie qu'aucune n'est oubliée. */
+export const FAQ_THEMES: { title: string; id: string; starts: string[] }[] = [
+  {
+    id: "commencer",
+    title: "Commencer",
+    starts: ["Que dois-je prévoir", "Faut-il installer", "Les applications sont", "Comment apprendre"],
+  },
+  {
+    id: "modules",
+    title: "Les modules",
+    starts: ["Quels modules", "Dois-je utiliser", "Puis-je gérer plusieurs", "Que veut dire"],
+  },
+  {
+    id: "quotidien",
+    title: "Avec vos outils et vos données",
+    starts: ["ALTAIR remplace", "ALTAIR fait-il la paie", "Que se passe-t-il si Internet", "Mes données"],
+  },
+  { id: "altair", title: "ALTAIR", starts: ["Pourquoi ALTAIR", "Qui est derrière"] },
+];
+export const faqOf = (starts: readonly string[]) => starts.flatMap((q) => FAQ.filter((f) => f.q.startsWith(q)));
+
 /** Les cinq questions montrées sur l'accueil : celles qui décident un restaurateur (début de la question). */
 const HOME_QUESTIONS = ["Quels modules", "Dois-je utiliser", "ALTAIR remplace", "Faut-il installer", "Mes données"];
-export const HOME_FAQ = HOME_QUESTIONS.flatMap((q) => FAQ.filter((f) => f.q.startsWith(q)));
+export const HOME_FAQ = faqOf(HOME_QUESTIONS);
 
 /**
  * IA.LTAIR sur l'accueil (v0.948). Des règles et des calculs, aucun service d'intelligence artificielle : le site le dit.

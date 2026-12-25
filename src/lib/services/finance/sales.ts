@@ -1,3 +1,4 @@
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { cache } from "react";
 import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -12,7 +13,7 @@ import {
 } from "@/lib/imports/sales-format";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { motifSaisi } from "@/lib/format/motif";
@@ -408,8 +409,17 @@ export async function listSalesTotals(
 
 const salesTotalsMemo = cache(
   (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+    KEPT_TOTALS.lire(
+      `${ctx.organizationId}|${ests}|${from}|${to}`,
+      () =>
+        empreinteDe(defaultDb, [
+          { suivie: "sales_entries", org: ctx.organizationId, scopes: ests.split(","), jours: { from, to } },
+        ]),
+      () => salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+    ),
 );
+/** Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
+const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length, 80_000);
 
 async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
   const e = schema.salesEntries;
@@ -675,6 +685,7 @@ export async function revertImport(
   assertPermission(ctx, "sales.import");
   const why = motifSaisi(reason);
   if (why.length < 3) throw new SalesError("Indiquez le motif de l'annulation (3 caractères au moins).");
+  if (!isUuid(batchId)) throw new SalesError("Import introuvable.", { code: "introuvable" });
   const B = schema.salesImportBatches;
   const [b] = await dbx
     .select()

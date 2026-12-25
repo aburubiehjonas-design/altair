@@ -290,6 +290,18 @@ describe("aide : sur la page ouverte", () => {
     expect(terms("/menus/allergenes")).toEqual([]);
     expect(terms("/achats/commandes/0b6e1c2a")).toContain("Reliquat de commande");
   });
+  it("un bouton que la page retire (choix appliqué tout de suite) n'est cité par aucun guide (tour 45)", () => {
+    const wrong = HELP_GUIDES.filter((g) => {
+      const page = [`src/app/(app)${g.href}/page.tsx`, `src/app${g.href}/page.tsx`].find((p) => existsSync(p));
+      const src = page ? readFileSync(page, "utf8") : "";
+      const quoted = g.steps.flatMap((x) => quotedLabels(x));
+      return (
+        (src.includes("<SubmitOnChange") && quoted.includes("Afficher")) ||
+        (src.includes("<TeamFiltersForm") && quoted.includes("Filtrer"))
+      );
+    }).map((g) => g.slug);
+    expect(wrong).toEqual([]);
+  });
   it("motifs et chemins", () => {
     expect(pageMatches("/equipe/[id]", "/equipe/0b6e")).toBe(true);
     expect(pageMatches("/equipe/[id]", "/equipe/employeur")).toBe(false);
@@ -337,7 +349,7 @@ describe("aide : recherche comme on parle", () => {
     ["visite médicale", "suivre-les-visites-medicales"],
     ["mutuelle", "ajouter-une-mutuelle"],
     ["résiliation", "telecharger-ses-donnees"],
-    ["résilier mon abonnement", "telecharger-ses-donnees"],
+    ["résilier mon abonnement", "fermer-son-compte"],
     ["un salarié est malade", "poser-une-absence"],
     ["accepter une demande de congé", "repondre-a-une-absence"],
     ["embaucher un serveur", "ajouter-un-salarie"],
@@ -356,7 +368,7 @@ describe("aide : recherche comme on parle", () => {
     ["nettoyage de la hotte", "cocher-le-nettoyage"],
     ["contrôle d'hygiène", "preparer-un-controle-dhygiene"],
     ["allergènes", "montrer-les-allergenes"],
-    ["mon fournisseur a oublié un carton", "recevoir-une-livraison"],
+    ["mon fournisseur a oublié un carton", "demander-un-avoir"],
     ["ajouter un fournisseur", "ajouter-un-fournisseur"],
     ["les prix augmentent", "voir-les-hausses-de-prix"],
     ["faire l'inventaire", "faire-un-inventaire"],
@@ -390,16 +402,16 @@ describe("aide : recherche comme on parle", () => {
     ["fin de cdd", "enregistrer-un-depart"],
     ["rupture conventionnelle", "enregistrer-un-depart"],
     ["heures supplémentaires", "envoyer-la-paie-a-la-comptable"],
-    ["salarié en retard", "corriger-un-pointage"],
+    ["salarié en retard", "faire-un-avertissement"],
     ["vacances d'un cuisinier", "poser-une-absence"],
     ["arret de travail", "poser-une-absence"],
     ["extra pour samedi soir", "ajouter-un-salarie"],
-    ["signer un contrat", "ajouter-un-salarie"],
+    ["signer un contrat", "faire-signer-un-contrat"],
     ["bulletin de salaire", "distribuer-les-bulletins"],
     ["acheter de la viande", "passer-une-commande"],
     ["commande automatique toutes les semaines", "programmer-une-commande-habituelle"],
-    ["le livreur est là", "controler-une-livraison"],
-    ["bon de livraison", "controler-une-livraison"],
+    ["le livreur est là", "recevoir-une-livraison"],
+    ["bon de livraison", "recevoir-une-livraison"],
     ["viande avariée à la livraison", "controler-une-livraison"],
     ["rappel de produit", "verifier-les-rappels-de-produits"],
     ["inspecteur sanitaire", "preparer-un-controle-dhygiene"],
@@ -409,7 +421,7 @@ describe("aide : recherche comme on parle", () => {
     ["traçabilité de la viande", "photographier-les-etiquettes"],
     ["décongeler du poisson", "decongeler-un-produit"],
     ["prix de revient", "creer-une-fiche-technique"],
-    ["stock", "faire-un-inventaire-express"],
+    ["stock", "faire-un-inventaire"],
     ["gaspillage", "declarer-une-perte"],
     ["facture edf", "ajouter-une-charge-fixe"],
     ["chiffre d'affaires du mois", "demander-un-chiffre"],
@@ -430,7 +442,7 @@ describe("aide : recherche comme on parle", () => {
     ["changer les horaires d'un serveur", "faire-le-planning"],
     ["comment les salariés voient leur planning", "donner-un-acces-a-un-salarie"],
     ["salarié a perdu son mot de passe", "changer-son-mot-de-passe"],
-    ["déclarer un accident du travail", "tenir-le-registre-de-securite"],
+    ["déclarer un accident du travail", "declarer-un-accident-du-travail"],
     ["j'ai reçu une facture par mail", "deposer-une-facture"],
     ["je n'ai pas reçu ma marchandise", "recevoir-une-livraison"],
     ["produit abîmé remboursement", "demander-un-avoir"],
@@ -442,8 +454,8 @@ describe("aide : recherche comme on parle", () => {
     ["offre spéciale noël google", "publier-une-actualite-google"],
     ["newsletter", "envoyer-une-newsletter"],
     ["signer un document pdf", "modifier-un-pdf"],
-    ["les pompiers viennent", "preparer-un-controle"],
-    ["extincteur", "ranger-les-papiers-du-restaurant"],
+    ["les pompiers viennent", "tenir-le-registre-de-securite"],
+    ["extincteur", "tenir-le-registre-de-securite"],
     ["oublier de relever les températures", "relever-les-temperatures"],
     ["étiquette pour un plat préparé", "imprimer-une-etiquette-dlc"],
     ["refroidir une sauce", "suivre-un-refroidissement"],
@@ -453,7 +465,7 @@ describe("aide : recherche comme on parle", () => {
     ["trouver un fournisseur moins cher", "comparer-les-prix"],
     ["budget nourriture semaine", "fixer-un-budget-dachat"],
     // Tour 3 : questions neuves et CA17-04.
-    ["mon cuisinier s'est coupé", "tenir-le-registre-de-securite"],
+    ["mon cuisinier s'est coupé", "imprimer-le-registre-des-accidents"],
     ["qui travaille demain", "demander-un-chiffre"],
     ["un client a eu une intoxication", "declarer-une-intoxication"],
     ["fermeture annuelle", "indiquer-les-jours-fermes"],
@@ -485,7 +497,7 @@ describe("aide : recherche comme on parle", () => {
     ["prime de noël", "saisir-une-prime"],
     ["signature électronique", "faire-signer-un-contrat"],
     ["salarié malade depuis hier", "poser-une-absence"],
-    ["rupture de stock", "faire-un-inventaire"],
+    ["rupture de stock", "regler-les-seuils-de-stock"],
     ["passer un salarié à temps partiel", "faire-un-avenant"],
     ["frigoriste", "trouver-un-numero-utile"],
     ["fuite d'eau", "signaler-une-panne"],

@@ -168,6 +168,48 @@ describe("appareils connectés", () => {
     expect(mine.map((p) => p.endpoint)).toEqual(["https://push.test/ici", "https://push.test/ici"]);
   });
 
+  // Audit 360°, chantier 18, tour 2 (C18-028) : un téléphone perdu déconnecté seul continuait de recevoir les notifications.
+  it("un seul appareil déconnecté : ses notifications s'arrêtent, sauf si un autre appareil connecté porte le même nom", async () => {
+    await db.delete(schema.pushSubscriptions);
+    const ici = await connect(client.userId, PC);
+    const perdu = await connect(client.userId, {
+      ...PHONE,
+      userAgent: "Mozilla/5.0 (Linux; Android 14) AltairApp/haccp",
+    });
+    const jumeau = await connect(client.userId, PC);
+    const push = (endpoint: string, label: string) => ({
+      userId: client.userId,
+      organizationId: client.org.id,
+      endpoint,
+      p256dh: "p",
+      auth: "a",
+      label,
+    });
+    await db
+      .insert(schema.pushSubscriptions)
+      .values([
+        push("https://push.test/pc", "Chrome sur Windows"),
+        push("https://push.test/perdu", "ALTAIR - HACCP sur Android"),
+        push("https://push.test/ipad", "Safari sur iPhone/iPad"),
+      ]);
+    const restent = async () =>
+      (await db.select().from(schema.pushSubscriptions).where(eq(schema.pushSubscriptions.userId, client.userId)))
+        .map((x) => x.endpoint.split("/").pop())
+        .sort();
+    const { connected } = await listDevices(client.userId, ici.id);
+    const app = connected.find((d) => d.label === "ALTAIR - HACCP sur Android")!;
+    expect(await disconnectDevices(client.userId, ici.id, app.ref, PC)).toBe(1);
+    expect(await alive(perdu.token)).toBe(false);
+    expect(await restent()).toEqual(["ipad", "pc"]);
+    const autre = (await listDevices(client.userId, ici.id)).connected.find((d) => !d.current)!;
+    expect(await disconnectDevices(client.userId, ici.id, autre.ref, PC)).toBe(1);
+    expect(await alive(jumeau.token)).toBe(false);
+    expect(await restent()).toEqual(["ipad", "pc"]);
+    // Repère inconnu : rien n'est fermé ni coupé.
+    expect(await disconnectDevices(client.userId, ici.id, "0".repeat(64), PC)).toBe(0);
+    expect(await restent()).toEqual(["ipad", "pc"]);
+  });
+
   it("oublier : refusé tant que l'appareil est connecté, puis accepté", async () => {
     const phone = await connect(admin.userId, PHONE);
     const pc = await connect(admin.userId, PC);

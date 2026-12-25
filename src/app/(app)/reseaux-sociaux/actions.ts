@@ -9,7 +9,6 @@ import {
   approvePost,
   attachPostImage,
   cancelPost,
-  changeSocialSettings,
   chooseMetaPage,
   disconnectMeta,
   getMetaStatus,
@@ -24,8 +23,10 @@ import {
   scheduleVideoPost,
   updatePost,
 } from "@/lib/services/marketing/social";
+import { saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import type { FormState } from "@/components/ui/action-form";
 import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
 import { asForm, asNumber, asText } from "@/lib/web/action-args";
 
@@ -156,21 +157,34 @@ export async function schedulePhotoAction(_p: FormState, f: FormData): Promise<F
   redirect(programmed(f));
 }
 
-/** Ma photothèque publiée seule : interrupteur, nombre par semaine et heure (les autres réglages restent tels quels). */
-export async function savePhotoAutoAction(_p: FormState, f: FormData): Promise<FormState> {
+/** Publications automatiques d'Instagram et Facebook : jours, heure, sources, et qui valide. */
+export async function saveSocialAutoAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
-    const id = str(f, "establishmentId");
-    await changeSocialSettings(s.ctx, id, () => ({
-      autoPhotos: on(f, "autoPhotos"),
-      photosPerWeek: str(f, "photosPerWeek") || "3",
-      photoTime: str(f, "photoTime") || "12:00",
-    }));
+    const { cancelled } = await saveSocialAuto(s.ctx, str(f, "establishmentId"), {
+      enabled: on(f, "enabled"),
+      networks: f.getAll("networks").map(String),
+      mode: "weekdays",
+      weekdays: f.getAll("weekdays").map(Number),
+      perWeek: Math.max(1, Math.min(7, f.getAll("weekdays").length)),
+      time: str(f, "time"),
+      srcPhotos: on(f, "srcPhotos"),
+      srcClosures: on(f, "srcClosures"),
+      srcBestSellers: on(f, "srcBestSellers"),
+      srcSeasonal: on(f, "srcSeasonal"),
+      srcReviews: on(f, "srcReviews"),
+      requireApproval: str(f, "approval") !== "non",
+    });
+    refresh();
+    return done(
+      cancelled
+        ? `Enregistré. ${cancelled > 1 ? `${cancelled} publications préparées avant sont écartées` : "Une publication préparée avant est écartée"}.`
+        : "Enregistré.",
+    );
   } catch (e) {
     return fail(e);
   }
-  return done("Réglage enregistré.");
 }
 
 /** Choix de la page Facebook quand la personne en administre plusieurs. */
@@ -279,7 +293,7 @@ export async function attachImageAction(id: string, f: FormData): Promise<{ ok: 
   try {
     const file = f.get("image");
     if (!(file instanceof File)) throw new SocialError("Image absente.");
-    await attachPostImage(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+    await attachPostImage(s.ctx, id, await octetsRecus(file));
   } catch (e) {
     const r = fail(e);
     return { ok: false, message: r.message };

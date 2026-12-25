@@ -6,7 +6,8 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
-import { OrderError, assertDeliveryDate } from "@/lib/services/purchasing/orders";
+import { OrderError } from "@/lib/services/purchasing/orders-commun";
+import { assertDeliveryDate } from "@/lib/services/purchasing/orders-lecture";
 import {
   addGroupEstablishment,
   cancelOrderGroup,

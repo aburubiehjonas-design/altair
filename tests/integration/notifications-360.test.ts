@@ -435,7 +435,7 @@ describe("navigateur abonné", () => {
     await removePushSubscription(staff, revenu!);
     expect(await keepPushDevice(staff, web("perdu"), false)).toBeNull();
     // Mot de passe oublié, demandé depuis un appareil inconnu : tout s'éteint.
-    const lien = await createResetToken(db, A.org.id, staff.userId, A.ctx.userId, 3_600_000);
+    const lien = await db.transaction((tx) => createResetToken(tx, A.org.id, staff.userId, A.ctx.userId, 3_600_000));
     await completePasswordReset(lien.token, "EncoreUnBonMotDePasse-44", meta);
     expect(await actifs(staff.userId)).toEqual([]);
   });
@@ -1045,6 +1045,50 @@ describe("e-mails de la nuit (tour 18)", () => {
     await setPreference(staff, { category: "hygiene", channel: "email", enabled: false });
     vi.setSystemTime(new Date("2026-12-24T06:01:00Z"));
     expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 0 });
+  });
+  it("droit ou restaurant retiré dans la nuit : ni e-mail, ni téléphone, ni titre dans le résumé (C13-156)", async () => {
+    const M = schema.memberships,
+      mien = and(eq(M.organizationId, A.org.id), eq(M.userId, staff.userId));
+    const c = await createCompany(A.ctx, { legalName: "Nuit 156" });
+    const est = await createEstablishment(A.ctx, { companyId: c.id, name: "Le Quai" });
+    const quatre = async (href: string) => {
+      await db.delete(O);
+      await db.delete(D);
+      await db.delete(N);
+      sentPushLog.length = 0;
+      at("2026-12-23T01:10:00Z");
+      for (const title of ["Un", "Deux", "Trois", "Quatre"])
+        await dispatchNotification(db, A.org.id, [staff.userId], {
+          category: "hygiene",
+          kind: "acces_conserve",
+          title,
+          href,
+        });
+      await dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: "Planning publié" });
+    };
+    const matin = async () => {
+      vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+      await deliverOutbox(A.org.id);
+      await deliverPendingPush();
+      expect(sentPushLog.map((x) => x.payload.title)).toEqual(["Planning publié"]);
+      expect((await mails()).map((m) => m.subject)).toEqual([expect.stringContaining("Planning")]);
+      expect((await mails()).map((m) => m.text).join()).not.toContain("Quatre");
+    };
+    await savePushSubscription(staff, web("reduit"));
+    try {
+      await quatre("/haccp");
+      await db
+        .update(M)
+        .set({ permissionsRemoved: ["haccp.record", "haccp.manage"] })
+        .where(mien);
+      await matin();
+      await db.update(M).set({ permissionsRemoved: [] }).where(mien);
+      await quatre(`/haccp?e=${est.id}`);
+      await db.update(M).set({ allEstablishments: false }).where(mien);
+      await matin();
+    } finally {
+      await db.update(M).set({ allEstablishments: true, permissionsRemoved: [] }).where(mien);
+    }
   });
   it("silence de nuit arrêté par la personne : l'e-mail part tout de suite", async () => {
     await setPreference(staff, { category: "nuit", channel: "push", enabled: false });

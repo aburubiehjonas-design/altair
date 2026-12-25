@@ -12,6 +12,8 @@ import { depositPiece, setDocumentDates } from "@/lib/services/administratif/adm
 import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
 import {
   accidentsPdf,
+  accidentsToErase,
+  eraseOldAccidents,
   addAccident,
   addSafetyDevice,
   archiveSafetyDevice,
@@ -37,6 +39,7 @@ import {
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { exportEmployeeData } from "@/lib/services/compliance/privacy";
+import { setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
 import { strFromU8, unzipSync } from "fflate";
@@ -196,7 +199,13 @@ describe("registre de sécurité", () => {
         .where(eq(schema.registerEntries.documentId, id));
     // Sans date, rien n'est supposé ; la date ajoutée ensuite suffit.
     expect(await lines()).toEqual([]);
-    expect(await todo()).toHaveLength(1);
+    // Le contrôle reste à refaire, et l'accueil dit quoi faire : donner sa date au rapport (C05-091).
+    expect(await todo()).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/extincteurs : à refaire$/),
+        expect.stringMatching(/date à indiquer$/),
+      ]),
+    );
     await setDocumentDates(A.ctx, id, { issuedOn: T });
     expect(await lines()).toEqual([{ on: T }]);
     expect(await todo()).toEqual([]);
@@ -415,40 +424,37 @@ describe("accident et document unique", () => {
       birthName: "Fictif",
       lastName: "Fictif",
     });
-    const stop = async (kind: "accident_travail" | "accident_trajet", from: number, to: number, status = "acceptee") =>
-      (
-        await db
-          .insert(schema.absenceRequests)
-          .values({
-            organizationId: A.ctx.organizationId,
-            employeeId: p.id,
-            kind,
-            startDate: day(from),
-            endDate: day(to),
-            status,
-            createdBy: A.ctx.userId,
-          })
-          .returning({ id: schema.absenceRequests.id })
-      )[0]!.id;
+    const stop = (kind: "accident_travail" | "accident_trajet", from: number, to: number) =>
+      setAbsence(A.ctx, { employeeId: p.id, date: day(from), until: day(to), kind });
     const todo = async () =>
       (await safetyTodos(A.ctx, { id: e, name: "Bistrot Arrêt" }, { rh: true, multi: false, today: T })).map(
         (t) => `${t.title} ${t.detail}`,
       );
-    // Accident d'avant la version et sa prolongation, trajet, arrêt refusé : rien à relire.
+    // Accident d'avant la version et sa prolongation, trajet : rien à relire.
     await stop("accident_travail", 35, 25);
     await stop("accident_travail", 23, 20);
     await stop("accident_trajet", 10, 8);
-    await stop("accident_travail", 7, 6, "refusee");
+    // Notés il y a longtemps : la déclaration n'est plus rappelée.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+      await tx.execute(
+        sql`UPDATE planning_absences SET created_at = ${back(12).toISOString()}::timestamptz WHERE employee_id = ${p.id}`,
+      );
+    });
     expect(await todo()).toEqual([]);
     expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBeNull();
     await stop("accident_travail", 5, 2);
     const list = await todo();
-    expect(list).toEqual([expect.stringMatching(/à relire après un accident/)]);
+    // Les arrêts viennent d'être notés : le délai de 48 heures se rappelle en premier (C06-151).
+    expect(list).toEqual([
+      expect.stringMatching(/à déclarer sous 48 h/),
+      expect.stringMatching(/à relire après un accident/),
+    ]);
     // Donnée de santé : ni le nom ni la date de l'arrêt.
     expect(list.join()).not.toMatch(/Sacha|Fictif/);
     expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBe(day(30));
     await publishDuerp(A.ctx, e, { note: "Relu après accident", authorName: "Direction Fictive" });
-    expect(await todo()).toEqual([]);
+    expect(await todo()).toEqual([expect.stringMatching(/à déclarer sous 48 h/)]);
   });
 });
 
@@ -804,5 +810,52 @@ describe("registre de sécurité, tour 16", () => {
     await restoreRegisterEntry(A.ctx, first.id);
     await expect(restoreRegisterEntry(A.ctx, last.id)).rejects.toThrow(/déjà au registre, corrigée/);
     await correctRegisterEntry(A.ctx, first.id, { ...kept, organism: "Encore un autre" }, T);
+  });
+});
+
+describe("accidents gardés 5 ans puis effacés à la demande (C06-161)", () => {
+  it("les années finies seulement, sans rien laisser sur la personne, et les numéros continuent", async () => {
+    const e = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot Archives" })).id;
+    const note = (occurredOn: string, personName: string) =>
+      addAccident(
+        A.ctx,
+        {
+          establishmentId: e,
+          employeeId: "",
+          personName,
+          occurredOn,
+          occurredTime: "10:00",
+          place: "Cuisine",
+          circumstances: "Glissade fictive",
+          injury: "Genou fictif",
+          care: "Glace",
+          caregiver: "Alix",
+          witness: "Noa",
+        },
+        "2028-01-02",
+        db,
+      );
+    const [old, cancelled, kept] = [
+      await note("2022-12-31", "Personne Une"),
+      await note("2021-05-04", "Personne Deux"),
+      await note("2023-01-01", "Personne Trois"),
+    ];
+    await cancelAccident(A.ctx, cancelled.id, "Genou fictif de Personne Deux");
+    expect(await accidentsToErase(A.ctx, e, "2027-12-31", db)).toBe(1); // 2022 se garde jusqu'à fin 2027
+    expect((await safetyRegister(A.ctx, e, "2028-01-02")).accidentsToErase).toBe(2);
+    await expect(eraseOldAccidents({ ...A.ctx, role: "viewer" as const }, e, "2028-01-02")).rejects.toThrow(
+      PermissionDeniedError,
+    );
+    expect(await eraseOldAccidents(A.ctx, e, "2028-01-02")).toBe(2);
+    const rows = await db.select().from(schema.accidentRecords).where(eq(schema.accidentRecords.establishmentId, e));
+    expect(rows).toHaveLength(3);
+    expect(JSON.stringify(rows.filter((r) => r.id !== kept.id))).not.toMatch(
+      /Personne|Genou|Glissade|Cuisine|Alix|Noa|Glace/,
+    );
+    expect((await listAccidents(A.ctx, e)).map((r) => r.recordNo)).toEqual([3]);
+    await expect(eraseOldAccidents(A.ctx, e, "2028-01-02")).rejects.toThrow(/Aucun accident/);
+    await expect(cancelAccident(A.ctx, old.id, "Essai")).rejects.toThrow(/effacé/);
+    await expect(restoreAccident(A.ctx, cancelled.id)).rejects.toThrow(/effacé/);
+    expect((await note("2026-01-05", "Personne Quatre")).recordNo).toBe(4);
   });
 });

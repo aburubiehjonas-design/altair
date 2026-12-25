@@ -1,4 +1,5 @@
 /** Registre de sécurité (audit 360°, chantier 06) : règles pures, sans base de données. */
+import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { TOPICS, topicKey } from "./registers";
 
 export const DEVICE_KINDS = [
@@ -52,4 +53,23 @@ export const resultLabel = (c: string | null) => RESULTS.find((r) => r.code === 
  * de l'INRS. Le registre ne remplace jamais la déclaration quand il y a un arrêt ou des soins remboursables.
  */
 export const ACCIDENT_NOTE =
-  "Seulement pour un accident sans arrêt de travail ni soins remboursés. Sinon, déclarez-le sous 48 heures sur net-entreprises.fr. Le registre se garde 5 ans. Ce modèle est à faire valider par un professionnel.";
+  "Notez l'accident dans les 48 heures. Seulement pour un accident sans arrêt de travail ni soins remboursés. Sinon, déclarez-le sous 48 heures sur net-entreprises.fr. Chaque année du registre se garde 5 ans après sa fin. Ce modèle est à faire valider par un professionnel.";
+
+/**
+ * Formations à la sécurité suivies au registre. Seul le certificat de secouriste a une durée proposée : deux ans, relu le
+ * 25/12/2026 sur inrs.fr (sauveteurs secouristes du travail). Pour les autres, le restaurant choisit sa date.
+ */
+export const SAFETY_TRAININGS = [
+  { code: "sst", label: "Sauveteur secouriste du travail (SST)", months: 24 },
+  { code: "incendie", label: "Sécurité incendie et évacuation", months: null },
+  { code: "electrique", label: "Habilitation électrique", months: null },
+  { code: "securite", label: "Autre formation à la sécurité", months: null },
+] as const;
+export type SafetyTraining = (typeof SAFETY_TRAININGS)[number]["code"];
+export const safetyTrainingLabel = (code: string, title?: string) =>
+  code === "securite" && title ? title : (SAFETY_TRAININGS.find((t) => t.code === code)?.label ?? title ?? code);
+/** Date de renouvellement proposée, ou null quand aucune durée n'est connue. */
+export function trainingRenewal(code: SafetyTraining, doneOn: string): string | null {
+  const months = SAFETY_TRAININGS.find((t) => t.code === code)?.months;
+  return months ? addMonthsClamped(doneOn, months) : null;
+}

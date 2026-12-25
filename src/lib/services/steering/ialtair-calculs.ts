@@ -47,6 +47,7 @@ import {
   autonomie,
   tenirSiBaisse,
   produitsAchetes,
+  chargePasse,
   parCouvert,
   prixAchat,
   serieDeJours,
@@ -669,6 +670,36 @@ async function gain(d: Demande, c: De<"gain">): Promise<Bloc> {
   });
 }
 
+/** « Combien je gagne sur 1 000 € de ventes ? » : la part moyenne, toutes charges payées, du dernier mois fini. */
+async function resteSur(d: Demande, c: De<"reste_sur">): Promise<Bloc> {
+  const p = moisFini(d);
+  const r = await getOperatingResult(d.ctx, d.ids, p.period);
+  const connu = !absent(r.operatingResult) && !absent(r.revenueHt) && !Money.of(r.revenueHt.value!).isZero();
+  const m = Money.of(c.montant);
+  const taux = connu ? Money.of(r.operatingResult.value!).amount.div(Money.of(r.revenueHt.value!).amount) : null;
+  const reste = taux ? m.mul(taux).round() : null;
+  const manque = r.missingCategories.length > 0;
+  return blocChiffres("resultat", d, p, {
+    titre: `Ce qu'il reste sur ${formatEUR(m)} de ventes`,
+    texte: !reste
+      ? `Je ne peux pas le calculer : il manque les ventes ou les charges de ${p.dit}.`
+      : reste.isNegative()
+        ? `Rien : en ${p.dit}, ${formatEUR(m)} HT de ventes vous ont coûté ${formatEUR(reste.negate())} de plus qu'ils n'ont rapporté.`
+        : `Environ ${formatEUR(reste)}, avant impôt, une fois tout payé : marchandises, équipe, loyer et autres charges, comme en ${p.dit}.`,
+    points: reste
+      ? [
+          "C'est une moyenne. Une vente de plus rapporte davantage, car le loyer est déjà payé : demandez « Si je fais 1 000 € de plus ? ».",
+        ]
+      : [],
+    chiffres: connu ? [{ figure: r.operatingResult }, { figure: r.revenueHt }] : [],
+    certitude: connu ? "partielle" : "absente",
+    aSavoir: manque
+      ? ["Des charges de ce mois ne sont pas encore saisies : le vrai reste est sans doute plus bas."]
+      : [],
+    liens: [lienPeriode(d, "/finance/resultat", "Voir le résultat", p)],
+  });
+}
+
 /** « Mes achats moyens par mois » : les mois finis de la période, ou des douze derniers mois. */
 async function achatsParMois(d: Demande): Promise<Bloc> {
   const debut = monthOf(d.today).from;
@@ -891,18 +922,32 @@ async function partJours(d: Demande, c: De<"part_jours">): Promise<Bloc> {
   });
 }
 
+/** Ces ventes en nombre de couverts, au ticket HT de la période lue ; rien si la caisse ne transmet pas les couverts. */
+function enCouverts(ca: Money, r: Awaited<ReturnType<typeof profitability>>["result"]): string | null {
+  if (absent(r.covers) || absent(r.revenueHt) || !toDecimal(r.revenueHt.value!).gt(0)) return null;
+  const n = ca.amount.times(toDecimal(r.covers.value!)).div(toDecimal(r.revenueHt.value!));
+  return n.gt(0)
+    ? n
+        .toDecimalPlaces(0, D.ROUND_UP)
+        .toString()
+        .replace(/\B(?=(\d{3})+$)/g, " ")
+    : null;
+}
+
 /** « Combien de CA pour financer un salaire de 2 500 € ? » : la dépense, divisée par ce que laissent 100 € de ventes. */
 async function financer(d: Demande, c: Omit<De<"financer">, "genre">, dont?: string): Promise<Bloc> {
   const p = moisFini(d);
-  const { breakEven } = await profitability(d.ctx, d.ids, p.period, {});
+  const { breakEven, result: r } = await profitability(d.ctx, d.ids, p.period, {});
   const taux = breakEven.contributionMarginRate;
   const m = Money.of(c.montant);
   const connu = !absent(taux) && toDecimal(taux.value!).gt(0);
   const part = connu ? toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1) : null;
+  const ca = part ? Money.of(m.amount.div(part).toFixed(2)) : null;
+  const couverts = ca && enCouverts(ca, r);
   return blocChiffres("seuil", d, p, {
     titre: `Ventes pour financer ${formatEUR(m)}`,
-    texte: part
-      ? `${dont ?? ""}Il faut environ ${formatEUR(Money.of(m.amount.div(part).toFixed(2)))} HT de ventes ${dont ? "" : "en plus "}pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
+    texte: ca
+      ? `${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
       : `Je ne peux pas le calculer : il manque les ventes ou les achats de ${p.dit}.`,
     points: part
       ? [`Sur 100 € vendus en ${p.dit}, ${valeur(taux)} restaient après les marchandises et les commissions.`]
@@ -931,15 +976,11 @@ async function pourGagner(d: Demande, c: De<"gagner">): Promise<Bloc> {
         .add(Money.of(cible.amount.div(toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1)).toFixed(2)))
         .round()
     : null;
-  const servis = absent(r.covers) || absent(r.revenueHt) ? null : toDecimal(r.covers.value!);
-  const couverts =
-    ca && servis?.gt(0) && toDecimal(r.revenueHt.value!).gt(0)
-      ? ca.amount.times(servis).div(toDecimal(r.revenueHt.value!)).toDecimalPlaces(0, D.ROUND_UP).toString()
-      : null;
+  const couverts = ca && enCouverts(ca, r);
   return blocChiffres("seuil", d, p, {
     titre: `Ventes pour gagner ${formatEUR(cible)} en un mois`,
     texte: ca
-      ? `Il faut environ ${formatEUR(ca)} HT de ventes dans le mois${couverts ? `, soit ${couverts.replace(/\B(?=(\d{3})+$)/g, " ")} couverts` : ""}, avec les charges de ${p.dit}.`
+      ? `Il faut environ ${formatEUR(ca)} HT de ventes dans le mois${couverts ? `, soit ${couverts} couverts` : ""}, avec les charges de ${p.dit}.`
       : `Je ne peux pas le calculer : il manque des ventes, des achats ou des charges en ${p.dit}.`,
     points: ca
       ? [
@@ -1095,7 +1136,7 @@ export const sujetDuCalcul = (
   if (c.genre === "postes" || c.genre === "plafond" || c.genre === "ca_pour_part") return c.sujet;
   if (c.genre === "gagner" || c.genre === "financer" || c.genre === "couvrir") return "seuil";
   if (c.genre === "ticket_pour" || c.genre === "couverts_a") return "couverts";
-  if (c.genre === "gain") return "resultat";
+  if (c.genre === "gain" || c.genre === "reste_sur") return "resultat";
   if (c.genre === "unites") return "ca";
   if (c.genre === "achats_par_mois" || c.genre === "produits_achetes") return "achats";
   if (c.genre === "tickets") return "caisse";
@@ -1113,6 +1154,7 @@ export const sujetDuCalcul = (
   if (c.genre === "par_couvert") return "couverts";
   if (c.genre === "prix_achat")
     return desSalaires(c.quoi) ? "personnel" : toutesLesCharges(c.quoi) || chargeDite(c.quoi) ? "charges" : "achats";
+  if (c.genre === "charge_passe") return "charges";
   if (c.genre === "autonomie" || c.genre === "tenir_baisse") return "tresorerie";
   if (c.genre === "fermer") return "resultat";
   return "ca";
@@ -1162,6 +1204,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return joursFeries(d);
     case "battre":
       return battre(d, c);
+    case "charge_passe":
+      return chargePasse(d, c);
     case "rythme_vise":
       return rythmeVise(d, c);
     case "hors":
@@ -1212,6 +1256,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return unitesEnPlus(d, c);
     case "gain":
       return gain(d, c);
+    case "reste_sur":
+      return resteSur(d, c);
     case "achats_par_mois":
       return achatsParMois(d);
   }

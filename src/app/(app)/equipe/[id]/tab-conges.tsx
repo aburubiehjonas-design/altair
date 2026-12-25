@@ -4,7 +4,7 @@ import { Palmtree, Timer } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { leaveDetail } from "@/lib/services/team/leave";
 import { fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
-import { absenceLabel } from "@/lib/team/planning";
+import { absenceSpans, absenceLabel } from "@/lib/team/planning";
 import { Alert } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { EmptyRows, Section, pillButton, softTable } from "./fiche-parts";
@@ -43,7 +43,8 @@ export function Stat({
 export async function CongesTab({ ctx, employeeId }: { ctx: AccessContext; employeeId: string }) {
   const { row, leaves, today } = await leaveDetail(ctx, employeeId);
   const { cp, rc } = row;
-  const recent = [...leaves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
+  // Une semaine de congés tient sur une ligne au lieu de sept.
+  const recent = absenceSpans(leaves).reverse().slice(0, 15);
   return (
     <div className="space-y-6">
       <Section
@@ -62,7 +63,7 @@ export async function CongesTab({ ctx, employeeId }: { ctx: AccessContext; emplo
               : "Aucun contrat ouvrant droit aux congés n'est enregistré sur la fiche."}
           </Alert>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5" data-leave-summary>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-leave-summary>
             <Stat label="Solde total" v={fmtDays(cp.total)} negative={isNegative(cp.total)} />
             <Stat
               label="Acquis N"
@@ -95,10 +96,10 @@ export async function CongesTab({ ctx, employeeId }: { ctx: AccessContext; emplo
               </thead>
               <tbody>
                 {recent.map((a) => (
-                  <tr key={a.id}>
+                  <tr key={`${a.from}${a.kind}${a.part}`}>
                     <td className="num">
-                      {fr(a.date)}
-                      {a.date > today && <span className="ml-2 text-xs text-muted">à venir</span>}
+                      {a.from === a.to ? fr(a.from) : `du ${fr(a.from).slice(0, 5)} au ${fr(a.to)}`}
+                      {a.from > today && <span className="ml-2 text-xs text-muted">à venir</span>}
                     </td>
                     <td>
                       {absenceLabel(a.kind)}

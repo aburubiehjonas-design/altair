@@ -22,6 +22,7 @@ export function ReplyBox({
   return (
     <div className="space-y-2">
       <textarea
+        dir="auto"
         id="reply"
         name={name}
         aria-label="Votre réponse à l'avis"

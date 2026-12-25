@@ -4,6 +4,7 @@
  * les comptes tenus par un robot sont fermés. ALTAIR prépare et sonne ; une personne appuie sur Publier.
  */
 import { PHOTO_LIBRARY_MAX, newestUnusedFirst } from "@/lib/social/photo-order";
+import { dejaFait } from "@/lib/marketing/deja-fait";
 import { CHANGE_AVANT_SAISIE, CHANGE_AVANT_VALIDATION, versionXhs } from "@/lib/marketing/version-vue";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -13,11 +14,13 @@ import { DomainError } from "@/lib/errors";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
+import { mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { closedDays, PHOTO_REMOVED, photoRemoved } from "@/lib/services/marketing/post-facts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { imageLooksWhole, addDaysIso, isHHMM, parisDay, parisInstant } from "@/lib/social/rules";
-import { photoSubject } from "@/lib/google-posts/rules";
+import { isoWeekday, photoSubject } from "@/lib/google-posts/rules";
 import { openingHours } from "@/lib/seo/rules";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { toDecimal } from "@/lib/finance";
@@ -25,7 +28,6 @@ import type { Figure } from "@/lib/finance/data-status";
 import { dishInChinese, dishKey } from "@/lib/xiaohongshu/dishes";
 import {
   AUTO_TIME,
-  AUTO_WEEKDAYS,
   FRENCH_STYLES,
   METRICS,
   PHOTOS_MAX,
@@ -40,7 +42,6 @@ import {
   parseCount,
   parseProfile,
   propose,
-  weekdayOf,
   type Metric,
   type Subject,
   type XhsFacts,
@@ -71,6 +72,9 @@ const DEFAULTS = {
   autoInstagram: false,
   remindPublish: true,
   remindComments: true,
+  autoReady: false,
+  autoWeekdays: [2, 5] as number[],
+  autoTime: AUTO_TIME,
   menuZh: false,
   alipay: false,
   dishNames: {} as Record<string, string>,
@@ -165,6 +169,7 @@ const AUTO_KEYS = [
   "autoInstagram",
   "remindPublish",
   "remindComments",
+  "autoReady",
 ] as const;
 const FACT_KEYS = ["menuZh", "alipay"] as const;
 export type XhsSettings = Partial<Record<(typeof AUTO_KEYS)[number] | (typeof FACT_KEYS)[number], boolean>>;
@@ -176,11 +181,22 @@ export async function saveXhsSettings(
   input: XhsSettings,
   now = new Date(),
   dbx: DB = defaultDb,
+  /** Jours (1 = lundi) et heure des publications avec photo ; absent : inchangés. */
+  rhythm?: { weekdays: number[]; time: string },
 ) {
   assertPermission(ctx, "marketing.manage");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const set: XhsSettings = {};
+  const set: XhsSettings & { autoWeekdays?: number[]; autoTime?: string } = {};
+  if (rhythm) {
+    const days = [...new Set(rhythm.weekdays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort();
+    if (!days.length) throw new XiaohongshuError("Choisissez au moins un jour.");
+    if (!isHHMM(rhythm.time)) throw new XiaohongshuError("Heure incomplète : écrivez-la comme 18:30.");
+    set.autoWeekdays = days;
+    set.autoTime = rhythm.time;
+  }
   for (const k of [...AUTO_KEYS, ...FACT_KEYS]) if (typeof input[k] === "boolean") set[k] = input[k];
+  // Sans validation, la sonnerie est le seul signal : elle ne peut pas être coupée.
+  if (set.autoReady) set.remindPublish = true;
   if (!Object.keys(set).length) return;
   await dbx.transaction(async (tx) => {
     const before = await loadProfile(ctx.organizationId, e.id, tx);
@@ -204,35 +220,6 @@ export async function saveXhsSettings(
 }
 
 /* ──────────────── Faits du restaurant ──────────────── */
-
-/** Jours de fermeture connus entre deux dates : calendrier des réservations et fermetures notées dans HACCP. */
-async function closedDays(organizationId: string, establishmentId: string, from: string, to: string, dbx: DB) {
-  const X = schema.reservationExceptions,
-    H = schema.haccpDaySettings;
-  const [exceptions, [haccp]] = await Promise.all([
-    dbx
-      .select({ day: X.day })
-      .from(X)
-      .where(
-        and(
-          eq(X.organizationId, organizationId),
-          eq(X.establishmentId, establishmentId),
-          eq(X.closed, true),
-          isNull(X.serviceId),
-          gte(X.day, from),
-          lte(X.day, to),
-        ),
-      ),
-    dbx
-      .select({ closures: H.closures })
-      .from(H)
-      .where(and(eq(H.organizationId, organizationId), eq(H.establishmentId, establishmentId))),
-  ]);
-  const days = new Set(exceptions.map((x) => String(x.day)));
-  for (const c of Array.isArray(haccp?.closures) ? haccp.closures : [])
-    for (let d = c.from < from ? from : c.from; d <= c.to && d <= to; d = addDaysIso(d, 1)) days.add(d);
-  return [...days].sort();
-}
 
 async function loadFacts(
   organizationId: string,
@@ -592,13 +579,13 @@ async function move(
   assertPermission(ctx, "marketing.manage");
   return dbx.transaction(async (tx) => {
     const r = await loadPost(ctx, id, tx, true);
+    // Ligne tenue : l'état lu ici est encore le bon à l'écriture. Dire ce qui s'est passé, pas « a changé d'état ».
+    if (!from.includes(r.status as XhsStatus)) throw new XiaohongshuError(dejaFait("publication", r.status));
     const set = change(r, await loadProfile(ctx.organizationId, r.establishmentId, tx));
-    const done = await tx
+    await tx
       .update(P)
       .set({ ...set, updatedAt: now })
-      .where(and(eq(P.id, r.id), inArray(P.status, [...from])))
-      .returning({ id: P.id });
-    if (!done.length) throw new XiaohongshuError("Cette publication a déjà changé d'état : rechargez la page.");
+      .where(eq(P.id, r.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -773,7 +760,7 @@ export async function saveXhsStats(
   }
   assertPermission(ctx, "marketing.manage");
   await dbx.transaction(async (tx) => {
-    const r = await loadPost(ctx, id, tx);
+    const r = await loadPost(ctx, id, tx, true);
     if (r.status !== "publiee") throw new XiaohongshuError("Cette publication n'est pas encore publiée.");
     await tx
       .update(P)
@@ -898,13 +885,16 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
   let total = 0;
   for (const { f, name } of list) {
     try {
-      const n = await prepareFor(f, now, dbx);
+      const { n, held } = await prepareFor(f, now, dbx);
+      const ready = f.autoReady && !held;
       total += n;
       if (n)
         await notify(dbx, f.organizationId, await managers(f.organizationId, f.establishmentId, dbx), {
           kind: "xiaohongshu_a_valider",
-          title: `${n} publication${n > 1 ? "s" : ""} Xiaohongshu à valider`,
-          body: `${name} : relisez, puis validez ou annulez.`,
+          title: `${n} publication${n > 1 ? "s" : ""} Xiaohongshu ${ready ? (n > 1 ? "prêtes" : "prête") : "à valider"}`,
+          body: ready
+            ? `${name} : le téléphone sonnera à l'heure de publier.`
+            : `${name} : relisez, puis validez ou annulez.`,
           href: `/xiaohongshu?e=${f.establishmentId}`,
         });
     } catch (e) {
@@ -925,7 +915,7 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
   return total;
 }
 
-async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise<number> {
+async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise<{ n: number; held: number }> {
   const org = f.organizationId,
     est = f.establishmentId,
     today = parisDay(now);
@@ -952,8 +942,10 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     return null;
   };
   const queue = await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx);
-  const fallback = queue[0]?.id ?? null;
-  let n = 0;
+  // Photo d'un verre : jamais pour illustrer une fermeture ou un menu.
+  const fallback = (queue.find((q) => !mentionsAlcohol(q.title)) ?? queue[0])?.id ?? null;
+  let n = 0,
+    held = 0;
   const add = async (source: string, key: string, subject: Subject, media: string[], day: string, time: string) => {
     if (!media.length) return false;
     const t = propose(subject, facts);
@@ -974,6 +966,11 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
       )
     )
       return false;
+    // Alcool dans le texte ou la photo : une personne relit avant la sonnerie (C04-217).
+    const ready =
+      f.autoReady &&
+      !mentionsAlcohol(t.fr) &&
+      !media.some((id) => mentionsAlcohol(queue.find((q) => q.id === id)?.title));
     const done = await dbx.transaction(async (tx) => {
       const [r] = await tx
         .insert(P)
@@ -990,7 +987,8 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
           hashtags: t.selected,
           mediaIds: media.slice(0, PHOTOS_MAX),
           scheduledAt: at,
-          status: "a_valider",
+          status: ready ? "prete" : "a_valider",
+          remindAt: ready ? at : null,
         })
         .onConflictDoNothing()
         .returning({ id: P.id });
@@ -1001,12 +999,13 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
         action: "xiaohongshu.post_auto",
         entityType: "xiaohongshu_post",
         entityId: r.id,
-        after: { source, sourceKey: key, scheduledAt: at.toISOString() },
+        after: { source, sourceKey: key, scheduledAt: at.toISOString(), ready },
       });
       return true;
     });
     if (done) {
       n++;
+      if (f.autoReady && !ready) held++;
       taken.add(day);
     }
     return done;
@@ -1086,18 +1085,42 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
       if (!first || known.has(`instagram|${s.id}`)) continue;
       const day = freeDay();
       const media = s.mediaIds.filter((id) => queue.some((q) => q.id === id));
-      if (day) await add("instagram", s.id, subjectOf(first), media, day, AUTO_TIME);
+      if (day) await add("instagram", s.id, subjectOf(first), media, day, f.autoTime);
     }
   }
   if (f.autoPhotos) {
-    const day = [1, 2, 3, 4].map((i) => addDaysIso(today, i)).find((d) => AUTO_WEEKDAYS.includes(weekdayOf(d)));
+    const day = [1, 2, 3, 4].map((i) => addDaysIso(today, i)).find((d) => f.autoWeekdays.includes(isoWeekday(d)));
     if (day && open(day) && !taken.has(day) && !known.has(`photo|${day}`)) {
       // Relu après les autres sources : une photo qu'elles viennent de prendre n'est plus « jamais utilisée ».
       const photo = (await photoQueue(org, est, 1, dbx)).find((q) => !q.lastUse);
-      if (photo) await add("photo", day, subjectOf(photo), [photo.id], day, AUTO_TIME);
+      if (photo) await add("photo", day, subjectOf(photo), [photo.id], day, f.autoTime);
     }
   }
-  return n;
+  return { n, held };
+}
+
+/** Prête sans que personne l'ait relue : le calendrier ou les photos ont-ils changé depuis (C04-211, C04-216) ? Le texte est en chinois, l'erreur ne se voit pas. */
+async function changedSince(
+  p: {
+    org: string;
+    est: string;
+    source: string;
+    sourceKey: string | null;
+    approvedBy: string | null;
+    mediaIds: string[];
+  },
+  now: Date,
+  dbx: DB,
+): Promise<string | null> {
+  if (p.source === "manuel" || p.approvedBy) return null;
+  if (await photoRemoved(p.org, p.mediaIds, dbx)) return PHOTO_REMOVED;
+  const today = parisDay(now);
+  const closed = await closedDays(p.org, p.est, today, addDaysIso(today, 30), dbx);
+  if (p.source === "fermeture")
+    return p.sourceKey && p.sourceKey >= today && !closed.includes(p.sourceKey)
+      ? "La fermeture annoncée n'est plus dans le calendrier."
+      : null;
+  return closed.includes(today) ? "Le restaurant est fermé aujourd'hui." : null;
 }
 
 /** Sonneries dues : « C'est l'heure de publier » et « Regardez les commentaires ». Chacune ne sonne qu'une fois. */
@@ -1111,6 +1134,10 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
     step: P.commentsStep,
     at: P.scheduledAt,
     publishedAt: P.publishedAt,
+    source: P.source,
+    sourceKey: P.sourceKey,
+    approvedBy: P.approvedBy,
+    mediaIds: P.mediaIds,
     name: E.name,
     remindPublish: F.remindPublish,
     remindComments: F.remindComments,
@@ -1137,13 +1164,33 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
   let sent = 0;
   for (const p of toPublish) {
     try {
+      const why = await changedSince(p, now, dbx);
       await dbx.transaction(async (tx) => {
         const [mine] = await tx
           .update(P)
-          .set({ remindAt: null })
+          .set({ remindAt: null, ...(why ? { status: "a_valider", updatedAt: now } : {}) })
           .where(and(eq(P.id, p.id), eq(P.status, "prete"), lte(P.remindAt, now)))
           .returning({ id: P.id });
-        if (!mine || p.remindPublish === false) return;
+        if (!mine) return;
+        if (why) {
+          await writeAudit(tx, {
+            organizationId: p.org,
+            userId: null,
+            action: "xiaohongshu.post_held",
+            entityType: "xiaohongshu_post",
+            entityId: p.id,
+            after: { status: "a_valider", reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
+          });
+          await notify(tx, p.org, await managers(p.org, p.est, tx), {
+            kind: "xiaohongshu_a_valider",
+            title: "Ne publiez pas encore sur Xiaohongshu",
+            body: `${p.name} : ${p.label}. ${why}`,
+            href: `/xiaohongshu?e=${p.est}`,
+          });
+          sent++;
+          return;
+        }
+        if (p.remindPublish === false) return;
         await notify(tx, p.org, await managers(p.org, p.est, tx), {
           kind: "xiaohongshu_publier",
           title: "C'est l'heure de publier",

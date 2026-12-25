@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createSession, login } from "@/lib/services/core/auth";
 import { setPreference } from "@/lib/services/core/notification-center";
-import { PASSWORD_CHECK_MAX, changeLogin, changePassword } from "@/lib/services/account/account";
+import { PASSWORD_CHECK_MAX, changeLogin, changePassword, confirmOwnPassword } from "@/lib/services/account/account";
 import { accountOverview, deleteMyAccount, exportMyAccount, renameAccount } from "@/lib/services/account/my-account";
 import { disconnectDevices, listDevices } from "@/lib/services/account/connected-devices";
 import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
@@ -41,7 +41,7 @@ const openLinks = (id: string) =>
     .select()
     .from(schema.accountInvites)
     .where(and(eq(schema.accountInvites.userId, id), isNull(schema.accountInvites.usedAt)));
-const resetLink = (t: Tenant) => createResetToken(db, t.org.id, t.userId, t.userId, 60_000);
+const resetLink = (t: Tenant) => db.transaction((tx) => createResetToken(tx, t.org.id, t.userId, t.userId, 60_000));
 const sessionOf = async (t: Tenant, ua: string) => {
   const { token } = await createSession(t.userId, { ip: "203.0.113.9", userAgent: ua });
   expect(token).toBeTruthy();
@@ -229,6 +229,17 @@ describe("Supprimer mon compte", () => {
   });
 });
 
+it("accès retiré partout : la personne copie encore ses données et supprime son compte, avec une trace (C18-047)", async () => {
+  const staff = await makeTenant("Ancienne", "manager");
+  await db.delete(schema.memberships).where(eq(schema.memberships.userId, staff.userId));
+  expect((await accountOverview(staff.userId)).deletion).toBe("possible");
+  expect((await exportMyAccount(staff.userId, meta)).rows[1]![1]).toBe("E-mail");
+  await deleteMyAccount(staff.userId, { password: PW, confirm: "SUPPRIMER" }, meta);
+  expect((await userRow(staff.userId)).email).toMatch(/@altair\.invalid$/);
+  const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, staff.userId));
+  expect(logs.filter((l) => l.action === "account.deleted")).toMatchObject([{ organizationId: null }]);
+});
+
 it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel accès ouvert par l'employeur", async () => {
   const boss = await makeTenant("Employeur");
   const co = await createCompany(boss.ctx, { legalName: "Société fictive" });
@@ -249,10 +260,39 @@ it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel a
   });
   const g = await grantEmployeeAccess(boss.ctx, fiche);
   const { userId } = await acceptInvite(g.token!, PW, meta);
-  await db.insert(schema.aiConversations).values({ organizationId: boss.org.id, userId, title: "Ma question" });
+  await db.insert(schema.aiConversations).values({ organizationId: boss.org.id, userId, title: "Conversation vide" });
+  const [conv] = await db
+    .insert(schema.aiConversations)
+    .values({ organizationId: boss.org.id, userId, title: "Ma question" })
+    .returning();
+  const message = (role: string, content: string, at: string) => ({
+    organizationId: boss.org.id,
+    conversationId: conv!.id,
+    role,
+    content,
+    createdAt: new Date(at),
+  });
+  await db
+    .insert(schema.aiMessages)
+    .values([
+      message("user", "r".repeat(40_000), "2026-12-25T10:01:00Z"),
+      message("user", "Quand suis-je en congé ?", "2026-12-25T10:00:00Z"),
+    ]);
   expect((await accountOverview(userId)).employee).toBe(true);
   await expect(renameAccount(userId, { name: "Autre Nom" }, meta)).rejects.toThrow(/fiche salarié/);
-  expect(JSON.stringify((await exportMyAccount(userId, meta)).rows)).toContain("Ma question");
+  // Toute la conversation, dans l'ordre, sans dépasser ce qu'une cellule Excel accepte (C18-029).
+  const copie = (await exportMyAccount(userId, meta)).rows.filter((r) => r[0] === "Conversation avec IA.LTAIR");
+  expect(copie.map((r) => [r[1], r[2]?.slice(0, 32)])).toEqual(
+    expect.arrayContaining([
+      ["Conversation vide", undefined],
+      ["Ma question", "Vous : Quand suis-je en congé ?"],
+      ["Ma question", `Vous : ${"r".repeat(25)}`],
+    ]),
+  );
+  expect(copie.findIndex((r) => r[2]?.startsWith("Vous : Quand"))).toBeLessThan(
+    copie.findIndex((r) => r[2]?.startsWith("Vous : rrr")),
+  );
+  expect(Math.max(...copie.map((r) => r[2]?.length ?? 0))).toBeLessThan(32_767);
 
   await deleteMyAccount(userId, { password: PW, confirm: "SUPPRIMER" }, meta);
   expect(await db.select().from(schema.aiConversations).where(eq(schema.aiConversations.userId, userId))).toEqual([]);
@@ -278,4 +318,52 @@ it("rien de tout cela pendant une assistance ALTAIR", async () => {
   } finally {
     assistance.on = false;
   }
+});
+
+it("C18-039 : en assistance, identifiant et mot de passe restent à la personne, sans user ses essais", async () => {
+  const t = await makeTenant("AssistMdp");
+  const before = await userRow(t.userId);
+  assistance.on = true;
+  try {
+    // Autant de refus que d'essais permis : ALTAIR ne peut pas bloquer le client.
+    for (let i = 0; i <= PASSWORD_CHECK_MAX; i++)
+      await expect(
+        changePassword(t.userId, { current: "Mauvais-Essai-1", next: NEW, keepSessionId: "x" }, meta),
+      ).rejects.toThrow("assistance");
+    await expect(
+      changeLogin(t.userId, { current: PW, email: "pris@exemple.test", username: "" }, meta),
+    ).rejects.toThrow("assistance");
+    await expect(confirmOwnPassword(t.userId, PW)).rejects.toThrow("assistance");
+  } finally {
+    assistance.on = false;
+  }
+  const after = await userRow(t.userId);
+  expect([after.passwordHash, after.email]).toEqual([before.passwordHash, before.email]);
+  await expect(
+    changePassword(t.userId, { current: "Mauvais-Essai-1", next: NEW, keepSessionId: "x" }, meta),
+  ).rejects.toThrow("Mot de passe actuel incorrect");
+});
+
+it("copie des données : année écrite, gestes de l'équipe ALTAIR signalés, coupure annoncée (C18-040 à C18-042)", async () => {
+  const t = await makeTenant("GrosseCopie");
+  const geste = { organizationId: t.org.id, userId: t.userId, entityType: "x", ip: "198.51.100.7" };
+  await db.insert(schema.auditLog).values([
+    { ...geste, action: "account.renamed", source: "assistance", createdAt: new Date("2024-03-05T09:30:00Z") },
+    { ...geste, action: "account.renamed", source: "web", createdAt: new Date("2024-03-05T09:31:00Z") },
+  ]);
+  const journal = (await exportMyAccount(t.userId, meta)).rows.filter((r) => r[3]?.startsWith("05/03/2024"));
+  expect(journal.map((r) => [/fait par l'équipe ALTAIR/.test(r[1]!), r[2]])).toEqual([
+    [false, "198.51.100.7"],
+    [true, null],
+  ]);
+
+  const [conv] = await db
+    .insert(schema.aiConversations)
+    .values({ organizationId: t.org.id, userId: t.userId, title: "Longue" })
+    .returning();
+  await db.execute(sql`insert into ai_messages (organization_id, conversation_id, role, content)
+    select ${t.org.id}, ${conv!.id}, 'user', 'm' || g from generate_series(1, 20001) g`);
+  const copie = (await exportMyAccount(t.userId, meta)).rows.filter((r) => r[0] === "Conversation avec IA.LTAIR");
+  expect(copie).toHaveLength(20_001);
+  expect(copie.at(-1)![1]).toMatch(/Seuls les 20.000 messages les plus récents sont repris/);
 });

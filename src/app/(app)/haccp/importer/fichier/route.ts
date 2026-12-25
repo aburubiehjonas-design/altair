@@ -1,3 +1,4 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
@@ -24,11 +25,12 @@ export async function GET(req: Request) {
       bytes,
       ip: requestIp(req),
     });
-    const ascii = f.fileName.replace(/[^\w. -]/g, "_");
+    const name = nomSur(f.fileName, f.mime);
+    const ascii = name.replace(/[^\w. -]/g, "_");
     return new Response(bytes, {
       headers: {
         "Content-Type": f.mime,
-        "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.fileName)}`,
+        "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
       },

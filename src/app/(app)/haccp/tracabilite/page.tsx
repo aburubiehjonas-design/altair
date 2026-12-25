@@ -2,19 +2,19 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { receptionChoices } from "@/lib/services/haccp/haccp";
-import { UNIDENTIFIED_TRACE_LABEL, listTraces } from "@/lib/services/haccp/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL, tracePage } from "@/lib/services/haccp/haccp-trace";
 import { TRACE_USAGES, traceUsageLabel } from "@/lib/haccp/rules";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { Pager } from "@/components/ui/pager";
-import { pageDemandee } from "@/lib/format/pagination";
 import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtLabelTime } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
 import { TraceForm } from "./trace-form";
 import { TracePhotos } from "./photo-picker";
@@ -42,21 +42,16 @@ export default async function TracePage({
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const today = todayParis();
   const period = { from: minus(today, q ? 3 * 365 : 30), to: today };
-  const [rows, choices] = est
+  const completerId = typeof sp.completer === "string" ? sp.completer : null;
+  const [registre, choices] = est
     ? await Promise.all([
-        listTraces(s.ctx, [est.id], period, { search: q || null }),
+        tracePage(s.ctx, est.id, period, { search: q || null, page: sp.p, size: PAGE_SIZE, completeId: completerId }),
         canRecord ? receptionChoices(s.ctx) : null,
       ])
-    : [[], null];
+    : [null, null];
   // H-08 (audit v0.429) : la rafale d'abord, la photo tout de suite ; le détail se complète plus tard.
   const mode = sp.mode === "detaillee" ? "detaillee" : "rafale";
-  const completerId = typeof sp.completer === "string" ? sp.completer : null;
-  const toComplete = completerId
-    ? (rows.find((t) => t.id === completerId && t.productLabel === UNIDENTIFIED_TRACE_LABEL) ?? null)
-    : null;
-  const { page, pages, debut } = pageDemandee(sp.p, rows.length, PAGE_SIZE);
-  const shown = rows.slice(debut, debut + PAGE_SIZE);
-  const pending = rows.filter((t) => !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL).length;
+  const { rows: shown = [], total = 0, pending = 0, page = 1, pages = 1, toComplete = null } = registre ?? {};
   const tab = (m: string, label: string) => (
     <Link
       href={`/haccp/tracabilite?e=${est?.id}&mode=${m}`}
@@ -143,7 +138,11 @@ export default async function TracePage({
           )}
           <Card id="registre" className="scroll-mt-20 min-w-0 xl:self-start">
             <CardTitle
-              hint={q ? "3 dernières années" : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`}
+              hint={
+                q
+                  ? `3 dernières années${total ? ` · ${pluriel(total, "étiquette")}` : ""}`
+                  : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`
+              }
             >
               {q ? `Recherche « ${q} »` : "Étiquettes enregistrées"}
             </CardTitle>
@@ -151,6 +150,7 @@ export default async function TracePage({
               <input type="hidden" name="e" value={est.id} />
               <input
                 name="q"
+                {...SEARCH_INPUT}
                 defaultValue={q}
                 maxLength={80}
                 aria-label="Rechercher un produit ou un lot"
@@ -164,7 +164,7 @@ export default async function TracePage({
                 Rechercher
               </button>
             </form>
-            {!rows.length ? (
+            {!total ? (
               <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette enregistrée"}>
                 Rien pour l&apos;instant.
               </EmptyState>

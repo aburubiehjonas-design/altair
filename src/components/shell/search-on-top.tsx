@@ -11,13 +11,31 @@ const CHAMPS = [
 /** Recherche envoyée par « Entrée » : la page suivante remonte le champ. Seulement un témoin, jamais les mots cherchés. */
 const TEMOIN = "altair-recherche-envoyee";
 
+/** Lit le témoin, et l'écrit si demandé. Safari et Chrome peuvent interdire cette mémoire (« Bloquer tous les cookies ») : sans témoin, seul le champ ne remonte pas. */
+function temoin(ecrit?: string): string | null {
+  try {
+    const lu = sessionStorage.getItem(TEMOIN);
+    if (ecrit) sessionStorage.setItem(TEMOIN, ecrit);
+    return lu;
+  } catch {
+    return null;
+  }
+}
+function effaceTemoin() {
+  try {
+    sessionStorage.removeItem(TEMOIN);
+  } catch {
+    /* mémoire interdite : rien à effacer */
+  }
+}
+
 const champ = (e: EventTarget | null) =>
   e instanceof HTMLInputElement && e.matches(CHAMPS) && !e.closest("dialog,[role=dialog]") ? e : null;
 const auTelephone = () => window.matchMedia("(pointer: coarse) and (max-width: 1023px)").matches;
 
-/** Place que prendra l'en-tête une fois collé en haut, même s'il est encore sous un bandeau d'information. */
+/** Place que prendra l'en-tête (sur la tablette, le bandeau des prénoms) une fois collé en haut, même s'il est encore sous un bandeau d'information. */
 function entete(): number {
-  const h = [...document.querySelectorAll<HTMLElement>("header")]
+  const h = [...document.querySelectorAll<HTMLElement>("header,[data-haccp-who]")]
     .filter((e) => /^(sticky|fixed)$/.test(getComputedStyle(e).position) && !e.closest("main"))
     .map((e) => e.offsetHeight);
   return Math.max(0, ...h);
@@ -62,7 +80,7 @@ export function SearchOnTop() {
     };
     const envoi = (e: Event) => {
       if (!(e.target instanceof HTMLFormElement) || e.target.method !== "get" || !auTelephone()) return;
-      if (e.target.querySelector(CHAMPS)) sessionStorage.setItem(TEMOIN, location.pathname);
+      if (e.target.querySelector(CHAMPS)) temoin(location.pathname);
     };
     document.addEventListener("input", saisie, true);
     document.addEventListener("focusout", sortie, true);
@@ -76,8 +94,8 @@ export function SearchOnTop() {
   }, []);
 
   useEffect(() => {
-    if (sessionStorage.getItem(TEMOIN) !== path) return;
-    sessionStorage.removeItem(TEMOIN);
+    if (temoin() !== path) return;
+    effaceTemoin();
     const rempli = [...document.querySelectorAll<HTMLInputElement>(CHAMPS)].find(
       (x) => x.name && x.value && x.checkVisibility?.() !== false,
     );

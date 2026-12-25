@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence, setWeekPublished, updateShift } from "@/lib/services/team/planning";
 import {
@@ -10,7 +11,7 @@ import {
   publishedWeek,
 } from "@/lib/services/team/employee-space";
 import { runPlanningNotices, sendWeekNotice } from "@/lib/services/team/planning-notices";
-import { myCounters, myMonthHours } from "@/lib/services/team/my-counters";
+import { myCounters, myMonthHours, myWeekMinutes } from "@/lib/services/team/my-counters";
 import { setHourBank } from "@/lib/services/team/hour-bank";
 import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -258,6 +259,25 @@ describe("Mes heures : mois, bande d'heures, congés (v0.395)", () => {
     await expect(myMonthHours(eva, "2026-13")).rejects.toThrow();
   });
 
+  it("heures du contrat : seulement les jours sous contrat (embauche, départ)", async () => {
+    const eva = await ctxOf(ids.eva!);
+    const C = schema.employeeContracts;
+    const mine = eq(C.employeeId, ids.eva!);
+    const month = async (ym: string) => {
+      const m = (await myMonthHours(eva, ym))!;
+      return [m.contractMonth, m.contractPartial, m.weeklyHours && Number(m.weeklyHours)];
+    };
+    const plein = (h: number) => (h * 60 * 52) / 12;
+    // Juin : 30 jours. Embauche le 21, 10 jours sous contrat.
+    await db.update(C).set({ startDate: "2025-06-21", endDate: "2025-08-31" }).where(mine);
+    expect(await month("2025-05")).toEqual([null, false, null]);
+    expect(await month("2025-06")).toEqual([Math.round(plein(35) / 3), true, 35]);
+    expect(await month("2025-07")).toEqual([Math.round(plein(35)), false, 35]);
+    expect(await month("2025-09")).toEqual([null, false, null]);
+    await db.update(C).set({ startDate: contract.startDate, endDate: null }).where(mine);
+    expect(await month("2026-03")).toEqual([Math.round(plein(35)), false, 35]);
+  });
+
   it("bande d'heures : absente si non activée, son compteur seul si activée ; congés disponibles", async () => {
     const eva = await ctxOf(ids.eva!);
     expect((await myCounters(eva, { today }))!.bank).toBeNull();
@@ -340,5 +360,28 @@ describe("Alertes de planning qui se remplacent (audit 360°, chantier 16)", () 
     expect((await unread()).map((n) => n.title)).toEqual([expect.stringMatching(/^Planning publié : semaine du /)]);
     await setWeekPublished(A.ctx, est, mon, false);
     await db.update(schema.employees).set({ email: "eva.h@test.local" }).where(eq(schema.employees.id, ids.eva!));
+  });
+
+  it("total de la semaine : une absence constatée n'est pas comptée, comme dans Mes heures (tour 59)", async () => {
+    const eva = await ctxOf(ids.eva!);
+    const past = addDays(mondayOf(today), -28);
+    const add = (n: number) =>
+      createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: ids.eva!,
+        date: addDays(past, n),
+        startTime: "10:00",
+        endTime: "14:00",
+        team: "Salle",
+      });
+    const absent = await add(0);
+    await add(1);
+    await setWeekPublished(A.ctx, est, past, true);
+    await validateShift(A.ctx, absent.id, { noShow: true });
+    expect((await myPlanningWeek(eva, past)).minutes).toBe(480);
+    expect(await myWeekMinutes(eva, past)).toBe(240);
+    // Mois déjà lu par la page : même réponse ; semaine à venir : seul le planning compte.
+    expect(await myWeekMinutes(eva, past, { month: await myMonthHours(eva, past.slice(0, 7)) })).toBe(240);
+    expect(await myWeekMinutes(eva, addDays(MON, 70))).toBeNull();
   });
 });

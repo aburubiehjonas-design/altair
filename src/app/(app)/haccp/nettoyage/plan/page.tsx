@@ -60,7 +60,11 @@ function Controls({
     );
   }
   return (
-    <span className="inline-flex items-center gap-0.5 max-sm:ml-auto" data-plan-controls={name}>
+    // Au téléphone, les boutons d'une zone passent toujours sous son nom : à côté d'un nom court, dessous sinon (C01-252).
+    <span
+      className={`inline-flex items-center gap-0.5 max-sm:-ml-2.5 ${kind === "zone" ? "max-sm:w-full" : ""}`}
+      data-plan-controls={name}
+    >
       <form action={moveCleaningAction}>
         <FormPending />
         <input type="hidden" name="kind" value={kind} />

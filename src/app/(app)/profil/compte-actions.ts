@@ -1,10 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { clearSessionCookie, requestMeta, requirePage, takePushDeviceCookie } from "@/lib/auth/session";
+import { clearSessionCookie, currentSession, requestMeta, requirePage, takePushDeviceCookie } from "@/lib/auth/session";
 import { AccountError } from "@/lib/services/account/account";
 import { deleteMyAccount, renameAccount } from "@/lib/services/account/my-account";
 import { PHOTO_MAX_BYTES, removeProfilePhoto, saveProfilePhoto } from "@/lib/services/account/profile-photo";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -35,7 +36,7 @@ export async function savePhotoAction(_p: FormState, f: FormData): Promise<FormS
   if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez une photo." };
   if (file.size > PHOTO_MAX_BYTES) return { status: "error", message: "Photo trop lourde : 5 Mo au plus." };
   try {
-    await saveProfilePhoto(s.user.id, new Uint8Array(await file.arrayBuffer()), await requestMeta());
+    await saveProfilePhoto(s.user.id, await octetsRecus(file), await requestMeta());
   } catch (e) {
     return refused(e);
   }
@@ -56,7 +57,9 @@ export async function removePhotoAction(_p: FormState, _f: FormData): Promise<Fo
 
 export async function deleteAccountAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  const s = await requirePage();
+  // Accès retiré par le restaurant : la personne supprime son compte depuis « Votre accès est fermé » (C18-047).
+  const open = await currentSession();
+  const s = open && !open.tablet && !open.ctx ? open : await requirePage();
   try {
     const r = await deleteMyAccount(
       s.user.id,

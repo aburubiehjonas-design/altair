@@ -34,13 +34,14 @@ function useSuccessRound(s: { status: string }): number {
   return round;
 }
 
-export function PasswordForm() {
+/** `email` : range le nouveau mot de passe sous le bon compte dans le gestionnaire de mots de passe. */
+export function PasswordForm({ email }: { email: string }) {
   const [s, a, p] = useActionState(sansCoupure(changePasswordAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const round = useSuccessRound(s);
   return (
     <form action={a} onSubmit={aSubmit} onInput={verifierConfirmation} className="space-y-3" key={round}>
-      <input type="text" name="username" autoComplete="username" hidden readOnly />
+      <input type="text" name="username" autoComplete="username" value={email} hidden readOnly />
       <div>
         <Label htmlFor="pw-cur" required>
           Mot de passe actuel
@@ -61,7 +62,7 @@ export function PasswordForm() {
         />
       </div>
       <p id="pw-hint" className="text-xs text-muted">
-        Au moins 12 caractères. Plus il est long, plus il est sûr.
+        Au moins 12 caractères. Par exemple trois mots sans rapport entre eux.
       </p>
       <div>
         <Label htmlFor="pw-conf" required>

@@ -18,8 +18,17 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
-import { GLOSSARY, HELP_AREAS, guidesForPage, searchHelp, termsForPage } from "@/lib/help";
-import { elsewhereGuide, guidesOf, lockedGuide, otherModuleGuide } from "@/lib/help/access";
+import {
+  GLOSSARY,
+  HELP_AREAS,
+  foundText,
+  guidesForPage,
+  ownGuide,
+  searchHelp,
+  termsForPage,
+  type HelpHits,
+} from "@/lib/help";
+import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
 import { EDITOR } from "@/lib/site/legal";
@@ -33,7 +42,15 @@ import { Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primit
 import { menuCategories } from "../menu-categories";
 import { faqFor } from "./faq";
 
-export const metadata: Metadata = { title: "Aide" };
+/** Le titre suit la question : c'est lui que lit un lecteur d'écran quand la page de réponses s'ouvre. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const { q } = await searchParams;
+  return { title: typeof q === "string" && q.trim() ? `Réponses à « ${q.trim().slice(0, 100)} »` : "Aide" };
+}
 
 /**
  * Centre d'aide (refait le 23/12/2026, audit 360° chantier 17) : une question en haut, les gestes de la page d'où l'on vient,
@@ -49,6 +66,13 @@ export default async function AidePage({
   const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
   const guides = await guidesOf(s);
+  const hits = q ? searchHelp(q, guides) : null;
+  const other = hits && !hits.missing ? await otherModuleGuide(s, q, guides) : null;
+  const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
+  const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
+  const locked = !hits || own || other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+  const found =
+    other || away || locked || (own && !hits?.guides.length) ? "Une réponse trouvée." : hits && foundText(hits);
   const categories = menuCategories(s);
   // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
   const search = !s.tablet && canSearch(s.ctx);
@@ -66,29 +90,35 @@ export default async function AidePage({
         </Link>
       )}
       <PageHeader title="Aide" />
-      <HelpSearch q={q} from={from} />
-      {q ? await results() : home()}
+      <HelpSearch q={q} from={from} found={found} />
+      {hits ? await results(hits) : home()}
     </>
   );
 
   /** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
-  async function results() {
-    const hits = searchHelp(q, guides);
+  async function results(hits: HelpHits) {
     // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
     const app = storeAppFromUserAgent((await headers()).get("user-agent"));
-    const pages = search
-      ? (
-          searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
-          []
-        ).filter((p) => !app || storeAppAllows(app, p.href))
-      : [];
-    const other = hits.missing ? null : await otherModuleGuide(s, q, guides);
+    const pages =
+      search && !(hits.offTopic && q.includes(" "))
+        ? (
+            searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)
+              ?.items ?? []
+          ).filter((p) => !app || storeAppAllows(app, p.href))
+        : [];
     const chooses =
       other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
-    const away = hits.missing ? null : await elsewhereGuide(s, q, guides);
-    const locked = other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+    const maybe = other || away || own || locked ? [] : (hits.maybe ?? []);
     const none =
-      !other && !away && !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
+      !maybe.length &&
+      !other &&
+      !away &&
+      !own &&
+      !locked &&
+      !hits.guides.length &&
+      !hits.terms.length &&
+      !hits.missing &&
+      !pages.length;
     return (
       <div className="max-w-3xl space-y-6" data-help-results>
         {hits.missing && (
@@ -123,12 +153,24 @@ export default async function AidePage({
             </p>
           </Card>
         )}
+        {own && (
+          <Card data-help-own>
+            <CardTitle>Pour vous, dans Mon espace</CardTitle>
+            <GuideList guides={[own]} />
+          </Card>
+        )}
         {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
         {!away && hits.guides.length > 0 && (
           <Card>
             <CardTitle>Comment faire</CardTitle>
             {!other && <UnknownWords words={hits.unknown} />}
             <GuideList guides={hits.guides} />
+          </Card>
+        )}
+        {maybe.length > 0 && (
+          <Card data-help-maybe>
+            <CardTitle hint="L'un de ces guides peut vous aider.">{`Rien de sûr pour «\u00a0${q}\u00a0»`}</CardTitle>
+            <GuideList guides={maybe} />
           </Card>
         )}
         {!away && hits.terms.length > 0 && (
@@ -170,8 +212,14 @@ export default async function AidePage({
         )}
         <Card data-help-none={none ? "" : undefined}>
           <CardTitle hint="L'équipe ALTAIR lit votre question et vous répond ici.">
-            {none ? `Rien trouvé pour « ${q} »` : "Ce n'est pas ce que vous cherchez ?"}
+            {none ? `Rien trouvé pour «\u00a0${q}\u00a0»` : "Ce n'est pas ce que vous cherchez ?"}
           </CardTitle>
+          {none && hits.offTopic && (
+            <p className="mb-3 text-body text-fg" data-help-off-topic>
+              L&apos;aide répond aux questions sur ALTAIR et votre restaurant : planning, achats, hygiène, factures,
+              avis… Essayez avec d&apos;autres mots.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Link href={ask} className={buttonClass(none ? "primary" : "secondary")} data-help-ask>
               Poser cette question
@@ -188,7 +236,10 @@ export default async function AidePage({
   function home() {
     const here = from ? guidesForPage(from, guides) : [];
     const words = from ? termsForPage(from) : [];
-    const start = guides.filter((g) => g.area === "depart");
+    const first = guides.filter((g) => g.area === "depart");
+    // Tour 49 : au téléphone, sept lignes repoussaient les modules. Les gestes sur les accès se rangent ensemble.
+    const access = first.filter((g) => g.needs.includes("members.manage") && g.slug !== "inviter-un-collegue");
+    const start = access.length > 1 ? first.filter((g) => !access.includes(g)) : first;
     const mail = EDITOR.email;
     const links = [
       ...(search
@@ -243,6 +294,13 @@ export default async function AidePage({
             <Card data-aide-depart>
               <CardTitle>Premiers pas</CardTitle>
               <GuideList guides={start} columns />
+              {access.length > 1 && (
+                <div className="border-t border-border">
+                  <Fold title="Gérer les accès de l'équipe" hint={`${access.length} guides`}>
+                    <GuideList guides={access} columns />
+                  </Fold>
+                </div>
+              )}
             </Card>
           )}
           {areas.length > 0 && (
@@ -315,7 +373,10 @@ export default async function AidePage({
               </Link>
             </div>
           </Card>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1" data-aide-links>
+          <ul
+            className="grid max-sm:divide-y max-sm:divide-border max-sm:overflow-hidden max-sm:rounded-[var(--radius-card)] max-sm:border max-sm:border-border max-sm:bg-surface sm:grid-cols-2 sm:gap-3 lg:grid-cols-1"
+            data-aide-links
+          >
             {[
               {
                 href: "/aide/lexique",
@@ -328,7 +389,7 @@ export default async function AidePage({
               <li key={l.href}>
                 <Link
                   href={l.href}
-                  className="flex h-full items-start gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 hover:border-accent"
+                  className="flex h-full items-start gap-3 bg-surface px-4 py-3 hover:border-accent sm:rounded-[var(--radius-card)] sm:border sm:border-border sm:p-4"
                 >
                   <l.icon className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden />
                   <span className="min-w-0">

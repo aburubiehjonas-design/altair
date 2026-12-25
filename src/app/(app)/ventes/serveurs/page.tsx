@@ -116,11 +116,6 @@ export default async function ServersPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      {d.isDemo && (
-        <div className="mb-4">
-          <Badge tone="warning">DÉMO</Badge>
-        </div>
-      )}
       {d.rows.length === 0 ? (
         <EmptyState title="Aucun nom de serveur dans les ventes de la période">
           Importez un fichier de caisse qui contient la colonne « serveur » : le classement se construit tout seul.
@@ -136,14 +131,14 @@ export default async function ServersPage({
           )}
           <Card data-section="server-ranking">
             <CardTitle hint="Classement par CA HT par heure travaillée ; sans heures connues, le serveur apparaît sans rang.">
-              Classement
+              Classement {d.isDemo && <Badge tone="warning">DÉMO</Badge>}
             </CardTitle>
             <div className="overflow-x-auto">
               <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
                 <thead>
                   <tr>
-                    <th>Rang</th>
                     <th>Serveur (caisse)</th>
+                    <th>Rang</th>
                     <th>Salarié</th>
                     <th className="text-right">CA HT</th>
                     <th className="text-right">Tickets</th>
@@ -162,11 +157,11 @@ export default async function ServersPage({
                         : `${Math.floor(Number(r.minutes.value) / 60)} h ${String(Number(r.minutes.value) % 60).padStart(2, "0")}`;
                     return (
                       <tr key={`${r.establishmentId}|${r.serverKey}`} data-server={r.serverKey}>
-                        <td className="num">{r.rank || "—"}</td>
                         <td>
                           {r.serverLabel}
                           {multi && <span className="block text-xs text-muted">{estName[r.establishmentId]}</span>}
                         </td>
+                        <td className="num">{r.rank || "—"}</td>
                         <td>
                           <span className="mr-1">
                             {r.employeeName ?? (r.source === "manual" ? "Pas un salarié" : "—")}

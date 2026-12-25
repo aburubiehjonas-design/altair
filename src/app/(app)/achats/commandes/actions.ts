@@ -19,31 +19,32 @@ import { recordReceptionTemperatures } from "@/lib/services/haccp/reception-hacc
 import { parisInstant } from "@/lib/reservations/rules";
 import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
+import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
-  OrderError,
   approveOrder,
-  assertDeliveryDate,
-  getOrder,
   rejectOrder,
   sendOrRequestApproval,
-  emailOrderToSupplier,
   cancelOrder,
   confirmOrder,
   createOrder,
-  deleteDraftOrder,
-  receiveOrder,
-  receptionAlreadySaved,
-  reorderOrder,
   orderDraftDifferences,
   saveOrderDraft,
   type OrderLinesInput,
+} from "@/lib/services/purchasing/orders";
+import { assertDeliveryDate, getOrder, reorderOrder } from "@/lib/services/purchasing/orders-lecture";
+import { emailOrderToSupplier } from "@/lib/services/purchasing/orders-envoi";
+import {
+  deleteDraftOrder,
+  receiveOrder,
+  receptionAlreadySaved,
   type ReceptionInput,
   receptionCountedOn,
-} from "@/lib/services/purchasing/orders";
+} from "@/lib/services/purchasing/orders-reception";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { asForm } from "@/lib/web/action-args";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { logged } from "@/lib/fallback";
 
 export type OrderState = {
@@ -294,7 +295,7 @@ export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promi
       r = await scanDeliveryNote(
         s.ctx,
         id,
-        new Uint8Array(await file.arrayBuffer()),
+        await octetsRecus(file),
         undefined,
         undefined,
         str(f, "redressee") === "1",

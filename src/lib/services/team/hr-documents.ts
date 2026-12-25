@@ -9,7 +9,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dossierCompletion, dossierItems } from "@/lib/team/dossier";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
@@ -26,6 +26,7 @@ import {
   hoursAmendmentDoc,
   titleAmendmentDoc,
   trialEndDoc,
+  trialNotice,
   trialRenewalDoc,
   warningDoc,
   workAttestationDoc,
@@ -68,6 +69,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { trameForPosition } from "@/lib/services/team/contract-trames";
 import { sameSigner } from "@/lib/team/signataire";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { DomainError } from "@/lib/errors";
 
 export class HrDocumentError extends DomainError {}
@@ -607,21 +609,24 @@ export async function availableDocuments(
     const current = last.versions.find((v) => v.startDate <= t && (!v.endDate || v.endDate >= t));
     const base = missingFor("attestation", employer, person, null);
     if (current) {
-      const trialEnd = last.root.trialEndDate;
+      const renewed = (await renewedTrialEnds(ctx.organizationId, [last.root], dbx)).get(last.root.id);
+      const trialEnd = renewed ?? last.root.trialEndDate;
       if (trialEnd && trialEnd >= t) {
+        const notice = trialNotice(last.root.startDate, t);
+        const fr = (d: string) => d.split("-").reverse().join("/");
         out.push({
           kind: "renouvellement_essai",
           contractId: last.root.id,
           label: HR_DOC_LABELS.renouvellement_essai,
-          detail: `essai jusqu'au ${trialEnd.split("-").reverse().join("/")}`,
+          detail: `essai ${renewed ? "renouvelé " : ""}jusqu'au ${trialEnd.split("-").reverse().join("/")}`,
           missing: base,
-          blocked: trialRenewalBlocked(last.root),
+          blocked: renewed ? RENEWED_ONCE : trialRenewalBlocked(last.root),
         });
         out.push({
           kind: "fin_essai",
           contractId: last.root.id,
           label: HR_DOC_LABELS.fin_essai,
-          detail: "date de fin à choisir",
+          detail: `essai jusqu'au ${fr(trialEnd)} · délai à respecter : ${notice.label}, soit jusqu'au ${fr(notice.until)}`,
           missing: base,
           blocked: null,
           needsInput: true,
@@ -649,6 +654,9 @@ export async function availableDocuments(
   }
   return out;
 }
+
+/** L1221-21 : la période d'essai se renouvelle une fois. */
+const RENEWED_ONCE = "La période d'essai a déjà été renouvelée : elle ne se renouvelle qu'une fois.";
 
 /** Pas d'attestation d'emploi avant le premier jour : elle affirmerait un emploi qui n'a pas commencé. */
 const notStarted = (startDate: string, today: string) =>
@@ -885,6 +893,7 @@ async function generate(
               eq(schema.planningAbsences.employeeId, e.id),
               gte(schema.planningAbsences.date, from),
               lte(schema.planningAbsences.date, to),
+              absenceWhileEmployed(),
             ),
           ),
       ]);
@@ -936,18 +945,15 @@ async function generate(
     } else if (kind === "fin_essai" || kind === "renouvellement_essai") {
       const root = chain.root;
       if (!root.trialEndDate) throw new HrDocumentError("Le contrat ne prévoit pas de période d'essai.");
-      if (root.trialEndDate < t) throw new HrDocumentError("La période d'essai est déjà terminée.");
+      const renewed = (await renewedTrialEnds(ctx.organizationId, [root], dbx)).get(root.id) ?? null;
+      const trialEnd = renewed ?? root.trialEndDate;
+      if (trialEnd < t) throw new HrDocumentError("La période d'essai est déjà terminée.");
       if (kind === "fin_essai") {
-        if (
-          !options.endDate ||
-          !isCalendarDay(options.endDate) ||
-          options.endDate < t ||
-          options.endDate > root.trialEndDate
-        )
+        if (!options.endDate || !isCalendarDay(options.endDate) || options.endDate < t || options.endDate > trialEnd)
           throw new HrDocumentError("Date de fin : entre aujourd'hui et la fin de la période d'essai.");
-        blocks = trialEndDoc(employer, person, toData(root), options.endDate, now);
+        blocks = trialEndDoc(employer, person, toData(root), options.endDate, now, renewed);
       } else {
-        const refused = trialRenewalBlocked(root);
+        const refused = renewed ? RENEWED_ONCE : trialRenewalBlocked(root);
         if (refused) throw new HrDocumentError(refused);
         blocks = trialRenewalDoc(employer, person, toData(root), now);
       }

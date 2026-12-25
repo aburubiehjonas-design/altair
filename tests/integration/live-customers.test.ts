@@ -3,14 +3,9 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
-import {
-  assignTables,
-  createDefaultServices,
-  createReservation,
-  liveFloor,
-  seatWalkIn,
-  setReservationStatus,
-} from "@/lib/services/reservations/reservations";
+import { assignTables, liveFloor, seatWalkIn } from "@/lib/services/reservations/reservations-salle";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import {
   anonymizeCustomer,
   createCustomer,

@@ -690,12 +690,12 @@ export const ADS_STEPS: { title: string; detail: string; href?: string }[] = [
   {
     title: "Importer le fichier des campagnes",
     detail:
-      "Télécharger le fichier ci-dessous, puis dans Google Ads Editor : Compte › Importer › Depuis un fichier. Vérifier, puis « Publier ».",
+      "Télécharger le fichier ci-dessus, puis dans Google Ads Editor : Compte › Importer › Depuis un fichier. Vérifier, puis « Publier ».",
   },
   {
     title: "Mesurer les inscriptions",
     detail:
-      "Dans Google Ads : Objectifs › Conversions › Nouvelle action › Site web, page de confirmation d'inscription. Me demander de poser la balise sur le site à ce moment-là.",
+      "Dans Google Ads : Objectifs › Conversions › Nouvelle action › Site web, page de confirmation d'inscription. Google donne alors une balise à poser sur le site ALTAIR : elle n'y est pas encore.",
   },
   {
     title: "Laisser tourner deux semaines",

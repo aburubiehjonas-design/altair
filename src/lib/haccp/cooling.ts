@@ -162,3 +162,10 @@ export function validateCoolingSettings(
     return "Le rappel de mesure doit être entre 5 et 120 minutes.";
   return null;
 }
+
+/** Un refroidissement dure deux heures : resté ouvert plus d'un jour, il a été oublié. Il reste à clôturer, mais passe après la saisie du jour. */
+export const COOLING_FORGOTTEN_MS = 24 * 3_600_000;
+export function suivisOublies<T extends { row: { startAt: Date } }>(running: readonly T[], now: Date) {
+  const oubli = (r: T) => now.getTime() - r.row.startAt.getTime() > COOLING_FORGOTTEN_MS;
+  return { encours: running.filter((r) => !oubli(r)), oublies: running.filter(oubli) };
+}

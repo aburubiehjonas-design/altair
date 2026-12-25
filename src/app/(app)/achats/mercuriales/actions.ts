@@ -5,8 +5,11 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { SupplierOfferError, bulkOffers, type OfferBulkOp } from "@/lib/services/purchasing/supplier-offers";
+import { fillProductVat } from "@/lib/services/purchasing/product-vat-fill";
+import { vatLabel } from "@/lib/purchasing/product-vat";
 import { asOptionalText, asTexts } from "@/lib/web/action-args";
 
+type FormState = { status: "idle" | "success" | "error"; message: string | null };
 export type OfferBulkState = { ok: true; message: string } | { ok: false; error: string };
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
 
@@ -26,7 +29,9 @@ export async function bulkOffersAction(
         ? { kind, family: String(value ?? "") }
         : kind === "category"
           ? { kind, category: String(value ?? "") }
-          : null;
+          : kind === "vat"
+            ? { kind, vatRate: String(value ?? "") }
+            : null;
   if (!op) return { ok: false, error: "Action non reconnue : rechargez la page, puis recommencez." };
   try {
     const r = await bulkOffers(s.ctx, (ids ?? []).map(String), op);
@@ -45,7 +50,9 @@ export async function bulkOffersAction(
             ? `${refs} supprimée${r.offers > 1 ? "s" : ""} (commandes et factures passées conservées).`
             : op.kind === "family"
               ? `${prods} rangé${r.products > 1 ? "s" : ""} ${r.value ? `dans « ${r.value} »` : "sans catégorie"}.`
-              : `${prods} passé${r.products > 1 ? "s" : ""} en « ${label ?? r.value} ».`;
+              : op.kind === "vat"
+                ? `TVA de ${prods} : ${r.value ? vatLabel(r.value) : "à choisir"}.`
+                : `${prods} passé${r.products > 1 ? "s" : ""} en « ${label ?? r.value} ».`;
     return { ok: true, message };
   } catch (e) {
     if (e instanceof SupplierOfferError || e instanceof PermissionDeniedError)
@@ -58,5 +65,29 @@ export async function bulkOffersAction(
       };
     console.error("[mercuriales] action en lot", e);
     return { ok: false, error: "Modification impossible pour le moment. Réessayez." };
+  }
+}
+
+/** Met la TVA des produits sans taux d'après leur famille ; les taux déjà choisis ne bougent pas (Jonas, 25/12/2026). */
+export async function fillProductVatAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage("stock.manage");
+  try {
+    const r = await fillProductVat(s.ctx);
+    revalidatePath("/achats", "layout");
+    revalidatePath("/fournisseurs", "layout");
+    revalidatePath("/stocks/produits", "layout");
+    const left = r.unknown ? ` ${plural(r.unknown, "produit reste", "produits restent")} à choisir sur sa fiche.` : "";
+    return {
+      status: "success",
+      message: `TVA mise sur ${plural(r.filled, "produit", "produits")}.${r.unknown > 1 ? left.replace("sa fiche", "leur fiche") : left}`,
+    };
+  } catch (e) {
+    if (e instanceof PermissionDeniedError)
+      return {
+        status: "error",
+        message: "Votre accès ne permet pas cette modification. Demandez à la direction.",
+      };
+    console.error("[mercuriales] TVA", e);
+    return { status: "error", message: "Modification impossible pour le moment. Réessayez." };
   }
 }

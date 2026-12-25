@@ -8,7 +8,7 @@
  * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
-import { seesCivilStatus } from "@/lib/services/team/team";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { groupBy } from "@/lib/cache/memo";
 import { createHash } from "node:crypto";
@@ -821,7 +821,7 @@ export async function signatureCandidates(
     dbx,
   );
   for (const e of people) {
-    const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "pas d'e-mail (accès Mon planning à ouvrir)" : null;
+    const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "accès à Mon espace pas encore ouvert" : null;
     candidates.push({
       id: e.id,
       name: `${e.firstName} ${e.lastName}`.trim(),

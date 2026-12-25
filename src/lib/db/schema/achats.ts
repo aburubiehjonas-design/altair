@@ -2299,8 +2299,10 @@ export interface PendingPriceLine {
   itemName: string | null;
   /** Unité de la fiche à la lecture ; absente sur les mercuriales reçues avant le tour 68. */
   unit?: string | null;
+  /** TVA écrite dans le fichier (v0.2416). */
+  vatRate?: string | null;
   newPrice: string | null;
   oldPrice: string | null;
   variation: string | null;
-  reason: "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau" | "non_verifie";
+  reason: "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "unite" | "nouveau" | "non_verifie";
 }

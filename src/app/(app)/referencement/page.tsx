@@ -151,9 +151,9 @@ export default async function SeoPage({
   return (
     <Fragment key={est.id}>
       <PageHeader
-        eyebrow="Marketing · Google"
+        eyebrow={`Marketing · Google · ${est.name}`}
         title="Référencement"
-        meta={`${est.name} · une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position.`}
+        description="Une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position."
       />
       <ChoixRestaurant page="/referencement" establishments={scope.establishments} selected={est.id} />
 
@@ -527,22 +527,22 @@ export default async function SeoPage({
                             Lien officiel : {d.url}
                           </a>
                         </p>
-                        <dl className="mt-2 space-y-1.5 rounded-xl border border-border bg-surface p-3 text-xs">
+                        <div className="mt-2 space-y-1.5 rounded-xl border border-border bg-surface p-3 text-xs">
                           {d.fields.map((f) => {
                             const v = fieldValue(f, i);
                             return (
                               <div key={f} className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
+                                <dl className="min-w-0">
                                   <dt className="font-medium">{FIELD_LABELS[f]}</dt>
                                   <dd className={`whitespace-pre-line break-words ${v ? "" : "text-warning"}`}>
                                     {v ?? "Donnée manquante"}
                                   </dd>
-                                </div>
+                                </dl>
                                 {v && <CopyButton text={v} />}
                               </div>
                             );
                           })}
-                        </dl>
+                        </div>
                         <p className="mt-2 text-xs text-muted">Synchronisation : {d.api.note}</p>
                       </details>
                       {manage && (

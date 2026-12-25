@@ -19,22 +19,20 @@ import {
 import { setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
 import { addReview } from "@/lib/services/marketing/reputation";
 import { saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
+import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
+import { REVIEW_GONE } from "@/lib/google/moderation";
+import { getAutopublish, saveAutopublish } from "@/lib/services/marketing/review-autopublish";
 import {
-  AUTOPUBLISH_CONFIRMATION,
   BULK_PER_MINUTE,
   brokenPublishedReplies,
   correctionProgress,
   correctPublishedReplies,
-  cancelScheduledReply,
-  editScheduledReply,
-  getAutopublish,
   oldReviewsPreview,
   oldReviewsState,
-  publishDueReplies,
   replyToOldReviews,
-  REVIEW_GONE,
-  saveAutopublish,
-} from "@/lib/services/marketing/review-autopublish";
+} from "@/lib/services/marketing/avis-auto-anciens";
+import { cancelScheduledReply, editScheduledReply } from "@/lib/services/marketing/avis-auto-actions";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
@@ -338,7 +336,7 @@ describe("répondre à tous les anciens avis", () => {
     });
   });
 
-  it("v0.611.4 : aperçu avant envoi ; les avis anglais, sensibles et 1-2 ★ attendent une personne", async () => {
+  it("v0.611.4 : aperçu avant envoi ; les avis sensibles et 1-2 ★ attendent une personne, un avis anglais reçoit sa réponse en anglais", async () => {
     const en = add(3, new Date("2026-07-01T10:00:00Z"), "John Smith");
     store.find((r) => r.reviewId === en)!.comment = "The food was fine but the service was very slow and we waited";
     const bill = add(3, new Date("2026-07-02T10:00:00Z"), "Marc Petit");
@@ -350,10 +348,11 @@ describe("répondre à tous les anciens avis", () => {
     const t = new Date("2026-12-12T10:00:00Z");
     await syncGoogleReviews(A.ctx, est1, t, db, fake);
     const p = await oldReviewsPreview(A.ctx, est1);
-    expect(p).toMatchObject({ total: 4, ready: 1, held: 3 });
+    expect(p).toMatchObject({ total: 4, ready: 2, held: 2 });
     const why = (ext: string) =>
       p.items.find((i) => i.author === store.find((r) => r.reviewId === ext)!.reviewer.displayName)!.hold;
-    expect(why(en)).toMatch(/anglais/);
+    expect(why(en)).toBeNull();
+    expect(p.items.find((i) => i.author === "John Smith")!.reply).toMatch(/^Hello John,/);
     expect(why(bill)).toMatch(/facturation/);
     expect(why(two)).toMatch(/1 ou 2 ★/);
     expect(why(fine)).toBeNull();

@@ -26,7 +26,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     hint: "Organisations, sociétés, établissements, membres, réglages",
     match: [
       /^(organizations|companies|company_holdings|establishments?|establishment_|memberships?|membership_)/,
-      /^(platform_settings|platform_costs|platform_incidents|client_measures)$/,
+      /^(platform_settings|platform_costs|platform_incidents|client_measures|change_marks)$/,
       /^(dashboard_layouts|notification|notifications)/,
     ],
   },
@@ -234,6 +234,11 @@ export function previewCell(table: string, column: string, value: unknown, dataT
   if (cls === "personnel") return "••••";
   if (!previewShowsValue(table, column, dataType)) return "[texte]";
   if (value instanceof Date) return fmtDateTime(value);
+  // Une lecture directe rend l'heure en texte et en UTC : l'afficher telle quelle décalait d'une ou deux heures.
+  if (typeof value === "string" && dataType?.startsWith("timestamp with time zone")) {
+    const at = new Date(value.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
+    if (!Number.isNaN(at.getTime())) return fmtDateTime(at);
+  }
   if (Buffer.isBuffer(value)) return `[binaire ${value.length} o]`;
   const s = typeof value === "object" ? JSON.stringify(value) : String(value);
   if (/^data:/.test(s)) return "[fichier]";

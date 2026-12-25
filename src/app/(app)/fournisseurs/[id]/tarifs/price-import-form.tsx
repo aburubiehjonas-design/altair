@@ -59,7 +59,12 @@ const statusOf = (
   prix_illisible: { label: "Prix illisible", tone: "neutral" },
   doublon: { label: "Déjà lu plus haut", tone: "neutral" },
   sans_colis: { label: "Colis non renseigné", tone: "neutral" },
+  unite_differente: { label: "Unité à vérifier", tone: "warning" },
 });
+/** D'où vient la TVA d'une ligne, dit sous le choix. */
+const VAT_FROM = { fichier: "du fichier", fiche: "de la fiche", famille: "selon la famille" } as const;
+/** La TVA de la fiche va changer : la ligne vaut d'être appliquée même si son prix est le même. */
+const vatMoves = (r: PreviewRow) => !!r.vat && r.vat.rate !== "" && r.vat.rate !== r.vat.before;
 const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
 /** `baseSupplierId` (v0.238) : la mercuriale met à jour la Base Achats ALTAIR (fournisseur de la base) et tous les restaurants. */
@@ -258,8 +263,15 @@ const PriceRow = memo(function PriceRow({
   status,
   checked,
   onToggle,
+  vat,
+  vatOptions,
+  onVat,
 }: {
   row: PreviewRow;
+  /** Taux choisi à la main ; absent = celui proposé. */
+  vat: string | undefined;
+  vatOptions: { value: string; label: string }[];
+  onVat: (row: PreviewRow, rate: string) => void;
   status: ReturnType<typeof statusOf>[PreviewRow["status"]];
   checked: boolean;
   onToggle: (line: number) => void;
@@ -292,6 +304,7 @@ const PriceRow = memo(function PriceRow({
         {x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}
         <span className="block text-xs text-muted">
           ligne {x.line} · {x.rawPrice || "sans prix"}
+          {x.fileUnit && ` · ${x.fileUnit}`}
         </span>
       </td>
       <td data-label="Produit ALTAIR">
@@ -320,6 +333,37 @@ const PriceRow = memo(function PriceRow({
           : x.newPrice
             ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}`
             : "—"}
+      </td>
+      <td data-label="TVA">
+        {x.vat && (ok || x.proposal) ? (
+          <span className="inline-block">
+            <select
+              aria-label={`TVA de ${x.itemName ?? x.proposal?.name}`}
+              value={vat ?? x.vat.rate}
+              onChange={(e) => onVat(x, e.target.value)}
+              className={cn(
+                "h-11 rounded-lg border bg-surface px-2 text-sm lg:h-9",
+                (vat ?? x.vat.rate) ? "border-border" : "border-warning",
+              )}
+              data-price-vat
+            >
+              <option value="">À choisir</option>
+              {vatOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <span className="block text-xs text-muted">
+              {vat !== undefined && vat !== x.vat.rate ? "choisie ici" : x.vat.from ? VAT_FROM[x.vat.from] : "inconnue"}
+              {x.vat.before &&
+                x.vat.before !== (vat ?? x.vat.rate) &&
+                `, avant : ${vatOptions.find((o) => o.value === x.vat!.before)?.label ?? x.vat.before}`}
+            </span>
+          </span>
+        ) : (
+          "—"
+        )}
       </td>
       <td
         data-label="Variation"
@@ -361,11 +405,12 @@ function Preview({
 }) {
   const STATUS = useMemo(() => statusOf(thresholdPct), [thresholdPct]);
   const [shown, setShown] = useState(PAGE);
-  // Les fortes hausses d'abord : ce sont elles qu'il faut vérifier avant d'appliquer.
+  // Les unités à vérifier et les fortes hausses d'abord : ce sont elles qu'il faut vérifier avant d'appliquer.
   const rows = useMemo(
     () => [
+      ...state.rows.filter((x) => x.status === "unite_differente"),
       ...state.rows.filter((x) => x.status === "hausse_forte"),
-      ...state.rows.filter((x) => x.status !== "hausse_forte"),
+      ...state.rows.filter((x) => x.status !== "hausse_forte" && x.status !== "unite_differente"),
     ],
     [state.rows],
   );
@@ -373,13 +418,19 @@ function Preview({
   const [r, a, p] = useActionState(sansCoupure(applyPriceListAction), applyIdle);
   const aSubmit = useKeptSubmit(r, a);
   const [checked, setChecked] = useState<Set<number>>(
-    () => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)),
+    () =>
+      new Set(
+        state.rows
+          .filter((x) => applicable(x) && x.status !== "unite_differente" && (x.status !== "identique" || vatMoves(x)))
+          .map((x) => x.line),
+      ),
   );
   const counts = useMemo(() => {
-    const c = { strong: 0, up: 0, down: 0, unknown: 0 };
+    const c = { strong: 0, up: 0, down: 0, unknown: 0, unit: 0 };
     for (const x of state.rows) {
       if (x.status === "hausse_forte") c.strong++;
       if (x.status === "hausse") c.up++;
+      if (x.status === "unite_differente") c.unit++;
       if (x.status === "baisse") c.down++;
       if (!applicable(x) && !x.proposal) c.unknown++;
     }
@@ -390,9 +441,6 @@ function Preview({
   );
   const selected = state.rows.filter((x) => checked.has(x.line) && applicable(x));
   const toCreate = state.rows.filter((x) => x.proposal && creating.has(x.line));
-  const createPayload = JSON.stringify(
-    toCreate.map((x) => ({ name: x.proposal!.name, unit: x.proposal!.unit, ref: x.ref, priceHt: x.proposal!.priceHt })),
-  );
   const toggleCreate = useCallback(
     (line: number) =>
       setCreating((v) => {
@@ -403,6 +451,27 @@ function Preview({
       }),
     [],
   );
+  const [vats, setVats] = useState<Record<number, string>>({});
+  /** Taux changé à la main : la ligne est cochée avec, sinon le choix se perdait. */
+  const chooseVat = useCallback((row: PreviewRow, rate: string) => {
+    setVats((v) => ({ ...v, [row.line]: rate }));
+    (applicable(row) ? setChecked : setCreating)((v) => new Set(v).add(row.line));
+  }, []);
+  /** Seuls le taux du fichier et celui choisi ici sont envoyés : sans eux, la fiche garde le sien ou reçoit celui de sa famille. */
+  const vatSent = (x: PreviewRow) => {
+    const mine = vats[x.line];
+    if (mine !== undefined) return { vatRate: mine || null };
+    return x.vat?.from === "fichier" ? { vatRate: x.vat.rate } : {};
+  };
+  const createPayload = JSON.stringify(
+    toCreate.map((x) => ({
+      name: x.proposal!.name,
+      unit: x.proposal!.unit,
+      ref: x.ref,
+      priceHt: x.proposal!.priceHt,
+      ...vatSent(x),
+    })),
+  );
   const payload = JSON.stringify(
     selected.map((x) => ({
       itemId: x.itemId,
@@ -411,6 +480,7 @@ function Preview({
       unit: x.unit,
       packSize: x.packSize,
       offerPriceHt: state.basis === "pack" ? x.filePrice : null,
+      ...vatSent(x),
     })),
   );
   const toggle = useCallback(
@@ -484,8 +554,22 @@ function Preview({
           Tout décocher
         </button>
       </div>
+      {counts.unit > 0 && (
+        <Alert
+          tone="warning"
+          title={`${pluriel(counts.unit, "prix", "prix")} dans une autre unité que la fiche produit`}
+        >
+          <p className="text-sm" data-price-unit-doubt>
+            Exemple : prix au carton pour un produit suivi au kilo. Ces lignes sont décochées. Cochez-les seulement si
+            le nouveau prix affiché est le bon.
+          </p>
+        </Alert>
+      )}
       {counts.strong > 0 && (
-        <Alert tone="danger" title={`${pluriel(counts.strong, "produit")} augmentent de plus de ${t} %`}>
+        <Alert
+          tone="danger"
+          title={`${pluriel(counts.strong, "produit augmente", "produits augmentent")} de plus de ${t} %`}
+        >
           Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.
         </Alert>
       )}
@@ -503,6 +587,7 @@ function Preview({
               <th>Produit ALTAIR</th>
               <th className="text-right">Ancien prix</th>
               <th className="text-right">Nouveau prix</th>
+              <th>TVA</th>
               <th className="text-right">Variation</th>
               <th>État</th>
             </tr>
@@ -515,6 +600,9 @@ function Preview({
                 status={STATUS[x.status]}
                 checked={(applicable(x) ? checked : creating).has(x.line)}
                 onToggle={applicable(x) ? toggle : toggleCreate}
+                vat={vats[x.line]}
+                vatOptions={state.vatOptions}
+                onVat={chooseVat}
               />
             ))}
           </tbody>

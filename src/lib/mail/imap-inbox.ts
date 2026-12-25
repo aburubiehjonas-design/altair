@@ -1,8 +1,9 @@
 /**
- * Lecture IMAP de la boîte Gmail d'ALTAIR pour les mercuriales reçues par e-mail (v0.694).
+ * Lecture IMAP de la boîte Gmail d'ALTAIR pour les mercuriales reçues par e-mail (v0.694) et les avis de non-remise.
  *
  * - Lecture seule : la boîte est ouverte en `readOnly` (EXAMINE) ; rien n'est marqué lu, déplacé ni supprimé.
- * - Seuls les e-mails adressés à un alias « +m-<jeton> » sont téléchargés (en-têtes lus d'abord) ; les autres ne sont pas ouverts.
+ * - Seuls les e-mails adressés à un alias « +m-<jeton> » (en-têtes lus d'abord) et les avis de « mailer-daemon » sont
+ *   téléchargés ; les autres ne sont pas ouverts.
  * - Identification : adresse et mot de passe d'application Google de la boîte d'envoi (le même mot de passe ouvre l'IMAP).
  */
 import { ImapFlow } from "imapflow";
@@ -32,8 +33,8 @@ export const SAFE_PARSE = {
   skipImageLinks: true,
 } as const;
 
-export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
-  const client = new ImapFlow({
+const gmail = (box: { user: string; pass: string }) =>
+  new ImapFlow({
     host: "imap.gmail.com",
     port: 993,
     secure: true,
@@ -41,6 +42,44 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
     logger: false,
     socketTimeout: 60_000,
   });
+
+/** Avis lus au plus par passage, et début lu de chacun : les en-têtes recopiés viennent avant le corps et ses pièces. */
+const MAX_BOUNCES = 100;
+const BOUNCE_BYTES = 100_000;
+/** Avis déjà lus par ce serveur : la recherche porte sur trois jours, à chaque passe. */
+const readBounces = new Set<string>();
+
+/** Un avis n'a pas pu être traité : tous sont relus à la passe suivante, marquer deux fois ne change rien. */
+export const rereadBounces = () => readBounces.clear();
+
+/** Avis de non-remise reçus depuis `since`, chacun une fois. */
+export async function fetchBounceSources(box: { user: string; pass: string }, since: Date) {
+  const client = gmail(box);
+  const out: string[] = [];
+  await client.connect();
+  try {
+    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+    try {
+      const uids = (await client.search({ since, from: "mailer-daemon" }, { uid: true })) || [];
+      const fresh = uids.filter((u) => !readBounces.has(`${box.user} ${u}`)).slice(0, MAX_BOUNCES);
+      for (const uid of fresh) {
+        const m = await client.fetchOne(String(uid), { source: { start: 0, maxLength: BOUNCE_BYTES } }, { uid: true });
+        if (!m || !m.source) continue;
+        out.push(m.source.toString("latin1"));
+        if (readBounces.size > 5000) readBounces.clear();
+        readBounces.add(`${box.user} ${uid}`);
+      }
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await client.logout().catch(() => client.close());
+  }
+  return out;
+}
+
+export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
+  const client = gmail(box);
   const out: InboxMessage[] = [];
   await client.connect();
   try {
@@ -99,14 +138,15 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
         bytes += size;
         const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
         if (!msg || !msg.source) continue;
-        // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas,
-        // htmlparser2/domutils ne voient donc jamais un HTML piégé envoyé par un inconnu (GHSA-42h4-gpjh-8xhf).
+        // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas.
         // E-mail fabriqué que la lecture refuse : noté sans pièce jointe, il n'arrête pas les mercuriales des autres.
         const p = await simpleParser(msg.source, SAFE_PARSE).catch(() => null);
         if (!p) {
           out.push({ messageId, from: null, subject: null, date: new Date(), recipients: rcpt, attachments: [] });
           continue;
         }
+        // Un seul expéditeur, avec une vraie adresse : un « De » sans adresse ou à plusieurs ne désigne personne.
+        const from = p.from?.value.length === 1 && p.from.value[0]!.address ? p.from.text : null;
         const lourde = p.attachments
           .map((a) => ({ fileName: a.filename ?? "piece-jointe", mime: a.contentType, size: a.size }))
           .find(tooHeavyPriceList);
@@ -114,11 +154,11 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
           ...(lourde ? { tooHeavy: { fileName: lourde.fileName } } : {}),
           // Identifiant et destinataires du tri : relus autrement, un e-mail fabriqué serait téléchargé à chaque passage.
           messageId,
-          from: p.from?.text ?? null,
+          from,
           // Premier en-tête Authentication-Results (écrit par Gmail à la réception) : seul lui prouve l'expéditeur.
           senderVerified: senderAuthenticated(
             p.headerLines.find((h) => h.key === "authentication-results")?.line.replace(/^[^:]*:/, "") ?? null,
-            p.from?.text ?? null,
+            from,
           ),
           subject: p.subject ?? null,
           date: p.date ?? new Date(),

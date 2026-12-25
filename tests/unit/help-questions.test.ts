@@ -25,8 +25,9 @@ const QUESTIONS: Record<string, string[]> = {
     "changer l'unité pendant un inventaire",
     "passer un fût en litres",
   ],
-  "renouveler-une-periode-dessai": ["renouveler une période d'essai", "prolonger l'essai"],
+  "renouveler-une-periode-dessai": ["fin de periode essai", "renouveler une période d'essai", "prolonger l'essai"],
   "faire-un-avertissement": [
+    "serveur en retard",
     "faire un avertissement",
     "qui voit les avertissements d'un salarié",
     "sanctionner un salarié",
@@ -41,6 +42,7 @@ const QUESTIONS: Record<string, string[]> = {
   "archiver-un-fournisseur": ["archiver un fournisseur", "supprimer un fournisseur"],
   "controler-les-bulletins": ["vérifier un bulletin de paie", "contrôle des bulletins", "bulletin non reconnu"],
   "imprimer-le-registre-des-accidents": [
+    "brulure cuisine",
     "imprimer le registre des accidents",
     "exporter les accidents",
     "registre des accidents export",
@@ -71,8 +73,12 @@ const QUESTIONS: Record<string, string[]> = {
   "comparer-deux-pdf": ["comparer deux documents", "comparer deux pdf"],
   "verifier-la-signature-dun-pdf": ["vérifier une signature"],
   "exporter-ses-clients": ["exporter mes clients", "fichier clients excel"],
-  "reclamer-un-ecart-au-fournisseur": ["montant à réclamer au fournisseur", "facturé trop cher"],
-  "effacer-les-donnees-dun-client": ["effacer un client", "supprimer une fiche client", "rgpd client"],
+  "reclamer-un-ecart-au-fournisseur": [
+    "il manque des cartons dans la livraison",
+    "montant à réclamer au fournisseur",
+    "facturé trop cher",
+  ],
+  "effacer-les-donnees-dun-client": ["rgpd", "effacer un client", "supprimer une fiche client", "rgpd client"],
   "rapprocher-une-facture-de-la-banque": [
     "rapprocher une facture",
     "facture payée deux fois",
@@ -84,7 +90,7 @@ const QUESTIONS: Record<string, string[]> = {
   "renvoyer-une-invitation": ["invitation expirée", "renvoyer une invitation", "le salarié n'a pas reçu l'invitation"],
   "corriger-un-inventaire-valide": ["corriger un inventaire validé", "je me suis trompé dans l'inventaire"],
   "voir-les-heures-qui-marchent": ["ventes par heure"],
-  "retrouver-un-fichier-retire": ["photo supprimée par erreur", "remettre un fichier"],
+  "retrouver-un-fichier-retire": ["corbeille", "photo supprimée par erreur", "remettre un fichier"],
   "etre-au-calme-en-conge": ["notification en congé", "notifications pendant mes vacances"],
   "comprendre-un-stock-qui-ne-bouge-pas": ["stock faux", "le stock ne bouge pas après une livraison"],
   "signaler-un-avis-faux": ["avis injurieux", "supprimer un avis google"],
@@ -116,7 +122,7 @@ const QUESTIONS: Record<string, string[]> = {
   "completer-une-donnee-manquante": ["donnée manquante", "pourquoi il manque un chiffre"],
   "voir-ce-que-coutent-les-reparations": ["combien m'ont coûté les pannes"],
   "commander-pour-plusieurs-restaurants": ["le fournisseur a confirmé"],
-  "convertir-les-heures-sup-en-repos": ["heures sup converties en repos", "repos compensateur"],
+  "convertir-les-heures-sup-en-repos": ["heures à recuperer", "heures sup converties en repos", "repos compensateur"],
   "verifier-une-facture-recue": ["tva mal lue facture", "vérifier une facture pdf"],
   "numeroter-ou-marquer-un-pdf": ["filigrane", "numéroter les pages d'un pdf"],
   "relancer-une-publication": ["publication refusée par instagram", "publication instagram pas partie"],
@@ -131,11 +137,11 @@ const QUESTIONS: Record<string, string[]> = {
     "pourquoi je ne reçois pas de mail la nuit",
     "plusieurs rappels en un seul mail",
   ],
-  "fermer-son-compte": ["annuler la fermeture du compte"],
+  "fermer-son-compte": ["arreter altair", "annuler la fermeture du compte"],
   "transferer-la-direction": ["transférer la direction"],
   "supprimer-un-restaurant": ["supprimer un restaurant", "supprimer ma société"],
   "relier-les-ventes-aux-fiches": ["meilleur plat"],
-  "obtenir-plus-davis": ["changer le logo"],
+  "obtenir-plus-davis": ["avoir plus d'etoiles", "changer le logo"],
   "retirer-un-produit": ["archiver un produit utilisé dans une recette", "ingrédient archivé", "supprimer un produit"],
   "relier-une-tablette": ["la tablette est déconnectée"],
   "comparer-les-salaires-aux-ventes": ["salaires sur ventes"],
@@ -150,7 +156,7 @@ const QUESTIONS: Record<string, string[]> = {
   "reperer-le-stock-qui-dort": ["stock qui dort", "trop de stock"],
   "ajouter-les-photos-des-produits": ["photos des produits"],
   "saisir-une-facture-a-la-main": ["recopier une facture"],
-  "suivre-la-bande-dheures": ["bande d'heures", "heures à recuperer"],
+  "suivre-la-bande-dheures": ["bande d'heures"],
   "garder-une-fiche-plus-longtemps": ["durée de conservation rgpd"],
   "reparer-une-connexion": [
     "compte pennylane ne repond plus",
@@ -164,7 +170,7 @@ const QUESTIONS: Record<string, string[]> = {
   "reprendre-un-ancien-salarie": ["retrouver un salarié supprimé", "reembaucher", "salarié qui revient"],
   "brancher-une-sonde": ["sonde n'envoie plus", "sonde muette", "nouveau jeton sonde"],
   "changer-la-signature-du-gerant": ["changer de gérant", "tampon de la société"],
-  "savoir-qui-a-fait-un-changement": ["un serveur vole", "qui a modifié le planning", "qui a supprimé", "corbeille"],
+  "savoir-qui-a-fait-un-changement": ["un serveur vole", "qui a modifié le planning", "qui a supprimé"],
   "suivre-une-fiche-de-fabrication": ["fiche de fabrication", "peser les ingredients"],
   "comprendre-un-message-derreur": [
     "un collègue a changé la page",
@@ -192,7 +198,11 @@ const QUESTIONS: Record<string, string[]> = {
   "arreter-une-charge-fixe": ["arreter une charge", "j'ai changé d'assurance"],
   "corriger-un-solde-de-conges": ["les conges ne correspondent pas a la fiche de paie", "corriger le solde de congés"],
   "changer-un-salarie-de-restaurant": ["un salarié change de restaurant", "muter un salarié"],
-  "retirer-un-acces": ["retirer l'acces d'une tablette d'un ancien employé", "supprimer un membre"],
+  "retirer-un-acces": [
+    "enlever l'acces d'un ancien",
+    "retirer l'acces d'une tablette d'un ancien employé",
+    "supprimer un membre",
+  ],
   "retrouver-une-facture": [
     "chercher un montant",
     "retrouver un paiement par montant",
@@ -268,7 +278,6 @@ const QUESTIONS: Record<string, string[]> = {
   "enregistrer-un-depart": [
     "rupture conventionnelle",
     "abandon de poste",
-    "fin de periode essai",
     "mon cuisinier demissionne",
     "licencier quelqu'un",
     "fin de contrat",
@@ -302,12 +311,12 @@ const QUESTIONS: Record<string, string[]> = {
   "publier-le-planning": ["envoyer le planning par whatsapp"],
   "installer-la-pointeuse": ["badgeuse sur ipad", "code de la pointeuse", "la pointeuse marche pas"],
   "recevoir-une-livraison": [
+    "le livreur est là",
     "coche verte livraison",
     "reliquat de commande",
     "livraison en deux fois",
     "livraison en retard",
     "fournisseur livre pas",
-    "il manque des cartons dans la livraison",
   ],
   "demander-un-avoir": [
     "demande d'avoir déjà faite",
@@ -338,7 +347,6 @@ const QUESTIONS: Record<string, string[]> = {
     "tripadvisor",
     "mauvais avis google",
     "quelqu'un a mis une etoile",
-    "avoir plus d'etoiles",
   ],
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
   "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],
@@ -353,9 +361,14 @@ const QUESTIONS: Record<string, string[]> = {
     "fusionner deux pdf",
   ],
   "faire-signer-un-contrat": ["signer un document"],
+  "remplacer-un-papier-expire": ["assurance expirée", "mon kbis est trop vieux", "renouveler un document"],
+  "retirer-une-absence-notee-par-erreur": ["absent mais pointé", "elle était notée absente mais elle a travaillé"],
+  "informer-apres-un-arret-maladie": ["retour d'arrêt maladie", "il revient après son arrêt"],
+  "nettoyer-un-pdf-avant-envoi": ["métadonnées", "enlever le nom de l'auteur d'un pdf"],
+  "trouver-les-livraisons-sans-facture": ["livraison sans facture", "bénéfice trop beau"],
+  "importer-un-inventaire": ["inventaire excel", "mon stock est dans un tableur"],
+  "importer-ses-fiches-techniques": ["mes recettes sont dans excel", "importer des recettes"],
   "ranger-les-papiers-du-restaurant": [
-    "contrôle du gaz",
-    "assurance expirée",
     "photographier un papier de plusieurs pages",
     "autorisation de terrasse",
     "licence iv",
@@ -365,10 +378,9 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "preparer-un-controle": ["commission de securite", "pompiers"],
   "tenir-le-registre-de-securite": [
-    "accident du travail",
+    "contrôle du gaz",
     "trousse de secours perimee",
     "defibrillateur",
-    "brulure cuisine",
     "exercice incendie",
   ],
   "faire-le-duerp": ["duerp"],
@@ -377,18 +389,11 @@ const QUESTIONS: Record<string, string[]> = {
   "telecharger-ses-donnees": [
     "archive complète",
     "abonnement altair",
-    "arreter altair",
     "sauvegarde",
-    "rgpd",
     "supprimer mon compte",
     "exporter mes données",
   ],
-  "inviter-un-collegue": [
-    "ajouter un deuxieme compte",
-    "ajouter mon associé",
-    "donner acces au comptable",
-    "enlever l'acces d'un ancien",
-  ],
+  "inviter-un-collegue": ["ajouter un deuxieme compte", "ajouter mon associé", "donner acces au comptable"],
   "choisir-ses-notifications": [
     "prévenir quand un cdd se termine",
     "couper les échéances de l'équipe",
@@ -401,7 +406,7 @@ const QUESTIONS: Record<string, string[]> = {
   "prevoir-lentretien-dun-equipement": ["ramonage", "annuler une intervention", "la hotte doit être nettoyée"],
   "cocher-le-nettoyage": ["qui a nettoyé hier"],
   "changer-le-plan-de-nettoyage": ["ajouter une tache de menage"],
-  "controler-une-livraison": ["le livreur est là", "la viande est arrivée chaude", "refuser une livraison"],
+  "controler-une-livraison": ["la viande est arrivée chaude", "refuser une livraison"],
   "decongeler-un-produit": ["poisson congelé a sortir"],
   "suivre-un-refroidissement": ["refroidir une soupe"],
   "controler-lhuile-de-friture": ["huile noire", "changer l'huile"],
@@ -420,7 +425,6 @@ const QUESTIONS: Record<string, string[]> = {
     "valider la journée",
     "pause oubliée",
     "pointer à la place de quelqu'un",
-    "serveur en retard",
     "il a oublié de pointer",
     "corriger un pointage",
     "combien d'heures a fait karim",
@@ -547,21 +551,26 @@ describe("aide : questions tapées en plein service", () => {
       expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug);
     },
   );
-  it("une lettre oubliée, inversée ou doublée dans le titre : le guide reste dans les trois premiers", () => {
-    const wrong = (w: string, i: number) => [
-      w.slice(0, i) + w.slice(i + 1),
-      w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2),
-      w.slice(0, i) + w[i] + w.slice(i),
-    ];
-    const lost = manager.flatMap((g) => {
-      const words = g.title.split(" ");
-      const long = words.reduce((a, b) => (b.length > a.length ? b : a));
-      return wrong(long, Math.floor(long.length / 2))
-        .map((w) => g.title.replace(long, w))
-        .filter((q) => !searchHelp(q, manager, 3).guides.includes(g));
-    });
-    expect(lost).toEqual([]);
-  });
+  // Un test par faute : les 270 titres d'un coup prenaient trop de temps sur une machine de contrôle chargée.
+  it.each<[string, (w: string, i: number) => string]>([
+    ["oubliée", (w, i) => w.slice(0, i) + w.slice(i + 1)],
+    ["inversée", (w, i) => w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)],
+    ["doublée", (w, i) => w.slice(0, i) + w[i] + w.slice(i)],
+  ])(
+    "une lettre %s dans le titre : le guide reste dans les trois premiers",
+    (_, wrong) => {
+      const lost = manager
+        .map((g) => {
+          const long = g.title.split(" ").reduce((x, y) => (y.length > x.length ? y : x));
+          return { g, q: g.title.replace(long, wrong(long, Math.floor(long.length / 2))) };
+        })
+        .filter(({ g, q }) => !searchHelp(q, manager, 3).guides.includes(g))
+        .map(({ q }) => q);
+      expect(lost).toEqual([]);
+      // Trois recherches par guide : 12 à 23 s sur la CI avec la couverture, selon la machine (limite commune : 20 s).
+    },
+    60_000,
+  );
   it("« cmbien je dois » est lu « combien je dois »", () => {
     expect(searchHelp("cmbien je dois", manager).guides[0]?.slug).toBe("voir-les-factures-a-payer");
   });

@@ -27,6 +27,10 @@ describe("valeurs copiées-collées", () => {
     expect(f.get("note")).toBe("Merci 👨‍🍳 à tous");
   });
 
+  it("le caractère nul d'un texte copié d'un PDF est retiré : la base le refusait", () => {
+    expect(asForm(form({ note: "Frigo\u0000 2" })).get("note")).toBe("Frigo 2");
+  });
+
   it("listes et fichiers gardés, dans l'ordre", async () => {
     const f = form({ nom: "Zoé\ufeff" });
     f.append("jour", "1");

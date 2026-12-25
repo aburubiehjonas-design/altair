@@ -15,6 +15,8 @@ type Piece = {
   code: string;
   label: string;
   many: boolean;
+  /** Pièce à refaire régulièrement : sa date dit si elle est encore bonne. */
+  ages?: boolean;
   /** Document à remplacer, déjà choisi (venu par « Renouveler »). */
   replace?: string;
   docs: { id: string; label: string }[];
@@ -177,7 +179,7 @@ export function DepositForm({
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <label
         className={cn(
-          "flex cursor-pointer items-center justify-center gap-4 rounded-[var(--radius-card)] border-2 border-dashed bg-surface px-4 py-5 focus-within:outline focus-within:outline-2 focus-within:outline-accent hover:border-accent",
+          "flex cursor-pointer items-center justify-center gap-4 rounded-[var(--radius-card)] border-2 border-dashed bg-surface px-4 py-5 focus-within:ring-2 focus-within:ring-accent hover:border-accent",
           over ? "border-accent bg-accent-soft" : "border-border-strong",
         )}
         onDragOver={(e) => {
@@ -338,7 +340,13 @@ export function DepositForm({
                 name="issuedOn"
                 value={dates.issuedOn}
                 onChange={(e) => setDates({ ...dates, issuedOn: e.target.value })}
+                aria-describedby={chosen?.ages && !dates.issuedOn ? "d-issued-why" : undefined}
               />
+              {chosen?.ages && !dates.issuedOn && (
+                <p id="d-issued-why" className="mt-1 text-xs text-muted">
+                  Écrite sur le papier. Sans elle, il reste « À vérifier ».
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="d-expires">Échéance (s&apos;il y en a une)</Label>

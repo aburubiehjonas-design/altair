@@ -10,6 +10,7 @@ import {
   CLOCK_STATE_LABEL,
   fmtMinutes,
   hasRepeatedHour,
+  lateLabel,
   parisHHMM,
   serviceDay,
   type ClockKind,
@@ -54,6 +55,11 @@ export default async function ClockDayPage({
   // Un jour passé, personne n'est « pas encore arrivé ».
   const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
     st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];
+  // Heure de début dépassée sans pointage : « En retard », comme sur l'émargement (« Pas encore arrivé » le contredisait).
+  const stateBadge = (r: Row) => {
+    const late = r.state === "absent" && day === today ? lateLabel(r.planGaps) : null;
+    return late ? <Badge tone="danger">{late}</Badge> : <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>;
+  };
   const canManage = hasPermission(s.ctx, "clock.manage");
   // Reporter écrit dans le planning : sans ce droit, le bouton ne pouvait que refuser.
   const canApply = canManage && hasPermission(s.ctx, "team.manage");
@@ -228,7 +234,7 @@ export default async function ClockDayPage({
                         <td>
                           <p className="font-medium">{r.employee.name}</p>
                           <p className="text-xs text-muted">{r.employee.team}</p>
-                          <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>
+                          {stateBadge(r)}
                         </td>
                         <td className="whitespace-nowrap text-xs">
                           {r.shifts.length ? (
@@ -283,7 +289,7 @@ export default async function ClockDayPage({
                           <p className="font-semibold [overflow-wrap:anywhere]">{r.employee.name}</p>
                           <p className="text-xs text-muted [overflow-wrap:anywhere]">{r.employee.team}</p>
                         </div>
-                        <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>
+                        {stateBadge(r)}
                       </div>
                       <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
                         <div className="min-w-0">

@@ -206,6 +206,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       haccp_late_alerts: "alertes de contrôles en retard",
       haccp_pms_profiles: "plan de maîtrise sanitaire",
       haccp_sealed_exports: "dossiers HACCP scellés",
+      haccp_sealed_archives: "empreintes des dossiers scellés d'établissements supprimés",
       hygiene_rule_signatures: "règles d'hygiène signées",
       lab_contracts: "contrats de laboratoire",
       lab_documents: "rapports de laboratoire",
@@ -420,6 +421,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       feedback_pulses: "avis donnés sur ALTAIR",
       feedback_testers: "testeurs",
       envois_uniques: "formulaires déjà envoyés",
+      change_marks: "témoins de modification",
     },
   },
 ];

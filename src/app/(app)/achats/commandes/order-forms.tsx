@@ -28,7 +28,7 @@ import {
 import { Alert, Badge, Button, CODE_INPUT, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
-import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
+import { frNum, frPrice, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
@@ -273,8 +273,8 @@ export function OrderEditor({
   const [rows, setRows] = useState<CatalogRow[]>(startRows);
   const [values, setValues] = useState<Record<string, { amount: string; price: string }>>(() =>
     Object.fromEntries([
-      ...startRows.map((r) => [r.itemId, { amount: "", price: r.price ? fmtQ(r.price) : "" }]),
-      ...initial.lines.map((l) => [l.itemId, { amount: fmtQ(l.amount), price: fmtQ(l.unitPriceHt) }]),
+      ...startRows.map((r) => [r.itemId, { amount: "", price: r.price ? frPrice(r.price) : "" }]),
+      ...initial.lines.map((l) => [l.itemId, { amount: fmtQ(l.amount), price: frPrice(l.unitPriceHt) }]),
     ]),
   );
   const [q, setQ] = useState("");
@@ -345,7 +345,7 @@ export function OrderEditor({
       const n = { ...v };
       for (const r of rows)
         if (r.suggested && !n[r.itemId]?.amount)
-          n[r.itemId] = { amount: fmtQ(r.suggested), price: n[r.itemId]?.price || (r.price ? fmtQ(r.price) : "") };
+          n[r.itemId] = { amount: fmtQ(r.suggested), price: n[r.itemId]?.price || (r.price ? frPrice(r.price) : "") };
       return n;
     });
   const addOther = () => {
@@ -353,7 +353,7 @@ export function OrderEditor({
     if (!found || rows.some((r) => r.itemId === found[0])) return;
     const o = otherRow(found, supplier.name);
     setRows((rs) => [o, ...rs]);
-    set(o.itemId, { amount: "", price: o.price ? fmtQ(o.price) : "" });
+    set(o.itemId, { amount: "", price: o.price ? frPrice(o.price) : "" });
     setToAdd("");
   };
   const suggestions = rows.filter((r) => r.suggested).length;
@@ -438,16 +438,17 @@ export function OrderEditor({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={loadSuggestions}
-          disabled={!suggestions}
-          title="Stock cible − stock − en cours de livraison, arrondi au colis"
-        >
-          Charger les recommandations ({suggestions})
-        </Button>
+        {suggestions > 0 && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={loadSuggestions}
+            title="Stock cible − stock − en cours de livraison, arrondi au colis"
+          >
+            Charger les recommandations ({suggestions})
+          </Button>
+        )}
         <Button type="button" variant="secondary" size="sm" onClick={() => setOnlyFilled((x) => !x)}>
           {onlyFilled ? "Afficher tous les produits" : "Masquer les produits sans quantité"}
         </Button>
@@ -456,7 +457,7 @@ export function OrderEditor({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Rechercher un produit"
-          className="h-9 w-56 text-meta"
+          className="h-9 w-56 text-meta max-sm:order-first max-sm:w-full"
         />
       </div>
       {!rows.length && (

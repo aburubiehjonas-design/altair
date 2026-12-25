@@ -11,7 +11,7 @@ const list = (v: string) => v.split(" ");
 
 /** Mots qui relient ou posent la question, sans rien nommer. */
 const LINK_WORDS = list(
-  "a ai as au aux avec avons avoir c ce ces cet cette chez combien comment d dans de des donne du elle en est et etait faire fait il j je l la le les leur m ma mes moi mon montre n nos notre nous on ont ou par pour qu quand que quel quelle quelles quels qui quoi s sa ses son sont sur t trouve trouver un une va voir vos votre n° nº no ref reference",
+  "a ai as au aux avec avez avons avoir c ce ces cet cette chez combien comment d dans de des donne du elle en est et etait faire fait il j je l la le les leur m ma mes moi mon montre n nos notre nous on ont ou par pour qu quand que quel quelle quelles quels qui quoi s sa ses son sont sur t trouve trouver un une va voir vos votre n° nº no ref reference",
 );
 /** Moments sans date précise : ils ne sont écrits dans aucune fiche. */
 const MOMENTS = list(
@@ -51,7 +51,8 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
     "virement virements paiement paiements paye prelevement prelevements remise cheque cheques",
     ["operations", "pennylane"],
   ],
-  ["numero telephone tel adresse contact mail email", ["annuaire", "fournisseurs", "equipe"]],
+  ["numero telephone tel portable adresse contact mail email siret siren", ["annuaire", "fournisseurs", "equipe"]],
+  ["montant montants somme", ["factures", "pennylane", "operations"]],
   ["panne pannes reparation", ["pannes"]],
   ["avis", ["avis"]],
   ["fiche fiches", []],
@@ -63,10 +64,17 @@ const DROPPED = new Set([...LINK_WORDS, ...MOMENTS, ...FAMILY_OF.keys()]);
 /** « d'huile » → « d huile », « aujourd'hui » inchangé. Sans regard en arrière : Safari 15 refuse tout le fichier qui en contient un. */
 const sansElision = (tout: string, mot: string) => (/^(?:[cdjlmnst]|qu)$/i.test(mot) ? `${mot} ` : tout);
 
+/** « Combien ai-je vendu », « a-t-on payé » : le pronom ne nomme rien. Une liste de verbes : « rendez-vous » reste entier. */
+export const sansPronom = (q: string): string =>
+  q.replace(
+    /(^|\s)(ai|as|a|avons|avez|ont|est|sont|fait|faisons|faites|font|doit|dois|devons|doivent|peut|peux|pouvons)-(?:t-)?(?:je|tu|il|elle|on|nous|vous|ils|elles)(?=\s|[?!.,;]|$)/gi,
+    "$1$2",
+  );
+
 /** Nom ou date restant une fois les mots courants retirés, et familles citées ; null si la phrase n'en contient pas. */
 export function namedPart(q: string): { name: string; families: SearchFamily[] } | null {
   // « l'avis d'Alex » : l'apostrophe sépare deux mots ; « aujourd'hui » reste entier.
-  const words = q
+  const words = sansPronom(q)
     .replace(/(\p{L}*)['’]/gu, sansElision)
     .split(/\s+/)
     .filter(Boolean);
@@ -100,7 +108,7 @@ const PERIOD_WORDS = new Set([
  * que des guides d'aide, alors que « congés » ouvre sa page. Null s'il n'y a pas de période, ou rien d'autre qu'elle.
  */
 export function withoutPeriod(q: string): string | null {
-  const words = q
+  const words = sansPronom(q)
     .replace(/(\p{L}*)['’]/gu, sansElision)
     .split(/\s+/)
     .filter(Boolean);

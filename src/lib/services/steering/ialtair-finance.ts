@@ -70,6 +70,7 @@ import {
   dernieresVentes,
   LIGNES_MAX,
   achatsIncomplets,
+  sansFacture,
   aVenir,
   absent,
   blocChiffres,
@@ -970,8 +971,18 @@ const phraseTva = (v: { net: Money; dueDate: string; period: Period }) =>
     ? `environ ${formatEUR(v.net.negate())} de TVA en votre faveur (${periodeTexte(v.period)})`
     : `environ ${formatEUR(v.net)} de TVA à payer le ${frDate(v.dueDate)} (${periodeTexte(v.period)})`;
 
+/** Un mois sans année, où la TVA se paie. */
+const TVA_DU_MOIS =
+  /(?<= |^)tva (?:\w+ ){0,4}?(?:payer|verser|regler|declarer|reverser) (?:en |pour |au mois d(?:e )?)(?!.*(?:20\d\d|dernier|passe))/;
+
 export const tva: Reponseur = async (d) => {
-  const voulue = periodeDe(d, "tva");
+  const lue = periodeDe(d, "tva");
+  // « TVA à payer en janvier », demandée en décembre : le mois de janvier qui vient, et non le dernier passé (CA15-51).
+  const prochain =
+    lue.nature === "mois" && TVA_DU_MOIS.test(d.texte) && addDaysIso(lue.entiere.to, 180) < d.today
+      ? lirePeriode(normaliser(nomMois(addDaysIso(lue.entiere.from, 367))), d.today)
+      : null;
+  const voulue: typeof lue = prochain ? { ...prochain, parDefaut: false } : lue;
   // « La TVA que je vais payer en janvier » : celle des ventes du mois d'avant, quand la déclaration est mensuelle.
   const deja =
     aVenir(d, voulue) && voulue.nature === "mois"
@@ -988,7 +999,7 @@ export const tva: Reponseur = async (d) => {
     points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
     texte: absent(m.vatCollected)
       ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
-      : `${aPayerTva}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+      : `${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
     chiffres: [
       ...(due?.total
         ? [
@@ -1011,7 +1022,9 @@ export const tva: Reponseur = async (d) => {
         : []),
       ...(absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }]),
     ],
-    certitude: due?.connus.length ? "partielle" : absent(m.vatCollected) ? "absente" : "sure",
+    // La TVA à payer demandée, mais seule celle des ventes connue : la réponse n'est pas celle attendue.
+    certitude:
+      absent(m.vatCollected) && !due?.connus.length ? "absente" : due || demandeTvaDue(d.texte) ? "partielle" : "sure",
     ...(m.vatByRate.length
       ? {
           tableau: {
@@ -1139,8 +1152,10 @@ const manque = (r: OperatingResult) => [
       ]
     : []),
   ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : []),
+  ...[sansFacture(r)].filter((x) => x !== null),
 ];
-const douteux = (r: OperatingResult) => r.missingCategories.length > 0 || achatsIncomplets(r);
+const douteux = (r: OperatingResult) =>
+  r.missingCategories.length > 0 || achatsIncomplets(r) || sansFacture(r) !== null;
 
 /**
  * « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155).
@@ -1176,7 +1191,37 @@ async function personnelHabituel(d: Demande, { dit, rangs }: { dit: string; rang
   });
 }
 
+/** « Quel jour le personnel coûte trop cher ? » : la part des ventes de chaque jour de la semaine, la plus lourde d'abord. */
+async function personnelParJour(d: Demande) {
+  const p =
+    d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : lirePeriode("8 dernieres semaines", d.today)!;
+  const lus = await joursTypes(d, p);
+  const jours = (lus?.jours ?? [])
+    .filter((x) => x.ca.amount.gt(0) && x.equipe.amount.gt(0))
+    .map((x) => ({ ...x, part: x.equipe.amount.div(x.ca.amount).times(100) }))
+    .sort((a, b) => b.part.comparedTo(a.part));
+  if (!lus || jours.length < 2) return null;
+  const [lourd, leger] = [jours[0]!, jours.at(-1)!];
+  return blocChiffres("personnel", d, p, {
+    titre: "Personnel par jour de la semaine",
+    texte: `Le ${lourd.nom} pèse le plus : ${formatEUR(lourd.equipe)} de personnel, soit ${pct1(lourd.part)} du CA HT de ce jour. Le plus léger est le ${leger.nom} : ${pct1(leger.part)}. Repère courant : ${pct1(toDecimal(BENCHMARKS.laborPct))}.`,
+    chiffres: [],
+    certitude: "partielle",
+    sources: lus.sources,
+    tableau: {
+      colonnes: ["Jour", "Personnel moyen", "Part du CA HT"],
+      lignes: jours.map((x) => [x.nom, formatEUR(x.equipe), pct1(x.part)]),
+    },
+    aSavoir: ["Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois."],
+    liens: [lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)],
+  });
+}
+
 export const personnel: Reponseur = async (d) => {
+  if (/(?<= |^)(?:quels? jours?|par jour de la semaine|jour par jour)(?= |$)/.test(d.texte)) {
+    const parJour = await personnelParJour(d);
+    if (parJour) return parJour;
+  }
   const habituels = joursPresents(d.texte);
   const moyen = habituels && (await personnelHabituel(d, habituels));
   if (moyen) return moyen;
@@ -1211,6 +1256,19 @@ export const personnel: Reponseur = async (d) => {
     connu && /(?<= |^)(?:par|chaque) jour(?= |$)/.test(d.texte) && nbJours(p.period) > 1
       ? `Environ ${formatEUR(Money.of(r.payrollChargesHt.value!).div(nbJours(p.period)).round())} par jour, jours de fermeture compris. `
       : "";
+  // « Combien je vais payer de salaires en janvier ? » : rien n'est encore posé, le dernier mois complet sert de repère.
+  const dernier = !connu && p.period.from > d.today ? lirePeriode("le mois dernier", d.today) : null;
+  const passe = dernier ? (await resultats(d, dernier)).r : null;
+  if (passe && !absent(passe.payrollChargesHt))
+    return blocChiffres("personnel", d, p, {
+      texte: `Je ne peux pas encore le calculer : aucun horaire n'est posé sur cette période. Pour situer, le personnel a coûté ${valeur(passe.payrollChargesHt)} sur le dernier mois complet (${minuscule(dernier!.dit)}).`,
+      chiffres: [],
+      certitude: "partielle",
+      liens: [
+        lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", dernier!),
+        { href: "/planning", label: "Ouvrir le planning" },
+      ],
+    });
   return blocChiffres("personnel", d, p, {
     texte: connu
       ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.${e && d.contre ? ` C'est ${e}.` : ""}`
@@ -1545,6 +1603,9 @@ export const resultat: Reponseur = async (d) => {
       ? [
           `${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`,
           ...(e && !(d.contre && !perte) ? [`Résultat ${e}.`] : []),
+          ...(d.contre && !comparable(r, avant)
+            ? [`Je ne compare pas à ${minuscule(d.contre.dit)} : des achats manquent, l'écart serait faux.`]
+            : []),
         ]
       : [],
     chiffres: connu ? [k("operatingResult"), k("revenueHt"), k("chargesHt", true)] : [],
@@ -2125,6 +2186,11 @@ export const tresorerie: Reponseur = async (d) => {
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
+      ...(/(?<= |^)(?:salaires?|payes?|paies?)(?= |$)/.test(d.texte)
+        ? [
+            "Le solde prévu compte vos sorties habituelles, dont les salaires quand la banque ou vos charges les montrent.",
+          ]
+        : []),
       ...(tenir.length
         ? [
             "Durée estimée : charges HT moyennes des 3 derniers mois entiers, sans compter les factures déjà en attente.",

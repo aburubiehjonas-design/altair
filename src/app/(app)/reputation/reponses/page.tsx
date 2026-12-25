@@ -5,13 +5,9 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getReputationPolicy } from "@/lib/services/marketing/reputation-policy";
-import {
-  LEVEL_KEYS,
-  NEVER_AUTO_LEVELS,
-  brokenPublishedReplies,
-  correctionProgress,
-  getAutopublish,
-} from "@/lib/services/marketing/review-autopublish";
+import { LEVEL_KEYS, NEVER_AUTO_LEVELS } from "@/lib/services/marketing/avis-auto-commun";
+import { brokenPublishedReplies, correctionProgress } from "@/lib/services/marketing/avis-auto-anciens";
+import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { correctPublishedRepliesAction, saveReplyRulesAction } from "@/app/(app)/reputation/google-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -216,7 +212,7 @@ export default async function ReplyRulesPage({
           <Card data-auto-switch>
             <p className="text-sm text-muted">
               {ready ? (
-                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), un avis de 1 à 3 étoiles qui sort des reproches habituels (attente, prix, bruit, goût), un avis de 4 ou 5 étoiles qui raconte un fait inhabituel, dans une autre langue, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez."
+                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), un avis de 1 à 3 étoiles qui sort des reproches habituels (attente, prix, bruit, goût), un avis de 4 ou 5 étoiles qui raconte un fait inhabituel, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez. Un avis en anglais, espagnol, italien, allemand, portugais, néerlandais, polonais, russe, chinois, japonais, coréen ou arabe reçoit une réponse dans sa langue, sans relecture sauf fait grave."
               ) : isDemo ? (
                 "Organisation de démonstration : rien n'est publié sur Google."
               ) : (

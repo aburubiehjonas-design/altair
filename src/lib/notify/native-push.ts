@@ -1,3 +1,4 @@
+import { appelExterne } from "@/lib/http/appel-externe";
 import { createPrivateKey, createSign, sign as signData } from "node:crypto";
 import { connect, type ClientHttp2Session } from "node:http2";
 import { ANDROID_CHANNELS } from "./android-channels";
@@ -155,7 +156,7 @@ async function fcmAccessToken(sa: ServiceAccount): Promise<string> {
   const aud = sa.token_uri || "https://oauth2.googleapis.com/token";
   const data = `${b64url({ alg: "RS256", typ: "JWT" })}.${b64url({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud, iat: now, exp: now + 3600 })}`;
   const sig = createSign("RSA-SHA256").update(data).sign(sa.private_key).toString("base64url");
-  const r = await fetch(aud, {
+  const r = await appelExterne(aud, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     signal: AbortSignal.timeout(15_000),
@@ -180,31 +181,34 @@ async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome
     };
   const level: PushLevel = payload.level ?? "normal";
   const access = await fcmAccessToken(sa);
-  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({
-      message: {
-        token,
-        notification: { title: payload.title, body: payload.body },
-        data: {
-          ...(payload.href ? { href: payload.href } : {}),
-          ...(payload.notice ? { notice: payload.notice } : {}),
-        },
-        android: {
-          priority: level === "discret" ? "normal" : "high",
-          ttl: "86400s",
-          notification: {
-            channel_id: ANDROID_CHANNELS[level].id,
-            ...(payload.tag ? { tag: payload.tag } : {}),
-            notification_priority:
-              level === "urgent" ? "PRIORITY_MAX" : level === "discret" ? "PRIORITY_LOW" : "PRIORITY_DEFAULT",
+  const r = await appelExterne(
+    `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({
+        message: {
+          token,
+          notification: { title: payload.title, body: payload.body },
+          data: {
+            ...(payload.href ? { href: payload.href } : {}),
+            ...(payload.notice ? { notice: payload.notice } : {}),
+          },
+          android: {
+            priority: level === "discret" ? "normal" : "high",
+            ttl: "86400s",
+            notification: {
+              channel_id: ANDROID_CHANNELS[level].id,
+              ...(payload.tag ? { tag: payload.tag } : {}),
+              notification_priority:
+                level === "urgent" ? "PRIORITY_MAX" : level === "discret" ? "PRIORITY_LOW" : "PRIORITY_DEFAULT",
+            },
           },
         },
-      },
-    }),
-  });
+      }),
+    },
+  );
   if (r.ok) return { ok: true };
   const j = (await r.json().catch(() => ({}))) as {
     error?: { status?: string; message?: string; details?: { errorCode?: string }[] };
@@ -213,7 +217,8 @@ async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome
   // Jeton périmé (application désinstallée, notifications coupées) : l'appareil est retiré.
   // Jeton mal formé : Firebase répond 400 INVALID_ARGUMENT en citant le jeton ; on le retire aussi (audit APP-07).
   const badToken = code === "INVALID_ARGUMENT" && /registration token/i.test(j.error?.message ?? "");
-  if (r.status === 404 || code === "UNREGISTERED" || badToken)
+  // Un 404 sans « UNREGISTERED » parle du projet Firebase, pas du jeton : le croire effaçait tous les Android d'un coup (C16-138).
+  if (code === "UNREGISTERED" || badToken)
     return { ok: false, gone: true, error: "Appareil désinscrit (application désinstallée ou notifications coupées)." };
   if (r.status === 401) fcmToken = null;
   return { ok: false, gone: false, error: short(`Firebase : erreur ${r.status}${code ? ` ${code}` : ""}`) };
@@ -252,7 +257,13 @@ function apnsClient(): ClientHttp2Session {
   return s;
 }
 
-async function sendApns(topic: string, token: string, payload: PushPayload): Promise<PushOutcome> {
+/** Ferme une connexion morte : gardée, elle faisait échouer aussi les essais suivants (C16-137). */
+function dropApns(s: ClientHttp2Session) {
+  if (apnsSession === s) apnsSession = null;
+  s.destroy();
+}
+
+async function sendApns(topic: string, token: string, payload: PushPayload, again = false): Promise<PushOutcome> {
   const k = apnsKey();
   if (!k)
     return { ok: false, gone: false, error: "Notifications iPhone non configurées sur le serveur (clé APNs absente)." };
@@ -267,6 +278,8 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
     ...(payload.href ? { href: payload.href } : {}),
     ...(payload.notice ? { notice: payload.notice } : {}),
   });
+  // Connexion d'un envoi précédent, coupée depuis par Apple ou le réseau : un nouvel essai tout de suite, sur une neuve.
+  const retry = !again && !!apnsSession;
   return new Promise<PushOutcome>((resolve) => {
     let done = false;
     const finish = (o: PushOutcome) => {
@@ -276,7 +289,8 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
       }
     };
     try {
-      const req = apnsClient().request({
+      const session = apnsClient();
+      const req = session.request({
         ":method": "POST",
         ":path": `/3/device/${token}`,
         authorization: `bearer ${apnsToken(k)}`,
@@ -292,6 +306,7 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
         text = "";
       req.setTimeout(15_000, () => {
         req.close();
+        dropApns(session);
         finish({ ok: false, gone: false, error: "Apple : pas de réponse." });
       });
       req.on("response", (h) => {
@@ -301,7 +316,15 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
       req.on("data", (c: string) => {
         text += c;
       });
+      const lost = (why: string) => {
+        if (done) return;
+        dropApns(session);
+        if (!retry) return finish({ ok: false, gone: false, error: short(`Apple : ${why}`) });
+        done = true;
+        resolve(sendApns(topic, token, payload, true));
+      };
       req.on("end", () => {
+        if (!status) return lost("connexion coupée");
         if (status === 200) return finish({ ok: true });
         const reason = (() => {
           try {
@@ -324,7 +347,9 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
           });
         finish({ ok: false, gone: false, error: short(`Apple : erreur ${status}${reason ? ` ${reason}` : ""}`) });
       });
-      req.on("error", (e) => finish({ ok: false, gone: false, error: short(`Apple : ${e.message}`) }));
+      req.on("error", (e) => lost(e.message));
+      // Connexion fermée sans erreur ni réponse : sans ce cas, l'envoi ne finissait jamais.
+      req.on("close", () => lost("connexion coupée"));
       req.end(body);
     } catch (e) {
       finish({ ok: false, gone: false, error: short(`Apple : ${(e as Error).message}`) });

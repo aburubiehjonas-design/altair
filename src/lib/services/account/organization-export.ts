@@ -17,11 +17,13 @@
  *   « organization_export ») n'est écrit qu'une fois l'archive lue jusqu'au bout : c'est lui qui prouve que l'archive a été
  *   prise avant une suppression ou une fermeture (hasRecentExport), un téléchargement coupé n'autorise rien (C07-029).
  */
+import { extensionSure } from "@/lib/files/nom-fichier";
+import { lirePreuve, preuveDeTable } from "@/lib/services/team/preuves-pointage";
 import { FILE_SEAL_MAGIC, isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
-import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { open } from "@/lib/auth/secret-box";
 import { SEALED_TEXT_COLUMNS, openText } from "@/lib/db/sealed-text";
 import { csvCell, csvTable } from "@/lib/web/csv";
@@ -35,8 +37,8 @@ import { tableLabel } from "@/lib/services/account/establishment-deletion";
 import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
 import { NotFoundError } from "@/lib/errors";
 
-/** Tables jamais exportées : connexions, invitations et abonnements techniques. */
-const SKIP_TABLES = new Set(["sessions", "account_invites", "push_subscriptions"]);
+/** Tables jamais exportées : connexions, invitations, abonnements et témoins techniques (aucune donnée du restaurant). */
+const SKIP_TABLES = new Set(["sessions", "account_invites", "push_subscriptions", "change_marks"]);
 /** Colonnes de secret, jamais exportées (mot de passe, jeton, code, clé chiffrée). */
 const SECRET_COLUMN = /(password|secret|totp|token)|_enc$|(pin|code)_hash$/;
 /** Colonnes chiffrées rendues en clair : données des salariés utiles au restaurant (paie, déclarations). */
@@ -74,13 +76,17 @@ export function extensionFromHeader(hex: string): string {
   return "bin";
 }
 
+/** Fichier rangé dans le dossier (C12-010) : la base n'en garde que la sorte. */
+const extensionFromMime = (mime: string) =>
+  ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" })[mime] ?? "bin";
+
 /** Début d'une pièce chiffrée dans la base (file-crypt.ts), en hexadécimal : ses premiers octets ne disent pas son format. */
 const SEALED_HEADER = FILE_SEAL_MAGIC.subarray(0, 12).toString("hex");
 
 /** Extension d'un fichier exporté : ses premiers octets, sinon (pièce chiffrée) le nom d'origine gardé sur la même ligne. */
-export function exportedExtension(header: string, fileName: string | null | undefined): string {
+export function exportedExtension(header: string, fileName: string | null | undefined, mime?: string | null): string {
   if (header.toLowerCase() !== SEALED_HEADER) return extensionFromHeader(header);
-  return fileName?.match(/\.([a-z0-9]{1,5})$/i)?.[1]?.toLowerCase() ?? "bin";
+  return extensionSure(fileName, mime).slice(1) || "bin";
 }
 
 async function loadTables(dbx: DB): Promise<Table[]> {
@@ -169,7 +175,11 @@ async function tableEntries(
         const key = t.pk ? r[t.pk] : null;
         if (!key) return "fichier non exporté";
         const path = safeZipName(
-          ["Fichiers", folder, `${key.slice(0, 36)}-${c.name}.${exportedExtension(v, r.file_name)}`],
+          [
+            "Fichiers",
+            folder,
+            `${key.slice(0, 36)}-${c.name}.${v === "" && r.mime ? extensionFromMime(r.mime) : exportedExtension(v, r.file_name, r.mime)}`,
+          ],
           used,
         );
         files.push({ path, col: c.name, key });
@@ -218,6 +228,13 @@ async function* entries(
       // Une pièce illisible (clé changée, contenu abîmé) est signalée à la fin, sans priver du reste de l'archive (C07-030).
       let plain: Buffer;
       try {
+        const preuve = row.b.length ? null : preuveDeTable(t.name);
+        if (preuve) {
+          const bytes = await lirePreuve(preuve, orgId, f.key, row.b);
+          if (!bytes) throw new Error("fichier absent du dossier");
+          yield { name: f.path, bytes: new Uint8Array(bytes) };
+          continue;
+        }
         plain = isSealedFile(row.b) ? openFileData(row.b) : row.b;
       } catch (e) {
         console.error("[export complet] pièce illisible", t.name, f.key, e);
@@ -329,7 +346,7 @@ export async function exportOrganizationData(
   const taken = async () => {
     await dbx.insert(schema.fileDownloads).values({
       organizationId: org.id,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "organization_export",
       fileName,
       sensitivity: "confidentiel",

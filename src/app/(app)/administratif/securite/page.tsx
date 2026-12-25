@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { Printer } from "lucide-react";
 import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ACCIDENT_NOTE, deviceLabel, resultLabel } from "@/lib/admin/safety";
+import { ACCIDENT_NOTE, deviceLabel, resultLabel, safetyTrainingLabel } from "@/lib/admin/safety";
 import {
   retiredSafetyDevices,
   safetyRegister,
@@ -16,6 +17,8 @@ import {
   type SupplierVigilance,
   type WorkGear,
 } from "@/lib/services/administratif/administratif-remises";
+import { safetyTrainings, type SafetyTrainingRow } from "@/lib/services/administratif/administratif-formations";
+import { AddFold, rowActions } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -24,15 +27,19 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, linkButton } from "../admin-shell";
-import { LongList, opener } from "../long-list";
+import { LongList } from "../long-list";
 import { RetiredList } from "../retired-list";
 import {
   addAccidentAction,
   addDeviceAction,
   addEntryAction,
+  declareAccidentAction,
+  eraseAccidentsAction,
+  cancelTrainingAction,
   restoreAccidentAction,
   restoreDeviceAction,
   restoreEntryAction,
+  restoreTrainingAction,
 } from "./actions";
 import {
   AccidentCorrect,
@@ -42,11 +49,14 @@ import {
   DeviceFields,
   EntryCorrect,
   EntryFields,
+  GearCorrect,
   GearForm,
   PeopleProvider,
+  TrainingCorrect,
+  TrainingForm,
   VigilanceForm,
 } from "./row-forms";
-import { small } from "./styles";
+import { quiet, small } from "./styles";
 
 export const metadata: Metadata = { title: "Administratif · Registre de sécurité" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
@@ -93,7 +103,7 @@ const badgeOf = (l: SafetyRegister["due"][number]) =>
       : ({ rank: 1, tone: "warning", label: "Réserves à lever" } as const)
     : { rank: { expired: 0, soon: 1, never: 2, none: 3, ok: 4 }[l.state], ...DUE[l.state] };
 
-function DueCard({ due }: { due: SafetyRegister["due"] }) {
+function DueCard({ due, children }: { due: SafetyRegister["due"]; children?: ReactNode }) {
   return (
     <Card className="mb-5" data-safety-due>
       <CardTitle hint="Dates proposées, à faire valider par un professionnel">Où en est-on ?</CardTitle>
@@ -125,6 +135,7 @@ function DueCard({ due }: { due: SafetyRegister["due"] }) {
             </li>
           ))}
       </ul>
+      {children}
     </Card>
   );
 }
@@ -166,12 +177,13 @@ function DevicesCard({
         <p className="text-sm text-muted">Aucun moyen de secours enregistré.</p>
       )}
       {manage && (
-        <details className="mt-2">
-          <summary className={opener}>Ajouter un moyen de secours</summary>
-          <ActionForm action={addDeviceAction} hidden={{ establishmentId: est }} submit="Ajouter" reset uneFois>
-            <DeviceFields today={today} />
-          </ActionForm>
-        </details>
+        <div className="mt-3">
+          <AddFold label="Ajouter un moyen de secours">
+            <ActionForm action={addDeviceAction} hidden={{ establishmentId: est }} submit="Ajouter" reset uneFois>
+              <DeviceFields today={today} />
+            </ActionForm>
+          </AddFold>
+        </div>
       )}
       <RetiredList
         label="Moyens de secours retirés"
@@ -185,6 +197,53 @@ function DevicesCard({
         action={restoreDeviceAction}
       />
     </Card>
+  );
+}
+
+/** Un délai de 48 heures court : le rappel passe avant tout le registre, pas en bas de page au téléphone. */
+function DeclareAlert({
+  stop,
+  establishmentId,
+}: {
+  stop: SafetyRegister["toDeclare"][number];
+  establishmentId: string;
+}) {
+  if (stop.declared)
+    return (
+      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted" data-accident-declared>
+        <p>Accident avec arrêt{stop.on ? ` à partir du ${fr(stop.on)}` : ""} : noté comme déclaré.</p>
+        <ActionForm
+          action={declareAccidentAction}
+          hidden={{ id: stop.id, establishmentId, declared: "non" }}
+          submit="Remettre le rappel"
+          buttonClass={small}
+        />
+      </div>
+    );
+  return (
+    <div className="mb-5" data-accident-declare>
+      <Alert
+        tone={stop.late ? "danger" : "warning"}
+        title={
+          stop.late
+            ? `Accident avec arrêt : le délai s'est terminé le ${fr(stop.by.date)} à ${stop.by.time}`
+            : `Accident avec arrêt : à déclarer avant le ${fr(stop.by.date)} à ${stop.by.time}`
+        }
+      >
+        <p>
+          Un arrêt pour accident du travail ou de trajet{stop.on ? `, à partir du ${fr(stop.on)},` : ""} est noté au
+          planning. {stop.late ? "Déclarez-le sans attendre. " : ""}Les 48 heures partent du moment où il a été noté
+          ici, sans les dimanches ni les jours fériés : si vous l&apos;avez su plus tôt, le délai finit plus tôt. ALTAIR
+          ne fait pas la déclaration.
+        </p>
+        <div className="mt-2 flex flex-wrap items-start gap-2">
+          <a href="https://www.net-entreprises.fr/" target="_blank" rel="noopener" className={linkButton("secondary")}>
+            Ouvrir net-entreprises.fr
+          </a>
+          <ActionForm action={declareAccidentAction} hidden={{ id: stop.id, establishmentId }} submit="C'est déclaré" />
+        </div>
+      </Alert>
+    </div>
   );
 }
 
@@ -214,8 +273,18 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
         </>
       ) : (
         <>
-          <AccidentCorrect a={a} today={today} />
-          <CancelRow id={a.id} of="accident" />
+          {a.stopOn && (
+            <div className="my-2" data-accident-stop>
+              <Alert tone="warning" title="Cet accident n'est plus bénin">
+                Un arrêt de travail est noté à partir du {fr(a.stopOn)}. Déclarez l&apos;accident à la CPAM, si ce
+                n&apos;est pas déjà fait, en indiquant qu&apos;il était au registre. Gardez cette ligne.
+              </Alert>
+            </div>
+          )}
+          <div className={rowActions}>
+            <AccidentCorrect a={a} today={today} />
+            <CancelRow id={a.id} of="accident" />
+          </div>
         </>
       )}
     </li>
@@ -224,17 +293,19 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
 
 function AccidentsCard({
   accidents,
+  toErase,
   duerpBefore,
   est,
   today,
 }: {
   accidents: NonNullable<SafetyRegister["accidents"]>;
+  toErase: number;
   duerpBefore: string | null;
   est: string;
   today: string;
 }) {
   return (
-    <Card className="mb-5" data-safety-accidents>
+    <Card id="accidents" className="mb-5 scroll-mt-20" data-safety-accidents>
       <CardTitle hint="Visible seulement par les personnes qui gèrent la conformité">
         Accidents bénins ({accidents.filter((a) => !a.cancelledAt).length})
       </CardTitle>
@@ -271,18 +342,37 @@ function AccidentsCard({
           </a>
         </>
       )}
-      <details className="mt-2">
-        <summary className={opener}>Noter un accident bénin</summary>
-        <ActionForm
-          action={addAccidentAction}
-          hidden={{ establishmentId: est }}
-          submit="Noter l'accident"
-          reset
-          uneFois
-        >
-          <AccidentFields today={today} />
-        </ActionForm>
-      </details>
+      {toErase > 0 && (
+        <div className="mt-3" data-accident-erase>
+          <Alert
+            tone="info"
+            title={`${pluriel(toErase, "accident")} à effacer : les 5 ans de conservation sont passés`}
+          >
+            <p>Le nom, le lieu, le récit et la blessure s&apos;effacent. Le numéro et la date restent.</p>
+            <ActionForm
+              action={eraseAccidentsAction}
+              hidden={{ establishmentId: est }}
+              submit="Effacer ces accidents"
+              buttonClass={small}
+              className="mt-2"
+              confirm={`Effacer ${pluriel(toErase, "accident")} pour toujours ? Imprimez d'abord le registre si vous voulez en garder une copie. Cela ne se défait pas.`}
+            />
+          </Alert>
+        </div>
+      )}
+      <div className="mt-3">
+        <AddFold label="Noter un accident bénin">
+          <ActionForm
+            action={addAccidentAction}
+            hidden={{ establishmentId: est }}
+            submit="Noter l'accident"
+            reset
+            uneFois
+          >
+            <AccidentFields today={today} />
+          </ActionForm>
+        </AddFold>
+      </div>
     </Card>
   );
 }
@@ -313,7 +403,14 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              {g.cancelledAt ? <Restore id={g.id} action={restoreEntryAction} /> : <CancelRow id={g.id} of="entry" />}
+              {g.cancelledAt ? (
+                <Restore id={g.id} action={restoreEntryAction} />
+              ) : (
+                <div className={rowActions}>
+                  <GearCorrect g={g} today={today} />
+                  <CancelRow id={g.id} of="entry" />
+                </div>
+              )}
             </li>
           ))}
         />
@@ -332,6 +429,62 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
         </a>
       )}
       <GearForm est={est} today={today} />
+    </Card>
+  );
+}
+
+function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: string; today: string }) {
+  return (
+    <Card className="mb-5 scroll-mt-24" id="formations" data-safety-trainings>
+      <CardTitle hint="Secouristes, incendie, habilitation électrique : l'attestation se range dans la fiche du salarié">
+        Formations à la sécurité ({rows.filter((r) => !r.cancelled && !r.replaced).length})
+      </CardTitle>
+      {rows.length ? (
+        <LongList
+          first={5}
+          rows={rows.map((r) => (
+            <li
+              key={r.id}
+              className={`py-2.5 text-sm ${r.cancelled || r.replaced ? "text-muted" : ""}`}
+              data-training={r.category}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 break-words font-medium">
+                  {r.employeeName}{" "}
+                  <span className="font-normal text-muted">· {safetyTrainingLabel(r.category, r.title)}</span>
+                </p>
+                {(r.state === "expired" || r.state === "soon") && (
+                  <Badge tone={DUE[r.state].tone}>{r.state === "expired" ? "À renouveler" : "Bientôt"}</Badge>
+                )}
+              </div>
+              <p className="break-words text-xs text-muted">
+                {[
+                  r.doneOn ? `faite le ${fr(r.doneOn)}` : "Donnée manquante",
+                  r.provider,
+                  r.validUntil && !r.replaced && `à renouveler le ${fr(r.validUntil)}`,
+                  r.replaced && "remplacée par une plus récente",
+                  r.cancelled && "annulée",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <div className={rowActions}>
+                {!r.cancelled && <TrainingCorrect t={r} today={today} />}
+                <ActionForm
+                  action={r.cancelled ? restoreTrainingAction : cancelTrainingAction}
+                  hidden={{ id: r.id }}
+                  submit={r.cancelled ? "Remettre au registre" : "Annuler"}
+                  confirm={r.cancelled ? undefined : "Annuler cette formation ? Vous pourrez la remettre."}
+                  buttonClass={r.cancelled ? small : quiet}
+                />
+              </div>
+            </li>
+          ))}
+        />
+      ) : (
+        <p className="text-sm text-muted">Aucune formation notée.</p>
+      )}
+      <TrainingForm est={est} today={today} />
     </Card>
   );
 }
@@ -365,8 +518,10 @@ function VigilanceCard({ v, est, today }: { v: SupplierVigilance; est: string; t
                 </div>
                 <Badge tone={VIGILANCE[r.state].tone}>{VIGILANCE[r.state].label}</Badge>
               </div>
-              <VigilanceForm est={est} today={today} supplierId={r.supplierId} />
-              {r.entryId && <CancelRow id={r.entryId} of="entry" />}
+              <div className={rowActions}>
+                <VigilanceForm est={est} today={today} supplierId={r.supplierId} />
+                {r.entryId && <CancelRow id={r.entryId} of="entry" />}
+              </div>
             </li>
           ))}
         />
@@ -394,7 +549,7 @@ export default async function SafetyPage({
   const manage = hasPermission(s.ctx, "compliance.manage");
   const today = todayParis();
   const E = schema.employees;
-  const [r, people, retired, gear, vigilance] = await Promise.all([
+  const [r, people, retired, gear, vigilance, trainings] = await Promise.all([
     safetyRegister(s.ctx, est.id, today),
     manage
       ? db
@@ -406,6 +561,7 @@ export default async function SafetyPage({
     manage ? retiredSafetyDevices(s.ctx, est.id) : [],
     manage ? workGear(s.ctx, est.id, today) : [],
     manage ? supplierVigilance(s.ctx, est.id, today) : null,
+    manage ? safetyTrainings(s.ctx, est.id, today) : [],
   ]);
   const names = people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` }));
   return (
@@ -422,36 +578,52 @@ export default async function SafetyPage({
         </a>
       }
     >
+      {/* L'accueil et la cloche mènent ici, pas aux accidents bénins, qui sont le mauvais geste (C06-169). */}
+      <div id="a-declarer" className="scroll-mt-20">
+        {r.toDeclare.map((stop) => (
+          <DeclareAlert key={stop.id} stop={stop} establishmentId={est.id} />
+        ))}
+      </div>
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <div className="min-w-0">
-          <DueCard due={r.due} />
-          {manage && (
-            <Card className="mb-5" data-safety-add>
-              <CardTitle hint="Un rapport déposé dans Documents s'ajoute tout seul">Ajouter au registre</CardTitle>
-              <details>
-                <summary className={opener}>Noter un contrôle ou une visite</summary>
-                <EntryForm kind="controle" est={est.id} today={today} />
-              </details>
-              <details>
-                <summary className={opener}>Noter un exercice d&apos;évacuation</summary>
-                <EntryForm kind="exercice_incendie" est={est.id} today={today} />
-              </details>
-            </Card>
-          )}
+          <DueCard due={r.due}>
+            {manage && (
+              <div className="mt-3 space-y-2" data-safety-add>
+                <AddFold label="Noter un contrôle ou une visite">
+                  <EntryForm kind="controle" est={est.id} today={today} />
+                </AddFold>
+                <AddFold label="Noter un exercice d'évacuation">
+                  <EntryForm kind="exercice_incendie" est={est.id} today={today} />
+                </AddFold>
+                <p className="text-xs text-muted">Un rapport déposé dans Documents s&apos;ajoute tout seul.</p>
+              </div>
+            )}
+          </DueCard>
+          <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
           {(names.length > 0 || gear.length > 0) && (
             <PeopleProvider people={names}>
               <GearCard gear={gear} est={est.id} today={today} />
             </PeopleProvider>
           )}
-          {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
         </div>
         <div className="min-w-0">
-          <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
           {r.accidents && (
             <PeopleProvider people={names}>
-              <AccidentsCard accidents={r.accidents} duerpBefore={r.duerpBefore} est={est.id} today={today} />
+              <AccidentsCard
+                accidents={r.accidents}
+                toErase={r.accidentsToErase}
+                duerpBefore={r.duerpBefore}
+                est={est.id}
+                today={today}
+              />
             </PeopleProvider>
           )}
+          {(names.length > 0 || trainings.length > 0) && (
+            <PeopleProvider people={names}>
+              <TrainingsCard rows={trainings} est={est.id} today={today} />
+            </PeopleProvider>
+          )}
+          {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
         </div>
       </div>
       <Card data-safety-history>
@@ -464,10 +636,10 @@ export default async function SafetyPage({
               rows={r.entries.slice(0, 100).map((e) => (
                 <li
                   key={e.id}
-                  className={`flex flex-col gap-1 py-2.5 text-sm sm:flex-row sm:items-start sm:justify-between ${e.cancelledAt ? "text-muted" : ""}`}
+                  className={`flex flex-wrap items-start justify-between gap-x-4 py-2.5 text-sm ${e.cancelledAt ? "text-muted" : ""}`}
                   data-entry={e.topic}
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 basis-60">
                     <p className="break-words font-medium">
                       {fr(e.performedOn)} · {e.title}
                     </p>
@@ -493,23 +665,24 @@ export default async function SafetyPage({
                         Voir le rapport
                       </a>
                     )}
-                    {manage && e.typed && !e.cancelledAt && <EntryCorrect e={e} today={today} />}
                   </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    {e.result && (
-                      <Badge
-                        tone={e.result === "conforme" ? "success" : e.result === "reserves" ? "warning" : "danger"}
-                      >
-                        {resultLabel(e.result)}
-                      </Badge>
-                    )}
-                    {manage &&
-                      (e.cancelledAt ? (
+                  {e.result && (
+                    <Badge tone={e.result === "conforme" ? "success" : e.result === "reserves" ? "warning" : "danger"}>
+                      {resultLabel(e.result)}
+                    </Badge>
+                  )}
+                  {manage && (
+                    <div className={`${rowActions} max-sm:basis-full`}>
+                      {e.cancelledAt ? (
                         <Restore id={e.id} action={restoreEntryAction} />
                       ) : (
-                        <CancelRow id={e.id} of="entry" />
-                      ))}
-                  </div>
+                        <>
+                          {e.typed && <EntryCorrect e={e} today={today} />}
+                          <CancelRow id={e.id} of="entry" />
+                        </>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             />

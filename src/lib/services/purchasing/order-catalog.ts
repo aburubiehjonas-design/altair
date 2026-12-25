@@ -34,17 +34,15 @@ import { orderPlan } from "@/lib/services/purchasing/order-planning";
 import { orderPack, type OrderPack } from "@/lib/purchasing/pack-count";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";
 import { habitByItem, type Habit } from "@/lib/purchasing/order-habits";
+import { OrderError, feeRule } from "@/lib/services/purchasing/orders-commun";
 import {
-  OrderError,
   assertFranco,
   createOrder,
-  emailOrderToSupplier,
-  feeRule,
   holdItemsUnchecked,
   saveOrderDraft,
   sendOrRequestApproval,
-  type OrderEmailResult,
 } from "@/lib/services/purchasing/orders";
+import { emailOrderToSupplier, type OrderEmailResult } from "@/lib/services/purchasing/orders-envoi";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -472,14 +470,17 @@ async function previousCartOrders(
 /** Même panier reçu d'un second appareil (panier partagé) dans ce délai : un doublon, pas une nouvelle commande. */
 const SAME_CART_MINUTES = 5;
 
-/** Empreinte d'un panier : produits, fournisseurs, quantités, dates de livraison et envoi (ou brouillon). */
+/**
+ * Empreinte d'un panier : poste, produits, fournisseurs, quantités, dates de livraison et envoi (ou brouillon). Sans le poste,
+ * « 2 cartons d'eau » du bar étaient pris pour ceux que la cuisine venait de commander, et ne partaient pas (C03-236).
+ */
 function cartFingerprint(data: z.output<typeof cartSchema>): string {
   const lines = data.lines.map((l) => `${l.itemId}:${l.supplierId}:${new D(l.amount).toString()}`).sort();
   const dates = Object.entries(data.suppliers ?? {})
     .map(([id, o]) => `${id}:${o?.expectedDate ?? ""}`)
     .sort();
   return createHash("sha256")
-    .update(JSON.stringify([data.send, lines, dates]))
+    .update(JSON.stringify([data.send, data.costCenter ?? null, lines, dates]))
     .digest("hex");
 }
 

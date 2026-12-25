@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { HISTORY_MODULES, haccpHistoryPage, isHistoryModule } from "@/lib/services/haccp/haccp-history";
-import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, PageHeader, tableClass, SEARCH_INPUT } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -91,6 +91,7 @@ export default async function HaccpHistoryPage({
           <input
             id="h-q"
             name="q"
+            {...SEARCH_INPUT}
             defaultValue={q}
             maxLength={80}
             placeholder={mod.search}
@@ -153,12 +154,14 @@ export default async function HaccpHistoryPage({
                         <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
                       </div>
                       {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                      <p className="mt-0.5 text-xs text-muted">
                         <span className="num">
                           {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
                         </span>
-                        {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
-                        {r.by && <span>· {r.by}</span>}
+                        {scope.establishments.length > 1 && ` · ${r.establishmentName}`}
+                        {r.by && ` · ${r.by}`}
+                      </p>
+                      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                         {r.imported && <Badge tone="info">Importé</Badge>}
                         {r.conform === null ? null : r.conform ? (
                           <Badge tone="success">Conforme</Badge>

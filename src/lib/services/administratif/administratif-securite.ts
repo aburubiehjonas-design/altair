@@ -15,12 +15,19 @@ import { viewOf } from "@/lib/modules/packs";
 import { pluriel } from "@/lib/format/pluriel";
 import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, registerOverdue } from "./administratif-registre";
+import { declareTitle, stopsToDeclare } from "./administratif-declaration";
+import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
 import { todayParis } from "@/lib/web/scope";
-import { documentVerdict, loadDocs, type AdminDoc } from "./administratif-board";
+import { documentVerdict, loadDocs, undatedHref, type AdminDoc } from "./administratif-board";
 
 export interface SafetyReminder {
   key: string;
@@ -49,13 +56,15 @@ export function oldControls(docs: readonly AdminDoc[], establishmentId: string, 
     const verdict = documentVerdict(def, mine, today);
     if (verdict.state !== "verifier" || !mine.some((d) => d.fileName)) continue;
     out.push({
-      key: `controle-${def.code}`,
-      label: `${def.label} : contrôle à refaire`,
+      key: `${verdict.undated ? "date" : "controle"}-${def.code}`,
+      label: `${def.label} : ${verdict.undated ? "date à indiquer" : "contrôle à refaire"}`,
       detail: verdict.detail,
       late: false,
       date: null,
-      href: `/administratif/documents?e=${establishmentId}&piece=${def.code}#deposer`,
-      action: "Déposer",
+      href: verdict.undated
+        ? undatedHref(establishmentId, verdict.undated)
+        : `/administratif/documents?e=${establishmentId}&piece=${def.code}#deposer`,
+      action: verdict.undated ? "Dater" : "Déposer",
     });
   }
   return out;
@@ -69,17 +78,33 @@ async function remindersOf(
   organizationId: string,
   establishmentId: string,
   today: string,
-  o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number },
+  o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number; now?: Date },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due] = await Promise.all([
+  const [docs, register, duerp, unchecked, due, stops, trainings] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
     o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
     o.register ? devicesNeverChecked(organizationId, establishmentId, today, dbx) : [],
     o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
+    o.rh && o.register ? stopsToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : [],
+    o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
   ]);
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
+  // Seul point qui se compte en heures : toujours en premier. Ni nom ni date, comme pour le document unique (C06-151).
+  const stop = stops.find((s) => !s.declared);
+  if (stop)
+    out.unshift({
+      key: "declarer",
+      label: "Accident avec arrêt : à déclarer sous 48 h",
+      detail: stop.late
+        ? `délai terminé le ${fr(stop.by.date)} : déclarez-le sans attendre, puis notez-le comme déclaré`
+        : `à la CPAM, au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`,
+      late: true,
+      date: null,
+      href: `/administratif/securite?e=${establishmentId}#a-declarer`,
+      action: "Voir",
+    });
   // Ce qui est à prévoir passe après ce qui est en retard ou à reprendre.
   for (const x of [...register].sort((a, b) => Number(a.soon) - Number(b.soon)))
     out.push({
@@ -113,6 +138,7 @@ async function remindersOf(
       "attestations de vigilance à redemander",
     ],
     ["equipements", due?.gear ?? [], "équipement de protection à remplacer", "équipements de protection à remplacer"],
+    ["formations", trainings, "formation à la sécurité à renouveler", "formations à la sécurité à renouveler"],
   ] as const)
     if (dates.length)
       out.push({
@@ -229,6 +255,8 @@ export async function safetyTodos(
     minutes: 10,
     href: r.href,
     action: r.action,
+    // Le seul délai qui se compte en heures : il passait après quatorze nettoyages en retard (C08-161).
+    ...(r.key === "declarer" ? { first: true } : {}),
     ...(o.multi ? { place: establishment.name } : {}),
   });
   if (list.length <= 4) return list.map(task);
@@ -276,36 +304,74 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         has(sql`select 1 from ${B} where ${and(eq(B.establishmentId, E.id), isNull(B.archivedAt))}`),
         has(sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt))}`),
         has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
+        has(
+          sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at is null and t.category in ('sst', 'incendie', 'electrique', 'securite') and t.status = 'realisee' and t.valid_until is not null`,
+        ),
         has(sql`select 1 from ${S} where ${and(eq(S.establishmentId, E.id), isNull(S.archivedAt))}`),
         has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
+        // Un accident se déclare aussi dans un restaurant qui n'a encore rien rangé dans ALTAIR.
+        has(
+          sql`select 1 from planning_absences l join employees p on p.id = l.employee_id where p.establishment_id = ${E.id} and l.kind in ('accident_travail', 'accident_trajet') and l.created_at > ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz`,
+        ),
       ),
     );
   const suite = chacun("rappels de sécurité");
+  const waiting = await unreadReminders(dbx, "securite_a_jour", now);
   let sent = 0;
   for (const e of ests) {
     await suite.essayer(`établissement ${e.id}`, async () => {
+      const toldThisWeek = async (title: string) =>
+        !!(
+          await dbx
+            .select({ id: D.id })
+            .from(D)
+            .where(
+              and(
+                eq(D.organizationId, e.org),
+                eq(D.category, "securite_restaurant"),
+                eq(D.title, title),
+                gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * 86_400_000)),
+              ),
+            )
+            .limit(1)
+        ).length;
+      const rh = viewOf(e).packs.includes("rh");
+      // Un accident se déclare sous 48 heures : il n'attend pas le rappel de la semaine (C06-151).
+      const urgent = declareTitle(e.name);
+      const stop = rh && (await stopsToDeclare(e.org, e.id, now, today, dbx)).find((s) => !s.declared);
+      if (stop && !(await toldThisWeek(urgent))) {
+        const who = await membersWith(dbx, e.org, "compliance.manage", e.id);
+        if (who.length) {
+          await dispatchNotification(dbx, e.org, who, {
+            category: "securite_restaurant",
+            kind: "securite_a_jour",
+            title: urgent,
+            body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.`,
+            href: `/administratif/securite?e=${e.id}#a-declarer`,
+          });
+          sent++;
+        }
+      }
       const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
-      const [recent] = await dbx
-        .select({ id: D.id })
-        .from(D)
-        .where(
-          and(
-            eq(D.organizationId, e.org),
-            eq(D.category, "securite_restaurant"),
-            eq(D.title, title),
-            gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * 86_400_000)),
-          ),
-        )
-        .limit(1);
-      if (recent) return;
+      // Tout est à jour depuis (C16-130) : le rappel de la semaine ne reste pas « non lu ».
+      if (waiting.some((w) => w.org === e.org && w.title === title)) {
+        const every = { planDays: PLAN_DAYS_BELL, rh, register: true };
+        const readable = (d: AdminDoc) => d.sensitivity !== "restreint";
+        if (!(await remindersOf(e.org, e.id, today, { ...every, readable }, dbx)).length) {
+          await settleNotifications(dbx, e.org, { kinds: ["securite_a_jour"], title });
+          return;
+        }
+      }
+      if (await toldThisWeek(title)) return;
       // Chacun reçoit ce qu'il peut faire, comme à l'accueil : rapports à déposer pour les documents, registre et document
       // unique pour la conformité (C06-091). Avant, seul le droit sur les documents comptait, pour tout.
       const [papers, safety] = await Promise.all([
         membersWith(dbx, e.org, "documents.manage", e.id),
         membersWith(dbx, e.org, "compliance.manage", e.id),
       ]);
+      // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141).
+      await settleNotifications(dbx, e.org, { kinds: ["securite_a_jour"], title });
       const both = papers.filter((u) => safety.includes(u));
-      const rh = viewOf(e).packs.includes("rh");
       let any = false;
       for (const [who, documents, compliance] of [
         [both, true, true],
@@ -313,11 +379,12 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         [safety.filter((u) => !both.includes(u)), false, true],
       ] as const) {
         if (!who.length) continue;
-        const list = await remindersOf(
+        const all = await remindersOf(
           e.org,
           e.id,
           today,
           {
+            now,
             planDays: PLAN_DAYS_BELL,
             rh: rh && compliance,
             register: compliance,
@@ -325,6 +392,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           },
           dbx,
         );
+        const list = all.filter((r) => r.key !== "declarer");
         if (!list.length) continue;
         const shown = list
           .slice(0, 4)

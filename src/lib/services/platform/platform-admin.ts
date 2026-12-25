@@ -17,20 +17,23 @@
  * - Le journal d'audit (ajout seul, chaîné) n'est jamais touché : la ligne de l'organisation reste, marquée supprimée
  *   (deleted_at), et disparaît de la console.
  * - Les comptes des membres qui n'appartiennent à aucune autre société sont anonymisés et désactivés (adresse libérée).
+ * - Programmée à J+30 (`deleteClient`, annulable) ou immédiate et sans retour (`deleteClientNow`).
  * - Refusée pour une organisation de test ou dont un administrateur de la plateforme est membre ; nom retapé exigé.
  */
 import { cleanAssistanceReason, memeNom, uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "@/lib/services/core/auth";
+import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { hasPgCode } from "@/lib/errors";
 import { validRestaurantStyle } from "@/lib/etablissement/style";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { pairAssistanceVisits, type AssistanceVisit } from "@/lib/platform/assistance";
@@ -432,10 +435,8 @@ async function clientDeletionPreviewUnscoped(adminUserId: string, organizationId
     ? "Organisation de test : elle ne se supprime pas d'ici."
     : c.members.some((m) => m.platformAdmin)
       ? "Un administrateur ALTAIR en est membre."
-      : c.eraseOn
-        ? `Suppression déjà prévue le ${c.eraseOn.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
-        : null;
-  // Date d'effacement si la suppression est demandée maintenant (AA-03 : J+30).
+      : null;
+  // Déjà prévue (`c.eraseOn`) : il ne reste que l'effacement immédiat. Date d'effacement si la suppression est demandée maintenant (AA-03 : J+30).
   return { client: c, blocker, eraseOn: new Date(Date.now() + CLIENT_DELETE_DAYS * 86_400_000) };
 }
 
@@ -505,8 +506,34 @@ async function purgeOrganizationData(tx: Tx, orgId: string) {
     counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
   }
   await visit("organizations", `id = '${orgId}'::uuid`, ["organizations"]);
+  // En dernier : la base note aussi les effacements ci-dessus, et ces témoins n'ont pas de lien vers l'organisation.
+  await tx.delete(schema.changeMarks).where(eq(schema.changeMarks.organizationId, orgId));
   await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
   return counts;
+}
+
+const ERASE_TRIES = 4;
+/** Clé étrangère refusée ou verrous croisés : quelqu'un écrivait dans les données qu'on efface. */
+const WRITTEN_MEANWHILE = ["23503", "40P01"];
+
+/**
+ * Deuxième passage après un effacement (C14-149) : une écriture partie juste avant et validée juste après laissait une ligne
+ * (un client de réservation, par exemple) pour toujours. Le planificateur repasse pendant les trois heures qui suivent.
+ */
+export async function purgeLeftovers(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const O = schema.organizations;
+  return withoutTenant(async () => {
+    const recent = await dbx
+      .select({ id: O.id })
+      .from(O)
+      .where(and(gt(O.deletedAt, new Date(now.getTime() - 3 * 3_600_000)), eq(O.isTest, false)));
+    let rows = 0;
+    for (const { id } of recent) {
+      const counts = await dbx.transaction((tx) => purgeOrganizationData(tx, id));
+      rows += [...counts.values()].reduce((s, n) => s + n, 0);
+    }
+    return rows;
+  });
 }
 
 /**
@@ -561,6 +588,42 @@ async function deleteClientUnscoped(
     });
     return { eraseOn, alreadyPlanned: false };
   });
+}
+
+/**
+ * Efface un client tout de suite et sans retour (demande de Jonas, 25/12/2026) : mêmes gardes et même effacement que le 31e
+ * jour, sans l'attendre. Vaut aussi pour une suppression déjà prévue, par l'administration ou par le restaurant. Confirmation :
+ * nom exact retapé et code à 6 chiffres (vérifié par l'action) ; la trace reste au journal avec l'auteur.
+ */
+async function deleteClientNowUnscoped(
+  adminUserId: string,
+  input: { organizationId: string; confirmName: string },
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const erase = () =>
+    dbx.transaction(async (tx) => {
+      const org = await loadOrg(tx, input.organizationId, true);
+      if (!memeNom(input.confirmName, org.name))
+        throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
+      const erased = await eraseOrganization(tx, org, {
+        userId: adminUserId,
+        action: "platform.client_delete",
+        ip: meta.ip,
+      });
+      return { ...erased, organizationId: org.id };
+    });
+  // Restaurant en plein service : une vente ou un relevé enregistré pendant l'effacement l'annule en entier. On recommence.
+  let done: Awaited<ReturnType<typeof erase>> | undefined;
+  for (let left = ERASE_TRIES; !done; left--)
+    try {
+      done = await erase();
+    } catch (e) {
+      if (left <= 1 || !hasPgCode(e, WRITTEN_MEANWHILE)) throw e;
+    }
+  await closeGoogleCards({ organizationId: done.organizationId, userId: adminUserId }, done.googleCards, dbx);
+  return { rows: done.rows, accountsAnonymized: done.accountsAnonymized };
 }
 
 /**
@@ -739,6 +802,9 @@ export const cancelClientDeletion = (...a: Parameters<typeof cancelClientDeletio
   withoutTenant(() => cancelClientDeletionUnscoped(...a));
 export const deleteClient = (...a: Parameters<typeof deleteClientUnscoped>) =>
   withoutTenant(() => deleteClientUnscoped(...a));
+/** Sans isolation (ADR-180) : effacement immédiat de toutes les lignes d'une autre organisation. */
+export const deleteClientNow = (...a: Parameters<typeof deleteClientNowUnscoped>) =>
+  withoutTenant(() => deleteClientNowUnscoped(...a));
 
 /* ──────────────── Type de restaurant (déplacé des fonds d'affiche en v0.523) ──────────────── */
 

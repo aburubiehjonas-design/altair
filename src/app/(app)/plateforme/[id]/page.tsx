@@ -24,7 +24,7 @@ import {
   setEstablishmentStyleAction,
   suspendOrganizationAction,
 } from "../actions";
-import { dateFr, dateTimeFr, iconButton } from "../tabs";
+import { dateFr, dateTimeFr, iconButton, num } from "../tabs";
 import { AdminCodeField } from "../admin-code-field";
 import { clientUsage } from "@/lib/services/platform/platform-accounts";
 import { AdminDialog } from "../admin-dialog";
@@ -366,14 +366,14 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   <li key={p} className="flex items-center justify-between gap-3 py-2 first:pt-0">
                     <span className="font-medium">{PACK_LABEL[p]}</span>
                     <span className="num text-xs text-muted">
-                      {n ? `${pluriel(n, "action")} en 30 jours` : "Pas utilisé ces 30 jours"}
+                      {n ? `${pluriel(num(n), "action")} en 30 jours` : "Pas utilisé ces 30 jours"}
                     </span>
                   </li>
                 );
               })}
             </ul>
             <p className="mt-2 text-xs text-muted">
-              {pluriel(usage.people30, "personne active", "personnes actives")} en 30 jours · dernière action :{" "}
+              {pluriel(num(usage.people30), "personne active", "personnes actives")} en 30 jours · dernière action :{" "}
               {usage.lastActionAt ? dateTimeFr(usage.lastActionAt) : "aucune"}
             </p>
             {usage.requests.total > 0 && (
@@ -381,7 +381,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                 href={`/plateforme/demandes?filtre=toutes&client=${c.id}`}
                 className="mt-1 inline-flex min-h-6 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
               >
-                {pluriel(usage.requests.total, "demande envoyée", "demandes envoyées")}
+                {pluriel(num(usage.requests.total), "demande envoyée", "demandes envoyées")}
                 {usage.requests.waiting ? `, ${usage.requests.waiting} à traiter` : ""}
               </Link>
             )}
@@ -533,13 +533,13 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   buttonClass={sideButton}
                 />
               )}
-              {!protectedOrg && !c.eraseOn && (
+              {!protectedOrg && (
                 <Link
                   href={`/plateforme/${c.id}/supprimer`}
                   className={`${sideButton} border-danger/30 text-danger hover:bg-danger/8`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
-                  Supprimer le client
+                  {c.eraseOn ? "Supprimer définitivement maintenant" : "Supprimer le client"}
                 </Link>
               )}
             </div>

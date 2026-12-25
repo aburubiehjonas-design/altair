@@ -3,6 +3,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   DUERP_DISCLAIMER,
+  DUERP_SEND_RULE,
   DUERP_UPDATE_RULE,
   PRIORITY_LABEL,
   PRIORITY_TONE,
@@ -10,12 +11,15 @@ import {
   hazardLabel,
 } from "@/lib/compliance/duerp";
 import { getDuerp, removedFromDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { ShieldAlert } from "lucide-react";
+import { AddFold, rowActions } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import {
   archiveUnitAction,
   completeAction,
+  duerpSentAction,
   loadTemplateAction,
   publishAction,
   restoreRiskAction,
@@ -34,6 +38,28 @@ export const metadata: Metadata = { title: "DUERP" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 type Duerp = Awaited<ReturnType<typeof getDuerp>>;
+
+/** Envoi de la dernière version au service de santé au travail : la date s'y garde, avec un retour en arrière (C06-166). */
+function SentLine({ v, manage }: { v: Duerp["versions"][number]; manage: boolean }) {
+  return (
+    <div className="mt-3 border-t border-border pt-3" data-duerp-sent={v.sentAt ? "oui" : "non"}>
+      <p>
+        {v.sentAt
+          ? `Version ${v.versionNo} envoyée au service de santé au travail, noté le ${v.sentAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
+          : DUERP_SEND_RULE}
+      </p>
+      {manage && (
+        <ActionForm
+          action={duerpSentAction}
+          hidden={v.sentAt ? { id: v.id, sent: "non" } : { id: v.id }}
+          submit={v.sentAt ? "Annuler cet envoi" : `J'ai envoyé la version ${v.versionNo}`}
+          buttonClass={small}
+          className="mt-2"
+        />
+      )}
+    </div>
+  );
+}
 
 /** Où en est le document : jamais publié, modifié depuis, plus d'un an, ou à jour. Le rythme est celui de service-public. */
 function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
@@ -73,6 +99,7 @@ function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
             </a>
           )}
         </div>
+        {last && <SentLine v={last} manage={manage} />}
       </Alert>
     </div>
   );
@@ -115,7 +142,12 @@ function ActionsCard({ d, manage }: { d: Duerp; manage: boolean }) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {manage && (
-                <ActionForm action={completeAction} hidden={{ id: r.id }} submit="Terminée" buttonClass={small} />
+                <ActionForm
+                  action={completeAction}
+                  hidden={{ id: r.id }}
+                  submit="Marquer terminée"
+                  buttonClass={small}
+                />
               )}
             </div>
           </li>
@@ -196,30 +228,31 @@ export default async function DuerpPage({
       title="Document unique (DUERP)"
       description="Évaluation des risques professionnels par unité de travail, avec l'historique des versions publiées."
     >
-      <div className="mb-5">
-        <Alert tone="warning" title="Modèle à valider par un professionnel">
-          {DUERP_DISCLAIMER}
-        </Alert>
-      </div>
+      <p className="mb-4 flex items-start gap-2 text-sm text-muted" data-duerp-disclaimer>
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+        {DUERP_DISCLAIMER}
+      </p>
       {d.units.length > 0 && <StateCard d={d} manage={manage} />}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="duerp-counts">
-        {[
-          ["Risques", d.counts.risks],
-          ["À évaluer", d.counts.toEvaluate],
-          ["Priorité élevée", d.counts.high],
-          ["Actions ouvertes", d.counts.openActions],
-        ].map(([l, n]) => (
-          <Card key={String(l)}>
-            <p className="text-xs text-muted">{l}</p>
-            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{n}</p>
-            {l === "Actions ouvertes" && d.counts.lateActions > 0 && (
-              <p className="mt-1 text-xs font-semibold text-danger" data-late-actions>
-                dont {d.counts.lateActions} en retard
-              </p>
-            )}
-          </Card>
-        ))}
-      </div>
+      {d.units.length > 0 && (
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="duerp-counts">
+          {[
+            ["Risques", d.counts.risks],
+            ["À évaluer", d.counts.toEvaluate],
+            ["Priorité élevée", d.counts.high],
+            ["Actions ouvertes", d.counts.openActions],
+          ].map(([l, n]) => (
+            <Card key={String(l)}>
+              <p className="text-xs text-muted">{l}</p>
+              <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{n}</p>
+              {l === "Actions ouvertes" && d.counts.lateActions > 0 && (
+                <p className="mt-1 text-xs font-semibold text-danger" data-late-actions>
+                  dont {d.counts.lateActions} en retard
+                </p>
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
 
       <ActionsCard d={d} manage={manage} />
 
@@ -298,7 +331,7 @@ export default async function DuerpPage({
               <p className="text-sm text-muted">Aucun risque saisi pour cette unité.</p>
             )}
             {manage && (
-              <div className="mt-3 grid gap-3 lg:grid-cols-2">
+              <div className={`mt-3 ${rowActions}`}>
                 <RiskAdd unitId={u.id} />
                 <details>
                   <summary className={opener}>Modifier ou supprimer l&apos;unité</summary>
@@ -353,34 +386,40 @@ export default async function DuerpPage({
       ))}
 
       {manage && (
-        <Card className="mb-5">
-          <CardTitle hint={d.units.length ? undefined : "Pour partir d'une page blanche, sans le modèle"}>
-            Ajouter une unité de travail
-          </CardTitle>
-          <ActionForm
-            action={saveUnitAction}
-            hidden={{ establishmentId: d.establishment.id }}
-            submit="Ajouter l'unité"
-            reset
-            className="grid gap-2 md:grid-cols-3"
-            buttonClass={small}
+        <div className="mb-5">
+          <AddFold
+            label={
+              d.units.length
+                ? "Ajouter une unité de travail"
+                : "Partir d'une page blanche : ajouter une unité de travail"
+            }
           >
-            <div>
-              <Label htmlFor="nu-name" required>
-                Nom
-              </Label>
-              <Input id="nu-name" name="name" maxLength={80} required />
-            </div>
-            <div>
-              <Label htmlFor="nu-desc">Description</Label>
-              <Input id="nu-desc" name="description" maxLength={300} />
-            </div>
-            <div>
-              <Label htmlFor="nu-h">Personnes exposées</Label>
-              <Input id="nu-h" name="headcount" type="number" min={0} />
-            </div>
-          </ActionForm>
-        </Card>
+            <ActionForm
+              action={saveUnitAction}
+              hidden={{ establishmentId: d.establishment.id }}
+              submit="Ajouter l'unité"
+              reset
+              buttonClass={small}
+            >
+              <div className="grid gap-3 md:grid-cols-3">
+                <div>
+                  <Label htmlFor="nu-name" required>
+                    Nom
+                  </Label>
+                  <Input id="nu-name" name="name" maxLength={80} required />
+                </div>
+                <div>
+                  <Label htmlFor="nu-desc">Description</Label>
+                  <Input id="nu-desc" name="description" maxLength={300} />
+                </div>
+                <div>
+                  <Label htmlFor="nu-h">Personnes exposées</Label>
+                  <Input id="nu-h" name="headcount" type="number" min={0} />
+                </div>
+              </div>
+            </ActionForm>
+          </AddFold>
+        </div>
       )}
 
       {removed && <RemovedCard removed={removed} />}
@@ -424,7 +463,11 @@ export default async function DuerpPage({
                 <span>
                   <span className="font-medium">Version {v.versionNo}</span> ·{" "}
                   {v.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} · {v.publishedByName} ·{" "}
-                  <span className="text-muted">{v.note}</span>
+                  <span className="text-muted">
+                    {v.note}
+                    {v.sentAt &&
+                      ` · envoyée au service de santé au travail (${v.sentAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })})`}
+                  </span>
                 </span>
                 <a href={`/rh/duerp/pdf?e=${d.establishment.id}&v=${v.versionNo}`} className={small}>
                   PDF

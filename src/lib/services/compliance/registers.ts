@@ -106,6 +106,8 @@ export async function addRegisterEntry(
   dbx: DB = defaultDb,
   /** Ligne écrite avec une intervention d'entretien : annulée avec elle, sauf si un rapport l'a rejointe. */
   sourceRef: string | null = null,
+  /** Salarié déjà sur la ligne corrigée : il a pu changer d'établissement depuis. */
+  known: string | null = null,
 ) {
   assertPermission(ctx, "compliance.manage");
   const d = registerEntrySchema.parse(input);
@@ -134,7 +136,7 @@ export async function addRegisterEntry(
         and(
           eq(schema.employees.id, d.employeeId),
           eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, d.establishmentId),
+          d.employeeId === known ? undefined : eq(schema.employees.establishmentId, d.establishmentId),
         ),
       );
     if (!e) throw new RegisterError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
@@ -294,6 +296,9 @@ export async function correctRegisterEntry(
     const same = (
       [
         "topic",
+        "employeeId",
+        "quantity",
+        "size",
         "organism",
         "performedOn",
         "nextDueOn",
@@ -317,6 +322,7 @@ export async function correctRegisterEntry(
       today,
       tx as unknown as DB,
       `${correctionRef(id)}#${randomUUID()}`,
+      old.employeeId,
     );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

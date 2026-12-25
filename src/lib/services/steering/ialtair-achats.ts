@@ -17,6 +17,7 @@ import {
   estFamille,
   fournisseursDemandes,
   ligneCorrespond,
+  quantiteACommander,
   stockDemande,
 } from "@/lib/ialtair/filtres";
 import { borneEcrite } from "@/lib/ialtair/bornes";
@@ -595,10 +596,16 @@ function avecAllergene(
   const lignes = dishes
     .map((x) => ({ nom: x.name, etat: etat(x) }))
     .sort((a, b) => rang.indexOf(a.etat) - rang.indexOf(b.etat) || a.nom.localeCompare(b.nom));
-  const n = lignes.filter((l) => l.etat === rang[0]).length;
+  const combien = (i: number) => lignes.filter((l) => l.etat === rang[i]).length;
+  const n = combien(0);
+  // « Quels plats éviter ? », « quels plats contiennent du lait ? » : ceux qui en contiennent d'abord.
+  const eviter = /(?<= |^)(?:evit\w*|contien\w*)(?= |$)/.test(d.texte);
+  if (eviter) lignes.reverse();
   return blocChiffres("allergenes", d, null, {
     titre: `Allergène : ${vise.label}`,
-    texte: `${pluriel(n, "plat")} sur ${lignes.length} dont la fiche complète ne déclare pas « ${vise.label} ». Vérifiez en cuisine avant de répondre à un client allergique.`,
+    texte: eviter
+      ? `${pluriel(combien(3), "plat")} sur ${lignes.length} dont la fiche déclare « ${vise.label} ». Attention aussi aux autres : ${combien(2)} avec des traces possibles, ${combien(1)} à vérifier.`
+      : `${pluriel(n, "plat")} sur ${lignes.length} dont la fiche complète ne déclare pas « ${vise.label} ». Vérifiez en cuisine avant de répondre à un client allergique.`,
     chiffres: [],
     certitude: "partielle",
     sources: ["Fiches techniques › allergènes"],
@@ -615,7 +622,7 @@ function avecAllergene(
 /** « Quels allergènes dans la blanquette ? » : jamais « sans allergène » tant qu'un ingrédient n'est pas vérifié. */
 export async function allergenes(d: Demande): Promise<Bloc> {
   const { dishes } = await allergenMatrix(d.ctx);
-  const mots = motsPropres(d.texte).filter((w) => !/^(?:allerg|contien)/.test(w));
+  const mots = motsPropres(d.texte).filter((w) => !/^(?:allerg|contien|evit|intoler|propos|serv|mang|convien)/.test(w));
   const plats = mots.length ? dishes.filter((x) => mots.some((m) => correspond(x.name, m))) : [];
   const nom = (c: string) => ALLERGENS.find((a) => a.code === c)?.label ?? c;
   const vise = ALLERGENS.find(
@@ -624,13 +631,16 @@ export async function allergenes(d: Demande): Promise<Bloc> {
         .split(" ")
         .some((m) => m.length > 3 && m !== "fruits" && correspond(d.texte, m)) ||
       (a.code === "lait" && /lactose/.test(d.texte)) ||
-      (a.code === "fruits_coque" && /(?<= |^)noix(?= |$)/.test(d.texte)),
+      (a.code === "arachides" && /cacahuete/.test(d.texte)) ||
+      (a.code === "crustaces" && /crevette/.test(d.texte)) ||
+      (a.code === "fruits_coque" &&
+        /(?<= |^)(?:noix|noisettes?|amandes?|pistaches?|fruits a coque)(?= |$)/.test(d.texte)),
   );
   if (vise && dishes.length) return avecAllergene(d, vise, dishes);
-  const lus = plats.length ? plats : mots.length ? [] : dishes;
+  const lus = plats.length ? plats : mots.length && dishes.length ? [] : dishes;
   return blocChiffres("allergenes", d, null, {
     texte: !lus.length
-      ? mots.length
+      ? mots.length && dishes.length
         ? `Je ne trouve pas « ${mots.join(" ")} » dans les plats de votre carte.`
         : "Aucun plat de votre carte n'a de fiche technique."
       : lus.length === 1
@@ -667,6 +677,10 @@ const NOURRITURE =
   /^(?:nourriture|alimentaires?|alimentation|viandes?|poissons?|legumes?|fruits?|fromages?|epicerie|cremerie|boulangerie|pains?|volailles?|surgeles?)$/;
 const familleDeCharge = (mot: string) => (BOISSONS.test(mot) ? "beverage" : NOURRITURE.test(mot) ? "food" : null);
 const estTouteLaFamille = (mot: string) => /^(?:boissons?|nourriture|alimentaires?|alimentation)$/.test(mot);
+
+/** « Mes achats de viande ont augmenté ? » : sans période d'avant, la réponse dit qu'elle ne peut pas comparer. */
+const SENS_DEMANDE =
+  /(?<= |^)(?:augment|baiss|mont|diminu|hausse|grimp|recul)\w*(?= |$)|(?<= |^)(?:plus|moins) en(?= |$)/;
 
 export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
   if (f.inconnu) return fournisseurInconnu("achats", d, f.inconnu);
@@ -766,7 +780,7 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
         : []),
       ...(e
         ? [`Achats ${e}.`]
-        : d.contre && !avant.lignes.length
+        : (d.contre || SENS_DEMANDE.test(d.ecrit)) && !avant.lignes.length
           ? [`Rien à comparer : aucun achat ${dit} n'est facturé (${periodeTexte(c.avant)}).`]
           : []),
     ],
@@ -797,7 +811,6 @@ export const nomsDuCatalogue = async (d: Demande): Promise<string[]> =>
       .where(
         and(eq(schema.purchaseItems.organizationId, d.ctx.organizationId), isNull(schema.purchaseItems.archivedAt)),
       )
-      .limit(5000)
   ).map((x) => x.name);
 
 const ETATS = { rupture: "En rupture", sous_minimum: "Sous le minimum" } as Partial<Record<string, string>>;
@@ -847,9 +860,11 @@ export async function stockDuProduit(d: Demande): Promise<Bloc | null> {
   const bas = rangs.filter(({ r }) => ETATS[r.status]).length;
   return blocChiffres("stock", d, null, {
     ...base,
-    texte: seul
-      ? `${nomme(seul)} : il reste environ ${dit(seul)}.${ETATS[seul.r.status] ? ` ${ETATS[seul.r.status]}.` : ""}`
-      : `${pluriel(rangs.length, "produit trouvé", "produits trouvés")} pour « ${mot} »${bas ? `, dont ${bas} à recommander` : ""}.`,
+    texte: `${quantiteACommander(d.texte) ? "Je ne calcule pas la quantité à commander : elle dépend de vos ventes à venir. " : ""}${
+      seul
+        ? `${nomme(seul)} : il reste environ ${dit(seul)}.${ETATS[seul.r.status] ? ` ${ETATS[seul.r.status]}.` : ""}`
+        : `${pluriel(rangs.length, "produit trouvé", "produits trouvés")} pour « ${mot} »${bas ? `, dont ${bas} à recommander` : ""}.`
+    }`,
     certitude: "partielle",
     tableau: {
       colonnes: ["Produit", "Reste", "Minimum", "État"],

@@ -9,7 +9,8 @@ import { schema, type DB } from "@/lib/db/pool";
 import { contientMots, pertinence } from "@/lib/db/contient";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
-import { chiffresTelephone, motsCherches, trouve } from "@/lib/format/sans-accent";
+import { codeSerre } from "@/lib/search/numbers";
+import { chiffresTelephone, trouveMots } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
 import type { SearchFamily, SearchGroup } from "@/lib/services/core/search";
 
@@ -40,6 +41,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
   const org = ctx.organizationId;
   const ids = [...ests];
   const telephone = chiffresTelephone(q);
+  const code = codeSerre(q);
   const out: MoreFamily[] = [];
 
   const R = schema.pennylaneRecords;
@@ -65,6 +67,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           eq(R.kind, kind),
           or(
             contientMots([R.number, R.thirdParty, R.label], q),
+            code ? sql`regexp_replace(lower(${R.number}), '[^a-z0-9]', '', 'g') LIKE ${`%${code}%`}` : undefined,
             montant ? sql`abs(${R.amount}) = ${montant}` : undefined,
           ),
         ),
@@ -142,9 +145,8 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
 
   if (can("compliance.view")) {
     const C = schema.directoryContacts;
-    const mots = motsCherches(q);
     // « plombier » ou « plomberie » : le métier est un code en base, ses mots sont dans la liste des métiers.
-    const trades = CONTACT_TRADES.filter((t) => mots.length && mots.every((m) => trouve(`${t.label} ${t.short}`, m)));
+    const trades = CONTACT_TRADES.filter((t) => q.trim() && trouveMots(`${t.label} ${t.short}`, q));
     out.push({
       key: "annuaire",
       label: "Annuaire",

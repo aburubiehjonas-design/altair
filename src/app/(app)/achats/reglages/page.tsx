@@ -11,6 +11,7 @@ import {
 } from "@/lib/finance";
 import { getPurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { loadScope } from "../../scope-data";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
@@ -180,13 +181,15 @@ export default async function PurchaseSettingsPage({
             </CardTitle>
             <Effective c={org.effective} testId="organisation" />
             {canManage && (
-              <ActionForm
-                action={savePurchaseControlAction}
-                submit="Enregistrer les seuils"
-                hidden={{ establishmentId: "" }}
-              >
-                <Fields prefix="pc" own={org.own} base={resolvePurchaseControl(null, null)} />
-              </ActionForm>
+              <PhoneFold label="Modifier ces réglages">
+                <ActionForm
+                  action={savePurchaseControlAction}
+                  submit="Enregistrer les seuils"
+                  hidden={{ establishmentId: "" }}
+                >
+                  <Fields prefix="pc" own={org.own} base={resolvePurchaseControl(null, null)} />
+                </ActionForm>
+              </PhoneFold>
             )}
           </Card>
         )}
@@ -195,13 +198,15 @@ export default async function PurchaseSettingsPage({
             <CardTitle hint="Réglages propres à cet établissement">{e.name}</CardTitle>
             <Effective c={c.effective} testId={e.id} />
             {canManage && (
-              <ActionForm
-                action={savePurchaseControlAction}
-                submit="Enregistrer pour cet établissement"
-                hidden={{ establishmentId: e.id }}
-              >
-                <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
-              </ActionForm>
+              <PhoneFold label="Modifier ces réglages">
+                <ActionForm
+                  action={savePurchaseControlAction}
+                  submit="Enregistrer pour cet établissement"
+                  hidden={{ establishmentId: e.id }}
+                >
+                  <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
+                </ActionForm>
+              </PhoneFold>
             )}
           </Card>
         ))}

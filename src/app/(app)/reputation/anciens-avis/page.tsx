@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { oldReviewsPreview } from "@/lib/services/marketing/review-autopublish";
+import { oldReviewsPreview } from "@/lib/services/marketing/avis-auto-anciens";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -14,7 +14,7 @@ const SHOWN = 30;
 
 /**
  * Aperçu avant « Répondre à tous les anciens avis » (v0.611.4, audit Marketing MKX-01) : on voit ce qui partira,
- * et ce qui attendra une personne (avis 1-2 ★, sensibles, dans une autre langue, marqueur non remplacé).
+ * et ce qui attendra une personne (avis 1-2 ★, sensibles, marqueur non remplacé).
  */
 export default async function OldReviewsPreviewPage({
   searchParams,
@@ -106,7 +106,9 @@ export default async function OldReviewsPreviewPage({
                     )}
                   </div>
                   {i.review && <p className="line-clamp-3 text-sm text-muted">« {i.review} »</p>}
-                  <p className="whitespace-pre-line rounded-btn bg-surface-2 p-3 text-sm">{i.reply}</p>
+                  <p dir="auto" className="whitespace-pre-line rounded-btn bg-surface-2 p-3 text-sm">
+                    {i.reply}
+                  </p>
                   <Link href={`/reputation/${i.reviewId}`} className="text-sm text-accent underline">
                     Ouvrir l&apos;avis
                   </Link>

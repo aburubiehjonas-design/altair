@@ -244,13 +244,19 @@ export default async function CommissionsPage({
       )}
       <Card className="mb-6" data-section="fee-rules">
         <CardTitle
-          hint={`Du ${frDay(scope.period.from)} au ${frDay(scope.period.to)} : ${formatEUR(total.round())} HT estimés avant remplacement par les factures réelles`}
+          hint={
+            rules.length
+              ? `Du ${frDay(scope.period.from)} au ${frDay(scope.period.to)} : ${formatEUR(total.round())} HT estimés avant remplacement par les factures réelles`
+              : undefined
+          }
         >
           Règles en vigueur
         </CardTitle>
         {!rules.length ? (
           <EmptyState title="Aucune commission ni redevance réglée">
-            Ajoutez une plateforme repérée ci-dessus ou une règle ci-dessous.
+            {overview.detected.length
+              ? "Ajoutez une plateforme repérée ci-dessus ou une règle ci-dessous."
+              : "Ajoutez une règle ci-dessous."}
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -343,14 +349,17 @@ export default async function CommissionsPage({
             </PhoneTable>
           </div>
         )}
-        <p className="mt-3 text-xs text-muted">
-          Formule : charge du jour = ventes concernées du jour × taux + forfait mensuel ÷ jours du mois. Statut : donnée
-          estimée. Une facture ou une charge réelle du même poste (même établissement) remplace l&apos;estimation des
-          jours qu&apos;elle couvre ; si elle nomme une plateforme (« Uber »), seule la règle de cette plateforme est
-          remplacée. Une facture d&apos;achat couvre son mois. Une vente ne paie qu&apos;une commission de plateforme :
-          la règle la plus précise compte (« paiement uber » avant « Livraison »). Un mois clôturé ne change plus : pour
-          un nouveau taux, donnez une date de fin à l&apos;ancienne règle et ajoutez-en une nouvelle.
-        </p>
+        <details className="mt-3 text-xs text-muted">
+          <summary className="cursor-pointer py-1 font-semibold">Comment c&apos;est calculé</summary>
+          <p className="mt-2">
+            Charge du jour = ventes concernées du jour × taux + forfait mensuel ÷ jours du mois. Statut : donnée
+            estimée. Une facture ou une charge réelle du même poste (même établissement) remplace l&apos;estimation des
+            jours qu&apos;elle couvre ; si elle nomme une plateforme (« Uber »), seule la règle de cette plateforme est
+            remplacée. Une facture d&apos;achat couvre son mois. Une vente ne paie qu&apos;une commission de plateforme
+            : la règle la plus précise compte (« paiement uber » avant « Livraison »). Un mois clôturé ne change plus :
+            pour un nouveau taux, donnez une date de fin à l&apos;ancienne règle et ajoutez-en une nouvelle.
+          </p>
+        </details>
       </Card>
       {canEdit && ests.length > 0 && (
         <Card className="mb-6">

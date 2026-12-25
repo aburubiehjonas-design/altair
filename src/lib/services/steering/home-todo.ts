@@ -18,6 +18,7 @@ import {
   fromDeliveries,
   fromDueDocuments,
   fromHaccpNow,
+  fromHygieneTraining,
   fromMissingPapers,
   fromOpenGaps,
   fromWatchItem,
@@ -42,6 +43,7 @@ import { rhWatch } from "@/lib/services/team/rh-overview";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
 import { controlsIn } from "@/lib/haccp/now";
 import { serviceDay } from "@/lib/haccp/service-time";
+import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { pendingAbsenceRequests } from "@/lib/services/team/employee-space";
 import { clockToFix, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
@@ -58,7 +60,7 @@ import { safetyTodos } from "@/lib/services/administratif/administratif-securite
 import { overduePayables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { listReviews } from "@/lib/services/marketing/reputation";
-import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
+import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { failedPosts, failedPostsAlert, postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
@@ -246,6 +248,17 @@ export async function homeTodo(
       jobs.push(
         safe("haccp", "thermometres", async () =>
           fromThermometers(await listThermometers(ctx, e.id, now), now, { id: e.id, name: where(e.name) }),
+        ),
+      );
+
+  if (packs.includes("haccp") && can("haccp.manage"))
+    for (const e of ests)
+      jobs.push(
+        safe("haccp", "formation-hygiene", async () =>
+          fromHygieneTraining((await personnelBoard(ctx, e.id, today)).status, {
+            establishmentId: e.id,
+            place: where(e.name),
+          }),
         ),
       );
 

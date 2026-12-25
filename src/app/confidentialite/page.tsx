@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR, HOST, SUIVI_ERREURS_DEBUT_LABEL } from "@/lib/site/legal";
+import { AUDIT_IP_MONTHS, NOTICE_DAYS, durationLabel, ruleOf, type RetentionRuleKey } from "@/lib/privacy/retention";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
@@ -8,6 +9,9 @@ export const metadata: Metadata = {
     "Quelles données ALTAIR traite, pourquoi, où elles vont, combien de temps elles sont gardées, et vos droits.",
   alternates: { canonical: "/confidentialite" },
 };
+
+/** Durée réellement appliquée chaque nuit : la page la lit dans les règles, elle ne peut pas s'en écarter. */
+const duree = (key: RetentionRuleKey) => durationLabel(ruleOf(key)!.months);
 
 /** Politique de confidentialité (RGPD art. 13 ; v0.412, audit REG-002 et REG-013). */
 export default function PrivacyPage() {
@@ -108,7 +112,8 @@ export default function PrivacyPage() {
           <li>
             <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les
             écritures que le restaurant demande lui-même : facture, catégorie, paiement, selon les droits de son jeton),
-            Google (fiche d&apos;établissement), Meta (Instagram, Facebook).
+            Google (fiche d&apos;établissement), Meta (Instagram, Facebook), URSSAF (déclaration d&apos;embauche envoyée
+            par le restaurant).
           </li>
           <li>
             <strong>IA.LTAIR</strong> : les réponses sont calculées sur nos serveurs, par des règles, avec les données
@@ -176,22 +181,39 @@ export default function PrivacyPage() {
             Session de connexion : 12 heures dans un navigateur ; dans les applications ALTAIR, 30 jours prolongés à
             l&apos;usage, 90 jours au plus après la connexion. Tentatives de connexion refusées : environ 1 jour.
           </li>
-          <li>Copies des e-mails envoyés par ALTAIR : 12 mois.</li>
+          <li>Copies des e-mails envoyés par ALTAIR : {duree("emails")}.</li>
           <li>
             Photos et signatures de pointage : 31 jours. Photos d&apos;étiquettes HACCP : 6 mois (le texte reste).
+            Photos de réception et de nettoyage : {duree("photos_haccp")} (le relevé reste).
           </li>
           <li>
-            Données du restaurant (dont registres, plannings et relevés d&apos;hygiène) : tant que le compte existe. Le
-            restaurant reste tenu de garder ce que la loi lui impose (par exemple le registre du personnel 5 ans après
-            le départ du salarié) ; il les télécharge avant de fermer son compte.
+            Pointages : {duree("pointages")}. Les heures reportées dans le planning restent. Signatures de planning :{" "}
+            {duree("signatures")}.
+          </li>
+          <li id="salaries">
+            Salarié parti : son identité et ses documents sont retirés {duree("salarie_identite")} après son départ, son
+            IBAN et son numéro de sécurité sociale {duree("salarie_banque")} après. Candidat non retenu :{" "}
+            {duree("candidats")} après le dernier contact.
           </li>
           <li id="clients">
-            Clients d&apos;un restaurant : tant que le restaurant garde la fiche. Il la supprime à votre demande ; la
-            CNIL recommande de ne plus envoyer de nouvelles 3 ans après le dernier contact.
+            Clients d&apos;un restaurant : nom, coordonnées et notes sont retirés {duree("clients")} après la dernière
+            visite. Le restaurant les supprime plus tôt à votre demande.
           </li>
           <li>
-            Compte supprimé par un membre depuis « Mon compte » : e-mail, mot de passe, appareils et réglages effacés
-            aussitôt. Son nom reste sur les relevés et signatures que le restaurant doit garder.
+            Le restaurant est prévenu {NOTICE_DAYS} jours avant l&apos;effacement d&apos;un salarié, d&apos;un candidat
+            ou d&apos;un client. Il peut garder une fiche plus longtemps pour un motif précis, par exemple un litige.
+          </li>
+          <li>
+            Autres données du restaurant, dont les plannings et les relevés d&apos;hygiène : tant que le compte existe.
+            Le restaurant reste tenu de garder ce que la loi lui impose ; il le télécharge avant de fermer son compte.
+          </li>
+          <li>
+            Adresse IP dans le journal des actions et appareils qui ne servent plus : {durationLabel(AUDIT_IP_MONTHS)}.
+          </li>
+          <li>
+            Compte supprimé par un membre depuis « Mon compte », ou après connexion si le restaurant lui a retiré son
+            accès : e-mail, mot de passe, appareils et réglages effacés aussitôt. Son nom reste sur les relevés et
+            signatures que le restaurant doit garder.
           </li>
           <li>
             Compte du restaurant fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données

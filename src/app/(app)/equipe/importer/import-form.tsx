@@ -1,6 +1,7 @@
 "use client";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
-import { Alert, Badge, Input, Label, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Input, Label, fileInputClass, tableClass } from "@/components/ui/primitives";
 import type { ImportReport } from "@/lib/services/account/setup-autofill";
 import { pluriel } from "@/lib/format/pluriel";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -57,7 +58,7 @@ export function SetupImportForm({
           required
           accept=".csv,.txt,.xlsx,text/csv"
           disabled={pending}
-          className="py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg"
+          className={fileInputClass}
         />
         <p className="mt-1 text-xs text-muted">{hint}</p>
       </div>
@@ -100,8 +101,8 @@ export function SetupImportForm({
                 .join(", ")}
               .
             </p>
-            <div className="max-h-96 overflow-auto rounded-xl border border-border">
-              <table className={tableClass}>
+            <div className="max-h-96 overflow-auto rounded-xl border border-border px-3">
+              <PhoneTable className={tableClass}>
                 <thead>
                   <tr>
                     <th>Ligne</th>
@@ -113,18 +114,21 @@ export function SetupImportForm({
                 <tbody>
                   {r.lines.map((l) => (
                     <tr key={l.line} data-import-line={l.status}>
-                      <td className="num">{l.line}</td>
+                      <td className="num">
+                        <span className="sm:hidden">Ligne </span>
+                        {l.line}
+                      </td>
                       <td>{l.label}</td>
                       <td>
                         <Badge tone={TONE[l.status]}>
                           {l.status === "new" && !r.dryRun ? "créé" : LABEL[l.status]}
                         </Badge>
                       </td>
-                      <td className="text-xs text-muted">{l.message ?? ""}</td>
+                      <td className="col-span-full text-xs text-muted">{l.message ?? ""}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </>
         )}

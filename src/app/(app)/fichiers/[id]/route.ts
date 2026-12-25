@@ -1,3 +1,4 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { SpaceError, readEmployeeFile } from "@/lib/services/team/employee-space";
 import { requestIp } from "@/lib/web/request-ip";
@@ -14,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const dl = new URL(req.url).searchParams.get("dl") === "1";
     const ip = requestIp(req);
     const f = await readEmployeeFile(s.ctx, id, { disposition: dl ? "attachment" : "inline", ip });
-    const name = encodeURIComponent(f.fileName);
+    const name = encodeURIComponent(nomSur(f.fileName, f.mime));
     return new Response(new Uint8Array(f.data), {
       headers: {
         "Content-Type": f.mime,

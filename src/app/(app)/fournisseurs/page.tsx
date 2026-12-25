@@ -375,7 +375,7 @@ export default async function SuppliersPage({
                     return (
                       <li key={x.id}>
                         <Link
-                          href={`/fournisseurs/${x.id}${canManage ? "#modifier" : ""}`}
+                          href={`/fournisseurs/${x.id}${canManage ? "?modifier=1#modifier" : ""}`}
                           className="flex min-h-14 items-center gap-3 px-4 py-3 touch-manipulation hover:bg-surface-2"
                           data-planning-card={x.name}
                         >

@@ -6,12 +6,8 @@ import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
-import {
-  cancelOrder,
-  receiveOrder,
-  receptionAlreadySaved,
-  type ReceptionInput,
-} from "@/lib/services/purchasing/orders";
+import { cancelOrder } from "@/lib/services/purchasing/orders";
+import { receiveOrder, receptionAlreadySaved, type ReceptionInput } from "@/lib/services/purchasing/orders-reception";
 import {
   countsAlreadyValidated,
   createInventory,
@@ -108,6 +104,18 @@ describe("Panier envoyé une seule fois (ACH100-05)", () => {
     expect([a, b].filter((r) => r[0]!.sameCart)).toHaveLength(1);
     await cancelOrder(A.ctx, a[0]!.orderId, "Erreur de saisie");
     await submitCart(A.ctx, cart("4e5f6a7b-8c9d-4e0f-9a2b-3c4d5e6f7a8b", "7"), "Panier");
+    expect((await ordersOf()).length).toBe(before + 2);
+  });
+
+  it("C03-236 : la cuisine puis le bar commandent la même chose, les deux partent", async () => {
+    const before = (await ordersOf()).length;
+    await submitCart(A.ctx, cart("5f6a7b8c-9d0e-4f1a-8b3c-4d5e6f7a8b9c", "9"), "Panier");
+    const [bar] = await submitCart(
+      A.ctx,
+      { ...cart("6a7b8c9d-0e1f-4a2b-9c4d-5e6f7a8b9c0d", "9"), costCenter: "bar" as const },
+      "Panier",
+    );
+    expect(bar!.sameCart).toBeUndefined();
     expect((await ordersOf()).length).toBe(before + 2);
   });
 

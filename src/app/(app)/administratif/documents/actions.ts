@@ -8,6 +8,7 @@ import { hasRegisterLine } from "@/lib/services/compliance/registers";
 import { MAX_DOC_BYTES, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { readDeposit, type DepositReading } from "@/lib/services/administratif/administratif-lecture";
 import { depositPiece, editDocument } from "@/lib/services/administratif/administratif-documents";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
@@ -28,7 +29,7 @@ export async function readDocumentAction(f: FormData): Promise<DepositReading | 
   const s = await requirePage("documents.manage");
   const file = f.get("file");
   if (!(file instanceof File) || !file.size || file.size > MAX_DOC_BYTES) return null;
-  return readDeposit(s.ctx, { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+  return readDeposit(s.ctx, { fileName: file.name, bytes: await octetsRecus(file) });
 }
 
 export async function depositAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -51,7 +52,7 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
           mode: mode === "ajouter" ? mode : mode.startsWith("remplacer") ? "remplacer" : null,
           replaceId: mode.split(":")[1] || null,
         },
-        { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) },
+        { fileName: file.name, bytes: await octetsRecus(file) },
       );
       refresh();
       return {
@@ -71,6 +72,7 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
 export async function editDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("documents.manage");
+  let noticeEnded = false;
   try {
     const other = await changedByOther(
       s.ctx,
@@ -78,7 +80,7 @@ export async function editDocumentAction(_p: FormState, f: FormData): Promise<Fo
       f,
     );
     if (other) return { status: "error", message: other };
-    await editDocument(s.ctx, str(f, "id"), {
+    ({ noticeEnded } = await editDocument(s.ctx, str(f, "id"), {
       title: str(f, "title"),
       party: str(f, "party"),
       reference: str(f, "reference"),
@@ -88,12 +90,17 @@ export async function editDocumentAction(_p: FormState, f: FormData): Promise<Fo
       reminderDays: str(f, "reminderDays"),
       annualCost: str(f, "annualCost"),
       notes: str(f, "notes"),
-    });
+    }));
   } catch (e) {
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Modifications enregistrées." };
+  return {
+    status: "success",
+    message: noticeEnded
+      ? "Modifications enregistrées. L'ancienne date de préavis était passée, elle est retirée : indiquez la nouvelle si votre contrat en prévoit une."
+      : "Modifications enregistrées.",
+  };
 }
 
 export async function restoreDocumentAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -2,7 +2,8 @@
  * Onglet « Documents » (v0.211) : tous les documents du salarié dans un tableau (filtre par type, recherche), signature,
  * « Ajouter un document » → Générer (modèles ALTAIR remplis avec la fiche) ou Importer ; bulletins de paie à part ; dossier numérique.
  */
-import { seesCivilStatus } from "@/lib/services/team/team";
+import { PhoneTable } from "@/components/ui/phone-table";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
@@ -11,7 +12,7 @@ import { availableDocuments, employeeDossier, employerSignatureInfo } from "@/li
 import { initialsOf } from "@/lib/documents/drawn-signature";
 import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/team/employee-space";
 import {
-  SIGNABLE_KINDS,
+  signableFor,
   SIGNATURE_STATUS_LABEL,
   listSignatures,
   signatureFileCategory,
@@ -21,7 +22,7 @@ import { signatureEventLabel } from "@/lib/documents/sign";
 import { signatureLog } from "@/lib/services/team/planning-signatures";
 import { SETTLEMENT_LINES, WARNING_KINDS } from "@/lib/team/templates";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Input, Label, Select, fileInputClass } from "@/components/ui/primitives";
 import { deleteFileAction, uploadFileAction } from "../space-actions";
 import { cancelSignatureAction, resendSignatureAction } from "../signature-actions";
 import { GenerateDocumentForm, type DocModel } from "./fiche-forms";
@@ -74,7 +75,7 @@ export async function DocumentsTab({
         employeeInitials: initialsOf(e.firstName, e.lastName),
       }
     : null;
-  const canSign = (kind: string) => !!mail && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
+  const canSign = (kind: string) => !!mail && !!e.email && signableFor(kind, !!e.archivedAt);
   const canSensitive = hasPermission(ctx, "team.sensitive");
   const seesProof = seesCivilStatus(ctx);
   const base = `/equipe/${e.id}?onglet=documents`;
@@ -108,7 +109,10 @@ export async function DocumentsTab({
       return { label, href: `/administration/etablissements/${e.establishmentId}` };
     return { label, href: mentions };
   };
-  const models: DocModel[] = docs.map((d) => ({
+  // Salarié parti : les papiers de sortie d'abord, au lieu de les chercher sous le contrat et l'avertissement.
+  const exitFirst = (d: { kind: string }) => (["solde_tout_compte", "certificat"].includes(d.kind) ? 0 : 1);
+  const sorted = e.archivedAt ? [...docs].sort((a, b) => exitFirst(a) - exitFirst(b)) : docs;
+  const models: DocModel[] = sorted.map((d) => ({
     value: `${d.kind}~${d.contractId ?? ""}`,
     kind: d.kind,
     contractId: d.contractId,
@@ -184,7 +188,7 @@ export async function DocumentsTab({
           </button>
         </form>
         <div className="overflow-x-auto">
-          <table className={softTable}>
+          <PhoneTable className={softTable}>
             <thead>
               <tr>
                 <th>Document</th>
@@ -308,7 +312,7 @@ export async function DocumentsTab({
                 );
               })}
             </tbody>
-          </table>
+          </PhoneTable>
           {!shown.length && !pending.length && (
             <EmptyRows title="Aucun document pour l'instant">
               {q || type
@@ -342,7 +346,7 @@ export async function DocumentsTab({
               : "Date et heure de chaque signature, et empreinte des horaires signés. Le compte et l'appareil sont réservés à la direction et aux RH."}
           </p>
           <div className="overflow-x-auto" data-planning-signature-log>
-            <table className={softTable}>
+            <PhoneTable className={softTable}>
               <thead>
                 <tr>
                   <th>Période</th>
@@ -383,7 +387,7 @@ export async function DocumentsTab({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         </Section>
       )}
@@ -404,7 +408,7 @@ export async function DocumentsTab({
         }
       >
         <div className="overflow-x-auto">
-          <table className={softTable}>
+          <PhoneTable className={softTable}>
             <thead>
               <tr>
                 <th>Document</th>
@@ -439,7 +443,7 @@ export async function DocumentsTab({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
           {!payslips.length && (
             <EmptyRows title="Aucun bulletin de paie">
               Les bulletins viennent du logiciel de paie : déposez-les ici chaque mois, le salarié les retrouve dans son
@@ -559,7 +563,7 @@ export async function DocumentsTab({
               <Link href={mentions} className="text-accent hover:underline">
                 mentions employeur de l&apos;établissement
               </Link>{" "}
-              (Structure et administration).
+              (Réglages › Mes restaurants).
             </p>
           )}
           <p className="mt-3 text-xs text-muted">
@@ -611,7 +615,7 @@ export async function DocumentsTab({
                 type="file"
                 accept="application/pdf,image/jpeg,image/png,image/webp"
                 required
-                className="pt-2"
+                className={fileInputClass}
               />
             </div>
             <label className="flex items-center gap-2 text-sm">

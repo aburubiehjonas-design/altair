@@ -9,8 +9,10 @@ describe("chercher au téléphone : les résultats se voient", () => {
     expect(lit("src/app/(app)/layout.tsx")).toContain("<SearchOnTop />");
   });
   it("ne garde jamais les mots cherchés dans le navigateur", () => {
-    expect(lit("src/components/shell/search-on-top.tsx").match(/sessionStorage\.setItem\([^)]*\)/g)).toEqual([
-      "sessionStorage.setItem(TEMOIN, location.pathname)",
+    const code = lit("src/components/shell/search-on-top.tsx");
+    expect(code.match(/sessionStorage\.setItem\([^)]*\)/g)).toEqual(["sessionStorage.setItem(TEMOIN, ecrit)"]);
+    expect(code.match(/\btemoin\([^)]+\)(?! *:)/g)?.filter((x) => !x.includes("?"))).toEqual([
+      "temoin(location.pathname)",
     ]);
   });
   it("commande fournisseur : une phrase quand rien ne correspond", () => {

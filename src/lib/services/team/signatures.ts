@@ -26,7 +26,7 @@ import {
   signatureReminderMail,
   signatureRequestMail,
 } from "@/lib/mail/messages";
-import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { assertNotAssistance, inAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
@@ -44,7 +44,7 @@ import {
 } from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
-import { seesCivilStatus } from "@/lib/services/team/team";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { DomainError, estRefus } from "@/lib/errors";
 
 export class SignatureError extends DomainError {}
@@ -59,6 +59,9 @@ export const SIGNABLE_KINDS: readonly HrDocKind[] = [
   "solde_tout_compte",
   "releve_heures",
 ];
+/** Après la sortie, seuls ces papiers se signent encore : le reçu pour solde de tout compte et le dernier relevé d'heures (C02-174). */
+export const signableFor = (kind: string, exited: boolean): boolean =>
+  SIGNABLE_KINDS.includes(kind as HrDocKind) && (!exited || kind === "solde_tout_compte" || kind === "releve_heures");
 export const SIGNATURE_STATUS_LABEL: Record<string, string> = {
   en_attente: "En attente de signature",
   signe: "Signé",
@@ -636,7 +639,7 @@ export async function signaturePdfForManager(
   if (sensitivity !== "normal") {
     await dbx.insert(schema.fileDownloads).values({
       organizationId: ctx.organizationId,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "signature_request",
       entityId: r.id,
       fileName,
@@ -719,6 +722,8 @@ function assertOpen(r: Row) {
 
 async function addEvent(r: Row, name: string, meta: Meta, dbx: DB, once = false) {
   if (once && r.events.some((e) => e.event === name)) return;
+  // Preuve de signature : ouvert ou lu par ALTAIR pendant une assistance n'est pas ouvert ou lu par le salarié (C13-134).
+  if (inAssistance()) return;
   await dbx
     .update(schema.signatureRequests)
     .set({ events: appendEvent(event(name, meta)) })
@@ -773,6 +778,7 @@ export async function signatureDocument(loc: Locator, meta: Meta, dbx: DB = defa
 
 /** Envoie un code à 6 chiffres à l'adresse du signataire (15 minutes, 5 codes au plus, un par minute). */
 export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SignatureError(m));
   const r = await resolve(loc, dbx);
   assertOpen(r);
   if (r.codesSent >= MAX_CODES)

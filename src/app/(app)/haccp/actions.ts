@@ -1,4 +1,5 @@
 "use server";
+import { lirePoints } from "@/lib/haccp/points-controle";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { recalledLotNotice } from "@/lib/services/haccp/haccp-alerts";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
@@ -70,6 +71,7 @@ import { photoTakenAt } from "@/lib/haccp/burst-photos";
 import { correctedDeviceTime } from "@/lib/haccp/offline-time";
 import { offlineSignerContext } from "@/lib/services/account/tablets";
 import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asOptionalText, asText } from "@/lib/web/action-args";
 
@@ -364,7 +366,7 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
   }
   let id: string;
   const file = f.get("photo");
-  const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+  const photo = file instanceof File && file.size > 0 ? await octetsRecus(file) : null;
   try {
     // « Ajouter un fournisseur » depuis la réception (v0.350) : avec le droit Achats, la fiche fournisseur est créée (ou retrouvée
     // par son nom) ; sans ce droit, le nom saisi est gardé sur le contrôle et proposé aux réceptions suivantes.
@@ -435,7 +437,7 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
     const photos: Record<string, Uint8Array> = {};
     for (const id of taskIds) {
       const file = f.get(`p:${id}`);
-      if (file instanceof File && file.size > 0) photos[id] = new Uint8Array(await file.arrayBuffer());
+      if (file instanceof File && file.size > 0) photos[id] = await octetsRecus(file);
     }
     let retires: string[] = [];
     const n = await recordCleaning(
@@ -571,7 +573,7 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
     const photos: Record<number, Uint8Array> = {};
     for (let i = 0; i < answers.length; i++) {
       const file = f.get(`p:${i}`);
-      if (file instanceof File && file.size > 0) photos[i] = new Uint8Array(await file.arrayBuffer());
+      if (file instanceof File && file.size > 0) photos[i] = await octetsRecus(file);
     }
     id = (
       await submitChecklist(
@@ -616,12 +618,9 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   const id = str(f, "id") || null;
   const est = str(f, "establishmentId");
   // Un point qui se termine par « [photo] » exige une photo de preuve (v0.127).
-  const lines = str(f, "items")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const photoItems = lines.flatMap((l, i) => (/\[photo\]$/i.test(l) ? [i] : []));
-  const items = lines.map((l) => l.replace(/\s*\[photo\]$/i, ""));
+  const points = lirePoints(str(f, "items"));
+  const photoItems = points.flatMap((p, i) => (p.photo ? [i] : []));
+  const items = points.map((p) => p.label);
   try {
     await saveChecklistTemplate(s.ctx, id, {
       establishmentId: est,
@@ -739,7 +738,7 @@ export async function traceItemByBarcodeAction(code: string): Promise<{ name: st
 /** Toutes les photos envoyées sous le nom « photo » (v0.249 : plusieurs par étiquette). */
 async function photosOf(f: FormData) {
   const files = f.getAll("photo").filter((x): x is File => x instanceof File && x.size > 0);
-  return Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
+  return Promise.all(files.map(async (x) => await octetsRecus(x)));
 }
 /** Ajouter des photos à une étiquette déjà enregistrée (v0.249). */
 export async function addTracePhotosAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -774,7 +773,7 @@ export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
         productLabel: UNIDENTIFIED_TRACE_LABEL,
         usage: str(f, "usage") as "reception",
       },
-      new Uint8Array(await file.arrayBuffer()),
+      await octetsRecus(file),
       undefined,
       photoTakenAt(f.get("age"), new Date()),
     );

@@ -14,11 +14,12 @@ import { labelMatcher, labelSimilarity, normalizeLabel, MATCH_THRESHOLD } from "
 import type { InventoryFileRow } from "@/lib/imports/inventory-file";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { importedStock } from "@/lib/purchasing/imported-stock";
+import { importedStock, newProductFromCount } from "@/lib/purchasing/imported-stock";
 import { createInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
+import { souffleur } from "@/lib/web/souffleur";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
@@ -132,10 +133,19 @@ type Item = {
 
 /** Rapprochement pur (testé sans base) : références, codes-barres, libellé exact, puis ressemblance ≥ seuil. */
 export function matchInventoryRows(rows: readonly InventoryFileRow[], items: readonly Item[]): ImportPreviewRow[] {
+  return rows.map(rowMatcher(items));
+}
+
+/** Produits préparés une fois, puis une ligne à la fois et dans l'ordre du fichier (les doublons en dépendent). */
+function rowMatcher(items: readonly Item[]): (r: InventoryFileRow) => ImportPreviewRow {
   const byRef = new Map<string, Item[]>(),
     byCode = new Map<string, Item>(),
     byName = new Map<string, Item[]>();
-  const add = (m: Map<string, Item[]>, k: string, it: Item) => m.set(k, [...(m.get(k) ?? []), it]);
+  const add = (m: Map<string, Item[]>, k: string, it: Item) => {
+    const l = m.get(k);
+    if (l) l.push(it);
+    else m.set(k, [it]);
+  };
   for (const it of items) {
     if (it.supplierRef) add(byRef, normalizeLabel(it.supplierRef), it);
     if (it.barcode) byCode.set(it.barcode.replace(/\D/g, ""), it);
@@ -149,7 +159,7 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
   const seen = new Set<string>();
   // 3 000 lignes × 1 000 produits comparés un à un bloquaient le serveur une douzaine de secondes, pour tout le monde.
   const closest = labelMatcher(items);
-  return rows.map((r) => {
+  return (r) => {
     const label = r.name ?? r.ref ?? "";
     let it: Item | null = null,
       matchedBy: ImportPreviewRow["matchedBy"] = null,
@@ -204,20 +214,22 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
       };
     if (!it) {
       const unit = stockUnitOf(r.unit);
-      const create =
-        unit && r.name && r.name.length >= 2
-          ? { unit, category: guessCategory(r.category, r.name), priceHt: r.price }
-          : null;
+      const made = unit && r.name && r.name.length >= 2 ? newProductFromCount(r.quantity, unit, r.price) : null;
+      const create = made && {
+        unit: made.unit,
+        category: guessCategory(r.category, r.name!),
+        priceHt: made.price,
+      };
       return {
         ...base,
         itemId: null,
         itemName: null,
         itemUnit: null,
-        quantity: r.quantity,
+        quantity: made?.quantity ?? r.quantity,
         status: create ? ("a_creer" as const) : ("non_reconnu" as const),
         create,
-        note: create
-          ? null
+        note: made
+          ? made.note
           : "Choisissez le produit, ou indiquez une unité (kg, L, pièce…) dans le fichier pour le créer.",
       };
     }
@@ -247,7 +259,7 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
         : (doubt ??
           (converted ? `${r.rawQuantity} ${r.unit ?? ""} → ${conv.quantity.replace(".", ",")} ${it.unit}` : null)),
     };
-  });
+  };
 }
 
 async function activeItems(ctx: AccessContext, dbx: DB): Promise<Item[]> {
@@ -274,7 +286,15 @@ export async function previewInventoryImport(
 ) {
   assertPermission(ctx, "stock.manage");
   if (!rows.length) throw new InventoryImportError("Aucune ligne à importer.");
-  return matchInventoryRows(rows, await activeItems(ctx, dbx));
+  // 3 000 lignes × 4 000 produits : 1,7 s de calcul, sans arrêter les autres personnes (C12-120).
+  const match = rowMatcher(await activeItems(ctx, dbx)),
+    souffle = souffleur();
+  const out: ImportPreviewRow[] = [];
+  for (const r of rows) {
+    out.push(match(r));
+    await souffle();
+  }
+  return out;
 }
 
 const qty = z

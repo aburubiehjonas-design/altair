@@ -1,0 +1,318 @@
+/**
+ * Faits réels à partir desquels ALTAIR prépare seul une publication (menu du jour, fermetures, plats les plus vendus, moments
+ * de l'année, beaux avis), partagés par les actualités Google et par Instagram et Facebook. Rien n'est inventé : une source
+ * sans donnée est ignorée. Lecture seule ; les droits de la personne qui a réglé la préparation limitent ce qui est lu.
+ */
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { schema, type DB } from "@/lib/db/pool";
+import { logged } from "@/lib/fallback";
+import {
+  anonymizeReviewExcerpt,
+  closedWhen,
+  closuresToAnnounce,
+  isGenericSearch,
+  isShowableReview,
+  seasonalMoments,
+  type EstablishmentInfo,
+  type PostFacts,
+} from "@/lib/google-posts/rules";
+import { mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { focusKeyword } from "@/lib/seo/keyword-plan";
+import { establishmentConnection, type GoogleEstConfig } from "@/lib/services/marketing/google-connection";
+import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
+import { addDaysIso, parisDay } from "@/lib/social/rules";
+import { formatPrice, parseContent } from "@/lib/studio/rules";
+
+const V = schema.studioVisuals;
+
+export interface FactSources {
+  organizationId: string;
+  establishmentId: string;
+  srcMenu: boolean;
+  srcEvents: boolean;
+  srcHours: boolean;
+  srcBestSellers: boolean;
+  srcSeasonal: boolean;
+  srcReviews: boolean;
+  reviewMinRating: number;
+}
+
+/** Ce que le texte peut dire du restaurant : nom, lieu, style, mots-clés réels. */
+export async function estInfo(
+  organizationId: string,
+  establishmentId: string,
+  now: Date,
+  dbx: DB,
+): Promise<EstablishmentInfo> {
+  const E = schema.establishments;
+  const [e] = await dbx
+    .select({ name: E.name, city: E.city, postalCode: E.postalCode, style: E.restaurantStyle })
+    .from(E)
+    .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId)));
+  // Recherches Google qui ont fait apparaître la fiche (relevées par la synchronisation des avis) : mots-clés locaux réels, jamais inventés.
+  const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(logged("google-posts", null));
+  const kws = ((ec?.publicConfig ?? {}) as GoogleEstConfig).insights?.keywords ?? [];
+  const found = [...kws].sort((a, b) => (b.count ?? b.below ?? 0) - (a.count ?? a.below ?? 0)).map((k) => k.keyword);
+  // Mot-clé choisi par le restaurant (v0.677, page Mots-clés) : un par actualité, à tour de rôle, avant les recherches réelles.
+  const SP = schema.seoProfiles;
+  const [prof] = await dbx
+    .select({ keywords: SP.keywords })
+    .from(SP)
+    .where(and(eq(SP.organizationId, organizationId), eq(SP.establishmentId, establishmentId)));
+  const focus = focusKeyword(prof?.keywords ?? [], found, Math.floor(now.getTime() / 86_400_000));
+  // Le mot-clé choisi par le restaurant passe toujours ; une recherche relevée, seulement sans nom propre.
+  const shown = found.filter((k) => k !== focus && isGenericSearch(k, e?.city));
+  const keywords = focus ? [focus, ...shown] : shown;
+  return {
+    name: e?.name ?? "notre établissement",
+    city: e?.city ?? null,
+    postalCode: e?.postalCode ?? null,
+    style: e?.style ?? null,
+    keywords,
+    today: parisDay(now),
+  };
+}
+
+/** Jours de fermeture connus entre deux dates : calendrier des réservations et fermetures notées dans HACCP. */
+export async function closedDays(organizationId: string, establishmentId: string, from: string, to: string, dbx: DB) {
+  const X = schema.reservationExceptions,
+    H = schema.haccpDaySettings;
+  const [exceptions, [haccp]] = await Promise.all([
+    dbx
+      .select({ day: X.day })
+      .from(X)
+      .where(
+        and(
+          eq(X.organizationId, organizationId),
+          eq(X.establishmentId, establishmentId),
+          eq(X.closed, true),
+          isNull(X.serviceId),
+          gte(X.day, from),
+          lte(X.day, to),
+        ),
+      ),
+    dbx
+      .select({ closures: H.closures })
+      .from(H)
+      .where(and(eq(H.organizationId, organizationId), eq(H.establishmentId, establishmentId))),
+  ]);
+  const days = new Set(exceptions.map((x) => String(x.day)));
+  for (const c of Array.isArray(haccp?.closures) ? haccp.closures : [])
+    for (let d = c.from < from ? from : c.from; d <= c.to && d <= to; d = addDaysIso(d, 1)) days.add(d);
+  return [...days].sort();
+}
+
+/** Fermetures du calendrier autour d'un jour. Lecture large (60 jours de chaque côté) pour retrouver des congés en entier. */
+async function closureRows(organizationId: string, establishmentId: string, day: string, dbx: DB) {
+  const X = schema.reservationExceptions;
+  const RS = schema.reservationServices;
+  // Seulement les fermetures : un simple changement de couverts n'est pas un changement d'horaires. La raison saisie reste
+  // interne.
+  return dbx
+    .select({ id: X.id, day: X.day, serviceId: X.serviceId, service: RS.name })
+    .from(X)
+    .leftJoin(RS, and(eq(RS.id, X.serviceId), eq(RS.organizationId, organizationId)))
+    .where(
+      and(
+        eq(X.organizationId, organizationId),
+        eq(X.establishmentId, establishmentId),
+        eq(X.closed, true),
+        gte(X.day, addDaysIso(day, -60)),
+        lte(X.day, addDaysIso(day, 60)),
+      ),
+    )
+    .orderBy(asc(X.day));
+}
+
+/** Sources qui invitent à venir : jamais un jour où le restaurant est fermé (C04-211). */
+export const INVITES: readonly string[] = ["photo", "menu_du_jour", "meilleures_ventes", "saison"];
+
+export const PHOTO_REMOVED = "La photo a été retirée depuis la préparation : relisez avant de publier.";
+
+/** Une des photos a été retirée de la photothèque depuis la préparation (C04-216) : c'est un refus, elle ne part pas seule. */
+export async function photoRemoved(organizationId: string, mediaIds: readonly string[], dbx: DB): Promise<boolean> {
+  const ids = [...new Set(mediaIds)];
+  if (!ids.length) return false;
+  const M = schema.mediaAssets;
+  const kept = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .where(and(eq(M.organizationId, organizationId), inArray(M.id, ids), isNull(M.archivedAt)));
+  return kept.length < ids.length;
+}
+
+/**
+ * Relecture juste avant un envoi que personne n'a validé (C04-211) : entre la préparation et l'heure prévue, une fermeture
+ * a pu être ajoutée, déplacée ou retirée du calendrier. Rend la raison de ne pas l'envoyer, ou null si tout est encore vrai.
+ */
+export async function noLongerTrue(
+  p: {
+    organizationId: string;
+    establishmentId: string;
+    /** Origine au sens de `PostFacts` (« horaires » pour une fermeture). */
+    source: string;
+    sourceKey: string | null;
+    /** Photos de la photothèque utilisées comme image. */
+    mediaIds: readonly string[];
+    /** Jour de publication (Paris). */
+    day: string;
+    /** Dates annoncées : celles des faits gardés, sinon retrouvées dans le texte écrit le jour `preparedOn`. */
+    announced: { day: string; until?: string | null } | { text: string; preparedOn: string };
+  },
+  dbx: DB,
+): Promise<string | null> {
+  if (await photoRemoved(p.organizationId, p.mediaIds, dbx)) return PHOTO_REMOVED;
+  if (p.source === "horaires") {
+    const groups = closuresToAnnounce(await closureRows(p.organizationId, p.establishmentId, p.day, dbx), new Set());
+    const g = groups.find((x) => p.sourceKey !== null && x.ids.includes(p.sourceKey));
+    if (!g) return "La fermeture annoncée n'est plus dans le calendrier : relisez avant de publier.";
+    const until = g.to === g.from ? null : g.to;
+    const same =
+      "text" in p.announced
+        ? p.announced.text.includes(closedWhen({ day: g.from, until }, p.announced.preparedOn))
+        : p.announced.day === g.from && (p.announced.until ?? null) === until;
+    return same
+      ? null
+      : "Les dates de fermeture ont changé depuis la préparation : corrigez le texte avant de publier.";
+  }
+  if (!INVITES.includes(p.source)) return null;
+  const closed = await closedDays(p.organizationId, p.establishmentId, p.day, addDaysIso(p.day, 60), dbx);
+  if (closed.includes(p.day)) return "Le restaurant est fermé ce jour-là : relisez avant de publier.";
+  const moment = p.source === "saison" ? seasonalMoments(p.day).find((m) => m.code === p.sourceKey) : undefined;
+  return moment && closed.includes(moment.day)
+    ? `Le restaurant est fermé pour ${moment.label} : relisez avant de publier.`
+    : null;
+}
+
+/** Faits disponibles pour un créneau (sources activées seulement). Une donnée absente : la source est ignorée. */
+export async function gatherCommonFacts(
+  ctx: AccessContext | null,
+  st: FactSources,
+  slotDay: string,
+  now: Date,
+  dbx: DB,
+  /** Faits déjà utilisés ou écartés (« source|clé ») : la source passe au suivant au lieu de s'arrêter. */
+  used: ReadonlySet<string>,
+): Promise<PostFacts[]> {
+  const out: PostFacts[] = [];
+  const org = st.organizationId,
+    est = st.establishmentId;
+  const today = parisDay(now);
+  const closed = await closedDays(org, est, slotDay, addDaysIso(slotDay, 60), dbx);
+  const open = !closed.includes(slotDay);
+  if (st.srcMenu || st.srcEvents) {
+    const visuals = await dbx
+      .select({ id: V.id, template: V.template, content: V.content, updatedAt: V.updatedAt })
+      .from(V)
+      .where(
+        and(
+          eq(V.organizationId, org),
+          eq(V.establishmentId, est),
+          inArray(V.template, ["menu_du_jour", "evenement"]),
+          gte(V.updatedAt, new Date(now.getTime() - 14 * 86_400_000)),
+        ),
+      )
+      .orderBy(desc(V.updatedAt))
+      .limit(20);
+    for (const v of visuals) {
+      try {
+        const c = parseContent(v.template as "menu_du_jour", v.content);
+        const vday = parisDay(v.updatedAt);
+        if (
+          c.template === "menu_du_jour" &&
+          st.srcMenu &&
+          open &&
+          (slotDay === vday || slotDay === addDaysIso(vday, 1)) &&
+          now.getTime() - v.updatedAt.getTime() <= 2 * 86_400_000
+        ) {
+          const dishes = c.data.items.map((i) => i.name).filter((x): x is string => !!x);
+          const offers = c.data.offers
+            .filter((o) => o.label)
+            .map((o) => `${o.label}${o.price ? ` (${formatPrice(o.price)})` : ""}`);
+          if (dishes.length)
+            out.push({ source: "menu_du_jour", key: `${v.id}:${vday}`, day: slotDay, dishes, offers, visualId: v.id });
+        }
+        if (c.template === "evenement" && st.srcEvents && c.data.title)
+          out.push({
+            source: "evenement",
+            key: v.id,
+            title: c.data.title,
+            when: c.data.when,
+            description: c.data.description,
+            visualId: v.id,
+          });
+      } catch {
+        /* visuel incomplet : ignoré */
+      }
+    }
+  }
+  if (st.srcHours) {
+    const rows = await closureRows(org, est, slotDay, dbx);
+    const told = new Set([...used].filter((k) => k.startsWith("horaires|")).map((k) => k.slice("horaires|".length)));
+    for (const c of closuresToAnnounce(rows, told))
+      if (c.to >= slotDay && c.from <= addDaysIso(slotDay, 14))
+        out.push({
+          source: "horaires",
+          key: c.ids[0]!,
+          day: c.from,
+          until: c.to === c.from ? null : c.to,
+          closed: !c.serviceId,
+          service: c.service,
+        });
+  }
+  if (st.srcBestSellers && open && ctx && hasPermission(ctx, "recipes.view") && hasPermission(ctx, "sales.view")) {
+    try {
+      const me = await menuEngineering(ctx, [est], { from: addDaysIso(today, -28), to: addDaysIso(today, -1) }, dbx);
+      const monday = addDaysIso(slotDay, -((new Date(`${slotDay}T12:00:00Z`).getUTCDay() + 6) % 7));
+      // Déjà cités ces quatre dernières semaines : les suivants du classement, jamais deux fois la même liste (C04-218).
+      const told = [7, 14, 21].filter((d) => used.has(`meilleures_ventes|semaine-${addDaysIso(monday, -d)}`)).length;
+      const items = me.groups
+        // « Vos coups de cœur » : des plats, pas le café ni la bière, vendus plus que tout le reste (C04-217).
+        .filter((g) => ["entree", "plat", "dessert"].includes(g.group))
+        .flatMap((g) => g.items)
+        .filter((i) => !mentionsAlcohol(i.label))
+        .sort((a, b) => b.quantity.cmp(a.quantity))
+        .slice(told * 3, told * 3 + 3)
+        .map((i) => i.label);
+      if (items.length >= 2) out.push({ source: "meilleures_ventes", key: `semaine-${monday}`, items });
+    } catch {
+      /* ventes ou fiches indisponibles : source ignorée */
+    }
+  }
+  // « Vous accueille pour l'occasion » : jamais pour une fête où le restaurant est fermé.
+  if (st.srcSeasonal && open)
+    for (const m of seasonalMoments(slotDay))
+      if (!closed.includes(m.day)) out.push({ source: "saison", key: m.code, moment: m });
+  if (st.srcReviews) {
+    const RV = schema.reviews;
+    const rows = await dbx
+      .select({ id: RV.id, rating: RV.rating, author: RV.author, text: RV.text })
+      .from(RV)
+      .where(
+        and(
+          eq(RV.organizationId, org),
+          eq(RV.establishmentId, est),
+          gte(RV.rating, st.reviewMinRating),
+          isNotNull(RV.text),
+          // Date de l'avis, pas de son import : une fiche tout juste reliée apporte des avis de plusieurs années.
+          gte(RV.reviewedOn, addDaysIso(today, -30)),
+          sql`char_length(trim(${RV.text})) >= 20`,
+        ),
+      )
+      .orderBy(desc(RV.rating), desc(RV.reviewedOn), desc(RV.createdAt))
+      .limit(100);
+    let kept = 0;
+    for (const r of rows) {
+      if (used.has(`avis|${r.id}`)) continue;
+      if (kept >= 5) break;
+      if (!isShowableReview({ rating: r.rating, text: r.text! })) continue;
+      const excerpt = anonymizeReviewExcerpt(r.text!, r.author);
+      if (excerpt.length >= 20) {
+        out.push({ source: "avis", key: r.id, rating: r.rating, excerpt });
+        kept++;
+      }
+    }
+  }
+  return out;
+}

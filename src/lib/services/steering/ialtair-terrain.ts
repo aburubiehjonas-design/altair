@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR sur les achats, le stock, la carte, l'équipe, l'hygiène, les avis et les documents (v0.907). Lecture seule. */
+import { souffleur } from "@/lib/web/souffleur";
 import { and, asc, between, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
@@ -389,8 +390,13 @@ export const livraisons: Reponseur = async (d) => {
   if (filtre?.lus) d = { ...d, lus: filtre.lus };
   const chez = filtre?.fournisseurs ?? [];
   const p = d.periode;
+  const passe =
+    !!p &&
+    p.entiere.to < d.today &&
+    /(?<= |^)(?:venue?s?|passee?s?|arrivee?s?|livree?s?|livreurs?)(?= |$)/.test(d.texte);
   // « J'ai reçu quoi aujourd'hui ? » : les commandes réceptionnées, gardées 14 jours par la page.
   if (
+    passe ||
     /(?<= |^)(?:j ai|on a|ai je|a t on|nous avons|qui a ete|a ete|ont ete) (?:\w+ ){0,2}(?:recue?s?|livree?s?)(?= |$)|(?<= |^)derniere?s? (?:livraisons?|receptions?)(?= |$)/.test(
       d.texte,
     )
@@ -399,6 +405,7 @@ export const livraisons: Reponseur = async (d) => {
       .filter((j) => !p || (j.day >= p.entiere.from && j.day <= p.entiere.to))
       .flatMap((j) => j.orders.filter((o) => o.state === "recue").map((o) => ({ ...o, jour: j.day })))
       .filter((o) => !chez.length || chez.includes(o.supplierName));
+    const derniere = [...recues].sort((a, b) => b.jour.localeCompare(a.jour))[0];
     const vieux = !!p && p.entiere.from < addDaysIso(d.today, -14);
     const enCours = days
       .flatMap((j) => j.orders)
@@ -407,8 +414,12 @@ export const livraisons: Reponseur = async (d) => {
     return blocChiffres("livraisons", d, p, {
       titre: "Livraisons reçues",
       texte: recues.length
-        ? `${pluriel(recues.length, "commande réceptionnée", "commandes réceptionnées")}${p ? "" : " ces 14 derniers jours"}.`
-        : `Aucune commande réceptionnée dans ALTAIR${p ? " sur cette période" : " ces 14 derniers jours"}.`,
+        ? `${
+            chez.length || /(?<= |^)derniere?(?= |$)/.test(d.texte)
+              ? `Dernière reçue : ${derniere!.supplierName}, le ${frDate(derniere!.jour)}. `
+              : ""
+          }${pluriel(recues.length, "commande réceptionnée", "commandes réceptionnées")}${p ? "" : " ces 14 derniers jours"}.`
+        : `Aucune commande réceptionnée${chez.length ? ` de ${chez.join(" et ")}` : ""} dans ALTAIR${p ? " sur cette période" : " ces 14 derniers jours"}.`,
       chiffres: [],
       certitude: vieux ? "partielle" : "sure",
       sources: ["Achats › réceptions"],
@@ -426,6 +437,9 @@ export const livraisons: Reponseur = async (d) => {
               `${pluriel(enCours, "commande prévue", "commandes prévues")} aujourd'hui ou en retard, pas encore reçue${enCours > 1 ? "s" : ""}.`,
             ]
           : []),
+        ...(/(?<= |^)(?:quelle heure|heures?)(?= |$)/.test(d.texte)
+          ? ["Je ne lis pas l'heure de passage du livreur, seulement le jour de réception."]
+          : []),
         "Une livraison jamais enregistrée comme reçue n'apparaît pas ici.",
         ...(vieux ? ["Je ne lis que les réceptions des 14 derniers jours."] : []),
       ],
@@ -437,15 +451,20 @@ export const livraisons: Reponseur = async (d) => {
     .filter((o) => o.state !== "recue" && (!chez.length || chez.includes(o.supplierName)))
     // Une commande en retard reste à recevoir : elle est montrée quelle que soit la période demandée.
     .filter((o) => !p || o.state === "en_retard" || (o.jour >= p.entiere.from && o.jour <= p.entiere.to));
+  // « Quand est livré le poisson ? » : la livraison se lit par fournisseur, jamais par produit.
+  const produit = chez.length
+    ? null
+    : (/(?<= |^)livree?s? (?:le |la |les |l |du |de la |des )([a-z]{3,})$/.exec(d.texte)?.[1] ?? null);
+  const enRetardDit = /(?<= |^)(?:en retard|retards?)(?= |$)/.test(d.texte);
   const retard = attendues.filter((o) => o.state === "en_retard").length,
     jour = attendues.filter((o) => o.state === "aujourdhui").length;
   return blocChiffres("livraisons", d, null, {
     ...(chez.length ? { titre: `Livraisons : ${chez.join(" et ")}` } : {}),
     texte: attendues.length
-      ? `${pluriel(attendues.length, "livraison attendue", "livraisons attendues")}${jour ? `, dont ${jour} aujourd'hui` : ", aucune aujourd'hui"}${retard ? ` et ${retard} en retard` : ""}.`
+      ? `${enRetardDit ? (retard ? `${pluriel(retard, "livraison en retard", "livraisons en retard")} : ${[...new Set(attendues.filter((o) => o.state === "en_retard").map((o) => o.supplierName))].join(", ")}. En tout : ` : "Aucune livraison en retard. ") : ""}${pluriel(attendues.length, "livraison attendue", "livraisons attendues")}${jour ? `, dont ${jour} aujourd'hui` : ", aucune aujourd'hui"}${retard ? ` et ${retard} en retard` : ""}.`
       : `Aucune livraison attendue${chez.length ? ` de ${chez.join(" et ")}` : ""}.`,
     chiffres: [],
-    certitude: "sure",
+    certitude: produit ? "partielle" : "sure",
     sources: ["Achats › commandes envoyées aux fournisseurs"],
     ...(attendues.length
       ? {
@@ -464,11 +483,16 @@ export const livraisons: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: stale
-      ? [
-          `${pluriel(stale, "ancienne commande jamais reçue", "anciennes commandes jamais reçues")} : à clôturer dans Commandes.`,
-        ]
-      : [],
+    aSavoir: [
+      ...(produit
+        ? [`Je lis les livraisons par fournisseur : cherchez dans la liste celui qui vous vend « ${produit} ».`]
+        : []),
+      ...(stale
+        ? [
+            `${pluriel(stale, "ancienne commande jamais reçue", "anciennes commandes jamais reçues")} : à clôturer dans Commandes.`,
+          ]
+        : []),
+    ],
     liens: [lienSite(d, "/achats/receptions", "Voir les réceptions")],
   });
 };
@@ -964,15 +988,33 @@ export const planningPropose: Reponseur = async (d) => {
   const visees = props.flatMap(({ r }) => r.days.filter((x) => (!un || x.date === un) && !x.closed));
   const utiles = visees.reduce((n, x) => n + (x.neededMinutes ?? 0), 0),
     prevues = visees.reduce((n, x) => n + x.existingMinutes, 0);
+  // « Il manque quelqu'un ce soir ? », « on est trop ? » : « oui » n'y veut pas dire « assez ». Lu tel qu'il est écrit.
+  const dit = `${d.texte} ${d.ecrit}`;
+  const sens = /(?<= |^)(?:manqu\w*|sous effectif)(?= |$)/.test(dit)
+    ? "manque"
+    : /(?<= |^)trop(?= |$)(?! peu)/.test(dit)
+      ? "trop"
+      : /(?<= |^)(?:assez|suffi\w*)(?= |$)/.test(dit)
+        ? "assez"
+        : null;
+  const large = prevues > utiles * 1.15;
+  const compte = `${heures(prevues)} prévues pour ${heures(utiles)} utiles. `;
   const verdict =
-    /(?<= |^)(?:assez|trop|suffi\w*|manqu\w*)(?= |$)/.test(d.texte) &&
-    utiles &&
-    visees.every((x) => x.neededMinutes !== null)
-      ? `${prevues >= utiles ? (prevues > utiles * 1.15 ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${heures(prevues)} prévues pour ${heures(utiles)} utiles. `
-      : "";
-  return blocChiffres("planning_propose", d, lue, {
+    !utiles || visees.some((x) => x.neededMinutes === null)
+      ? ""
+      : sens === "manque"
+        ? `${prevues >= utiles ? "Non, il ne manque personne" : "Oui"} : ${compte}`
+        : sens === "trop"
+          ? `${large ? "Oui" : "Non"} : ${compte}`
+          : sens === "assez"
+            ? `${prevues >= utiles ? (large ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${compte}`
+            : // « Combien de monde il me faut samedi ? » : les heures utiles de ce jour.
+              un
+              ? `Il faut environ ${heures(utiles)} de travail ce jour-là, et ${heures(prevues)} sont déjà prévues. `
+              : "";
+  return blocChiffres("planning_propose", d, un ? p : lue, {
     texte: `${verdict}${texteProposition(proposes, vides, verdict !== "")}`,
-    ...(verdict ? { titre: "Assez de monde ?" } : {}),
+    ...(verdict && sens ? { titre: "Assez de monde ?" } : {}),
     chiffres: [],
     certitude: proposes || verdict ? "partielle" : "absente",
     sources: [
@@ -1000,6 +1042,9 @@ export const planningPropose: Reponseur = async (d) => {
 
 /* ───────── Hygiène, avis, documents, à faire ───────── */
 
+/** « Est-ce que tous les frigos ont été relevés ? » : seuls les relevés de température comptent. */
+const RELEVES = /(?<= |^)(?:frigos?|refrigerateurs?|congelateurs?|chambres? froides?|temperatures?)(?= |$)/;
+
 const sansTemperatures = (d: Demande) =>
   /temperature|frigo|chambre|congelateur/.test(d.texte)
     ? ["Je compte les contrôles, je ne lis pas les températures relevées : elles sont dans la page HACCP."]
@@ -1017,18 +1062,23 @@ export const haccp: Reponseur = async (d) => {
       : haccpBilan(d, d.periode);
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await haccpNow(d.ctx, s.id, d.now) })));
   const ouverts = tous.filter((x) => x.r.open);
-  const taches = ouverts.flatMap(({ s, r }) => r.tasks.map((t) => ({ s, t })));
+  const releves = RELEVES.test(d.texte);
+  const taches = ouverts.flatMap(({ s, r }) =>
+    r.tasks.filter((t) => !releves || t.kind === "releve").map((t) => ({ s, t })),
+  );
   const retard = taches.filter(({ t }) => t.state === "en_retard").length;
-  const faits = tous.reduce((n, x) => n + x.r.doneToday, 0);
+  const faits = releves ? 0 : tous.reduce((n, x) => n + x.r.doneToday, 0);
   return blocChiffres("haccp", d, null, {
-    titre: "HACCP aujourd'hui",
+    titre: releves ? "Relevés de température aujourd'hui" : "HACCP aujourd'hui",
     texte: !ouverts.length
       ? "Établissement fermé aujourd'hui : rien à faire en HACCP."
       : taches.length
-        ? `${pluriel(taches.length, "contrôle")} encore à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
-        : faits
-          ? "Tous les contrôles prévus jusqu'ici sont faits."
-          : "Aucun contrôle n'est prévu pour le moment.",
+        ? `${releves ? pluriel(taches.length, "relevé de température", "relevés de température") : pluriel(taches.length, "contrôle")} encore à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
+        : releves
+          ? "Aucun relevé de température ne reste à faire pour le moment."
+          : faits
+            ? "Tous les contrôles prévus jusqu'ici sont faits."
+            : "Aucun contrôle n'est prévu pour le moment.",
     points: faits ? [`${pluriel(faits, "contrôle fait", "contrôles faits")} aujourd'hui.`] : [],
     chiffres: [],
     certitude: "sure",
@@ -1153,31 +1203,45 @@ async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
 async function avisQuiParlent(d: Demande, mot: string): Promise<Bloc> {
   assertPermission(d.ctx, "reviews.view");
   const V = schema.reviews;
-  const lusAvis = await db
-    .select({ note: V.rating, texte: V.text, le: V.reviewedOn })
-    .from(V)
-    .where(
-      and(
-        eq(V.organizationId, d.ctx.organizationId),
-        inArray(V.establishmentId, d.ids),
-        sql`coalesce(${V.text}, '') <> ''`,
-        ...(d.periode ? [between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to)] : []),
-      ),
-    )
-    .orderBy(desc(V.reviewedOn))
-    .limit(3000);
   // « Bruit » se lit aussi dans « bruyant » : les quatre premières lettres d'un mot long suffisent.
   const racine = mot.length > 5 ? mot.slice(0, -2) : mot.replace(/[sx]$/, "");
-  const cites = lusAvis.filter((x) =>
-    normaliser(x.texte!)
-      .split(" ")
-      .some((w) => w.startsWith(racine)),
-  );
+  // Tous les avis, par paquets (C12-118) : au-delà de 3 000, les plus anciens n'étaient pas lus et la réponse disait « aucun ».
+  const PAQUET = 2000;
+  const souffle = souffleur();
+  const cites: { note: number; texte: string | null; le: string }[] = [];
+  let nbLus = 0;
+  for (let debut = 0; ; debut += PAQUET) {
+    const paquet = await db
+      .select({ note: V.rating, texte: V.text, le: V.reviewedOn })
+      .from(V)
+      .where(
+        and(
+          eq(V.organizationId, d.ctx.organizationId),
+          inArray(V.establishmentId, d.ids),
+          sql`coalesce(${V.text}, '') <> ''`,
+          ...(d.periode ? [between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to)] : []),
+        ),
+      )
+      .orderBy(desc(V.reviewedOn), V.id)
+      .limit(PAQUET)
+      .offset(debut);
+    nbLus += paquet.length;
+    for (const x of paquet) {
+      await souffle();
+      if (
+        normaliser(x.texte!)
+          .split(" ")
+          .some((w) => w.startsWith(racine))
+      )
+        cites.push(x);
+    }
+    if (paquet.length < PAQUET) break;
+  }
   return blocChiffres("avis", d, null, {
     titre: `Avis qui parlent de « ${mot} »`,
     texte: cites.length
-      ? `${pluriel(cites.length, "avis contient", "avis contiennent")} ce mot, sur ${lusAvis.length} avec un texte.`
-      : `Aucun avis ne contient le mot « ${mot} », sur ${lusAvis.length} avec un texte.`,
+      ? `${pluriel(cites.length, "avis contient", "avis contiennent")} ce mot, sur ${nbLus} avec un texte.`
+      : `Aucun avis ne contient le mot « ${mot} », sur ${nbLus} avec un texte.`,
     chiffres: [],
     certitude: "partielle",
     sources: ["Avis reçus dans Réputation"],
@@ -1255,6 +1319,7 @@ export const avis: Reponseur = async (d) => {
     ? await db
         .select({
           n: sql<number>`count(*)::int`,
+          moyenne: sql<string | null>`round(avg(${V.rating}), 1)::text`,
           mauvais: sql<number>`count(*) filter (where ${V.rating} <= 2)::int`,
           bons: sql<number>`count(*) filter (where ${V.rating} >= 4)::int`,
           note: sql<number>`count(*) filter (where ${V.rating} = ${Number(etoiles ?? 0)})::int`,
@@ -1269,7 +1334,7 @@ export const avis: Reponseur = async (d) => {
         )
     : [];
   const surPeriode = recus
-    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}. Depuis le début : `
+    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}${recus.moyenne ? `. Leur moyenne : ${note(recus.moyenne)}` : ""}. Depuis le début : `
     : "";
   const vide = d.periode ? "Aucun avis sur cette période. " : "";
   const tete =
@@ -1305,7 +1370,9 @@ export const avis: Reponseur = async (d) => {
           points.length ? `Cités dans les bons avis : ${points.map((t) => minuscule(t.label)).join(", ")}.` : null,
           critiques.length
             ? `Cités dans les mauvais avis : ${critiques.map((t) => minuscule(t.label)).join(", ")}.`
-            : null,
+            : sens === "mauvais" && nombre
+              ? "Je n'ai reconnu aucun sujet dans les mauvais avis : lisez leur texte dans Réputation."
+              : null,
         ].filter((x) => x !== null)
       : [],
     chiffres: [],

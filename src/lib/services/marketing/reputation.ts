@@ -16,7 +16,7 @@ import {
   reviewAlertsEnabled,
   REVIEW_SOURCES,
   buildReplyDraft,
-  defaultSignature,
+  signatureFor,
   establishmentReviewStats,
   findForbiddenWords,
   isReplyAction,
@@ -469,13 +469,17 @@ function withinLimit(text: string, max: number, what: string): string {
   return t;
 }
 
-/** Réponse publiée sur la plateforme (copiée depuis ALTAIR) : on la garde avec sa date. Vide = réponse retirée. */
+/**
+ * Réponse publiée sur la plateforme (copiée depuis ALTAIR) : on la garde avec sa date. Vide = réponse retirée.
+ * `vue` : empreinte de la réponse affichée ; celle qu'un collègue vient d'enregistrer n'est jamais remplacée sans être lue.
+ */
 export async function saveReply(
   ctx: AccessContext,
   id: string,
   replyText: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  vue = "",
 ) {
   assertPermission(ctx, "reviews.manage");
   const before = await load(ctx, id, dbx);
@@ -508,6 +512,9 @@ export async function saveReply(
       throw new ReviewError(
         "Une réponse automatique est en cours de publication sur Google : rechargez la page dans une minute.",
       );
+    const [actuel] = await tx.select({ replyText: V.replyText }).from(V).where(eq(V.id, id)).for("update");
+    if (vue && ![vue, versionTexte(text)].includes(versionTexte(actuel?.replyText ?? null)))
+      throw new ReviewError(CHANGE_AVANT_SAISIE);
     await tx
       .update(V)
       .set({
@@ -725,13 +732,13 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const name = est?.name ?? "notre établissement";
   const policy = (await reputationPolicyFor(ctx, [r.establishmentId], dbx)).get(r.establishmentId)!;
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
-  // Même langue que la publication automatique : un avis en anglais recevait ici une proposition en français.
-  const language = draftLanguage(splitTranslation(r.text).original, !!level.template, policy.language);
+  // Même langue que la publication automatique : un avis en espagnol reçoit une proposition en espagnol.
+  const { language, template } = draftLanguage(splitTranslation(r.text).original, level.template, policy.language);
   const built = buildReplyDraft(r, {
     establishment: name,
-    signature: settings.signature || defaultSignature(name, language),
+    signature: signatureFor(settings.signature, name, language),
     action: level.action,
-    template: level.template,
+    template,
     keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),
     tone: policy.tone,
     language,

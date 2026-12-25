@@ -5,6 +5,9 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { PrintButton } from "@/components/ui/print-button";
 import { Badge, buttonClass, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { inPhoneBrowser } from "@/lib/pwa/app-files";
+import { storeAppElsewhere, type StoreAppDef } from "@/lib/pwa/store-apps";
+import { siteUrl } from "@/lib/site/url";
 import {
   enTexte,
   valeur,
@@ -24,8 +27,18 @@ const TON: Record<Ton, { icone: typeof Info; couleur: string; mot: string }> = {
 };
 const lien = "font-medium text-accent underline-offset-2 hover:underline";
 
-function LienPage({ href, label, className }: Lien & { className: string }) {
+type Appli = StoreAppDef | null;
+
+/** Dans une application des stores, la page d'un autre module s'ouvre dans le navigateur du téléphone, jamais dans l'appli. */
+function LienPage({ href, label, className, appli }: Lien & { className: string; appli: Appli }) {
   const icone = <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />;
+  if (storeAppElsewhere(appli, href))
+    return (
+      <a href={inPhoneBrowser(`${siteUrl().replace(/\/+$/, "")}${href}`)} className={className} data-ouvrir-site>
+        {label} {icone}
+        <span className="sr-only">(dans le navigateur)</span>
+      </a>
+    );
   return href.startsWith("/") ? (
     <Link href={href} className={className}>
       {label} {icone}
@@ -38,7 +51,7 @@ function LienPage({ href, label, className }: Lien & { className: string }) {
   );
 }
 
-function Constats({ constats }: { constats: Constat[] }) {
+function Constats({ constats, appli }: { constats: Constat[]; appli: Appli }) {
   return (
     <ul className="mt-4 divide-y divide-border rounded-tile border border-border">
       {constats.map((c, i) => {
@@ -60,7 +73,11 @@ function Constats({ constats }: { constats: Constat[] }) {
                     </span>
                   )}
                   {c.lien && (
-                    <LienPage {...c.lien} className={cn(lien, "inline-flex min-h-6 items-center gap-1 py-1")} />
+                    <LienPage
+                      {...c.lien}
+                      appli={appli}
+                      className={cn(lien, "inline-flex min-h-6 items-center gap-1 py-1")}
+                    />
                   )}
                 </p>
               )}
@@ -106,7 +123,21 @@ function TableauReponse({ t }: { t: Tableau }) {
   );
 }
 
-function BlocReponse({ b }: { b: Bloc }) {
+/** « 1. Touchez… » : les étapes d'un guide portent déjà leur numéro, sans puce devant. */
+const ETAPE = /^\d+\. /;
+function Points({ points }: { points: readonly string[] }) {
+  const etapes = points.every((p) => ETAPE.test(p));
+  const Liste = etapes ? "ol" : "ul";
+  return (
+    <Liste className={cn("mt-2 space-y-1 pl-5 text-sm leading-relaxed text-fg", etapes ? "list-decimal" : "list-disc")}>
+      {points.map((p, i) => (
+        <li key={i}>{etapes ? p.replace(ETAPE, "") : p}</li>
+      ))}
+    </Liste>
+  );
+}
+
+function BlocReponse({ b, appli }: { b: Bloc; appli: Appli }) {
   const chiffree = !!b.chiffres?.length || !!b.sources?.length;
   return (
     <section
@@ -124,13 +155,7 @@ function BlocReponse({ b }: { b: Bloc }) {
         {chiffree && b.certitude === "absente" && <Badge>Donnée manquante</Badge>}
       </header>
       <p className="mt-2.5 text-body font-medium leading-relaxed text-fg">{b.texte}</p>
-      {!!b.points?.length && (
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-fg">
-          {b.points.map((p, i) => (
-            <li key={i}>{p}</li>
-          ))}
-        </ul>
-      )}
+      {!!b.points?.length && <Points points={b.points} />}
       {!!b.chiffres?.length && (
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3 max-xl:[&>:last-child:nth-child(odd)]:col-span-2">
           {b.chiffres.map((c) => (
@@ -145,7 +170,7 @@ function BlocReponse({ b }: { b: Bloc }) {
           ))}
         </div>
       )}
-      {!!b.constats?.length && <Constats constats={b.constats} />}
+      {!!b.constats?.length && <Constats constats={b.constats} appli={appli} />}
       {b.tableau && b.tableau.lignes.length > 0 && <TableauReponse t={b.tableau} />}
       {!!b.aSavoir?.length && (
         <div className="mt-4 rounded-tile bg-surface-2 px-3.5 py-3 text-sm leading-relaxed text-muted">
@@ -165,7 +190,7 @@ function BlocReponse({ b }: { b: Bloc }) {
       {!!b.liens?.length && (
         <div className="mt-4 flex flex-wrap gap-2 print:hidden">
           {b.liens.map((l) => (
-            <LienPage key={l.href + l.label} {...l} className={buttonClass("secondary", "sm")} />
+            <LienPage key={l.href + l.label} {...l} appli={appli} className={buttonClass("secondary", "sm")} />
           ))}
         </div>
       )}
@@ -174,15 +199,23 @@ function BlocReponse({ b }: { b: Bloc }) {
 }
 
 /** Une réponse d'IA.LTAIR : ses blocs, puis copier et imprimer. */
-export function ReponseVue({ r }: { r: Reponse }) {
+export function ReponseVue({ r, appli = null }: { r: Reponse; appli?: Appli }) {
   const utile = r.blocs.some(
     (b) => b.certitude !== "absente" && !!(b.chiffres?.length || b.tableau || b.constats?.length),
   );
+  const ailleurs = r.blocs
+    .flatMap((b) => [...(b.liens ?? []), ...(b.constats ?? []).flatMap((c) => c.lien ?? [])])
+    .some((l) => storeAppElsewhere(appli, l.href));
   return (
     <div className="space-y-3">
       {r.blocs.map((b, i) => (
-        <BlocReponse key={i} b={b} />
+        <BlocReponse key={i} b={b} appli={appli} />
       ))}
+      {ailleurs && (
+        <p className="text-xs text-muted">
+          Une page d&apos;un autre module s&apos;ouvre dans le navigateur : votre mot de passe peut y être redemandé.
+        </p>
+      )}
       {utile && (
         <div className="flex flex-wrap gap-2 print:hidden">
           <CopyButton text={enTexte(r)} label="Copier la réponse" />

@@ -6,7 +6,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { pieceByCode, type PieceDef } from "@/lib/administratif/catalogue";
+import { PIECES, pieceByCode, type PieceDef } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX, baseCode, checklistSlot } from "@/lib/business-docs/checklist";
 import { viewOf } from "@/lib/modules/packs";
 import {
@@ -64,10 +64,16 @@ async function currentOf(ctx: AccessContext, establishmentId: string, slot: stri
   return d?.id ?? null;
 }
 
-/** Un contrôle déjà fait porte une date passée : une date future le disait « À jour » à tort (C06-073). */
-function pastControl(category: string, issuedOn: string | null | undefined) {
-  if (category === "controle" && issuedOn && issuedOn > todayParis())
+/**
+ * Un contrôle déjà fait porte une date passée : une date future le disait « À jour » à tort (C06-073). Même règle pour une
+ * pièce qui vieillit, comme le Kbis : 2062 tapé pour 2026 la laissait « Prête » pendant des années (C05-094).
+ */
+function pastControl(category: string, issuedOn: string | null | undefined, code: string | null) {
+  if (!issuedOn || issuedOn <= todayParis()) return;
+  if (category === "controle")
     throw new DocError("La date du contrôle est dans le futur : indiquez la date du passage, écrite sur le rapport.");
+  if (PIECES.some((p) => p.maxAgeDays && p.slots.includes(baseCode(code) ?? "")))
+    throw new DocError("La date du document est dans le futur : indiquez la date écrite dessus.");
 }
 
 /** Le registre de sécurité suit le rapport aussitôt. S'il échoue, le fichier reste rangé : le registre le reprend à son ouverture. */
@@ -146,7 +152,7 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
   if (!def) throw new DocError("Choisissez le document.");
   if (await heldByModule(ctx, def, dbx))
     throw new DocError(`« ${def.label} » se tient dans son module : rien à déposer ici.`);
-  pastControl(checklistSlot(def.slots[0]!)?.category ?? "", dates.issuedOn);
+  pastControl(checklistSlot(def.slots[0]!)?.category ?? "", dates.issuedOn, def.slots[0]!);
   const done = await dbx.transaction(async (tx) => {
     // Un dépôt à la fois par établissement : au même instant, le second voit la ligne prise et range une nouvelle version.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`depot:${est.id}`}))`);
@@ -192,7 +198,7 @@ export async function setDocumentDates(
 ) {
   assertPermission(ctx, "documents.manage");
   const d = await getDocument(ctx, id, todayParis(), dbx);
-  pastControl(d.category, dates.issuedOn);
+  pastControl(d.category, dates.issuedOn, d.checklistCode);
   await updateDocumentDetailed(
     ctx,
     id,
@@ -232,12 +238,17 @@ export interface DocumentEdit {
 export async function editDocument(ctx: AccessContext, id: string, input: DocumentEdit, dbx: DB = defaultDb) {
   assertPermission(ctx, "documents.manage");
   const d = await getDocument(ctx, id, todayParis(), dbx);
-  pastControl(d.category, input.issuedOn);
+  pastControl(d.category, input.issuedOn, d.checklistCode);
+  // Contrat reconduit sans nouveau papier : seule l'échéance change, l'ancien préavis tombe comme au dépôt (C05-085).
+  // Première échéance saisie, ou préavis corrigé à la main : la date indiquée est gardée.
+  const noticeEnded =
+    !!d.expiresOn && (input.noticeOn || null) === d.noticeOn && endedNotice(d, input.expiresOn || null);
   await updateDocumentDetailed(
     ctx,
     id,
     {
       ...input,
+      noticeOn: noticeEnded ? null : input.noticeOn,
       // Case vidée : le délai en place est gardé (0 veut dire « le jour même »).
       reminderDays: String(input.reminderDays).trim() === "" ? d.reminderDays : input.reminderDays,
       establishmentId: d.establishmentId,
@@ -248,6 +259,7 @@ export async function editDocument(ctx: AccessContext, id: string, input: Docume
     dbx,
   );
   await noteControl(ctx, d.establishmentId, d.category, dbx);
+  return { noticeEnded };
 }
 
 export interface DocumentExtra {

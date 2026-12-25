@@ -1,4 +1,6 @@
 @import "tailwindcss" source("..");
+/* Mots de texte ou de code pris à tort pour des classes : inutiles, ils partaient sur chaque écran. */
+@source not inline("{[paie:acomptes],[pointeuse:photo-demandee],[tablette:appairage],[tablette:notifications],ordinal,blur,!relative,!hidden,table!}");
 
 /* Secours d'Inter sur Android, qui n'a pas Arial : Roboto élargie à la largeur d'Inter (mesurée sur des textes du site), pour
    qu'aucune ligne ne se coupe autrement quand Inter arrive. iPhone, Mac et Windows utilisent l'Arial ajustée de next/font. */
@@ -10,8 +12,13 @@
 /*
  * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
  * en `lab()` (0,6 Ko de plus sur chaque écran). Une couleur ajoutée sans figurer ici marche quand même.
+ *
+ * « inline » (audit 360°, C10-050) : la valeur est écrite directement dans la classe. Une couleur fixe avec une opacité (`bg-white/20`) était
+ * livrée deux fois, en clair puis en `color-mix()`, pour le même rendu : 0,3 Ko de moins sur chaque écran. À réserver aux
+ * couleurs qui ne changent jamais : celles d'un thème ou d'un module restent dans les autres blocs.
  */
-@theme {
+@theme inline {
+  --color-white: #fff; --color-black: #000; --color-night: #081a3a; --color-coal: #1d1a1b;
   --color-red-500: #fb2c36; --color-red-600: #e40014; --color-orange-500: #fe6e00;
   --color-orange-700: #c53c00; --color-amber-500: #f99c00; --color-amber-800: #953d00;
   --color-yellow-500: #edb200; --color-green-700: #008138; --color-green-800: #016630;
@@ -53,10 +60,6 @@
   --danger: #a8330a;          /* rouge orangé : se distingue du rouge de la marque */
   --info: #1b5fa8;
   --demo: #7429c9;
-  --success-solid: #19613a;
-  --warning-solid: #8a5200;
-  --danger-solid: #a8330a;
-  --info-solid: #1b5fa8;
   --field: #ffffff;
   --ring: #3a62a3;
   --ring-soft: rgb(12 57 116 / 0.15);
@@ -188,7 +191,6 @@
   --color-navy-mist: #eaf0fa;
   --color-navy-tint: #dce6f5;
   --color-navy-dot: #6b8fc4;
-  --color-night: #081a3a;
   --color-night-2: #06142e;
   --color-night-3: #0b2147;
   --color-sky: #2f6db5;
@@ -199,7 +201,6 @@
   --color-violet: #6b5bb5;
   --color-violet-ink: #4b3a7a;
   --color-violet-soft: #e6e0f3;
-  --color-coal: #1d1a1b;
   --color-stone: #b4b4b8;
 }
 
@@ -225,12 +226,13 @@
   --color-demo: var(--demo);
   --color-field: var(--field);
   --color-side: var(--side-bg);
-  /* Texte d'accent : nuance lisible (AA) sur chaque thème ; aplats d'état : nuance sur laquelle le blanc reste lisible. */
+  /* Texte d'accent : nuance lisible (AA) sur chaque thème ; aplats d'état : nuance sur laquelle le blanc reste
+     lisible, écrite en dur (jamais changée par .ink) pour que ses transparences soient calculées à la construction, une seule fois. */
   --text-color-accent: var(--accent-text);
-  --background-color-success: var(--success-solid);
-  --background-color-warning: var(--warning-solid);
-  --background-color-danger: var(--danger-solid);
-  --background-color-info: var(--info-solid);
+  --background-color-success: #19613a;
+  --background-color-warning: #8a5200;
+  --background-color-danger: #a8330a;
+  --background-color-info: #1b5fa8;
   --font-sans: var(--font-inter), "Inter", "Inter Android", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Une seule famille (refonte du 20/12/2026) : Inter partout ; « display » et « serif » restent des alias pour le code existant. */
   --font-display: var(--font-inter), "Inter", "Inter Android", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -620,6 +622,15 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   }
 }
 
+/* Actions d'une ligne de mercuriale : repliées au téléphone, toujours visibles dès 768 px ; un navigateur ancien garde le bouton (mercuriales/page.tsx). */
+.row-actions > summary::-webkit-details-marker { display: none; }
+@supports selector(::details-content) {
+  @media (min-width: 768px) {
+    .row-actions > summary, .app-grid .row-actions > summary:not([data-dense] *) { display: none; }
+    .row-actions::details-content { content-visibility: visible; display: block; height: auto; }
+  }
+}
+
 /* Audit design D-05 (v0.753) : signature de la marque. Fine bande en haut de l'application et des pages de compte, aux
    couleurs du logo : marine, filet blanc, rouge (aplats, pas de dégradé). Le rouge reste sinon réservé à l'urgent. */
 /* « :not(.sticky) » : hors calque, « relative » l'emportait sur « sticky top-0 » et le bandeau partait au défilement. */
@@ -650,6 +661,13 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   }
   [data-phone-more="closed"][data-step="3"] ul > li:nth-child(n + 4),
   [data-phone-more="closed"][data-step="3"] tbody > tr:nth-child(n + 4) {
+    display: none;
+  }
+}
+/* `partout` avec un pas de 10, hors HACCP (analyse des clients) : sans cette règle, le bouton « Afficher les suivantes »
+   s'affichait à l'ordinateur sous une liste déjà entière (C04-207). Imprimé, tout sort. */
+@media screen {
+  [data-phone-more="closed"][data-more-partout][data-step="10"] ul > li:nth-child(n + 11) {
     display: none;
   }
 }
@@ -697,19 +715,12 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     white-space: normal !important;
     overflow-wrap: anywhere;
   }
-  & > :not(thead) > tr > * a {
-    white-space: normal !important;
-  }
   /* Pastilles et listes déroulantes longues : elles passent à la ligne ou se resserrent au lieu de sortir de la carte. */
   & > :not(thead) > tr > * :is(span, select) {
     max-width: 100%;
   }
-  & > :not(thead) > tr > * span {
+  & > :not(thead) > tr > * :is(a, span) {
     white-space: normal !important;
-  }
-  & > :not(thead) > tr > :first-child,
-  & > :not(thead) > tr > [colspan] {
-    grid-column: 1 / -1;
   }
   & > :not(thead) > tr > :first-child {
     font-weight: 500;
@@ -725,6 +736,13 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     font-weight: 400;
     color: var(--text-muted);
   }
+}
+/* Tableaux en fiches, écrit une seule fois pour toutes les tailles (C19-221) : un bouton ne se coupe jamais au milieu d'un
+   mot (« Supprimer » s'écrivait « S / u / p ») ; le titre et une cellule avec un formulaire prennent toute la largeur de la
+   fiche (« grid-column » est sans effet quand le tableau reste un tableau). */
+[class*="table-cartes"] {
+  & button { flex-shrink: 0; overflow-wrap: normal; }
+  & > :not(thead) > tr > :is(:first-child, [colspan], :has(form :is(input:not([type="hidden"]), select, textarea))) { grid-column: 1 / -1; }
 }
 
 /* Annulation ouverte en bas d'un tableau : le tableau défile en largeur, il coupait le formulaire et

@@ -2,8 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { createProduct } from "@/lib/services/purchasing/products";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { repondre } from "@/lib/services/steering/ialtair";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -46,6 +50,17 @@ describe("Livraisons reçues sans facture (C19-217)", () => {
       )?.[0] ?? null;
     expect(await dit()).toMatch(/^1 livraison reçue sans facture \(81,50 € HT : Primeur Nantais\)/);
     expect((await getOperatingResult(A.ctx, [e], nov)).costOfGoods.value).toBeNull(); // jamais ajoutée d'office
+    // C19-220 : IA.LTAIR donne la même mise en garde que la page.
+    const poser = (q: string) =>
+      repondre(
+        A.ctx,
+        q,
+        { view: viewOf({ modulePacks: PACKS.map((x) => x.code) }), isDemo: false },
+        null,
+        new Date("2026-12-05T11:00:00Z"),
+      );
+    const ia = await poser("quel est mon bénéfice de novembre 2026 à Fiable Nantes");
+    expect(JSON.stringify(ia)).toContain("livraison reçue sans facture (81,50 € HT : Primeur Nantais)");
     expect(await dit({ from: "2026-12-01", to: "2026-12-31" })).toBeNull();
     // Facture du même fournisseur, sans lien avec la commande (relevé de fin de mois) : plus d'avertissement.
     const f = await createInvoice(A.ctx, {

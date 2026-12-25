@@ -443,6 +443,27 @@ export function simulateSecondSite(b: StrategyBase, input: SecondSiteInput) {
   };
 }
 
+/**
+ * Résultats qui attendent une saisie : la page dit quoi remplir au lieu d'aligner des « Donnée manquante » (C19-226).
+ * `null` dès que la saisie est là : un vrai manque (taux de charges, ventes) reste alors affiché et expliqué.
+ */
+export const awaitingInput = {
+  hire(i: HireInput) {
+    if (i.grossMonthly?.trim() || (i.hourlyGross?.trim() && i.weeklyHours?.trim())) return null;
+    return {
+      keys: ["hire_cost", "hire_result_after", "hire_revenue_needed", "hire_covers_needed", "hire_payroll_pct_after"],
+      ask: "Indiquez un salaire brut mensuel, ou un taux horaire et des heures par semaine, puis «\u00a0Calculer\u00a0» : le coût de l'embauche et le résultat après embauche s'affichent.",
+    };
+  },
+  site(i: SecondSiteInput) {
+    if (i.investmentHt?.trim()) return null;
+    return {
+      keys: ["site2_payment", "site2_after_loan", "site2_payback"],
+      ask: "Indiquez le coût du projet, puis «\u00a0Calculer\u00a0» : la mensualité, ce qu'il reste après l'emprunt et la durée de retour s'affichent.",
+    };
+  },
+};
+
 /* ───────── FIN-STRATEGY-003 : gagner X € de plus par mois ───────── */
 
 export function simulateProfitGoal(b: StrategyBase, targetHt: string | null) {

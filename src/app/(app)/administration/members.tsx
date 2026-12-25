@@ -86,8 +86,24 @@ function ModuleRolesField({
   const defs = MODULE_ROLES.filter((d) => packs.includes(d.code));
   // Audit rôles RO-01 (21/12) : seuls les rôles qui ne dépassent pas les droits de l'appelant sont proposés (le serveur refuse les autres).
   const full = allowedRoles ?? GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
+  const choix = (
+    <div className="max-w-sm">
+      <Label htmlFor={`${prefix}-role`}>Rôle complet</Label>
+      <Select id={`${prefix}-role`} name="role" defaultValue={role ?? ""}>
+        <option value="">Aucun : rôles par module</option>
+        {full.map((r) => (
+          <option key={r} value={r}>
+            {ROLE_LABEL[r]}
+          </option>
+        ))}
+      </Select>
+      <p className="mt-1 text-xs text-muted">Un rôle complet remplace les rôles par module.</p>
+    </div>
+  );
   return (
     <div className="space-y-3" data-module-roles data-role-scope>
+      {/* Une personne qui a déjà un rôle complet : le choix est en tête, le résumé dessous dit ce qu'il donne (tour 33). */}
+      {role !== null && choix}
       {/* Audit rôles RO-03 (21/12) : avec un rôle complet, on montre ce qu'il donne module par module (les cartes « Aucun »
           faisaient croire à un accès nul) ; les cartes reviennent quand on choisit « Aucun : rôles par module ». CSS : globals.css. */}
       {full.map((r) => (
@@ -109,7 +125,7 @@ function ModuleRolesField({
             ))}
           </ul>
           <p className="mt-2 text-muted">
-            Pour choisir module par module, mettez « Aucun : rôles par module » dans Rôle complet, plus bas.
+            Pour choisir module par module, choisissez « Aucun : rôles par module » dans Rôle complet.
           </p>
         </div>
       ))}
@@ -166,23 +182,14 @@ function ModuleRolesField({
           ))}
         </div>
       </fieldset>
-      <details open={role !== null} className="text-sm">
-        <summary className="cursor-pointer text-xs font-medium text-muted hover:text-fg">
-          Ou donner un rôle complet (directeur, administrateur, comptable…)
-        </summary>
-        <div className="mt-2 max-w-sm">
-          <Label htmlFor={`${prefix}-role`}>Rôle complet</Label>
-          <Select id={`${prefix}-role`} name="role" defaultValue={role ?? ""}>
-            <option value="">Aucun : rôles par module ci-dessus</option>
-            {full.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
-              </option>
-            ))}
-          </Select>
-          <p className="mt-1 text-xs text-muted">Un rôle complet remplace les rôles par module.</p>
-        </div>
-      </details>
+      {role === null && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-xs font-medium text-muted hover:text-fg">
+            Ou donner un rôle complet (directeur, administrateur, comptable…)
+          </summary>
+          <div className="mt-2">{choix}</div>
+        </details>
+      )}
     </div>
   );
 }
@@ -254,21 +261,24 @@ export function RoleScope({
         )}
         {/* Grand groupe : la liste défile dans son cadre, « Enregistrer » reste à portée (audit 360° C07-015). */}
         <div className={cn("flex flex-wrap gap-2 pl-6", ests.length > 12 && "max-h-72 overflow-y-auto py-1")}>
-          {ests.map((e) => (
-            <label
-              key={e.id}
-              className="flex min-h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:border-border-strong"
-            >
-              <input
-                type="checkbox"
-                name="establishmentIds"
-                value={e.id}
-                defaultChecked={selected.includes(e.id)}
-                className="h-4 w-4 shrink-0"
-              />
-              {e.name}
-            </label>
-          ))}
+          {/* Établissements déjà donnés en tête : dans un grand groupe, ils se perdaient au milieu de la liste. */}
+          {[...ests]
+            .sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)))
+            .map((e) => (
+              <label
+                key={e.id}
+                className="flex min-h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:border-border-strong"
+              >
+                <input
+                  type="checkbox"
+                  name="establishmentIds"
+                  value={e.id}
+                  defaultChecked={selected.includes(e.id)}
+                  className="h-4 w-4 shrink-0"
+                />
+                {e.name}
+              </label>
+            ))}
         </div>
       </fieldset>
     </>
@@ -402,7 +412,7 @@ export function MembersCard({
               {(m.customizable || m.editable) && (
                 <Link
                   href={`/administration/membres/${m.id}`}
-                  className="shrink-0 no-underline max-sm:text-muted max-sm:after:absolute max-sm:after:inset-0 sm:inline-flex sm:h-10 sm:items-center sm:rounded-btn sm:border sm:border-border sm:bg-surface sm:px-4 sm:text-sm sm:font-semibold sm:text-fg sm:shadow-xs sm:hover:border-border-strong sm:hover:bg-surface-2"
+                  className="flex h-11 w-11 shrink-0 items-center justify-end no-underline pointer-coarse:min-h-11 max-sm:text-muted max-sm:after:absolute max-sm:after:inset-0 sm:inline-flex sm:h-10 sm:w-auto sm:rounded-btn sm:border sm:border-border sm:bg-surface sm:px-4 sm:text-sm sm:font-semibold sm:text-fg sm:shadow-xs sm:hover:border-border-strong sm:hover:bg-surface-2"
                   data-manage-access
                 >
                   {/* Au téléphone, toute la ligne s'ouvre : la flèche remplace le bouton, le texte prend la largeur. */}

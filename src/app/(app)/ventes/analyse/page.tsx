@@ -399,7 +399,7 @@ export default async function SalesDetailPage({
             tone="warning"
             title="Ventes de la période au format « fichier de caisse simple » : le détail par produit, heure, service, serveur et table n'est pas disponible."
           >
-            Importez vos ventes au format ALTAIR v2 (une ligne par article, avec heure, produit, serveur, table) depuis{" "}
+            Importez vos ventes au format détaillé (une ligne par article, avec heure, produit, serveur, table) depuis{" "}
             <Link href="/ventes" className="text-accent hover:underline">
               Ventes
             </Link>
@@ -428,6 +428,8 @@ export default async function SalesDetailPage({
             aria-label="Indicateurs"
             className="grid items-stretch grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
+            <h2 className="sr-only">Chiffres clés</h2>
+
             {(
               [
                 ["revenueHt", false],
@@ -471,7 +473,7 @@ export default async function SalesDetailPage({
                 wrap
                 hint="Produits tels que libellés dans la caisse (regroupés sans tenir compte des majuscules, accents et espaces). Prix moyen = encaissé après remise."
                 action={
-                  <span className="flex max-w-44 shrink-0 flex-wrap justify-end gap-0.5 rounded-btn bg-surface-2 p-0.5 text-xs sm:max-w-none sm:flex-nowrap">
+                  <span className="flex shrink-0 gap-0.5 rounded-btn bg-surface-2 p-0.5 text-xs">
                     {(Object.keys(SORTS) as SortKey[]).map((sk) => (
                       <Link
                         key={sk}
@@ -498,7 +500,6 @@ export default async function SalesDetailPage({
                   <PhoneTable className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
                     <thead>
                       <tr>
-                        <th>#</th>
                         <th>Produit</th>
                         <th>Catégorie</th>
                         <th className="text-right">Quantité</th>
@@ -519,18 +520,19 @@ export default async function SalesDetailPage({
                     <tbody>
                       {products.map((r) => (
                         <tr key={r.key} data-product={r.label}>
-                          <td className="num text-xs text-muted">
-                            {r.rank}
-                            {r.previousRank !== null && r.previousRank !== r.rank && (
-                              <span
-                                className={`ml-1 ${r.previousRank > r.rank ? "text-success" : "text-danger"}`}
-                                title={`Rang sur la période de comparaison : ${r.previousRank}`}
-                              >
-                                {r.previousRank > r.rank ? "▲" : "▼"}
-                              </span>
-                            )}
-                          </td>
+                          {/* Le produit en premier : au téléphone, il est le titre de sa carte (le rang seul n'y disait rien). */}
                           <td>
+                            <span className="num mr-2 inline-block min-w-5 text-xs font-normal text-muted">
+                              {r.rank}
+                              {r.previousRank !== null && r.previousRank !== r.rank && (
+                                <span
+                                  className={`ml-1 ${r.previousRank > r.rank ? "text-success" : "text-danger"}`}
+                                  title={`Rang sur la période de comparaison : ${r.previousRank}`}
+                                >
+                                  {r.previousRank > r.rank ? "▲" : "▼"}
+                                </span>
+                              )}
+                            </span>
                             {r.label}
                             {r.code && <span className="ml-1 text-xs text-muted">({r.code})</span>}
                           </td>

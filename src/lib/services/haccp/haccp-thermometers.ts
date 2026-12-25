@@ -33,7 +33,12 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { organisationOuverte } from "@/lib/services/core/access";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
 import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -495,18 +500,30 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
       ),
     );
   const suite = chacun("thermomètres");
+  // Tous vérifiés ou retirés depuis (C16-130) : le rappel ne reste pas « non lu ».
+  for (const w of await unreadReminders(dbx, "thermometre_a_verifier", now)) {
+    const est = w.est;
+    if (!est || !w.href) continue;
+    await suite.essayer(`établissement ${est}`, async () => {
+      const list = await thermometersOf(dbx, w.org, est, now);
+      if (!list.some((r) => r.status === "a_verifier" || r.status === "non_fiable"))
+        await settleNotifications(dbx, w.org, { kinds: ["thermometre_a_verifier"], title: w.title, href: w.href! });
+    });
+  }
   let sent = 0;
   for (const e of estRows) {
     await suite.essayer(`établissement ${e.est}`, async () => {
       const names = (await thermometersOf(dbx, e.org, e.est, now)).filter(
         (r) =>
           (r.status === "a_verifier" || r.status === "non_fiable") &&
-          (!r.lastReminderAt || r.lastReminderAt < since) &&
           r.createdAt.getTime() < now.getTime() - 86_400_000,
       );
-      if (!names.length) return;
+      if (!names.some((r) => !r.lastReminderAt || r.lastReminderAt < since)) return;
       await dbx.transaction(async (tx) => {
         const who = await membersWith(tx, e.org, "haccp.manage", e.est);
+        const href = `/haccp/thermometres?e=${e.est}`;
+        // Le nouveau rappel nomme tous ceux à vérifier : il remplace le précédent, encore non lu (C16-141).
+        await settleNotifications(tx, e.org, { kinds: ["thermometre_a_verifier"], href });
         await dispatchNotification(tx, e.org, who, {
           category: "hygiene",
           kind: "thermometre_a_verifier",
@@ -515,7 +532,7 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
               ? `${e.estName} : ${names.length} thermomètres à vérifier`
               : `${e.estName} : thermomètre « ${names[0]!.name} » à vérifier`,
           body: `${names.map((n) => `${n.name} (${n.status === "non_fiable" ? "non fiable" : n.last ? "plus d'un mois" : "jamais vérifié"})`).join(", ")}. Eau glacée, 3 minutes, la valeur doit être entre −1 et +1 °C.`,
-          href: `/haccp/thermometres?e=${e.est}`,
+          href,
         });
         await tx
           .update(H)

@@ -905,7 +905,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         11,
-        "stocks?|ruptures?|inventaires?|manque t il|(?:faut il|dois je|que faut il|quoi) (?:re)?commander|a (?:re)?commander|sous le minimum",
+        "stocks?|ruptures?|inventaires?|manque t il(?! (?:\\w+ ){0,2}(?:pour (?:\\w+ ){0,3})?(?:atteindre|objectif))|(?:faut il|dois je|que faut il|quoi) (?:re)?commander|a (?:re)?commander|sous le minimum",
       ],
     ],
     exemples: ["Quels produits sont en rupture ?"],
@@ -941,7 +941,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [15, "a combien (?:est|etait|sont|etaient)|combien (?:valait|valaient|coutait|coutaient)"],
       [13, "chez qui (?:\\w+ ){1,6}(?:moins|plus) cher\\w*"],
-      [13, "(?:est|sont) a combien(?: chez)?"],
+      [13, "(?<!on )(?:est|sont) a combien(?! de )(?: chez)?"],
       [
         10,
         "(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d)(?! vente| la semaine| mon plat)|combien coute(?:nt)?(?: le| la| les| l)?|moins cher(?: pour| sur)?|meilleur prix",
@@ -1299,7 +1299,7 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
-        "sans (?:gluten|lactose|lait|oeufs?|arachides?|crustaces?|soja|sesame|noix|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?)|(?:contien\\w*) (?:du |de la |des |de l )?(?:gluten|lactose|lait|oeufs?|arachides?|crustaces?|soja|sesame|noix|celeri|moutarde|sulfites?)",
+        "sans (?:gluten|lactose|lait|oeufs?|arachides?|cacahuetes?|crustaces?|crevettes?|soja|sesame|lupin|noix|noisettes?|amandes?|pistaches?|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?)|avec (?:du |de la |des |de l |d )?(?:gluten|lactose|arachides?|cacahuetes?|soja|sesame|noix|noisettes?|sulfites?|lupin)|contien\\w* (?:du |de la |des |de l )?(?:gluten|lactose)|contien\\w* (?:du |de la |des |de l |d )?(?:lait|oeufs?|arachides?|cacahuetes?|crustaces?|crevettes?|soja|sesame|noix|noisettes?|amandes?|pistaches?|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?|lupin)",
       ],
       [15, "allergenes?|allergies?|allergiques?"],
     ],
@@ -1591,6 +1591,7 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     seul: true,
     motifs: [
+      [15, "^(?:bon courage|bonne continuation)$"],
       [
         15,
         "^(?:(?:bonjour|bonsoir|salut|coucou|hello) )?(?:comment )?(?:ca va|tu vas|vas tu)(?: bien)?(?: et toi| toi)?$",
@@ -1759,7 +1760,7 @@ export const JUSTES: ReadonlySet<string> = new Set([
  */
 const COURANTS: ReadonlySet<string> = new Set([
   ...JUSTES,
-  ..."interet interets brancher annuler import imports importer export exports exporter presence presences marque marques marquer masque masques petits gardee gardes ouverts relier relire retiree retires interne internes revenir derriere previent contient remplir rappelee sondes premiers chargement repart partait demandez repere reperes courir poires mangue mangues chaise chaises mixeur pastis importante importantes payant payante parait preferer serait devait connecter deconnecter".split(
+  ..."centre canard canards mojito frequence frequences envoyer interet interets brancher annuler import imports importer export exports exporter presence presences marque marques marquer masque masques petits gardee gardes ouverts relier relire retiree retires interne internes revenir derriere previent contient remplir rappelee sondes premiers chargement repart partait demandez repere reperes courir poires mangue mangues chaise chaises mixeur pastis importante importantes payant payante parait preferer serait devait connecter deconnecter".split(
     " ",
   ),
 ]);
@@ -1872,7 +1873,7 @@ export function reconnaitre(texte: string): IntentionId[] {
 
 /** Verbes d'action : IA.LTAIR n'exécute rien, il ouvre la page où la personne confirme elle-même. */
 const ORDRE =
-  /^(?:(?:peux tu|tu peux|pourrais tu|pouvez vous|je veux que tu|je voudrais que tu|il faut|merci de|stp|s il te plait|s il vous plait|va|vas y) )?(?:me |m |nous )?(mets|mettre|supprime|supprimer|efface|effacer|envoie|envoyer|envoye|commande|commander|paie|paye|payer|vire|virer|publie|publier|valide|valider|embauche|embaucher|licencie|licencier|modifie|modifier|change|changer|ajoute|ajouter|cree|creer|annule|annuler|enregistre|enregistrer|programme|programmer|relance|relancer|declare|declarer|cloture|cloturer|reponds|repondre|inscris|saisis|saisir|remplis|deplace|archive|archiver|planifie|planifier|exporte|exporter|importe|importer|telecharge|imprime|imprimer|appelle|appeler|contacte|contacter)(?= )(?! (?:en cours|attendue|en retard|du jour|de la|d hier|recue|un (?:taxi|uber|vtc)))/;
+  /^(?:(?:peux tu|tu peux|pourrais tu|pouvez vous|je veux que tu|je voudrais que tu|il faut|merci de|stp|s il te plait|s il vous plait|va|vas y) )?(?:me |m |nous )?(mets|mettre|supprime|supprimer|efface|effacer|envoie|envoyer|envoye|commande|commander|paie|paye|payer|vire|virer|publie|publier|valide|valider|embauche|embaucher|licencie|licencier|modifie|modifier|change|changer|ajoute|ajouter|cree|creer|annule|annuler|enregistre|enregistrer|programme|programmer|relance|relancer|declare|declarer|cloture|cloturer|reponds|repondre|inscris|saisis|saisir|remplis|deplace|archive|archiver|planifie|planifier|exporte|exporter|importe|importer|telecharge|imprime|imprimer|appelle|appeler|contacte|contacter|(?:reserve|reserver)(?= (?:moi |nous )?(?:(?:une|la|\d{1,2}) )?(?:tables?|salle|creneau)))(?= )(?! (?:en cours|attendue|en retard|du jour|de la|d hier|recue|un (?:taxi|uber|vtc)))/;
 
 /** Ces verbes demandent un document : si le sujet est compris, la réponse est donnée et s'imprime depuis l'écran. */
 const DOCUMENT = /^(?:imprime|imprimer|exporte|exporter|telecharge)$/;
