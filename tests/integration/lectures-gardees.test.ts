@@ -13,8 +13,9 @@ import { dailyActuals } from "@/lib/services/finance/forecast";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { soldQuantitiesUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
+import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
-import { queryPurchaseLines } from "@/lib/services/finance/expenses";
+import { purchaseDocHeaders, queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { yearCounters } from "@/lib/services/finance/month-close";
 import { deliveriesWithoutInvoiceUnchecked } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { getTicketMetrics, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
@@ -338,6 +339,65 @@ describe("achats d'une année", () => {
       ["facture supprimée", () => sql`DELETE FROM purchase_invoices`],
     ]);
     expect(await lecturesDe("purchase_invoice_lines", lire)).toBe(0);
+  });
+
+  it("en-têtes de factures (rapprochement Pennylane) : suivent la facture et le fournisseur", async () => {
+    const entetes = (dbx?: DB) => purchaseDocHeaders(A.ctx, [est], YEAR, dbx ?? db);
+    await suivre(entetes, [
+      [
+        "facture ajoutée",
+        () => sql`INSERT INTO purchase_invoices (organization_id, establishment_id, supplier_id, invoice_number, invoice_date, total_ht, total_vat, total_ttc, created_by)
+          SELECT ${org()}, ${est}, id, 'F-34', '2026-03-03', 100, 5.5, 105.5, ${user()} FROM suppliers WHERE organization_id = ${org()} LIMIT 1`,
+      ],
+      ["fournisseur renommé", () => sql`UPDATE suppliers SET name = 'Criée' WHERE organization_id = ${org()}`],
+      [
+        "numéro corrigé",
+        () => sql`UPDATE purchase_invoices SET invoice_number = 'F-34 bis' WHERE invoice_number = 'F-34'`,
+      ],
+      [
+        "facture annulée",
+        () => sql`UPDATE purchase_invoices SET cancelled_at = now() WHERE invoice_number = 'F-34 bis'`,
+      ],
+    ]);
+    expect(await lecturesDe("purchase_invoices", entetes)).toBe(0);
+    await run(sql`DELETE FROM purchase_invoices WHERE invoice_number = 'F-34 bis'`);
+  });
+});
+
+describe("fiches techniques", () => {
+  it("suivent la fiche, ses lignes et ses versions", async () => {
+    const org = A.ctx.organizationId,
+      user = A.ctx.userId;
+    const fiche = sql`(SELECT id FROM recipes WHERE organization_id = ${org} LIMIT 1)`;
+    // Tables de correspondance rendues lisibles pour la comparaison.
+    const lire = async (dbx?: DB) => {
+      const m = await recipeGraphMaps(A.ctx, dbx);
+      return [[...m.graph], [...m.versions]];
+    };
+    await suivre(lire, [
+      [
+        "fiche ajoutée",
+        () =>
+          sql`INSERT INTO recipes (organization_id, name, course, portions, created_by) VALUES (${org}, 'Tarte', 'dessert', 4, ${user})`,
+      ],
+      [
+        "ligne ajoutée",
+        () => sql`WITH p AS (INSERT INTO purchase_items (organization_id, name, unit, category) VALUES (${org}, 'Farine T35', 'kg', 'food') RETURNING id)
+          INSERT INTO recipe_lines (organization_id, recipe_id, position, item_id, quantity, unit) SELECT ${org}, ${fiche}, 1, id, 1, 'kg' FROM p`,
+      ],
+      ["quantité changée", () => sql`UPDATE recipe_lines SET quantity = 2 WHERE organization_id = ${org}`],
+      [
+        "version ajoutée",
+        () => sql`INSERT INTO recipe_versions (organization_id, recipe_id, version, effective_from, portions, lines, created_by)
+          VALUES (${org}, ${fiche}, 1, NULL, 4, '[{"itemId":null,"subRecipeId":null,"quantity":"1","unit":"kg"}]'::jsonb, ${user})`,
+      ],
+      ["portions changées", () => sql`UPDATE recipes SET portions = 6 WHERE organization_id = ${org}`],
+      ["ligne supprimée", () => sql`DELETE FROM recipe_lines WHERE organization_id = ${org}`],
+    ]);
+    for (const t of ["recipes", "recipe_versions"]) expect(await lecturesDe(t, lire), t).toBe(0);
+    const voisin = await recipeGraphMaps(B.ctx);
+    expect([voisin.graph.size, voisin.versions.size]).toEqual([0, 0]);
+    await run(sql`DELETE FROM purchase_items WHERE name = 'Farine T35'`);
   });
 });
 
