@@ -8,7 +8,6 @@
 
 - v0.2188.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 50. Coréen et thaï écrits dans les PDF (C06-165).
 **25/12/2026 (v0.2189)** : Aide, tour 46 : recherche deux fois plus rapide, guides rejoués sur la version 0.2148.
-**25/12/2026 (v0.2710)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
 **25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
 **25/12/2026 (v0.2192)** : Mon compte, audit 360°, chantier 18, tour 8 : données et suppression du compte ouvertes à une personne dont l'accès est fermé (C18-047).
 **25/12/2026 (v0.2193.0)** : audit 360°, chantier 13 (cybersécurité), tour 59 : la copie de ses données suit les accès du jour pour les réponses d'IA.LTAIR.
@@ -33,7 +32,6 @@
 **25/12/2026 (v0.2167.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
 
 **25/12/2026 (v0.2169)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
-**25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
 **25/12/2026 (v0.2171.0)** : audit 360°, chantier 13 (cybersécurité), tour 57 : un export complet part seulement d'un bouton d'ALTAIR ; un fichier illisible ne coupe plus une archive.
 
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.

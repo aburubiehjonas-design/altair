@@ -6,15 +6,12 @@
 - [x] Audit 360°, chantier 13, tour 56 (v0.2163.0) : essai automatique contre les lectures de texte lentes (C13-149 à C13-151).
 - [x] Audit 360°, chantier 13, tour 55 (v0.2167.0) : bulletins de paie gardés 50 ans (C13-147, K-818), fichiers gardés par le navigateur effacés à la déconnexion (C13-148).
 - [x] **25/12/2026 (v0.2169)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
-- [x] **25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
 - [x] Audit 360°, chantier 13, tour 57 (v0.2171) : exports complets refusés depuis un autre site (C13-152), archives remises malgré un fichier illisible (C13-153).
 - [x] Audit 360°, chantier 04 Marketing, tour 35 : fermetures relues avant l'envoi, listes au téléphone (C04-211 à C04-216).
 - [x] Audit 360°, chantier 18, tour 7 (v0.2184) : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
 - [x] Audit 360°, chantier 18, tour 5 (v0.2520) : assistance, copie des données, applications des stores, plusieurs restaurants (C18-039 à C18-044).
 - [x] Audit 360°, chantier 13, tour 58 : nom et vrai type d'un fichier reçu (C13-154). v0.2185.0
-- [x] **25/12/2026 (v0.2189)** : Aide, tour 46 : recherche deux fois plus rapide, guides rejoués sur la version 0.2148.
-- [x] **25/12/2026 (v0.2710)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
-- [x] **25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
+- [x] **25/12/2026 (v0.2189)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, accident avec arrêt, TVA des produits, Xiaohongshu automatique, 150 questions de plus.
 - [x] Audit 360°, chantier 18, tour 8 (v0.2192) : données et suppression du compte quand l'accès est fermé (C18-047).
 - [x] Audit 360°, chantier 13, tour 59 : copie de ses données et réponses d'IA.LTAIR (C13-155). v0.2193.0
 - [x] v0.2129.0 Administration ALTAIR, suppression définitive immédiate d'un client (demande de Jonas) et tour 42 (C14-140 à 142) : pages techniques et Faire connaître refaites, journal en clair avec recherche en français, heures de l'aperçu à l'heure de Paris.
