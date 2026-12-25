@@ -170,12 +170,60 @@ export async function duerpChangedSince(
   return units.length + risks.length > 0;
 }
 
+/**
+ * Dernier accident du travail depuis la version publiée : accident bénin du registre, ou arrêt « accident du travail » noté
+ * dans les absences. Seuls les bénins comptaient, les plus graves jamais (C06-139). La suite d'un même arrêt (trois jours
+ * au plus après la fin du précédent) n'est pas un nouvel accident. Une date seulement : ni la personne ni les détails.
+ */
+async function accidentSince(
+  organizationId: string,
+  establishmentId: string,
+  since: string,
+  today: string,
+  dbx: DB,
+): Promise<string | null> {
+  const A = schema.accidentRecords,
+    L = schema.absenceRequests,
+    E = schema.employees;
+  const [minor, stops] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ on: max(A.occurredOn) })
+        .from(A)
+        .where(
+          and(
+            eq(A.organizationId, organizationId),
+            eq(A.establishmentId, establishmentId),
+            isNull(A.cancelledAt),
+            gt(A.occurredOn, since),
+          ),
+        ),
+    () =>
+      dbx
+        .select({ on: max(L.startDate) })
+        .from(L)
+        .innerJoin(E, eq(E.id, L.employeeId))
+        .where(
+          and(
+            eq(L.organizationId, organizationId),
+            eq(E.establishmentId, establishmentId),
+            eq(L.kind, "accident_travail"),
+            eq(L.status, "acceptee"),
+            gt(L.startDate, since),
+            lte(L.startDate, today),
+            sql`not exists (select 1 from absence_requests p where p.employee_id = ${L.employeeId} and p.id <> ${L.id} and p.kind = 'accident_travail' and p.status = 'acceptee' and p.start_date < ${L.startDate} and p.end_date >= ${L.startDate} - 4)`,
+          ),
+        ),
+  ]);
+  return [minor[0]?.on, stops[0]?.on].reduce<string | null>((a, x) => (x && (!a || x > a) ? x : a), null);
+}
+
 /** Un brouillon se finit en plusieurs fois : on ne le rappelle qu'après une semaine sans y toucher. */
 const DRAFT_QUIET_DAYS = 7;
 
 /**
  * Ce qu'il faut rappeler sur le DUERP (accueil, cloche) : actions dépassées, version de plus d'un an, brouillon laissé sans
- * publication (`draft` : jamais publié, ou changements oubliés). `within` ajoute les actions prévues dans ce nombre de jours
+ * publication (`draft` : jamais publié, ou changements oubliés), accident du travail arrivé depuis (`accident`, sa date). `within` ajoute les actions prévues dans ce nombre de jours
  * (`soon`). L'appelant a vérifié les droits.
  */
 export async function duerpReminders(
@@ -218,12 +266,14 @@ export async function duerpReminders(
   ]);
   const publishedOn = last ? todayParis(last.at) : null;
   const old = duerpState(publishedOn, false, today) === "a_relire";
+  const accident = publishedOn ? await accidentSince(organizationId, establishmentId, publishedOn, today, dbx) : null;
   const touched = !work?.kept ? null : unit?.touched && unit.touched > work.touched! ? unit.touched : work.touched;
   const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
   const draft = !left ? null : !last ? ("jamais" as const) : touched > last.at && !old ? ("modifie" as const) : null;
   return {
     publishedOn,
     old,
+    accident,
     late: open.filter((x) => x.due! < today),
     soon: within ? open.filter((x) => x.due! >= today) : [],
     draft,

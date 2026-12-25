@@ -197,3 +197,13 @@ describe("shift prédéfini avec repas sur place compris", () => {
     expect(row.meals).toBe(1);
   });
 });
+
+describe("favoris touchés au même instant", () => {
+  it("C07-078 : quatre étoiles à la fois, aucune ne se perd", async () => {
+    const kinds = ["conge_paye", "maladie", "ferie", "formation"];
+    for (const k of kinds) await setPlanningFavoriteAbsence(A.ctx, est, k, false);
+    await Promise.all([1, 2, 3, 4, 5, 6].map(() => pool.query("select pg_sleep(0.05)")));
+    await Promise.all(kinds.map((k) => setPlanningFavoriteAbsence(A.ctx, est, k, true)));
+    expect(await planningFavoriteAbsences(A.ctx, est)).toEqual(expect.arrayContaining(kinds));
+  });
+});

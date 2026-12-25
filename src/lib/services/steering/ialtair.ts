@@ -47,6 +47,7 @@ import {
   joursHabituels,
   demandeRecord,
   moisAClasser,
+  produitsQuiBougentDans,
   demandeParDate,
   demandeDeparts,
   demandeFinContrat,
@@ -157,6 +158,7 @@ import * as rh from "@/lib/services/steering/ialtair-rh";
 import { caisse } from "@/lib/services/steering/ialtair-caisse";
 import * as liaisons from "@/lib/services/steering/ialtair-liaisons";
 import * as hygiene from "@/lib/services/steering/ialtair-hygiene";
+import { produitsQuiBougent } from "@/lib/services/steering/ialtair-produits";
 import * as dehors from "@/lib/services/steering/ialtair-dehors";
 import * as suivi from "@/lib/services/steering/ialtair-suivi";
 import * as presence from "@/lib/services/steering/ialtair-presence";
@@ -1289,6 +1291,8 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
 async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const mois = moisAClasser(d.texte);
   if (mois?.sujet === id) return [await moisClasses(d, mois)];
+  const bougent = id === "meilleures_ventes" ? produitsQuiBougentDans(d.texte) : null;
+  if (bougent) return [await produitsQuiBougent(d, bougent)];
   const compte = compteDe(d.texte, d.today, d.periode);
   if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
   const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
@@ -1645,6 +1649,13 @@ export async function repondre(
     const cites = (await presence.personnesDites(d, normaliser(avant.precision), true))?.cites ?? [];
     if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
   }
+  // « CA du premier semestre », puis « et du second ? » : le même découpage.
+  const decoupage = /(?<= |^)(semestre|trimestre|quinzaine)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
+  const ordinal =
+    /^(?:et )?(?:du |le |la |au |de la |pour le |pour la )?((?:premier|second|deuxieme|troisieme|quatrieme|dernier)e?)$/.exec(
+      normaliser(brut),
+    )?.[1];
+  if (decoupage && ordinal) brut = `et le ${ordinal} ${decoupage}`;
   const personnes = await presence.personnesDites(
     { ctx, ids: tousSites.map((s) => s.id), today },
     sansSites(normaliser(brut), tousSites),
@@ -1674,13 +1685,19 @@ export async function repondre(
     rel?.genre === "autre" && rel.question.startsWith("et par rapport a ")
       ? rangDemande(normaliser(site.texte || brut))
       : null;
-  let l = lireQuestion(relireRaccourci(normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut)));
+  const posee = normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut);
+  const relu = relireRaccourci(posee);
+  // « Évolution des salaires sur 6 mois », puis « et la marge » : les six mêmes mois, et non les douze d'une première question.
+  let l = lireQuestion(rel && avant?.periode && / sur les 12 derniers mois$/.test(relu) ? posee : relu);
   // « La différence entre novembre et octobre » : deux périodes comparées, et non onze mois additionnés.
   const ecart = relireEcart(l.texte, today);
   if (ecart !== l.texte) l = { ...l, texte: ecart, ...(l.intentions.length ? {} : { intentions: ["ca" as const] }) };
   // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
   const classe = moisAClasser(l.texte);
   if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
+  // « Quel plat est en baisse ? » : ses ventes comparées à celles d'avant, et non sa marge.
+  const bougent = produitsQuiBougentDans(l.texte);
+  if (bougent) l = { ...l, intentions: ["meilleures_ventes"], autres: [], devine: false };
   // « Le résultat de novembre par rapport à l'an dernier » : le résultat, que la comparaison faisait lire comme le CA.
   if (l.intentions[0] === "ca" && !/(?<= |^)(?:ca|chiffres?|ventes?|vendu\w*|recettes?)(?= |$)/.test(l.texte)) {
     const { principal, contre } = separerComparaison(l.texte);

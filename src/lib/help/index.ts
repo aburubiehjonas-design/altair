@@ -151,7 +151,11 @@ export type HelpHits = {
 };
 
 /** Demandes fréquentes qu'ALTAIR ne couvre pas : on le dit, au lieu de laisser chercher (contre-audit CA17-04). */
-type Answer = { words: readonly string[]; text: string };
+type Answer = {
+  words: readonly string[];
+  /** Mots qui montrent qu'on parle d'autre chose. */ unless?: readonly string[];
+  text: string;
+};
 const NOT_IN_ALTAIR: readonly Answer[] = [
   { words: ["pourboire"], text: "ALTAIR ne gère pas les pourboires. Voyez avec votre comptable comment les déclarer." },
   {
@@ -159,12 +163,24 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
   {
-    words: ["langue", "anglais", "espagnol", "traduire", "traduction"],
-    text: "ALTAIR existe seulement en français pour l'instant.",
+    words: [
+      "langue",
+      "anglais",
+      "espagnol",
+      "arabe",
+      "bengali",
+      "traduire",
+      "traduction",
+      "parle pas français",
+      "lit pas le français",
+    ],
+    // « répondre à un avis en anglais » : la question porte sur l'avis, pas sur ALTAIR.
+    unless: ["avis", "commentaire", "xiaohongshu", "chinois"],
+    text: "ALTAIR est écrit en français. Votre navigateur peut traduire la page : sur Chrome, ouvrez le menu puis « Traduire ». Relisez bien les chiffres et les noms.",
   },
   {
-    words: ["ticket-restaurant", "titre-restaurant", "ticket-resto"],
-    text: "ALTAIR ne gère pas les titres-restaurant. Voyez avec votre comptable.",
+    words: ["ticket-restaurant", "titre-restaurant", "ticket-resto", "edenred", "pluxee", "swile"],
+    text: "ALTAIR n'encaisse pas les titres-restaurant et ne les donne pas aux salariés. Pour les accepter, demandez l'affiliation chez Edenred, Pluxee ou Swile : leurs liens sont dans Référencement.",
   },
   {
     words: [
@@ -189,7 +205,11 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["entretien annuel", "entretien professionnel", "entretien individuel"],
-    text: "Les entretiens annuels ne se font pas encore dans ALTAIR. Rangez le compte rendu dans les documents du salarié.",
+    text: "Les entretiens annuels ne se font pas dans ALTAIR. Rangez le compte rendu dans les documents du salarié.",
+  },
+  {
+    words: ["prix d'altair", "coûte altair", "facture altair", "facture d'altair", "payer altair"],
+    text: "Pour toute question sur votre compte ALTAIR ou son prix, écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
   },
   {
     words: ["mode sombre", "mode nuit", "écran noir et blanc"],
@@ -200,7 +220,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: ["échanger", "échange", "remplacer", "me remplace"],
-    text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable : c'est lui qui change le planning.",
+    text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },
   {
     words: ["démissionner", "démission", "quitter le restaurant", "partir du restaurant"],
@@ -208,7 +228,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["mutuelle", "visite médicale", "médecine du travail"],
-    text: "Demandez à votre responsable : c'est lui qui s'en occupe. Vos papiers arrivent ensuite dans vos documents.",
+    text: "Demandez à votre responsable. Vos papiers arrivent ensuite dans vos documents.",
   },
   {
     words: ["accident", "blessé", "me suis coupé", "me suis brûlé"],
@@ -239,7 +259,10 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
 /** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
 export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR);
 const missingFor = (asked: string, answers: readonly Answer[]) =>
-  answers.find((m) => m.words.some((w) => asked.includes(` ${searchKey(w)} `)))?.text ?? null;
+  answers.find((m) => {
+    const said = (w: string) => asked.includes(` ${searchKey(w)} `);
+    return m.words.some(said) && !m.unless?.some(said);
+  })?.text ?? null;
 
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(

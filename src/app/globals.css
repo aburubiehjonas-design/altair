@@ -68,7 +68,6 @@
   --elev-lg: 0 2px 4px rgb(15 28 54 / 0.05), 0 24px 48px -20px rgb(15 28 54 / 0.28);
   --elev-accent: none;
   --side-bg: #0b2147;         /* fond des bandeaux « encre » (marine profond) */
-  --side-border: var(--border);
   --logo-surface: transparent;
   /* Couleur discrète de chaque catégorie (pictogrammes, pastilles) : texte AA sur sa teinte pâle. */
   --mod-espace: #4b5468;     --mod-espace-soft: #eceef3;

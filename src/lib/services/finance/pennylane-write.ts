@@ -40,7 +40,7 @@ export const DISPUTE_REASONS = [
 export type DisputeReason = (typeof DISPUTE_REASONS)[number]["code"];
 export const isDisputeReason = (v: unknown): v is DisputeReason => DISPUTE_REASONS.some((r) => r.code === v);
 
-async function target(ctx: AccessContext, recordId: string, dbx: DB) {
+async function target(ctx: AccessContext, recordId: string, dbx: DB, opts: { evenCancelled?: boolean } = {}) {
   assertPermission(ctx, "pennylane.write");
   const R = schema.pennylaneRecords;
   const [r] = await dbx
@@ -49,6 +49,9 @@ async function target(ctx: AccessContext, recordId: string, dbx: DB) {
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "supplier_invoice")));
   if (!r) throw new PennylaneError("Facture Pennylane introuvable.", null, "introuvable");
   await requireEstablishment(ctx, r.establishmentId, dbx);
+  // Annulée ou retirée de Pennylane : ni payée, ni rapprochée, ni reliée (C19-202) ; seul un ancien rapprochement se défait.
+  if (!opts.evenCancelled && cancelledInPennylane(r.raw as Record<string, unknown>))
+    throw new PennylaneError("Facture annulée ou retirée dans Pennylane.", 422);
   if (!/^\d+$/.test(r.externalId)) throw new PennylaneError("Cette facture n'a pas d'identifiant Pennylane.");
   const c = await connection(ctx, r.establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled")
@@ -399,33 +402,63 @@ export async function linkOrderInPennylane(
       currency_tax: b.vat.toFixed(),
     };
   });
-  const fileId = await upload(connId, token, order.pdf, dbx, fetcher);
-  const pr = await post(
-    connId,
-    token,
-    "/purchase_requests/imports",
-    {
-      file_attachment_id: fileId,
-      reason: `Commande ALTAIR ${order.number}`,
-      supplier_id: supplierId,
-      purchase_order_number: order.number,
-      currency_amount_before_tax: ht.toFixed(),
-      currency_amount: ht.add(vat).toFixed(),
-      currency_tax: vat.toFixed(),
-      ...(order.expectedOn ? { estimated_delivery_date: order.expectedOn } : {}),
-      delivery_address: {
-        address: order.address.address,
-        postal_code: order.address.postalCode,
-        city: order.address.city,
-        country_alpha2: "FR",
-      },
-      purchase_request_lines: lines,
+  const request = {
+    reason: `Commande ALTAIR ${order.number}`,
+    supplier_id: supplierId,
+    purchase_order_number: order.number,
+    currency_amount_before_tax: ht.toFixed(),
+    currency_amount: ht.add(vat).toFixed(),
+    currency_tax: vat.toFixed(),
+    ...(order.expectedOn ? { estimated_delivery_date: order.expectedOn } : {}),
+    delivery_address: {
+      address: order.address.address,
+      postal_code: order.address.postalCode,
+      city: order.address.city,
+      country_alpha2: "FR",
     },
-    dbx,
-    fetcher,
-  );
-  const prId = Number(pr?.id);
-  if (!Number.isInteger(prId) || prId <= 0) throw new PennylaneError("Pennylane n'a pas rendu la demande d'achat.");
+    purchase_request_lines: lines,
+  };
+  const R = schema.pennylaneRecords;
+  const key = creationKey("purchase_request", r.establishmentId, [r.id, request]);
+  // Demande déjà créée par un essai dont le rattachement a échoué : reprise telle quelle, jamais créée en double (C19-200).
+  const kept = raw.altair_purchase_request_pending as { key?: unknown; id?: unknown } | undefined;
+  let prId = kept?.key === key ? Number(kept.id) : 0;
+  if (!Number.isInteger(prId) || prId <= 0) {
+    prId = await guardedCreate(ctx, r.establishmentId, "purchase_request", key, dbx, async (step) => {
+      step.asked = false;
+      const fileId = await upload(connId, token, order.pdf, dbx, fetcher);
+      step.asked = true;
+      const pr = await post(
+        connId,
+        token,
+        "/purchase_requests/imports",
+        { file_attachment_id: fileId, ...request },
+        dbx,
+        fetcher,
+      );
+      const id = Number(pr?.id);
+      if (!Number.isInteger(id) || id <= 0) throw new PennylaneError("Pennylane n'a pas rendu la demande d'achat.");
+      return id;
+    });
+    await dbx.transaction(async (tx) => {
+      await tx
+        .update(R)
+        .set({
+          raw: sql`${R.raw} || jsonb_build_object('altair_purchase_request_pending', jsonb_build_object('key', ${key}::text, 'id', ${String(prId)}::text))`,
+        })
+        .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: ATTEMPT_DONE,
+        entityType: "pennylane_record",
+        entityId: r.id,
+        establishmentId: r.establishmentId,
+        before: null,
+        after: { key, kind: "purchase_request", pennylaneId: String(prId) },
+      });
+    });
+  }
   await post(
     connId,
     token,
@@ -434,11 +467,10 @@ export async function linkOrderInPennylane(
     dbx,
     fetcher,
   );
-  const R = schema.pennylaneRecords;
   await dbx
     .update(R)
     .set({
-      raw: sql`${R.raw} || jsonb_build_object('altair_purchase_request_id', ${String(prId)}::text, 'altair_order_id', ${order.orderId}::text)`,
+      raw: sql`(${R.raw} - 'altair_purchase_request_pending') || jsonb_build_object('altair_purchase_request_id', ${String(prId)}::text, 'altair_order_id', ${order.orderId}::text)`,
     })
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
   await writeAudit(dbx, {
@@ -593,12 +625,16 @@ async function guardedCreate<T>(
     const ended = rows.filter((r) => r.action !== ATTEMPT).length;
     if (rows.some((r) => r.action === ATTEMPT_DONE))
       throw new PennylaneAlreadySentError(
-        "Cette facture vient déjà d'être créée chez Pennylane : rien n'a été renvoyé.",
+        kind === "purchase_request"
+          ? "Cette commande vient déjà d'être envoyée à Pennylane : rien n'a été renvoyé."
+          : "Cette facture vient déjà d'être créée chez Pennylane : rien n'a été renvoyé.",
         "fait",
       );
     if (started > ended)
       throw new PennylaneAlreadySentError(
-        "Un envoi identique a été interrompu : la facture est peut-être déjà chez Pennylane (lecture en attente). Vérifiez dans Pennylane ou attendez la prochaine lecture avant de recommencer.",
+        kind === "purchase_request"
+          ? "Un envoi identique a été interrompu : la commande est peut-être déjà chez Pennylane. Vérifiez dans Pennylane avant de recommencer demain."
+          : "Un envoi identique a été interrompu : la facture est peut-être déjà chez Pennylane (lecture en attente). Vérifiez dans Pennylane ou attendez la prochaine lecture avant de recommencer.",
         "coupe",
       );
     await writeAudit(tx, {
@@ -770,7 +806,7 @@ export async function unmatchTransactionInPennylane(
   fetcher?: Fetcher,
 ) {
   if (!/^\d+$/.test(transactionExternalId)) throw new PennylaneError("Paiement introuvable.", null, "introuvable");
-  const { r, token, connId } = await target(ctx, recordId, dbx);
+  const { r, token, connId } = await target(ctx, recordId, dbx, { evenCancelled: true });
   await write(
     connId,
     token,
