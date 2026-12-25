@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { chacunSonTour } from "@/lib/files/chacun-son-tour";
 
 /**
  * Lecture du texte d'un PDF déposé par un utilisateur, dans un processus séparé et borné (audit cyber du 20/12/2026, CX-08).
@@ -22,8 +23,13 @@ export const PDF_SANDBOX_CPU_SECONDS = 30;
 export const PDF_SANDBOX_TIMEOUT_MS = 40_000;
 /** Pièce jointe XML (Factur-X) au plus : au-delà elle est ignorée. */
 const MAX_ATTACHMENT_BYTES = 5_000_000;
-/** Lectures en attente au plus par copie du serveur : au-delà, refus immédiat plutôt qu'une file sans fin. */
-const MAX_WAITING = 8;
+/** Lectures en attente au plus, par restaurant et en tout : au-delà, refus immédiat plutôt qu'une file sans fin. */
+export const PDF_SANDBOX_MAX_WAITING = 6;
+const MAX_WAITING_ALL = 24;
+/** Un lot rend la place aux autres restaurants après ce temps de lecture, puis reprend à son tour (C13-163). */
+const TURN_MS = 3_000;
+/** Temps de lecture d'un lot au plus, attente non comprise : 120 bulletins ordinaires en prennent quelques secondes. */
+export const PDF_SANDBOX_LOT_MS = 120_000;
 
 const PRLIMIT = ["/usr/bin/prlimit", "/bin/prlimit"].find((p) => existsSync(p)) ?? null;
 
@@ -54,6 +60,7 @@ export type PdfSandboxOptions = {
 // tue le processus, et le parent relance la suite dans un nouveau processus.
 const CHILD = `
 const opts = JSON.parse(process.argv[1]);
+const start = Date.now();
 const chunks = [];
 for await (const c of process.stdin) chunks.push(c);
 const all = Buffer.concat(chunks);
@@ -93,6 +100,7 @@ for (let off = 0, i = 0; off + 4 <= all.length; i++) {
   let line;
   try { line = JSON.stringify({ i, ok: await readOne(bytes) }); } catch { line = JSON.stringify({ i, err: 1 }); }
   process.stdout.write(line + "\\n");
+  if (Date.now() - start > opts.turnMs) break;
 }
 process.exit(0);
 `;
@@ -113,10 +121,18 @@ function limit(): Promise<number | null> {
   memoryLimit ??= (async () => {
     if (!PRLIMIT) return null;
     for (const as of PDF_SANDBOX_MEMORY_STEPS) {
-      const [r] = await runBatch([new Uint8Array(PROBE_PDF)], { ...DEFAULTS, items: true, maxPages: 1 }, as);
+      const [r] = await runBatch(
+        [new Uint8Array(PROBE_PDF)],
+        { ...DEFAULTS, items: true, maxPages: 1 },
+        as,
+        PDF_SANDBOX_LOT_MS,
+      );
       const ok = JSON.stringify(r ?? null).includes("ALTAIR");
       if (ok) return as;
     }
+    // Serveur trop chargé pour lire le PDF témoin : nouvel essai à la lecture suivante, jamais sans plafond pour toujours.
+    console.warn("[pdf] aucun plafond de mémoire n'a pu être posé pour cette lecture");
+    memoryLimit = null;
     return null;
   })();
   return memoryLimit;
@@ -130,21 +146,11 @@ const DEFAULTS: Required<PdfSandboxOptions> = {
   maxPages: 20,
 };
 
-let running = 0;
-const waiting: (() => void)[] = [];
-
-async function slot(): Promise<() => void> {
-  if (running >= 1) {
-    if (waiting.length >= MAX_WAITING)
-      throw new PdfSandboxError("Trop de PDF en cours de lecture : réessayez dans un instant.");
-    await new Promise<void>((r) => waiting.push(r));
-  }
-  running++;
-  return () => {
-    running--;
-    waiting.shift()?.();
-  };
-}
+const tour = chacunSonTour({
+  chacun: PDF_SANDBOX_MAX_WAITING,
+  tous: MAX_WAITING_ALL,
+  refus: () => new PdfSandboxError("Trop de PDF en cours de lecture : réessayez dans un instant."),
+});
 
 type Raw = {
   numPages?: unknown;
@@ -171,7 +177,7 @@ function runChild(
     "--input-type=module",
     "-e",
     CHILD,
-    JSON.stringify({ ...opts, maxAttachment: MAX_ATTACHMENT_BYTES }),
+    JSON.stringify({ ...opts, maxAttachment: MAX_ATTACHMENT_BYTES, turnMs: TURN_MS }),
   ];
   const cpu = PDF_SANDBOX_CPU_SECONDS + files.length;
   const [cmd, args] =
@@ -208,7 +214,7 @@ function runChild(
     });
     const done = (crashed: boolean) => {
       clearTimeout(timer);
-      resolve({ results, crashed: crashed || results.length < files.length });
+      resolve({ results, crashed: crashed || !results.length });
     };
     child.on("error", () => done(true));
     child.on("close", (code) => done(code !== 0));
@@ -223,19 +229,35 @@ function runChild(
   });
 }
 
-/** Tous les PDF, en relançant un processus neuf après celui qui a fait tomber le précédent (marqué illisible). */
+/**
+ * Tous les PDF, en relançant un processus neuf après celui qui a fait tomber le précédent (marqué illisible). Un lot long
+ * passe en plusieurs fois, chaque restaurant à son tour, et s'arrête à `lotMs` : la suite est rendue illisible.
+ */
 async function runBatch(
   files: readonly Uint8Array[],
   opts: Required<PdfSandboxOptions>,
   as: number | null,
+  lotMs: number,
 ): Promise<(Raw | null)[]> {
   const out: (Raw | null)[] = [];
-  while (out.length < files.length) {
-    const { results, crashed } = await runChild(files.slice(out.length), opts, as);
+  let spent = 0;
+  while (out.length < files.length && spent < lotMs) {
+    const { results, crashed } = await tour(
+      async () => {
+        const start = Date.now();
+        try {
+          return await runChild(files.slice(out.length), opts, as);
+        } finally {
+          spent += Date.now() - start;
+        }
+      },
+      { suite: out.length > 0 },
+    );
     out.push(...results);
     if (crashed && out.length < files.length) out.push(null);
   }
-  return out;
+  if (out.length < files.length) console.warn(`[pdf] lot trop long : ${files.length - out.length} PDF non lus`);
+  return files.map((_, i) => out[i] ?? null);
 }
 
 function shape(j: Raw, opts: Required<PdfSandboxOptions>): PdfSandboxRead {
@@ -270,16 +292,12 @@ const fullOptions = (o: PdfSandboxOptions): Required<PdfSandboxOptions> => ({
 export async function readPdfsSandboxed(
   files: readonly Uint8Array[],
   options: PdfSandboxOptions = {},
+  lotMs: number = PDF_SANDBOX_LOT_MS,
 ): Promise<(PdfSandboxRead | null)[]> {
   if (!files.length) return [];
   const as = await limit();
   const opts = fullOptions(options);
-  const release = await slot();
-  try {
-    return (await runBatch(files, opts, as)).map((r) => (r ? shape(r, opts) : null));
-  } finally {
-    release();
-  }
+  return (await runBatch(files, opts, as, lotMs)).map((r) => (r ? shape(r, opts) : null));
 }
 
 /** Lit un PDF dans le processus borné. Lève PdfSandboxError si le PDF est illisible, trop lourd ou trop long à lire. */

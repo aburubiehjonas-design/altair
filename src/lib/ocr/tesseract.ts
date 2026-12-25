@@ -9,8 +9,8 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { currentTenant } from "@/lib/db/tenant";
 import { logged } from "@/lib/fallback";
+import { chacunSonTour } from "@/lib/files/chacun-son-tour";
 import { loadImageSafe, safeToDecode } from "@/lib/images/safe-image";
 import { auNet, sansTraits, versPgm } from "@/lib/ocr/sans-traits";
 import { readPnm } from "@/lib/pdf-engine/page-raster";
@@ -33,31 +33,12 @@ const TIMEOUT_MS = 90_000;
 export const OCR_MAX_WAITING = 6;
 /** Tous restaurants réunis : chaque lecture en attente garde son fichier en mémoire. */
 export const OCR_MAX_WAITING_ALL = 24;
-let busy = false;
-const waiting: { who: string; go: () => void }[] = [];
-/** Restaurants servis depuis que la file n'est plus vide, le plus récent en dernier. */
-let served: string[] = [];
-export async function oneAtATime<T>(job: () => Promise<T>, who = currentTenant() ?? "serveur"): Promise<T> {
-  if (busy) {
-    if (waiting.length >= OCR_MAX_WAITING_ALL || waiting.filter((w) => w.who === who).length >= OCR_MAX_WAITING)
-      throw new OcrError("Beaucoup de documents sont en cours de lecture : réessayez dans une minute.");
-    await new Promise<void>((resolve) => waiting.push({ who, go: resolve }));
-  }
-  busy = true;
-  served = [...served.filter((x) => x !== who), who];
-  try {
-    return await job();
-  } finally {
-    // Au restaurant servi il y a le plus longtemps ; à égalité, au premier arrivé.
-    const turns = waiting.map((w) => served.indexOf(w.who));
-    const [next] = waiting.splice(turns.indexOf(Math.min(...turns)), 1);
-    if (next) next.go();
-    else {
-      busy = false;
-      served = [];
-    }
-  }
-}
+const tour = chacunSonTour({
+  chacun: OCR_MAX_WAITING,
+  tous: OCR_MAX_WAITING_ALL,
+  refus: () => new OcrError("Beaucoup de documents sont en cours de lecture : réessayez dans une minute."),
+});
+export const oneAtATime = <T>(job: () => Promise<T>, who?: string): Promise<T> => tour(job, { who });
 
 /**
  * Audit cyber du 20/12/2026 (CX-07) : Tesseract et Poppler lisent des fichiers envoyés par les utilisateurs. Chaque
