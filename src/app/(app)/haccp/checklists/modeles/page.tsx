@@ -27,7 +27,7 @@ export default async function ChecklistTemplatePage({
           ?.template
       : undefined;
   return (
-    <div className="max-w-2xl xl:max-w-5xl">
+    <div className="max-w-2xl lg:max-w-5xl">
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title={t ? `Modifier « ${t.name} »` : "Nouvelle liste de contrôle"}
@@ -53,7 +53,7 @@ export default async function ChecklistTemplatePage({
             submit={t ? "Enregistrer" : "Créer la liste de contrôle"}
           >
             {t && <OpenedSince />}
-            <div className="xl:max-w-md">
+            <div className="lg:max-w-md">
               <Label htmlFor="cl-name" required>
                 Nom
               </Label>

@@ -159,7 +159,7 @@ export default async function SensorsPage({
                   {sensors.map(({ sensor: x, equipmentName, range, refused, silent, lastConform }) => (
                     <li
                       key={x.id}
-                      className={`py-4 first:pt-1 last:pb-0 ${x.archivedAt ? "ligne-annulee -mx-3 rounded-btn px-3" : ""}`}
+                      className={`py-4 first:pt-0 last:pb-0 ${x.archivedAt ? "ligne-annulee rounded-btn px-3" : ""}`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="min-w-0 break-words text-body font-semibold text-fg">{x.name}</h3>

@@ -54,7 +54,7 @@ export default async function CoolingMethodsPage({
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Card className="min-w-0 xl:self-start">
             <CardTitle hint={`${pluriel(methods.filter((m) => !m.method.archivedAt).length, "active")}`}>
               Méthodes de {est.name}
@@ -69,7 +69,7 @@ export default async function CoolingMethodsPage({
                 {methods.map(({ method: m, equipmentName }) => (
                   <li
                     key={m.id}
-                    className={`py-4 first:pt-1 last:pb-0 ${m.archivedAt ? "ligne-annulee -mx-3 rounded-btn px-3 pb-4! pt-4!" : ""}`}
+                    className={`py-4 first:pt-0 last:pb-0 ${m.archivedAt ? "ligne-annulee rounded-btn px-3" : ""}`}
                     data-cooling-method={m.name}
                   >
                     <div className="flex flex-wrap items-center gap-2">

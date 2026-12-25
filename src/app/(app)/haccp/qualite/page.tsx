@@ -32,7 +32,6 @@ import { DishTargets } from "./dish-targets";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { PhoneMore } from "@/components/ui/phone-more";
-import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 
 export const metadata: Metadata = { title: "Contrôle qualité des plats" };
 const minus = (iso: string, n: number) =>
@@ -206,7 +205,7 @@ export default async function QualitePage({
                 </EmptyState>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className={`${tableClass} ${PHONE_CARDS_TROIS}`} data-testid="dish-stats">
+                  <table data-cartes className={tableClass} data-testid="dish-stats">
                     <thead>
                       <tr>
                         <th>Plat</th>

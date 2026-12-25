@@ -74,7 +74,7 @@ export function PmsSettingsForm({
           className={`${input} mt-1.5 font-normal`}
         />
       </label>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-1">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
         <YesNo name="onSite" label="Repas sur place" value={settings.onSite} />
         <YesNo name="takeaway" label="Vente à emporter" value={settings.takeaway} />
         <YesNo name="delivery" label="Livraison" value={settings.delivery} />
