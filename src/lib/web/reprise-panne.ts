@@ -1,3 +1,4 @@
+import { signalDelai } from "@/lib/web/signal-delai";
 import { useEffect, useRef, useState } from "react";
 
 /** Entre deux vérifications pendant une panne. */
@@ -6,7 +7,7 @@ export const REPRISE_MS = 10_000;
 /** ALTAIR et sa base répondent (sonde publique, sans détail). */
 async function serveurRepond(): Promise<boolean> {
   try {
-    return (await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(8000) })).ok;
+    return (await fetch("/api/health", { cache: "no-store", signal: signalDelai(8000) })).ok;
   } catch {
     return false;
   }
