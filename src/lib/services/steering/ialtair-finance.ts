@@ -2186,6 +2186,11 @@ export const tresorerie: Reponseur = async (d) => {
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
+      ...(/(?<= |^)(?:salaires?|payes?|paies?)(?= |$)/.test(d.texte)
+        ? [
+            "Le solde prévu compte vos sorties habituelles, dont les salaires quand la banque ou vos charges les montrent.",
+          ]
+        : []),
       ...(tenir.length
         ? [
             "Durée estimée : charges HT moyennes des 3 derniers mois entiers, sans compter les factures déjà en attente.",

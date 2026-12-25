@@ -21,6 +21,7 @@
  * - Réembauche : les congés et les repos non pris sont payés à la fin du contrat (art. L3141-28 et L1242-16). Un contrat
  *   qui commence après une interruption repart donc de zéro (`settledThrough`, C02-039).
  */
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
 import { addMonths } from "./development";
@@ -488,7 +489,9 @@ export function computeRc(input: {
     if (addDays(w.monday, 6) >= input.today || !since(addDays(w.monday, 6))) continue;
     // Seules les semaines couvertes par un contrat avec durée (pas un extra) créditent du repos.
     const contractMin =
-      contractWeekMin(input.contracts, addDays(w.monday, 6)) ?? contractWeekMin(input.contracts, w.monday);
+      mixedWeekMinutes([0, 1, 2, 3, 4, 5, 6].map((i) => contractWeekMin(input.contracts, addDays(w.monday, i)))) ??
+      contractWeekMin(input.contracts, addDays(w.monday, 6)) ??
+      contractWeekMin(input.contracts, w.monday);
     if (contractMin === null) continue;
     const sunday = addDays(w.monday, 6);
     const leaveMin = paidLeaveThresholdMinutes(

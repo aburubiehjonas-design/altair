@@ -506,6 +506,8 @@ async function purgeOrganizationData(tx: Tx, orgId: string) {
     counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
   }
   await visit("organizations", `id = '${orgId}'::uuid`, ["organizations"]);
+  // En dernier : la base note aussi les effacements ci-dessus, et ces témoins n'ont pas de lien vers l'organisation.
+  await tx.delete(schema.changeMarks).where(eq(schema.changeMarks.organizationId, orgId));
   await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
   return counts;
 }

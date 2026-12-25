@@ -40,6 +40,7 @@ import {
   BackCloses,
   FocusOnScreen,
   FloatingDetails,
+  KeepAwake,
   KeepFolds,
   RestaurantWatch,
   SearchOnTop,
@@ -64,12 +65,11 @@ import {
   DayWatch,
   AppPushBridge,
   DeviceLogout,
-  KeepAwake,
   KeptPunches,
   PullToRefresh,
   StoreAppFiles,
-  StoreAppLinkGuard,
   TabletTabs,
+  StoreAppLinkGuard,
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";

@@ -2,6 +2,8 @@
  * Règles demandées en mots de tous les jours (audit 360°, tour 36) : « je dois payer les pauses ? », « un temps
  * plein, c'est combien d'heures ? », « le planning s'affiche combien de temps avant ? ». La règle, jamais un chiffre du restaurant.
  */
+import { toDecimal } from "@/lib/finance";
+import { BENCHMARKS } from "@/lib/finance/explain";
 import type { Definition } from "./savoir";
 
 const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
@@ -54,7 +56,7 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     dit: {
       titre: "Garder les factures",
       texte:
-        "10 ans après la fin de l'exercice pour les factures d'achat et de vente et les livres comptables. 5 ans pour les relevés de banque et les contrats commerciaux. Source : Service-Public Entreprendre.",
+        "10 ans après la fin de l'exercice pour les factures d'achat et de vente et les livres comptables, ainsi que les tickets et clôtures de caisse, qui justifient vos ventes. 5 ans pour les relevés de banque et les contrats commerciaux. Source : Service-Public Entreprendre.",
       source: CONSERVATION,
     },
   },
@@ -300,11 +302,104 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   },
   {
     si: [
+      mots("especes?|liquide|cash"),
+      mots("max\\w*|limite|plafond|jusqu a combien|refuser|obliges?|droit|accepter|interdit"),
+    ],
+    sauf: mots("salariee?s?|salaires?|extras?|hier|mois|semaine|encaiss\\w*|recu\\w*"),
+    dit: {
+      titre: "Être payé en espèces",
+      texte:
+        "Un client peut payer jusqu'à 1 000 € en espèces, 15 000 € pour un touriste étranger. Vous devez les accepter, sauf plus de 50 pièces, des billets abîmés ou suspects, ou si le client n'a pas l'appoint et que vous n'avez pas la monnaie. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, moyens de paiement",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22929",
+      },
+    },
+  },
+  {
+    si: [
+      mots("frigos?|refrigerateurs?|congelateurs?|chambres? froides?|vitrines? (?:froides?|refrigerees?)"),
+      mots("en panne|(?:marche|refroidit|fonctionne)(?:nt)? (?:plus|pas)|a lache|coupure de courant"),
+    ],
+    sauf: mots("combien|quels?|liste|cout\\w*|historique|mois|annee|reglee?s?|reparee?s?|il y a"),
+    dit: {
+      titre: "Un appareil froid en panne",
+      texte:
+        "Gardez la porte fermée et déplacez vite les produits dans un autre appareil froid. Mesurez-les : jetez les produits fragiles trop chauds, ou si vous ne savez pas depuis combien de temps. Un produit décongelé ne se recongèle pas. Signalez la panne, appelez le dépanneur, et notez ce que vous avez fait.",
+      page: { href: "/maintenance", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [
+      mots("(?:tickets?|titres?|cheques?|cartes?) (?:resto\\w*|restaurants?|dejeuner)"),
+      mots("refuser|obliges?|obligatoires?|droit|accepter|forcee?|max\\w*|plafond|limite|monnaie|dimanche"),
+    ],
+    sauf: mots("hier|mois|semaine|encaiss\\w*|combien (?:j ai|on a|de)"),
+    dit: {
+      titre: "Accepter les titres-restaurant",
+      texte:
+        "Vous n'êtes pas obligé de les accepter. Si vous les prenez : 25 € par jour au plus, pas de monnaie rendue sur un titre papier, et pas le dimanche ni les jours fériés, sauf si le salarié travaille ces jours-là. Affichez ce que vous acceptez. Source : Service-Public.",
+      source: {
+        label: "Service-Public, titres-restaurant",
+        url: "https://www.service-public.gouv.fr/particuliers/actualites/A15911",
+      },
+    },
+  },
+  {
+    si: [
+      mots("eau"),
+      mots("carafes?|gratuite?s?|robinet|faire payer|facturer|offrir"),
+      mots("obliges?|obligatoires?|droit|dois|doit|peux|peut|faut|refuser|donner"),
+    ],
+    sauf: mots("factures? d eau|consomm\\w*|fuite"),
+    dit: {
+      titre: "L'eau gratuite",
+      texte:
+        "Oui, vous devez servir de l'eau potable gratuite, fraîche ou tempérée, à un client qui la demande. Votre carte ou un affichage doit le dire. Source : Service-Public.",
+      source: {
+        label: "Service-Public, réglementation dans un bar ou un restaurant",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34287",
+      },
+    },
+  },
+  {
+    si: [
+      mots("refuser|virer|mettre dehors|sortir"),
+      mots("(?:un|une|des|ce|cette|le|la|les) clien(?:te?s?)|clientes?|quelqu un"),
+    ],
+    sauf: mots("tickets?|titres?|cheques?|especes|cartes?|salariee?s?|combien|alcool"),
+    dit: {
+      titre: "Refuser un client",
+      texte:
+        "Seulement pour une vraie raison : salle complète, client ivre, violent ou qui dérange les autres. Jamais pour son origine, son handicap, sa religion, son sexe ou son âge : c'est un délit, puni de prison et d'une amende. Restez calme, dites la raison, et notez l'incident.",
+    },
+  },
+  {
+    // Le client mineur passe devant le salarié mineur : « à un mineur » désigne celui qu'on sert.
+    si: [
+      mots("alcools?|vins?|bieres?|cocktails?|aperitifs?"),
+      mots(
+        "(?:servir|sert|serve|vendre|vend|donner|offrir) (?:\\w+ ){0,5}(?:a|aux) (?:\\w+ ){0,2}(?:mineure?s?|1\\d ans|enfants?|ados?|jeunes?)|mineure?s? (?:\\w+ ){0,2}accompagnee?s?|clients? mineure?s?|mineure?s? (?:\\w+ ){0,3}(?:boire|commander?|acheter|avec ses parents)",
+      ),
+    ],
+    sauf: mots("combien|vendus?|salariee?s?|apprentie?s?|serveu\\w+|embauch\\w*"),
+    dit: {
+      titre: "Alcool et client mineur",
+      texte:
+        "Non, jamais avant 18 ans, même à table avec ses parents, et même offert. Demandez une pièce d'identité à un client qui paraît mineur. Vous risquez 7 500 € d'amende et la suspension de votre licence. Source : Service-Public.",
+      source: {
+        label: "Service-Public, réglementation dans un bar ou un restaurant",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34287",
+      },
+    },
+  },
+  {
+    si: [
       mots("mineure?s?|1[67] ans"),
       mots("alcools?|vins?|bieres?|bar|cocktails?"),
       mots("peut|peuvent|droit|servir|serve|sert|autorise\\w*|interdit"),
     ],
-    sauf: mots("combien|vend\\w*|vente|boire|acheter|client\\w*"),
+    sauf: mots("combien|vend\\w*|vente|boire|acheter|(?:un|une|le|la|des) client\\w*"),
     dit: {
       titre: "Mineur et alcool",
       texte:
@@ -677,6 +772,61 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       texte:
         "Une pièce d'identité ou un titre de séjour valable, le numéro de Sécurité sociale, l'adresse et un RIB. Un titre de séjour se fait vérifier par la préfecture avant l'embauche. Déclarez l'embauche (DPAE) avant le premier jour, puis faites signer le contrat.",
       page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("augmentation|augmenter|augmente|plus de salaire|mieux paye\\w*"),
+      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|equipe|chef|plongeu\\w+|barman"),
+      mots("demand\\w+|veut|voudrait|reclame\\w*|refuser|repondre|accepter"),
+    ],
+    sauf: mots("combien|prix|fournisseurs?|clients?|\\d+|smic|cette semaine|heures?"),
+    dit: {
+      titre: "Un salarié demande une augmentation",
+      texte:
+        "Rien ne vous oblige à dire oui, tant que son salaire respecte le minimum de sa catégorie. Recevez-le, demandez ce qui a changé dans son travail, et donnez une réponse datée. Avant, chiffrez l'effort : demandez « Combien de ventes pour payer un salarié à 2 000 € ? » avec votre montant. Si vous acceptez, faites signer un avenant.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("(?:bonne|bon|correcte|normale|ideale|saine|quelle) (?:marge|marge brute|taux de marge)"),
+      mots("restaurants?|restos?|restauration|metier|general|viser|avoir"),
+    ],
+    sauf: mots("mon|ma|mes|plats?|sur|mois|semaine|hier|annee|vins?|boissons?"),
+    dit: {
+      titre: "Une bonne marge en restauration",
+      texte: `Environ ${toDecimal(100).minus(BENCHMARKS.materialPct).toString()} % de marge brute : les marchandises coûtent alors ${BENCHMARKS.materialPct.toString()} % des ventes HT. C'est un usage du métier, pas une norme. Avec l'équipe à ${BENCHMARKS.laborPct.toString()} %, il reste ${toDecimal(100).minus(BENCHMARKS.materialPct).minus(BENCHMARKS.laborPct).toString()} % pour le loyer, l'énergie, les autres frais et votre bénéfice.`,
+    },
+  },
+  {
+    si: [
+      mots("dlc|dates? limites?(?: de consommation)?|perimee?s?"),
+      mots("depassee?s?|passee?s?|perimee?s?"),
+      mots("jett?e\\w*|gard\\w*|serv\\w+|utilis\\w*|cuisin\\w*|cui(?:re|s|t)|congel\\w*|que faire|je fais quoi"),
+    ],
+    sauf: mots("combien|quels?|liste|ddm|documents?|contrats?|titres?|hier|semaine|mois"),
+    dit: {
+      titre: "DLC dépassée",
+      texte:
+        "Jetez-le, même un seul jour après, et même s'il sent bon. Une fois la DLC passée, il ne se sert plus, ne se cuit plus et ne se congèle plus. Notez la perte dans le stock. Seule la DDM (« à consommer de préférence avant ») laisse une marge, si l'emballage est intact.",
+      page: { href: "/stocks", label: "Noter la perte" },
+    },
+  },
+  {
+    si: [
+      mots("idees?|comment|conseils?|astuces?|que faire|je fais quoi|attirer"),
+      mots("remplir|attirer|relancer|animer|booster"),
+      mots(
+        "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|midis?|soirs?|service|salle|resto|restaurant|clients?|monde|terrasse",
+      ),
+    ],
+    sauf: mots("dossiers?|registres?|documents?|fiches?|plannings?|formulaires?|factures?|stocks?"),
+    dit: {
+      titre: "Remplir un service calme",
+      texte:
+        "Trois pistes à essayer une par une : une formule courte et rapide, réservée à ce service ; un message aux entreprises et aux hôtels du quartier ; une publication la veille avec le plat du jour et le lien de réservation. Notez vos ventes avant, puis comparez après quatre semaines : demandez « Quel est mon jour le plus calme ? ».",
+      page: { href: "/marketing", label: "Ouvrir Marketing" },
     },
   },
   {

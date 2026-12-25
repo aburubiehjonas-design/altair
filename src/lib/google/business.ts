@@ -23,6 +23,7 @@
  * Accès aux API accordé par Google le 10/12/2026 (300 requêtes par minute) ; avis, réponses, Réserver et actualités appelés en
  * vrai (K-221 à K-223, K-230). Documentation v4 relue le 23/12/2026. Les tests n'appellent jamais Google.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 export const GBP_V4 = "https://mybusiness.googleapis.com/v4";
 export const GBP_ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
 export const GBP_INFO = "https://mybusinessbusinessinformation.googleapis.com/v1";
@@ -53,7 +54,7 @@ export function defaultFetcher(): GoogleFetcher {
   if (process.env.VITEST || process.env.ALTAIR_ENV === "test")
     throw new Error("Appel réseau vers Google interdit pendant les tests : passez un fetcher simulé.");
   return async (url, init) => {
-    const r = await fetch(url, {
+    const r = await appelExterne(url, {
       method: init.method,
       headers: init.headers,
       body: init.bytes ? new Uint8Array(init.bytes) : init.body,
