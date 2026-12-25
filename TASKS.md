@@ -9,6 +9,9 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 37 et 38 (v0.2269) : rappel alcool à l'écriture, alcool mieux reconnu, minuit, analyse au téléphone (C04-220 à C04-225, CA04-04).
 - [x] Audit 360°, chantier 03, tour 38 (v0.2270) : mercuriales, comparatif, rotation, tablette (C03-245 à C03-250).
 - [x] Audit 360°, chantier 13, tour 64 (v0.2275.0, C13-159 et C13-160) : très grandes pages PDF bornées, file d'attente d'AltairPDF partagée entre entreprises, durée maximale d'un traitement.
+- [x] v0.2279.0 : aide, tour 55. Accident, fermeture du compte et mots expliqués corrigés après le contre-audit.
+- [x] v0.3380.0 : aide, tour 54. Bonnes réponses et guides voisins séparés, trois guides mis à jour.
+- [x] Audit 360°, chantier 18, tour 9 (v0.2247) : mot de passe redemandé pour fermer le compte et transférer la direction, mots de passe déguisés refusés, faute de frappe dans l'e-mail signalée (C18-048 à C18-052).
 - [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
 - [x] Audit 360°, chantier 08, tour 48 (v0.2266) : trésorerie sous le seuil, TVA proche et factures client à relancer dans « À faire » (C08-170).
 - [x] v0.2226.0 : aide, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.

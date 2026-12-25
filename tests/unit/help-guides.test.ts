@@ -400,7 +400,7 @@ describe("aide : recherche comme on parle", () => {
     ["licencier un serveur", "enregistrer-un-depart"],
     ["visite médicale", "suivre-les-visites-medicales"],
     ["mutuelle", "ajouter-une-mutuelle"],
-    ["résiliation", "telecharger-ses-donnees"],
+    ["résiliation", "fermer-son-compte"],
     ["résilier mon abonnement", "fermer-son-compte"],
     ["un salarié est malade", "poser-une-absence"],
     ["accepter une demande de congé", "repondre-a-une-absence"],
