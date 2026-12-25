@@ -6,11 +6,11 @@ export function DaysField({ days, disabled }: { days: readonly number[]; disable
   return (
     <fieldset className="max-sm:w-full">
       <legend className="mb-1 text-sm font-medium">Jours</legend>
-      <div className="grid grid-cols-7 gap-1 sm:flex sm:gap-1.5">
+      <div className="grid grid-cols-7 gap-1 sm:flex">
         {DAYS.map((d, i) => (
           <label
             key={d}
-            className="relative inline-flex h-11 cursor-pointer items-center justify-center rounded-btn border border-border bg-surface text-sm sm:min-w-11 sm:px-2 font-semibold has-checked:border-accent has-checked:bg-accent-soft has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-accent has-disabled:cursor-default"
+            className="relative inline-flex h-11 cursor-pointer items-center justify-center rounded-btn border border-border bg-surface text-sm font-semibold sm:px-3 has-checked:border-accent has-checked:bg-accent-soft has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-accent has-disabled:cursor-default"
           >
             <input
               type="checkbox"

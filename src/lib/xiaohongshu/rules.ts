@@ -573,8 +573,7 @@ export function commentReminder(publishedAt: Date, step: number): Date | null {
   return h === undefined ? null : notAtNight(new Date(publishedAt.getTime() + h * 3_600_000));
 }
 
-/** Mardi et vendredi à 18 h 30 : jours des publications préparées depuis les photos. */
-export const AUTO_WEEKDAYS: readonly number[] = [1, 4];
+/** Heure de départ des publications préparées depuis les photos. */
 export const AUTO_TIME = "18:30";
 
 /* ──────────────── Statistiques recopiées ──────────────── */

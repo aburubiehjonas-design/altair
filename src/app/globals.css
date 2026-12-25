@@ -1,4 +1,16 @@
 @import "tailwindcss" source("..");
+/* Sans écran : Tailwind y prenait des mots pour des classes et alourdissait la feuille commune (budget de poids). */
+@source not "../lib/services";
+@source not "../lib/db";
+@source not "../lib/releases";
+@source not "../lib/integrations";
+@source not "../lib/finance";
+@source not "../lib/haccp";
+@source not "../lib/home";
+@source not "../lib/ialtair";
+@source not "../lib/images";
+@source not "../lib/pdf-engine";
+@source not "../lib/purchasing";
 
 /* Secours d'Inter sur Android, qui n'a pas Arial : Roboto élargie à la largeur d'Inter (mesurée sur des textes du site), pour
    qu'aucune ligne ne se coupe autrement quand Inter arrive. iPhone, Mac et Windows utilisent l'Arial ajustée de next/font. */
