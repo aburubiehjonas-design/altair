@@ -329,6 +329,7 @@ export async function testDpaeLink(
   try {
     await authenticate(creds, fetchFn);
   } catch (e) {
+    if (!(e instanceof DpaeApiError)) console.error("[dpae] essai de connexion", e);
     error = e instanceof DpaeApiError ? e.message : "L'URSSAF ne répond pas : réessayez dans quelques minutes.";
   }
   await writeAudit(dbx, {

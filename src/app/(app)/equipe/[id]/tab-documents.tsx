@@ -94,7 +94,7 @@ export async function DocumentsTab({
   const mentions = `/administration/etablissements/${e.establishmentId}?onglet=employeur`;
   const fixOf = (m: string, contractId: string | null) => {
     const label = m.replace(/\s*\(Réglages › Mes restaurants\)/, "");
-    if (/Durée hebdomadaire|Rémunération du contrat/.test(m))
+    if (/Durée hebdomadaire|Rémunération du contrat|^Répartition des heures/.test(m))
       return {
         label,
         href: contractId
@@ -317,7 +317,7 @@ export async function DocumentsTab({
         </div>
         {fileList.hiddenCount > 0 && (
           <p className="mt-3 text-xs text-muted">
-            {pluriel(fileList.hiddenCount, "document confidentiel réservé")} aux rôles qui voient les données sensibles.
+            {pluriel(fileList.hiddenCount, "document confidentiel réservé")} à la direction et aux RH.
           </p>
         )}
         {canManage && !mail && (

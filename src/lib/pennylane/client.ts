@@ -324,6 +324,25 @@ export interface PennylaneRecord {
   categories: PennylaneCategoryLink[] | null;
 }
 
+/** Facture annulée ou archivée (`archived_at`, aussi posé par ALTAIR quand Pennylane ne la connaît plus). */
+export function cancelledInPennylane(o: Record<string, unknown>): boolean {
+  const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
+  return /^(cancelled|archived)$/.test(st) || !!pick(o, ["archived_at"]);
+}
+
+/**
+ * Pièces qui ne sont pas des créances ou des dettes (brouillon, annulée, devis, bon de commande, archivée) : jamais comptées
+ * à payer ni à encaisser (audit Finance F-19), jamais proposées pour justifier un paiement (C19-187).
+ */
+export function notDueInPennylane(o: Record<string, unknown>): boolean {
+  const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
+  return (
+    cancelledInPennylane(o) ||
+    /^(draft|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) ||
+    pick(o, ["draft"]) === true
+  );
+}
+
 export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): PennylaneRecord | null {
   const id = text(pick(o, ["id", "v2_id", "source_id"]), 100);
   if (!id) return null;
@@ -361,13 +380,7 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
   const paidFlag = pick(o, ["paid", "is_paid", "fully_paid"]);
   let paymentStatus: PennylaneRecord["paymentStatus"] = "unknown";
-  // Pièces qui ne sont pas des créances ou des dettes (brouillon, annulée, devis, bon de commande, archivée) : jamais comptées.
-  // Facture archivée dans Pennylane (archived_at renseigné, audit Finance F-19) : plus jamais à payer ni à encaisser.
-  const notDue =
-    /^(draft|cancelled|archived|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) ||
-    pick(o, ["draft"]) === true ||
-    !!pick(o, ["archived_at"]);
-  if (kind !== "transaction" && !notDue) {
+  if (kind !== "transaction" && !notDueInPennylane(o)) {
     if (paidFlag === true || PAID_PAYMENT_STATUSES.has(st) || /^payée?$/.test(st)) paymentStatus = "paid";
     else if (/partial/.test(st)) paymentStatus = "partial";
     else if (paidFlag === false || /(to_be_paid|unpaid|late|upcoming|not_paid|pending|à payer)/.test(st))

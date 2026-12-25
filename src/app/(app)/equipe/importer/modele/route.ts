@@ -30,7 +30,7 @@ export async function GET() {
       "",
       "",
       "35",
-      "12,02",
+      "13,50",
     ],
   ];
   const csv =

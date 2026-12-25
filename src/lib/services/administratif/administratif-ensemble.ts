@@ -39,13 +39,14 @@ export function papersCount(pieces: readonly PieceView[]): Omit<PapersRow, "id" 
 /** Les restaurants visibles, le plus urgent d'abord. */
 export async function groupPapers(
   ctx: AccessContext,
-  opts: { now?: Date } = {},
+  opts: { now?: Date; /** Seulement ces restaurants, parmi ceux de la personne. */ ids?: readonly string[] } = {},
   dbx: DB = defaultDb,
 ): Promise<PapersRow[]> {
   assertPermission(ctx, "compliance.view");
   assertPermission(ctx, "documents.view");
   const only = depositedCodes(await openPacks(ctx, dbx));
-  const rows = await mapLimit(dbx, await listEstablishments(ctx, dbx), 4, async ({ e }): Promise<PapersRow> => {
+  const ests = (await listEstablishments(ctx, dbx)).filter((r) => !opts.ids || opts.ids.includes(r.e.id));
+  const rows = await mapLimit(dbx, ests, 4, async ({ e }): Promise<PapersRow> => {
     // Sans filtre `only`, tous les modules seraient lus pour chaque restaurant.
     const b = await adminBoard(ctx, e.id, { only, now: opts.now, withOthers: true }, dbx);
     return { id: e.id, name: e.name, ...papersCount([...b.pieces, ...b.others]) };

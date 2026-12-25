@@ -3,6 +3,7 @@
  * du téléchargement (HACCP scellé, RH, affiches, DUERP, documents déposés). Rien n'est recopié ni gardé.
  * Droits de l'auteur du lien ou de l'utilisateur ; chaque dossier est audité et chaque fichier sensible tracé avant l'envoi.
  */
+import "@/lib/documents/pdf-rapide";
 import { embedPngSafe } from "@/lib/images/safe-image";
 import { decodeImage, uprightCanvas } from "@/lib/pdf-engine/helpers";
 import { jpegOrientation } from "@/lib/pdf-engine/geometry";

@@ -17,6 +17,7 @@ import { contractWarnings } from "@/lib/team/contract-checks";
 import { transferTargets } from "@/lib/services/team/employee-transfer";
 import { logged } from "@/lib/fallback";
 import { TABS, TabKey } from "./fiche-format";
+import { estRefus } from "@/lib/errors";
 
 /** Données de la fiche salarié, lues une fois pour la page et ses sections (ARC-03, v0.621). Code déplacé de page.tsx. */
 export async function loadEmployeeView(
@@ -32,7 +33,9 @@ export async function loadEmployeeView(
   let data;
   try {
     data = await getEmployee(s.ctx, id, { reveal: sp.voir === "1" });
-  } catch {
+  } catch (e) {
+    // Panne : l'écran d'erreur propose de réessayer ; « page introuvable » faisait croire la fiche supprimée (C12-089).
+    if (!estRefus(e)) throw e;
     notFound();
   }
   // Fiche ouverte par un membre qui voit les données RH sensibles (NIR, IBAN, santé, salaires) : consultation tracée

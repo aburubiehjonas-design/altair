@@ -5,6 +5,7 @@ import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { visibleFields, type VariableRow } from "@/lib/team/month-close";
 import { requestIp } from "@/lib/web/request-ip";
+import { fileFailure } from "@/lib/http/file-failure";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
       : await monthVariables(s.ctx, est, month);
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
-    return new Response("Introuvable", { status: 404 });
+    return fileFailure(e, "rh/fin-de-mois/variables", "Introuvable");
   }
   const fields = visibleFields(hasPermission(s.ctx, "team.sensitive"));
   const bytes = xlsxDoc(

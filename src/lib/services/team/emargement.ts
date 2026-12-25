@@ -10,6 +10,7 @@ import { groupBy } from "@/lib/cache/memo";
 import { plannedVu } from "@/lib/team/planning";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { mapLimit } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -466,9 +467,10 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
     throw new EmargementError("Valider l'émargement demande le droit de gérer le planning.");
   if (!items.length) throw new EmargementError("Cochez au moins un shift.");
   if (items.length > 200) throw new EmargementError("200 shifts au plus en une fois.");
-  let validated = 0;
-  const failed: { shiftId: string; message: string }[] = [];
-  for (const raw of items) {
+  // Quatre shifts à la fois (audit vitesse, tour 21) : « Tout valider » en fin de mois en envoie plusieurs centaines. Le même
+  // shift envoyé deux fois garde l'ordre d'avant : la deuxième validation retrouve la première.
+  const limit = new Set(items.map((x) => x?.shiftId)).size === items.length ? 4 : 1;
+  const refusals = await mapLimit(dbx, items, limit, async (raw) => {
     try {
       const v = itemSchema.parse(raw);
       await validateShift(
@@ -485,11 +487,13 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
         dbx,
         v.vu,
       );
-      validated++;
+      return null;
     } catch (e) {
-      failed.push({ shiftId: String(raw?.shiftId ?? ""), message: raisonLisible(e, PANNE) });
+      return { shiftId: String(raw?.shiftId ?? ""), message: raisonLisible(e, PANNE) };
     }
-  }
+  });
+  const failed = refusals.filter((r) => r !== null);
+  const validated = items.length - failed.length;
   return { validated, errors: await namedRefusals(ctx, failed, dbx), failed: failed.map((x) => x.shiftId) };
 }
 

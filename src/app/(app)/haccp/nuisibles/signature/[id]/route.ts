@@ -2,6 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personalPhotoHeaders } from "@/lib/services/haccp/photo-proof";
 import { readVisitSignature } from "@/lib/services/haccp/pest-control";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Signature tracée du technicien (PNG). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -14,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return new Response(new Uint8Array(png), {
       headers: personalPhotoHeaders("image/png"),
     });
-  } catch {
-    return new Response("Signature introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "haccp/nuisibles/signature", "Signature introuvable");
   }
 }

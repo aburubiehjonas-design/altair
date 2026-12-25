@@ -356,6 +356,7 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
       if (kept) out.read++;
     } catch (err) {
       out.failed++;
+      if (!(err instanceof MetaError)) console.error("[publicités] lecture", err);
       const msg = err instanceof MetaError ? err.message : "Lecture impossible pour le moment.";
       const stop = err instanceof MetaError && !err.retryable;
       await dbx

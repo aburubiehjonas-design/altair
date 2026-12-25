@@ -4,6 +4,7 @@
  * v0.409 : texte long sur plusieurs pages (rien n'est coupé), références légales, QR codes vers le texte officiel à jour et
  * ligne « Date et signature » quand la loi la demande.
  */
+import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";

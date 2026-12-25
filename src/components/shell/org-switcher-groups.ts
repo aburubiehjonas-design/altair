@@ -15,6 +15,8 @@ export function filterSwitchGroups(groups: SwitchGroup[], query: string, current
     s
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[’‘ʼ]/g, "'")
+      .replace(/\s+/g, " ")
       .toLowerCase();
   const q = norm(query.trim());
   if (!q) return groups;

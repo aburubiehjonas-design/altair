@@ -3,6 +3,7 @@
  * exemplaire. Imprimable depuis un iPad ou un iPhone en AirPrint (QL-820NWB, QL-1110NWB) ou depuis un ordinateur
  * (pilote Brother, « taille réelle »). Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";

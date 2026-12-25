@@ -8,6 +8,7 @@
  * fiche est apparue sur chaque recherche, mois par mois, tel que Google l'annonce (valeur exacte, ou « moins de N »).
  */
 import { placeName } from "@/lib/google-posts/rules";
+import { cuisineWord } from "./rules";
 import { THEMES, isBranded } from "./weekly";
 import { plainText, textCovers, tokens } from "./words";
 
@@ -170,7 +171,7 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
     if (city && city !== at) add(`restaurant ${city}`, "quartier");
   }
   for (const c of i.cuisines.slice(0, 5)) {
-    const x = clean(c);
+    const x = cuisineWord(c);
     if (!x) continue;
     add(at ? `restaurant ${x} ${at}` : `restaurant ${x}`, "cuisine");
     if (city) add(`${x} ${city}`, "cuisine");
