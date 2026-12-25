@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addContract, endContract } from "@/lib/services/team/team-contrats";
@@ -8,6 +8,8 @@ import { setEmployeeArchived, shiftsLeftAfterExit } from "@/lib/services/team/te
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { punch } from "@/lib/services/team/clock";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { leaveDetail } from "@/lib/services/team/leave";
+import { payrollMonth } from "@/lib/services/team/payroll";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
@@ -204,6 +206,32 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     // Réembauché ce jour-là : le service est de nouveau attendu.
     await addContract(A.ctx, e.id, { ...cdi, startDate: "2026-10-12" });
     expect(await counted()).toHaveLength(4);
+  });
+
+  it("congé resté au planning après le départ : hors de l'export de paie et du solde de congés (C02-180)", async () => {
+    const e = await employee();
+    for (const date of ["2026-10-08", "2026-10-20", "2026-10-21"])
+      await db.insert(schema.planningAbsences).values({
+        organizationId: A.org.id,
+        employeeId: e.id,
+        date,
+        kind: "conge_paye",
+        createdBy: A.ctx.userId,
+      });
+    const read = async () => {
+      const { rows } = await payrollMonth(A.ctx, est, "2026-10");
+      const { row } = (await leaveDetail(A.ctx, e.id, { today: "2026-11-02" }))!;
+      return { paie: rows.find((r) => r.employee.id === e.id)?.absences.conge_paye, solde: Number(row.cp!.total) };
+    };
+    const before = await read();
+    expect(before.paie).toBe(3);
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-10", endReason: "demission" });
+    const after = await read();
+    expect(after.paie).toBe(1);
+    await db
+      .delete(schema.planningAbsences)
+      .where(and(eq(schema.planningAbsences.employeeId, e.id), gt(schema.planningAbsences.date, "2026-10-10")));
+    expect(await read()).toEqual(after); // le même solde qu'en retirant ces congés à la main
   });
 
   it("fiche d'un salarié sorti : les shifts posés après son départ restent signalés (C02-175)", async () => {

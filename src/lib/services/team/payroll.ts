@@ -10,7 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { allFor } from "@/lib/db/concurrency";
 import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { restRules } from "@/lib/services/team/rest-settings";
-import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { payrollSpan } from "@/lib/team/payroll-span";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
@@ -282,6 +282,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
               // RH-04 (v0.542) : absences au mois civil (le cabinet fait les bulletins au mois civil), pas aux semaines.
               gte(schema.planningAbsences.date, `${month}-01`),
               lte(schema.planningAbsences.date, monthLast),
+              absenceWhileEmployed(),
             ),
           )
       ).filter((a) => {
@@ -403,6 +404,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             eq(schema.planningAbsences.kind, "conge_paye"),
             gte(schema.planningAbsences.date, from),
             lte(schema.planningAbsences.date, to),
+            absenceWhileEmployed(),
           ),
         )
     : [];

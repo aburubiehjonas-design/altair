@@ -12,7 +12,7 @@
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
@@ -325,6 +325,7 @@ async function computeHourBank(
             inArray(schema.planningAbsences.employeeId, ids),
             gte(schema.planningAbsences.date, yearStart),
             lte(schema.planningAbsences.date, yearEnd),
+            absenceWhileEmployed(),
           ),
         ),
     () =>

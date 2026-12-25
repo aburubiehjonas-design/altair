@@ -290,7 +290,10 @@ export async function ContratsTab({
           <KeyValues rows={contractRows(shown, rootOf(shown).startDate, canSeePay)} />
         ) : canManage && contracts.length > 0 && e.archivedAt ? (
           <div className="max-w-3xl space-y-4" data-after-exit>
-            <p className="text-sm text-muted">Le dernier contrat est terminé et le salarié est sorti des effectifs.</p>
+            <p className="text-sm text-muted">
+              Le dernier contrat est terminé et le salarié est sorti des effectifs. Les shifts et absences restés au
+              planning après cette date ne comptent ni dans la paie ni dans les congés, sauf un shift pointé ou validé.
+            </p>
             {shiftsLeft && (
               <Alert
                 tone="warning"

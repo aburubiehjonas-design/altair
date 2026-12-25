@@ -11,7 +11,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray, sql, 
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
@@ -354,6 +354,7 @@ async function payrollCostInputsUncached(
                 eq(schema.planningAbsences.kind, "conge_paye"),
                 gte(schema.planningAbsences.date, wide.from),
                 lte(schema.planningAbsences.date, wide.to),
+                absenceWhileEmployed(),
               ),
             ),
         () =>

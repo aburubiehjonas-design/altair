@@ -27,6 +27,10 @@ function fixed(condition: SQL): SQL {
   if (q.params.length) throw new Error("Condition variable : à ne pas figer.");
   return sql.raw(q.sql);
 }
+/** Salarié sorti des effectifs dont le dernier contrat s'est terminé avant ce jour (C02-179). */
+const leftBefore = (who: SQL, day: SQL) => sql`exists (select 1 from ${E} gone where gone.id = ${who}
+  and gone.archived_at is not null
+  and (select max(coalesce(k.end_date, '9999-12-31')) from ${K} k where k.employee_id = gone.id) < ${day})`;
 /** Demi-journée d'un pointage d'arrivée, à l'heure de Paris : matin de 5 h à 14 h, sinon après-midi et soir. */
 const clockHalf = sql`case when (ck.at at time zone 'Europe/Paris')::time >= '05:00'
   and (ck.at at time zone 'Europe/Paris')::time < '14:00' then 'matin' else 'apres_midi' end`;
@@ -56,10 +60,18 @@ const EXPECTED = fixed(
       and not exists (select 1 from ${C} ck where ck.employee_id = pa.employee_id and ck.day = pa.date
         and ck.status <> 'annule'
         and (pa.part = 'journee' or (ck.kind = 'in' and ${clockHalf} = pa.part))))
-    and not exists (select 1 from ${E} gone where gone.id = ${S.employeeId} and gone.archived_at is not null
-      and (select max(coalesce(k.end_date, '9999-12-31')) from ${K} k where k.employee_id = gone.id) < ${S.date}
-      and not exists (select 1 from ${C} ck where ck.employee_id = gone.id and ck.day = ${S.date}
+    and (not ${leftBefore(sql`${S.employeeId}`, sql`${S.date}`)}
+      or exists (select 1 from ${C} ck where ck.employee_id = ${S.employeeId} and ck.day = ${S.date}
         and ck.status <> 'annule'))))`,
+);
+
+/**
+ * Absence posée pendant l'emploi (C02-180). Un congé resté au planning après le départ partait dans l'export de paie et
+ * diminuait le solde de congés à payer au salarié sorti.
+ */
+export const absenceWhileEmployed = (): SQL => WHILE_EMPLOYED;
+const WHILE_EMPLOYED = fixed(
+  sql`not ${leftBefore(sql.raw(`"planning_absences"."employee_id"`), sql.raw(`"planning_absences"."date"`))}`,
 );
 
 /**
