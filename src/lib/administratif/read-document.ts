@@ -17,7 +17,7 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
   ["statuts", [/statuts (de la societe|constitutifs|mis a jour)/, /assemblee generale/, /^statuts/]],
   ["bail", [/bail commercial/, /\bbailleur\b/, /\bpreneur\b/]],
   ["assur", [/attestation d.?assurance/, /multirisque/, /responsabilite civile professionnelle/]],
-  ["licence", [/licence (iv|4|iii|3)\b/, /debit de boissons/, /petite licence/]],
+  ["licence", [/licence (iv|4|iii|3|restaurant)\b/, /debit de boissons/, /petite licence/]],
   ["permis", [/permis d.?exploitation/]],
   ["voirie", [/droits? de voirie/, /redevance.{0,40}domaine public/]],
   ["terr", [/autorisation.{0,40}terrasse/, /occupation (temporaire )?du domaine public/, /\bterrasse\b/]],
@@ -27,17 +27,23 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
   // « À annexer au registre de sécurité » est écrit sur presque tous les rapports : ce n'est pas le registre.
   ["secu", [/(?<!\b(?:au|dans le|dans votre|sur le) )registre de securite/]],
   ["ext", [/extincteurs?/]],
-  ["hotte", [/ramonage/, /degraissage/, /\bhotte\b/]],
+  ["hotte", [/ramonage/, /degraissage/, /\bhotte\b/, /(?:nettoyage|entretien).{0,40}\bextraction\b/]],
   ["gaz", [/installations? (de )?gaz/, /appareils de cuisson/]],
   ["elec", [/installations? electriques?/, /verification electrique/, /\bq18\b/]],
   ["access", [/registre public d.?accessibilite/, /accessibilite/]],
   ["ddpp", [/13984/, /denrees animales/]],
-  ["hyg", [/hygiene alimentaire/]],
+  ["hyg", [/hygiene alimentaire/, /formation.{0,30}\bhaccp\b/]],
+  ["pms", [/plan de maitrise sanitaire/]],
   ["nuis", [/deratisation/, /desinsectisation/, /nuisibles/]],
   ["caisse", [/logiciel.{0,30}caisse/, /systeme de caisse/, /\bnf ?525\b/]],
   ["z", [/cloture de caisse/, /ticket z\b/]],
   ["compta", [/liasse fiscale/, /grand.?livre/, /\bbilan\b/, /compte de resultat/]],
   ["paie", [/bulletin de (paie|salaire)/, /declaration sociale nominative/]],
+  // Tenues par le module RH ou HACCP quand il est ouvert ; sans lui, elles se déposent ici.
+  ["rup", [/registre unique du personnel/]],
+  ["dpae", [/declaration prealable a l'embauche/, /\bdpae\b/]],
+  ["contrats", [/contrat de travail/]],
+  ["med", [/visite d'information et de prevention/, /avis d'(?:in)?aptitude/]],
   ["frais", [/notes? de frais/]],
   ["sacem", [/\bsacem\b/, /\bspre\b/]],
   ["cam", [/video ?protection/, /video ?surveillance/, /registre des traitements/]],
@@ -142,10 +148,10 @@ function titlePiece(body: string): string | null {
   return (at >= 0 ? firstPiece(body.slice(at, at + 120)) : null) ?? firstPiece(body.slice(0, 400));
 }
 
-/** Rapports de sécurité : la date qui compte est celle du contrôle, pas celle du papier (C06-134). */
-const CONTROLS = new Set(["avis", "alarme", "secu", "ext", "hotte", "gaz", "elec"]);
+/** Rapports de sécurité, passages nuisibles et enlèvements : la date qui compte est celle du contrôle, pas celle du papier (C06-134). */
+const CONTROLS = new Set(["avis", "alarme", "secu", "ext", "hotte", "gaz", "elec", "nuis", "huile", "bio"]);
 const ACT =
-  "(?:verification|visite|controle|entretien|passage|intervention|maintenance|inspection|ramonage|degraissage|nettoyage)s?";
+  "(?:verification|visite|controle|entretien|passage|intervention|maintenance|inspection|ramonage|degraissage|nettoyage|enlevement|collecte)s?";
 const DONE = String.raw`\bdates? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s? (?:le|les|du)\b|\b${ACT} du\b`;
 /** « Dernière vérification : 12/03/2025 », « prochain passage le … » : ni l'une ni l'autre n'est la date du contrôle. */
 const OTHER_VISIT = new RegExp(String.raw`\b(?:derni|preced|prochain)[a-z]*\b${GAP}${DATE}`, "g");

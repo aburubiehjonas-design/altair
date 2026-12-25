@@ -138,6 +138,21 @@ describe("modifier un document", () => {
     await setDocumentDates(A.ctx, id, { expiresOn: "2027-06-01" });
     expect((await getDocument(A.ctx, id, T)).noticeOn).toBeNull();
   });
+  it("contrat renouvelé : le préavis déjà passé de l'ancien contrat ne reste pas (C05-080)", async () => {
+    const { id } = await deposit("sacem", "sacem-1", { expiresOn: "2025-12-31" });
+    const edit = (noticeOn: string) =>
+      editDocument(A.ctx, id, { title: "Contrat Sacem", expiresOn: "2025-12-31", noticeOn, reminderDays: 30 });
+    await edit("2025-09-30");
+    // Même échéance, fichier mieux scanné : rien ne change.
+    const same = await deposit("sacem", "sacem-2", { expiresOn: "2025-12-31", mode: "remplacer" });
+    expect(same.noticeEnded).toBe(false);
+    expect((await getDocument(A.ctx, id, T)).noticeOn).toBe("2025-09-30");
+    const renewed = await deposit("sacem", "sacem-3", { expiresOn: "2099-12-31", mode: "remplacer" });
+    expect(renewed).toMatchObject({ id, noticeEnded: true });
+    expect((await getDocument(A.ctx, id, T)).noticeOn).toBeNull();
+    const p = (await adminBoard(A.ctx, est, { only: ["sacem"] })).pieces.find((x) => x.code === "sacem")!;
+    expect(p.detail).not.toContain("préavis");
+  });
   it("droits, voisin et délai hors bornes", async () => {
     const { id } = await deposit("autre", "x".repeat(140));
     expect((await getDocument(A.ctx, id, T)).title).toHaveLength(120);

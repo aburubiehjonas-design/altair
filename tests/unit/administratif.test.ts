@@ -271,6 +271,27 @@ describe("lecture d'un document déposé", () => {
     expect(piece(`Registre de sécurité. Installations électriques, hotte et ramonage. ${cite}`)).toBe("secu");
     expect(piece("Bon d'intervention extincteurs. Le preneur et le bailleur sont informés.")).toBe("ext");
   });
+  it("papiers mal reconnus : licence restaurant, formation, extraction, papiers d'équipe (C05-078)", () => {
+    const piece = (t: string) => guessDocument(t, "scan.pdf").piece;
+    expect(piece("Récépissé de déclaration. Licence restaurant.")).toBe("licence");
+    expect(piece("Certificat de formation HACCP")).toBe("hyg");
+    expect(piece("Plan de maîtrise sanitaire du restaurant")).toBe("pms");
+    expect(piece("Attestation de nettoyage du réseau d'extraction de cuisine")).toBe("hotte");
+    expect(piece("Contrat de travail à durée indéterminée. Un bilan est fait chaque année.")).toBe("contrats");
+    expect(piece("Accusé de réception de la déclaration préalable à l'embauche")).toBe("dpae");
+    expect(piece("Registre unique du personnel")).toBe("rup");
+    expect(piece("Attestation de suivi. Visite d'information et de prévention")).toBe("med");
+    // Un bulletin cite souvent le contrat : il reste un bulletin.
+    expect(piece("Bulletin de paie. Contrat de travail : CDI")).toBe("paie");
+  });
+  it("passage nuisibles, enlèvement d'huiles ou de biodéchets : la date est celle du passage (C05-078)", () => {
+    const issued = (t: string) => guessDocument(t, "scan.pdf").issuedOn;
+    expect(issued("Bon d'intervention dératisation. Passage du 03/03/2026. Prochain passage : 03/06/2026")).toBe(
+      "2026-03-03",
+    );
+    expect(issued("Huiles alimentaires usagées. Date d'enlèvement : 12/02/2026")).toBe("2026-02-12");
+    expect(issued("Biodéchets, collecte du 05/01/2026")).toBe("2026-01-05");
+  });
   it("une date isolée n'est jamais prise pour une échéance ; une photo ne donne que son nom", () => {
     expect(guessDocument("Vérification des extincteurs 12/03/2026", "scan.pdf")).toMatchObject({
       piece: "ext",
