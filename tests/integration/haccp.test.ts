@@ -11,6 +11,7 @@ import {
   getReceptionControl,
   readReceptionPhoto,
   haccpDashboard,
+  temperatureTotals,
   listEquipment,
   listReadings,
   listReceptionControls,
@@ -235,6 +236,13 @@ describe("tableau de bord", () => {
     );
     expect(s!.temperatures.last).toEqual(new Date(rows[0]!.last));
     expect(s!.temperatures.freshness).toBe("ok");
+    // Le Suivi affiche le nombre de relevés (la page tombait quand il manquait).
+    const { rows: n } = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from temperature_readings where establishment_id = ${est} and cancelled_at is null`,
+    );
+    expect(n[0]!.n).toBeGreaterThan(0);
+    expect((await temperatureTotals(A.ctx, [est])).get(est)).toBe(n[0]!.n);
+    await expect(temperatureTotals(B.ctx, [est])).rejects.toThrow();
     expect(s!.today.expected).toBe(3);
     expect(s!.today.equipment).toBe(2);
     expect(s!.receptions.total).toBe(1);

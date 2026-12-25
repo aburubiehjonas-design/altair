@@ -1649,6 +1649,26 @@ export type HaccpEstablishmentStatus = {
   nonConform: { temperatures: number; receptions: number };
 };
 
+/** Nombre de relevés de chaque établissement depuis le début : lu par le seul Suivi, qui l'affiche. */
+export async function temperatureTotals(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return new Map<string, number>();
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const r = schema.temperatureReadings;
+  const rows = await dbx
+    .select({ id: r.establishmentId, n: sql<number>`count(*)::int` })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        inArray(r.establishmentId, establishmentIds),
+        isNull(r.cancelledAt),
+      ),
+    )
+    .groupBy(r.establishmentId);
+  return new Map(rows.map((x) => [x.id, x.n]));
+}
+
 export async function haccpDashboard(
   ctx: AccessContext,
   establishmentIds: string[],
