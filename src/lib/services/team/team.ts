@@ -57,7 +57,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { noticeIbanChange } from "@/lib/services/account/security-alerts";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
-import { belowSmic } from "@/lib/team/minimum-wage";
+import { belowMinimum } from "@/lib/team/minimum-wage";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { offboardEmployee, type ExitOutcome } from "@/lib/services/team/employee-exit";
 import { moveEmployee } from "@/lib/services/team/employee-move";
@@ -598,35 +598,32 @@ export async function updateEmployee(
   inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "team.manage");
-  const before = await loadEmployee(ctx, id, dbx);
-  if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
-  const data = employeeSchema.parse(fusionner(input, before as Partial<EmployeeInput>, inchanges));
-  await requireEstablishment(ctx, data.establishmentId, dbx);
-  // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
-  const sensitive = seesHrSensitive(ctx);
-  if (inAssistance()) {
-    data.socialSecurity = undefined;
-    data.iban = undefined;
-    data.medicalVisitNextDue = undefined;
-  }
-  if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined))
-    throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
-  if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
-  const nir = sealSensitive("nir", data.socialSecurity),
-    iban = sealSensitive("iban", data.iban);
-  const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...all } = data;
-  // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
-  const fields = sensitive ? withWorkPermits(all) : withoutHrSensitive(all);
+  const vu = await loadEmployee(ctx, id, dbx);
+  if (!vu) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
-    // Fiche tenue : deux changements d'établissement passent l'un après l'autre, chacun depuis l'établissement réel.
-    const [held] = await tx
-      .select({ establishmentId: schema.employees.establishmentId })
-      .from(schema.employees)
-      .where(eq(schema.employees.id, id))
-      .for("no key update");
-    if (!held) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
-    const now = held.establishmentId;
-    const seen = etablissementVu || before.establishmentId;
+    // Fiche tenue : deux changements d'établissement passent l'un après l'autre, chacun depuis l'établissement réel, et les
+    // cases non touchées gardent ce qu'un collègue vient d'enregistrer (C12-100).
+    const [before] = await tx.select().from(schema.employees).where(eq(schema.employees.id, id)).for("no key update");
+    if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
+    const data = employeeSchema.parse(fusionner(input, before as Partial<EmployeeInput>, inchanges));
+    await requireEstablishment(ctx, data.establishmentId, tx as unknown as DB);
+    // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
+    const sensitive = seesHrSensitive(ctx);
+    if (inAssistance()) {
+      data.socialSecurity = undefined;
+      data.iban = undefined;
+      data.medicalVisitNextDue = undefined;
+    }
+    if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined))
+      throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
+    if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
+    const nir = sealSensitive("nir", data.socialSecurity),
+      iban = sealSensitive("iban", data.iban);
+    const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...all } = data;
+    // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
+    const fields = sensitive ? withWorkPermits(all) : withoutHrSensitive(all);
+    const now = before.establishmentId;
+    const seen = etablissementVu || vu.establishmentId;
     const movedSince = seen !== now && data.establishmentId !== now;
     if (movedSince && data.establishmentId !== seen)
       throw new TeamError(
@@ -642,14 +639,7 @@ export async function updateEmployee(
     const access =
       fields.establishmentId === now
         ? null
-        : await moveEmployee(
-            tx,
-            ctx,
-            { ...before, establishmentId: now },
-            fields.establishmentId,
-            todayParis(),
-            (m) => new TeamError(m),
-          );
+        : await moveEmployee(tx, ctx, before, fields.establishmentId, todayParis(), (m) => new TeamError(m));
     const [row] = await tx
       .update(schema.employees)
       .set({
@@ -1748,6 +1738,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
     }
     return merged;
   };
+  const t = today();
   // Une ligne par embauche (contrat initial) et par établissement où elle s'est déroulée ; sortie = fin de la dernière
   // version (avenants compris) ou veille de la mutation.
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
@@ -1772,7 +1763,12 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
             /** Arrivé ou parti par mutation (mention au registre). */
             transfer:
               entry !== root.c.startDate ? ("arrivee" as const) : exit !== chainEnd ? ("depart" as const) : null,
-            lastPosition: last.c.position,
+            /** Emploi, qualification et durée du travail à l'entrée, puis à chaque avenant déjà en vigueur ici (C02-134). */
+            steps: jobSteps(
+              versions.map((v) => v.c),
+              entry,
+              exit !== null && exit < t ? exit : t,
+            ),
           },
         ];
       });
@@ -1780,21 +1776,38 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
     .sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.e.registryNumber - b.e.registryNumber);
 }
 
+/** Versions d'un contrat en vigueur entre l'entrée et `until` (la première est celle du jour d'entrée). */
+function jobSteps(versions: (typeof schema.employeeContracts.$inferSelect)[], entry: string, until: string) {
+  const sorted = [...versions].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const first = sorted.filter((v) => v.startDate <= entry).at(-1) ?? sorted[0]!;
+  return [first, ...sorted.filter((v) => v.startDate > entry && v.startDate <= until)].map((v, i) => ({
+    from: i ? v.startDate : entry,
+    kind: v.kind,
+    position: v.position,
+    level: v.level,
+    step: v.step,
+    category: v.category,
+    weeklyHours: v.weeklyHours,
+  }));
+}
+
 const addDaysIso = (d: string, n: number) =>
   new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /**
- * Salariés actifs dont le contrat en cours est payé sous le SMIC horaire brut (aide, voir src/lib/team/minimum-wage.ts).
+ * Salariés actifs dont le contrat en cours est payé sous le SMIC ou sous le minimum HCR de leur niveau (aide, voir
+ * src/lib/team/minimum-wage.ts).
  * Pour le centre d'alertes : nom, taux constaté et lien vers la fiche.
  */
-export async function belowSmicEmployees(
+export async function belowMinimumEmployees(
   ctx: AccessContext,
   establishmentIds: string[],
   today: string,
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!establishmentIds.length) return [];
+  // Le message écrit le taux horaire : seulement pour qui lit la paie sur la fiche (droits réglés personne par personne).
+  if (!establishmentIds.length || !canReadPayroll(ctx)) return [];
   const e = schema.employees,
     c = schema.employeeContracts;
   const rows = await dbx
@@ -1821,7 +1834,7 @@ export async function belowSmicEmployees(
   const current = new Map<string, (typeof rows)[number]>();
   for (const r of rows) current.set(r.id, r); // le dernier commencé l'emporte
   return [...current.values()].flatMap((r) => {
-    const below = belowSmic(r.c, r.birthDate, today);
+    const below = belowMinimum(r.c, r.birthDate, today);
     return below ? [{ id: r.id, name: `${r.firstName} ${r.lastName || r.birthName}`.trim(), ...below }] : [];
   });
 }

@@ -17,9 +17,10 @@
  * - Les comptes utilisateurs restent ; seuls leurs accès à cet établissement disparaissent.
  */
 import { memeNom } from "@/lib/platform/texte";
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
+import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -633,6 +634,12 @@ export async function purgeScope(tx: Tx, root: PurgeRoot, scope: string[]) {
   uuidArray(scope);
   const cancelled = await purgeCancelledTransfers(tx, scope);
   await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${scope.join(",")}, true)`);
+  // Prénoms des salariés sur les comptes de ces tablettes : ils restaient après l'effacement du restaurant (C14-130).
+  const devices = await tx
+    .select({ id: schema.tabletDevices.id })
+    .from(schema.tabletDevices)
+    .where(inArray(schema.tabletDevices.establishmentId, scope));
+  await forgetTabletPeople(tx, root.organizationId, { deviceIds: devices.map((d) => d.id) });
   const { counts, blockers } = await walk(tx, root, scope, "delete");
   if (cancelled) counts.set("stock_transfers", (counts.get("stock_transfers") ?? 0) + cancelled);
   await tx.execute(sql`SELECT set_config('altair.purge_establishment', '', true)`);

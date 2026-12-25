@@ -3,6 +3,25 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "compter-un-produit-en-litres": [
+    "passer un produit en litres",
+    "changer l'unité",
+    "changer l'unité pendant un inventaire",
+    "passer un fût en litres",
+  ],
+  "renouveler-une-periode-dessai": ["renouveler une période d'essai", "prolonger l'essai"],
+  "faire-un-avertissement": [
+    "faire un avertissement",
+    "qui voit les avertissements d'un salarié",
+    "sanctionner un salarié",
+  ],
+  "noter-une-depense-a-venir": [
+    "ajouter un flux prévu",
+    "prévoir une dépense exceptionnelle",
+    "ajouter une rentrée d'argent prévue",
+  ],
+  "savoir-si-un-email-est-parti": ["des emails pas remis", "renvoyer les emails en échec", "les emails vus comme spam"],
+  "retirer-un-frigo": ["ne plus suivre un frigo", "supprimer un frigo", "remettre un frigo en service"],
   "archiver-un-fournisseur": ["archiver un fournisseur", "supprimer un fournisseur"],
   "controler-les-bulletins": ["vérifier un bulletin de paie", "contrôle des bulletins", "bulletin non reconnu"],
   "imprimer-le-registre-des-accidents": [
@@ -73,7 +92,7 @@ const QUESTIONS: Record<string, string[]> = {
   "comparer-avec-le-comptable": ["écart avec le comptable"],
   "rouvrir-une-panne": ["rouvrir une panne", "devis mal saisi", "panne pas réparée"],
   "comparer-son-instagram": ["comparer mon instagram"],
-  "valider-une-publication": ["publication à valider"],
+  "valider-une-publication": ["publication en retard", "publication à valider"],
   "preparer-une-campagne-du-groupe": ["campagne du groupe"],
   "ajouter-une-hotte": ["ajouter une hotte"],
   "personnaliser-laccueil": ["personnaliser l'accueil", "masquer mise en place"],
@@ -82,7 +101,7 @@ const QUESTIONS: Record<string, string[]> = {
   "voir-ce-que-coutent-les-reparations": ["combien m'ont coûté les pannes"],
   "commander-pour-plusieurs-restaurants": ["le fournisseur a confirmé"],
   "convertir-les-heures-sup-en-repos": ["heures sup converties en repos", "repos compensateur"],
-  "verifier-une-facture-recue": ["vérifier une facture pdf"],
+  "verifier-une-facture-recue": ["tva mal lue facture", "vérifier une facture pdf"],
   "numeroter-ou-marquer-un-pdf": ["filigrane", "numéroter les pages d'un pdf"],
   "relancer-une-publication": ["publication refusée par instagram", "publication instagram pas partie"],
   "retirer-un-equipement": ["machine remplacée", "équipement vendu"],
@@ -110,7 +129,7 @@ const QUESTIONS: Record<string, string[]> = {
   "prevenir-un-fournisseur-paye": ["prevenir un fournisseur qu'il est payé"],
   "surveiller-son-budget-publicite": ["budget pub"],
   "trouver-quoi-publier": ["quoi poster"],
-  "lire-ses-statistiques-instagram": ["statistiques instagram", "combien d'abonnés"],
+  "lire-ses-statistiques-instagram": ["vues de mes stories", "statistiques instagram", "combien d'abonnés"],
   "ranger-les-ventes-par-famille": ["ventes par famille"],
   "reperer-le-stock-qui-dort": ["stock qui dort", "trop de stock"],
   "ajouter-les-photos-des-produits": ["photos des produits"],
@@ -179,7 +198,7 @@ const QUESTIONS: Record<string, string[]> = {
   "enregistrer-des-horaires-types": ["horaires types"],
   "deposer-ses-modeles-de-contrat": ["utiliser mon contrat word"],
   "regler-les-seuils-de-stock": ["etre prevenu quand il y a plus de lait", "alerte stock bas"],
-  "creer-un-produit": ["changer l'unité", "kilo ou pièce", "creer un article", "nouveau produit"],
+  "creer-un-produit": ["kilo ou pièce", "creer un article", "nouveau produit"],
   "repondre-aux-commentaires": ["repondre a un commentaire instagram"],
   "choisir-ses-mots-cles": ["etre premier sur google"],
   "changer-ses-horaires-google": [
@@ -234,7 +253,7 @@ const QUESTIONS: Record<string, string[]> = {
   "enregistrer-un-depart": [
     "rupture conventionnelle",
     "abandon de poste",
-    "periode essai",
+    "fin de periode essai",
     "mon cuisinier demissionne",
     "licencier quelqu'un",
     "fin de contrat",
@@ -268,6 +287,7 @@ const QUESTIONS: Record<string, string[]> = {
   "publier-le-planning": ["envoyer le planning par whatsapp"],
   "installer-la-pointeuse": ["badgeuse sur ipad", "code de la pointeuse", "la pointeuse marche pas"],
   "recevoir-une-livraison": [
+    "coche verte livraison",
     "reliquat de commande",
     "livraison en deux fois",
     "livraison en retard",
@@ -309,6 +329,7 @@ const QUESTIONS: Record<string, string[]> = {
   "lancer-une-carte-de-fidelite": ["ajouter un tampon", "points fidelite", "carte de fidelite"],
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
   "modifier-un-pdf": [
+    "corriger un texte dans un pdf",
     "pdf avec mot de passe",
     "extraire les images",
     "pdf en excel",
@@ -354,6 +375,8 @@ const QUESTIONS: Record<string, string[]> = {
     "enlever l'acces d'un ancien",
   ],
   "choisir-ses-notifications": [
+    "prévenir quand un cdd se termine",
+    "couper les échéances de l'équipe",
     "mon téléphone sonne trop",
     "notification sur iphone",
     "son de notification",
@@ -435,6 +458,7 @@ const QUESTIONS: Record<string, string[]> = {
   "montrer-les-allergenes": ["menu allergenes", "gluten"],
   "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
   "demander-un-chiffre": [
+    "comparer deux périodes",
     "qu'est-ce qui se vend le mieux le soir",
     "quel produit me coûte le plus cher",
     "combien je perds si je ferme une semaine",
@@ -520,6 +544,7 @@ describe("aide : questions tapées en plein service", () => {
     ["période d'essai", "voir-mon-contrat"],
     ["date de fin de contrat", "voir-mon-contrat"],
     ["je me suis marié", "changer-mes-coordonnees"],
+    ["scanner la borne", "pointer-avec-mon-telephone"],
     ["pointer sans réseau", "pointer-avec-mon-telephone"],
     ["oublié de pointer", "prevenir-dun-retard"],
     ["deces dans la famille", "demander-une-absence"],

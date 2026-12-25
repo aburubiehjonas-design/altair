@@ -727,4 +727,27 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     needs: ["haccp.view", "haccp.manage"],
     words: ["changer de prestataire", "nouveau prestataire", "nouveau contrat dératisation"],
   },
+  {
+    slug: "retirer-un-frigo",
+    area: "haccp",
+    title: "Ne plus suivre un frigo",
+    steps: [
+      "Trouvez l'équipement dans la liste et touchez « Supprimer ».",
+      "Ses anciens relevés restent dans les registres.",
+      "Il revient en service ? Touchez « Retirés », puis « Réactiver » sur sa ligne.",
+    ],
+    tip: "Il est seulement en panne ? Signalez la panne au lieu de le supprimer.",
+    href: "/haccp/equipements",
+    open: "Équipements",
+    needs: ["haccp.view", "haccp.manage"],
+    words: [
+      "supprimer un frigo",
+      "enlever un frigo",
+      "ne plus suivre un frigo",
+      "retirer un frigo",
+      "remettre un frigo",
+      "frigo en service",
+      "frigo vendu",
+    ],
+  },
 ];

@@ -223,6 +223,10 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         text: "Contrat, mutuelle, transport, documents : le dossier de chacun au même endroit, avec signature en ligne.",
       },
       { title: "Congés et compteurs", text: "Congés payés, absences et acomptes suivis sans tableur." },
+      {
+        title: "Échéances de l'équipe",
+        text: "Fin de période d'essai ou de contrat, DPAE à faire, visite médicale en retard : le responsable reçoit une notification.",
+      },
       { title: "Registre unique du personnel", text: "Tenu à jour à partir des fiches, exportable." },
       {
         title: "Export mensuel pour le comptable",
@@ -383,7 +387,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
     features: [
       {
         title: "Avis Google",
-        text: "Note moyenne, avis à traiter et réponses préparées, publiées automatiquement si vous l'activez, note par note.",
+        text: "Note moyenne, avis à traiter et réponses préparées, publiées automatiquement si vous l'activez, note par note. Un avis grave attend toujours votre relecture.",
       },
       {
         title: "Fiche, actualités et réservations Google",
@@ -563,11 +567,11 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Affichage obligatoire",
-        text: "Les affiches se remplissent avec les informations de votre établissement. Vous imprimez, vous notez ce qui est au mur.",
+        text: "Les affiches se remplissent avec les informations de votre établissement. Vous imprimez, vous notez ce qui est au mur. Un prix ou un horaire change ? L'affiche passe « À réimprimer ».",
       },
       {
         title: "Registre de sécurité",
-        text: "Contrôles, exercices d'évacuation, extincteurs et alarmes : une ligne par geste. ALTAIR dit ce qui est à refaire et prépare le PDF pour la commission.",
+        text: "Contrôles, exercices d'évacuation, extincteurs et alarmes : une ligne par geste. ALTAIR lit la date du contrôle dans le rapport déposé, dit ce qui est à refaire et prépare le PDF pour la commission.",
       },
       {
         title: "Pannes et entretien",
@@ -741,6 +745,11 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   {
     q: "Faut-il installer quelque chose ?",
     a: "Non. ALTAIR fonctionne dans le navigateur, sur ordinateur, tablette et téléphone. Chaque module peut aussi s'installer comme une application, avec sa propre icône sur l'écran d'accueil.",
+  },
+  {
+    // Vérifié dans le code le 25/12/2026 : src/lib/haccp/offline-queue, kept-sends, borne de la Pointeuse, public/sw.js.
+    q: "Que se passe-t-il si Internet coupe ?",
+    a: "Le service continue. Relevés de température, nettoyage, listes de contrôle, pointages, réceptions et comptages d'inventaire restent sur l'appareil, puis partent au retour du réseau. Il suffit d'avoir ouvert la page avant la coupure. Un pointage fait sans réseau attend l'accord du responsable. Le reste, comme envoyer une commande à un fournisseur, demande une connexion.",
   },
   {
     q: "Comment apprendre à s'en servir ?",

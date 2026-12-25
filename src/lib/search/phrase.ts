@@ -60,11 +60,14 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
 const FAMILY_OF = new Map(FAMILY_WORDS.flatMap(([words, families]) => list(words).map((w) => [w, families] as const)));
 const DROPPED = new Set([...LINK_WORDS, ...MOMENTS, ...FAMILY_OF.keys()]);
 
+/** « d'huile » → « d huile », « aujourd'hui » inchangé. Sans regard en arrière : Safari 15 refuse tout le fichier qui en contient un. */
+const sansElision = (tout: string, mot: string) => (/^(?:[cdjlmnst]|qu)$/i.test(mot) ? `${mot} ` : tout);
+
 /** Nom ou date restant une fois les mots courants retirés, et familles citées ; null si la phrase n'en contient pas. */
 export function namedPart(q: string): { name: string; families: SearchFamily[] } | null {
   // « l'avis d'Alex » : l'apostrophe sépare deux mots ; « aujourd'hui » reste entier.
   const words = q
-    .replace(/(?<!\p{L})([cdjlmnst]|qu)['’]/giu, "$1 ")
+    .replace(/(\p{L}*)['’]/gu, sansElision)
     .split(/\s+/)
     .filter(Boolean);
   const key = wordKey;
@@ -98,7 +101,7 @@ const PERIOD_WORDS = new Set([
  */
 export function withoutPeriod(q: string): string | null {
   const words = q
-    .replace(/(?<!\p{L})([cdjlmnst]|qu)['’]/giu, "$1 ")
+    .replace(/(\p{L}*)['’]/gu, sansElision)
     .split(/\s+/)
     .filter(Boolean);
   const key = wordKey;

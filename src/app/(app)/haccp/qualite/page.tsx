@@ -26,7 +26,8 @@ import {
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtDateTime } from "@/lib/format/date-heure";
-import { recordDishCheckAction, setDishTargetAction } from "./actions";
+import { recordDishCheckAction } from "./actions";
+import { DishTargets } from "./dish-targets";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Contrôle qualité des plats" };
@@ -35,8 +36,6 @@ const minus = (iso: string, n: number) =>
 const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 const radio =
   "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-btn border border-border px-3 py-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft";
-const small =
-  "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function QualitePage({
   searchParams,
@@ -181,65 +180,7 @@ export default async function QualitePage({
             {canTarget && (
               <Card className="min-w-0">
                 <CardTitle hint="Poids d'une portion servie, tolérance et dressage attendu">Cibles par plat</CardTitle>
-                <ul className="divide-y divide-border text-sm">
-                  {dishes.map((d) => (
-                    <li key={d.id} className="py-2">
-                      <details>
-                        <summary className="flex cursor-pointer flex-wrap justify-between gap-2">
-                          <span className="font-medium">{d.name}</span>
-                          <span className="text-xs text-muted">
-                            {d.portionWeightG
-                              ? `${d.portionWeightG} g ± ${d.tolerancePct ?? DEFAULT_TOLERANCE_PCT} %`
-                              : "Pas de poids cible"}
-                          </span>
-                        </summary>
-                        <ActionForm
-                          action={setDishTargetAction}
-                          hidden={{ recipeId: d.id }}
-                          submit="Enregistrer"
-                          buttonClass={small}
-                          className="mt-2 space-y-2"
-                        >
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <Label htmlFor={`t-w-${d.id}`}>Poids (g)</Label>
-                              <Input
-                                id={`t-w-${d.id}`}
-                                name="portionWeightG"
-                                type="number"
-                                min={1}
-                                max={20000}
-                                defaultValue={d.portionWeightG ?? ""}
-                              />
-                            </div>
-                            <div>
-                              <Label htmlFor={`t-t-${d.id}`}>Tolérance (%)</Label>
-                              <Input
-                                id={`t-t-${d.id}`}
-                                name="tolerancePct"
-                                type="number"
-                                min={1}
-                                max={50}
-                                placeholder={String(DEFAULT_TOLERANCE_PCT)}
-                                defaultValue={d.tolerancePct ?? ""}
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <Label htmlFor={`t-p-${d.id}`}>Dressage attendu</Label>
-                            <Input
-                              id={`t-p-${d.id}`}
-                              name="platingStandard"
-                              maxLength={500}
-                              defaultValue={d.platingStandard ?? ""}
-                              placeholder="Ex. assiette creuse, viande à gauche, sauce à part"
-                            />
-                          </div>
-                        </ActionForm>
-                      </details>
-                    </li>
-                  ))}
-                </ul>
+                <DishTargets dishes={dishes} />
               </Card>
             )}
           </div>

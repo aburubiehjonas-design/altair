@@ -231,7 +231,7 @@ export default async function ReplyRulesPage({
           <Card data-auto-switch>
             <p className="text-sm text-muted">
               {ready ? (
-                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), un avis 1 ou 2 étoiles qui sort des reproches habituels (attente, prix, bruit, goût), dans une autre langue, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez."
+                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), un avis de 1 à 3 étoiles qui sort des reproches habituels (attente, prix, bruit, goût), dans une autre langue, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez."
               ) : isDemo ? (
                 "Organisation de démonstration : rien n'est publié sur Google."
               ) : (

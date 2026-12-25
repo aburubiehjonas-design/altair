@@ -10,6 +10,8 @@ import {
   requestProfileCorrection,
   updateMyContact,
 } from "@/lib/services/team/employee-space";
+import { CONTACT_FIELDS, readShownContact } from "@/lib/team/contact-shown";
+import { readShownAvailability } from "@/lib/team/availability";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/account/onboarding";
 import { TeamError } from "@/lib/services/team/team";
@@ -82,12 +84,9 @@ export async function updateMyContactAction(_p: FormState, f: FormData): Promise
     () =>
       updateMyContact(
         s.ctx,
-        Object.fromEntries(
-          ["phone", "addressLine", "postalCode", "city", "emergencyContact", "emergencyPhone"].map((k) => [
-            k,
-            str(f, k),
-          ]),
-        ),
+        Object.fromEntries(CONTACT_FIELDS.map((k) => [k, str(f, k)])),
+        undefined,
+        readShownContact(f.get("avant")),
       ),
     "Coordonnées enregistrées.",
     "/mon-planning/moi",
@@ -131,7 +130,7 @@ export async function saveMyAvailabilityAction(_p: FormState, f: FormData): Prom
     note: str(f, `note${w}`),
   }));
   return run(
-    () => saveMyAvailability(s.ctx, days),
+    () => saveMyAvailability(s.ctx, days, undefined, readShownAvailability(f.get("avant"))),
     "Disponibilités enregistrées : votre responsable les voit au planning.",
     "/mon-planning/disponibilites",
   );

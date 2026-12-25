@@ -134,6 +134,7 @@ export default async function HaccpHoursPage({
               Jours d&apos;ouverture
             </CardTitle>
             <ActionForm action={saveClosedWeekdaysAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
+              <OpenedSince />
               <fieldset className="grid gap-2 sm:grid-cols-2" data-mode-jours>
                 <legend className="sr-only">Comment savoir si l&apos;établissement est ouvert</legend>
                 <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">

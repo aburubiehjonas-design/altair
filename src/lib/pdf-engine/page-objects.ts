@@ -29,7 +29,7 @@ import { toPdfPoint } from "./annotate";
 import { PdfEngineError } from "./exec";
 import { pageView, type Box } from "./geometry";
 import { CONTENT_MAX_BYTES, contentBytes } from "./stream-bytes";
-import { glyphWidths } from "./text-edit";
+import { fontReads, glyphWidths } from "./text-edit";
 
 /** Repère PDF [a b c d e f] : un point (x, y) devient (ax + cy + e, bx + dy + f). */
 export type Matrix = [number, number, number, number, number, number];
@@ -222,12 +222,16 @@ export function stringBytes(b: Uint8Array, at: number): number[] {
   return out;
 }
 
+/** Lettres suivies une par une dans une page (un journal entier en compte 100 000). */
+export const MAX_GLYPHS = 300_000;
+
 /**
  * Textes écrits par un contenu de page, avec leur point de départ. `fonts` : chasses de chaque police de la page, pour
- * suivre aussi chaque lettre. Règle pure.
+ * suivre aussi chaque lettre, jusqu'à `MAX_GLYPHS` : un petit fichier peut en cacher des millions (C13-114). Règle pure.
  */
 export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null = () => null): TextShow[] {
   const out: TextShow[] = [];
+  let left = MAX_GLYPHS;
   const start = { ctm: ID, lead: 0, font: null as Widths | null, size: 0, letter: 0, word: 0, stretch: 1 };
   const stack: (typeof start)[] = [];
   let g = { ...start };
@@ -270,7 +274,7 @@ export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null 
       const from = mul(at, g.ctm);
       const { font, size } = g;
       let parts: TextShow["parts"] = null;
-      if (font && size) {
+      if (font && size && (left -= Math.ceil((o.end - o.start) / 2)) > 0) {
         parts = [];
         const shift = (kern: number) => (at = mul([1, 0, 0, 1, (-kern / 1000) * size * g.stretch, 0], at));
         for (const a of o.name === "TJ" ? o.args : o.args.slice(-1)) {
@@ -650,10 +654,11 @@ export function cutText(page: PDFPage, lines: FracBox[]): number {
   };
   const dict = page.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict);
   const known = new Map<string, Widths | null>();
+  const reads = fontReads();
   const widths = (name: string) => {
     if (!known.has(name)) {
       const f = dict?.lookup(PDFName.of(name));
-      known.set(name, f instanceof PDFDict ? glyphWidths(f) : null);
+      known.set(name, f instanceof PDFDict ? glyphWidths(f, reads) : null);
     }
     return known.get(name)!;
   };

@@ -1,7 +1,7 @@
 /**
- * Contrôle du SMIC à la saisie d'un contrat (aide, non bloquante). Les minima conventionnels HCR par niveau et échelon
- * ne sont pas contrôlés à l'enregistrement ; depuis la v0.211 ils servent au bouton « SMIC » du contrat (grille datée
- * ci-dessous, à vérifier avec l'expert-comptable, K-037).
+ * Contrôle du salaire minimum d'un contrat (aide, non bloquante) : le SMIC et, depuis le tour 41 de l'audit RH (C02-135), le
+ * minimum conventionnel HCR du niveau et de l'échelon, le plus élevé des deux (grille datée ci-dessous, à vérifier avec
+ * l'expert-comptable, K-037). Elle sert aussi au bouton « SMIC » du contrat.
  *
  * SMIC horaire brut en métropole, DATÉ (REG-004) : le contrôle et les calculs utilisent le montant en vigueur à la date
  * concernée. Sources vérifiées le 02/12/2026, 12,51 € revérifié le 05/12/2026 (entreprendre.service-public.gouv.fr, actualité A17008) :
@@ -41,6 +41,8 @@ export function smicOn(on: string): string | null {
  * branche », Juristique « Salaires des hôtels et cafés restaurants (HCR) en 2026 », Panoraveille « Salaires HCR : nouvelle grille
  * au 1er novembre 2026 » ; texte de l'arrêté sur Légifrance non relu. Depuis le 1er décembre 2026, tout le niveau I est sous le
  * SMIC (12,51 €) : c'est le SMIC qui s'applique (une grille n'est jamais indexée automatiquement sur le SMIC).
+ * Relue le 25/12/2026 : même grille sur la page du GHR au 1er décembre 2026 ; le Code du travail numérique confirme que le
+ * plus favorable du SMIC et du minimum conventionnel s'applique (code.travail.gouv.fr/contribution/1979-quel-est-le-salaire-minimum).
  * Mise à jour : ajouter une grille datée à chaque nouvel avenant étendu, sans modifier les grilles passées.
  */
 export const HCR_GRID_HISTORY: readonly {
@@ -61,6 +63,10 @@ export const HCR_GRID_HISTORY: readonly {
   },
 ];
 
+/** Avenant de la grille HCR en vigueur à une date ; null avant la première grille connue. */
+export const hcrReferenceOn = (on: string): string | null =>
+  HCR_GRID_HISTORY.filter((x) => x.from <= on).at(-1)?.reference ?? null;
+
 /** Minimum conventionnel HCR d'un niveau et d'un échelon à une date ; null si inconnu (pas de grille, niveau ou échelon absent). */
 export function hcrMinimumOn(
   level: string | null | undefined,
@@ -68,8 +74,7 @@ export function hcrMinimumOn(
   on: string,
 ): { hourlyGross: string; reference: string } | null {
   if (!level || !step) return null;
-  let g: (typeof HCR_GRID_HISTORY)[number] | null = null;
-  for (const x of HCR_GRID_HISTORY) if (x.from <= on) g = x;
+  const g = HCR_GRID_HISTORY.filter((x) => x.from <= on).at(-1);
   const v = g?.grid[level]?.[step];
   return g && v ? { hourlyGross: v, reference: g.reference } : null;
 }
@@ -120,6 +125,16 @@ export function weightedWeeklyHours(hours: D): D {
     .plus(D.max(0, hours.minus(43)).times("1.50"));
 }
 
+/** Taux horaire brut du contrat, arrondi au centime (12,5099 € saisi pour 12,51 € n'est pas signalé) ; null s'il n'est pas à contrôler. */
+function contractRate(c: WageContract): D | null {
+  if (NOT_CHECKED.has(c.kind)) return null;
+  let rate: D | null = null;
+  if (c.hourlyRateGross && new D(c.hourlyRateGross).gt(0)) rate = new D(c.hourlyRateGross);
+  else if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0))
+    rate = new D(c.monthlyGross).div(weightedWeeklyHours(new D(c.weeklyHours)).times(52).div(12));
+  return rate && rate.toDecimalPlaces(2, D.ROUND_HALF_UP);
+}
+
 /**
  * Taux horaire brut du contrat (le taux saisi, sinon salaire mensuel ÷ heures mensualisées majorées) s'il est inférieur
  * au SMIC en vigueur à la date `on`, sinon null. Mineur : plancher abattu (−20 % avant 17 ans, −10 % de 17 à 18 ans),
@@ -132,20 +147,38 @@ export function belowSmic(
   birthDate: string | null,
   on: string,
 ): { rate: string; smic: string } | null {
-  if (NOT_CHECKED.has(c.kind)) return null;
   const base = smicOn(on);
-  if (!base) return null;
-  let rate: D | null = null;
-  if (c.hourlyRateGross && new D(c.hourlyRateGross).gt(0)) rate = new D(c.hourlyRateGross);
-  else if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0))
-    rate = new D(c.monthlyGross).div(weightedWeeklyHours(new D(c.weeklyHours)).times(52).div(12));
-  if (!rate) return null;
+  const r = contractRate(c);
+  if (!base || !r) return null;
   const age = birthDate ? ageAt(birthDate, on) : null;
   const factor = age !== null && age < 17 ? "0.8" : age !== null && age < 18 ? "0.9" : "1";
   const smic = new D(base).times(factor).toDecimalPlaces(2, D.ROUND_HALF_UP);
-  // Arrondi au centime : 12,5099 € saisi pour 12,51 € n'est pas signalé.
-  const r = rate.toDecimalPlaces(2, D.ROUND_HALF_UP);
   return r.lt(smic) ? { rate: r.toFixed(2), smic: smic.toFixed(2) } : null;
+}
+
+/** Taux du contrat sous le minimum : le montant à atteindre, et s'il vient du SMIC ou de la grille HCR. */
+export type BelowMinimum = { rate: string; minimum: string; source: "smic" | "hcr"; level?: string };
+
+/**
+ * Taux horaire brut du contrat s'il est sous le minimum à la date `on` : le SMIC, ou le minimum HCR du niveau et de
+ * l'échelon quand il est plus élevé (C02-135). Le minimum HCR n'est pas comparé pour un mineur (abattement propre à la
+ * branche, non vérifié) ni pour un forfait en jours (pas de taux horaire) : le SMIC seul reste contrôlé.
+ */
+export function belowMinimum(
+  c: WageContract & { level?: string | null; step?: string | null; timeMeasure?: string | null },
+  birthDate: string | null,
+  on: string,
+): BelowMinimum | null {
+  const min = minimumHourlyOn(c.level, c.step, on);
+  const minor = birthDate !== null && ageAt(birthDate, on) < 18;
+  if (min?.source === "hcr" && !minor && c.timeMeasure !== "jours") {
+    const r = contractRate(c);
+    return r?.lt(min.hourlyGross)
+      ? { rate: r.toFixed(2), minimum: min.hourlyGross, source: "hcr", level: `${c.level}-${c.step}` }
+      : null;
+  }
+  const s = belowSmic(c, birthDate, on);
+  return s && { rate: s.rate, minimum: s.smic, source: "smic" };
 }
 
 /**

@@ -116,45 +116,47 @@ export async function saveGoogleFiche(
   await patchFiche(token, l.location, patch, f);
   // Infos de la fiche gardées pour « Ma fiche » : relues à la prochaine synchronisation (marquées à relire).
   // Seul ce repère est écrit : une lecture des avis faite pendant l'échange avec Google n'est pas écrasée.
-  await dbx
-    .update(schema.integrationConnections)
-    .set({
-      publicConfig: sql`coalesce(${schema.integrationConnections.publicConfig}, '{}'::jsonb) || '{"insightsRefresh": true}'::jsonb`,
-    })
-    .where(eq(schema.integrationConnections.id, l.conn.id));
-  const pick = (o: FicheEdit | FicheChanges, isCurrent: boolean) =>
-    Object.fromEntries(
-      patch.updateMask.map((m) => {
-        const k = MASK_KEYS[m] ?? m;
-        const cur = o as FicheEdit;
-        // Valeurs « avant » lues sur la fiche Google (formes structurées), « après » telles que demandées.
-        const v = isCurrent
-          ? k === "address"
-            ? cur.addressParts
-            : k === "categories"
-              ? cur.categoryRefs
-              : k === "openInfo"
-                ? { status: cur.openStatus, openingDate: cur.openingDate }
-                : k === "phone"
-                  ? { phone: cur.phone, additionalPhones: cur.additionalPhones }
-                  : (o as Record<string, unknown>)[k]
-          : k === "phone"
-            ? {
-                phone: (o as FicheChanges).phone ?? null,
-                additionalPhones: (o as FicheChanges).additionalPhones ?? null,
-              }
-            : (o as Record<string, unknown>)[k];
-        return [k, v ?? null];
-      }),
-    );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "google.fiche_update",
-    entityType: "establishment",
-    entityId: establishmentId,
-    before: pick(current, true),
-    after: { ...pick(changes, false), updateMask: patch.updateMask },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.integrationConnections)
+      .set({
+        publicConfig: sql`coalesce(${schema.integrationConnections.publicConfig}, '{}'::jsonb) || '{"insightsRefresh": true}'::jsonb`,
+      })
+      .where(eq(schema.integrationConnections.id, l.conn.id));
+    const pick = (o: FicheEdit | FicheChanges, isCurrent: boolean) =>
+      Object.fromEntries(
+        patch.updateMask.map((m) => {
+          const k = MASK_KEYS[m] ?? m;
+          const cur = o as FicheEdit;
+          // Valeurs « avant » lues sur la fiche Google (formes structurées), « après » telles que demandées.
+          const v = isCurrent
+            ? k === "address"
+              ? cur.addressParts
+              : k === "categories"
+                ? cur.categoryRefs
+                : k === "openInfo"
+                  ? { status: cur.openStatus, openingDate: cur.openingDate }
+                  : k === "phone"
+                    ? { phone: cur.phone, additionalPhones: cur.additionalPhones }
+                    : (o as Record<string, unknown>)[k]
+            : k === "phone"
+              ? {
+                  phone: (o as FicheChanges).phone ?? null,
+                  additionalPhones: (o as FicheChanges).additionalPhones ?? null,
+                }
+              : (o as Record<string, unknown>)[k];
+          return [k, v ?? null];
+        }),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "google.fiche_update",
+      entityType: "establishment",
+      entityId: establishmentId,
+      before: pick(current, true),
+      after: { ...pick(changes, false), updateMask: patch.updateMask },
+    });
   });
   return { sent: patch.updateMask };
 }
