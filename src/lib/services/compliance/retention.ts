@@ -77,10 +77,12 @@ function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
     case "candidats":
       return sql`SELECT id FROM candidates WHERE organization_id = ${org} AND stage <> 'embauche' AND last_contact_at < ${c}`;
     case "clients":
+      // Une fiche créée ou modifiée depuis est écartée avant de chercher ses visites (C10-056).
       return sql`SELECT cu.id FROM customers cu WHERE cu.organization_id = ${org} AND cu.anonymized_at IS NULL
-      AND greatest(cu.created_at, cu.updated_at, (SELECT max(r.starts_at) FROM reservations r WHERE r.customer_id = cu.id),
-        (SELECT max(le.created_at) FROM loyalty_events le WHERE le.customer_id = cu.id),
-        (SELECT max(lc.last_stamp_at) FROM loyalty_cards lc WHERE lc.customer_id = cu.id)) < ${c}`;
+      AND cu.created_at < ${c} AND cu.updated_at < ${c}
+      AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.customer_id = cu.id AND r.starts_at >= ${c})
+      AND NOT EXISTS (SELECT 1 FROM loyalty_events le WHERE le.customer_id = cu.id AND le.created_at >= ${c})
+      AND NOT EXISTS (SELECT 1 FROM loyalty_cards lc WHERE lc.customer_id = cu.id AND lc.last_stamp_at >= ${c})`;
     case "prospects":
       return sql`SELECT id FROM leads WHERE organization_id = ${org} AND greatest(created_at, updated_at, closed_at) < ${c}`;
     case "devis_acceptes":

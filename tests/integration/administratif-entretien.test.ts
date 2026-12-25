@@ -102,7 +102,7 @@ describe("rappels de pannes et d'entretien", () => {
     await addQuote(chef, { issueId: issue, repairer: "Froid Fictif", amountHt: "180" }, null, now);
     await addQuote(chef, { issueId: issue, repairer: "Chaud Fictif", amountHt: "210" }, null, now);
     const q = (await maintenanceTodos(A.ctx, est, o)).find((t) => t.key.startsWith("entretien-devis"))!;
-    expect(q).toMatchObject({ title: "Devis à valider : Four", href: `/maintenance/pannes/${issue}` });
+    expect(q).toMatchObject({ title: "Devis à valider : Four", href: `/maintenance/pannes/${issue}#devis` });
     expect(q.detail).not.toMatch(/180|210/);
     expect((await maintenanceTodos(chef, est, o)).some((t) => t.key.startsWith("entretien-devis"))).toBe(false);
   });
@@ -182,7 +182,7 @@ describe("rappels de pannes et d'entretien", () => {
         title: "Facture de réparation attendue : Four de secours",
         detail: `Four Service, réparée le ${todayParis(done).split("-").reverse().join("/")}`,
         level: "semaine",
-        href: `/maintenance/pannes/${id}`,
+        href: `/maintenance/pannes/${id}#facture`,
       },
     ]);
     await attachInvoice(chef, { issueId: id, amountHt: "150" }, null, now);

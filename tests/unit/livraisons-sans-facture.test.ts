@@ -25,6 +25,26 @@ describe("Avertissement des livraisons sans facture (C19-217)", () => {
     for (const x of [f("Metro", "2026-11-12", "e2"), f("Pomona", "2026-11-12"), f("Metro", "2026-12-20")])
       expect(uninvoicedWarning(l, [x], [])).toContain("1 livraison reçue sans facture (10,00 € HT : Metro)");
   });
+  it("bornes exactes, livraison par livraison : 5 jours avant, 35 jours après, tous restaurants mêlés (C10-057)", () => {
+    const facture = [f("Metro France", "2026-11-10"), f("Metro", "2026-11-10", "e2"), f("Pomona", "2026-11-10")];
+    const seul = (l: ReturnType<typeof d>) => uninvoicedWarning([l], facture, []) !== null;
+    // Facture du 10/11 : couvre du 06/10 (35 jours après la livraison) au 15/11 (5 jours avant).
+    expect(["2026-10-05", "2026-10-06", "2026-11-15", "2026-11-16"].map((j) => seul(d("Metro", j)))).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+    const lot = [
+      d("Metro", "2026-10-05", "1.00"),
+      d("Metro", "2026-10-06", "2.00"),
+      d("Metro", "2026-11-16", "4.00", "e2"),
+      d("Metro", "2026-11-15", "8.00", "e2"),
+      d("Pomona", "2026-11-12", "16.00", "e2"),
+      d("Pomona", "2026-11-12", "32.00"),
+    ];
+    expect(uninvoicedWarning(lot, facture, [])).toContain("3 livraisons reçues sans facture (21,00 € HT");
+  });
   it("une charge d'achats saisie ce jour-là écarte la livraison, pas un loyer", () => {
     const c = { establishmentId: "e1", periodStart: "2026-11-01", periodEnd: "2026-11-30" };
     expect(uninvoicedWarning([d("Metro", "2026-11-10")], [], [{ ...c, category: "food" }])).toBeNull();

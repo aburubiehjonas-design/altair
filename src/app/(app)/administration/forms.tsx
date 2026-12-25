@@ -595,7 +595,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
           kind="address"
           defaultValue={e.addressLine ?? ""}
           fill={{ postalCode: "ee-cp", city: "ee-city" }}
-          placeholder="Tapez l'adresse : code postal et ville se remplissent"
+          placeholder="Numéro et rue, puis choisissez"
           lookup={lookupStructureAddressAction}
         />
       </div>
@@ -617,7 +617,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label htmlFor="ee-mail">E-mail de l&apos;établissement</Label>
+          <Label htmlFor="ee-mail">E-mail</Label>
           <Input id="ee-mail" name="contactEmail" type="email" maxLength={200} defaultValue={e.contactEmail ?? ""} />
         </div>
         <div>

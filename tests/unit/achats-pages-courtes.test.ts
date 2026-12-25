@@ -40,3 +40,8 @@ describe("Achats au téléphone : pages plus courtes", () => {
     expect(s).toContain('<PhoneFold label="Remplir la déclaration">');
   });
 });
+
+it("la famille changée ailleurs sur la page est reprise par la fiche (C03-241)", () => {
+  // Gardée telle quelle, l'ancienne famille repartait avec « Enregistrer le produit ».
+  expect(read("src/components/ui/family-select.tsx")).toMatch(/useChanged\(defaultValue \?\? ""\)\) setValue\(/);
+});

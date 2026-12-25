@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { checkAutoReply, draftLanguage, leftoverMarkers } from "@/lib/reputation/reply-safety";
 import { FOREIGN, type ForeignLanguage } from "@/lib/reputation/replies-foreign";
-import { detectReviewLanguage, REPLY_LANGUAGES, type ReplyLanguage } from "@/lib/reputation/review-language";
+import {
+  detectReviewLanguage,
+  isOtherLanguage,
+  REPLY_LANGUAGES,
+  type ReplyLanguage,
+} from "@/lib/reputation/review-language";
 import { buildReplyDraft, defaultSignature, signatureFor, type ReplyAction } from "@/lib/reputation/rules";
 
 /** Demande de Jonas (25/12/2026) : un avis dans une autre langue reçoit sa réponse dans cette langue, sans relecture. */
@@ -135,7 +140,7 @@ describe("réponse dans la langue du client", () => {
 
   it("le modèle français du restaurant sert aux avis français et aux langues non reconnues", () => {
     expect(draft(5, "Très bon repas, merci", "remercier").text).toMatch(/^Merci Anna pour votre avis, à bientôt !/);
-    expect(draft(5, "Πολύ καλό φαγητό", "remercier").text).toMatch(/^Merci Anna pour votre avis, à bientôt !/);
+    expect(draft(5, "Excelente", "remercier").text).toMatch(/^Merci Anna pour votre avis, à bientôt !/);
     expect(draft(5, "Great food and friendly staff", "remercier").text).toMatch(
       /^Hello Anna,[^]*The team at Le Patio$/,
     );
@@ -272,5 +277,60 @@ describe("langue et note, relecture du 25/12 (tour 39)", () => {
           );
           expect(text).toContain(FOREIGN[language].bodies[rating === 3 ? "retour" : "negatif"]("Chez Test"));
         }
+  });
+});
+
+describe("langues sans textes de réponse (tour 40)", () => {
+  const others = [
+    "Дуже смачно, дякую за гостинність і привітність",
+    "Jättegod mat och trevlig personal",
+    "Molt bon menjar i servei molt amable",
+    "Çok güzel bir mekan, yemekler lezzetli",
+    "Πολύ καλό φαγητό",
+    "אוכל מצוין ושירות אדיב",
+    "อาหารอร่อยมาก",
+    "Velmi dobré jídlo, skvělá obsluha, doporučuji",
+    "Hyvää ruokaa ja ystävällinen palvelu",
+    "Fantastisk mat og hyggelig betjening",
+    "Món ăn rất ngon, phục vụ nhiệt tình",
+    "غذای عالی و برخورد خوب",
+    "Makanan enak dan pelayanan ramah",
+    "Odlična hrana i ljubazno osoblje",
+  ];
+  it("réponse en anglais, envoyée sans relecture", () => {
+    for (const text of others) {
+      const d = draft(5, text, "remercier");
+      expect([text, d.language, checkAutoReply({ rating: 5, text }, d.text).hold]).toEqual([text, "en", []]);
+      expect(d.text).toMatch(/^Hello Anna,[^]*The team at Le Patio$/);
+    }
+  });
+  it("un avis français, sans texte ou incertain garde le modèle du restaurant", () => {
+    for (const text of ["", "Excelente", "👍👍", ...REVIEWS.fr!])
+      expect([text, isOtherLanguage(text), draft(5, text, "remercier").language]).toEqual([text, false, "fr"]);
+    for (const [lang, texts] of Object.entries(REVIEWS))
+      if (lang !== "null") for (const t of texts) expect([t, isOtherLanguage(t)]).toEqual([t, false]);
+  });
+  it("un fait grave attend une personne, lu dans le texte ou dans la traduction", () => {
+    for (const text of [
+      "Mycket god mat men min väska blev stulen",
+      "Yemekler çok güzel ama çantam çalındı",
+      "Πολύ καλό φαγητό αλλά βρήκα μια κατσαρίδα",
+      "Дуже смачно, але в мене вкрали сумку",
+      "Jídlo velmi dobré, ale ukradli mi kabelku",
+      "Az étel nagyon finom, de ételmérgezés lett belőle",
+      "האוכל טעים אבל מצאתי מקק",
+    ])
+      expect([text, checkAutoReply({ rating: 5, text }, "Thank you.").hold.length]).toEqual([text, 1]);
+    expect(
+      checkAutoReply(
+        { rating: 5, text: "Πολύ καλό φαγητό", translation: "Very good food but someone followed me to the toilets" },
+        "Thank you.",
+      ).hold,
+    ).toHaveLength(1);
+  });
+  it("un reproche illisible, sans traduction, attend ; avec sa traduction, il part", () => {
+    const text = "Το φαγητό ήταν κρύο";
+    expect(checkAutoReply({ rating: 2, text }, "Hello.").hold).toHaveLength(1);
+    expect(checkAutoReply({ rating: 2, text, translation: "The food was cold" }, "Hello.").hold).toEqual([]);
   });
 });

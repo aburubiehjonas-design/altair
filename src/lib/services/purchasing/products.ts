@@ -881,12 +881,12 @@ const KEPT_MOVEMENTS = new LectureGardee<Awaited<ReturnType<typeof purchaseMovem
   (v) => v.length,
   80_000,
 );
-const achatsPrint = (org: string, establishmentId: string) =>
+const achatsPrint = (org: string, ...establishmentIds: string[]) =>
   empreinteDe(defaultDb, [
     { suivie: "purchase_invoices", org },
     { suivie: "purchase_invoice_lines", org },
     // Commandes reçues seulement ; leurs lignes ne peuvent plus changer (altair_order_lines_frozen).
-    { suivie: "purchase_orders", org, scopes: [establishmentId], recues: true },
+    { suivie: "purchase_orders", org, scopes: establishmentIds, recues: true },
   ]);
 
 async function purchaseMovementTotalsUncached(
@@ -972,10 +972,20 @@ export async function purchasedQuantitiesUnchecked(
 
 type PurchasedQuantities = { quantity: ReadonlyMap<string, D>; first: ReadonlyMap<string, string> };
 
-/** Une seule lecture par page : hausses de prix et comparaison des fournisseurs demandent la même année d'achats. */
-const purchasedQuantitiesMemo = cache((org: string, ests: string, sinceExcl: string, toIncl: string) =>
-  readPurchasedQuantities(org, ests ? ests.split(",") : [], sinceExcl, toIncl, defaultDb),
-);
+/** Environ quatre-vingts restaurants de mille produits par processus. */
+const KEPT_QUANTITIES = new LectureGardee<PurchasedQuantities>((v) => v.quantity.size + v.first.size, 160_000);
+/**
+ * Une seule lecture par page : hausses de prix et comparaison des fournisseurs demandent la même année d'achats. Gardée
+ * d'une page à l'autre tant qu'aucun achat n'a changé : le premier achat se cherche dans tout l'historique (C10-056).
+ */
+const purchasedQuantitiesMemo = cache((org: string, ests: string, sinceExcl: string, toIncl: string) => {
+  const ids = ests ? ests.split(",") : [];
+  return KEPT_QUANTITIES.lire(
+    `${org}|${ests}|${sinceExcl}|${toIncl}`,
+    () => achatsPrint(org, ...ids),
+    () => readPurchasedQuantities(org, ids, sinceExcl, toIncl, defaultDb),
+  );
+});
 
 async function readPurchasedQuantities(
   organizationId: string,

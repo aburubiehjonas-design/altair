@@ -16,7 +16,7 @@ import { groupPapers } from "@/lib/services/administratif/administratif-ensemble
 import { directorySummary } from "@/lib/services/administratif/administratif-annuaire";
 import { listJobSheets } from "@/lib/services/administratif/administratif-postes";
 import { salesGuide } from "@/lib/services/administratif/administratif-ventes";
-import { objectiveMonth } from "@/lib/services/administratif/administratif-objectifs";
+import { monthGoal } from "@/lib/services/administratif/administratif-objectifs";
 import { registerDigest } from "@/lib/services/administratif/administratif-registre";
 import { listIssues } from "@/lib/services/compliance/maintenance";
 import { db } from "@/lib/db/pool";
@@ -47,13 +47,13 @@ export default async function AdministratifPage({
   const today = todayParis();
   const month = today.slice(0, 7);
   const several = scope.establishments.length > 1 && hasPermission(s.ctx, "documents.view");
-  const [b, postings, directory, jobs, sales, objective, group, register, issues] = await Promise.all([
+  const [b, postings, directory, jobs, sales, goal, group, register, issues] = await Promise.all([
     adminBoard(s.ctx, est.id),
     listPostings(s.ctx, est.id),
     directorySummary(s.ctx, est.id),
     listJobSheets(s.ctx, est.id),
     salesGuide(s.ctx, est.id),
-    sees ? objectiveMonth(s.ctx, est.id, month, today) : null,
+    sees ? monthGoal(s.ctx, est.id, month, today) : null,
     several ? groupPapers(s.ctx) : null,
     registerDigest(s.ctx.organizationId, est.id, db),
     hasPermission(s.ctx, "maintenance.view") ? listIssues(s.ctx, est.id, { openOnly: true }) : [],
@@ -139,14 +139,14 @@ export default async function AdministratifPage({
       big: pluriel(sales.steps.length, "étape"),
       badge: sales.enabled ? <Badge tone="success">QCM activé</Badge> : null,
     },
-    ...(objective
+    ...(sees
       ? [
           {
             href: `/administratif/objectif${q}`,
             icon: "Target",
             title: "Objectif et analyses",
             sub: "Le mois découpé tout seul, la semaine et le bilan",
-            big: objective.goal ? euros(objective.goal.ttc) : "À fixer",
+            big: goal ? euros(goal.ttc) : "À fixer",
             badge: <Badge>{monthTitle(month)}</Badge>,
           },
         ]

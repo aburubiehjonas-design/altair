@@ -28,7 +28,7 @@ export type ReplyLanguage = keyof typeof REPLY_LANGUAGES;
  * catalan pour de l'espagnol ou du suédois pour de l'allemand.
  */
 const WORDS: Record<string, string> = {
-  fr: `le la les l un une des du de d et est tres pas pour avec nous vous il elle mais tout toute tous bien bon bonne tres plat plats service etait etaient sont plus que qu qui dans au aux ce c cette j ai on ne n en sur par se s son sa ses notre nos mon ma mes je sans chez aussi trop fait cuisine accueil equipe serveur serveurs serveuse merci personnel cadre endroit adresse rapport qualite prix agreable delicieux excellent parfait super recommande top repas carte rien dire toujours nous avons ete deux fois peu si quel quelle vraiment bonjour bravo restaurant resto genial correct sympa decu`,
+  fr: `le la les l un une des du de d et est tres pas pour avec nous vous il elle mais tout toute tous bien bon bonne tres plat plats service etait etaient sont plus que qu qui dans au aux ce c cette j ai on ne n en sur par se s son sa ses notre nos mon ma mes je sans chez aussi trop fait cuisine accueil equipe serveur serveurs serveuse merci personnel cadre endroit adresse rapport qualite prix agreable delicieux excellent parfait super recommande top repas carte rien dire toujours nous avons ete deux fois peu si quel quelle vraiment bonjour bravo restaurant resto genial correct sympa decu vers heure heures arrive arrives servi servis terrasse ile nuit jour soir midi`,
   en: `the and was is very not for with we you it but all good great food service were are more than that which in of this s i ve my they had nice friendly amazing awesome lovely delicious tasty loved love perfect excellent recommended recommend highly wonderful staff place really our to a an on at so would will be have has from there here best restaurant what when just really even though wine well back again thank thanks waiter waitress beautiful fantastic atmosphere super everything experience terrible awful horrible average location must visit rude overpriced`,
   es: `el la los las un una unos y es muy no para con nosotros pero todo todos bueno buena buenos buenas comida servicio estaba estaban son mas que en de del al lo se nos me mi su por sin tambien como fue hemos gracias trato camarero camareros camarera sitio lugar precio precios cerca encantador calidad excelente rico rica riquisimo recomendable recomiendo volveremos atencion ambiente amable amables todo bien encanto encantado genial personal restaurante he ha donde cuando mejor hay perfecto delicioso buenisimo espectacular atendido fria frio lento mala malo caro mesa esta este nada hemos ido sopa cebolla increible dos veces cobraron`,
   it: `il lo la i gli le un uno una e molto non per con noi ma tutto tutti buono buona buoni buone ottimo ottima ottimi cibo servizio era erano sono piu che in di del della dei al alla nel nella si ci mi da anche come stato stata abbiamo grazie cameriere camerieri posto locale prezzo prezzi qualita eccellente consigliato consiglio torneremo gentile gentili gentilissimi personale ristorante ho ha dove quando meglio perfetto delizioso buonissimo squisito accoglienza bello bellissimo piatti cucina mangiato siamo stati male freddo fredda freddi lento cameriera attesa sempre molta poco proprio questo questa consigliatissimo consigliatissima zuppa cipolle troppo caro cara`,
@@ -39,11 +39,15 @@ const WORDS: Record<string, string> = {
   // Reconnues pour ne pas être confondues, sans réponse écrite dans la langue.
   ca: `el la els les un una i es molt no per amb pero tot bo bona menjar servei estava mes que en de del al amable cambrer lloc preu qualitat recomanable recomano gracies hem ens`,
   ro: `si este foarte nu pentru cu dar tot bun buna mancare mancarea servire serviciu era sunt mai ca in de la multumim ospatar locul pret calitate recomand excelent personalul`,
-  sv: `och ar mycket inte for med vi men allt bra god gott mat maten service var som i av till pa det den en ett tack personal personalen trevlig trevligt rekommenderar mysig mycket restaurang`,
-  da: `og er meget ikke for med vi men alt god godt mad maden service var som i af til pa det den en et tak personale personalet venlig venligt hyggelig anbefales kan rigtig lækker`,
-  tr: `ve cok bir bu icin ile ama her sey guzel iyi yemek yemekler servis garson mekan fiyat kalite tavsiye ederim tesekkurler lezzetli harika personel restoran`,
+  sv: `och ar mycket inte for med vi men allt bra god gott mat maten service var som i av till pa det den en ett tack personal personalen trevlig trevligt rekommenderar mysig mycket restaurang utmarkt underbar fantastisk nara kommer`,
+  da: `og er meget ikke for med vi men alt god godt mad maden service var som i af til pa det den en et tak personale personalet venlig venligt hyggelig anbefales kan rigtig laekker dejligt dejlig sted kommer igen`,
+  tr: `ve cok bir bu icin ile ama her sey guzel iyi yemek yemekler servis garson mekan fiyat kalite tavsiye ederim tesekkurler lezzetli harika personel restoran manzara biraz yuksek fiyatlar`,
   cs: `a je velmi ne pro s ale vse dobre dobry jidlo obsluha bylo byla byli jsou vice nez v na do od jak take dekujeme misto cena kvalita vyborne doporucuji skvele personal restaurace`,
   hu: `a az es nagyon nem de minden jo finom etel kiszolgalas volt hogy egy kedves szemelyzet hely ar minoseg ajanlom koszonjuk etterem`,
+  fi: `ja on oli erittain hyva hyvaa todella ei mutta ruoka ruokaa palvelu ravintola paikka kiitos suosittelen ystavallinen herkullista herkullinen maukasta hieno`,
+  hr: `i je vrlo jako nije za ali sve odlicna odlicno odlican dobra dobro hrana usluga osoblje bilo su ljubazno preporucujem hvala mjesto cijena ukusno restoran`,
+  sk: `a je velmi nie pre ale vsetko dobre jedlo polievka obsluha bolo boli su prijemny vyborna vyborne odporucam dakujem miesto personal restauracia`,
+  id: `dan yang sangat tidak untuk dengan tapi semua enak makanan pelayanan ramah tempat harga bagus rekomendasi terima kasih restoran`,
 };
 const SETS = Object.entries(WORDS).map(([lang, w]) => [lang, new Set(w.split(/\s+/))] as const);
 const SHARED = new Map<string, number>();
@@ -62,6 +66,7 @@ const MARKS: [string, RegExp][] = [
   ["tr", /[ışğ]/],
   ["cs", /[řěů]/i],
   ["hu", /[őű]/i],
+  ["fi", /ää|yö|äy|öä/i],
 ];
 
 /** Lieux et tournures françaises cités par des clients du monde entier : ils ne disent rien de la langue. */
@@ -100,7 +105,7 @@ function byScript(text: string): ReplyLanguage | null | false {
       ? "zh-Hant"
       : "zh";
   }
-  if (arabic >= Math.max(cyrillic, other)) return /[پچژگٹڈےں]/u.test(text) ? null : "ar"; // persan, ourdou
+  if (arabic >= Math.max(cyrillic, other)) return /[پچژگٹڈےںیک]/u.test(text) ? null : "ar"; // persan, ourdou
   // Ukrainien, bulgare, serbe : jamais une réponse en russe.
   if (cyrillic >= other)
     return !/[іїєґђћљњџј]/iu.test(text) &&
@@ -113,21 +118,46 @@ function byScript(text: string): ReplyLanguage | null | false {
   return null;
 }
 
-/** Langue du texte écrit par le client (sans la traduction de Google), ou null si elle n'est pas sûre. */
-export function detectReviewLanguage(text: string | null | undefined): ReplyLanguage | null {
-  if (!text?.trim()) return null;
-  const script = byScript(text);
-  if (script !== false) return script;
+/** Lettres du vietnamien : aucune autre langue de l'alphabet latin ne les porte. */
+const VIETNAMESE = /[ơưđạảấầẩậắằẳặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/iu;
+
+/** Points de chaque langue de l'alphabet latin, et le minimum pour en être sûr. */
+function byWords(text: string) {
   const words = plain(text).match(/[a-z]+/g) ?? [];
-  if (!words.length) return null;
   const scores = SETS.map(([lang, set]) => {
     let s = 0;
     for (const w of new Set(words)) if (set.has(w)) s += 1 / SHARED.get(w)!;
     for (const [l, re] of MARKS) if (l === lang && re.test(text)) s += 1;
     return [lang, s] as const;
   }).sort((a, b) => b[1] - a[1]);
-  const [best, second] = [scores[0]!, scores[1]!];
   // Deux ou trois mots : un seul mot propre à la langue suffit (« Sehr gut »). Texte plus long : il en faut davantage.
-  if (best[1] < (words.length <= 3 ? 0.5 : words.length <= 8 ? 0.9 : 1.4) || best[1] < second[1] * 1.3) return null;
+  return { scores, enough: words.length <= 3 ? 0.5 : words.length <= 8 ? 0.9 : 1.4 };
+}
+
+/** Langue du texte écrit par le client (sans la traduction de Google), ou null si elle n'est pas sûre. */
+export function detectReviewLanguage(text: string | null | undefined): ReplyLanguage | null {
+  if (!text?.trim()) return null;
+  const script = byScript(text);
+  if (script !== false) return script;
+  if (VIETNAMESE.test(text)) return null;
+  const { scores, enough } = byWords(text);
+  const [best, second] = [scores[0]!, scores[1]!];
+  if (best[1] < enough || best[1] < second[1] * 1.3) return null;
   return connu(REPLY_LANGUAGES, best[0]) ? (best[0] as ReplyLanguage) : null;
+}
+
+/**
+ * Vrai si l'avis est sûrement écrit dans une langue étrangère sans textes de réponse (suédois, turc, grec, ukrainien,
+ * hébreu…) : il reçoit alors une réponse en anglais, plutôt que le modèle français. Dans le doute : faux.
+ */
+export function isOtherLanguage(text: string | null | undefined): boolean {
+  if (!text?.trim()) return false;
+  const script = byScript(text);
+  if (script !== false) return script === null;
+  if (VIETNAMESE.test(text)) return true;
+  const { scores, enough } = byWords(text);
+  // Le danois et le norvégien se ressemblent : peu importe laquelle, si elle devance nettement les langues de réponse.
+  const other = scores.find(([l]) => !connu(REPLY_LANGUAGES, l))![1];
+  const known = scores.find(([l]) => connu(REPLY_LANGUAGES, l))![1];
+  return other >= enough && other >= known * 1.3;
 }
