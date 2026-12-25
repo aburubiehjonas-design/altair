@@ -6,12 +6,14 @@ import {
   groupAcrossPlaces,
   dayMoment,
   fitInTime,
+  laterText,
   formatMinutes,
   fromHaccpNow,
   foldTasks,
   fromWatchItem,
   parisHourOf,
   parseTimeChoice,
+  offersTimeChoice,
   rankTodos,
   totalMinutes,
   type TodoTask,
@@ -64,6 +66,22 @@ describe("accueil « À faire » : règle de priorité", () => {
     expect(r.hidden).toBe(2);
     expect(totalMinutes(r.shown)).toBe(13);
     expect(fitInTime(ranked, null).shown).toHaveLength(4);
+  });
+
+  it("une tâche urgente écartée par le temps choisi se dit (C08-154)", () => {
+    const list = [
+      t({ key: "a", level: "urgent", minutes: 5 }),
+      t({ key: "b", level: "urgent", minutes: 60 }),
+      t({ key: "c", level: "semaine", minutes: 40 }),
+    ];
+    expect(fitInTime(list, 15)).toMatchObject({ hidden: 2, hiddenUrgent: 1 });
+    expect(fitInTime(list, null).hiddenUrgent).toBe(0);
+    expect(laterText(13, 3)).toBe("13 autres tâches, dont 3 urgentes, quand vous aurez plus de temps");
+    expect(laterText(2, 1)).toBe("2 autres tâches, dont 1 urgente, quand vous aurez plus de temps");
+    expect(laterText(2, 2)).toBe("2 autres tâches urgentes quand vous aurez plus de temps");
+    expect(laterText(4, 0)).toBe("4 autres tâches quand vous aurez plus de temps");
+    expect(laterText(1, 0)).toBe("1 autre tâche quand vous aurez plus de temps");
+    expect(laterText(1, 1)).toBe("1 autre tâche urgente quand vous aurez plus de temps");
   });
 
   it("si même la première tâche ne tient pas, elle est montrée seule", () => {
@@ -214,8 +232,19 @@ describe("accueil « À faire » : sources", () => {
     const out = fromHaccpNow(list, "2026-12-19", { homeHref: "/haccp" });
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ level: "semaine", title: "16 nettoyages", minutes: 80 });
-    expect(out[0]!.detail).toContain("avant 15:00");
+    // L'heure d'abord : la liste des noms peut être coupée au téléphone (tour 42).
+    expect(out[0]!.detail).toBe("avant 15:00 · Poste 0, Poste 1, Poste 2…");
     expect(out.some((t) => t.level === "urgent")).toBe(false);
+  });
+});
+
+describe("Accueil : « J'ai 15 min » (tour 42)", () => {
+  it("proposé seulement si tout ne tient pas dans le plus petit choix, ou si un choix est déjà fait", () => {
+    const two = [t({ key: "a" }), t({ key: "b" })];
+    expect(offersTimeChoice(two, null)).toBe(false);
+    expect(offersTimeChoice(two, 15)).toBe(true);
+    expect(offersTimeChoice([...two, t({ key: "c", minutes: 30 })], null)).toBe(true);
+    expect(offersTimeChoice([t({ key: "c", minutes: 30 })], null)).toBe(false);
   });
 });
 
@@ -348,6 +377,12 @@ describe("ordre selon le moment de la journée (UX-35)", () => {
       expect(r[0]!.key).toBe("dpae");
       expect(r).toHaveLength(tasks.length);
     }
+  });
+
+  it("dans « Urgent », l'hygiène passe avant le reste à toute heure (C08-153)", () => {
+    const list = [t("planning", "rh", "urgent"), t("impayé", "finance", "urgent"), t("température", "haccp", "urgent")];
+    for (const h of [2, 8, 12, 16, 20])
+      expect(rankTodos(list, dayMoment(h)).map((x) => x.key)).toEqual(["température", "planning", "impayé"]);
   });
 
   it("lit l'heure de Paris (hiver UTC+1, été UTC+2)", () => {

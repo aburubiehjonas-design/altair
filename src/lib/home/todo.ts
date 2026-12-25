@@ -13,6 +13,7 @@ import { toDecimal } from "@/lib/finance";
 import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
 import { strengthOfTitle } from "@/lib/haccp/recalls";
+import { pluriel } from "@/lib/format/pluriel";
 
 export type TodoLevel = "urgent" | "semaine" | "temps";
 export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance" | "administratif";
@@ -153,12 +154,14 @@ export function dayMoment(hour: number): DayMoment {
  * puis plus gros montant, puis titre (ordre stable).
  */
 export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoTask[] {
-  const rank = (m: TodoModule) => (moment ? moment.order.indexOf(m) : 0);
+  // Dans « Urgent », l'ordre est le même toute la journée : un relevé de température en retard passe avant un planning,
+  // même l'après-midi (C08-153).
+  const rank = (t: TodoTask) => (moment ? (t.level === "urgent" ? SERVICE_ORDER : moment.order).indexOf(t.module) : 0);
   return [...tasks].sort(
     (a, b) =>
       LEVEL_RANK[a.level] - LEVEL_RANK[b.level] ||
       Number(!!b.first) - Number(!!a.first) ||
-      rank(a.module) - rank(b.module) ||
+      rank(a) - rank(b) ||
       (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99") ||
       toDecimal(b.amount ?? "0").comparedTo(toDecimal(a.amount ?? "0")) ||
       a.title.localeCompare(b.title, "fr"),
@@ -182,8 +185,11 @@ export function parseTimeChoice(raw: unknown): number | null {
  * Les tâches les plus importantes qui tiennent dans `budget` minutes, dans l'ordre de priorité. Une tâche trop longue
  * est sautée et la suivante essayée. Si même la première ne tient pas, elle est montrée seule : on ne laisse pas l'écran vide.
  */
-export function fitInTime(ranked: readonly TodoTask[], budget: number | null): { shown: TodoTask[]; hidden: number } {
-  if (budget === null) return { shown: [...ranked], hidden: 0 };
+export function fitInTime(
+  ranked: readonly TodoTask[],
+  budget: number | null,
+): { shown: TodoTask[]; hidden: number; hiddenUrgent: number } {
+  if (budget === null) return { shown: [...ranked], hidden: 0, hiddenUrgent: 0 };
   const shown: TodoTask[] = [];
   let left = budget;
   for (const t of ranked)
@@ -192,10 +198,22 @@ export function fitInTime(ranked: readonly TodoTask[], budget: number | null): {
       left -= t.minutes;
     }
   if (!shown.length && ranked.length) shown.push(ranked[0]!);
-  return { shown, hidden: ranked.length - shown.length };
+  const urgent = (list: readonly TodoTask[]) => list.filter((t) => t.level === "urgent").length;
+  return { shown, hidden: ranked.length - shown.length, hiddenUrgent: urgent(ranked) - urgent(shown) };
+}
+
+/** « 13 autres tâches, dont 3 urgentes, quand vous aurez plus de temps » : une tâche urgente écartée se dit (C08-154). */
+export function laterText(hidden: number, urgent: number): string {
+  const what = hidden > 1 ? `${hidden} autres tâches` : urgent ? "1 autre tâche urgente" : "1 autre tâche";
+  const which = hidden < 2 || !urgent ? "" : urgent === hidden ? " urgentes" : `, dont ${pluriel(urgent, "urgente")},`;
+  return `${what}${which} quand vous aurez plus de temps`;
 }
 
 export const totalMinutes = (tasks: readonly TodoTask[]) => tasks.reduce((n, t) => n + t.minutes, 0);
+
+/** « J'ai 15 min » ne sert que si tout ne tient pas dans le plus petit choix : deux tâches de 5 min donnaient quatre boutons sans effet. */
+export const offersTimeChoice = (tasks: readonly TodoTask[], time: number | null) =>
+  time !== null || (tasks.length > 1 && totalMinutes(tasks) > TIME_CHOICES[0]!.minutes!);
 
 /** « 5 min », « 1 h », « 1 h 15 ». */
 export function formatMinutes(m: number): string {
@@ -336,10 +354,12 @@ export function fromHaccpNow(
         level: late ? "urgent" : "semaine",
         title: tallyTitle(tally),
         tally,
+        // Plusieurs : l'heure et le restaurant d'abord, la liste des noms peut être coupée au téléphone.
         detail: [
-          what,
+          one ? what : null,
           due ? (late ? `prévu ${opts.eve && due >= "04:00" ? "hier " : ""}à ${due}` : `avant ${due}`) : null,
           opts.establishment,
+          one ? null : what,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -453,7 +473,10 @@ export function fromOpenGaps(
         module: "haccp",
         title: tallyTitle(tally),
         tally,
-        detail: [names(list), more, o.place].filter(Boolean).join(" · "),
+        // Plusieurs : le restaurant d'abord, la liste des noms peut être coupée au téléphone.
+        detail: (list.length > 1 ? [o.place, names(list), more] : [names(list), more, o.place])
+          .filter(Boolean)
+          .join(" · "),
         date: null,
         amount: null,
         minutes: Math.min(5 * list.length, 30),
@@ -726,7 +749,7 @@ export function fromDueDocuments(docs: readonly DueDocument[], place: (d: DueDoc
           .join(" · "),
         date,
         minutes: 10,
-        action: state === "expired" ? "Renouveler" : "Voir",
+        action: notice ? "Décider" : "Renouveler",
       };
     });
   });

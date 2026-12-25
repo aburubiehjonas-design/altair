@@ -24,7 +24,11 @@ import {
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
-import { addSafetyTraining, setSafetyTrainingCancelled } from "@/lib/services/administratif/administratif-formations";
+import {
+  addSafetyTraining,
+  setSafetyTrainingCancelled,
+  updateSafetyTraining,
+} from "@/lib/services/administratif/administratif-formations";
 import { db } from "@/lib/db/pool";
 import type { DeviceKind, SafetyTraining } from "@/lib/admin/safety";
 import type { FormState } from "@/components/ui/action-form";
@@ -80,6 +84,16 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
   );
 }
 
+const gearOf = (f: FormData) => ({
+  topic: str(f, "topic"),
+  title: str(f, "title"),
+  employeeId: str(f, "employeeId"),
+  performedOn: str(f, "performedOn"),
+  nextDueOn: str(f, "nextDueOn"),
+  quantity: str(f, "quantity") as RegisterEntryInput["quantity"],
+  size: str(f, "size"),
+});
+
 export async function addGearAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(f, "Équipement noté.", (ctx) =>
@@ -88,18 +102,27 @@ export async function addGearAction(_p: FormState, f: FormData): Promise<FormSta
       {
         establishmentId: str(f, "establishmentId"),
         kind: "epi",
-        topic: str(f, "topic"),
-        title: str(f, "title"),
-        employeeId: str(f, "employeeId"),
-        performedOn: str(f, "performedOn"),
-        nextDueOn: str(f, "nextDueOn"),
-        quantity: str(f, "quantity") as RegisterEntryInput["quantity"],
-        size: str(f, "size"),
+        ...gearOf(f),
       },
       todayParis(),
     ),
   );
 }
+
+export async function correctGearAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Équipement corrigé. L'ancienne ligne reste au registre, annulée.", (ctx) =>
+    correctRegisterEntry(ctx, str(f, "id"), gearOf(f), todayParis()),
+  );
+}
+
+const trainingOf = (f: FormData) => ({
+  category: str(f, "category") as SafetyTraining,
+  title: str(f, "title"),
+  provider: str(f, "provider"),
+  doneOn: str(f, "doneOn"),
+  validUntil: str(f, "validUntil"),
+});
 
 export async function addTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -109,15 +132,25 @@ export async function addTrainingAction(_p: FormState, f: FormData): Promise<For
       {
         establishmentId: str(f, "establishmentId"),
         employeeId: str(f, "employeeId"),
-        category: str(f, "category") as SafetyTraining,
-        title: str(f, "title"),
-        provider: str(f, "provider"),
-        doneOn: str(f, "doneOn"),
-        validUntil: str(f, "validUntil"),
+        ...trainingOf(f),
       },
       todayParis(),
     ),
   );
+}
+
+export async function correctTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Formation corrigée.", async (ctx) => {
+    const other = await changedByOther(
+      ctx,
+      { entityType: "employee_training", entityId: str(f, "id"), action: "safety_training.update" },
+      f,
+      db,
+    );
+    if (other) throw new DomainError(other);
+    await updateSafetyTraining(ctx, str(f, "id"), trainingOf(f), todayParis());
+  });
 }
 
 export async function cancelTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -253,7 +286,7 @@ export async function declareAccidentAction(_p: FormState, f: FormData): Promise
   f = asForm(f);
   const declared = str(f, "declared") !== "non";
   return run(f, declared ? "Noté : le rappel s'arrête." : "Rappel remis.", (ctx) =>
-    markDeclared(ctx, str(f, "id"), declared, new Date(), todayParis(), db),
+    markDeclared(ctx, str(f, "establishmentId"), str(f, "id"), declared, new Date(), todayParis(), db),
   );
 }
 

@@ -54,7 +54,7 @@ function PostCard({
           {inDay ? p.time : `${frLongDay(p.day, today)} · ${p.time}`}
           {showEst ? ` · ${p.establishmentName}` : ""}
         </span>
-        <span className="mt-0.5 line-clamp-3 block text-sm leading-snug">{p.summary}</span>
+        <span className="mt-0.5 line-clamp-3 text-sm leading-snug">{p.summary}</span>
         <span className="block text-xs text-muted">
           {TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}
         </span>
@@ -105,6 +105,10 @@ function PostCard({
   );
 }
 
+/** « dim. 27 » : les jours libres tiennent sur une ligne ou deux. */
+const shortDay = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" });
+
 export default async function GooglePostsPage({
   searchParams,
 }: {
@@ -141,6 +145,7 @@ export default async function GooglePostsPage({
   const problems = queue.filter(isStoppedGooglePost);
   // Échec passager : ALTAIR réessaie seul, rien à corriger.
   const retrying = queue.filter((p) => p.status === "echec" && p.nextAttemptAt);
+  const freeDays = days.filter((d) => !posts.some((p) => p.day === d));
   return (
     <>
       <FreshMarketing />
@@ -240,32 +245,38 @@ export default async function GooglePostsPage({
           l&apos;IA si elle est activée, sinon avec ses modèles.
         </EmptyState>
       ) : (
-        <div
-          className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
-          data-gpost-calendar
-        >
-          {days.map((d) => {
-            const list = posts.filter((p) => p.day === d);
-            return (
-              <section
-                key={d}
-                className={`min-w-0 rounded-2xl border bg-surface-2/60 p-3 ${list.length ? "" : "hidden sm:block"} ${d === today ? "border-accent" : "border-border"}`}
-                aria-label={frLongDay(d, today)}
-              >
-                <h3 className="mb-2 text-xs font-semibold text-muted first-letter:uppercase">{frLongDay(d, today)}</h3>
-                {list.length ? (
+        <>
+          <div
+            className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+            data-gpost-calendar
+          >
+            {days
+              .filter((d) => posts.some((p) => p.day === d))
+              .map((d) => (
+                <section
+                  key={d}
+                  className={`min-w-0 rounded-2xl border bg-surface-2/60 p-3 ${d === today ? "border-accent" : "border-border"}`}
+                  aria-label={frLongDay(d, today)}
+                >
+                  <h3 className="mb-2 text-xs font-semibold text-muted first-letter:uppercase">
+                    {frLongDay(d, today)}
+                  </h3>
                   <div className="space-y-2">
-                    {list.map((p) => (
-                      <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} inDay />
-                    ))}
+                    {posts
+                      .filter((p) => p.day === d)
+                      .map((p) => (
+                        <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} inDay />
+                      ))}
                   </div>
-                ) : (
-                  <p className="text-xs text-muted">—</p>
-                )}
-              </section>
-            );
-          })}
-        </div>
+                </section>
+              ))}
+          </div>
+          {freeDays.length > 0 && (
+            <p className="mt-3 text-sm text-muted" data-gpost-free-days>
+              Rien de prévu : {freeDays.map(shortDay).join(", ")}.
+            </p>
+          )}
+        </>
       )}
       {published.length > 0 && (
         <Card className="mt-6">

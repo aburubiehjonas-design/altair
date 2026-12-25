@@ -108,8 +108,17 @@ export default async function AidePage({
         : [];
     const chooses =
       other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
+    const maybe = other || away || own || locked ? [] : (hits.maybe ?? []);
     const none =
-      !other && !away && !own && !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
+      !maybe.length &&
+      !other &&
+      !away &&
+      !own &&
+      !locked &&
+      !hits.guides.length &&
+      !hits.terms.length &&
+      !hits.missing &&
+      !pages.length;
     return (
       <div className="max-w-3xl space-y-6" data-help-results>
         {hits.missing && (
@@ -158,6 +167,12 @@ export default async function AidePage({
             <GuideList guides={hits.guides} />
           </Card>
         )}
+        {maybe.length > 0 && (
+          <Card data-help-maybe>
+            <CardTitle hint="L'un de ces guides peut vous aider.">{`Rien de sûr pour «\u00a0${q}\u00a0»`}</CardTitle>
+            <GuideList guides={maybe} />
+          </Card>
+        )}
         {!away && hits.terms.length > 0 && (
           <Card>
             <CardTitle>En clair</CardTitle>
@@ -197,7 +212,7 @@ export default async function AidePage({
         )}
         <Card data-help-none={none ? "" : undefined}>
           <CardTitle hint="L'équipe ALTAIR lit votre question et vous répond ici.">
-            {none ? `Rien trouvé pour « ${q} »` : "Ce n'est pas ce que vous cherchez ?"}
+            {none ? `Rien trouvé pour «\u00a0${q}\u00a0»` : "Ce n'est pas ce que vous cherchez ?"}
           </CardTitle>
           {none && hits.offTopic && (
             <p className="mb-3 text-body text-fg" data-help-off-topic>

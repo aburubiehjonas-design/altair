@@ -33,9 +33,9 @@ const champ = (e: EventTarget | null) =>
   e instanceof HTMLInputElement && e.matches(CHAMPS) && !e.closest("dialog,[role=dialog]") ? e : null;
 const auTelephone = () => window.matchMedia("(pointer: coarse) and (max-width: 1023px)").matches;
 
-/** Place que prendra l'en-tête une fois collé en haut, même s'il est encore sous un bandeau d'information. */
+/** Place que prendra l'en-tête (sur la tablette, le bandeau des prénoms) une fois collé en haut, même s'il est encore sous un bandeau d'information. */
 function entete(): number {
-  const h = [...document.querySelectorAll<HTMLElement>("header")]
+  const h = [...document.querySelectorAll<HTMLElement>("header,[data-haccp-who]")]
     .filter((e) => /^(sticky|fixed)$/.test(getComputedStyle(e).position) && !e.closest("main"))
     .map((e) => e.offsetHeight);
   return Math.max(0, ...h);

@@ -3,7 +3,15 @@ import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus, PlugZap } from "lucid
 import { DATA_STATUS_LABEL, type Reliability } from "@/lib/finance";
 import { formatFigure } from "@/components/finance/figure";
 import { cn } from "@/components/ui/cn";
-import { comparedDays, MISSING, salesStoppedSince, tileValue, type BriefLine, type HomeTile } from "@/lib/home/figures";
+import {
+  comparedDays,
+  MISSING,
+  salesStoppedSince,
+  tileValue,
+  TILE_MEANING,
+  type BriefLine,
+  type HomeTile,
+} from "@/lib/home/figures";
 import { frDate } from "@/lib/home/dates";
 import type { HomeFigures } from "@/lib/services/steering/home-figures";
 
@@ -31,23 +39,34 @@ function Tile({ t }: { t: HomeTile }) {
       >
         {tileValue(t.figure)}
       </span>
-      <span className="mt-auto flex flex-wrap items-center gap-x-2 pt-1 text-meta leading-snug text-muted">
-        {t.change && Arrow && (
-          <span className={cn("num inline-flex items-center gap-0.5 font-semibold", TONE[t.change.tone])}>
-            <Arrow className="h-3.5 w-3.5" aria-hidden />
-            {t.change.text}
-            <span className="sr-only"> sur un an</span>
-          </span>
-        )}
-        {t.second && t.second.value !== null && (
-          <span className="num whitespace-nowrap">
-            {tileValue(t.second)}
-            {t.second.unit === "percent" && " des ventes"}
-          </span>
-        )}
-        {/* Le point sépare la part des ventes de la remarque : « 41,1 % des ventes · ventes incomplètes ». */}
-        {t.note && t.second && t.second.value !== null && <span aria-hidden>·</span>}
-        {t.note && <span className={cn(t.alert && "font-semibold text-danger")}>{t.note}</span>}
+      {/* Le point est posé dans la marge : quand la remarque passe à la ligne, il est coupé au lieu de traîner au bout. */}
+      <span className="mt-auto overflow-hidden pt-1 text-meta leading-snug text-muted">
+        <span className="-ml-3.5 flex flex-wrap items-center *:ml-3.5">
+          {t.change && Arrow && (
+            <span className={cn("num inline-flex items-center gap-0.5 font-semibold", TONE[t.change.tone])}>
+              <Arrow className="h-3.5 w-3.5" aria-hidden />
+              {t.change.text}
+              <span className="sr-only"> sur un an</span>
+            </span>
+          )}
+          {t.second && t.second.value !== null && (
+            <span className="num whitespace-nowrap">
+              {tileValue(t.second)}
+              {t.second.unit === "percent" && " des ventes"}
+            </span>
+          )}
+          {/* Le point sépare la part des ventes de la remarque : « 41,1 % des ventes · ventes incomplètes ». */}
+          {t.note && (
+            <span
+              className={cn(
+                t.second && t.second.value !== null && "relative before:absolute before:-left-2.5 before:content-['·']",
+                t.alert && "font-semibold text-danger",
+              )}
+            >
+              {t.note}
+            </span>
+          )}
+        </span>
       </span>
     </Link>
   );
@@ -118,15 +137,25 @@ export function KeyFigures({
                     <span className="num">{t.figure.value === null ? MISSING : formatFigure(t.figure)}</span>
                   </dt>
                   <dd className="mt-0.5 text-muted">
-                    {t.figure.formula}
-                    <br />
-                    Source : {t.figure.sources.join(", ")}. {DATA_STATUS_LABEL[t.figure.status]}, fiabilité{" "}
-                    {RELIABILITY[t.figure.reliability]}.
-                    {t.figure.warnings.slice(0, 2).map((w) => (
-                      <span key={w} className="block">
-                        {w}
-                      </span>
-                    ))}
+                    <p className="text-fg">{TILE_MEANING[t.key]}</p>
+                    <details className="group/calc" data-home-calc>
+                      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium text-accent touch-manipulation sm:min-h-8">
+                        Voir le calcul exact
+                        <span className="sr-only"> : {t.label}</span>
+                        <ChevronDown
+                          className="h-3.5 w-3.5 transition-transform group-open/calc:rotate-180"
+                          aria-hidden
+                        />
+                      </summary>
+                      <p>{t.figure.formula}</p>
+                      <p>
+                        Source : {t.figure.sources.join(", ")}. {DATA_STATUS_LABEL[t.figure.status]}, fiabilité{" "}
+                        {RELIABILITY[t.figure.reliability]}.
+                      </p>
+                      {t.figure.warnings.slice(0, 2).map((w) => (
+                        <p key={w}>{w}</p>
+                      ))}
+                    </details>
                   </dd>
                 </div>
               ))}

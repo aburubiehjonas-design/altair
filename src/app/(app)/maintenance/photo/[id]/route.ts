@@ -13,7 +13,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return new Response(new Uint8Array(data), {
       headers: {
         "Content-Type": mime,
-        "Cache-Control": "private, max-age=3600",
+        // Une photo retirée ou remplacée ne se revoit pas dans la mémoire du navigateur.
+        "Cache-Control": "private, no-cache",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline",
       },

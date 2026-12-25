@@ -326,7 +326,7 @@ export function HaccpHub({
                             {isLast && <span className="text-xs font-medium text-accent">Dernière ouverte</span>}
                           </span>
                           {/* HX-30 : au téléphone, le nom et l'icône suffisent (moins de 150 mots à lire) ; la phrase reste cherchable. */}
-                          <span className="mt-0.5 line-clamp-2 block text-meta leading-snug text-muted max-sm:hidden">
+                          <span className="mt-0.5 line-clamp-2 text-meta leading-snug text-muted max-sm:hidden">
                             {i.hint}
                           </span>
                         </span>

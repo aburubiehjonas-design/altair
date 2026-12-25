@@ -140,7 +140,9 @@ const GERANT: Record<string, string[]> = {
   "installer-la-pointeuse": ["la pointeuse ne marche plus"],
   "suivre-un-titre-de-sejour": ["salarié sans papiers", "carte de séjour bientôt finie"],
   "suivre-les-visites-medicales": ["visite du medecin du travail"],
-  "tenir-le-registre-de-securite": ["mon extincteur est périmé", "exercice incendie", "accident de travail"],
+  "tenir-le-registre-de-securite": ["mon extincteur est périmé", "exercice incendie"],
+  "declarer-un-accident-du-travail": ["accident de travail", "un salarié est en arrêt après une chute"],
+  "mettre-la-tva-des-produits": ["des produits sans tva", "quelle tva pour les sodas"],
   "noter-une-saisie-sur-salaire": ["huissier salaire"],
   "savoir-si-je-peux-embaucher": ["est ce que je peux prendre quelqu'un en plus"],
   "savoir-si-je-gagne-de-largent": [
@@ -655,5 +657,28 @@ describe("aide : questions dictées", () => {
     const start = performance.now();
     for (let i = 0; i < 20; i++) searchHelp(`le plombier est venu réparer la chaudière hier ${i}`, manager);
     expect((performance.now() - start) / 20).toBeLessThan(60);
+  });
+});
+
+describe("aide : la recherche doute (tour 48)", () => {
+  const all = guidesFor({ can: () => true, open: () => true });
+  it("un synonyme courant mène au bon guide", () => {
+    const top = (q: string) =>
+      searchHelp(q, all)
+        .guides.slice(0, 3)
+        .map((g) => g.slug);
+    expect(top("lui donner un blâme")).toContain("faire-un-avertissement");
+    expect(top("recadrer un commis qui répond mal")).toContain("faire-un-avertissement");
+    expect(top("récurer les sols")).toContain("cocher-le-nettoyage");
+  });
+  it("sans certitude, des guides sont proposés à part, jamais comme une réponse", () => {
+    const hits = searchHelp("arranger les plages de travail du mois", all);
+    const doubt = hits.maybe ?? [];
+    expect(hits.guides.length + doubt.length).toBeGreaterThan(0);
+    for (const q of ["mon chien est malade", "acheter un chat", "combien pèse un éléphant", "horaires de la piscine"])
+      expect(searchHelp(q, all).guides, q).toEqual([]);
+    expect(foundText({ guides: [], terms: [], missing: null, unknown: [], offTopic: true, maybe: [all[0]!] })).toMatch(
+      /^Rien de sûr/,
+    );
   });
 });

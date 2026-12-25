@@ -5,6 +5,7 @@ import { PurchasingGroupTabs } from "@/components/purchasing/group-tabs";
 import { FreshPurchases } from "@/components/purchasing/fresh-purchases";
 import { KeptSends } from "@/components/purchasing/kept-sends";
 import { KeptLosses } from "@/components/purchasing/kept-losses";
+import { KeepPurchasingPages } from "@/components/purchasing/keep-pages";
 
 /** Application installable du module : sa propre icône sur l'écran d'accueil (v0.224). */
 export const metadata = moduleAppMetadata("achats");
@@ -21,6 +22,7 @@ export default function PurchasesLayout({ children }: { children: ReactNode }) {
       <FreshPurchases />
       <KeptSends />
       <KeptLosses />
+      <KeepPurchasingPages />
       {children}
     </>
   );

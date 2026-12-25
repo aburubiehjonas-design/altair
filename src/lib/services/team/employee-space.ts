@@ -853,6 +853,26 @@ export async function uploadMyFile(
   const fileName = input.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "document";
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `depot_document:${me.id}`);
+    // Renvoyé parce que la réponse s'est perdue en route : le responsable recevait deux fois le même papier (tour 59).
+    const F = schema.employeeFiles;
+    const [same] = await tx
+      .select({ title: F.title, createdAt: F.createdAt })
+      .from(F)
+      .where(
+        and(
+          eq(F.organizationId, ctx.organizationId),
+          eq(F.employeeId, me.id),
+          eq(F.category, cat.code),
+          eq(F.sha256, sha256),
+          eq(F.visibleToEmployee, true),
+        ),
+      )
+      .limit(1);
+    if (same)
+      throw new SpaceError(
+        `Ce document est déjà dans vos documents depuis le ${frDay(jourParis(same.createdAt))} (« ${same.title} ») : pas besoin de le renvoyer.`,
+      );
     const [row] = await tx
       .insert(schema.employeeFiles)
       .values({

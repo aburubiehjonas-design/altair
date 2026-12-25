@@ -475,7 +475,14 @@ export async function budgetVsActual(
     budgeted: rows.length,
     establishments: establishmentIds.length,
     complete,
-    lines,
+    // C19-232 : un coût « tenu » parce que ses factures manquent n'est pas un objectif tenu.
+    lines: gap
+      ? lines.map((l) =>
+          l.favourable && ["chargesHt", "foodCostPct", "beverageCostPct"].includes(l.key)
+            ? { ...l, favourable: null }
+            : l,
+        )
+      : lines,
   };
 }
 

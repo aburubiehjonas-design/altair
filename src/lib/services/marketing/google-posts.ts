@@ -81,7 +81,13 @@ import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/
 import { membersWithAccess, reputationPolicyFor, reviewRecipients } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadBrand } from "@/lib/services/marketing/social";
-import { estInfo, gatherCommonFacts } from "@/lib/services/marketing/post-facts";
+import {
+  closedDays,
+  estInfo,
+  gatherCommonFacts,
+  noLongerTrue,
+  PHOTO_REMOVED,
+} from "@/lib/services/marketing/post-facts";
 import {
   accessToken,
   establishmentConnection,
@@ -1340,7 +1346,8 @@ async function gatherFacts(
   const out = await gatherCommonFacts(ctx, st, slotDay, now, dbx, used);
   const org = st.organizationId,
     est = st.establishmentId;
-  if (st.srcPhotos) {
+  // Une photo invite à venir : pas un jour de fermeture (C04-211).
+  if (st.srcPhotos && !(await closedDays(org, est, slotDay, slotDay, dbx)).length) {
     // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
     for (const ph of await photoQueue(org, est, dbx, { unusedOnly: true, limit: 200 })) {
       // Proposition écartée par une personne : la photo suivante est proposée.
@@ -2262,6 +2269,49 @@ async function publishOne(
       })
       .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"])));
     return null;
+  }
+  // Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216).
+  if (!p.approvedBy && (p.sourceKey || p.photoMediaId)) {
+    const facts = p.facts as { day?: string; until?: string | null } | null;
+    const why = await noLongerTrue(
+      {
+        organizationId: p.organizationId,
+        establishmentId: p.establishmentId,
+        source: p.source,
+        sourceKey: p.sourceKey,
+        mediaIds: p.photoMediaId ? [p.photoMediaId] : [],
+        day: parisDay(now),
+        announced: { day: facts?.day ?? "", until: facts?.until },
+      },
+      dbx,
+    );
+    if (why) {
+      await dbx.transaction(async (tx) => {
+        const r = await tx
+          .update(P)
+          .set({ status: "brouillon", nextAttemptAt: null, lastError: why, updatedAt: now })
+          .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"]), isNull(P.approvedBy)))
+          .returning({ id: P.id });
+        if (!r.length) return;
+        await writeAudit(tx, {
+          organizationId: p.organizationId,
+          userId: null,
+          action: "google_post.unapproved",
+          entityType: "google_post",
+          entityId: p.id,
+          after: { reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
+        });
+        await alert(
+          tx,
+          p.organizationId,
+          p.establishmentId,
+          "Actualité Google retenue",
+          `${why} Rien n'est parti.`,
+          `/reputation/actualites/${p.id}`,
+        );
+      });
+      return null;
+    }
   }
   // Réservation atomique, arrêt d'urgence relu dans la même transaction.
   const claimed = await dbx.transaction(async (tx) => {

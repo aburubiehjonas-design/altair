@@ -223,3 +223,54 @@ describe("fait grave, relecture du 25/12 (tour 38)", () => {
     expect(held("Mon fils a été hospitalisé après le repas")).toBe(true);
   });
 });
+
+describe("langue et note, relecture du 25/12 (tour 39)", () => {
+  it("un avis français court ou plein de mots étrangers n'est jamais lu dans une autre langue", () => {
+    for (const t of [
+      "Génial",
+      "Super brunch",
+      "Pasta al dente, un vrai regal",
+      "Fish and chips correct",
+      "Paella et sangria au top, comme en Espagne",
+      "Chili con carne super",
+      "Gambas a la plancha parfaites",
+      "Merci Marco, super service",
+      "Cocktails super bons, happy hour top",
+      "Personnel super gentil",
+      "Restaurant super, service super",
+    ])
+      expect([t, detectReviewLanguage(t) ?? "fr"]).toEqual([t, "fr"]);
+  });
+
+  it("avis étrangers de deux mots reconnus", () => {
+    const cas: [string, string][] = [
+      ["Terrible service", "en"],
+      ["Awful", "en"],
+      ["Troppo caro", "it"],
+      ["Schlechter Service", "de"],
+      ["Muito caro", "pt"],
+      ["Prima", "nl"],
+    ];
+    for (const [t, l] of cas) expect([t, detectReviewLanguage(t)]).toEqual([t, l]);
+  });
+
+  it("un avis de 1 à 3 ★ n'est jamais remercié pour ses mots aimables, même si l'action choisie est « remercier »", () => {
+    for (const language of Object.keys(FOREIGN) as ForeignLanguage[])
+      for (const rating of [1, 2, 3])
+        for (const action of ["remercier", "remercier_inviter"] as const) {
+          const { text } = buildReplyDraft(
+            { rating, author: null, text: null },
+            {
+              establishment: "Chez Test",
+              signature: "S",
+              action,
+              template: null,
+              tone: "chaleureux",
+              language,
+              forbiddenWords: [],
+            },
+          );
+          expect(text).toContain(FOREIGN[language].bodies[rating === 3 ? "retour" : "negatif"]("Chez Test"));
+        }
+  });
+});

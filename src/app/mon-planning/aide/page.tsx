@@ -41,9 +41,10 @@ export default async function MyHelpPage({
   const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
   const here = from && !hits ? guidesForPage(from, help.guides) : [];
   const guides = hits ? hits.guides : help.guides.filter((g) => !here.includes(g));
+  const maybe = hits?.maybe ?? [];
   const list = (items: readonly HelpGuide[]) =>
     items.map((g, i) => (
-      <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0}>
+      <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0 && !hits?.maybe}>
         <GuideSteps guide={g} />
         {g.href !== from && (
           <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
@@ -88,10 +89,18 @@ export default async function MyHelpPage({
           </div>
         </section>
       )}
+      {maybe.length > 0 && (
+        <section aria-labelledby="aide-peut-etre" data-help-maybe>
+          <h2 id="aide-peut-etre" className="mb-2 text-body font-bold text-fg">
+            Rien de sûr. Peut-être l&apos;un de ces guides ?
+          </h2>
+          <div className={box}>{list(maybe)}</div>
+        </section>
+      )}
       <section className="mt-4 rounded-2xl border border-border bg-surface px-4 py-4 text-sm shadow-xs">
         <h2 className="mb-1 text-body font-bold text-fg">Votre question n&apos;est pas ici ?</h2>
         <p className="leading-relaxed text-muted">
-          {hits && !guides.length && !hits.missing && `Rien trouvé pour « ${q} ». `}
+          {hits && !guides.length && !maybe.length && !hits.missing && `Rien trouvé pour « ${q} ». `}
           Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
           l&apos;application, écrivez à ALTAIR.
         </p>

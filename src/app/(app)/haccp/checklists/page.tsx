@@ -199,9 +199,10 @@ export default async function ChecklistsPage({
                               )}
                             </td>
                             <td data-label="Résumé" className="text-xs">
-                              <span className="text-success">{r.yesCount} oui</span> ·{" "}
-                              <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
-                              {pluriel(r.naCount, "non évalué", "non évalués")}
+                              {/* C01-249 : « 0 non · 0 non évalué » sur chaque ligne cachait la seule liste avec un « Non ». */}
+                              <span className="text-success">{r.yesCount} oui</span>
+                              {r.noCount > 0 && <span className="font-semibold text-danger"> · {r.noCount} non</span>}
+                              {r.naCount > 0 && ` · ${pluriel(r.naCount, "non évalué", "non évalués")}`}
                             </td>
                             <td data-label="Fait par" className="text-xs">
                               {by}

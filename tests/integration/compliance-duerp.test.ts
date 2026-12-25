@@ -14,6 +14,7 @@ import {
   getDuerpVersion,
   loadDuerpTemplate,
   myDuerpVersion,
+  markDuerpSent,
   publishDuerp,
   saveDuerpRisk,
   saveDuerpUnit,
@@ -405,5 +406,23 @@ describe("DUERP dans Mon espace", () => {
     expect(await myDuerpVersion(staff)).toBeNull();
     // Compte relié à aucune fiche salarié.
     expect(await myDuerpVersion(B.ctx)).toBeNull();
+  });
+
+  it("C06-166 : version envoyée au service de santé au travail, notée puis annulée ; la suivante repart à zéro", async () => {
+    const top = async () => (await getDuerp(A.ctx, paris)).versions[0]!;
+    const v = await top();
+    expect(v.sentAt).toBeNull();
+    await expect(markDuerpSent(B.ctx, v.id, true)).rejects.toThrow(/introuvable/);
+    await expect(markDuerpSent({ ...A.ctx, role: "viewer" }, v.id, true)).rejects.toThrow(PermissionDeniedError);
+    await expect(markDuerpSent(A.ctx, v.id, false)).rejects.toThrow(/n'est pas notée/);
+    await markDuerpSent(A.ctx, v.id, true);
+    expect((await top()).sentAt).toBeInstanceOf(Date);
+    await expect(markDuerpSent(A.ctx, v.id, true)).rejects.toThrow(/déjà notée/);
+    await markDuerpSent(A.ctx, v.id, false);
+    expect((await top()).sentAt).toBeNull();
+    await markDuerpSent(A.ctx, v.id, true);
+    await publishDuerp(A.ctx, paris, { note: "Nouvelle version", authorName: "Test" });
+    const [now, before] = (await getDuerp(A.ctx, paris)).versions;
+    expect([now!.sentAt, before!.sentAt instanceof Date]).toEqual([null, true]);
   });
 });

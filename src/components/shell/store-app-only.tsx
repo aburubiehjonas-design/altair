@@ -17,3 +17,6 @@ export const DeviceLogout = dynamic(() => import("./device-logout").then((m) => 
 export const KeptPunches = dynamic(() => import("@/components/team/my-space/kept-punches").then((m) => m.KeptPunches), {
   ssr: false,
 });
+/** Tablette appairée seulement (tour 87, appli Commande) : garde l'écran allumé, rien à afficher. */
+export const KeepAwake = dynamic(() => import("@/components/pwa/keep-awake").then((m) => m.KeepAwake), { ssr: false });
+export const TabletTabs = dynamic(() => import("@/app/tablette/tablet-tabs").then((m) => m.TabletTabs));

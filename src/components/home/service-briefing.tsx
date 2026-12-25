@@ -131,13 +131,13 @@ export function ServiceBriefingCard({
                 <t.icon className="h-4 w-4 shrink-0 text-[var(--tone)]" aria-hidden />
                 {t.label}
               </span>
-              <span className="mt-0.5 line-clamp-2 block break-words text-body font-semibold leading-snug text-fg">
+              <span className="mt-0.5 line-clamp-2 break-words text-body font-semibold leading-snug text-fg">
                 {t.value}
               </span>
               {t.detail && (
                 <span
                   className={cn(
-                    "line-clamp-2 block text-meta leading-snug",
+                    "line-clamp-2 text-meta leading-snug",
                     t.warn ? "font-semibold text-danger" : "text-muted",
                   )}
                 >
