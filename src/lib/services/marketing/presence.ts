@@ -15,7 +15,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { membersWith } from "@/lib/services/core/notification-center";
+import { membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
 import { percentFigure } from "@/lib/reports/closing";
 import { alertSummary, isCopyField, presenceReport, type CopyField } from "@/lib/seo/presence";
@@ -228,6 +228,9 @@ export async function runPresenceAlerts(
       // Google ou Facebook n'a pas répondu : l'établissement est relu une heure plus tard.
       if (!p.issues.some((x) => x.code.endsWith(".lecture"))) mondayRead.set(est, { day: t.day, retryAt: null });
       const s = alertSummary(p.issues);
+      // L'alerte des lundis d'avant (C16-135) : corrigée, ou redite par la nouvelle. Une lecture en panne ne prouve rien.
+      if (s || !p.issues.some((x) => x.code.endsWith(".lecture")))
+        await settleNotifications(dbx, r.organizationId, { kinds: ["presence_a_corriger"], href });
       if (!s) continue;
       await notify(dbx, r.organizationId, to, { kind: "presence_a_corriger", title: s.title, body: s.body, href });
       notified++;
