@@ -20,6 +20,7 @@ import { xlsxDoc } from "@/lib/reports/xlsx";
 import { writeAudit } from "@/lib/services/core/audit";
 import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
 import { assertDbAdmin, readOnly } from "@/lib/services/platform/db-explorer";
+import { auditChannel } from "@/lib/services/platform/data-room";
 
 type Dim = { key: string; label: string; expr: SQL; display?: (v: string) => string };
 /** `input` : valeur lue sur chaque ligne ; `agg` : agrégat appliqué à la colonne `mi` de la sous-requête. */
@@ -46,6 +47,7 @@ const month = (v: string) => {
 export const CUBE_CHANNEL: Record<string, string> = {
   web: "Site",
   systeme: "Automatique",
+  planificateur: "Automatique",
   assistance: "Assistance ALTAIR",
   tablette: "Tablette",
   api: "API",
@@ -128,7 +130,7 @@ function subjects(entityDomain: SQL): Subject[] {
         {
           key: "canal",
           label: "Canal",
-          expr: sql`coalesce(l.source, 'non précisé')`,
+          expr: sql`coalesce(${auditChannel("l")}, 'non précisé')`,
           display: (v) => CUBE_CHANNEL[v] ?? v,
         },
         {

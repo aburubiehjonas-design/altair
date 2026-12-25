@@ -41,6 +41,12 @@ const cost = (v: string | null) => (v ? v.replace(/(\.\d{2})\d+$/, "$1") : null)
 /** La date de préavis est gardée ; elle ne tombe que si la nouvelle échéance la rend impossible. */
 const keptNotice = (noticeOn: string | null, expiresOn: string | null) =>
   noticeOn && expiresOn && noticeOn > expiresOn ? null : noticeOn;
+/**
+ * Contrat renouvelé : une date de préavis déjà passée était celle de l'ancienne échéance. Gardée, elle signalait « date de
+ * préavis passée » pendant toute la durée du nouveau contrat (C05-080).
+ */
+const endedNotice = (old: { noticeOn: string | null; expiresOn: string | null }, expiresOn: string | null) =>
+  !!old.noticeOn && old.noticeOn < todayParis() && !!expiresOn && expiresOn > (old.expiresOn ?? old.noticeOn);
 
 async function currentOf(ctx: AccessContext, establishmentId: string, slot: string, dbx: DB) {
   const B = schema.businessDocuments;
@@ -95,6 +101,7 @@ async function renew(
   // Archivé ou changé de pièce pendant la saisie : on ne range jamais le fichier sur un autre papier que celui choisi.
   if (d.archivedAt || d.establishmentId !== establishmentId || !fits(d))
     throw new DocError("Le document à remplacer n'est plus là : rechargez la page, puis choisissez à nouveau.");
+  const noticeEnded = endedNotice(d, dates.expiresOn);
   await updateDocumentDetailed(
     ctx,
     id,
@@ -109,12 +116,12 @@ async function renew(
       notes: d.notes,
       sensitivity: d.sensitivity as "normal",
       ...dates,
-      noticeOn: keptNotice(d.noticeOn, dates.expiresOn),
+      noticeOn: noticeEnded ? null : keptNotice(d.noticeOn, dates.expiresOn),
     },
     file,
     tx,
   );
-  return { id, duplicate: null };
+  return { id, duplicate: null, noticeEnded };
 }
 
 export async function depositPiece(ctx: AccessContext, input: DepositInput, file: DocFile, dbx: DB = defaultDb) {
@@ -125,12 +132,13 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
   if (input.piece === "autre") {
     const title =
       (input.title?.trim() || file.fileName.replace(/\.[a-z0-9]+$/i, "")).slice(0, 120).trim() || "Document";
-    return addDocumentDetailed(
+    const free = await addDocumentDetailed(
       ctx,
       { establishmentId: est.id, category: "autre", title, sensitivity: "confidentiel", ...dates },
       file,
       dbx,
     );
+    return { ...free, noticeEnded: false };
   }
   if (input.piece.startsWith("doc:"))
     return dbx.transaction((tx) => renew(ctx, est.id, input.piece.slice(4), () => true, dates, file, tx));
@@ -156,7 +164,7 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
       return renew(ctx, est.id, current, (d) => def.slots.includes(baseCode(d.checklistCode) ?? ""), dates, file, tx);
     const code = free && (!current || mode === "ajouter") ? free : `${SERIES_PREFIX}${def.slots[0]!}`;
     const slot = checklistSlot(code)!;
-    return addDocumentDetailed(
+    const added = await addDocumentDetailed(
       ctx,
       {
         establishmentId: est.id,
@@ -169,6 +177,7 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
       file,
       tx,
     );
+    return { ...added, noticeEnded: false };
   });
   await noteControl(ctx, est.id, checklistSlot(def.slots[0]!)?.category ?? "", dbx);
   return done;

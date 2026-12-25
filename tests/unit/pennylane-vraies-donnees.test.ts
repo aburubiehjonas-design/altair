@@ -27,6 +27,32 @@ describe("reste à payer Pennylane", () => {
     });
     expect(Money.of(r!.remaining!).equals(Money.of("-30"))).toBe(true);
   });
+  it("un avoir écrit en positif est lu négatif, TVA comprise, chez le fournisseur comme chez le client (C19-209)", () => {
+    const avoir = {
+      id: 3,
+      amount: "120.00",
+      currency_amount_before_tax: "100.00",
+      remaining_amount_with_tax: "120.00",
+      payment_status: "to_be_paid",
+    };
+    for (const [kind, dit] of [
+      ["supplier_invoice", { is_credit_note: true }],
+      ["supplier_invoice", { document_type: "credit_note" }],
+      ["customer_invoice", { credit_note: true }],
+    ] as const) {
+      const r = mapRecord(kind, { ...avoir, ...dit })!;
+      expect([r.amount, r.remaining, r.tax].map((v) => Money.of(v!).toFixed())).toEqual([
+        "-120.00",
+        "-120.00",
+        "-20.00",
+      ]);
+    }
+    const facture = mapRecord("customer_invoice", { ...avoir, credit_note: false, document_type: "invoice" })!;
+    expect(Money.of(facture.amount!).toFixed()).toBe("120.00");
+    // Un avoir soldé garde un reste nul, sans signe.
+    const solde = mapRecord("supplier_invoice", { ...avoir, is_credit_note: true, remaining_amount_with_tax: "0.00" })!;
+    expect(solde.remaining).not.toMatch(/^-/);
+  });
 });
 
 describe("chiffre d'affaires du comptable", () => {

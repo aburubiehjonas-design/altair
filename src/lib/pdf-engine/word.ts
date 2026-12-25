@@ -14,6 +14,8 @@ import { assertLang, eraseImages, ocrImageFile, pageForOcr, qpdfOk, type OcrWord
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { listImages, type PageImage } from "./page-objects";
 import { rasterRgba, renderPage, renderPages, type Raster } from "./page-raster";
+import { centered, pageView } from "./geometry";
+import { tiltedSize } from "./skew";
 import type { PreparedPdf } from "./prepare";
 import { RULES_DPI, pageRules, ruledTables, type Rules } from "./ruled";
 import { inkOf } from "./ink";
@@ -148,6 +150,7 @@ export async function readScans(dir: string, source: PreparedPdf, path: string, 
   }
   if (bare.length) await assertLang(dir, "fra+eng");
   const turns: string[] = [];
+  const leaning: Leaning[] = [];
   for (const [i, n] of bare.entries()) {
     reportStep(`Lecture de la page scannée ${i + 1} sur ${bare.length}`);
     const page = await pageForOcr(dir, { ...source, viewPath: path }, n);
@@ -156,12 +159,36 @@ export async function readScans(dir: string, source: PreparedPdf, path: string, 
     await eraseImages(dir, `ocr-${n}`);
     if (read.words.filter((w) => w.conf >= 60 && /[\p{L}\d]{2}/u.test(w.text)).length < 3) continue;
     words.set(n, { width, list: read.words });
-    if (page.turn) turns.push(`--rotate=+${page.turn}:${n}`);
+    if (page.tilt) leaning.push({ n, turn: page.turn, tilt: page.tilt });
+    else if (page.turn) turns.push(`--rotate=+${page.turn}:${n}`);
   }
-  if (!turns.length) return { path, words };
+  if (!turns.length && !leaning.length) return { path, words };
   const out = join(dir, "scans-droits.pdf");
   await qpdfOk(dir, [path, ...turns, out], "remettre droites les pages scannées");
+  if (leaning.length) await levelPages(out, leaning);
   return { path: out, words };
+}
+
+interface Leaning {
+  n: number;
+  turn: number;
+  tilt: number;
+}
+/** Pages penchées, posées droites sur une page assez grande pour ne rien couper. */
+async function levelPages(path: string, pages: Leaning[]) {
+  const doc = await openPdf(await readFile(path), { updateMetadata: false });
+  for (const { n, turn, tilt } of pages) {
+    const page = doc.getPage(n - 1);
+    const { box, rot, shown } = pageView(page);
+    const side = turn === 90 || turn === 270;
+    const size = tiltedSize(side ? shown.h : shown.w, side ? shown.w : shown.h, tilt);
+    const { x, y, width, height } = box;
+    const whole = await doc.embedPage(page, { left: x, bottom: y, right: x + width, top: y + height });
+    doc.removePage(n - 1);
+    const level = doc.insertPage(n - 1, [size.w, size.h]);
+    level.drawPage(whole, centered(size.w / 2, size.h / 2, { w: width, h: height }, tilt - rot - turn));
+  }
+  await writeFile(path, await doc.save());
 }
 
 /** Dessins d'une page, hors de ses images et de ses tableaux tracés. Un graphique à quadrillage n'est pas un tableau. */

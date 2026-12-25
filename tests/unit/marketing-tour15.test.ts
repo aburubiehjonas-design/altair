@@ -187,7 +187,9 @@ describe("le restaurant choisi est gardé d'une page à l'autre", () => {
     const actions = readFileSync("src/app/(app)/reseaux-sociaux/actions.ts", "utf8");
     expect(actions.match(/redirect\(programmed\(f\)\)/g)).toHaveLength(2);
     expect(actions.match(/rememberSocialChoices\(s\.ctx/g)).toHaveLength(2);
-    expect(readFileSync("src/components/social/engagement-views.tsx", "utf8")).toMatch(/commentaires\?e=\$\{est\.id\}/);
+    expect(readFileSync("src/components/social/engagement-views.tsx", "utf8")).toMatch(
+      /commentaires\?e=\$\{establishmentId\}/,
+    );
     const views = readFileSync("src/components/social/network-views.tsx", "utf8");
     expect(views).not.toMatch(/href="\/(reputation\/photos|instagram\/programmer)"/);
   });

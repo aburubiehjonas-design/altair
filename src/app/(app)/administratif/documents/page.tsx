@@ -6,7 +6,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { FAMILIES, pieceByCode, progressOf } from "@/lib/administratif/catalogue";
 import { adminBoard, toHandle, type AdminDoc, type PieceView } from "@/lib/services/administratif/administratif-board";
-import { documentsContaining } from "@/lib/services/administratif/administratif-contenu";
+import { motsCherches } from "@/lib/format/sans-accent";
+import { wordsInDocuments } from "@/lib/services/administratif/administratif-contenu";
 import { documentExtras, type DocumentExtra } from "@/lib/services/administratif/administratif-documents";
 import { listDocuments } from "@/lib/services/finance/business-docs";
 import { plain } from "@/lib/administratif/read-document";
@@ -354,7 +355,8 @@ export default async function DocumentsPage({
   const q = String(sp.q ?? "")
     .trim()
     .slice(0, 80);
-  const words = plain(q).split(" ").filter(Boolean);
+  // Même règle que la recherche d'ALTAIR : « contrats » trouve « Contrat Sacem ».
+  const words = motsCherches(plain(q));
   const matches = (...texts: (string | null | undefined)[]) => {
     const t = plain(texts.filter(Boolean).join(" "));
     return words.every((w) => t.includes(w));
@@ -372,20 +374,23 @@ export default async function DocumentsPage({
       ? (await listDocuments(s.ctx, { selection: est.id, archived: true }, todayParis())).rows
       : [];
   const archived = wanted && !target ? archives.filter((d) => d.id === wanted) : [];
-  const inside = words.length ? await documentsContaining(s.ctx, est.id, words) : new Set<string>();
-  const found = all.filter(
-    (x) =>
-      matches(x.label, x.hint, ...x.docs.flatMap((d) => [d.title, d.fileName, d.party, d.reference])) ||
-      x.docs.some((d) => inside.has(d.id)),
-  );
-  const foundArchives = archives.filter((d) => inside.has(d.id) || matches(d.title, d.fileName, d.party, d.reference));
+  const inside = words.length ? await wordsInDocuments(s.ctx, est.id, words) : new Map<string, Set<string>>();
+  type Named = { id: string; title: string; fileName: string | null; party: string | null; reference: string | null };
+  const named = (d: Named) => [d.title, d.fileName, d.party, d.reference, extras.get(d.id)?.notes];
+  /** « Assurance Dupont » : un mot peut être dans la fiche, l'autre dans le fichier. */
+  const reads = (d: Named, ...more: string[]) => {
+    const has = inside.get(d.id),
+      t = plain([...named(d), ...more].filter(Boolean).join(" "));
+    return !!has && words.every((w) => has.has(w) || t.includes(w));
+  };
+  const pieceNamed = (x: PieceView) => matches(x.label, x.hint, ...x.docs.flatMap(named));
+  const found = all.filter((x) => pieceNamed(x) || x.docs.some((d) => reads(d, x.label, x.hint)));
+  const foundArchives = archives.filter((d) => matches(...named(d)) || reads(d));
   // Pourquoi un document sort alors que son nom ne dit rien du mot cherché.
   const byContent = [
-    ...found.flatMap((x) =>
-      matches(x.label, x.hint, ...x.docs.flatMap((d) => [d.title, d.fileName, d.party, d.reference])) ? [] : x.docs,
-    ),
-    ...foundArchives.filter((d) => !matches(d.title, d.fileName, d.party, d.reference)),
-  ].filter((d) => inside.has(d.id));
+    ...found.flatMap((x) => (pieceNamed(x) ? [] : x.docs.filter((d) => reads(d, x.label, x.hint)))),
+    ...foundArchives.filter((d) => !matches(...named(d))),
+  ];
   const view = String(sp.voir ?? "tout");
   const shown = families.filter((f) => view === "tout" || f.code === view);
   const active = view === "traiter" || (sees && view === "archives") || shown.length ? view : "tout";

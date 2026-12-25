@@ -3,6 +3,7 @@
  * d'une période, quel que soit le module. Lecture seule, droits haccp.view ; s'appuie sur les listes existantes
  * (filtrage organisation et établissements déjà fait par chacune).
  */
+import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
 import type { Period } from "@/lib/finance";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
@@ -61,9 +62,14 @@ export type HistoryRow = {
   hasTime?: boolean;
 };
 
-/** Recherche sans accents ni casse dans l'élément et le détail. */
+/** Recherche sans accents ni casse dans l'élément et le détail ; un n° de lot, quelle que soit sa ponctuation (C01-219). */
 export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string | null | undefined): boolean {
-  return trouve(`${r.item} ${r.detail}`, q ?? "");
+  if (trouve(`${r.item} ${r.detail}`, q ?? "")) return true;
+  const pattern = lotPattern(q ?? "");
+  if (!pattern) return false;
+  const lot = new RegExp(pattern);
+  // Le détail écrit chaque lot « lot L-4512 », suivi d'une parenthèse ou d'un point médian.
+  return [...r.detail.matchAll(/\blot ([^()·]+)/gi)].some((m) => lot.test(normalizeLot(m[1]) ?? ""));
 }
 
 /** Lignes ALTAIR affichées au plus à l'écran ; l'export en demande davantage (EXPORT_MAX_ROWS). */

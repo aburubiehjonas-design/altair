@@ -77,3 +77,23 @@ it("C01-168 : la même mesure datée renvoyée après une coupure n'entre qu'une
   expect(first.stored).toBe(true);
   expect(await again()).toMatchObject({ stored: false, conform: false, readingId: first.readingId });
 });
+
+it("C01-222 : après une coupure, les mesures gardées entrent au registre même si la mesure actuelle est arrivée avant", async () => {
+  const now = at(310);
+  const late = (temperature: string, hours: number) =>
+    ingestSensorReading(token, { temperature, measuredAt: at(hours).toISOString() }, now);
+  await ingestSensorReading(token, { temperature: "3" }, now);
+  expect((await late("3", 306)).stored).toBe(true);
+  expect((await late("3", 307)).stored).toBe(true);
+  // L'intervalle choisi vaut aussi pour elles : une minute plus tard, rien de plus.
+  expect((await late("3", 307 + 1 / 60)).stored).toBe(false);
+  // C01-223 : une sortie de plage pendant la coupure prévient avec son heure, sans faire croire à une panne en cours.
+  await late("11", 308);
+  const titles = (
+    await db
+      .select({ title: schema.notifications.title })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "temperature_hors_plage"))
+  ).map((n) => n.title);
+  expect(titles.filter((t) => t.startsWith("Chambre froide : 11 °C hors plage "))).toHaveLength(1);
+});

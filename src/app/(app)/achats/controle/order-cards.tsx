@@ -104,7 +104,7 @@ export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canM
 /** Une commande : commande, bon de livraison et facture Pennylane côte à côte (empilés sur téléphone, sans défilement de côté). */
 function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }) {
   const noInvoice = r.invoice.state === "non_connecte" || r.invoice.state === "aucune_facture";
-  // Tour 19 (C03-174) : au téléphone, deux documents absents tiennent dans un seul cadre au lieu de deux.
+  // Tours 19 et 30 (C03-174, C03-202) : au téléphone, une commande sans aucun document tient dans un seul cadre de deux lignes.
   const bothMissing = r.bl.state === "absent" && noInvoice;
   const doc = bothMissing ? `${DOC} max-md:hidden` : DOC;
   return (
@@ -138,7 +138,7 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
         </div>
       </div>
       <div className="grid gap-1.5 md:grid-cols-3 md:gap-3">
-        <div className={DOC}>
+        <div className={doc}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Commande</p>
           <div className={DOC_BODY}>
             <p className="num mt-1 text-sm">Commandé : {r.ordered} HT</p>
@@ -148,17 +148,15 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
           </div>
         </div>
         {bothMissing && (
-          <div className={`${DOC} md:hidden`} data-both-missing>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted max-md:whitespace-nowrap">
-              Bon et facture
+          <div className="rounded-lg bg-muted/5 px-3 py-2 md:hidden" data-both-missing>
+            <p className="num text-sm">
+              Commandé {r.ordered} HT · {r.received ? `reçu ${r.received} HT` : "réception à valider"}
             </p>
-            <p className={`text-sm ${DOC_BODY}`}>
-              {MISSING}
-              <span className="block text-xs text-muted">
-                {r.invoice.state === "non_connecte"
-                  ? "pas de photo du bon, Pennylane non connecté"
-                  : "ni photo du bon, ni facture"}
-              </span>
+            <p className="text-xs text-muted">
+              Donnée manquante :{" "}
+              {r.invoice.state === "non_connecte"
+                ? "pas de photo du bon, Pennylane non connecté"
+                : "ni photo du bon, ni facture"}
             </p>
           </div>
         )}
