@@ -203,6 +203,17 @@ describe("retards", () => {
   });
 });
 
+it("ça m'a coûté combien, après les heures d'une personne : jamais le chiffre d'affaires (CA15-35)", async () => {
+  for (const q of [
+    "Combien d'heures a fait Alex la semaine dernière",
+    "Alex a fait combien d'heures la semaine dernière",
+  ]) {
+    const avant = (await repondre(A.ctx, q, vue, null, NOW)).contexte;
+    const b = (await repondre(A.ctx, "ça m'a coûté combien", vue, avant, NOW)).blocs[0]!;
+    expect(b.titre, q).toBe("Salaire d'une personne");
+  }
+});
+
 describe("repos", () => {
   it("les personnes sans horaire ce jour-là, et non la règle des 11 h", async () => {
     for (const q of ["qui est off demain", "qui est en repos demain", "qui ne travaille pas demain"])
@@ -266,6 +277,8 @@ it("le nombre d'avis demandé vient en premier", async () => {
   expect((await un("combien d'avis négatifs")).texte).toMatch(/^1 mauvais avis \(1 ou 2 étoiles\) sur 3 reçus/);
   expect((await un("combien d'avis positifs")).texte).toMatch(/^2 bons avis/);
   expect((await un("combien d'avis 5 étoiles")).texte).toMatch(/^1 avis à 5 étoiles sur 3 reçus/);
+  expect((await un("combien d'avis à 1 ou 2 étoiles en décembre")).texte).toMatch(/^3 avis reçus .*, dont 1 mauvais\./);
+  expect((await un("avis à 5 étoiles en décembre")).texte).toMatch(/^3 avis reçus .*, dont 1 à 5 étoiles\./);
 });
 
 describe("ce qu'il ne donne pas", () => {
@@ -547,5 +560,19 @@ describe("dates et sujets impossibles", () => {
   it("aucun chiffre par serveur", async () => {
     for (const q of ["quel serveur vend le plus", "quel est le CA par serveur"])
       expect((await un(q)).titre, q).toBe("Ventes par serveur");
+  });
+});
+
+describe("tour 32 : ce qui répondait à côté", () => {
+  it("les pertes, les commandes attendues et le paiement d'une charge", async () => {
+    expect((await un("combien j'ai jeté ce mois-ci")).titre).toBe("Pertes et gaspillage");
+    expect((await un("commande en attente de livraison")).sujet).toBe("livraisons");
+    expect((await un("est-ce que la compta est à jour")).certitude).toBe("absente");
+  });
+  it("la paie d'une personne n'est jamais donnée, quelle que soit la tournure", async () => {
+    expect((await un("combien je paie mon cuisinier")).titre).toBe("Salaire d'une personne");
+  });
+  it("« novembre dernier » après novembre est celui de l'an dernier", async () => {
+    expect((await un("compare novembre à novembre dernier")).texte).not.toMatch(/par rapport à novembre 2026/);
   });
 });

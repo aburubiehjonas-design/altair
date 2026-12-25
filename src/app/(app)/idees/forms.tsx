@@ -179,9 +179,8 @@ export function SubmitForm({
           name="screenshotInput"
           type="file"
           accept="image/*"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden
+          // Ouvert par le bouton ci-dessous. Masqué pour de bon : « sr-only » gardait une cible de 1 px de large au téléphone.
+          className="hidden"
           onChange={(e) => {
             void onFile(e.target.files?.[0]);
             e.target.value = "";
