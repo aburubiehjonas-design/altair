@@ -11,8 +11,10 @@ import { deleteEstablishment } from "@/lib/services/account/establishment-deleti
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
 import { archiveHaccpBeforePurge, haccpArchivePdf, listHaccpArchives } from "@/lib/services/haccp/haccp-archive";
 import { cancelHaccpImport, commitHaccpImport, listHaccpImports } from "@/lib/services/haccp/haccp-import";
+import { sealedHaccpDossier, verifySealedFile } from "@/lib/services/haccp/haccp-seal";
 import { makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
+const A2 = schema.haccpSealedArchives;
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let companyId: string;
 beforeAll(async () => {
@@ -85,5 +87,22 @@ describe("archives HACCP d'un établissement supprimé", () => {
     expect(n).toBeGreaterThan(2);
     for (const [i, k] of kept.entries())
       if (i) expect(Date.parse(k.periodFrom) - Date.parse(kept[i - 1]!.periodTo), "aucun jour oublié").toBe(86_400_000);
+  });
+
+  it("C01-265 : le PDF scellé remis à un contrôleur reste vérifiable, et une retouche reste détectée", async () => {
+    const id = await site("Salle fermée");
+    const day = new Date().toISOString().slice(0, 10);
+    const d = await sealedHaccpDossier(A.ctx, id, { from: day, to: day }, "http://localhost:3000");
+    const before = await verifySealedFile(d.token, d.bytes);
+    expect(before).toMatchObject({ matches: true, closed: false });
+    await markArchivesTaken();
+    await deleteEstablishment(A.ctx, { establishmentId: id, confirmName: "Salle fermée" });
+    expect(await verifySealedFile(d.token, d.bytes)).toEqual({ ...before, closed: true });
+    const altered = Uint8Array.from(d.bytes);
+    altered[altered.length - 1]! ^= 1;
+    expect((await verifySealedFile(d.token, altered))!.matches).toBe(false);
+    const [row] = await db.select().from(A2).where(eq(A2.verifyToken, d.token));
+    await expect(db.update(A2).set({ sha256: "x" }).where(eq(A2.id, row!.id))).rejects.toThrow();
+    await expect(db.delete(A2).where(eq(A2.id, row!.id))).rejects.toThrow();
   });
 });

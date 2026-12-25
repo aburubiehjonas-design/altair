@@ -12,7 +12,7 @@
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
@@ -192,30 +192,23 @@ const KEPT_DAYS = new LectureGardee<readonly WorkedDay[]>((v) => v.length, 60_00
  * Minutes de chaque journée de l'année. L'équipe entière n'est recalculée que si un shift, un pointage ou une absence de ces
  * salariés a changé (audit vitesse 360°, lot 6 : 34 000 lignes relues à chaque ouverture de la page).
  */
-async function workedDays(ctx: AccessContext, employeeIds: string[], from: string, to: string, dbx: DB) {
+export async function workedDays(ctx: AccessContext, employeeIds: string[], from: string, to: string, dbx: DB) {
   const load = () => workedDaysUncached(ctx, employeeIds, from, to, dbx);
   if (dbx !== defaultDb || employeeIds.length < 2) return load();
-  const s = schema.shifts,
-    c = schema.clockEvents,
-    a = schema.planningAbsences,
+  const e = schema.employees,
+    k = schema.employeeContracts,
     org = ctx.organizationId;
   return KEPT_DAYS.lire(
     `${org}|${[...employeeIds].sort().join(",")}|${from}|${to}`,
     () =>
       empreinteDe(dbx, [
-        {
-          table: s,
-          where: and(eq(s.organizationId, org), inArray(s.employeeId, employeeIds), gte(s.date, from), lte(s.date, to)),
-        },
-        {
-          table: c,
-          where: and(eq(c.organizationId, org), inArray(c.employeeId, employeeIds), gte(c.day, from), lte(c.day, to)),
-        },
+        { suivie: "shifts", org, scopes: employeeIds },
+        { suivie: "clock_events", org, scopes: employeeIds },
         // Une absence écarte le service du jour (`expectedShift`).
-        {
-          table: a,
-          where: and(eq(a.organizationId, org), inArray(a.employeeId, employeeIds), gte(a.date, from), lte(a.date, to)),
-        },
+        { suivie: "planning_absences", org, scopes: employeeIds },
+        // Un départ aussi : sortie des effectifs et fin du dernier contrat (C02-179).
+        { table: e, where: and(eq(e.organizationId, org), inArray(e.id, employeeIds)) },
+        { table: k, where: and(eq(k.organizationId, org), inArray(k.employeeId, employeeIds)) },
       ]),
     load,
   );
@@ -325,6 +318,7 @@ async function computeHourBank(
             inArray(schema.planningAbsences.employeeId, ids),
             gte(schema.planningAbsences.date, yearStart),
             lte(schema.planningAbsences.date, yearEnd),
+            absenceWhileEmployed(),
           ),
         ),
     () =>
@@ -488,6 +482,15 @@ async function computeHourBank(
 /** Fin d'année : du 1er novembre à la fin de la semaine du Nouvel An, un solde non nul est à ramener à 0 ou à reporter. */
 export const hourBankYearEndAlert = (asOf: string) =>
   asOf.slice(5) >= "11-01" || hourBankYear(asOf) < Number(asOf.slice(0, 4));
+
+/**
+ * Salariés à qui rappeler, en fin d'année, les jours à poser. Bande désactivée : les heures au-delà du contrat se paient,
+ * personne n'a de jours à poser ; la page le demandait quand même (C02-177).
+ */
+export const staffToPost = <E extends { daysToPost: number }>(
+  list: readonly E[],
+  { on, past, today }: { on: boolean; past: boolean; today: string },
+): E[] => (on && !past && hourBankYearEndAlert(today) ? list.filter((e) => e.daysToPost > 0) : []);
 
 /* ── Corrections et reports (v0.295, sous-menu RH) ─────────────────────── */
 

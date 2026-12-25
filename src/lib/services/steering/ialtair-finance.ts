@@ -1191,7 +1191,37 @@ async function personnelHabituel(d: Demande, { dit, rangs }: { dit: string; rang
   });
 }
 
+/** « Quel jour le personnel coûte trop cher ? » : la part des ventes de chaque jour de la semaine, la plus lourde d'abord. */
+async function personnelParJour(d: Demande) {
+  const p =
+    d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : lirePeriode("8 dernieres semaines", d.today)!;
+  const lus = await joursTypes(d, p);
+  const jours = (lus?.jours ?? [])
+    .filter((x) => x.ca.amount.gt(0) && x.equipe.amount.gt(0))
+    .map((x) => ({ ...x, part: x.equipe.amount.div(x.ca.amount).times(100) }))
+    .sort((a, b) => b.part.comparedTo(a.part));
+  if (!lus || jours.length < 2) return null;
+  const [lourd, leger] = [jours[0]!, jours.at(-1)!];
+  return blocChiffres("personnel", d, p, {
+    titre: "Personnel par jour de la semaine",
+    texte: `Le ${lourd.nom} pèse le plus : ${formatEUR(lourd.equipe)} de personnel, soit ${pct1(lourd.part)} du CA HT de ce jour. Le plus léger est le ${leger.nom} : ${pct1(leger.part)}. Repère courant : ${pct1(toDecimal(BENCHMARKS.laborPct))}.`,
+    chiffres: [],
+    certitude: "partielle",
+    sources: lus.sources,
+    tableau: {
+      colonnes: ["Jour", "Personnel moyen", "Part du CA HT"],
+      lignes: jours.map((x) => [x.nom, formatEUR(x.equipe), pct1(x.part)]),
+    },
+    aSavoir: ["Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois."],
+    liens: [lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)],
+  });
+}
+
 export const personnel: Reponseur = async (d) => {
+  if (/(?<= |^)(?:quels? jours?|par jour de la semaine|jour par jour)(?= |$)/.test(d.texte)) {
+    const parJour = await personnelParJour(d);
+    if (parJour) return parJour;
+  }
   const habituels = joursPresents(d.texte);
   const moyen = habituels && (await personnelHabituel(d, habituels));
   if (moyen) return moyen;
@@ -1226,6 +1256,19 @@ export const personnel: Reponseur = async (d) => {
     connu && /(?<= |^)(?:par|chaque) jour(?= |$)/.test(d.texte) && nbJours(p.period) > 1
       ? `Environ ${formatEUR(Money.of(r.payrollChargesHt.value!).div(nbJours(p.period)).round())} par jour, jours de fermeture compris. `
       : "";
+  // « Combien je vais payer de salaires en janvier ? » : rien n'est encore posé, le dernier mois complet sert de repère.
+  const dernier = !connu && p.period.from > d.today ? lirePeriode("le mois dernier", d.today) : null;
+  const passe = dernier ? (await resultats(d, dernier)).r : null;
+  if (passe && !absent(passe.payrollChargesHt))
+    return blocChiffres("personnel", d, p, {
+      texte: `Je ne peux pas encore le calculer : aucun horaire n'est posé sur cette période. Pour situer, le personnel a coûté ${valeur(passe.payrollChargesHt)} sur le dernier mois complet (${minuscule(dernier!.dit)}).`,
+      chiffres: [],
+      certitude: "partielle",
+      liens: [
+        lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", dernier!),
+        { href: "/planning", label: "Ouvrir le planning" },
+      ],
+    });
   return blocChiffres("personnel", d, p, {
     texte: connu
       ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.${e && d.contre ? ` C'est ${e}.` : ""}`
@@ -1560,6 +1603,9 @@ export const resultat: Reponseur = async (d) => {
       ? [
           `${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`,
           ...(e && !(d.contre && !perte) ? [`Résultat ${e}.`] : []),
+          ...(d.contre && !comparable(r, avant)
+            ? [`Je ne compare pas à ${minuscule(d.contre.dit)} : des achats manquent, l'écart serait faux.`]
+            : []),
         ]
       : [],
     chiffres: connu ? [k("operatingResult"), k("revenueHt"), k("chargesHt", true)] : [],
@@ -2140,6 +2186,11 @@ export const tresorerie: Reponseur = async (d) => {
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
+      ...(/(?<= |^)(?:salaires?|payes?|paies?)(?= |$)/.test(d.texte)
+        ? [
+            "Le solde prévu compte vos sorties habituelles, dont les salaires quand la banque ou vos charges les montrent.",
+          ]
+        : []),
       ...(tenir.length
         ? [
             "Durée estimée : charges HT moyennes des 3 derniers mois entiers, sans compter les factures déjà en attente.",

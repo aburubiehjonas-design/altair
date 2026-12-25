@@ -6,6 +6,7 @@
  * Seul le texte tapé est envoyé (jamais le nom ni une autre donnée du salarié). Rien n'est enregistré par la recherche :
  * la personne choisit une suggestion, ALTAIR remplit les champs, la saisie à la main reste toujours possible.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 
 export const GEOCODE_URL = "https://data.geopf.fr/geocodage/search";
 
@@ -75,7 +76,7 @@ export function parseAddressResponse(json: unknown, kind: AddressKind): AddressS
 }
 
 const defaultFetcher: AddressFetcher = async (url) => {
-  const r = await fetch(url, {
+  const r = await appelExterne(url, {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(5000),
     cache: "no-store",

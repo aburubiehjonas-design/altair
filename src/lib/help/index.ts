@@ -8,7 +8,7 @@ import { listen, voiceOf, type Voice } from "./voice";
 import { nearWord, searchKey } from "@/lib/search/pages";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { ACHATS_GUIDES } from "./guides-achats";
-import { TRADE_WORDS } from "./trade-words";
+import { EVERYDAY_WORDS, TRADE_WORDS } from "./trade-words";
 import { COMPTE_GUIDES, SALARIE_GUIDES } from "./guides-compte";
 import { GESTION_GUIDES } from "./guides-gestion";
 import { HACCP_GUIDES } from "./guides-haccp";
@@ -135,25 +135,28 @@ const keyed = (o: Record<string, string>) =>
   );
 
 /** Ce que les gens tapent → le mot des guides. Un mot trouvé tel quel dans un guide compte toujours. */
-const ALIASES = keyed({
-  ...TRADE_WORDS,
-  collègue: "associé associée manager directeur directrice gérant gérante responsable patron",
-  pointage: "badger badgé badgeage pointé",
-  panne: "bruit chauffe fuit grince éteint disjoncte bouché bouchée courant électricité dégivre givre",
-  perte: "renversé jeté pourri moisi",
-  nuisible: "moucheron mouche fourmi",
-  groupe: "touriste autocar banquet séminaire mariage baptême anniversaire",
-  refroidissement: "refroidir refroidis",
-  facture: "ticket",
-  départ: "virer viré licencier licencié démissionner démissionne partir parti part",
-  absence: "malade absent absente grippe grippé rhume gastro fièvre covid angine",
-  loyer: "crédit leasing",
-  restaurant: "resto",
-  son: "bip sonnerie",
-  relier: "connecter brancher raccorder",
-  étiquette: "étiqueter",
-  contrôleur: "inspecteur inspectrice sanitaire vétérinaire",
-});
+const ALIASES = new Map([
+  ...keyed(EVERYDAY_WORDS),
+  ...keyed({
+    ...TRADE_WORDS,
+    collègue: "associé associée manager directeur directrice gérant gérante responsable patron",
+    pointage: "badger badgé badgeage pointé",
+    panne: "bruit chauffe fuit grince éteint disjoncte bouché bouchée courant électricité dégivre givre",
+    perte: "renversé jeté pourri moisi",
+    nuisible: "moucheron mouche fourmi",
+    groupe: "touriste autocar banquet séminaire mariage baptême anniversaire",
+    refroidissement: "refroidir refroidis",
+    facture: "ticket",
+    départ: "virer viré licencier licencié démissionner démissionne partir parti part",
+    absence: "malade absent absente grippe grippé rhume gastro fièvre covid angine",
+    loyer: "crédit leasing",
+    restaurant: "resto",
+    son: "bip sonnerie",
+    relier: "connecter brancher raccorder",
+    étiquette: "étiqueter",
+    contrôleur: "inspecteur inspectrice sanitaire vétérinaire",
+  }),
+]);
 
 /** Même famille de mot : « livré », « livreur » et « livraison » donnent « livr » ; il doit rester quatre lettres. */
 const cut = (w: string) =>
@@ -243,6 +246,9 @@ const spoken = (question: string) => {
 const OFF_LIMIT = 0.25;
 /** Avec un mot dont aucun guide ne parle (« éléphant »), on demande plus. */
 const OFF_LIMIT_UNKNOWN = 0.4;
+/** Entre les deux, on doute : des guides sont proposés à part, sous « Rien de sûr » (tour 48), au lieu de rien. */
+const OFF_MAYBE = 0.13;
+const OFF_MAYBE_UNKNOWN = 0.32;
 const OFF_SENSES = OFF_TOPIC.map((l) => l.map((x) => sayingWords(searchKey(x))));
 /** « IDCC », « vacances scolaires » : un mot du lexique ou d'un guide, tapé tel quel, n'est jamais hors sujet. */
 let exactly: Set<string> | undefined;
@@ -325,6 +331,7 @@ export type HelpHits = {
   /** Ce qu'ALTAIR ne fait pas, dit franchement. */ missing: string | null;
   /** Mots de la question dont aucun guide ne parle (« hôtel ») : dits à la personne quand les réponses n'en tiennent pas compte. */ unknown: string[];
   /** La question n'a rien à voir avec un restaurant (« prix du bitcoin ») : ni guide, ni page, ni mot à proposer. */ offTopic?: true;
+  /** Question dont on doute : guides à proposer à part, jamais comme une réponse. */ maybe?: HelpGuide[];
 };
 
 const NOTHING: HelpHits = { guides: [], terms: [], missing: null, unknown: [] };
@@ -361,6 +368,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["pourboire"],
+    unless: ["prime"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
   },
   {
@@ -406,6 +414,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["note de frais"],
+    unless: ["client", "cliente"],
     text: "ALTAIR n'a pas de notes de frais. Envoyez les tickets à votre comptable ou dans Pennylane.",
   },
   {
@@ -458,6 +467,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["formation", "entretien", "tenue", "uniforme", "prime"],
+    unless: ["ma paie", "ma paye", "mon salaire", "bulletin", "fiche de paie"],
     text: "Cela ne se demande pas dans ALTAIR. Parlez-en à votre responsable.",
   },
   {
@@ -552,11 +562,16 @@ export function searchHelp(
     // La question ressemble-t-elle à une phrase connue d'un guide ? Un mot présent partout compte peu.
     const heard = family(useful);
     const rare = new Map(heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.wayWords.has(w)).length)]));
+    const said = heard.reduce((n, w) => n + rare.get(w)!, 0);
     const near = (way: readonly string[]) => {
-      const both = way.filter((w) => rare.has(w));
-      if (!both.length) return 0;
-      const sum = (l: readonly string[]) => l.reduce((n, w) => n + (rare.get(w) ?? 0.2), 0);
-      return (2 * sum(both)) / (sum(heard) + sum(way));
+      let both = 0;
+      let sum = 0;
+      for (const w of way) {
+        const r = rare.get(w);
+        if (r !== undefined) both += r;
+        sum += r ?? 0.2;
+      }
+      return both && (2 * both) / (said + sum);
     };
     const total = scores.reduce((n, w) => n + w.weight, 0);
     const hits = items
@@ -608,7 +623,7 @@ export function searchHelp(
     (heard ? 0.04 * Math.max(-10, Math.min(8, loudest - heard.off)) : 0) +
     0.1 * (place.get(byWords[0]?.x as HelpGuide) ?? 0);
   const exact = knownExactly(all.join(" ")) || knownExactly(useful.join(" "));
-  if (!exact && (!heard || off < OFF_LIMIT)) return { ...NOTHING, offTopic: true };
+  if (!exact && (!heard || off < OFF_MAYBE)) return { ...NOTHING, offTopic: true };
   const found = guides
     .map((g, i) => ({
       g,
@@ -640,13 +655,44 @@ export function searchHelp(
             ),
         )
       : [];
-  if (!exact && lost.length && off < OFF_LIMIT_UNKNOWN) return { ...NOTHING, offTopic: true };
+  if (!exact && off < (lost.length ? OFF_LIMIT_UNKNOWN : OFF_LIMIT))
+    return off < (lost.length ? OFF_MAYBE_UNKNOWN : OFF_MAYBE)
+      ? { ...NOTHING, offTopic: true }
+      : { ...NOTHING, offTopic: true, maybe: found.slice(0, 3) };
   return {
     guides: found.slice(0, limit),
     terms,
     missing: null,
     unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
   };
+}
+
+/**
+ * Recherche dans les mots expliqués (tour 49) : le mot écrit à moitié, sans accent, mal tapé ou dit autrement
+ * (« zéro » mène à « Donnée manquante »). Le nom du mot passe avant ses autres façons de le dire, puis le texte.
+ */
+export function searchTerms(raw: string): GlossaryTerm[] {
+  const all = searchKey(raw).split(" ").filter(Boolean);
+  const useful = all.filter((x) => !EMPTY.has(x));
+  const asked = useful.length ? useful : all;
+  if (!asked.length) return [];
+  const score = (x: string, t: GlossaryTerm) => {
+    const inside = (text: string, points: number) =>
+      searchKey(text)
+        .split(" ")
+        .some((w) => w === x || (x.length > 1 && w.startsWith(x)))
+        ? points
+        : 0;
+    const close = searchKey(`${t.term} ${t.words.join(" ")}`)
+      .split(" ")
+      .some((w) => x.length > 4 && nearWord(x, w));
+    return inside(t.term, 4) || inside(t.words.join(" "), 3) || (close ? 2 : 0) || inside(t.text, 1);
+  };
+  return GLOSSARY.map((t, i) => ({ t, i, points: asked.map((x) => score(x, t)) }))
+    .filter((r) => r.points.every((p) => p > 0))
+    .map((r) => ({ ...r, sum: r.points.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.sum - a.sum || a.i - b.i)
+    .map((r) => r.t);
 }
 
 /** Résultat dit en une phrase, sous la recherche : le lecteur d'écran l'annonce, la page se lit d'un coup d'œil. */
@@ -657,7 +703,9 @@ export const foundText = (hits: HelpHits): string =>
       ? `${hits.guides.length} guide${hits.guides.length > 1 ? "s trouvés, le plus proche en premier." : " trouvé."}`
       : hits.terms.length
         ? "Aucun guide, mais ce mot est expliqué."
-        : "Aucun guide trouvé.";
+        : hits.maybe?.length
+          ? "Rien de sûr. Un guide proche peut vous aider."
+          : "Aucun guide trouvé.";
 
 /** Groupe « Aide » de la recherche générale (Ctrl K et /recherche) : quelques guides, après les pages et les fiches. */
 export function helpGroup(q: string, guides: readonly HelpGuide[], limit = 3): SearchGroup | null {

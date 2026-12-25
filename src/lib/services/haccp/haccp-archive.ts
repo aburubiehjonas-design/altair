@@ -9,10 +9,11 @@
  * coupée en deux (C01-205). Si un dossier ne peut pas être produit, la suppression est refusée : rien n'est effacé.
  * Un PDF importé d'un autre logiciel et gardé tel quel (aucune ligne lue) est rangé lui aussi (C01-204) : le dossier n'en
  * cite que le nom.
+ * L'empreinte des PDF scellés déjà remis est gardée aussi (C01-265) : le contrôleur peut toujours vérifier le sien.
  * Les tranches sans aucun enregistrement HACCP ne produisent pas de PDF vide.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { DossierTooLargeError, HaccpError } from "@/lib/haccp/errors";
@@ -123,6 +124,26 @@ export async function archiveHaccpBeforePurge(
     n++;
   };
   for (const e of ests) {
+    const X = schema.haccpSealedExports;
+    const seals = await tx
+      .select()
+      .from(X)
+      .where(and(eq(X.organizationId, ctx.organizationId), eq(X.establishmentId, e.id), isNotNull(X.sha256)));
+    for (let i = 0; i < seals.length; i += 500)
+      await tx.insert(schema.haccpSealedArchives).values(
+        seals.slice(i, i + 500).map((s) => ({
+          organizationId: ctx.organizationId,
+          sourceEstablishmentId: e.id,
+          establishmentName: e.name,
+          kind: s.kind,
+          periodFrom: s.periodFrom,
+          periodTo: s.periodTo,
+          verifyToken: s.verifyToken,
+          sha256: s.sha256!,
+          bytes: s.bytes,
+          sealedAt: s.createdAt,
+        })),
+      );
     // Un historique importé peut précéder la création de l'établissement dans ALTAIR.
     const I = schema.haccpImportedRecords;
     const [old] = await tx

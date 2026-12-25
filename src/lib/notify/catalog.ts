@@ -51,8 +51,8 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "planning",
     label: "Planning",
-    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage.",
-    kinds: ["planning", "oubli_pointage"],
+    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage, planning jamais reçu par un salarié.",
+    kinds: ["planning", "oubli_pointage", "planning_non_remis"],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -145,7 +145,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "achats",
     label: "Achats : livraisons, écarts et commandes à valider",
     description:
-      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, réponse d'un fournisseur à une demande de prix, commande à valider (dépassement du budget), commande validée ou refusée.",
+      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, demande d'avoir que le fournisseur n'a pas reçue, commande à valider (dépassement du budget), commande validée ou refusée.",
     kinds: [
       "livraison_du_jour",
       "livraison_en_retard",
@@ -154,6 +154,7 @@ export const CATEGORIES: readonly Category[] = [
       "commande_validee",
       "commande_refusee",
       "demande_prix_reponse",
+      "avoir_non_remis",
     ],
     modules: ["achats"],
     needs: ["purchases.manage", "purchases.approve"],
@@ -195,10 +196,16 @@ export const CATEGORIES: readonly Category[] = [
     code: "reservations",
     label: "Réservations en ligne",
     description:
-      "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client, page de réservation coupée.",
-    kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client", "page_reservation_coupee"],
+      "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client, réponse jamais reçue par le client, page de réservation coupée.",
+    kinds: [
+      "reservation_en_ligne",
+      "groupe_en_ligne",
+      "reservation_annulee_client",
+      "reservation_non_remise",
+      "page_reservation_coupee",
+    ],
     modules: ["reservations-google"],
-    needs: ["reservations.manage"],
+    needs: ["reservations.manage", "reservations.settings"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {
@@ -433,8 +440,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "systeme",
     label: "Tests et messages d'ALTAIR",
     description:
-      "Notifications d'essai envoyées depuis cette page, et invitation que vous avez envoyée sans qu'elle arrive.",
-    kinds: ["test", "systeme", "invitation_non_remise"],
+      "Notifications d'essai envoyées depuis cette page, invitation que vous avez envoyée sans qu'elle arrive, et adresse e-mail à corriger.",
+    kinds: ["test", "systeme", "invitation_non_remise", "adresse_refusee"],
     channels: { in_app: { mode: "always" }, email: off, push: on, sms: off },
   },
 ];

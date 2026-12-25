@@ -27,7 +27,7 @@ import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
 import { todayParis } from "@/lib/web/scope";
-import { documentVerdict, loadDocs, type AdminDoc } from "./administratif-board";
+import { documentVerdict, loadDocs, undatedHref, type AdminDoc } from "./administratif-board";
 
 export interface SafetyReminder {
   key: string;
@@ -56,13 +56,15 @@ export function oldControls(docs: readonly AdminDoc[], establishmentId: string, 
     const verdict = documentVerdict(def, mine, today);
     if (verdict.state !== "verifier" || !mine.some((d) => d.fileName)) continue;
     out.push({
-      key: `controle-${def.code}`,
-      label: `${def.label} : contrôle à refaire`,
+      key: `${verdict.undated ? "date" : "controle"}-${def.code}`,
+      label: `${def.label} : ${verdict.undated ? "date à indiquer" : "contrôle à refaire"}`,
       detail: verdict.detail,
       late: false,
       date: null,
-      href: `/administratif/documents?e=${establishmentId}&piece=${def.code}#deposer`,
-      action: "Déposer",
+      href: verdict.undated
+        ? undatedHref(establishmentId, verdict.undated)
+        : `/administratif/documents?e=${establishmentId}&piece=${def.code}#deposer`,
+      action: verdict.undated ? "Dater" : "Déposer",
     });
   }
   return out;
@@ -100,7 +102,7 @@ async function remindersOf(
         : `à la CPAM, au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`,
       late: true,
       date: null,
-      href: `/administratif/securite?e=${establishmentId}#accidents`,
+      href: `/administratif/securite?e=${establishmentId}#a-declarer`,
       action: "Voir",
     });
   // Ce qui est à prévoir passe après ce qui est en retard ou à reprendre.
@@ -253,6 +255,8 @@ export async function safetyTodos(
     minutes: 10,
     href: r.href,
     action: r.action,
+    // Le seul délai qui se compte en heures : il passait après quatorze nettoyages en retard (C08-161).
+    ...(r.key === "declarer" ? { first: true } : {}),
     ...(o.multi ? { place: establishment.name } : {}),
   });
   if (list.length <= 4) return list.map(task);
@@ -343,7 +347,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
             kind: "securite_a_jour",
             title: urgent,
             body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.`,
-            href: `/administratif/securite?e=${e.id}#accidents`,
+            href: `/administratif/securite?e=${e.id}#a-declarer`,
           });
           sent++;
         }

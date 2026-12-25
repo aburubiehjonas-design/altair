@@ -1,6 +1,5 @@
 /** Mises en forme partagées des pages Admin ALTAIR › Base de données. */
-const nf = new Intl.NumberFormat("fr-FR");
-export const num = (n: number) => nf.format(n);
+export { num } from "../tabs";
 export function bytes(n: number): string {
   if (n < 1024) return `${n} o`;
   const units = ["Ko", "Mo", "Go", "To"];

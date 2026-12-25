@@ -1,9 +1,10 @@
 /** Réponses d'IA.LTAIR sur les retards, les personnes en repos et les réservations (audit 360°, C15-045). Lecture seule. */
+import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money } from "@/lib/finance";
+import { D, Money, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { heuresDUnePersonne, nomReserve, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
 import { nomsProches, remplacer, type NomLu } from "@/lib/ialtair/noms";
@@ -12,12 +13,14 @@ import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, heures, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { ventes } from "@/lib/services/steering/ialtair-finance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { latenessOfMonth } from "@/lib/services/team/lateness";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { whoWorks } from "@/lib/services/team/planning";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { listEmployees } from "@/lib/services/team/team-lecture";
+import { isActiveOn } from "@/lib/team/hr";
 import { absenceLabel } from "@/lib/team/planning";
 import { splitBeyondContract } from "@/lib/team/payroll";
 import { weekMinutes } from "@/lib/services/team/transport";
@@ -59,12 +62,18 @@ const SUR_QUELQU_UN =
   /(?<= |^)(?:travail\w*|boss\w*|plannings?|horaires?|shifts?|conges?|absen\w*|heures?|contrats?|cdd|cdi|retards?|repos|malad\w*|pointe\w*|present\w*|salaire|numero|anciennete|essai|qui est|est la|commence\w*|finit)(?= |$)/;
 /** « Planning de Kevin », « congés d'Alexandre » : le mot après « de » ne peut être qu'une personne. */
 const NOM_ATTENDU =
-  /(?<= |^)(?:plannings?|horaires?|shifts?|conges?|absences?|retards?|repos|essai)(?: (?:payes?|restants?|qui restent))* (?:de |d |pour )([a-z]{3,})(?= |$)|(?<= |^)conges?(?: \w+){0,4} (?:reste|restent)(?: t il)? a ([a-z]{3,})$/;
+  /(?<= |^)(?:plannings?|horaires?|shifts?|conges?|absences?|retards?|repos|essai)(?: (?:payes?|restants?|qui restent))* (?:de |d |pour )([a-z]{3,})(?= |$)|(?<= |^)(?:conges?|vacances)(?: \w+){0,4} (?:reste|restent)(?: t il)? a ([a-z]{3,})$/;
 /** « Les heures sup pour Camille » : son compte, même sans période écrite. */
 export const supDe = (texte: string): boolean => {
   const nom = /heures? sup\w* (?:pour |de |d )?([a-z]{3,})$/.exec(texte)?.[1];
   return !!nom && motsPropres(nom).length > 0;
 };
+/** « Est-ce que Kevin travaille lundi ? », « quand Kevin est en repos ? » : le mot avant le verbe, sans article, est un nom. */
+const NOM_SUJET =
+  /^(?:est ce que |est ce qu |quand (?:est ce que |est ce qu )?|a quelle heure |quels? jours? )?([a-z]{3,}) (?:travaille|bosse|commence|finit|pointe|a pointe|est (?:bien )?(?:en (?:repos|retard|conges?|vacances|arret)|absente?|malade|presente?|de repos|au planning))(?= |$)/;
+/** « Les heures de Lou Martin », « combien Lou Martin a travaillé ? » : un prénom suivi d'un nom. */
+const NOM_COMPLET =
+  /(?<= |^)(?:heures?|plannings?|horaires?|conges?|absences?|retards?) (?:a fait|de|d|pour) ([a-z]{3,}) ([a-z]{3,})(?= |$)|^(?:combien )?(?:de temps |d heures )?([a-z]{3,}) ([a-z]{3,}) (?:a|ont) (?:travaille|bosse|fait)(?= |$)/;
 export interface Personnes {
   texte: string;
   lus: NomLu[];
@@ -90,15 +99,18 @@ export async function personnesDites(
   // « Planning de Yanis », puis « et Kevin ? » : le mot seul est aussi un nom.
   const attendu =
     NOM_ATTENDU.exec(relu)?.slice(1).find(Boolean) ??
+    NOM_SUJET.exec(relu)?.[1] ??
     (suite ? /^et (?:de |d |pour )?([a-z]{3,})$/.exec(relu)?.[1] : undefined);
   const inconnu =
     !cites.length && attendu && motsPropres(attendu).length && !lirePeriode(attendu, d.today) ? attendu : null;
   // « Planning d'Alex et Kevin » : le nom qui n'est pas trouvé est dit, et non passé sous silence.
   const absents = !cites.length
     ? []
-    : [...relu.matchAll(/(?<= )et (?:de |d )?([a-z]{3,})(?= |$)/g)]
-        .map((m) => m[1]!)
-        .filter((w) => motsPropres(w).length && !nommees(equipe, w).length && !lirePeriode(w, d.today));
+    : [
+        ...[...relu.matchAll(/(?<= )et (?:de |d )?([a-z]{3,})(?= |$)/g)].map((m) => m[1]!),
+        // « Les heures de Lou Martin », et aucune Lou Martin dans l'équipe : le nom qui ne correspond pas est dit aussi.
+        ...(NOM_COMPLET.exec(relu)?.slice(1).filter(Boolean) ?? []),
+      ].filter((w) => motsPropres(w).length && !nommees(equipe, w).length && !lirePeriode(w, d.today));
   return { texte: relu, lus, cites, inconnu, absents } satisfies Personnes;
 }
 
@@ -109,7 +121,10 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
     d.ecrit,
   );
   if (!cites.length) return null;
-  const venir = { from: d.today, to: addDaysIso(d.today, 365) };
+  const passe = DEJA_FAIT.test(d.texte);
+  const venir = passe
+    ? { from: addDaysIso(d.today, -365), to: d.today }
+    : { from: d.today, to: addDaysIso(d.today, 365) };
   const p: PeriodeLue = d.periode
     ? { ...d.periode, period: d.periode.entiere, enCours: false }
     : {
@@ -117,7 +132,7 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
         period: venir,
         entiere: venir,
         enCours: false,
-        dit: "les douze mois à venir",
+        dit: passe ? "les douze derniers mois" : "les douze mois à venir",
         parDefaut: false,
       };
   const A = schema.planningAbsences;
@@ -733,21 +748,44 @@ export const heuresSup: Reponseur = async (d) => {
     lundi(from),
     to,
   );
+  // Chaque semaine se compare au contrat de cette semaine-là, comme la paie, et non à celui d'aujourd'hui.
+  const C = schema.employeeContracts;
+  const contrats = equipe.length
+    ? await db
+        .select({ id: C.employeeId, startDate: C.startDate, endDate: C.endDate, weeklyHours: C.weeklyHours })
+        .from(C)
+        .where(
+          and(
+            eq(C.organizationId, d.ctx.organizationId),
+            inArray(
+              C.employeeId,
+              equipe.map((x) => x.employee.id),
+            ),
+          ),
+        )
+        .orderBy(C.startDate)
+    : [];
+  const heuresLe = (id: string, jour: string) =>
+    contrats.findLast((c) => c.id === id && isActiveOn(c, jour))?.weeklyHours ?? null;
   let planning = 0,
-    connues = 0;
+    connues = 0,
+    melees = 0;
   const lignes = equipe
-    .map(({ employee: e, contract }) => {
-      const contrat = weekMinutes(contract?.weeklyHours ?? null);
+    .map(({ employee: e }) => {
       const semaines = new Map<string, number>();
+      const contratsDe = new Map<string, (string | null)[]>();
       for (const j of joursDe(e.id)) {
         const l = lundi(j.date);
         if (!finie(l)) continue;
         connues += 1;
         if (j.method === "planning") planning += 1;
         semaines.set(l, (semaines.get(l) ?? 0) + j.minutes);
+        contratsDe.set(l, [...(contratsDe.get(l) ?? []), heuresLe(e.id, j.date)]);
       }
-      const minutes = [...semaines.values()].reduce((n, m) => {
-        const s = splitBeyondContract(m, contrat);
+      const minutes = [...semaines].reduce((n, [l, m]) => {
+        const vus = contratsDe.get(l)!;
+        if (new Set(vus).size > 1) melees += 1;
+        const s = splitBeyondContract(m, weekMinutes(vus.at(-1)!));
         return n + s.ot10 + s.ot20 + s.ot50;
       }, 0);
       return { nom: nomDe(e), minutes };
@@ -765,7 +803,7 @@ export const heuresSup: Reponseur = async (d) => {
         : lignes.length === 1
           ? `${lignes[0]!.nom} : ${heures(total)} supplémentaires.`
           : `${heures(total)} supplémentaires en tout. Le plus : ${lignes[0]!.nom}, ${heures(lignes[0]!.minutes)}.`,
-    certitude: !connues ? "absente" : planning || lue.enCours ? "partielle" : "sure",
+    certitude: !connues ? "absente" : planning || melees || lue.enCours ? "partielle" : "sure",
     sources: ["Heures validées, sinon pointages, sinon planning"],
     ...(lignes.length > 1
       ? {
@@ -779,6 +817,11 @@ export const heuresSup: Reponseur = async (d) => {
       : {}),
     aSavoir: [
       "Heures au-delà de 35 h et du contrat, par semaine du lundi au dimanche. Une semaine compte dans la période où elle finit.",
+      ...(melees
+        ? [
+            "Un contrat a changé en milieu de semaine : cette semaine est comparée au nouveau. La paie fait le calcul exact.",
+          ]
+        : []),
       ...(lue.enCours ? [`Compté jusqu'au ${frDate(to)} : la période n'est pas finie.`] : []),
       ...(planning
         ? [`${pluriel(planning, "journée comptée", "journées comptées")} d'après le planning, faute de pointage.`]
@@ -927,6 +970,23 @@ export const heuresTravail: Reponseur = async (d) => {
 };
 
 const GRANDE_TABLE = 8;
+/** « Combien de couverts prévoir samedi ? » : ce que la caisse a compté les quatre mêmes jours d'avant. */
+async function couvertsHabituels(d: Demande, jour: string): Promise<string> {
+  if (!hasPermission(d.ctx, "sales.view")) return "";
+  let dernier = jour;
+  while (dernier >= d.today) dernier = addDaysIso(dernier, -7);
+  const jours = [0, 7, 14, 21].map((n) => addDaysIso(dernier, -n));
+  const lus = (await Promise.all(jours.map((x) => ventes(d, { from: x, to: x }))))
+    .map((v) => (v.couverts.reliability === "high" ? v.couverts.value : null))
+    .filter((v) => v !== null)
+    .map((v) => toDecimal(v))
+    .filter((v) => v.gt(0));
+  if (lus.length < 2) return "";
+  const moyenne = D.sum(...lus)
+    .div(lus.length)
+    .toDecimalPlaces(0, D.ROUND_HALF_UP);
+  return ` Pour vous repérer : ${moyenne.toString()} couverts en moyenne les ${lus.length} derniers ${nomJour(jour)}s, de ${D.min(...lus).toString()} à ${D.max(...lus).toString()}. Un jour de fête peut changer beaucoup.`;
+}
 export const reservations: Reponseur = async (d) => {
   // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
   assertPermission(d.ctx, "reservations.view");
@@ -977,12 +1037,18 @@ export const reservations: Reponseur = async (d) => {
   const couverts = xs.reduce((n, r) => n + r.covers, 0),
     attente = xs.filter((r) => r.status === "en_attente").length;
   const nom = new Map(d.sites.map((s) => [s.id, s.name]));
+  const unJourAVenir = p.entiere.from === p.entiere.to && p.entiere.to >= d.today;
+  const simple = !cherche && !absents && !annulees && !groupes && !service;
+  const repere =
+    unJourAVenir && simple && /^(?!.*reserv).*(?<= |^)(?:couverts?|clients?)(?= |$)/.test(d.texte)
+      ? await couvertsHabituels(d, p.entiere.to)
+      : "";
   return blocChiffres("reservations", d, p, {
     ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
     ...(groupes ? { titre: `Tables de ${mini} couverts et plus` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
-      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.`
+      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${repere}`
       : cherche
         ? `Aucune réservation au nom de « ${majuscule(cherche)} » ${lue.dit === "les 90 prochains jours" ? "dans les 90 jours à venir" : "sur cette période"}.`
         : absents
@@ -991,10 +1057,10 @@ export const reservations: Reponseur = async (d) => {
             ? "Aucune réservation notée annulée sur cette période."
             : groupes
               ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.`
-              : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
+              : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.${repere}`,
     chiffres: [],
-    certitude: xs.length ? "sure" : "partielle",
-    sources: ["Réservations enregistrées dans ALTAIR"],
+    certitude: xs.length && !repere ? "sure" : "partielle",
+    sources: ["Réservations enregistrées dans ALTAIR", ...(repere ? ["Couverts lus dans vos ventes"] : [])],
     ...(xs.length
       ? {
           tableau: {

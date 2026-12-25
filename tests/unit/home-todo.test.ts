@@ -6,8 +6,11 @@ import {
   groupAcrossPlaces,
   dayMoment,
   fitInTime,
+  laterText,
+  sortedByMoment,
   formatMinutes,
   fromHaccpNow,
+  fromHygieneTraining,
   foldTasks,
   fromWatchItem,
   parisHourOf,
@@ -65,6 +68,22 @@ describe("accueil « À faire » : règle de priorité", () => {
     expect(r.hidden).toBe(2);
     expect(totalMinutes(r.shown)).toBe(13);
     expect(fitInTime(ranked, null).shown).toHaveLength(4);
+  });
+
+  it("une tâche urgente écartée par le temps choisi se dit (C08-154)", () => {
+    const list = [
+      t({ key: "a", level: "urgent", minutes: 5 }),
+      t({ key: "b", level: "urgent", minutes: 60 }),
+      t({ key: "c", level: "semaine", minutes: 40 }),
+    ];
+    expect(fitInTime(list, 15)).toMatchObject({ hidden: 2, hiddenUrgent: 1 });
+    expect(fitInTime(list, null).hiddenUrgent).toBe(0);
+    expect(laterText(13, 3)).toBe("13 autres tâches, dont 3 urgentes, quand vous aurez plus de temps");
+    expect(laterText(2, 1)).toBe("2 autres tâches, dont 1 urgente, quand vous aurez plus de temps");
+    expect(laterText(2, 2)).toBe("2 autres tâches urgentes quand vous aurez plus de temps");
+    expect(laterText(4, 0)).toBe("4 autres tâches quand vous aurez plus de temps");
+    expect(laterText(1, 0)).toBe("1 autre tâche quand vous aurez plus de temps");
+    expect(laterText(1, 1)).toBe("1 autre tâche urgente quand vous aurez plus de temps");
   });
 
   it("si même la première tâche ne tient pas, elle est montrée seule", () => {
@@ -131,6 +150,14 @@ describe("accueil « À faire » : sources", () => {
       action: "Congés",
     });
     expect(cp).toMatchObject({ minutes: 10, action: "Planifier" });
+    // Sans mot de paie ni « rien n'est bloqué » dans l'urgent (C08-157).
+    const rh = (key: string, title: string, detail = "") =>
+      fromWatchItem({ key, severity: "rouge", title, detail, href: "/rh", action: "Page" });
+    expect(rh("cp-n1", "CP N-1 à solder avant le 31/05").title).toBe("Congés de l'an dernier à solder avant le 31/05");
+    expect(rh("bande", "Bande d'heures ≠ 0 au 31/12").title).toBe("Compteurs d'heures à solder au 31/12");
+    expect(
+      rh("planning-alertes", "Planning de la semaine", "2 alertes (repos, durées…) : à regarder, rien n'est bloqué"),
+    ).toMatchObject({ title: "Alertes sur le planning de la semaine", detail: "2 alertes (repos, durées…)" });
     // Le bouton dit le geste, jamais le nom de la page (C08-135).
     for (const [key, action] of [
       ["planning-alertes", "Regarder"],
@@ -362,6 +389,18 @@ describe("ordre selon le moment de la journée (UX-35)", () => {
     }
   });
 
+  it("le tri du moment n'est annoncé que s'il départage deux modules du même niveau (C08-160)", () => {
+    expect(sortedByMoment([t("a", "rh"), t("b", "finance")])).toBe(true);
+    expect(sortedByMoment([t("a", "rh"), t("b", "rh")])).toBe(false);
+    expect(sortedByMoment([t("a", "rh", "urgent"), t("b", "haccp", "urgent"), t("c", "rh")])).toBe(false);
+  });
+
+  it("dans « Urgent », l'hygiène passe avant le reste à toute heure (C08-153)", () => {
+    const list = [t("planning", "rh", "urgent"), t("impayé", "finance", "urgent"), t("température", "haccp", "urgent")];
+    for (const h of [2, 8, 12, 16, 20])
+      expect(rankTodos(list, dayMoment(h)).map((x) => x.key)).toEqual(["température", "planning", "impayé"]);
+  });
+
   it("lit l'heure de Paris (hiver UTC+1, été UTC+2)", () => {
     expect(parisHourOf(new Date("2026-12-16T10:30:00Z"))).toBe(11);
     expect(parisHourOf(new Date("2026-07-01T10:30:00Z"))).toBe(12);
@@ -448,5 +487,53 @@ describe("accueil « À faire » : rappels, écarts et demandes (tour 11)", () =
       detail: "Ana Test, Bob Test",
       date: "2027-01-10",
     });
+  });
+});
+
+describe("accueil « Aujourd'hui » : réservations", () => {
+  it("aucune réservation se dit comme les livraisons, pas « 0 couvert » (C08-159)", () => {
+    const tile = (bookings: { count: number; covers: number } | null) =>
+      dayTiles({ bookings } as never, null, "/reservations").find((t) => t.key === "bookings");
+    expect(tile({ count: 0, covers: 0 })).toMatchObject({ value: "Aucune ce jour", detail: "rien de réservé" });
+    expect(tile({ count: 2, covers: 7 })).toMatchObject({ value: "7 couverts", detail: "2 réservations" });
+    expect(tile(null)).toMatchObject({ value: "Donnée manquante", detail: null });
+  });
+});
+
+describe("accueil « À faire » : obligations", () => {
+  const o = { establishmentId: "e1", place: null };
+  const renewal = (name: string, validUntil: string, state: "rappel_depasse" | "a_renouveler") => ({
+    employeeId: name,
+    name,
+    validUntil,
+    state,
+  });
+  it("personne de formé à l'hygiène : dit dès qu'il y a une équipe, jamais pour un restaurant sans salarié (C08-162)", () => {
+    expect(fromHygieneTraining({ staff: 0, trained: 0, renewals: [] }, o)).toEqual([]);
+    expect(fromHygieneTraining({ staff: 4, trained: 1, renewals: [] }, o)).toEqual([]);
+    expect(fromHygieneTraining({ staff: 4, trained: 0, renewals: [] }, o)[0]).toMatchObject({
+      title: "Personne n'est formé à l'hygiène",
+      level: "semaine",
+      href: "/haccp/personnel?e=e1",
+    });
+  });
+  it("recyclage : à la date choisie, pas avant", () => {
+    const s = (renewals: ReturnType<typeof renewal>[]) => ({ staff: 4, trained: 2, renewals });
+    expect(fromHygieneTraining(s([renewal("Ana", "2027-02-01", "a_renouveler")]), o)).toEqual([]);
+    expect(
+      fromHygieneTraining(
+        s([renewal("Bob", "2026-12-02", "rappel_depasse"), renewal("Ana", "2026-12-01", "rappel_depasse")]),
+        o,
+      )[0],
+    ).toMatchObject({ title: "Formation à l'hygiène à renouveler", detail: "Bob, Ana", date: "2026-12-01" });
+  });
+  it("un accident à déclarer sous 48 h passe après un produit rappelé et avant les nettoyages en retard (C08-161)", () => {
+    const list = [
+      t({ key: "nettoyages", module: "haccp", level: "urgent" }),
+      t({ key: "accident", module: "administratif", level: "urgent", first: true }),
+      t({ key: "rappel", module: "haccp", level: "urgent", first: true }),
+    ];
+    for (const h of [8, 12, 16, 2])
+      expect(rankTodos(list, dayMoment(h)).map((x) => x.key)).toEqual(["rappel", "accident", "nettoyages"]);
   });
 });

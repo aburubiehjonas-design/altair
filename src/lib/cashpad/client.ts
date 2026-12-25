@@ -18,6 +18,7 @@
  *   hors formule).
  * Rien n'est jamais écrit chez Cashpad : la caisse reste la caisse officielle (données fiscales jamais modifiées).
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
@@ -91,7 +92,7 @@ function defaultFetcher(): Fetcher {
   return async (url, init) => {
     // Le délai couvre aussi la lecture de la réponse : une réponse figée en route n'était jamais abandonnée (C12-109).
     const signal = AbortSignal.timeout(TIMEOUT_MS);
-    const r = await fetch(url, { headers: init.headers, signal, redirect: "error", cache: "no-store" });
+    const r = await appelExterne(url, { headers: init.headers, signal, redirect: "error", cache: "no-store" });
     return { status: r.status, text: () => r.text() };
   };
 }

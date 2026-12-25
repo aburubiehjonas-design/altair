@@ -14,12 +14,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
-import { cashpadOffered, moduleVisible, viewOf } from "@/lib/modules/packs";
+import { viewOf } from "@/lib/modules/packs";
+import { comptesARelier } from "@/lib/modules/comptes-a-relier";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { getMetaStatus } from "@/lib/services/marketing/social";
-import { getMailSettings } from "@/lib/services/core/mail";
+import { getMailSettings, platformMail } from "@/lib/services/core/mail";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
@@ -154,15 +154,7 @@ export default async function ConnectionsPage({
   const s = await requirePage();
   const sp = await searchParams;
   const view = viewOf(s.org);
-  const google = moduleVisible("reputation", view) && hasPermission(s.ctx, "reviews.view");
-  const meta = moduleVisible("instagram", view) && hasPermission(s.ctx, "marketing.view");
-  const xhs = moduleVisible("xiaohongshu", view) && hasPermission(s.ctx, "marketing.view");
-  const club = moduleVisible("groupes", view) && hasPermission(s.ctx, "reservations.view");
-  const gmail = hasPermission(s.ctx, "team.view") && hasPermission(s.ctx, "connect.manage");
-  const pennylane = moduleVisible("banque", view) && hasPermission(s.ctx, "bank.view");
-  // Caisse Cashpad (v0.635.2) : un accès par établissement, saisi dans Ventes › Caisse Cashpad.
-  // Proposée à tous les packs qui lisent les ventes (planning, achats, finance), pas seulement à la Finance (20/12/2026).
-  const cashpad = cashpadOffered(view) && hasPermission(s.ctx, "sales.view");
+  const { google, meta, xhs, club, gmail, cashpad, pennylane } = comptesARelier(s.ctx, view);
   const flash = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 300) : null);
 
   const ests = (await loadScope(s.ctx, sp, { allowAll: false })).establishments.map((e) => ({
@@ -202,7 +194,10 @@ export default async function ConnectionsPage({
       ? LINKED
       : mail.status === "error"
         ? ERROR
-        : { label: "Envoi par ALTAIR", tone: "neutral" };
+        : // Sans boîte ALTAIR de secours, rien ne part : ne pas promettre le contraire (C07-104).
+          (await platformMail())
+          ? { label: "Envoi par ALTAIR", tone: "neutral" }
+          : TO_LINK;
   // Cashpad : « En erreur » dès qu'un établissement l'est ; sinon nombre d'établissements reliés (unité confirmée).
   const cashpadState: State | null = !cashpads
     ? null

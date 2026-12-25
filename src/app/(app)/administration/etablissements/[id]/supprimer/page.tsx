@@ -59,7 +59,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
       />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
-          <CardTitle hint={totalEfface(p.total)}>Ce qui sera effacé</CardTitle>
+          <CardTitle hint={p.total ? totalEfface(p.total) : undefined}>Ce qui sera effacé</CardTitle>
           {p.groups.length === 0 ? (
             <p className="text-sm text-muted">
               Aucune donnée enregistrée pour cet établissement : seule sa fiche sera effacée.

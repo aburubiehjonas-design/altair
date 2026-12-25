@@ -22,7 +22,7 @@
  */
 import { cleanAssistanceReason, memeNom, uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
@@ -33,6 +33,7 @@ import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { hasPgCode } from "@/lib/errors";
 import { validRestaurantStyle } from "@/lib/etablissement/style";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { pairAssistanceVisits, type AssistanceVisit } from "@/lib/platform/assistance";
@@ -505,8 +506,34 @@ async function purgeOrganizationData(tx: Tx, orgId: string) {
     counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
   }
   await visit("organizations", `id = '${orgId}'::uuid`, ["organizations"]);
+  // En dernier : la base note aussi les effacements ci-dessus, et ces témoins n'ont pas de lien vers l'organisation.
+  await tx.delete(schema.changeMarks).where(eq(schema.changeMarks.organizationId, orgId));
   await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
   return counts;
+}
+
+const ERASE_TRIES = 4;
+/** Clé étrangère refusée ou verrous croisés : quelqu'un écrivait dans les données qu'on efface. */
+const WRITTEN_MEANWHILE = ["23503", "40P01"];
+
+/**
+ * Deuxième passage après un effacement (C14-149) : une écriture partie juste avant et validée juste après laissait une ligne
+ * (un client de réservation, par exemple) pour toujours. Le planificateur repasse pendant les trois heures qui suivent.
+ */
+export async function purgeLeftovers(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const O = schema.organizations;
+  return withoutTenant(async () => {
+    const recent = await dbx
+      .select({ id: O.id })
+      .from(O)
+      .where(and(gt(O.deletedAt, new Date(now.getTime() - 3 * 3_600_000)), eq(O.isTest, false)));
+    let rows = 0;
+    for (const { id } of recent) {
+      const counts = await dbx.transaction((tx) => purgeOrganizationData(tx, id));
+      rows += [...counts.values()].reduce((s, n) => s + n, 0);
+    }
+    return rows;
+  });
 }
 
 /**
@@ -575,17 +602,26 @@ async function deleteClientNowUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const done = await dbx.transaction(async (tx) => {
-    const org = await loadOrg(tx, input.organizationId, true);
-    if (!memeNom(input.confirmName, org.name))
-      throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
-    const erased = await eraseOrganization(tx, org, {
-      userId: adminUserId,
-      action: "platform.client_delete",
-      ip: meta.ip,
+  const erase = () =>
+    dbx.transaction(async (tx) => {
+      const org = await loadOrg(tx, input.organizationId, true);
+      if (!memeNom(input.confirmName, org.name))
+        throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
+      const erased = await eraseOrganization(tx, org, {
+        userId: adminUserId,
+        action: "platform.client_delete",
+        ip: meta.ip,
+      });
+      return { ...erased, organizationId: org.id };
     });
-    return { ...erased, organizationId: org.id };
-  });
+  // Restaurant en plein service : une vente ou un relevé enregistré pendant l'effacement l'annule en entier. On recommence.
+  let done: Awaited<ReturnType<typeof erase>> | undefined;
+  for (let left = ERASE_TRIES; !done; left--)
+    try {
+      done = await erase();
+    } catch (e) {
+      if (left <= 1 || !hasPgCode(e, WRITTEN_MEANWHILE)) throw e;
+    }
   await closeGoogleCards({ organizationId: done.organizationId, userId: adminUserId }, done.googleCards, dbx);
   return { rows: done.rows, accountsAnonymized: done.accountsAnonymized };
 }

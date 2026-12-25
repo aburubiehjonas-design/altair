@@ -38,6 +38,8 @@ import {
   SettingsSummary,
   settingsOpenClass,
 } from "@/components/ui/settings-list";
+import { todayParis } from "@/lib/web/scope";
+import { noCurrentContractText } from "../documents/contract-text";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Moi" };
@@ -208,7 +210,7 @@ export default async function MyProfilePage() {
                   </Row>
                 </dl>
               ) : (
-                <p className="text-sm text-muted">Aucun contrat en cours.</p>
+                <p className="text-sm text-muted">{noCurrentContractText(p.contracts[0] ?? null, todayParis())}</p>
               )}
             </section>
 

@@ -112,31 +112,32 @@ export default async function CleaningPage({
                 <PhoneMore count={history.length} tablet partout>
                   <ul className="divide-y divide-border sm:hidden" data-cleaning-list>
                     {history.map(({ record: r, task, zone, by, hasPhoto }) => (
-                      <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
+                      <li key={r.id} className={`py-2 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
                         <div className="flex items-baseline justify-between gap-3">
                           <p className="min-w-0 font-medium text-fg">{task}</p>
                           <p className="num shrink-0 text-xs text-muted">{fmtDateTime(r.doneAt)}</p>
                         </div>
-                        <p className="text-xs text-muted">{[zone, by, r.comment].filter(Boolean).join(" · ")}</p>
-                        {r.cancelledAt && (
-                          <p className="text-xs">
-                            <Badge>Annulé</Badge> {r.cancelReason}
-                          </p>
-                        )}
-                        <div className="flex items-start justify-between gap-3">
-                          {hasPhoto ? (
-                            <a
-                              href={`/haccp/nettoyage/photo/${r.id}`}
-                              target="_blank"
-                              rel="noopener"
-                              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
-                            >
-                              <Camera className="h-3.5 w-3.5" aria-hidden />
-                              photo
-                            </a>
-                          ) : (
-                            <span />
-                          )}
+                        {/* C01-261 : « Annuler » à côté du détail, sans prendre une ligne à lui seul. */}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs text-muted">{[zone, by, r.comment].filter(Boolean).join(" · ")}</p>
+                            {r.cancelledAt && (
+                              <p className="text-xs">
+                                <Badge>Annulé</Badge> {r.cancelReason}
+                              </p>
+                            )}
+                            {hasPhoto && (
+                              <a
+                                href={`/haccp/nettoyage/photo/${r.id}`}
+                                target="_blank"
+                                rel="noopener"
+                                className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
+                              >
+                                <Camera className="h-3.5 w-3.5" aria-hidden />
+                                photo
+                              </a>
+                            )}
+                          </div>
                           {canManage && !r.cancelledAt && (
                             <CancelForm
                               id={r.id}
@@ -154,7 +155,6 @@ export default async function CleaningPage({
                         <tr>
                           <th>Date et heure</th>
                           <th>Poste</th>
-                          <th>Fait par</th>
                           <th>
                             <span className="sr-only">Actions</span>
                           </th>
@@ -163,7 +163,10 @@ export default async function CleaningPage({
                       <tbody>
                         {history.map(({ record: r, task, zone, by, hasPhoto }) => (
                           <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
-                            <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
+                            <td className="num whitespace-nowrap">
+                              {fmtDateTime(r.doneAt)}
+                              <p className="text-xs font-normal text-muted">par {by}</p>
+                            </td>
                             <td>
                               {task}
                               {hasPhoto && (
@@ -188,7 +191,6 @@ export default async function CleaningPage({
                                 </p>
                               )}
                             </td>
-                            <td className="text-xs">{by}</td>
                             <td className="text-right">
                               {canManage && !r.cancelledAt && (
                                 <CancelForm

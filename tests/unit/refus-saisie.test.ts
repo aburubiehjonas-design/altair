@@ -27,6 +27,22 @@ describe("Refus de saisie en français (audits, tour 41)", () => {
       "Un choix n'est plus possible : rechargez la page, puis recommencez.",
     );
   });
+  it("le champ fautif est nommé, avec sa ligne dans une liste (C07-102)", () => {
+    const societe = z.object({ legalName: z.string().max(3), legalForm: z.string().min(1) });
+    const refus = societe.safeParse({ legalName: "abcd", legalForm: "" }).error?.issues.map((i) => i.message);
+    expect(refus).toEqual([
+      "Raison sociale : texte trop long, 3 caractères au plus (4 tapés).",
+      "Forme juridique : à remplir.",
+    ]);
+    const lignes = z.object({ lines: z.array(z.object({ quantity: z.number().max(5) })) });
+    expect(message(lignes, { lines: [{ quantity: 1 }, { quantity: 9 }] })).toBe(
+      "Quantité (ligne 2) : nombre trop grand, 5 au plus.",
+    );
+    // Sans nom français, le message reste général : jamais un nom technique à l'écran.
+    expect(message(z.object({ zzInconnu: z.string().max(1) }), { zzInconnu: "ab" })).toBe(
+      "Texte trop long : 1 caractère au plus (2 tapés).",
+    );
+  });
   it("le message écrit dans le schéma garde la priorité", () => {
     expect(message(z.string().max(2, "Deux lettres au plus"), "abc")).toBe("Deux lettres au plus");
     expect(

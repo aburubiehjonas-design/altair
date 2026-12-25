@@ -5,14 +5,14 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-321 tables, 4282 colonnes, 1445 clés étrangères, 1526 index, 592 contrôles, 141 déclencheurs.
+323 tables, 4301 colonnes, 1446 clés étrangères, 1532 index, 592 contrôles, 170 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 21 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 22 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
-| [HACCP et hygiène](#haccp) | 59 | [erd/haccp.mmd](erd/haccp.mmd) |
+| [HACCP et hygiène](#haccp) | 60 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 52 | [erd/clients.mmd](erd/clients.mmd) |
@@ -554,6 +554,7 @@ Organisations, sociétés, établissements, membres, réglages.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [change_marks](#t-change_marks) | Témoins de modification (audit vitesse 360°, chantier 10, tour 29) : une ligne par écriture dans une table suivie, posée par un déclencheur de la base dans la même transaction que l'écriture (`altair_mark_change`, mig… | 7 | RLS par organisation |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
@@ -575,6 +576,24 @@ Organisations, sociétés, établissements, membres, réglages.
 | [platform_costs](#t-platform_costs) | Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020). | 9 | commune |
 | [platform_incidents](#t-platform_incidents) | Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au retour à la normale. | 8 | commune |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
+
+<a id="t-change_marks"></a>
+
+### change_marks
+
+Témoins de modification (audit vitesse 360°, chantier 10, tour 29) : une ligne par écriture dans une table suivie, posée par un déclencheur de la base dans la même transaction que l'écriture (`altair_mark_change`, mig…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | bigint | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `source` | text | non |  |  |
+| `scope` | uuid | oui |  |  |
+| `day_from` | date | oui |  |  |
+| `day_to` | date | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Index : `change_marks_idx` `btree (organization_id, source, scope, id)` ; `change_marks_pkey` (clé primaire) `btree (id)`.
 
 <a id="t-client_measures"></a>
 
@@ -1272,11 +1291,11 @@ Pointages : heure posée par le serveur (borne en ligne), par la tablette (hors 
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `reviewed_by` → users(id), suppression aucune action.
 
-Index : `clock_events_created_by_fkx` `btree (created_by)` ; `clock_events_emp_day_idx` `btree (employee_id, day, at)` ; `clock_events_est_day_idx` `btree (establishment_id, day)` ; `clock_events_id_org_uq` (unique) `btree (id, organization_id)` ; `clock_events_organization_id_fk_idx` `btree (organization_id)` ; `clock_events_pkey` (clé primaire) `btree (id)` ; `clock_events_reviewed_by_fkx` `btree (reviewed_by)`.
+Index : `clock_events_a_valider_idx` `btree (establishment_id, day) WHERE (status = 'a_valider'::text)` ; `clock_events_created_by_fkx` `btree (created_by)` ; `clock_events_emp_day_idx` `btree (employee_id, day, at)` ; `clock_events_est_day_idx` `btree (establishment_id, day)` ; `clock_events_id_org_uq` (unique) `btree (id, organization_id)` ; `clock_events_org_day_idx` `btree (organization_id, day)` ; `clock_events_pkey` (clé primaire) `btree (id)` ; `clock_events_reviewed_by_fkx` `btree (reviewed_by)`.
 
 Contrôles : `clock_events_kind_ck` `CHECK ((kind = ANY (ARRAY['in'::text, 'break_start'::text, 'break_end'::text, 'out'::text])))` ; `clock_events_source_ck` `CHECK ((source = ANY (ARRAY['borne'::text, 'manuel'::text, 'hors_ligne'::text, 'qr'::text, 'telephone'::text])))` ; `clock_events_status_ck` `CHECK ((status = ANY (ARRAY['ok'::text, 'a_valider'::text, 'annule'::text])))`.
 
-Déclencheurs : `clock_events_guard`, `clock_events_no_truncate`.
+Déclencheurs : `clock_events_guard`, `clock_events_mark_delete`, `clock_events_mark_insert`, `clock_events_mark_update`, `clock_events_no_truncate`.
 
 <a id="t-clock_qr_settings"></a>
 
@@ -2096,6 +2115,8 @@ Index : `planning_absences_created_by_fkx` `btree (created_by)` ; `planning_abse
 
 Contrôles : `planning_absences_kind_ck` `CHECK ((kind = ANY (ARRAY['repos_hebdo'::text, 'conge_paye'::text, 'maladie'::text, 'evenement_familial'::text, 'sans_solde'::text, 'indisponibilite'::text, 'recuperation'::text, 'ferie'::text, 'formation'::text, 'absence_injustifiee'::text, 'absence_justifiee'::text, 'accident_trajet'::text, 'accident_travail'::text, 'chomage_partiel'::text, 'conge_parental'::text, 'conge_maternite'::text, 'conge_paternite'::text, 'conge_naissance'::text, 'examen'::text, 'repos_comp_nuit'::text, 'recup_ferie'::text, 'visite_medicale'::text, 'recup_bande'::text, 'maladie_pro'::text, 'temps_partiel_therapeutique'::text, 'conge_naissance_supp'::text, 'conge_adoption'::text, 'enfant_malade'::text, 'presence_parentale'::text, 'proche_aidant'::text, 'mise_a_pied'::text, 'greve'::text])))` ; `planning_absences_part_ck` `CHECK ((part = ANY (ARRAY['journee'::text, 'matin'::text, 'apres_midi'::text])))`.
 
+Déclencheurs : `planning_absences_mark_delete`, `planning_absences_mark_insert`, `planning_absences_mark_update`.
+
 <a id="t-planning_day_budgets"></a>
 
 ### planning_day_budgets
@@ -2398,9 +2419,11 @@ Shift planifié (lot 4, étape 2).
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `validated_by` → users(id), suppression aucune action.
 
-Index : `shifts_created_by_fkx` `btree (created_by)` ; `shifts_emp_date_idx` `btree (employee_id, date)` ; `shifts_est_date_idx` `btree (establishment_id, date)` ; `shifts_organization_id_fk_idx` `btree (organization_id)` ; `shifts_pkey` (clé primaire) `btree (id)` ; `shifts_validated_by_fkx` `btree (validated_by)`.
+Index : `shifts_created_by_fkx` `btree (created_by)` ; `shifts_emp_date_idx` `btree (employee_id, date)` ; `shifts_est_date_idx` `btree (establishment_id, date)` ; `shifts_org_date_idx` `btree (organization_id, date)` ; `shifts_pkey` (clé primaire) `btree (id)` ; `shifts_validated_by_fkx` `btree (validated_by)`.
 
 Contrôles : `shifts_break_ck` `CHECK (((break_minutes >= 0) AND (break_minutes <= 240)))` ; `shifts_meals_ck` `CHECK (((meals >= 0) AND (meals <= 3)))` ; `shifts_time_ck` `CHECK (((start_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (end_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (start_time <> end_time)))`.
+
+Déclencheurs : `shifts_mark_delete`, `shifts_mark_insert`, `shifts_mark_update`.
 
 <a id="t-signature_requests"></a>
 
@@ -2543,6 +2566,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [haccp_late_alerts](#t-haccp_late_alerts) | Rappels « tâche HACCP en retard » déjà envoyés (un seul par tâche, par établissement et par jour). | 7 | RLS par organisation |
 | [haccp_pms_profiles](#t-haccp_pms_profiles) | Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets) et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan… | 17 | RLS par organisation |
 | [haccp_pms_versions](#t-haccp_pms_versions) | HX-05 (v0.612) : chaque validation du plan de maîtrise sanitaire garde sa version (copie figée du plan + empreinte). | 10 | RLS par organisation |
+| [haccp_sealed_archives](#t-haccp_sealed_archives) | C01-265 : empreintes des dossiers scellés d'un établissement supprimé (ajout seul). | 12 | RLS par organisation |
 | [haccp_sealed_exports](#t-haccp_sealed_exports) | Registres HACCP scellés (v0.172) : empreinte SHA-256 du PDF exporté et jeton public de vérification (QR imprimé dans le PDF). | 11 | RLS par organisation |
 | [haccp_thermometers](#t-haccp_thermometers) | Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau glacée (0 °C). | 9 | RLS par organisation |
 | [incidents](#t-incidents) | Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… | 18 | RLS par organisation |
@@ -3308,6 +3332,33 @@ Clés étrangères : `establishment_id` → establishments(id), suppression refu
 Index : `haccp_pms_versions_org_idx` `btree (organization_id, establishment_id)` ; `haccp_pms_versions_pkey` (clé primaire) `btree (id)` ; `haccp_pms_versions_uq` (unique) `btree (establishment_id, version)` ; `haccp_pms_versions_validated_by_fkx` `btree (validated_by)`.
 
 Déclencheurs : `haccp_pms_versions_append_only`, `haccp_pms_versions_no_truncate`.
+
+<a id="t-haccp_sealed_archives"></a>
+
+### haccp_sealed_archives
+
+C01-265 : empreintes des dossiers scellés d'un établissement supprimé (ajout seul).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `source_establishment_id` | uuid | non |  |  |
+| `establishment_name` | text | non |  |  |
+| `kind` | text | non |  |  |
+| `period_from` | date | non |  |  |
+| `period_to` | date | non |  |  |
+| `verify_token` | text | non |  | secret |
+| `sha256` | text | non |  |  |
+| `bytes` | integer | oui |  |  |
+| `sealed_at` | timestamptz | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
+
+Index : `haccp_sealed_archives_org_idx` `btree (organization_id)` ; `haccp_sealed_archives_pkey` (clé primaire) `btree (id)` ; `haccp_sealed_archives_token_uq` (unique) `btree (verify_token)`.
+
+Déclencheurs : `haccp_sealed_archives_append_only`, `haccp_sealed_archives_no_truncate`.
 
 <a id="t-haccp_sealed_exports"></a>
 
@@ -5409,7 +5460,7 @@ Index : `purchase_invoice_lines_item_id_fk_idx` `btree (item_id)` ; `purchase_in
 
 Contrôles : `purchase_lines_price_ck` `CHECK ((unit_price_ht >= (0)::numeric))` ; `purchase_lines_qty_ck` `CHECK ((quantity > (0)::numeric))`.
 
-Déclencheurs : `purchase_invoice_lines_no_truncate`, `purchase_lines_immutable`.
+Déclencheurs : `purchase_invoice_lines_mark_delete`, `purchase_invoice_lines_mark_insert`, `purchase_invoice_lines_mark_update`, `purchase_invoice_lines_no_truncate`, `purchase_lines_immutable`.
 
 <a id="t-purchase_invoices"></a>
 
@@ -5448,7 +5499,7 @@ Index : `purchase_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `purchase_
 
 Contrôles : `purchase_invoices_due_ck` `CHECK (((due_date IS NULL) OR (due_date >= invoice_date)))` ; `purchase_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['invoice'::text, 'credit_note'::text])))` ; `purchase_invoices_ttc_ck` `CHECK ((total_ttc = (total_ht + total_vat)))`.
 
-Déclencheurs : `purchase_invoice_amounts_immutable`, `purchase_invoices_no_truncate`.
+Déclencheurs : `purchase_invoice_amounts_immutable`, `purchase_invoices_mark_delete`, `purchase_invoices_mark_insert`, `purchase_invoices_mark_update`, `purchase_invoices_no_truncate`.
 
 <a id="t-purchase_items"></a>
 
@@ -5553,7 +5604,7 @@ Index : `purchase_order_lines_id_org_uq` (unique) `btree (id, organization_id)` 
 
 Contrôles : `purchase_order_lines_qty_ck` `CHECK (((quantity > (0)::numeric) AND (unit_price_ht >= (0)::numeric) AND ((received_quantity IS NULL) OR (received_quantity >= (0)::numeric))))`.
 
-Déclencheurs : `purchase_order_lines_frozen`, `purchase_order_lines_no_truncate`.
+Déclencheurs : `purchase_order_lines_frozen`, `purchase_order_lines_mark_delete`, `purchase_order_lines_mark_insert`, `purchase_order_lines_mark_update`, `purchase_order_lines_no_truncate`.
 
 <a id="t-purchase_orders"></a>
 
@@ -5615,7 +5666,7 @@ Index : `purchase_orders_approval_idx` `btree (organization_id, establishment_id
 
 Contrôles : `purchase_orders_cost_center_ck` `CHECK (((cost_center IS NULL) OR (cost_center = ANY (ARRAY['cuisine'::text, 'bar'::text, 'salle'::text, 'entretien'::text]))))` ; `purchase_orders_status_ck` `CHECK ((status = ANY (ARRAY['draft'::text, 'sent'::text, 'confirmed'::text, 'received'::text, 'cancelled'::text])))` ; `purchase_orders_time_ck` `CHECK (((received_time IS NULL) OR (received_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))`.
 
-Déclencheurs : `purchase_orders_frozen`, `purchase_orders_no_truncate`.
+Déclencheurs : `purchase_orders_frozen`, `purchase_orders_mark_delete`, `purchase_orders_mark_insert`, `purchase_orders_mark_update`, `purchase_orders_no_truncate`.
 
 <a id="t-purchasing_weekly_digests"></a>
 
@@ -6129,7 +6180,7 @@ Index : `suppliers_created_by_fkx` `btree (created_by)` ; `suppliers_org_id_uq` 
 
 Contrôles : `suppliers_cutoff_ck` `CHECK (((order_cutoff IS NULL) OR (order_cutoff ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `suppliers_delivery_days_ck` `CHECK ((delivery_days <@ ARRAY[1, 2, 3, 4, 5, 6, 7]))` ; `suppliers_fee_mode_ck` `CHECK ((delivery_fee_mode = ANY (ARRAY['none'::text, 'fixed'::text, 'tiers'::text, 'percent'::text])))` ; `suppliers_min_order_qty_ck` `CHECK ((((min_order_quantity IS NULL) AND (min_order_unit IS NULL)) OR ((min_order_quantity > (0)::numeric) AND (min_order_unit = ANY (ARRAY['bouteille'::text, 'L'::text])))))` ; `suppliers_siret_ck` `CHECK (((siret IS NULL) OR (siret ~ '^[0-9]{14}$'::text)))` ; `suppliers_terms_ck` `CHECK (((payment_terms_days IS NULL) OR ((payment_terms_days >= 0) AND (payment_terms_days <= 365))))`.
 
-Déclencheurs : `suppliers_normalize_contacts`.
+Déclencheurs : `suppliers_mark_delete`, `suppliers_mark_insert`, `suppliers_mark_update`, `suppliers_normalize_contacts`.
 
 <a id="finance"></a>
 
@@ -6759,7 +6810,7 @@ Index : `sales_entries_batch_id_fk_idx` `btree (batch_id)` ; `sales_entries_pkey
 
 Contrôles : `sales_channel_ck` `CHECK (((channel IS NULL) OR (channel = ANY (ARRAY['sur_place'::text, 'emporter'::text, 'livraison'::text, 'click_collect'::text, 'autre'::text]))))` ; `sales_comp_ck` `CHECK (((comp_ttc IS NULL) OR (comp_ttc >= (0)::numeric)))` ; `sales_discount_ck` `CHECK (((discount_ttc IS NULL) OR (discount_ttc >= (0)::numeric)))` ; `sales_format_version_ck` `CHECK ((format_version = ANY (ARRAY[1, 2])))` ; `sales_quantity_ck` `CHECK (((quantity IS NULL) OR (quantity <> (0)::numeric)))` ; `sales_ttc_consistency_ck` `CHECK ((amount_ttc = (amount_ht + vat_amount)))`.
 
-Déclencheurs : `sales_entries_immutable`, `sales_entries_no_truncate`.
+Déclencheurs : `sales_entries_immutable`, `sales_entries_mark_delete`, `sales_entries_mark_insert`, `sales_entries_mark_update`, `sales_entries_no_truncate`.
 
 <a id="t-sales_families"></a>
 

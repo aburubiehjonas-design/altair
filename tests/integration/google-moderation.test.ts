@@ -206,6 +206,10 @@ describe("« Publier sur Google »", () => {
     const { id } = await review("un");
     await publishReply(A.ctx, id, "Merci beaucoup, à bientôt !\r\n", at("2026-12-20T11:00:00Z"));
     expect(await pub(id)).toMatchObject({ status: "scheduled", requestedBy: A.userId });
+    // Écrite par un collègue pendant ce temps : jamais remplacée sans être lue ; la même, renvoyée après une coupure, passe.
+    await expect(publishReply(A.ctx, id, "Un autre texte", at("2026-12-20T11:00:20Z"))).rejects.toThrow(/déjà prévue/);
+    await publishReply(A.ctx, id, "Merci beaucoup, à bientôt !", at("2026-12-20T11:00:30Z"));
+    expect(await pub(id)).toMatchObject({ status: "scheduled", text: "Merci beaucoup, à bientôt !" });
     await runGoogleReviews(at("2026-12-20T11:01:00Z"), db, fake);
     await runGoogleReviews(at("2026-12-20T11:02:00Z"), db, fake);
     expect(puts()).toBe(1);

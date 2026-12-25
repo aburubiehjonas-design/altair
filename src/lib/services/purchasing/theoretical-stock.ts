@@ -321,7 +321,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
             ? `Non compté le ${day(b.inv.countDate)} : stock final inconnu, produit exclu des totaux.`
             : `Non compté le ${day(b.inv.countDate)}, compté comme 0.`,
         );
-      if (!covered) warnings.push("Non couvert par les fiches : théorique 0, tout l'écart reste inexpliqué.");
+      if (!covered) warnings.push("Non couvert par les fiches : consommation attendue inconnue, écart non calculé.");
       if (
         covered &&
         [...(moves.lossReasons.get(item.id) ?? [])].some((r) => (COMP_LOSS_REASONS as readonly string[]).includes(r))

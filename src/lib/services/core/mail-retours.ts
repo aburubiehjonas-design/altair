@@ -3,16 +3,20 @@
  * et l'e-mail passe en échec. Les écrans qui lisent la file le disent alors seuls : commande à transmettre autrement, adresse à
  * corriger dans « Mes notifications ». La boîte Gmail d'un restaurant n'est jamais lue : ses avis arrivent chez lui.
  */
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import type { fetchBounceSources } from "@/lib/mail/imap-inbox";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { readBounce } from "@/lib/mail/retours";
 import { platformInboxBox } from "@/lib/services/core/mail";
+import { reservationNoticeHref } from "@/lib/reservations/links";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export interface FailedMail {
+  id: string;
   org: string;
   kind: string;
   to: string;
@@ -43,7 +47,7 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
             .update(O)
             .set({ status: "echec", lastError: b.reason })
             .where(and(eq(O.id, b.mailId), eq(O.status, "envoye")))
-            .returning({ org: O.organizationId, kind: O.kind, to: O.toEmail, request: O.signatureRequestId });
+            .returning({ id: O.id, org: O.organizationId, kind: O.kind, to: O.toEmail, request: O.signatureRequestId });
           if (mail) await tellUndelivered(tx, mail, b.reason);
           return mail ? 1 : 0;
         });
@@ -61,9 +65,183 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
  * viendrait jamais. Appelé pour un refus immédiat (deliverOutbox) comme pour un avis reçu après coup.
  */
 export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) {
+  // Notification d'une personne : elle l'a déjà dans ALTAIR, seule son adresse est à corriger.
+  if (await tellOwner(tx, mail, reason)) return;
   if (mail.kind === "invitation") await tellInviter(tx, mail, reason);
+  if (mail.kind === "planning") await tellPlanner(tx, mail, reason);
+  if (mail.kind.startsWith("reservation_")) await tellHost(tx, mail, reason);
+  if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
   // Les relances repartent à la même adresse : une seule alerte par envoi du document.
   if (mail.kind === "signature_demande" && mail.request) await tellSender(tx, mail.org, mail.request, reason);
+}
+
+const OWN_ADDRESS_TITLE = "Vos e-mails d'ALTAIR n'arrivent pas";
+const OWN_ADDRESS_AGAIN_MS = 30 * 86_400_000;
+
+/**
+ * E-mail d'une notification : vrai, et la personne apprend une fois par mois au plus que son adresse est refusée (C16-149). Avant,
+ * seule la page de ses réglages le disait, et chaque alerte par e-mail se perdait sans qu'elle le sache.
+ */
+async function tellOwner(tx: Tx, mail: FailedMail, reason: string): Promise<boolean> {
+  const D = schema.notificationDeliveries,
+    U = schema.users;
+  const [who] = await tx
+    .select({ id: U.id, email: U.email })
+    .from(D)
+    .innerJoin(U, eq(U.id, D.userId))
+    .where(and(eq(D.organizationId, mail.org), eq(D.emailOutboxId, mail.id)))
+    .limit(1);
+  if (!who) return false;
+  const address = mail.to.trim().toLowerCase();
+  // Adresse changée depuis, ou boîte pleine : rien à corriger.
+  if (reason !== ADDRESS_REFUSED || who.email.trim().toLowerCase() !== address) return true;
+  const [told] = await tx
+    .select({ id: D.id })
+    .from(D)
+    .where(
+      and(
+        eq(D.organizationId, mail.org),
+        eq(D.userId, who.id),
+        eq(D.title, OWN_ADDRESS_TITLE),
+        gt(D.createdAt, new Date(Date.now() - OWN_ADDRESS_AGAIN_MS)),
+      ),
+    )
+    .limit(1);
+  if (!told)
+    await dispatchNotification(tx, mail.org, [who.id], {
+      category: "systeme",
+      kind: "adresse_refusee",
+      title: OWN_ADDRESS_TITLE,
+      body: `${address} : cette adresse est refusée. Corrigez-la dans votre profil pour recevoir vos e-mails.`,
+      href: "/profil",
+      email: false,
+    });
+  return true;
+}
+
+/**
+ * Planning parti à l'adresse de la fiche (salarié sans accès, les autres ont la cloche) : il ne savait pas ses horaires et le
+ * responsable le croyait prévenu (C16-146). Sans l'adresse : tous ceux qui tiennent le planning ne la voient pas.
+ */
+async function tellPlanner(tx: Tx, mail: FailedMail, reason: string) {
+  const E = schema.employees,
+    W = schema.planningWeeks;
+  const [e] = await tx
+    .select({ id: E.id, first: E.firstName, last: E.lastName, est: E.establishmentId })
+    .from(E)
+    .where(and(eq(E.organizationId, mail.org), isNull(E.archivedAt), sameAddress(E.email, mail.to)))
+    .limit(1);
+  if (!e) return;
+  const [week] = await tx
+    .select({ by: W.publishedBy })
+    .from(W)
+    .where(and(eq(W.organizationId, mail.org), eq(W.establishmentId, e.est), isNotNull(W.publishedAt)))
+    .orderBy(desc(W.publishedAt))
+    .limit(1);
+  const managers = await membersWith(tx, mail.org, "team.manage", e.est);
+  const to = week?.by && managers.includes(week.by) ? [week.by] : managers;
+  if (!to.length) return;
+  await dispatchNotification(tx, mail.org, to, {
+    category: "planning",
+    kind: "planning_non_remis",
+    establishmentId: e.est,
+    title: `Planning non remis à ${`${e.first} ${e.last}`.trim()}`,
+    body: `${reason} Donnez-lui ses horaires, puis corrigez l'e-mail sur sa fiche.`,
+    href: `/equipe/${e.id}`,
+    email: false,
+  });
+}
+
+/** Le client n'a pas reçu la réponse du restaurant (confirmée, modifiée, annulée) : il faut l'appeler (C16-147). */
+async function tellHost(tx: Tx, mail: FailedMail, reason: string) {
+  if (mail.kind === "reservation_liste_attente") return tellWaitlist(tx, mail, reason);
+  const R = schema.reservations;
+  const [r] = await tx
+    .select({ est: R.establishmentId, day: R.day, time: R.time, name: R.name, covers: R.covers, phone: R.phone })
+    .from(R)
+    .where(and(eq(R.organizationId, mail.org), gt(R.startsAt, new Date()), sameAddress(R.email, mail.to)))
+    .orderBy(desc(R.updatedAt))
+    .limit(1);
+  if (!r) return;
+  const hosts = await membersWith(tx, mail.org, "reservations.manage", r.est);
+  if (!hosts.length) return;
+  const day = r.day.split("-").reverse().join("/");
+  await dispatchNotification(tx, mail.org, hosts, {
+    category: "reservations",
+    kind: "reservation_non_remise",
+    establishmentId: r.est,
+    // « : Nom, » : même forme que les autres alertes de réservation, l'effacement d'un client la retrouve (customers.ts).
+    title: `Réservation sans e-mail reçu : ${r.name}, ${r.covers} pers.`,
+    body: `${day} à ${r.time.replace(":", " h ")}. ${reason} ${r.phone ? "Appelez le client pour le prévenir." : "Aucun téléphone n'est noté : vérifiez l'adresse."}`,
+    href: reservationNoticeHref(r.est, r.day),
+  });
+}
+
+/** Table libérée proposée à une personne en attente qui n'a rien reçu : la place restait promise sans que personne ne vienne (C16-148). */
+async function tellWaitlist(tx: Tx, mail: FailedMail, reason: string) {
+  const W = schema.reservationWaitlist;
+  const [w] = await tx
+    .select({ est: W.establishmentId, day: W.day, time: W.offeredTime, name: W.name, covers: W.covers, phone: W.phone })
+    .from(W)
+    .where(
+      and(
+        eq(W.organizationId, mail.org),
+        eq(W.status, "proposee"),
+        sql`${W.day} >= (now() at time zone 'Europe/Paris')::date`,
+        sameAddress(W.email, mail.to),
+      ),
+    )
+    .orderBy(desc(W.offeredAt))
+    .limit(1);
+  if (!w) return;
+  const hosts = await membersWith(tx, mail.org, "reservations.manage", w.est);
+  if (!hosts.length) return;
+  await dispatchNotification(tx, mail.org, hosts, {
+    category: "reservations",
+    kind: "reservation_non_remise",
+    establishmentId: w.est,
+    title: `Réservation proposée, e-mail non reçu : ${w.name}, ${w.covers} pers.`,
+    body: `Liste d'attente du ${w.day.split("-").reverse().join("/")}${w.time ? ` à ${w.time.replace(":", " h ")}` : ""}. ${reason} ${w.phone ? "Appelez cette personne pour lui proposer la table." : "Aucun téléphone n'est noté : proposez la table à quelqu'un d'autre."}`,
+    href: reservationNoticeHref(w.est, w.day),
+  });
+}
+
+const sameAddress = (column: AnyPgColumn, to: string) => sql`lower(${column}) = ${to.trim().toLowerCase()}`;
+
+/**
+ * Demande d'avoir ou relance qui n'a joint aucune des boîtes du fournisseur (C16-145) : la page la disait « envoyée » et
+ * l'avoir n'arrivait jamais. Rien si une autre adresse du même envoi l'a reçue, ou si la demande est soldée.
+ */
+async function tellBuyer(tx: Tx, mail: FailedMail, reason: string) {
+  const C = schema.creditRequests,
+    S = schema.suppliers,
+    O = schema.emailOutbox;
+  const [r] = await tx
+    .select({ id: C.id, number: C.number, by: C.createdBy, est: C.establishmentId, supplier: S.name })
+    .from(O)
+    .innerJoin(C, and(eq(C.organizationId, O.organizationId), sql`position(${C.number} || ' ' in ${O.subject}) > 0`))
+    .innerJoin(S, eq(S.id, C.supplierId))
+    .where(
+      and(
+        eq(O.id, mail.id),
+        eq(O.organizationId, mail.org),
+        inArray(C.status, ["sent", "partial"]),
+        sql`not exists (select 1 from ${O} o2 where o2.organization_id = ${O.organizationId} and o2.subject = ${O.subject}
+          and o2.created_at = ${O.createdAt} and o2.status <> 'echec')`,
+      ),
+    );
+  if (!r) return;
+  const buyers = await membersWith(tx, mail.org, "purchases.manage", r.est);
+  const to = r.by && buyers.includes(r.by) ? [r.by] : buyers;
+  if (!to.length) return;
+  await dispatchNotification(tx, mail.org, to, {
+    category: "achats",
+    kind: "avoir_non_remis",
+    establishmentId: r.est,
+    title: `Demande d'avoir ${r.number} non remise à ${r.supplier}`,
+    body: `${mail.to} : ${reason} Corrigez l'e-mail du fournisseur, puis relancez-le.`,
+    href: `/achats/avoirs/${r.id}`,
+  });
 }
 
 /** Celui qui a envoyé le document, sinon les responsables. Sans l'adresse ni le nom du document : certains droits ne les voient pas. */

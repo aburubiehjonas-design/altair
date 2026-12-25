@@ -15,7 +15,6 @@
 @source "../../components/ui/cn.ts";
 @source "../../components/ui/file-weight-guard.tsx";
 @source "../../components/ui/explication-au-doigt.tsx";
-@source "../../components/ui/reseau-muet.tsx";
 @source "../../components/ui/toast.tsx";
 @source "../../components/ui/confirm-dialog.tsx";
 @source "../../components/ui/page-description.tsx";
@@ -26,6 +25,7 @@
 @source "../../components/shell/theme-toggle.tsx";
 @source "../../components/pwa/vitals-reporter.tsx";
 @source "../../components/pwa/vitals-measure.tsx";
+@source "../../components/pwa/apres-ecran.tsx";
 @source "../../components/pwa/mise-a-jour-auto.tsx";
 @source "../../lib/site";
 

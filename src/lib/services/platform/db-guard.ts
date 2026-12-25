@@ -126,6 +126,7 @@ export const GUARDED_REGISTRIES = [
   "stock_expiry_lots",
   "haccp_pms_versions",
   "haccp_establishment_archives",
+  "haccp_sealed_archives",
   "equipment_threshold_changes",
   "haccp_import_batches",
   "haccp_imported_records",
@@ -182,7 +183,8 @@ const GUARD_EVENTS = [
 ] as const;
 type GuardEvent = (typeof GUARD_EVENTS)[number][0];
 /** Déclencheur qui met en forme les adresses et téléphones : il ne protège rien. */
-const NOT_A_GUARD = "altair_normalize_contacts";
+/** `altair_mark_change` note les modifications (ADR-430) : il ne refuse rien et ne doit pas cacher une garde perdue. */
+const NOT_A_GUARD = ["altair_normalize_contacts", "altair_mark_change"];
 
 export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string[]> {
   const trig = await rows<{ t: string; name: string; enabled: string; fn: string; type: number }>(
@@ -202,7 +204,7 @@ export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string
     ...Object.entries(PARTLY_GUARDED),
   ];
   for (const [t, bits] of expected) {
-    const mine = trig.filter((g) => g.t === t && g.fn !== NOT_A_GUARD && active(g));
+    const mine = trig.filter((g) => g.t === t && !NOT_A_GUARD.includes(g.fn) && active(g));
     const missing = GUARD_EVENTS.filter(([bit]) => bits.includes(bit) && !mine.some((g) => (g.type & bit) !== 0)).map(
       ([, name]) => name,
     );

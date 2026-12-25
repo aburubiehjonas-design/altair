@@ -220,8 +220,9 @@ export default function PrivacyPage() {
             Adresse IP dans le journal des actions et appareils qui ne servent plus : {durationLabel(AUDIT_IP_MONTHS)}.
           </li>
           <li>
-            Compte supprimé par un membre depuis « Mon compte » : e-mail, mot de passe, appareils et réglages effacés
-            aussitôt. Son nom reste sur les relevés et signatures que le restaurant doit garder.
+            Compte supprimé par un membre depuis « Mon compte », ou après connexion si le restaurant lui a retiré son
+            accès : e-mail, mot de passe, appareils et réglages effacés aussitôt. Son nom reste sur les relevés et
+            signatures que le restaurant doit garder.
           </li>
           <li>
             Compte du restaurant fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données

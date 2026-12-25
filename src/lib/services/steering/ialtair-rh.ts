@@ -9,6 +9,7 @@ import { normaliser } from "@/lib/ialtair/texte";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
+import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { addDaysIso } from "@/lib/reports/period";
@@ -398,19 +399,42 @@ export async function essaiDe(d: Demande): Promise<Bloc | null> {
   );
   const xs = tous.filter((x) => cites.includes(x.employee)).slice(0, LIGNES);
   if (!xs.length) return null;
-  const dire = ({ employee: e, contract: c }: (typeof xs)[number]) =>
-    !c
-      ? `Aucun contrat n'est enregistré pour ${nomDe(e)}.`
-      : !c.trialEndDate
-        ? `Aucune période d'essai n'est notée dans le contrat de ${nomDe(e)}.`
-        : c.trialEndDate < d.today
-          ? `La période d'essai de ${nomDe(e)} s'est terminée le ${frDate(c.trialEndDate)}.`
-          : `La période d'essai de ${nomDe(e)} se termine le ${frDate(c.trialEndDate)}.`;
+  // La vraie fin : celle du contrat d'origine, repoussée si le renouvellement est signé.
+  const tousContrats = await db
+    .select()
+    .from(schema.employeeContracts)
+    .where(
+      and(
+        eq(schema.employeeContracts.organizationId, d.ctx.organizationId),
+        inArray(
+          schema.employeeContracts.employeeId,
+          xs.map((x) => x.employee.id),
+        ),
+      ),
+    );
+  const origine = (id: string | undefined) => {
+    let c = tousContrats.find((x) => x.id === id);
+    for (let n = 0; n < 50 && c?.amendsId; n++)
+      c = tousContrats.find((x) => x.id === c!.amendsId) ?? { ...c, amendsId: null };
+    return c;
+  };
+  const renouveles = await renewedTrialEnds(d.ctx.organizationId, tousContrats);
+  const finDe = (c: (typeof xs)[number]["contract"]) => {
+    const o = origine(c?.id);
+    return (o && (renouveles.get(o.id) ?? o.trialEndDate)) ?? c?.trialEndDate ?? null;
+  };
+  const dire = ({ employee: e, contract: c }: (typeof xs)[number]) => {
+    if (!c) return `Aucun contrat n'est enregistré pour ${nomDe(e)}.`;
+    const fin = finDe(c);
+    if (!fin) return `Aucune période d'essai n'est notée dans le contrat de ${nomDe(e)}.`;
+    const renouvelee = renouveles.has(origine(c.id)?.id ?? "") ? " renouvelée" : "";
+    return `La période d'essai${renouvelee} de ${nomDe(e)} ${fin < d.today ? "s'est terminée" : "se termine"} le ${frDate(fin)}.`;
+  };
   return blocChiffres("equipe_jour", d, null, {
     titre: "Période d'essai",
     texte: xs.map(dire).join(" "),
     chiffres: [],
-    certitude: xs.every((x) => x.contract?.trialEndDate) ? "sure" : "absente",
+    certitude: xs.every((x) => finDe(x.contract)) ? "sure" : "absente",
     sources: ["Équipe › contrats"],
     liens: [
       xs.length === 1

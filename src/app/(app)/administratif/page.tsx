@@ -274,7 +274,7 @@ export default async function AdministratifPage({
           <Link
             key={t.href}
             href={t.href}
-            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:p-3 sm:last:odd:col-span-2 hover:border-border-strong sm:p-5 lg:last:odd:col-span-3"
+            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:p-3 sm:last:odd:col-span-2 hover:border-border-strong sm:p-5 lg:last:odd:col-span-1"
           >
             <span className="flex items-start justify-between gap-3 max-sm:contents">
               <IconTile name={t.icon} />
