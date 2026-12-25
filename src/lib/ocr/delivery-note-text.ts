@@ -8,7 +8,7 @@
  * Les totaux, la TVA, les en-têtes et les lignes sans rapport avec la commande sont écartés.
  */
 import { D } from "@/lib/finance/decimal";
-import { MATCH_THRESHOLD, labelIndex, normalizeLabel } from "@/lib/finance/document-match";
+import { MATCH_THRESHOLD, labelIndex, labelSimilarity, normalizeLabel } from "@/lib/finance/document-match";
 
 export interface TextNoteLine {
   label: string;
@@ -289,6 +289,8 @@ function readProductLine(
       for (let i = j - 1; i >= 0; i--) {
         if (--left.tries < 0) break outer;
         if (!nums[i]!.v.gt(0) || !priced(j, k)) continue;
+        // Trois décimales au bout de la ligne : un poids, jamais un montant (« cat 1   5,000   5,000 kg » n'est pas 1 × 5 €).
+        if (/,\d{3}$/.test(nums[k]!.raw)) continue;
         const gross = nums[i]!.v.times(nums[j]!.v);
         // Remise imprimée entre le prix et le montant (« 5   14,40   10 %   64,80 ») : le prix retenu est le prix net (C03-153).
         const rebate = near(gross, nums[k]!.v)
@@ -503,4 +505,55 @@ export function readQuality(note: TextNote, expectedNames: readonly string[]): n
   return note.lines
     .filter((l) => l.quantity !== null && near(l.label, 0.5).length > 0)
     .reduce((n, l) => n + (l.unitPriceHt === null ? 1 : 2), 0);
+}
+
+/** Quantité × prix = montant : la ligne se prouve elle-même. */
+const proven = (l: TextNoteLine) => l.quantity !== null && l.unitPriceHt !== null && l.lineHt !== null;
+
+/**
+ * Plusieurs lectures du même bon réunies : la meilleure, complétée par les lignes que les autres ont mieux lues. Une ligne qui se
+ * prouve (quantité × prix = montant) n'est jamais remplacée ; une ligne incomplète l'est par une ligne prouvée du même produit.
+ */
+export function mergeReadings(notes: readonly TextNote[], expectedNames: readonly string[]): TextNote {
+  const [best, ...others] = [...notes].sort((a, b) => readQuality(b, expectedNames) - readQuality(a, expectedNames));
+  if (!best) return { supplierName: null, number: null, date: null, lines: [] };
+  const near = labelIndex(expectedNames);
+  const lines = [...best.lines];
+  for (const note of others)
+    for (const l of note.lines) {
+      if (l.quantity === null || !near(l.label, 0.5).length) continue;
+      const same = lines.flatMap((x, i) => (labelSimilarity(x.label, l.label) >= MATCH_THRESHOLD ? [i] : []));
+      if (!same.length) lines.push(l);
+      else if (proven(l) && !same.some((i) => proven(lines[i]!) && lines[i]!.quantity === l.quantity)) {
+        const weak = same.find((i) => !proven(lines[i]!));
+        if (weak !== undefined) lines[weak] = l;
+      }
+    }
+  return {
+    supplierName: best.supplierName ?? others.find((n) => n.supplierName)?.supplierName ?? null,
+    number: best.number ?? others.find((n) => n.number)?.number ?? null,
+    date: best.date ?? others.find((n) => n.date)?.date ?? null,
+    lines,
+  };
+}
+
+/**
+ * « 3250 kg » lu pour 3,250 kg commandés, sans montant pour le prouver : une virgule s'est sans doute perdue. La quantité est
+ * laissée « à vérifier », ni recopiée ni corrigée d'office : la réception ne se préremplit pas de trois tonnes.
+ */
+export function withoutLostComma<T extends TextNote>(
+  note: T,
+  expected: readonly { name: string; aliases?: readonly string[]; quantity: string }[],
+): T {
+  const labels = expected.flatMap((e, i) => [e.name, ...(e.aliases ?? [])].map((label) => ({ label, i })));
+  const near = labelIndex(labels.map((l) => l.label));
+  const lost = (l: TextNoteLine) =>
+    l.quantity !== null &&
+    !proven(l) &&
+    WEIGHED.has(normalizeLabel(l.unit ?? "")) &&
+    near(l.label, MATCH_THRESHOLD).some(({ i }) => {
+      const ordered = new D(expected[labels[i]!.i]!.quantity);
+      return [10, 100, 1000].some((by) => ordered.times(by).eq(l.quantity!));
+    });
+  return { ...note, lines: note.lines.map((l) => (lost(l) ? { ...l, quantity: null } : l)) };
 }

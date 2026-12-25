@@ -30,9 +30,9 @@ import {
   type MatchOptions,
 } from "@/lib/finance";
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
-import { OcrError, ocrBest, photoTurn } from "@/lib/ocr/tesseract";
+import { OcrError, ocrReadings, photoTurn } from "@/lib/ocr/tesseract";
 import { resolveItemContent } from "@/lib/finance/stock";
-import { parseDeliveryNoteText, readQuality } from "@/lib/ocr/delivery-note-text";
+import { mergeReadings, parseDeliveryNoteText, readQuality, withoutLostComma } from "@/lib/ocr/delivery-note-text";
 import { referenceKey, referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
@@ -287,16 +287,17 @@ export async function scanDeliveryNote(
   const readLocally = async () => {
     const expected = await expectedLines(ctx, o, "commande", dbx);
     const names = expected.flatMap((e) => [e.name, ...(e.aliases ?? [])]);
-    // Tableau aux cases tracées : la première lecture perd des chiffres et des lignes entières. La seconde, sans les traits,
-    // n'est gardée que si elle retrouve plus de produits commandés (C03-156).
-    const text = await ocrBest(
-      bytes,
-      mime,
-      (t) => readQuality(parseDeliveryNoteText(t, names), names),
-      2 * expected.length,
+    // Une seule lecture perd des virgules ou des lignes entières (cases tracées, colonnes écartées) : le bon est relu autrement
+    // tant que tous les produits commandés ne sont pas retrouvés, et les lectures se complètent (C03-156).
+    const notes = (texts: readonly string[]) =>
+      mergeReadings(
+        texts.map((t) => parseDeliveryNoteText(t, names)),
+        names,
+      );
+    const note = notes(
+      await ocrReadings(bytes, mime, (texts) => readQuality(notes(texts), names) >= 2 * expected.length),
     );
-    const note = parseDeliveryNoteText(text, names);
-    return { ...note, engine: "ocr" as const };
+    return { ...withoutLostComma(note, expected), engine: "ocr" as const };
   };
   try {
     if (useAi) {
