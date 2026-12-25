@@ -1,5 +1,12 @@
 /** Incidents du site ALTAIR (audit 360° chantier 14, C14-025) : règles pures du relevé fait à chaque passe du planificateur. */
-export type Seen = { code: string; label: string; status: string; detail: string };
+export type Seen = {
+  code: string;
+  label: string;
+  status: string;
+  detail: string;
+  /** Ce qui est en défaut, nommé dans `detail`, quand un contrôle en regroupe plusieurs : un défaut de plus resonne (C14-138). */
+  parts?: readonly string[];
+};
 export type Open = { id: string; code: string; status: string; detail: string };
 
 /** Réglage à faire une fois, pas un incident : reste affiché dans « Santé du site ». Le planificateur est relevé à part. */
@@ -26,6 +33,10 @@ export const mustAlert = (c: Pick<Seen, "code" | "status">) =>
 /** Message d'erreur sans donnée d'un restaurant : une requête refusée cite ses valeurs, une adresse peut s'y trouver. */
 export const safeTaskError = (e: string) =>
   /failed query|params:|@/i.test(e) ? "détail dans le journal du serveur" : e.replace(/\s+/g, " ").slice(0, 160);
+
+/** Étapes en échec d'une passe, pour « Santé du site » : masquées comme dans les incidents (C14-139). */
+export const passFailure = (failed: readonly { name: string; error: string }[]) =>
+  `Étape(s) en échec : ${failed.map((f) => `${f.name} (${safeTaskError(f.error)})`).join(" ; ")}`;
 
 /** Une tâche peut échouer une fois (service extérieur qui ne répond pas) : la cloche attend la deuxième passe de suite. */
 export const waitsSecondPass = (code: string) => code.startsWith(TACHE);
@@ -78,8 +89,9 @@ export function planIncidents(checks: readonly Seen[], open: readonly Open[]) {
       if (!o) start.push(c);
       else {
         const status = o.status === "panne" ? "panne" : c.status;
+        const added = (c.parts ?? []).some((p) => !o.detail.includes(p));
         if (status !== o.status || c.detail !== o.detail)
-          update.push({ ...c, status, id: o.id, escalated: status !== o.status });
+          update.push({ ...c, status, id: o.id, escalated: status !== o.status || added });
       }
     } else if (o && c.status === "ok") end.push(o.id);
   }

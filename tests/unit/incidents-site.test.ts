@@ -3,6 +3,7 @@ import {
   dailyChecks,
   incidentDuration,
   mustAlert,
+  passFailure,
   planIncidents,
   safeTaskError,
   taskChecks,
@@ -29,6 +30,17 @@ describe("incidents du site : relevé", () => {
     expect(better).toMatchObject([{ status: "panne", detail: "86 %", escalated: false }]);
     expect(planIncidents([c("disque", "panne")], [o("disque", "panne")]).update).toEqual([]);
   });
+  it("une source de plus en panne resonne, même quand l'incident est déjà ouvert (C14-138)", () => {
+    const s = (...parts: string[]) => ({
+      ...c("sources_publiques", "attention", `Sans réponse : ${parts.join(" ; ")}.`),
+      parts,
+    });
+    const open = [o("sources_publiques", "attention", s("Que faire à Paris").detail)];
+    expect(planIncidents([s("Que faire à Paris", "RappelConso")], open).update).toMatchObject([{ escalated: true }]);
+    // Une source rétablie : le détail suit, sans sonner.
+    const two = [o("sources_publiques", "attention", s("Que faire à Paris", "RappelConso").detail)];
+    expect(planIncidents([s("RappelConso")], two).update).toMatchObject([{ escalated: false }]);
+  });
   it("ignore le réglage du signal extérieur", () => {
     expect(planIncidents([c("exterieur", "attention")], []).start).toEqual([]);
   });
@@ -49,6 +61,12 @@ describe("incidents du site : relevé", () => {
     ]);
     expect(safeTaskError('Failed query: select 1 params: "x"')).toBe("détail dans le journal du serveur");
     expect(safeTaskError("refus de personne@exemple.test")).toBe("détail dans le journal du serveur");
+    // « Santé du site » : la requête refusée s'y lisait avec ses valeurs (C14-139).
+    const line = passFailure([
+      { name: "rappels", error: "Failed query: insert params: Jean,Dupont" },
+      { name: "météo", error: "délai dépassé" },
+    ]);
+    expect(line).toBe("Étape(s) en échec : rappels (détail dans le journal du serveur) ; météo (délai dépassé)");
   });
   it("une tâche du jour a son propre incident, fermé seulement quand elle a vraiment retourné (C12-028)", () => {
     const [ko] = dailyChecks([{ name: "durées de conservation", error: "effacement impossible : sessions" }], []);
