@@ -163,7 +163,9 @@ export async function replyToPostComment(
   const message = input.message.trim();
   if (!message) throw new SocialError("La réponse est vide.");
   if (message.length > COMMENT_MAX_CHARS)
-    throw new SocialError(`Réponse trop longue (${COMMENT_MAX_CHARS} caractères au plus).`);
+    throw new SocialError(
+      `Réponse trop longue : ${message.length.toLocaleString("fr-FR")} caractères, ${COMMENT_MAX_CHARS.toLocaleString("fr-FR")} au plus. Rien n'est envoyé, raccourcissez-la.`,
+    );
   const [p] = await dbx
     .select({ id: P.id, establishmentId: P.establishmentId, external: P.external, status: P.status })
     .from(P)

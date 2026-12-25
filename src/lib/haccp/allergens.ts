@@ -29,6 +29,8 @@ export function teamAnswer(d: TeamDish, avoid: readonly string[]): string {
       .map(allergenLabel)
       .join(", ");
   if (st === "contient") return `Contient ${hit(d.contains)}`;
+  // C01-211 : fiche incomplète, l'allergène peut aussi être dans un produit pas encore vérifié : le chef tranche.
+  if (st === "traces" && d.undeclared.length) return `Traces de ${hit(d.traces)}, fiche incomplète : demander au chef`;
   if (st === "traces") return `Traces de ${hit(d.traces)} : prévenir le client`;
   if (st === "a_verifier") return "Fiche incomplète : demander au chef";
   return avoid.length ? "Peut être servi" : "Fiche complète";

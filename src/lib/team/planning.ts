@@ -10,6 +10,7 @@ import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
 import { memoize } from "@/lib/cache/memo";
 import { paidMonthlyHours } from "./salary";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -884,7 +885,7 @@ export function staffByHour(
         continue;
       }
       slot.count++;
-      slot.teams[s.team] = (slot.teams[s.team] ?? 0) + 1;
+      slot.teams[s.team] = (valeurDe(slot.teams, s.team) ?? 0) + 1;
     }
     out.push(slot);
   }

@@ -97,6 +97,11 @@ describe("contrôle des bulletins", () => {
       "A.N. repas 22 4,39 96,58",
       "Nourriture HCR 22 4,39 96,58",
       "Repas pris 22",
+      // Relevé par le contre-audit du 25/12 : prix avant le nombre, montant en premier, « Nb repas ».
+      "Avantage nourriture 4,39 22,00 96,58",
+      "Avantage nourriture 96,58 22 4,39",
+      "Nb repas nourris 22 4,39 96,58",
+      "Nombre de repas 22",
     ])("repas : %s", (l) => {
       expect(read(l)).toEqual({ repas: "22.00" });
       for (const reprise of [
@@ -119,6 +124,9 @@ describe("contrôle des bulletins", () => {
       "Heures supplémentaires de la 36ème à la 39ème heure 17,33",
       "Heures majorées 110 % 17,33 13,3430 231,23",
       "Heures supplémentaires 17h20 13,3430 231,23",
+      "Heures supplémentaires 17 h 20",
+      "HS 110 17h20",
+      "Heures supplémentaires 17:20 13,3430 231,23",
     ])("heures supplémentaires : %s", (l) => {
       expect(read(l)).toEqual({ heuresSup: "17.33" });
       for (const autre of [

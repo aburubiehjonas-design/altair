@@ -1190,8 +1190,10 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
     hasIban: !!e.ibanEnc,
     hasEmergency: !!(e.emergencyContact || e.emergencyPhone),
     nationality: e.nationality,
-    workPermitType: e.workPermitType,
-    workPermitExpiry: e.workPermitExpiry,
+    // Titre de travail : donnée réservée (ADR-095). Sans ce droit la ligne n'existe pas, elle dirait déjà que la personne
+    // en a un ; la fiche masquait la date, le dossier la montrait (C02-132).
+    workPermitType: sensitive ? e.workPermitType : null,
+    workPermitExpiry: sensitive ? e.workPermitExpiry : null,
     medicalVisitDate: sensitive ? e.medicalVisitDate : undefined,
     fileCategories: files.map((f) => f.category).filter((c) => c !== "sante" || sensitive),
     signedKinds: forCurrent.filter((x) => x.status === "signe").map((x) => x.kind),

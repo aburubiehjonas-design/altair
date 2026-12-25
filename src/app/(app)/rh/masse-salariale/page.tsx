@@ -7,10 +7,12 @@ import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { getRhPayroll } from "@/lib/services/team/rh-payroll";
 import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { listEmployees } from "@/lib/services/team/team";
 import { Alert, Card, CardTitle, EmptyState, Input, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { PayrollTrackingView, eur } from "@/components/finance/payroll-tracking-view";
+import { LateSalesAlert } from "@/components/finance/late-sales";
 import { PayrollSettings } from "@/components/finance/payroll-settings";
 import { cn } from "@/components/ui/cn";
 import { fmtPayrollHours, type YearCompareRow } from "@/lib/finance";
@@ -102,6 +104,11 @@ export default async function RhPayrollPage({
     canBonus ? listEmployees(s.ctx, [est.id]) : Promise.resolve([]),
   ]);
   const data = typeof r === "string" ? null : r;
+  // C19-197 : des ventes pas encore reçues font passer le chiffre d'affaires pour une baisse sur un an (déjà dit en Finance).
+  const arrivals =
+    data?.current.canSales && data.compared && hasPermission(s.ctx, "finance.view")
+      ? await salesArrivals(s.ctx, [est.id], data.compared, today)
+      : null;
   const hasCoef = versions.some((v) => v.effectiveFrom <= today && v.employerChargePct !== null);
   const base = `/rh/masse-salariale?e=${est.id}`;
 
@@ -159,6 +166,15 @@ export default async function RhPayrollPage({
       {typeof r === "string" && <Alert tone="warning" title={r} />}
       {data && (
         <>
+          {arrivals && (
+            <LateSalesAlert
+              {...arrivals}
+              fromBooks={false}
+              names={new Map([[est.id, est.name]])}
+              effect="la comparaison des ventes avec l'an dernier est faussée"
+              holesEffect="la comparaison des ventes avec l'an dernier est faussée"
+            />
+          )}
           <section
             aria-label="L'essentiel"
             className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -233,7 +249,8 @@ export default async function RhPayrollPage({
               )}
               {data.running && data.compared && (
                 <p className="mt-2 text-xs text-muted">
-                  Période en cours : journées terminées des deux années, jusqu&apos;au {frDate(data.compared.to)}
+                  Période en cours : journées terminées, jusqu&apos;au {frDate(data.compared.to)}, face aux mêmes jours
+                  de semaine de l&apos;an dernier
                   {data.canBooked ? ". Paie déclarée : période entière" : ""}.
                 </p>
               )}

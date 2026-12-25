@@ -2,7 +2,18 @@
 
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
+**25/12/2026 (v0.1484)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).
+**25/12/2026 (v0.1491)** : Achats (audit 360°, tour 28) : une livraison reçue porte une coche verte, plus le camion des livraisons attendues.
 
+**25/12/2026 (v0.1492)** : Cybersécurité (audit 360°, chantier 13, tour 39) : mots réservés du langage lus comme du texte dans les fichiers importés, les formulaires et les adresses.
+**25/12/2026 (v0.1493)** : Registre de sécurité (audit 360°, chantier 06, tour 34) : archiver un rapport dit que son contrôle reste au registre (C06-137).
+**25/12/2026 (v0.1495)** : Marketing, tour 29 : statistiques des stories Instagram, totaux des réseaux et nombre de SMS justes.
+
+**25/12/2026 (v0.1494)** : Marketing, tour 28 : valider une publication en retard demande confirmation, le rapport du mois dit quand plus personne ne le reçoit.
+**25/12/2026 (v0.1501)** : Export du compte (audit 360°, chantier 06, tour 35) : document unique, registre de sécurité et accidents bénins en PDF (C06-138).
+
+**25/12/2026 (v0.1502)** : Google (audit 360°, chantier 21, tour 30) : jours particuliers et fermetures de la fiche Google sur la page publique, jour fermé encore réservable signalé.
+**25/12/2026 (v0.1505)** : HACCP (audit 360°, chantier 01, tour 25) : relevé du soir compté pour le soir, écarts « à tort » jugés avec les réglages du jour, allergènes et qualité des plats.
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.
 **25/12/2026 (v0.1455)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.
@@ -173,6 +184,7 @@
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
 **24/12/2026 (v0.1360)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
+**25/12/2026 (v0.1481)** : AltairPDF, audit 360°, tour 29 : « Modifier » retire vraiment l'ancien texte, même dans un tableau, et écrit les noms étrangers.
 **25/12/2026 (v0.1429)** : AltairPDF, audit 360°, tour 27 : « Caviarder » désigne les lignes trop floues pour être lues et couvre les ombres presque noires.
 
 **24/12/2026 (v0.1387)** : AltairPDF, audit 360°, tour 25 : photos dans l'ombre lues et caviardées, scans comparés, pages blanches retirées.

@@ -18,11 +18,14 @@ export function QrPunch({
   establishmentId,
   token,
   next,
+  state,
 }: {
   userId: string;
   establishmentId: string;
   token: string;
   next: ClockKind[];
+  /** État avant ce pointage : il disparaît une fois le pointage enregistré, « Pas encore arrivé » le contredisait. */
+  state: string;
 }) {
   const [pending, start] = useTransition();
   const [result, setResult] = useState<EnvoiPointage | null>(null);
@@ -50,7 +53,8 @@ export function QrPunch({
       }
     });
   return (
-    <div className="mt-4 grid gap-3">
+    <div className="mt-1 grid gap-3">
+      {!result?.ok && <p className="text-sm text-muted">{state}</p>}
       {result && (
         <p
           role={result.ok ? "status" : "alert"}

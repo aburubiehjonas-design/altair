@@ -1,9 +1,9 @@
 /**
  * AltairPDF, « Modifier le texte » (chantier 20) : retire vraiment l'ancienne ligne du fichier, au lieu de la couvrir.
  *
- * Un prix corrigé ne doit plus se retrouver par une recherche ou un copier-coller. Les textes qui partent de la ligne sont
- * retirés du contenu de la page, puis la page est relue par Poppler : tous les autres mots doivent être restés exactement
- * à leur place. Sinon (ligne écrite d'un bloc avec sa voisine, texte rangé dans un objet), rien n'est retiré et l'appelant
+ * Un prix corrigé ne doit plus se retrouver par une recherche ou un copier-coller. Les lettres de la ligne sont
+ * retirées du contenu de la page, puis la page est relue par Poppler : tous les autres mots doivent être restés exactement
+ * à leur place. Sinon (police illisible, texte rangé dans un objet), rien n'est retiré et l'appelant
  * couvre l'ancienne ligne comme avant.
  */
 import { runEngine } from "./exec";
@@ -15,15 +15,53 @@ import { parseBbox } from "./redact";
 export type Line = { p: number; x: number; y: number; w: number; h: number };
 type Word = { x0: number; y0: number; x1: number; y1: number; text: string };
 
-/** Les mots restés sont-ils exactement ceux d'avant, moins ceux des lignes retirées ? Règle pure. */
-export function onlyLinesGone(before: Word[], after: Word[], gone: (w: Word) => boolean): boolean {
+/**
+ * Les mots restés sont-ils exactement ceux d'avant, moins ceux des lignes retirées ? Un mot à cheval (« Modèle, » dont seul
+ * « Modèle » est dans la ligne) doit garder juste ce qui dépasse. `inside` : part du mot, de 0 à 1, couverte par une ligne,
+ * et bord d'où elle part. Règle pure.
+ */
+export function onlyLinesGone(
+  before: Word[],
+  after: Word[],
+  inside: (w: Word) => { share: number; from: "debut" | "fin" },
+): boolean {
   const key = (w: Word) => `${w.text}|${Math.round(w.x0 * 2)}|${Math.round(w.y0 * 2)}`;
-  const kept = before.filter((w) => !gone(w)).map(key);
-  const left = after.map(key);
-  if (kept.length !== left.length || kept.length === before.length) return false;
-  kept.sort();
-  left.sort();
-  return kept.every((k, i) => k === left[i]);
+  const left = new Map<string, number>();
+  for (const w of after) left.set(key(w), (left.get(key(w)) ?? 0) + 1);
+  let gone = 0;
+  let rest = after.length;
+  const cut: { w: Word; share: number; from: "debut" | "fin" }[] = [];
+  for (const w of before) {
+    const { share, from } = inside(w);
+    if (share > 0) gone++;
+    if (share >= 0.97) continue;
+    if (share > 0.03) {
+      cut.push({ w, share, from });
+      continue;
+    }
+    const n = left.get(key(w)) ?? 0;
+    if (!n) return false;
+    left.set(key(w), n - 1);
+    rest--;
+  }
+  if (!gone) return false;
+  // Ce qui reste d'un mot à cheval : son début ou sa fin, à la même place.
+  for (const { w, share, from } of cut) {
+    const slack = 1 + 0.15 * (w.x1 - w.x0);
+    const edge = from === "debut" ? w.x0 + share * (w.x1 - w.x0) : w.x0;
+    const found = after.find(
+      (a) =>
+        (left.get(key(a)) ?? 0) > 0 &&
+        a.text.length < w.text.length &&
+        (from === "debut" ? w.text.endsWith(a.text) : w.text.startsWith(a.text)) &&
+        Math.abs(a.y0 - w.y0) < 1 &&
+        Math.abs(a.x0 - edge) < slack,
+    );
+    if (!found) return false;
+    left.set(key(found), left.get(key(found))! - 1);
+    rest--;
+  }
+  return rest === 0;
 }
 
 async function wordsOf(dir: string, path: string, page: number) {
@@ -54,21 +92,38 @@ export async function removeLines<T extends Line>(
     });
     if (!cut) return false;
     const after = await wordsOf(dir, next, n);
-    const gone = (w: Word) => {
-      const [x, y] = [(w.x0 + w.x1) / 2 / shown.w, (w.y0 + w.y1) / 2 / shown.h];
-      return some.some((l) => x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h);
+    const inside = (w: Word) => {
+      const middle = (w.y0 + w.y1) / 2 / shown.h;
+      const [x0, x1] = [w.x0 / shown.w, w.x1 / shown.w];
+      let best = { share: 0, from: "debut" as "debut" | "fin" };
+      let sum = 0;
+      for (const l of some) {
+        if (middle < l.y || middle > l.y + l.h) continue;
+        const share = (Math.min(x1, l.x + l.w) - Math.max(x0, l.x)) / Math.max(1e-9, x1 - x0);
+        if (share > 0) sum += share;
+        if (share > best.share) best = { share, from: l.x <= x0 + 0.03 * (x1 - x0) ? "debut" : "fin" };
+      }
+      // Un mot partagé entre deux lignes corrigées ensemble part en entier.
+      return { ...best, share: Math.min(1, sum) };
     };
-    if (!after || !onlyLinesGone(before.words, after.words, gone)) return false;
+    if (!after || !onlyLinesGone(before.words, after.words, inside)) return false;
     path = next;
     for (const l of some) removed.add(l);
     return true;
   };
-  for (const n of new Set(lines.map((l) => l.p))) {
-    const here = lines.filter((l) => l.p === n);
-    if ((await tryCut(n, here)) || here.length === 1) continue;
-    // Une seule ligne récalcitrante ne doit pas empêcher les autres de partir ; au-delà de 12, elles sont couvertes.
-    if (here.length <= 12) for (const l of here) await tryCut(n, [l]);
-  }
+  // Une seule ligne récalcitrante ne doit pas empêcher les autres de partir : on coupe en deux jusqu'à elle.
+  let tries = 60;
+  const cutAll = async (n: number, some: T[]): Promise<void> => {
+    if (tries-- <= 0 || (await tryCut(n, some)) || some.length === 1) return;
+    const half = some.length >> 1;
+    await cutAll(n, some.slice(0, half));
+    await cutAll(n, some.slice(half));
+  };
+  for (const n of new Set(lines.map((l) => l.p)))
+    await cutAll(
+      n,
+      lines.filter((l) => l.p === n),
+    );
   return { path, removed };
 }
 

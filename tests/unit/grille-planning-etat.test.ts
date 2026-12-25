@@ -34,4 +34,20 @@ describe("état vif de la grille du planning", () => {
     s.set({ selecting: false });
     expect(f).toHaveBeenCalledTimes(1);
   });
+
+  it("« Sélectionner » : la barre tout de suite, les shifts à l'image suivante, le dernier geste gagne", () => {
+    const next: (() => void)[] = [];
+    const s = createGridStore<never>((f) => void next.push(f));
+    s.set({ typing: "e|2026-12-21" });
+    s.select(true);
+    expect(s.get()).toMatchObject({ bar: true, selecting: false, typing: null });
+    next.shift()!();
+    expect(s.get()).toMatchObject({ bar: true, selecting: true });
+    s.toggle("a");
+    s.select(false);
+    expect(s.get()).toMatchObject({ bar: false, selected: new Set() });
+    s.select(true); // rouvert avant l'image suivante : on reste en sélection
+    for (const f of next) f();
+    expect(s.get()).toMatchObject({ bar: true, selecting: true });
+  });
 });

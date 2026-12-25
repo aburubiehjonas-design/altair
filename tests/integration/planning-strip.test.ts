@@ -13,6 +13,7 @@ import {
   saveDayBudgets,
   savePlanningObjectives,
 } from "@/lib/services/team/planning-strip";
+import { importSalesFile } from "@/lib/services/finance/sales";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -237,5 +238,56 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     await expect(savePlanningObjectives(A.ctx, est, "2026-12-07", { targetWeeklySalesHt: "-5" })).rejects.toThrow(
       /CA visé/,
     );
+  });
+
+  it("C19-198 : un jour de fermeture n'attend aucune vente et ne prend rien aux autres jours", async () => {
+    // Six semaines de ventes et une il y a un an, jamais le lundi ; le mardi 8 décembre est noté fermé.
+    const days = [
+      ...Array.from({ length: 7 }, (_, i) => Date.UTC(2025, 11, 1 + i)),
+      ...Array.from({ length: 42 }, (_, i) => Date.UTC(2026, 9, 19 + i)),
+    ]
+      .map((t) => new Date(t).toISOString().slice(0, 10))
+      .filter((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 1);
+    const sales = await importSalesFile(A.ctx, {
+      establishmentId: other,
+      fileName: "bistrot.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        ...days.map((d) => `${d};T-${d};Cuisine;1100,00;10;20`),
+      ].join("\n"),
+      today: "2026-11-30",
+    });
+    expect(sales.ok).toBe(true);
+    await db.insert(schema.reservationExceptions).values({
+      organizationId: A.org.id,
+      establishmentId: other,
+      day: "2026-12-08",
+      closed: true,
+      createdBy: A.ctx.userId,
+    });
+    const shut = { value: "0.00", source: "ferme" };
+    // Prévision ALTAIR : la semaine a un total, le lundi fermé ne la rend plus « Donnée manquante ».
+    const own = await planningCostStrip(A.ctx, other, monday);
+    expect(own.days[0]!.budget).toEqual(shut);
+    expect(own.week.budget).toEqual({ value: "6000.00", source: "prevision" });
+    // Budget du mois, rôle sans la Finance : 26 000 € sur 26 jours d'ouverture (31 moins quatre lundis et le 8).
+    await saveBudget(A.ctx, { establishmentId: other, month: "2026-12", revenueHt: "26000" });
+    const chef = await planningCostStrip(as("chef"), other, "2026-12-07");
+    expect(chef.days.map((d) => d.budget)).toEqual([
+      shut,
+      shut,
+      ...Array.from({ length: 5 }, () => ({ value: "1000.00", source: "mois" })),
+    ]);
+    // Ventes de la semaine : réparties sur les seuls jours ouverts ; un jour fermé garde un montant tapé.
+    await setWeekBudget(A.ctx, other, "2026-12-07", { salesForecastHt: "7000" });
+    expect((await planningCostStrip(A.ctx, other, "2026-12-07")).days.map((d) => d.budget!.value)).toEqual([
+      "0.00",
+      "0.00",
+      ...Array(5).fill("1400.00"),
+    ]);
+    await saveDayBudgets(A.ctx, other, "2026-12-07", { "2026-12-07": "2000" });
+    const typed = await planningCostStrip(A.ctx, other, "2026-12-07");
+    expect(typed.days.map((d) => d.budget!.value)).toEqual(["2000.00", "0.00", ...Array(5).fill("1000.00")]);
+    expect(typed.week.budget!.value).toBe("7000.00");
   });
 });

@@ -36,6 +36,8 @@ export default async function MyHoursPage({
     bank = c.bank,
     leave = c.leave;
   const current = month === today.slice(0, 7);
+  /** Mois terminé : plus rien ne « s'affichera », le message ne promet plus un planning (tour 41). */
+  const past = month < today.slice(0, 7);
   return (
     <>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mes heures</h1>
@@ -57,7 +59,7 @@ export default async function MyHoursPage({
                 href="/mon-planning/heures"
                 className="-my-3 inline-flex min-h-11 items-center px-3 text-xs font-medium text-accent"
               >
-                Revenir à ce mois
+                Voir le mois en cours
               </Link>
             )}
           </div>
@@ -72,12 +74,16 @@ export default async function MyHoursPage({
           {/* Audit RH R-15 : rien de publié ce mois → on montre ce qui est prévu au contrat plutôt qu'un « 0 h » qui inquiète. */}
           {m.total === 0 && m.unpublished > 0 && m.contractMonth !== null ? (
             <div data-my-month-pending>
-              <p className="text-xs font-medium text-muted">Prévu au contrat ce mois-ci</p>
+              <p className="text-xs font-medium text-muted">
+                {current ? "Prévu au contrat ce mois-ci" : "Prévu au contrat pour ce mois"}
+              </p>
               <p className="num mt-1 text-h1 font-bold leading-none tracking-[-0.03em] text-fg">
                 {fmtHours(m.contractMonth)}
               </p>
               <p className="mt-1 text-xs text-muted">
-                Vos heures s&apos;affichent ici dès que votre responsable publie le planning de la semaine.
+                {past
+                  ? "Aucune heure prévue, pointée ni validée ce mois-là."
+                  : "Vos heures s'affichent ici dès que votre responsable publie le planning de la semaine."}
               </p>
             </div>
           ) : (
@@ -121,8 +127,8 @@ export default async function MyHoursPage({
           {m.unpublished > 0 && (
             <p className="mt-2 text-xs text-muted">
               {m.unpublished === 1
-                ? "1 semaine pas encore publiée : seules les heures déjà pointées ou validées y sont comptées."
-                : `${m.unpublished} semaines pas encore publiées : seules les heures déjà pointées ou validées y sont comptées.`}
+                ? `1 semaine ${past ? "non" : "pas encore"} publiée : seules les heures déjà pointées ou validées y sont comptées.`
+                : `${m.unpublished} semaines ${past ? "non" : "pas encore"} publiées : seules les heures déjà pointées ou validées y sont comptées.`}
             </p>
           )}
           <h2 className="mb-1 mt-4 text-sm font-bold text-fg">Semaine par semaine</h2>
@@ -150,7 +156,9 @@ export default async function MyHoursPage({
                       {!w.published && <span className="ml-2 text-xs font-normal text-muted">pointées</span>}
                     </span>
                   ) : (
-                    <span className="text-xs text-muted">Pas encore publiée</span>
+                    <span className="text-xs text-muted">
+                      {addDays(w.monday, 6) < today ? "Non publiée" : "Pas encore publiée"}
+                    </span>
                   )}
                 </Link>
               </li>

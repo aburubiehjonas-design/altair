@@ -29,6 +29,7 @@ import { toPdfPoint } from "./annotate";
 import { PdfEngineError } from "./exec";
 import { pageView, type Box } from "./geometry";
 import { CONTENT_MAX_BYTES, contentBytes } from "./stream-bytes";
+import { glyphWidths } from "./text-edit";
 
 /** Repère PDF [a b c d e f] : un point (x, y) devient (ax + cy + e, bx + dy + f). */
 export type Matrix = [number, number, number, number, number, number];
@@ -166,45 +167,158 @@ export function scanPlacements(b: Uint8Array): { items: Placement[]; depth: numb
 export interface TextShow {
   start: number;
   end: number;
-  /** Départ du texte en points PDF. Une suite écrite sans se replacer garde le départ de son premier morceau. */
+  /** Départ du texte en points PDF. */
   x: number;
   y: number;
   /** Instruction à laisser à la place si le texte est retiré (passage à la ligne de `'` et `"`). */
   leave: string;
+  /** Lettres et espacements du texte, dans l'ordre ; null si les chasses de la police sont inconnues. */
+  parts: (Glyph | { kern: number })[] | null;
+}
+interface Glyph {
+  hex: string;
+  /** Milieu de la lettre, sur sa ligne de base, en points PDF. */
+  x: number;
+  y: number;
+  /** Espacement qui occupe exactement la place de la lettre, si elle est retirée. */
+  gap: number;
+}
+/** Chasses (millièmes de la taille) d'une police de la page. */
+export type Widths = { bytes: 1 | 2; map: Map<number, number>; dflt: number };
+
+/** Octets d'un texte écrit « (…) » ou « <…> » à la position `at`. Règle pure. */
+export function stringBytes(b: Uint8Array, at: number): number[] {
+  const out: number[] = [];
+  if (b[at] === 0x3c) {
+    let hex = "";
+    for (let i = at + 1; i < b.length && b[i] !== 0x3e; i++) if (!WS.has(b[i]!)) hex += String.fromCharCode(b[i]!);
+    if (hex.length % 2) hex += "0";
+    for (let i = 0; i < hex.length; i += 2) out.push(parseInt(hex.slice(i, i + 2), 16) || 0);
+    return out;
+  }
+  const escapes: Record<string, number> = { n: 10, r: 13, t: 9, b: 8, f: 12 };
+  let level = 0;
+  for (let i = at; i < b.length; i++) {
+    const c = b[i]!;
+    if (c === 0x5c) {
+      const next = b[++i] ?? 0;
+      if (next >= 0x30 && next <= 0x37) {
+        let v = 0;
+        let k = 0;
+        for (; k < 3 && b[i + k]! >= 0x30 && b[i + k]! <= 0x37; k++) v = v * 8 + b[i + k]! - 0x30;
+        i += k - 1;
+        out.push(v & 255);
+      } else if (next === 13) {
+        if (b[i + 1] === 10) i++;
+      } else if (next !== 10) out.push(escapes[String.fromCharCode(next)] ?? next);
+    } else if (c === 0x28 && level++ === 0) continue;
+    else if (c === 0x29 && --level === 0) break;
+    else if (c === 13) {
+      // Fin de ligne écrite telle quelle dans un texte : elle vaut toujours un seul octet 10.
+      if (b[i + 1] === 10) i++;
+      out.push(10);
+    } else out.push(c);
+  }
+  return out;
 }
 
-/** Textes écrits par un contenu de page, avec leur point de départ. Règle pure. */
-export function scanShows(b: Uint8Array): TextShow[] {
+/**
+ * Textes écrits par un contenu de page, avec leur point de départ. `fonts` : chasses de chaque police de la page, pour
+ * suivre aussi chaque lettre. Règle pure.
+ */
+export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null = () => null): TextShow[] {
   const out: TextShow[] = [];
-  const stack: { ctm: Matrix; lead: number }[] = [];
-  let ctm = ID;
+  const start = { ctm: ID, lead: 0, font: null as Widths | null, size: 0, letter: 0, word: 0, stretch: 1 };
+  const stack: (typeof start)[] = [];
+  let g = { ...start };
   let line = ID;
-  let lead = 0;
-  const down = (x: number, y: number) => (line = mul([1, 0, 0, 1, x, y], line));
+  let at = ID;
+  const down = (x: number, y: number) => (at = line = mul([1, 0, 0, 1, x, y], line));
   for (const o of operators(b)) {
-    const two = o.name === "Td" || o.name === "TD" ? numbers(o, 2) : null;
-    if (o.name === "q") stack.push({ ctm, lead });
-    else if (o.name === "Q") {
-      const top = stack.pop();
-      if (top) ({ ctm, lead } = top);
-    } else if (o.name === "cm") {
+    const one = () => numbers(o, 1)?.[0];
+    if (o.name === "q") stack.push({ ...g });
+    else if (o.name === "Q") g = stack.pop() ?? g;
+    else if (o.name === "cm") {
       const m = numbers(o, 6);
-      if (m) ctm = mul(m as Matrix, ctm);
-    } else if (o.name === "BT") line = ID;
-    else if (o.name === "Tm") line = (numbers(o, 6) as Matrix | null) ?? line;
-    else if (o.name === "TL") lead = numbers(o, 1)?.[0] ?? lead;
-    else if (two) {
-      if (o.name === "TD") lead = -two[1]!;
+      if (m) g.ctm = mul(m as Matrix, g.ctm);
+    } else if (o.name === "BT") at = line = ID;
+    else if (o.name === "Tm") at = line = (numbers(o, 6) as Matrix | null) ?? line;
+    else if (o.name === "TL") g.lead = one() ?? g.lead;
+    else if (o.name === "Tc") g.letter = one() ?? g.letter;
+    else if (o.name === "Tw") g.word = one() ?? g.word;
+    else if (o.name === "Tz") g.stretch = (one() ?? 100) / 100;
+    else if (o.name === "Tf") {
+      g.font = fonts(o.args.at(-2)?.s.slice(1) ?? "");
+      g.size = one() ?? 0;
+    } else if (o.name === "Td" || o.name === "TD") {
+      const two = numbers(o, 2);
+      if (!two) continue;
+      if (o.name === "TD") g.lead = -two[1]!;
       down(two[0]!, two[1]!);
-    } else if (o.name === "T*") down(0, -lead);
+    } else if (o.name === "T*") down(0, -g.lead);
     else if (["Tj", "TJ", "'", '"'].includes(o.name)) {
       const next = o.name === "'" || o.name === '"';
-      if (next) down(0, -lead);
-      const m = mul(line, ctm);
-      out.push({ start: o.start, end: o.end, x: m[4], y: m[5], leave: next ? "T*" : "" });
+      let leave = next ? "T*" : "";
+      if (o.name === '"' && o.args.length === 3) {
+        const [word, letter] = [Number(o.args[0]!.s), Number(o.args[1]!.s)];
+        if (Number.isFinite(word) && Number.isFinite(letter)) {
+          Object.assign(g, { word, letter });
+          leave = `${word} Tw ${letter} Tc T*`;
+        }
+      }
+      if (next) down(0, -g.lead);
+      const from = mul(at, g.ctm);
+      const { font, size } = g;
+      let parts: TextShow["parts"] = null;
+      if (font && size) {
+        parts = [];
+        const shift = (kern: number) => (at = mul([1, 0, 0, 1, (-kern / 1000) * size * g.stretch, 0], at));
+        for (const a of o.name === "TJ" ? o.args : o.args.slice(-1)) {
+          if (a.s !== "()" && a.s !== "<>") {
+            const kern = Number(a.s) || 0;
+            parts.push({ kern });
+            shift(kern);
+            continue;
+          }
+          const codes = stringBytes(b, a.at);
+          for (let i = 0; i + font.bytes <= codes.length; i += font.bytes) {
+            const code = font.bytes === 2 ? codes[i]! * 256 + codes[i + 1]! : codes[i]!;
+            const width = font.map.get(code) ?? font.dflt;
+            const space = font.bytes === 1 && code === 32 ? g.word : 0;
+            const middle = mul([1, 0, 0, 1, (width / 2000) * size * g.stretch, 0], mul(at, g.ctm));
+            const gap = -width - ((g.letter + space) * 1000) / size;
+            parts.push({ hex: code.toString(16).padStart(font.bytes * 2, "0"), x: middle[4], y: middle[5], gap });
+            shift(gap);
+          }
+        }
+      }
+      out.push({ start: o.start, end: o.end, x: from[4], y: from[5], leave, parts });
     }
   }
   return out;
+}
+
+/** Même texte sans les lettres de `gone`, chaque lettre retirée laissant exactement sa place. Règle pure. */
+export function showWithout(parts: NonNullable<TextShow["parts"]>, gone: Set<unknown>): string {
+  let body = "";
+  let hex = "";
+  let kern = 0;
+  const flush = () => {
+    if (hex) body += `<${hex}>`;
+    if (kern) body += ` ${Number(kern.toFixed(3))} `;
+    hex = "";
+    kern = 0;
+  };
+  for (const p of parts) {
+    if ("kern" in p) kern += p.kern;
+    else if (gone.has(p)) kern += p.gap;
+    else {
+      if (kern) flush();
+      hex += p.hex;
+    }
+  }
+  flush();
+  return `[${body}] TJ`;
 }
 
 /** Contenu décompressé d'une page (plusieurs morceaux possibles). */
@@ -418,9 +532,9 @@ const sizeOf = (da: string | undefined) => Number(da?.match(/([\d.]{1,20})\s{1,2
 
 /**
  * Remplit les champs ; un champ inconnu, verrouillé ou un choix absent est refusé clairement. Renvoie les champs dont le
- * texte dépasse du cadre : il est bien dans le fichier, mais une partie ne se voit pas.
+ * texte dépasse du cadre (`own` : police à prendre si celle des formulaires ne sait pas écrire) : il est bien dans le fichier, mais une partie ne se voit pas.
  */
-export function fillFields(doc: PDFDocument, values: { n: string; v: string }[]): string[] {
+export function fillFields(doc: PDFDocument, values: { n: string; v: string }[], own?: PDFFont): string[] {
   const form = doc.getForm();
   const tight: string[] = [];
   const restore: (() => void)[] = [];
@@ -435,7 +549,7 @@ export function fillFields(doc: PDFDocument, values: { n: string; v: string }[])
       restore.push(() => (before ? dict.set(DA, before) : dict.delete(DA)));
     }
     const rooms = textRooms(f);
-    const font = form.getDefaultFont();
+    const font = own ?? form.getDefaultFont();
     const multiline = f.isMultiline();
     const all = (size: number) => rooms.every((r) => fits(text, font, size, multiline, r));
     const set = Math.max(...holders.map((h) => sizeOf(h.getDefaultAppearance())));
@@ -472,7 +586,7 @@ export function fillFields(doc: PDFDocument, values: { n: string; v: string }[])
     }
   }
   try {
-    form.updateFieldAppearances();
+    form.updateFieldAppearances(own);
   } catch {
     throw new PdfEngineError("Un champ contient un caractère que la police du formulaire ne sait pas écrire.");
   }
@@ -522,22 +636,34 @@ function replaceParts(bytes: Uint8Array, cuts: { start: number; end: number; tex
 }
 
 /**
- * Retire du contenu de la page les textes qui partent d'un des cadres (fractions de la page affichée). Renvoie le nombre
- * de textes retirés. À vérifier ensuite sur le texte lu : une ligne écrite d'un bloc avec sa voisine partirait avec elle.
+ * Retire du contenu de la page les lettres écrites dans un des cadres (fractions de la page affichée) ; un texte dont la
+ * police ne dit pas ses chasses part en entier, s'il commence dans le cadre. Renvoie le nombre de textes touchés. À vérifier
+ * ensuite sur le texte lu.
  */
 export function cutText(page: PDFPage, lines: FracBox[]): number {
   const { box, rot, shown } = pageView(page);
   const bytes = contentOf(page);
   const [mx, my] = [2 / shown.w, 1 / shown.h];
-  const cuts = scanShows(bytes).filter((t) => {
-    const [x, y] = toShownPoint(t.x, t.y, box, rot);
-    return lines.some((l) => x > l.x - mx && x < l.x + l.w + mx && y > l.y - my && y < l.y + l.h + my);
+  const inside = (p: { x: number; y: number }, side: number) => {
+    const [x, y] = toShownPoint(p.x, p.y, box, rot);
+    return lines.some((l) => x > l.x - side && x < l.x + l.w + side && y > l.y - my && y < l.y + l.h + my);
+  };
+  const dict = page.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict);
+  const known = new Map<string, Widths | null>();
+  const widths = (name: string) => {
+    if (!known.has(name)) {
+      const f = dict?.lookup(PDFName.of(name));
+      known.set(name, f instanceof PDFDict ? glyphWidths(f) : null);
+    }
+    return known.get(name)!;
+  };
+  const cuts = scanShows(bytes, widths).flatMap(({ parts, start, end, leave, ...from }) => {
+    if (!parts) return inside(from, mx) ? [{ start, end, text: ` ${leave} ` }] : [];
+    const gone = new Set<unknown>(parts.filter((p) => "hex" in p && inside(p, 0)));
+    return gone.size ? [{ start, end, text: ` ${leave} ${showWithout(parts, gone)} ` }] : [];
   });
   if (cuts.length) {
-    const body = replaceParts(
-      bytes,
-      cuts.map((c) => ({ ...c, text: ` ${c.leave} ` })),
-    );
+    const body = replaceParts(bytes, cuts);
     page.node.set(PDFName.of("Contents"), page.doc.context.register(page.doc.context.flateStream(body)));
   }
   return cuts.length;

@@ -143,7 +143,6 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
                               id={`m-${c.id}`}
                               name="message"
                               required
-                              maxLength={2200}
                               className={area}
                               placeholder={c.author ? `Merci @${c.author} …` : "Votre réponse…"}
                             />

@@ -178,7 +178,6 @@ export function PostFields({
                 <textarea
                   id="offerTerms"
                   name="offerTerms"
-                  maxLength={1000}
                   defaultValue={v.offerTerms ?? ""}
                   className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
                 />

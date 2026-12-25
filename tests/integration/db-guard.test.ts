@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import {
+  GUARDED_REGISTRIES,
+  PARTLY_GUARDED,
   dbGuardCheck,
   dbGuardOverview,
   growthWarnings,
@@ -95,6 +97,26 @@ describe("garde de la base", () => {
       for (const r of rows) await q(r.def);
     }
     expect(await registryGuardProblems()).toEqual([]);
+  });
+
+  it("C14-125 : toute table protégée par une migration est surveillée, avec ses gestes exacts", async () => {
+    const { rows } = await q(`SELECT c.relname AS t, bit_or(g.tgtype::int) & 56 AS mask FROM pg_trigger g
+      JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_proc f ON f.oid = g.tgfoid
+      WHERE c.relnamespace = 'public'::regnamespace AND NOT g.tgisinternal AND f.proname LIKE 'altair\\_%'
+        AND f.proname <> 'altair_normalize_contacts' GROUP BY 1`);
+    const surveilles = {
+      ...Object.fromEntries(GUARDED_REGISTRIES.map((t) => [t, 56])),
+      ...Object.fromEntries(Object.entries(PARTLY_GUARDED).map(([t, bits]) => [t, bits.reduce((a, b) => a + b, 0)])),
+    };
+    expect(surveilles).toEqual(Object.fromEntries(rows.map((r) => [r.t, r.mask])));
+    const { rows: trig } = await q(`SELECT tgname AS n, pg_get_triggerdef(oid) AS def FROM pg_trigger
+      WHERE tgrelid = 'incidents'::regclass AND NOT tgisinternal AND (tgtype::int & 8) <> 0`);
+    try {
+      for (const r of trig) await q(`DROP TRIGGER ${r.n} ON incidents`);
+      expect(await registryGuardProblems()).toEqual(["incidents : aucune garde active contre la suppression"]);
+    } finally {
+      for (const r of trig) await q(r.def);
+    }
   });
 
   it("C14-098 : pas de comparaison « 7 jours » avec une mesure bien plus vieille", async () => {

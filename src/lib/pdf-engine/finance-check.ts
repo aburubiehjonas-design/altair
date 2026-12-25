@@ -97,6 +97,9 @@ const LABEL = {
 const LESS = /\b(remise|rabais|ristourne|escompte|acompte|arrhes|avoir|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|vers))/i;
 const MORE =
   /\b(frais|port|livraison|transport|participation|[ée]co[- ]?(?:contribution|participation|taxe)|consignes?|emballages?|droits|accises?|vignette|s[ée]curit[ée]\s+sociale|timbre|gazole|surcharge)\b/i;
+/** « TVA 4,00 », « Montant de la TVA : 4,00 € » : rien d'autre sur la ligne, sinon ce n'est pas un montant de TVA. */
+const VAT_ALONE =
+  /^(?:dont\s+|montant\s+(?:de\s+(?:la\s+)?)?)?t\.?v\.?a\.?\s*:?\s*[-−]?\d[\d\s.,]*[.,]\d{2}\s*(?:€|EUR)?$/i;
 const NO_VAT = /tva\s+non\s+applicable|293\s*B|exon[ée]r|autoliquidation/i;
 
 /** Déjà versé : doit manquer au net à payer. */
@@ -219,6 +222,8 @@ export function checkFinancialText(text: string): FinanceReport {
   let due: { value: D; line: number } | null = null;
   const extras: Extra[] = [];
 
+  /** « TVA 4,00 » ou « Montant TVA 4,00 », sans taux écrit. */
+  const vatAlone: D[] = [];
   let vatTable = false;
   const read = (row: string, n: number): void => {
     const src = row.trim();
@@ -273,12 +278,14 @@ export function checkFinancialText(text: string): FinanceReport {
     }
     if (LABEL.tva.test(src)) {
       const rate = src.match(RATE);
-      const nums = numbersOf(src).filter((x) => !rate || x.raw !== rate[1]);
+      // Le taux est retiré à sa place, pas d'après sa valeur : « TVA 20,00 % 20,00 » perdait aussi son montant (C19-195).
+      const nums = numbersOf(src).filter((x) => !rate || x.index !== rate.index);
       const amount = nums.length ? nums[nums.length - 1]!.value : null;
       if (rate && amount) {
         const base = nums.length >= 2 ? nums[nums.length - 2]!.value : null;
         vat.push({ rate: toDecimal(parseFrenchAmount(rate[1]!) ?? "0"), amount, base, line: n, source: src });
       } else if (amount && /total/i.test(src)) tvaTotal = amount;
+      else if (amount && VAT_ALONE.test(src)) vatAlone.push(amount);
       return;
     }
     if (LESS.test(src) || MORE.test(src)) {
@@ -471,7 +478,9 @@ export function checkFinancialText(text: string): FinanceReport {
           },
     );
   }
-  const vatRead = tvaTotal as D | null;
+  const vatRead =
+    (tvaTotal as D | null) ??
+    (vat.length || !vatAlone.length ? null : vatAlone.reduce((s, v) => s.plus(v), toDecimal(0)));
   const vatAdded = vat.reduce((s, v) => s.plus(v.amount), toDecimal(0));
   if (vatRead && vat.length > 1 && !close(vatAdded, vatRead, toDecimal("0.02")))
     findings.push({
@@ -542,6 +551,15 @@ export function checkFinancialText(text: string): FinanceReport {
             message: `Sans TVA, HT ${fr(htV)} devrait être égal au total ${fr(ttcV)}`,
           },
     );
+  // TVA illisible : HT et TTC diffèrent sans que rien ne l'explique. « Tout est juste » serait faux (C19-195).
+  if (htV && ttcV && !vatSum && !NO_VAT.test(text) && !close(htV, ttcV))
+    findings.push({
+      kind: "ttc",
+      status: "a_verifier",
+      line: ttcLine,
+      source: rows[ttcLine - 1]!.trim(),
+      message: `Montant de TVA non lu : le passage de ${fr(htV)} HT à ${fr(ttcV)} TTC n'a pas pu être vérifié`,
+    });
   // Reste à payer : acompte retranché, consigne ajoutée.
   if (ttc && dueV) {
     const same = close(dueV.value, ttcV!, toDecimal("0.02"));

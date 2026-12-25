@@ -8,6 +8,7 @@
  * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
+import { seesCivilStatus } from "@/lib/services/team/team";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { groupBy } from "@/lib/cache/memo";
 import { createHash } from "node:crypto";
@@ -913,7 +914,10 @@ export async function sendForSignature(
   return { sent: emps.length, label };
 }
 
-/** Journal de preuve des signatures de planning d'un salarié : période, date, compte, IP, appareil, empreinte. */
+/**
+ * Journal de preuve des signatures de planning d'un salarié : période, date, compte, IP, appareil, empreinte. L'adresse de
+ * connexion et l'appareil personnel ne servent qu'à prouver : ils sont réservés à ceux qui tiennent les dossiers (C02-133).
+ */
 export async function signatureLog(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   // Adresse e-mail, IP et appareil : seulement pour les salariés d'un établissement accessible.
@@ -939,7 +943,12 @@ export async function signatureLog(ctx: AccessContext, employeeId: string, dbx: 
     .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, employeeId)))
     .orderBy(desc(P.signedAt))
     .limit(60);
-  return rows.map((r) => ({ ...r, label: periodLabel(r.period as SignPeriod, r.start, r.end ?? addDays(r.start, 6)) }));
+  const proof = seesCivilStatus(ctx);
+  return rows.map((r) => ({
+    ...r,
+    ...(proof ? {} : { ip: null, userAgent: null, account: null }),
+    label: periodLabel(r.period as SignPeriod, r.start, r.end ?? addDays(r.start, 6)),
+  }));
 }
 
 /* ──────────────── Envoi automatique (v0.322, demande du porteur du 11/12) ──────────────── */

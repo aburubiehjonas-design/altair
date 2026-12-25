@@ -91,10 +91,13 @@ describe("RH › Masse salariale (v0.386)", () => {
     expect(r.gap).toEqual({ amount: "2.16", pct: "1.46" });
   });
   it("C02-115 : période en cours, les mêmes journées terminées sont comparées des deux côtés", async () => {
-    // Au 3 novembre, une seule journée terminée avec des heures cette année ; l'an dernier, le service du 3 n'y est pas encore.
+    // C19-196 : dimanche 1er et lundi 2 novembre 2026 face au dimanche 2 et au lundi 3 novembre 2025, pas au samedi 1er.
+    const sunday = await getRhPayroll(A.ctx, est, nov, "2026-11-02");
+    expect(sunday.comparedPrevious).toEqual({ from: "2025-11-02", to: "2025-11-02" });
+    expect(sunday.comparison.find((x) => x.key === "loaded")).toMatchObject({ previous: null });
     const early = await getRhPayroll(A.ctx, est, nov, "2026-11-03");
-    expect(early.comparedPrevious).toEqual({ from: "2025-11-01", to: "2025-11-02" });
-    expect(early.comparison.find((x) => x.key === "loaded")).toMatchObject({ current: "147.84", previous: null });
+    expect(early.comparedPrevious).toEqual({ from: "2025-11-02", to: "2025-11-03" });
+    expect(early.comparison.find((x) => x.key === "loaded")).toMatchObject({ current: "147.84", previous: "129.36" });
     const next = await getRhPayroll(A.ctx, est, nov, "2026-11-04");
     expect(next.comparison.find((x) => x.key === "loaded")).toMatchObject({ previous: "129.36", deltaPct: "14.29" });
     // Paie déclarée : toujours la période entière.
