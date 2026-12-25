@@ -10,7 +10,7 @@ import { PasswordInput, verifierConfirmation } from "@/components/ui/password-in
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
 export function ResetForm() {
-  const urlToken = useUrlToken();
+  const urlToken = useUrlToken({ onglet: true });
   const token = urlToken ?? "";
   const [loaded, setInfo] = useState<{ name: string; email: string } | null | undefined>(undefined);
   const info = urlToken === null ? null : loaded;

@@ -71,7 +71,9 @@ function Row({ l, large }: { l: MoreLink; large: boolean }) {
       />
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{l.title}</span>
-        <span className={cn("line-clamp-2 text-xs", l.alert ? "font-semibold text-danger" : "text-muted")}>
+        <span
+          className={cn("line-clamp-2 wrap-anywhere text-xs", l.alert ? "font-semibold text-danger" : "text-muted")}
+        >
           {l.hint}
         </span>
       </span>

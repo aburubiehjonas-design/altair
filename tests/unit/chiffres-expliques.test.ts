@@ -61,6 +61,27 @@ describe("chiffres expliqués en clair", () => {
     expect(plainFigure("Seuil de rentabilité (CA HT)")).toBeTruthy();
     expect(plainFigure("Chiffre inconnu")).toBeNull();
   });
+  it("la phrase dit bien ce que le chiffre calcule (tour 32)", () => {
+    // Un ticket « par couvert » est la dépense d'une personne, pas d'une addition.
+    expect(textForFigure("Ticket moyen TTC par couvert")).toMatch(/une personne/);
+    expect(textForFigure("Ticket moyen TTC")).toMatch(/une addition/);
+    // Le point le plus bas est un montant, pas une date.
+    expect(textForFigure("Point le plus bas")).toMatch(/^Ce qu'il devrait rester/);
+    // TVA à payer (collectée moins déductible) : pas seulement la TVA des clients.
+    expect(textForFigure("TVA estimée au 24/01/2027")).toMatch(/mettre de côté/);
+    expect(textForFigure("TVA collectée (estimation de gestion)")).toMatch(/payée par vos clients/);
+    // Montants limités à la période choisie, quelle que soit sa durée.
+    for (const l of ["Fournisseurs à payer sous 7 j", "Factures fournisseurs à payer", "Clients à encaisser sous 90 j"])
+      expect(textForFigure(l)).toMatch(/période affichée/);
+    expect(textForFigure("Reste à payer fournisseurs (Pennylane)")).toMatch(/encore/);
+    expect(textForFigure("Solde prévu dans 90 jours")).toMatch(/prévision/);
+    // Une note de période n'est pas la note de tous les avis.
+    expect(textForFigure("Note moyenne du mois (sur 5)")).toMatch(/ces jours seulement/);
+    expect(textForFigure("Note moyenne, tous sites (sur 5)")).toMatch(/tous vos avis/);
+    // Les salaires comptés peuvent être une estimation ; les bulletins, non.
+    expect(textForFigure("Salaires et cotisations (charges)")).toMatch(/estimation/);
+    expect(textForFigure("Paie déclarée (bulletins)")).toMatch(/vrais bulletins/);
+  });
   it("phrases courtes, sans mot technique", () => {
     const src = readFileSync("src/lib/help/figure-texts.ts", "utf8");
     const phrases = [...src.matchAll(/^\s+(?:\[\/.*\/i, )?"([^"]+)"[,\]]/gm)].map((m) => m[1]!);

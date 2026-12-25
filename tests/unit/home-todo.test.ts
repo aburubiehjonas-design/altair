@@ -156,6 +156,12 @@ describe("accueil « À faire » : sources", () => {
       "2026-12-14",
       { homeHref: "/haccp" },
     );
+    // Tour 29 : avant 4 h, l'heure limite dépassée est celle d'hier, sauf une heure d'après minuit.
+    const night = (due: string) =>
+      fromHaccpNow([task("Hotte", "nettoyage", "en_retard", due)], "2027-01-01", { homeHref: "/haccp", eve: true })[0]!
+        .detail;
+    expect(night("15:00")).toContain("prévu hier à 15:00");
+    expect(night("00:15")).toContain("prévu à 00:15");
     // UX-A3 (audit v0.610) : le relevé du soir apparaît aussi, en ambre (« cette semaine »), jamais en rouge avant l'heure.
     expect(out).toHaveLength(3);
     expect(out[0]).toMatchObject({

@@ -93,13 +93,16 @@ export default async function ThermometersPage({
               {list.map((t) => (
                 <li
                   key={t.id}
-                  className={cn("flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs", CARD[t.status])}
+                  className={cn(
+                    "flex min-w-0 flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs",
+                    CARD[t.status],
+                  )}
                   data-thermo={t.name}
                   data-status={t.status}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-lg font-semibold leading-tight">{t.name}</p>
+                      <p className="min-w-0 wrap-anywhere text-lg font-semibold leading-tight">{t.name}</p>
                       <Badge tone={TONE[t.status]}>{THERMO_STATUS_LABEL[t.status]}</Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-muted">{thermometerKindLabel(t.kind)}</p>

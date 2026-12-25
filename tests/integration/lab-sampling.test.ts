@@ -47,6 +47,8 @@ describe("prélèvements laboratoire (v0.252)", () => {
     );
     await expect(saveLabContract(B.ctx, null, { establishmentId: est, providerName: "Intrus" })).rejects.toThrow();
     await expect(recordLabVisit(staff, { establishmentId: est, visitOn: "2026-12-08" }, now)).rejects.toThrow(/futur/);
+    // Tour 48 : « 1990 » était enregistré puis n'apparaissait dans aucun registre.
+    await expect(recordLabVisit(staff, { establishmentId: est, visitOn: "1990-12-01" }, now)).rejects.toThrow(/année/);
     const v = await recordLabVisit(
       staff,
       {
