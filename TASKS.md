@@ -128,8 +128,8 @@
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 03, tour 26 (v0.1455) : quantités proposées selon la date d'arrivée, premier panier à deux appareils.
-- [x] Audit 360°, chantier 03, tour 25 (v0.1526) : commandes groupées, envoi interrompu.
-- [x] Audit 360°, chantier 03, tour 24 (v0.1525) : frais et date des reliquats.
+- [x] Audit 360°, chantier 03, tour 25 (v0.1454) : commandes groupées, envoi interrompu.
+- [x] Audit 360°, chantier 03, tour 24 (v0.1453) : frais et date des reliquats.
 - [x] Audit 360°, chantier 03, tour 23 (v0.1422) : frais de livraison comptés jusqu'à la réception.
 - [x] Audit 360°, chantier 03, tour 22 (v0.1421) : commandes récurrentes sans doublon pour une même livraison.
 - [x] Audit 360°, chantier 03, tour 21 (v0.1420) : manquant réclamé mais jamais facturé signalé sur la demande d'avoir.
