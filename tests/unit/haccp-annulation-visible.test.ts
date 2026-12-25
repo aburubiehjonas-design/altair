@@ -22,4 +22,13 @@ describe("annulation d'une ligne de registre", () => {
       /wrap-anywhere[^"]*">\s*\{c\.name\}/,
     );
   });
+
+  it("la fiche tient dans l'écran : le bouton du bas ne défile pas (tour 47)", () => {
+    for (const f of ["etiquettes/label-form.tsx", "thermometres/thermo-forms.tsx"]) {
+      const fiche = readFileSync(`src/app/(app)/haccp/${f}`, "utf8");
+      expect(fiche).toContain("max-h-[calc(100dvh-2.5rem)] flex-col");
+      expect(fiche).toContain("min-h-0 flex-1 space-y-4 overflow-y-auto");
+      expect(fiche).not.toMatch(/max-h-\[\d+vh\]/);
+    }
+  });
 });
