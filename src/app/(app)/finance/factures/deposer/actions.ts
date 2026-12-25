@@ -12,6 +12,7 @@ import {
   importInvoiceToPennylane,
   matchInvoiceToTransaction,
 } from "@/lib/services/finance/pennylane-write";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 const MAX = 5 * 1024 * 1024;
@@ -27,7 +28,7 @@ export async function depositAction(f: FormData): Promise<void> {
   const file = f.get("file");
   if (!(file instanceof File) || !file.size) return back("fichier");
   if (file.size > MAX) return back("trop_gros");
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = await octetsRecus(file);
   const type = sniff(bytes);
   if (!type) return back("fichier");
   const tx = String(f.get("tx") ?? "");

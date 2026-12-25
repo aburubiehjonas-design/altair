@@ -461,6 +461,7 @@ const EXACT: Record<string, string> = {
   "member.reset_link": "Lien de nouveau mot de passe créé",
   "member.transfer_ownership": "Propriété du compte transmise",
   "organization.create": "Compte créé",
+  "file.infected": "Fichier refusé par l'antivirus",
   "organization.export": "Toutes les données téléchargées",
   "organization.closure_request": "Fermeture du compte demandée",
   "organization.closure_cancel": "Fermeture du compte annulée",

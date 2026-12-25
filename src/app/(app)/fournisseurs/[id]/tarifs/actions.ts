@@ -24,6 +24,7 @@ import { PlatformAccessError, PlatformActionError } from "@/lib/services/platfor
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform/platform-price-list";
 import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { OcrError, ocrBest, photoTurn, type OcrMime } from "@/lib/ocr/tesseract";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -120,7 +121,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   if (!isCalendarDay(effectiveDate))
     return { status: "error", message: "Date d'application incomplète : choisissez le jour, le mois et l'année." };
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = await octetsRecus(file);
     const text = mime ? await ocrBest(bytes, mime, priceCount, Infinity) : null;
     const table = mime ? null : readTable(file.name, bytes);
     const col = Number(f.get("priceColumn") ?? 0);

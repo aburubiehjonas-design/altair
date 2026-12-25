@@ -21,6 +21,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { estInfecte } from "@/lib/services/core/fichiers-recus";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { platformInboxBox } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
@@ -644,7 +645,10 @@ type ReadFile = NonNullable<Awaited<ReturnType<typeof readPriceList>>> & { att: 
  * Toutes les mercuriales d'un e-mail (C03-198) : avant, seule la première pièce était lue, et des conditions générales en PDF
  * jointes avant le tarif le faisaient perdre. `unread` : à défaut, la pièce qui aurait dû être lue.
  */
-async function readAttachments(attachments: InboxMessage["attachments"]) {
+async function readAttachments(recues: InboxMessage["attachments"]) {
+  // Une pièce jointe infectée est écartée : ni lue, ni gardée, ni transmise à l'équipe.
+  const attachments: typeof recues = [];
+  for (const att of recues) if (!(await estInfecte(att.content))) attachments.push(att);
   const ranks = priceListAttachments(attachments);
   for (const rank of ranks) {
     const read: ReadFile[] = [];
