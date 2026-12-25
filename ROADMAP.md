@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3260.0)** : Aide, audit 360°, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
+**25/12/2026 (v0.2238.0)** : Aide, audit 360°, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
 **25/12/2026 (v0.3120.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
 **25/12/2026 (v0.3110.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
