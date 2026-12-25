@@ -22,6 +22,7 @@ import { DomainError } from "@/lib/errors";
 import { siteUrl } from "@/lib/site/url";
 import { readPayslip } from "@/lib/services/administratif/administratif-paie";
 import { purchasesPdf } from "@/lib/services/administratif/administratif-achats";
+import { sniffMime } from "@/lib/services/team/employee-space";
 import { fileSensitivity } from "@/lib/team/file-rules";
 import { logged } from "@/lib/fallback";
 import { printCopy } from "@/lib/pdf-engine/print-copy";
@@ -348,7 +349,7 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
     for (const p of plan) {
       const bytes = await p.load();
       // Attestation d'hygiène : le type n'est connu qu'à la lecture.
-      const named = /\.[a-z0-9]{2,5}$/i.test(p.path);
+      const named = /\.(?:pdf|jpe?g|png|webp)$/i.test(p.path);
       if (bytes) yield { name: named ? p.path : `${p.path}${EXT[fileMime(p.path, bytes)] ?? ""}`, bytes };
     }
     if (rh)
@@ -380,9 +381,9 @@ const MIME: Record<string, string> = {
 };
 /** Type d'un fichier reconnu à ses premiers octets (les attestations gardent parfois un nom sans extension). */
 export function fileMime(name: string, bytes: Uint8Array): string {
-  if (bytes[0] === 0x25 && bytes[1] === 0x50) return MIME.pdf!;
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return MIME.jpg!;
-  if (bytes[0] === 0x89 && bytes[1] === 0x50) return MIME.png!;
+  // Une attestation photographiée en WebP partait sans extension, impossible à ouvrir : même lecture qu'au dépôt (C05-083).
+  const read = sniffMime(bytes);
+  if (read) return read;
   return MIME[name.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
 }
 

@@ -11,7 +11,13 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { adminBoard, lastMonths } from "@/lib/services/administratif/administratif-board";
 import { depositPiece, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
 import { POST as openPiece } from "@/app/controle/pieces/route";
-import { adminDossier, opensAsPdf, printableDossier } from "@/lib/services/administratif/administratif-dossier";
+import { addHygieneProof } from "@/lib/services/haccp/haccp-personnel";
+import {
+  adminDossier,
+  opensAsPdf,
+  printableDossier,
+  singleFile,
+} from "@/lib/services/administratif/administratif-dossier";
 import {
   createAdminShare,
   listAdminShares,
@@ -247,6 +253,34 @@ describe("dossier et accès du contrôleur", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "administratif.dossier")));
     expect(audits).toHaveLength(2);
+  });
+
+  it("attestation d'hygiène en WebP, prénom abrégé : le fichier garde son extension et s'imprime (C05-083)", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const companyId = (await createCompany(A.ctx, { legalName: "Attestation SAS" })).id;
+    const place = (await createEstablishment(A.ctx, { companyId, name: "Bistrot Attestation" })).id;
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: place,
+      team: "Cuisine",
+      firstName: "Lou",
+      birthName: "J.Paul",
+    });
+    await addHygieneProof(
+      A.ctx,
+      { establishmentId: place, employeeId: id, proof: "formation_14h", doneOn: "2025-03-10" },
+      { fileName: "photo.webp", bytes: new Uint8Array(await createCanvas(40, 20).encode("webp", 90)) },
+    );
+    const out = () =>
+      adminDossier(A.ctx, {
+        establishmentId: place,
+        pieces: ["hyg"],
+        period,
+        control: controlByCode("hygiene")!,
+        author: "D",
+        bare: true,
+      });
+    expect(Object.keys(await unzip((await out()).entries))[0]).toMatch(/J\.Paul\.webp$/);
+    expect(await singleFile((await out()).entries)).toMatchObject({ mime: "image/webp" });
   });
 
   it("chaque contrôle s'ouvre sans erreur", async () => {
