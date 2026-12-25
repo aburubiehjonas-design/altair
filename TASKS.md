@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 08, tour 37 (v0.1995) : curseur du clavier gardé après un lien, un enregistrement ou un changement de restaurant, liste des restaurants ouverte par la flèche (C08-123 à C08-125).
+- [x] Audit 360°, chantier 08, tour 37 (v0.1582) : curseur du clavier gardé après un lien, un enregistrement ou un changement de restaurant, liste des restaurants ouverte par la flèche (C08-123 à C08-125).
 - [x] Audit 360°, chantier 14, tour 37 (v0.1537) : inscription jamais confirmée effacée en entier, prénoms des tablettes effacés avec le restaurant ou la société (C14-130 et C14-131).
 - [x] Audit 360°, chantier 14, tours 35 et 36 (v0.1516) : fermeture de compte refusée tant qu'un administrateur ALTAIR en est membre, tablettes hors du nombre de personnes actives, prénoms des tablettes effacés avec le client (C14-127 à 129).
 - [x] Audit 360°, chantier 06, tour 37 : équipements remis et attestations de vigilance, page, PDF et rappels (v0.1523)
