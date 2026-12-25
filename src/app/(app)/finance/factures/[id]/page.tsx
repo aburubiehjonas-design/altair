@@ -58,6 +58,11 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   validee: { ok: true, text: "Comptabilité validée dans Pennylane." },
   commande_reliee: { ok: true, text: "Commande envoyée et reliée à la facture dans Pennylane." },
   deja_reliee: { ok: false, text: "Cette commande est déjà reliée dans Pennylane." },
+  deja_envoyee: { ok: false, text: "Cette commande vient déjà d'être envoyée à Pennylane : rien n'a été renvoyé." },
+  interrompu: {
+    ok: false,
+    text: "L'envoi précédent a été coupé : la commande est peut-être déjà chez Pennylane. Vérifiez là-bas avant de recommencer demain.",
+  },
   tva: { ok: false, text: "Un produit de la commande n'a pas de TVA : choisissez-la dans le produit, puis réessayez." },
   adresse: { ok: false, text: "Adresse de l'établissement incomplète : complétez-la dans Structure, puis réessayez." },
   droit: {
@@ -101,7 +106,8 @@ export default async function InvoicePage({
   const d = await invoiceDetail(s.ctx, id);
   if (!d) notFound();
   const r = d.record;
-  const write = hasPermission(s.ctx, "pennylane.write");
+  const canWrite = hasPermission(s.ctx, "pennylane.write");
+  const write = canWrite && !d.cancelled;
   const pay = PAY[r.paymentStatus] ?? PAY.unknown!;
   const plKey = ownKey(PL, sp.pl);
   const pl = plKey ? PL[plKey]! : null;
@@ -126,6 +132,11 @@ export default async function InvoicePage({
       {pl && (
         <div className="mb-4" aria-live="polite">
           <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
+        </div>
+      )}
+      {d.cancelled && (
+        <div className="mb-4">
+          <Alert tone="warning" title="Facture annulée ou retirée dans Pennylane : elle ne compte plus à payer." />
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -251,7 +262,7 @@ export default async function InvoicePage({
                   <p className="truncate font-medium text-fg">{t.label ?? "Paiement"}</p>
                   <p className="text-xs text-success">Rapproché · {day(t.date)}</p>
                 </div>
-                {write && (
+                {canWrite && (
                   <ConfirmForm
                     action={unmatchAction}
                     message="Ce paiement ne sera plus rapproché de la facture dans Pennylane."
