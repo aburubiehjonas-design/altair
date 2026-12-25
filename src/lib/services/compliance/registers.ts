@@ -651,6 +651,31 @@ export async function syncControlsFromDocuments(
   });
 }
 
+/**
+ * Un document archivé laisse sa ligne au registre : le contrôle a bien eu lieu. Rangé par erreur, il y resterait « À jour »
+ * sans que personne le sache : l'archivage le dit (C06-137).
+ */
+export async function hasRegisterLine(ctx: AccessContext, documentId: string, dbx: DB = defaultDb): Promise<boolean> {
+  assertPermission(ctx, "documents.manage");
+  if (!isUuid(documentId)) return false;
+  const r = schema.registerEntries;
+  const [line] = await dbx
+    .select({ establishmentId: r.establishmentId })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.documentId, documentId),
+        eq(r.kind, "controle"),
+        isNull(r.cancelledAt),
+      ),
+    )
+    .limit(1);
+  if (!line) return false;
+  await requireEstablishment(ctx, line.establishmentId, dbx);
+  return true;
+}
+
 const creator = alias(schema.users, "creator");
 
 /** Lignes d'un registre (annulées comprises, en fin de liste) et dernière réalisation par type. */
