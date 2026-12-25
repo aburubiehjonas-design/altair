@@ -289,8 +289,6 @@
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
 - [x] Audit 360°, chantier 16, notifications, tour 43 (v0.1522) : budget de publicité à 80 % et 100 %, Club des restaurants et publicité Meta coupés signalés.
 - [x] Audit 360°, chantier 16, notifications, tour 44 (v0.1534) : hausses de prix et recyclage de la formation hygiène annoncés ; textes sur le stock corrigés.
-- [x] Audit 360°, chantier 16, notifications, tour 43 (v0.1760) : budget de publicité à 80 % et 100 %, Club des restaurants et publicité Meta coupés signalés.
-- [x] Audit 360°, chantier 16, notifications, tour 42 (v0.1720) : seuil de trésorerie, TVA proche et factures en retard annoncés, sans montant.
 - [x] Audit 360°, chantier 16, notifications, tour 40 (v0.1480) : échéances RH annoncées aux responsables (essai, contrat, DPAE, titre de séjour, visite médicale).
 - [x] Audit 360°, chantier 16, notifications, tour 41 (v0.1497) : un rappel quand une demande d'absence ou d'acompte reste sans réponse.
 - [x] Audit 360°, chantier 16, notifications, tour 42 (v0.1513) : seuil de trésorerie, TVA proche et factures en retard annoncés, sans montant.
