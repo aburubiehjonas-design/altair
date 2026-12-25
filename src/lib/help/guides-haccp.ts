@@ -34,7 +34,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     area: "haccp",
     title: "Ajouter un frigo ou un congélateur",
     steps: [
-      "Ouvrez « Nouveau frigo, four ou plaque ».",
+      "Descendez à « Ajouter un équipement ». Sur un téléphone, ouvrez « Nouveau frigo, four ou plaque ».",
       "Donnez-lui un nom que toute l'équipe reconnaît, puis choisissez son type.",
       "Vérifiez les températures minimum et maximum proposées.",
       "Touchez « Ajouter l'équipement » : il apparaît dans les relevés.",
@@ -449,6 +449,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Relisez chaque partie.",
       "Touchez « Valider le plan » : cette version est gardée avec sa date.",
     ],
+    tip: "Le bouton pour valider n'apparaît que lorsqu'il ne reste aucune « Donnée manquante ».",
     href: "/haccp/pms",
     open: "Plan de maîtrise sanitaire",
     needs: ["haccp.view", "haccp.manage"],
@@ -475,7 +476,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     area: "haccp",
     title: "Relier une sonde de température",
     steps: [
-      "Ouvrez « Brancher une nouvelle sonde ».",
+      "Descendez à « Ajouter une sonde ». Sur un téléphone, ouvrez « Brancher une nouvelle sonde ».",
       "Choisissez le frigo surveillé et donnez un nom à la sonde.",
       "Touchez « Créer la sonde et sa clé ».",
       "Recopiez la clé dans le réglage de votre sonde : les mesures arrivent ensuite toutes seules.",
