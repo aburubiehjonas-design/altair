@@ -375,3 +375,61 @@ describe("comparer deux périodes (C15-193, C15-194)", () => {
     ]);
   });
 });
+
+describe("classer les mois sur un poste (C15-202)", () => {
+  it("classe les charges, une charge nommée ou les couverts, et non les ventes", async () => {
+    const energie = await un("quel mois j'ai le plus dépensé en énergie");
+    expect(energie.titre).toBe("Charge « énergie », mois par mois");
+    expect(energie.texte).toContain("Le mois le plus haut : novembre 2026, 160,00 €.");
+    expect((await un("quel mois j'ai eu le plus de charges")).texte).toContain(
+      "Le mois le plus haut : novembre 2026, 7 210,00 €.",
+    );
+    // Octobre : 31 jours à 20 couverts. Novembre : 29 jours. Décembre n'est pas fini.
+    expect((await un("quel mois on a eu le plus de couverts")).texte).toBe(
+      "Le mois le plus haut : octobre 2026, 620 couverts. Le plus bas : novembre 2026, 580 couverts.",
+    );
+  });
+  it("sans deux mois connus, il ne classe rien", async () => {
+    const b = await un("quel mois j'ai eu le plus de charges en 2024");
+    expect(b.certitude).toBe("absente");
+    expect(b.texte).toContain("je ne peux pas les classer");
+  });
+  it("« et l'an dernier ? » reprend le classement sur l'année d'avant", async () => {
+    const a = await repondre(A.ctx, "quel mois j'ai le plus dépensé en énergie", vue, null, NOW);
+    const b = await repondre(A.ctx, "et l'an dernier ?", vue, a.contexte, NOW);
+    expect(b.blocs[0]!.portee).toContain("2025");
+  });
+});
+
+describe("vendre assez pour gagner une somme (C15-203)", () => {
+  // Novembre : 11 700 € de ventes, 2 000 € d'achats, 5 210 € de charges fixes, 580 couverts.
+  it("ajoute au seuil ce qu'il faut vendre pour ce bénéfice", async () => {
+    const b = await un("combien de couverts pour gagner 5000 euros");
+    // (5 210 + 5 000) / (9 700 / 11 700) = 12 315,15 €, puis 12 315,15 x 580 / 11 700 = 610,5 couverts.
+    expect(b.texte).toMatch(/environ 12 31[45],\d\d € HT de ventes dans le mois, soit 611 couverts, avec les charges/);
+    expect(b.certitude).toBe("partielle");
+  });
+});
+
+describe("deux sujets et limites dites (C15-204, C15-205)", () => {
+  it("« résultat et trésorerie » répond aux deux", async () => {
+    const { blocs } = await repondre(A.ctx, "résultat et trésorerie", vue, null, NOW);
+    expect(blocs.map((b) => b.sujet)).toEqual(["resultat", "tresorerie"]);
+  });
+  it("dit ce qu'il ne sait pas au lieu de donner les couverts ou les prévisions", async () => {
+    for (const [q, titre] of [
+      ["combien de tables ont tourné hier", "Rotation des tables"],
+      ["combien de temps restent les clients", "Rotation des tables"],
+      ["prochain post prévu", "Publications prévues"],
+      ["livraison refusée", "Livraisons refusées"],
+      ["pertes de novembre", "Pertes et gaspillage"],
+      ["quel abonnement je peux résilier", "Abonnements"],
+      ["qui a la formation HACCP", "Formations de l'équipe"],
+    ])
+      expect((await un(q!)).titre, q).toBe(titre);
+  });
+  it("« qui a annulé sa réservation » parle des clients, et « des groupes » des grandes tables", async () => {
+    expect((await un("qui a annulé sa réservation")).titre).toBe("Réservations annulées");
+    expect((await un("combien de groupes cette semaine")).titre).toBe("Tables de 8 couverts et plus");
+  });
+});

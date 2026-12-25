@@ -1939,6 +1939,19 @@ const COMPARE_A =
 const BASE_DE_CALCUL =
   /(?<= |^)(part|pourcentage|proportion) (?:du|de mon|sur le) (?:ca|chiffre(?: d affaires?)?)(?= |$)/g;
 
+/** « Résultat et trésorerie » : deux sujets demandés en deux mots, que l'un des deux faisait taire. */
+function deuxSujets(texte: string): IntentionId[] | null {
+  const [, a, b] = /^((?:\w+ ){0,2}\w+) et ((?:\w+ ){0,2}\w+)$/.exec(texte) ?? [];
+  if (!a || !b) return null;
+  const [x, y] = [reconnaitre(a), reconnaitre(b)];
+  const taisent =
+    x.length === 1 && y.length === 1 && (REMPLACE[x[0]!]?.includes(y[0]!) || REMPLACE[y[0]!]?.includes(x[0]!));
+  if (!taisent) return null;
+  // « Combien de réservations et de chiffre demain » : le chiffre d'un jour à venir est une prévision.
+  const futur = /(?<= |^)(?:demain|prochaine?s?)(?= |$)/.test(texte);
+  return [x[0]!, y[0]!].map((s) => (futur && s === "ca" ? "prevision_ca" : s));
+}
+
 export function lireQuestion(brut: string): Lecture {
   const entier = corriger(normaliser(brut), VOCABULAIRE, COURANTS);
   // « Bonjour, on en est où ce mois-ci » : la politesse ne cache pas la question.
@@ -1956,7 +1969,7 @@ export function lireQuestion(brut: string): Lecture {
   const suite = /^(?:et|puis|ainsi que|meme chose|pareil|idem)(?= |$)/.test(texte);
   const lu = proche && !ordre && !ouComment ? trancher(texte, reconnus, proche, suite) : { precis: reconnus };
   const seul = "seul" in lu ? (lu.seul ?? null) : null;
-  const intentions = seul ? [seul] : lu.precis;
+  const intentions = deuxSujets(texte) ?? (seul ? [seul] : lu.precis);
   return {
     texte,
     intentions,

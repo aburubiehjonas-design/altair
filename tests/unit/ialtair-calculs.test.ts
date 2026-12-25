@@ -50,6 +50,8 @@ const CALCULS: Calcul[] = [
   { genre: "trimestres" },
   { genre: "duree", cible: "50000" },
   { genre: "financer", montant: "2500", salaire: true },
+  { genre: "gagner", cible: "5000", couverts: true },
+  { genre: "gagner", cible: "3000", couverts: false },
   { genre: "financer", montant: "800", salaire: false },
   { genre: "ticket_pour", cible: "10000" },
   { genre: "couverts_a", ticket: "30", cible: "9000" },
@@ -182,6 +184,19 @@ describe("calculs", () => {
       ["ca de novembre face a la meme periode l an dernier", "ca de novembre par rapport a l an dernier"],
       ["on fait plus de couverts que l an dernier", "couverts plus que l an dernier"],
       ["je gagne plus que l an dernier", "resultat par rapport a l an dernier"],
+    ])
+      expect(relireRaccourci(dit!), dit).toBe(lu);
+  });
+
+  it("relit les questions dictées et les mois (tour 23)", () => {
+    for (const [dit, lu] of [
+      ["j aimerais bien connaitre la marge de novembre", "je voudrais savoir la marge de novembre"],
+      ["quel est mon plus mauvais mois de l annee", "ventes par mois de l annee"],
+      ["quel est le plat le plus rentable", "quel plat est le plus rentable"],
+      ["est ce que je perds de l argent le lundi", "ca vaut le coup d ouvrir le lundi"],
+      ["quel fournisseur est le plus cher pour le beurre", "prix du beurre"],
+      ["si mon loyer augmente de 200 euros", "combien de ca pour financer une depense de 200 euros"],
+      ["si le loyer augmente de 3 %", "si le loyer augmente de 3 %"],
     ])
       expect(relireRaccourci(dit!), dit).toBe(lu);
   });

@@ -46,6 +46,7 @@ import {
   avisDemandes,
   joursHabituels,
   demandeRecord,
+  moisAClasser,
   demandeParDate,
   demandeDeparts,
   demandeFinContrat,
@@ -139,6 +140,7 @@ import { AI_DELETE_ACTION } from "@/lib/services/steering/ai-budget";
 import * as finance from "@/lib/services/steering/ialtair-finance";
 import { documentsQuiParlent, prixDeVente, ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import { moisClasses } from "@/lib/services/steering/ialtair-mois";
 import * as calculs from "@/lib/services/steering/ialtair-calculs";
 import {
   calculDemande,
@@ -737,7 +739,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/achats/commandes", label: "Voir les commandes" },
   },
   {
-    mots: /^qui (?:a |ont )?(?:\w+ )?(?:offert|annule|rembourse|fait (?:une |des |la |les )?(?:remises?|annulations?))(?= |$)/,
+    mots: /^qui (?:a |ont )?(?:\w+ )?(?:offert|annule(?! (?:sa |leur |ma )?(?:reservations?|tables?))|rembourse|fait (?:une |des |la |les )?(?:remises?|annulations?))(?= |$)/,
     titre: "Qui a fait l'opération",
     texte:
       "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",
@@ -926,7 +928,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/rh/masse-salariale", label: "Voir la masse salariale" },
   },
   {
-    mots: /(?<= |^)fournisseurs? (?:est |sont )?(?:le |la |les )?(?:plus|moins) chers?(?= |$)/,
+    mots: /(?<= |^)fournisseurs? (?:est |sont )?(?:le |la |les )?(?:plus|moins) chers?(?= |$)(?! (?:pour|sur|en) (?:le |la |les |l |du |de la )?(?!tout|tous|general|moyenne)[a-z]{3,}$)/,
     titre: "Comparer les fournisseurs",
     texte:
       "Aucun fournisseur n'est le plus cher sur tout : les prix se comparent produit par produit. Demandez par exemple « Qui vend le beurre le moins cher ? ».",
@@ -938,6 +940,32 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte:
       "La date dépend de votre cabinet : je ne la connais pas. Les heures du mois se vérifient et s'exportent dans RH, à la page Fin de mois.",
     lien: { href: "/rh/fin-de-mois", label: "Ouvrir Fin de mois" },
+  },
+  {
+    mots: /(?<= |^)(?:prochaine?s?|combien de) (?:posts?|publications?|reels?|stor(?:y|ys|ies))(?= |$)|(?<= |^)(?:posts?|publications?|reels?|stor(?:y|ys|ies)) (?:prevue?s?|programmee?s?|a (?:venir|valider|publier))(?= |$)/,
+    titre: "Publications prévues",
+    texte: "Je ne lis pas votre calendrier de publications ici. Il est dans la page Réseaux sociaux.",
+    lien: { href: "/reseaux-sociaux", label: "Voir le calendrier" },
+  },
+  {
+    mots: /(?<= |^)(?:clients?|gens|tables?) (?:\w+ ){0,2}(?:restent|reste|restees?|tourne\w*)(?= |$)|(?<= |^)combien de temps (?:\w+ ){0,3}(?:reste\w*|passe\w*|dure\w*) (?:\w+ ){0,3}(?:clients?|gens|tables?|repas)(?= |$)|(?<= |^)rotations? (?:des |de |par )?(?:tables?|salle)(?= |$)/,
+    titre: "Rotation des tables",
+    texte:
+      "Je ne connais pas l'heure d'arrivée et de départ des tables : je ne peux pas dire combien de temps les clients restent, ni combien de fois une table a tourné. Je sais donner les couverts par service.",
+  },
+  {
+    mots: /(?<= |^)(?:livraisons?|receptions?|marchandises?|produits?) (?:\w+ ){0,2}(?:refusee?s?|non conformes?)(?= |$)/,
+    titre: "Livraisons refusées",
+    texte:
+      "Je ne sors pas ici la liste des livraisons refusées ou non conformes. Le détail est sur chaque réception, avec ses photos.",
+    lien: { href: "/achats/receptions", label: "Voir les réceptions" },
+  },
+  {
+    mots: /(?<= |^)formations?(?= |$)/,
+    titre: "Formations de l'équipe",
+    texte:
+      "Je ne lis pas ici qui a suivi quelle formation. Les formations à l'hygiène et leurs attestations sont dans HACCP, à la page Personnel.",
+    lien: { href: "/haccp/personnel", label: "Voir les formations" },
   },
   {
     mots: /(?<= |^)(?:vues|abonnes|followers|likes|portee|publications?) (?:\w+ ){0,3}(?:instagram|insta|facebook|tiktok|reseaux)(?= |$)|^(?:quels?|quelles?|mon|ma|mes|le|la|les) (?:meilleure?s? )?(?:posts?|publications?|reels?|storys?|stories)(?= |$)|(?<= |^)(?:instagram|insta|facebook|tiktok) (?:\w+ ){0,3}(?:vues|abonnes|followers|likes)(?= |$)/,
@@ -953,7 +981,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/factures/clients", label: "Voir les factures client" },
   },
   {
-    mots: /(?<= |^)(?:combien|cout\w*|paie|paye|total|prix|montant|liste|quels) (?:\w+ ){0,4}abonnements?(?= |$)/,
+    mots: /(?<= |^)abonnements?(?= |$)(?!.*(?:instagram|facebook|insta))/,
     titre: "Abonnements",
     texte:
       "La page Abonnements additionne vos logiciels, téléphone et locations, d'après vos factures et vos charges, avec leur prochaine échéance.",
@@ -1230,6 +1258,8 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
     : blocs;
 }
 async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
+  const mois = moisAClasser(d.texte);
+  if (mois?.sujet === id) return [await moisClasses(d, mois)];
   const compte = compteDe(d.texte, d.today, d.periode);
   if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
   const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
@@ -1606,6 +1636,9 @@ export async function repondre(
   // « La différence entre novembre et octobre » : deux périodes comparées, et non onze mois additionnés.
   const ecart = relireEcart(l.texte, today);
   if (ecart !== l.texte) l = { ...l, texte: ecart, ...(l.intentions.length ? {} : { intentions: ["ca" as const] }) };
+  // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
+  const classe = moisAClasser(l.texte);
+  if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
   // « Le résultat de novembre par rapport à l'an dernier » : le résultat, que la comparaison faisait lire comme le CA.
   if (l.intentions[0] === "ca" && !/(?<= |^)(?:ca|chiffres?|ventes?|vendu\w*|recettes?)(?= |$)/.test(l.texte)) {
     const { principal, contre } = separerComparaison(l.texte);
@@ -1723,8 +1756,9 @@ export async function repondre(
   if (avant && l.suite && l.devine && sansService !== court && seulementPeriode(sansService))
     l = { ...l, intentions: [...avant.sujets], autres: [], devine: false };
   // « Et la semaine d'avant ? » part de la période de la réponse précédente.
+  // Un classement des mois n'a pas de mois de départ : « et l'an dernier ? » est l'année entière.
   const base =
-    avant && !rel && (!l.intentions.length || l.devine)
+    avant && !rel && !moisAClasser(avant.precision ?? "") && (!l.intentions.length || l.devine)
       ? avant.periode
         ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
         : // Les départs se lisent sur un an : « et l'année dernière ? » n'est pas le même jour, un an avant.
@@ -2398,6 +2432,7 @@ export async function repondre(
     precision: compte
       ? phraseDuCalcul(compte)
       : precise(l.texte) ||
+          (!garde && classe !== null) ||
           // « Heures sup ce mois-ci », puis « et le mois dernier ? » : encore les heures sup, et non la masse salariale.
           (!garde && gardes.includes("personnel") && demandeHeuresSup(l.texte, true)) ||
           (gardes.includes("prix_produit") && !garde) ||
