@@ -3,8 +3,15 @@ import Link from "next/link";
 import { ArrowRight, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { CONTROLS, concerned, isComplete, postingConcerned, progressOf } from "@/lib/administratif/catalogue";
-import { adminBoard, pickPieces, toHandle, type PieceView } from "@/lib/services/administratif/administratif-board";
+import {
+  CONTROLS,
+  concerned,
+  isComplete,
+  pieceAction,
+  postingConcerned,
+  progressOf,
+} from "@/lib/administratif/catalogue";
+import { adminBoard, pickPieces, toHandle } from "@/lib/services/administratif/administratif-board";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { directorySummary } from "@/lib/services/administratif/administratif-annuaire";
 import { listJobSheets } from "@/lib/services/administratif/administratif-postes";
@@ -25,15 +32,6 @@ import { AdminShell, ControlIcon, IconTile, StateBadge, linkButton } from "./adm
 export const metadata: Metadata = { title: "Administratif" };
 const QUICK = ["urssaf", "travail", "hygiene"];
 const TODO_MAX = 6;
-
-const action = (p: PieceView) =>
-  p.source === "affichage"
-    ? "Préparer"
-    : p.source === "document" && p.state === "manquant"
-      ? p.badge
-        ? "Renouveler"
-        : "Ajouter"
-      : "Voir";
 
 /** Administratif (v0.797) : « Un contrôleur est là ? », ce qui reste à faire, et l'accès aux pages du module. */
 export default async function AdministratifPage({
@@ -72,6 +70,10 @@ export default async function AdministratifPage({
   const ready = due.filter((x) => !x.missing.length).length;
   const toPrint = due.filter((x) => !x.missing.length && !x.onWall).length;
   const q = `?e=${est.id}`;
+  const can = {
+    deposit: hasPermission(s.ctx, "documents.manage"),
+    postings: hasPermission(s.ctx, "compliance.manage") || hasPermission(s.ctx, "team.manage"),
+  };
   const tiles = [
     {
       href: `/administratif/controles${q}`,
@@ -217,10 +219,10 @@ export default async function AdministratifPage({
                   </div>
                   <Link
                     href={x.href}
-                    aria-label={`${action(x)} : ${x.label}`}
+                    aria-label={`${pieceAction(x, can)} : ${x.label}`}
                     className={linkButton("secondary", "shrink-0")}
                   >
-                    {action(x)}
+                    {pieceAction(x, can)}
                   </Link>
                 </li>
               ))}

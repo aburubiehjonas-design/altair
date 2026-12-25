@@ -42,6 +42,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { BOOKS_RECENT_MONTHS, booksMonthsToRead, lastMonths, readBooksRevenue } from "@/lib/pennylane/trial-balance";
+import { raisonLisible } from "@/lib/errors";
 
 export { PennylaneError };
 export const PENNYLANE_PROVIDER = "pennylane";
@@ -393,7 +394,7 @@ export async function syncSupplierNames(
       if (name) names[id] = name;
       if (!fetcher && process.env.ALTAIR_PENNYLANE_TRANSPORT !== "mock") await new Promise((ok) => setTimeout(ok, 220));
     } catch (e) {
-      error = e instanceof PennylaneError ? e.message : "Erreur technique.";
+      error = raisonLisible(e, "Erreur technique.");
       if (e instanceof PennylaneError && (e.status === 401 || e.status === 403)) break;
     }
   }

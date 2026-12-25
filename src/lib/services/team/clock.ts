@@ -1790,9 +1790,10 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
     applied = 0;
   const suite = chacun("report des pointages");
   for (const r of rows) {
-    try {
-      // La journée est marquée faite d'abord : une erreur ne relance pas le report toutes les 15 minutes.
-      const [claimed] = await dbx
+    // Marquée faite après coup, réussie ou refusée : une erreur ne relance pas le report toutes les 15 minutes, mais un serveur
+    // redémarré au milieu le reprend (C12-088, les heures du jour manquaient). Un service déjà reporté n'est pas refait.
+    const marquer = () =>
+      dbx
         .update(schema.clockQrSettings)
         .set({ autoAppliedDay: day })
         .where(
@@ -1800,9 +1801,8 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
             eq(schema.clockQrSettings.establishmentId, r.establishmentId),
             or(isNull(schema.clockQrSettings.autoAppliedDay), sql`${schema.clockQrSettings.autoAppliedDay} < ${day}`),
           ),
-        )
-        .returning({ id: schema.clockQrSettings.establishmentId });
-      if (!claimed) continue;
+        );
+    try {
       const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
       if (
         !actor ||
@@ -1818,6 +1818,7 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
           entityId: r.establishmentId,
           after: { day, reason: "droits de la personne qui a activé le report" },
         });
+        await marquer();
         continue;
       }
       const res = await applyToPlanning(actor, r.establishmentId, day, now, dbx);
@@ -1828,6 +1829,7 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
       if (e instanceof DomainError) console.warn("[pointeuse:report-auto]", r.establishmentId, e.message);
       else suite.rater(`établissement ${r.establishmentId}`, e);
     }
+    await marquer().catch((e) => suite.rater(`établissement ${r.establishmentId}, journée faite`, e));
   }
   suite.conclure();
   return { establishments, applied };

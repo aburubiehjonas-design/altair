@@ -47,6 +47,7 @@ import {
   certificateDoc,
   contractDoc,
   missingFor,
+  trialRenewalBlocked,
   type ContractData,
   type Employer,
   type HrDocKind,
@@ -558,7 +559,7 @@ export async function availableDocuments(
         contractId: v.id,
         label: `${HR_DOC_LABELS.avenant} n° ${i + 1}`,
         detail: `effet au ${v.startDate.split("-").reverse().join("/")}`,
-        missing: missingFor("avenant", employer, person, v),
+        missing: missingFor("avenant", employer, person, v, versions[i]!),
         blocked: NOT_GENERATED[root.kind] ?? null,
       }),
     );
@@ -614,7 +615,7 @@ export async function availableDocuments(
           label: HR_DOC_LABELS.renouvellement_essai,
           detail: `essai jusqu'au ${trialEnd.split("-").reverse().join("/")}`,
           missing: base,
-          blocked: null,
+          blocked: trialRenewalBlocked(last.root),
         });
         out.push({
           kind: "fin_essai",
@@ -945,7 +946,11 @@ async function generate(
         )
           throw new HrDocumentError("Date de fin : entre aujourd'hui et la fin de la période d'essai.");
         blocks = trialEndDoc(employer, person, toData(root), options.endDate, now);
-      } else blocks = trialRenewalDoc(employer, person, toData(root), now);
+      } else {
+        const refused = trialRenewalBlocked(root);
+        if (refused) throw new HrDocumentError(refused);
+        blocks = trialRenewalDoc(employer, person, toData(root), now);
+      }
     } else {
       const amount = options.amount ? typedNumber(options.amount) : "";
       if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant illisible (ex. 150,50).");
@@ -965,7 +970,8 @@ async function generate(
     const target = chain.versions.find((v) => v.id === contractId)!;
     const trame =
       kind === "contrat" ? await trameFor(toData(chain.root), dbx, ctx.organizationId, e.establishmentId) : null;
-    const missing = missingFor(kind, employer, person, target);
+    const before = chain.versions[chain.versions.indexOf(target) - 1] ?? null;
+    const missing = missingFor(kind, employer, person, target, before);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
     const extras = { team: e.team, mobilityArea: employer.mobilityArea };
     if (trame) {
@@ -1004,6 +1010,7 @@ async function generate(
         !same(prev.step, next.step) ||
         !same(prev.category, next.category) ||
         !same(prev.mealBenefit, next.mealBenefit) ||
+        (!payOrHours && !same(prev.partTimeSchedule, next.partTimeSchedule)) ||
         (next.kind !== "cdi" && !same(prev.endDate, next.endDate));
       blocks =
         !otherTerms && payOrHours && prev.position === next.position

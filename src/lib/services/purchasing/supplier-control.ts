@@ -43,6 +43,7 @@ import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
+import { uniqueViolation } from "@/lib/services/platform/platform-catalog-common";
 
 export class SupplierControlError extends DomainError {}
 /** Photo du bon prise de travers : `turn` = degrés à tourner, dans le sens des aiguilles, avant de la relire. */
@@ -515,7 +516,8 @@ async function learnReferencesUnchecked(
             .returning({ id: I.id }),
         );
         if (r.length) done.push({ ...l, name: byId.get(l.itemId)!.name });
-      } catch {
+      } catch (e) {
+        if (!uniqueViolation(e)) throw e;
         /* code-barres pris entre-temps par un autre produit : ignoré */
       }
     }

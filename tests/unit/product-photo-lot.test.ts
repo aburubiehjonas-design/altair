@@ -4,6 +4,7 @@ import {
   isLotImage,
   matchPhotoLot,
   nameWords,
+  autreFormatDImage,
   sortLotFiles,
   type LotItem,
 } from "@/lib/services/purchasing/product-photo-lot-rules";
@@ -120,5 +121,11 @@ describe("photos de produits en lot : images écartées (C03-067)", () => {
   it("au-delà de 2 000 images, les suivantes sont nommées au lieu de disparaître", () => {
     const r = sortLotFiles(Array.from({ length: 2002 }, (_, i) => ({ path: `p${i}.png`, size: 10 })));
     expect([r.keep.length, r.aside.map((x) => x.file)]).toEqual([2000, ["p2000.png", "p2001.png"]]);
+  });
+
+  it("photo d'iPhone citée, copie du Mac et autre document non (C14-121)", () => {
+    expect(
+      ["lot/IMG_1.HEIC", "logo.svg", "a.webp", "__MACOSX/lot/._IMG_1.HEIC", "liste.txt"].map(autreFormatDImage),
+    ).toEqual([true, true, false, false, false]);
   });
 });

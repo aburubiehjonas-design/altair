@@ -1,4 +1,5 @@
 /** Fiche urgences A4 (v0.801) : numéros nationaux, adresse à donner aux secours et dépanneurs du restaurant, à coller près du téléphone. */
+import "@/lib/documents/pdf-rapide";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
 import { NATIONAL_EMERGENCY, tradeOf } from "./directory";

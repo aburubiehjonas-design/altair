@@ -169,6 +169,28 @@ describe("Pennylane dans ALTAIR, lot 4 : ventes", () => {
     );
   });
 
+  it("facture annulée dans Pennylane : ni envoyée au client, ni marquée payée (C19-188)", async () => {
+    calls.length = 0;
+    const [r] = await db
+      .insert(schema.pennylaneRecords)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        kind: "customer_invoice",
+        externalId: "7190",
+        date: "2026-12-01",
+        amount: "120.00",
+        paymentStatus: "unknown",
+        raw: { archived_at: "2026-12-04T10:00:00Z", deleted_in_pennylane: true },
+      })
+      .returning();
+    expect(saleState(r!)).toBe("annulee");
+    for (const a of ["send", "paid", "finalize"] as const)
+      await expect(customerInvoiceAction(A.ctx, r!.id, a, db, fake)).rejects.toThrow(/annulée/);
+    expect(calls).toEqual([]);
+    await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, r!.id));
+  });
+
   it("OPS-20 : envoi coupé après création chez Pennylane → pas de doublon ; refus net de Pennylane → renvoi possible", async () => {
     const inv = {
       customerId: "9",

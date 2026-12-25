@@ -4,6 +4,8 @@
  * code coloré pour une absence (« AM » arrêt maladie, « CP » congé payé…), « - » hors contrat. Légende en bas de page.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import "@/lib/documents/pdf-rapide";
+import { souffleur } from "@/lib/web/souffleur";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { payRule } from "./absence-rules";
@@ -351,7 +353,8 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   const chunks: Line[][] = [];
   for (let i = 0; i < lines.length; i += perPage) chunks.push(lines.slice(i, i + perPage));
 
-  chunks.forEach((chunk, pi) => {
+  const souffler = souffleur();
+  for (const [pi, chunk] of chunks.entries()) {
     const pg = doc.addPage([W, H]);
     pg.drawRectangle({ x: M, y: H - M - 4, width: 22, height: 4, color: NAVY });
     pg.drawRectangle({ x: M + 22, y: H - M - 4, width: 8, height: 4, color: RED });
@@ -425,6 +428,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: NAVY });
 
     for (const line of chunk) {
+      await souffler();
       if ("band" in line) {
         pg.drawRectangle({ x: M, y: y - rowH, width: W - 2 * M, height: rowH, color: BAND });
         put(pg, line.band.toUpperCase(), M + 4, y - rowH + 4.5, {
@@ -654,7 +658,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       width: 150,
       align: "right",
     });
-  });
+  }
 
   // v0.323 : page « Signatures des salariés », preuve des présences signées (contrôle URSSAF).
   if (hasSignature) {
@@ -679,6 +683,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     sy -= 6;
     sp.drawLine({ start: { x: M, y: sy }, end: { x: W - M, y: sy }, thickness: 1, color: NAVY });
     for (const r of allRows) {
+      await souffler();
       const sg = r.signature;
       if (!sg) continue;
       const per = (sg.periods ?? []).map((x) => `${x.label} : ${x.signedAt}`);
@@ -782,5 +787,5 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     { size: 6.5, color: MUTED, width: W - 2 * M - 150 },
   );
   put(pg, `ALTAIR · ${p.generatedAt}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
-  return doc.save();
+  return doc.save({ objectsPerTick: 20 });
 }
