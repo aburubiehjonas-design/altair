@@ -59,7 +59,7 @@ async function purchaseLines(
   dbx: DB,
 ): Promise<readonly CogsPurchaseInput[]> {
   assertPermission(ctx, "finance.view");
-  return queryPurchaseLines(ctx, establishmentIds, period, dbx);
+  return queryPurchaseLines(ctx, establishmentIds, period, dbx, { withDeliveries: true });
 }
 
 /**
