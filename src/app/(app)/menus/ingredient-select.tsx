@@ -1,6 +1,7 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Select } from "@/components/ui/primitives";
+import { useSeen } from "@/components/ui/use-seen";
 import { filterProducts } from "@/lib/purchasing/product-filter";
 import { SearchHits } from "@/components/purchasing/search-hits";
 
@@ -32,8 +33,11 @@ export function IngredientSelect({
   const [query, setQuery] = useState("");
   const long = items.length + subs.length >= SEARCH_FROM;
   const searching = long && !source;
-  const foundItems = searching ? filterProducts(items, query) : items;
-  const foundSubs = searching ? filterProducts(subs, query) : subs;
+  // Longue liste : ses choix sont écrits une fois la ligne à l'écran, juste après son apparition.
+  const select = useRef<HTMLSelectElement>(null);
+  const ready = useSeen(select, !long) || !!query.trim();
+  const foundItems = !ready ? [] : searching ? filterProducts(items, query) : items;
+  const foundSubs = !ready ? [] : searching ? filterProducts(subs, query) : subs;
   const options = useMemo(
     () => [
       ...items.map((x) => ({ value: `item:${x.id}`, name: x.name })),
@@ -62,6 +66,7 @@ export function IngredientSelect({
         />
       )}
       <Select
+        ref={select}
         aria-label={`Ingrédient ${index}`}
         value={source}
         required
