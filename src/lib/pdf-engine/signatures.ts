@@ -69,6 +69,22 @@ function signerCert(sid: Asn1, set: Asn1 | undefined, certs: forge.pki.Certifica
   return at < 0 ? undefined : certs[at];
 }
 
+/**
+ * Longueur du bloc signé dans la place réservée, complétée par des zéros. Elle est écrite au début du bloc : retirer les zéros de la
+ * fin coupait une signature dont le dernier octet est nul (une sur 256), et un document authentique était dit « invalide ».
+ */
+function blockChars(padded: string): number {
+  const first = parseInt(padded.slice(2, 4), 16);
+  const more = first > 0x80 ? first - 0x80 : 0;
+  const length = more ? parseInt(padded.slice(4, 4 + more * 2), 16) : first;
+  const size = (2 + more + length) * 2;
+  if (first !== 0x80 && more <= 4 && size <= padded.length) return size;
+  // Longueur non écrite (forme ouverte) ou illisible : ce qui précède les zéros.
+  let end = padded.length;
+  while (padded.endsWith("00", end)) end -= 2;
+  return end;
+}
+
 function checkOne(
   file: Buffer,
   latin: string,
@@ -101,9 +117,7 @@ function checkOne(
     return { ...base, problem: "Signature trop volumineuse : elle n'a pas été vérifiée" };
   room.chars -= chars;
   const padded = latin.slice(a + b, c).replace(/[<>\s]/g, "");
-  let size = padded.length;
-  while (padded.endsWith("00", size)) size -= 2;
-  const hex = padded.slice(0, size);
+  const hex = padded.slice(0, blockChars(padded));
   if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length < 100) return { ...base, problem: "Signature illisible" };
   const signed = Buffer.concat([file.subarray(a, a + b), file.subarray(c, c + d)]);
   try {
