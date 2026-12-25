@@ -102,7 +102,7 @@ async function remindersOf(
         : `à la CPAM, au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`,
       late: true,
       date: null,
-      href: `/administratif/securite?e=${establishmentId}#accidents`,
+      href: `/administratif/securite?e=${establishmentId}#a-declarer`,
       action: "Voir",
     });
   // Ce qui est à prévoir passe après ce qui est en retard ou à reprendre.
@@ -345,7 +345,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
             kind: "securite_a_jour",
             title: urgent,
             body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.`,
-            href: `/administratif/securite?e=${e.id}#accidents`,
+            href: `/administratif/securite?e=${e.id}#a-declarer`,
           });
           sent++;
         }
