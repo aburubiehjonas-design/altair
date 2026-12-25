@@ -380,6 +380,8 @@ describe("carte rangée dans Google Wallet puis supprimée dans ALTAIR (C21-127)
             eq(schema.auditLog.organizationId, A.ctx.organizationId),
           ),
         )
+        // Sans tri, PostgreSQL rend les lignes dans l'ordre qu'il veut : la dernière n'était pas toujours la plus récente.
+        .orderBy(schema.auditLog.createdAt)
     ).at(-1)?.after;
 
   it("client effacé : la copie de Google est désactivée et vidée du prénom et du numéro", async () => {
