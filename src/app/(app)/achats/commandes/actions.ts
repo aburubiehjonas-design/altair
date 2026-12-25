@@ -198,6 +198,7 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
     backorderDate: str(f, "backorderDate"),
     lines: ids.map((lineId) => ({
       lineId,
+      orderedQuantity: str(f, `ro:${lineId}`) || undefined,
       receivedQuantity: str(f, `rq:${lineId}`),
       receivedUnitPriceHt: str(f, `rp:${lineId}`),
       note: str(f, `rn:${lineId}`),

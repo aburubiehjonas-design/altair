@@ -80,18 +80,27 @@ export default async function GroupsPage() {
             Que vous ayez un restaurant ou plusieurs enseignes, ALTAIR s&apos;organise comme votre entreprise&nbsp;: par
             société, par établissement, par fonction.
           </p>
+          <div className="mt-9 flex flex-wrap justify-center gap-3" data-reveal style={delay(240)}>
+            <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">
+              {signupOpen ? "Créer mon compte" : "Se connecter"}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link href="/decouvrir/modules/multi-etablissements" className="st-btn st-btn-white">
+              Voir le multi-établissements
+            </Link>
+          </div>
           <div className="mt-14">
             <ControlCenter />
           </div>
         </div>
       </section>
 
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap st-serre py-24 sm:py-32">
         <SectionHead
           eyebrow="En service aujourd'hui"
           title="Ce qu'un directeur d'exploitation fait déjà avec ALTAIR."
         />
-        <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="st-bloc mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {TODAY.map(([t, d], i) => (
             <li key={t} className="st-card st-spot st-tilt p-6" data-reveal style={delay((i % 4) * 80)}>
               <h3 className="font-display text-lg font-bold tracking-[-0.02em]">{t}</h3>
@@ -101,7 +110,7 @@ export default async function GroupsPage() {
         </ul>
       </section>
 
-      <section className="border-y border-border bg-bg py-24 sm:py-32">
+      <section className="border-y border-border bg-bg st-serre py-24 sm:py-32">
         <div className="st-wrap grid items-center gap-12 lg:grid-cols-[1fr_1.5fr]">
           <div data-reveal="left">
             <p className="st-eyebrow">Structure et administration</p>
@@ -119,7 +128,7 @@ export default async function GroupsPage() {
         </div>
       </section>
 
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap st-serre py-24 sm:py-32">
         <SectionHead
           eyebrow="Bientôt"
           title="Ce qui arrive ensuite."

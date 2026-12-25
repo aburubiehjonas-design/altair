@@ -354,7 +354,7 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
         h2: "Les repos à respecter",
         paragraphs: [],
         bullets: [
-          "Repos quotidien : 11 heures consécutives au moins entre deux journées (article L3131-1 du Code du travail), 12 heures pour les moins de 18 ans.",
+          "Repos quotidien : 11 heures consécutives au moins entre deux journées (article L3131-1 du Code du travail), 12 heures pour les moins de 18 ans. Pour certains saisonniers logés ou habitant tout près, la convention permet 10 heures, avec un repos en compensation.",
           "Repos hebdomadaire : deux jours par semaine dans la convention HCR. Dans un établissement permanent, au moins un jour et demi chaque semaine, la demi-journée restante pouvant être reportée dans la limite de deux jours par mois.",
           "Un jour de repos isolé dure au moins 35 heures consécutives (24 heures + 11 heures de repos quotidien).",
         ],
@@ -381,7 +381,7 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
         url: "https://www.ghr.fr/social/les-obligations-liees-a-l-execution-du-contrat-de-travail/l-encadrement-de-la-duree-du-travail/les-notions-generales",
       },
     ],
-    checkedOn: "2026-12-21",
+    checkedOn: "2026-12-25",
   },
   {
     slug: "faire-planning-restaurant",
@@ -661,7 +661,11 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
       },
       {
         q: "Qui doit être formé à l'hygiène dans un restaurant ?",
-        a: "En restauration commerciale, au moins une personne de l'établissement doit avoir suivi la formation de 14 heures. Un professionnel qui a au moins trois ans d'expérience comme gestionnaire ou exploitant en est dispensé. Toutes les personnes qui manipulent des aliments doivent aussi recevoir des instructions d'hygiène.",
+        a: "En restauration commerciale, au moins une personne de l'établissement doit avoir suivi la formation de 14 heures. En est dispensé un professionnel qui a au moins trois ans d'expérience comme gestionnaire ou exploitant d'une entreprise alimentaire, ou un diplôme reconnu du métier, délivré après le 1er janvier 2006. Toutes les personnes qui manipulent des aliments doivent aussi recevoir des instructions d'hygiène.",
+      },
+      {
+        q: "Faut-il refaire la formation à l'hygiène au bout de quelques années ?",
+        a: "Non, aucun texte n'impose de la renouveler en restauration commerciale. Pour une nouvelle inscription, choisissez un organisme autorisé par le préfet de région : depuis le 1er février 2026, l'attestation porte le numéro de cette autorisation.",
       },
     ],
     sources: [
@@ -678,9 +682,13 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
         label: "L'Hôtellerie Restauration, « Documents obligatoires en cas de contrôle »",
         url: "https://www.lhotellerie-restauration.fr/sos-experts/documents-obligatoires-en-cas-de-controle",
       },
+      {
+        label: "Ministère de l'Agriculture, instruction DGAL/SDSSA/2026-185 du 3 avril 2026 (formation à l'hygiène)",
+        url: "https://info.agriculture.gouv.fr/boagri/instruction-2026-185/telechargement",
+      },
       { label: "Décret n° 2016-1750 du 15 décembre 2016 (publication des résultats des contrôles)" },
     ],
-    checkedOn: "2026-12-24",
+    checkedOn: "2026-12-25",
   },
   {
     slug: "affichage-obligatoire-restaurant",
@@ -701,7 +709,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
         paragraphs: [],
         bullets: [
           "Les menus ou la carte du jour, pendant tout le service : au moins à partir de 11 h 30 pour le déjeuner et de 18 h pour le dîner.",
-          "Les prix des boissons et plats les plus servis, au comptoir et en salle, en lettres d'au moins 1,5 cm.",
+          "Le prix de cinq vins, ou de cinq boissons courantes si vous ne servez pas de vin.",
+          "Pour un bar ou une brasserie : les prix des boissons et plats les plus servis, au comptoir et en salle, en lettres d'au moins 1,5 cm.",
           "Les horaires d'un menu qui n'est servi qu'à certaines heures.",
           "Le panneau « espace sans tabac », visible avant d'entrer.",
         ],
@@ -711,7 +720,7 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
         paragraphs: [],
         bullets: [
           "Une carte identique à celle de l'extérieur. Un QR code seul ne suffit pas.",
-          "La mention « prix service compris » quand un service est perçu, et si la boisson est comprise ou non dans les menus.",
+          "La mention « prix service compris » quand un service est perçu, et si la boisson est comprise ou non dans les menus. Un couvert facturé s'indique aussi sur la carte.",
           "La mention que l'eau potable est offerte à qui la demande.",
           "L'étalage de boissons sans alcool, avec au moins dix bouteilles, si vous vendez des boissons.",
           "Le panneau qui indique votre licence, l'affiche sur la protection des mineurs et l'ivresse publique si vous servez de l'alcool.",
@@ -722,10 +731,21 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
         h2: "Sur la carte ou un document à disposition",
         paragraphs: [],
         bullets: [
-          "Le pays d'origine des viandes de bœuf, de porc, de mouton et de volaille.",
+          "Le pays d'origine des viandes de bœuf, de porc, de mouton et de volaille, sur place comme à emporter.",
           "Les allergènes de chaque plat, par écrit.",
           "Pour les vins : la contenance, la provenance et le prix taxes comprises.",
           "La mention « fait maison », seulement pour les plats qui le sont vraiment.",
+        ],
+      },
+      {
+        h2: "Écrire l'origine d'une viande",
+        paragraphs: [
+          "La formule dépend du parcours de l'animal. Elle se lit sur la carte, sur une ardoise ou sur une affichette ; le pays figure sur l'étiquette ou la facture du fournisseur.",
+        ],
+        bullets: [
+          "Animal né, élevé et abattu dans le même pays : « Origine : (pays) ».",
+          "Bœuf passé par plusieurs pays : « Né et élevé : (pays) et abattu : (pays) ».",
+          "Porc, mouton ou volaille passé par plusieurs pays : « Élevé : (pays) et abattu : (pays) ».",
         ],
       },
       {
@@ -742,7 +762,7 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
       },
       {
         q: "Faut-il afficher l'origine de toutes les viandes ?",
-        a: "Le bœuf, le porc, le mouton et la volaille sont concernés. L'origine s'écrit sur la carte ou sur une affichette visible des clients.",
+        a: "Le bœuf, le porc, le mouton et la volaille sont concernés. L'obligation, reconduite en février 2025, n'a plus de date de fin et vaut aussi pour la vente à emporter et la livraison.",
       },
     ],
     sources: [
@@ -754,9 +774,13 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
         label: "DGCCRF, « Restaurants : droits et obligations des professionnels »",
         url: "https://www.economie.gouv.fr/dgccrf/les-fiches-pratiques/restaurants-droits-et-obligations-des-professionnels",
       },
+      {
+        label: "Service-Public Entreprendre, « Origine des viandes » (décret n° 2025-141 du 13 février 2025)",
+        url: "https://entreprendre.service-public.gouv.fr/actualites/A18108",
+      },
       { label: "Arrêté du 27 mars 1987 (affichage des prix) et décret n° 2002-1465 (origine des viandes)" },
     ],
-    checkedOn: "2026-12-24",
+    checkedOn: "2026-12-25",
   },
   {
     slug: "allergenes-restaurant",
