@@ -171,7 +171,7 @@
 }
 /* Horaires d'ouverture : deux colonnes à l'ordinateur. */
 @media (min-width: 80rem) {
-  [data-haccp] .colonnes-heures { max-width: none; columns: 2; gap: 1.25rem; }
+  [data-haccp] .colonnes-heures { columns: 2; gap: 1.25rem; }
   [data-haccp] .colonnes-heures > * { margin-block: 0 1.25rem; break-inside: avoid; }
 }
 
