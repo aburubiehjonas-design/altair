@@ -23,6 +23,7 @@ import {
 } from "@/lib/services/team/presence-sheet";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { testJpeg } from "../fixtures/png";
 
 /** Vraie image PNG 120 × 40 (trait noir), comme une signature tracée. */
 function png(): Buffer {
@@ -64,9 +65,7 @@ function png(): Buffer {
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
-const JPEG = new Uint8Array([
-  0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9,
-]);
+const JPEG = testJpeg();
 const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+01:00`);
 const NOW = at("2026-11-20", "12:00");
 
