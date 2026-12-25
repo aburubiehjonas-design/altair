@@ -13,7 +13,7 @@
 **25/12/2026 (v0.1557.0)** : cybersécurité, tour 43 : ALTAIR PDF borne la taille des pages rendues et les notes répétées (C13-118, C13-119).
 **25/12/2026 (v0.1562, numéro provisoire)** : audit 360°, chantier 06, tour 40 : registre de sécurité dans le dossier de l'inspection du travail, équipements remis dans l'archive du compte (C06-145, C06-146).
 **25/12/2026 (v0.1563)** : HACCP, audit 360°, tour 27 : recherche d'un lot dans tous les registres, mesures de sonde gardées pendant une coupure (C01-219 à C01-223, CA01-09).
-**25/12/2026 (v0.2185)** : Marketing, tour 33 : fichier SMS accepté par les outils d'envoi, mobiles seulement, lecteurs d'écran.
+**25/12/2026 (v0.2095)** : Marketing, tour 33 : fichier SMS accepté par les outils d'envoi, mobiles seulement, lecteurs d'écran.
 
 **25/12/2026 (v0.2049)** : Marketing, tour 32 : choix du restaurant clair avec un groupe, alertes Google réunies, réservations et grand texte au téléphone.
 
