@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.3380.0 : aide, tour 54. Bonnes réponses et guides voisins séparés, trois guides mis à jour.
+- [x] v0.2267.0 : aide, tour 54. Bonnes réponses et guides voisins séparés, trois guides mis à jour.
 - [x] v0.3340.0 : aide, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
 - [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
 - [x] v0.2226.0 : aide, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
