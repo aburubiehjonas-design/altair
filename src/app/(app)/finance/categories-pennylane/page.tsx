@@ -423,8 +423,8 @@ export default async function PennylaneCategoriesPage({
                   secours).
                 </li>
                 <li>
-                  Personnel (« rh ») : affiché ici mais non ajouté, la masse salariale vient du planning, des pointages
-                  et des contrats.
+                  Personnel : affiché ici mais non ajouté, la masse salariale vient du planning, des pointages et des
+                  contrats.
                 </li>
                 <li>
                   Les opérations bancaires servent à voir les entrées et sorties par catégorie ; elles ne

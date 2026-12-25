@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -204,26 +205,28 @@ export default async function AccountsPage({
             l&apos;emporte.
           </p>
           {rules.length ? (
-            <ul className="mb-4 divide-y divide-border text-sm">
-              {rules.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-2 py-2.5">
-                  <span className="min-w-0 flex-1">
-                    « {r.keyword} » <span className="text-muted">({DIR[r.direction]})</span> →{" "}
-                    {bankCategoryLabel(r.category)}
-                  </span>
-                  {manageShared && (
-                    <ActionForm
-                      action={removeRuleAction}
-                      hidden={{ id: r.id }}
-                      submit="Retirer"
-                      confirm={`Retirer la règle « ${r.keyword} » ? Les opérations déjà classées le restent ; les prochaines ne le seront plus par cette règle.`}
-                      className="space-y-0!"
-                      buttonClass="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
+            <PhoneFold label={`Voir les règles (${rules.length})`} className="max-sm:mb-4">
+              <ul className="mb-4 divide-y divide-border text-sm">
+                {rules.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-2 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      « {r.keyword} » <span className="text-muted">({DIR[r.direction]})</span> →{" "}
+                      {bankCategoryLabel(r.category)}
+                    </span>
+                    {manageShared && (
+                      <ActionForm
+                        action={removeRuleAction}
+                        hidden={{ id: r.id }}
+                        submit="Retirer"
+                        confirm={`Retirer la règle « ${r.keyword} » ? Les opérations déjà classées le restent ; les prochaines ne le seront plus par cette règle.`}
+                        className="space-y-0!"
+                        buttonClass="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </PhoneFold>
           ) : (
             <p className="mb-3 text-sm text-muted">Aucune règle.</p>
           )}
