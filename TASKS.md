@@ -339,7 +339,7 @@
 - [x] Chantier appli Planning, tours 23 et 24 (v0.1267) : pointage sans réseau ni position refusé tout de suite, reconnexion depuis Pointer, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 - [x] Chantier appli Planning, tours 23 et 24 (v0.1292) : pointage sans réseau ni position refusé tout de suite, reconnexion depuis Pointer, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 - [x] Chantier appli Planning, tours 25 et 26 (v0.1289) : titres lisibles dans Mes documents sur téléphone, bande d'heures et cadre de signature entiers sur tablette.
-- [x] Chantier appli Planning, tours 43 à 45 (v0.1780) : disponibilités et coordonnées modifiées à deux sans rien effacer, demande d'acompte relue après l'envoi.
+- [x] Chantier appli Planning, tours 43 à 45 (v0.1531) : disponibilités et coordonnées modifiées à deux sans rien effacer, demande d'acompte relue après l'envoi.
 - [x] Chantier appli Planning, tours 41 et 42 (v0.1487) : QR code de la borne pour un salarié de deux sociétés, page demandée ouverte directement après la connexion, mois terminés bien dits.
 - [x] Chantier appli Planning, tours 37 à 40 (v0.1451) : accès retiré dit clairement et planning gardé effacé du téléphone, lien d'invitation qui survit à un rechargement, compteurs lisibles à 320 px.
 - [x] Chantier appli Planning, tours 34 à 36 (v0.1413) : anciennes demandes repliées, demandes en attente en tête, salarié de deux sociétés, barre du téléphone de la couleur de l'en-tête.
