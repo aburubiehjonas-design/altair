@@ -10,6 +10,8 @@ import { blockedBySuspension } from "@/lib/services/platform/platform";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { COMMON_PASSWORDS } from "@/lib/auth/common-passwords";
 import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
+import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
 
 /**
  * Seuils de protection de la connexion. Valeurs par défaut ci-dessous ; le serveur peut les remplacer par variables
@@ -714,6 +716,8 @@ export async function insertUser(
     emailVerificationPending?: boolean;
   },
 ) {
+  // Seuls les comptes techniques (désactivés) portent une adresse réservée (C13-117).
+  if (!input.disabled && estAdresseReservee(input.email)) throw new DomainError(ADRESSE_RESERVEE);
   const passwordHash =
     input.passwordHash ?? (await hashPassword(input.password ?? randomBytes(32).toString("base64url")));
   const [u] = await dbx

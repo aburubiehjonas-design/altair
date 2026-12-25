@@ -1,4 +1,4 @@
-import { estAdresseMail } from "@/lib/format/adresse-mail";
+import { ADRESSE_RESERVEE, estAdresseMail, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 /**
  * Sécurité du compte de l'utilisateur connecté : mot de passe, double authentification (TOTP),
@@ -194,6 +194,7 @@ async function changeLoginUnscoped(
   const saisie = fusionner({ email: input.email, username: input.username }, u, inchanges);
   const email = saisie.email.trim().toLowerCase();
   if (!estAdresseMail(email)) throw new AccountError("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).");
+  if (email !== u.email && estAdresseReservee(email)) throw new AccountError(ADRESSE_RESERVEE);
   const username = saisie.username.trim().toLowerCase();
   if (username && !USERNAME_RE.test(username))
     throw new AccountError(

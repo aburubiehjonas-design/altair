@@ -87,6 +87,7 @@
 - [x] Audit 360°, chantier 13, tour 37 (v0.1458) : factures de réparation et calculs d'une facture bornés, test permanent des lecteurs de documents.
 - [x] Audit 360°, chantier 13, tour 38 (v0.1471) : charges très longues bornées, dates et nombres démesurés dans les adresses essayés.
 - [x] Audit 360°, chantier 13, tour 39 (v0.1492) : mots réservés dans les textes reçus, données envoyées aux pages relues
+- [x] Audit 360°, chantier 13, tour 42 (v0.1885) : adresses e-mail réservées aux comptes techniques (C13-117).
 - [x] Audit 360°, chantier 13, tour 25 (v0.1334) : ouverture des archives par `openZip`, CSV à 1 000 colonnes au plus, e-mail illisible isolé (C13-085 à C13-087).
 - [x] Audit 360°, chantier 13, tour 24 (v0.1322) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
 - [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).
