@@ -133,6 +133,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 36 et 37 (v0.2201) : un refus nomme le champ à corriger dans tout le logiciel (C07-102), Mon compte et Connexions n'annoncent que ce qui existe (C07-103, C07-104).
 - [x] Audit 360°, chantier 07, Réglages, tour 38 (v0.2231) : nouvel affichage de Mes restaurants, de la fiche restaurant, d'Équipe et accès, de Connexions et des durées de conservation.
 - [x] Audit 360°, chantier 07, Réglages, tours 39 et 40 (v0.3370) : clause de mobilité des CDI selon la commune du restaurant (C07-105), onglets Employeur et Signature plus nets (C07-106), avertissement si la convention n'est pas HCR (C07-107).
+- [x] Audit 360°, chantier 07, Réglages, tours 41 et 42 (v0.3500) : clé du numéro de TVA (C07-108), SIRET d'une autre société signalé (C07-109), URSSAF, santé au travail, secteur et caméras par restaurant (C07-110).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
