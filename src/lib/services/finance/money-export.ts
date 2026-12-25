@@ -2,6 +2,7 @@
  * Export Excel et PDF de « Mon argent » (audit 360° C19-015) : les lignes du tableau de la page, dans la même maille, et le
  * total des cartes. Fonctions pures ; une valeur inconnue s'écrit « Donnée manquante », jamais 0.
  */
+import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { Money, chargesWithoutSales, isProfitGranularity, type Figure, type ProfitLine } from "@/lib/finance";
 import type { MyMoney } from "@/lib/services/team/my-money";
 import type { ExportTable } from "@/lib/purchasing/mercuriale-export";
@@ -90,7 +91,11 @@ export function buildMoneyExport(
   const idle = isProfitGranularity(opts.granularity)
     ? chargesWithoutSales(b.rows, b.total.line, opts.granularity)
     : null;
-  const note = [cur?.revenueFromBooks ? null : opts.salesNote, purchases, idle].filter(Boolean).join(" ") || null;
+  // C19-220 : les livraisons sans facture aussi, sur la journée montrée ou sur toute la période.
+  const shown = opts.granularity === "hour" && b.hourly ? b.rows[0]!.line : b.total.line;
+  const uninvoiced = findUninvoicedWarning(shown.profitBeforeTax.warnings);
+  const note =
+    [cur?.revenueFromBooks ? null : opts.salesNote, purchases, uninvoiced, idle].filter(Boolean).join(" ") || null;
   return {
     title: `Mon argent - ${opts.scopeName}`,
     subtitle: `Du ${fr(data.period.from)} au ${fr(data.period.to)}, montants HT. Estimation de gestion : la comptabilité officielle est dans Pennylane.`,

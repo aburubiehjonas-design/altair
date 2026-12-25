@@ -32,6 +32,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { LateSalesAlert } from "@/components/finance/late-sales";
+import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
+import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
@@ -341,6 +343,7 @@ export default async function ProfitPage({
               )
             }
           />
+          <UninvoicedAlert warnings={t.line.profitBeforeTax.warnings} />
           <div
             className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4"
             data-section="profit-cards"
@@ -914,7 +917,7 @@ export default async function ProfitPage({
                   <li>{PROFIT_DISCLAIMER}</li>
                 </ul>
                 {[...new Set(t.line.profitBeforeTax.warnings)]
-                  .filter((w) => w !== PROFIT_DISCLAIMER)
+                  .filter((w) => w !== PROFIT_DISCLAIMER && w !== findUninvoicedWarning([w]))
                   .slice(0, 6)
                   .map((w) => (
                     <p key={w} className="mt-1 text-xs text-warning">

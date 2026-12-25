@@ -34,11 +34,18 @@ export const MIN_PASSWORD_LENGTH = 12;
 // Paramètres argon2id (OWASP Password Storage Cheat Sheet : m=19 MiB, t=2, p=1 minimum).
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 
-export function validatePasswordPolicy(pw: string): string | null {
+/** En dessous, le début d'une adresse (« jo@ ») se retrouve par hasard dans un bon mot de passe : il n'est pas interdit. */
+const ADRESSE_MIN = 4;
+
+/** `email` : adresse du compte, dont le début ne doit pas se retrouver dans le mot de passe. */
+export function validatePasswordPolicy(pw: string, email?: string): string | null {
   if (pw.length < MIN_PASSWORD_LENGTH)
     return `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`;
   if (pw.length > 256) return "Mot de passe trop long.";
   if (isTooCommon(pw)) return "Mot de passe trop facile à deviner. Ajoutez un mot ou quelques chiffres de plus.";
+  const debut = email?.split("@")[0]!.trim().toLowerCase() ?? "";
+  if (debut.length >= ADRESSE_MIN && pw.toLowerCase().includes(debut))
+    return "Le mot de passe ne doit pas contenir votre adresse e-mail.";
   return null;
 }
 

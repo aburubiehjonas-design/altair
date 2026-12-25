@@ -38,6 +38,22 @@ export function hiddenItems(blocks: Saved | null | undefined): ReadonlySet<HomeI
   return new Set(HOME_ITEMS.map((i) => i.key).filter((k) => off.has(`${HOME_PREFIX}${k}`)));
 }
 
+/**
+ * Éléments affichés après l'enregistrement : seules les cases changées par rapport à ce que l'écran montrait (`before`) sont
+ * appliquées. Sans cela, une page restée ouverte sur un second appareil remettait l'affichage choisi sur le premier (tour 39).
+ */
+export function changedVisible(
+  blocks: Saved | null | undefined,
+  before: readonly string[],
+  checked: readonly string[],
+): HomeItemKey[] {
+  const hidden = hiddenItems(blocks);
+  return HOME_ITEMS.map((i) => i.key).filter((k) => {
+    const now = checked.includes(k);
+    return now === before.includes(k) ? !hidden.has(k) : now;
+  });
+}
+
 /** La nouvelle liste à enregistrer : les blocs d'une autre origine sont gardés tels quels. */
 export function mergeHomeItems(blocks: Saved | null | undefined, visible: readonly string[]) {
   return [
