@@ -309,7 +309,11 @@ export default async function QualitePage({
               )}
             </Card>
             <Card>
-              <CardTitle hint="30 derniers jours">Derniers contrôles</CardTitle>
+              <CardTitle
+                hint={checks.length > 100 ? `les 100 derniers sur ${checks.length} en 30 jours` : "30 derniers jours"}
+              >
+                Derniers contrôles
+              </CardTitle>
               {!checks.length ? (
                 <EmptyState title="Aucun contrôle">Rien pour l&apos;instant.</EmptyState>
               ) : (

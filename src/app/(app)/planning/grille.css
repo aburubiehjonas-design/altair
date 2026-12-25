@@ -23,6 +23,11 @@
   [data-shift-id]:hover > .pl-edge { opacity: 1; }
   @media (pointer: coarse) { .pl-edge { opacity: 1; } }
   .pl-add { @apply mt-auto self-start rounded px-1 text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg; }
+  /* Sélection en cours : ni « + » ni « Coller » dans les cases, une case à cocher à gauche de chaque shift. */
+  main:has([data-selection-bar]) :is(.pl-add, [data-paste]) { display: none; }
+  .pl-pick { cursor: pointer; padding-left: 26px; }
+  /* Au doigt, la case à cocher fait 24 px (globals.css). */
+  @media (pointer: coarse) { .pl-pick { padding-left: 34px; } }
   td:hover .pl-add, .pl-add:focus { opacity: 1; }
   .pl-add::before {
     content: "";

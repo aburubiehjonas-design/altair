@@ -603,7 +603,8 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
 /** Rythme d'écriture de l'activité d'une session (jamais une écriture par requête). */
 export const SEEN_EVERY_MS = 5 * 60_000;
 
-export async function getSession(token: string, dbx: DB = defaultDb) {
+/** `veille` : page relue toute seule sur un écran laissé ouvert. Ce n'est pas une activité : la session n'est pas prolongée. */
+export async function getSession(token: string, dbx: DB = defaultDb, veille = false) {
   // Sans isolation : une session se lit par son seul jeton. Relue dans une requête déjà liée à un restaurant (rendu après une
   // action, retour de l'administrateur depuis un client), le compte peut ne pas en être membre (RLS, migration 0291).
   const [row] = await withoutTenant(() =>
@@ -615,6 +616,7 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
       .limit(1),
   );
   if (!row || row.user.disabledAt) return null;
+  if (veille) return row;
   // Dernière activité, pour « Appareils connectés » : au plus une écriture toutes les 5 minutes par session, et jamais une page
   // refusée si l'écriture échoue.
   const stale = () => Date.now() - (row.session.lastSeenAt ?? row.session.createdAt).getTime() > SEEN_EVERY_MS;

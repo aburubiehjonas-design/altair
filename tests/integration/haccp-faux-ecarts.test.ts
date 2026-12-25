@@ -106,4 +106,12 @@ describe("écarts déjà ouverts à tort", () => {
       .where(eq(schema.auditLog.action, "haccp_corrective.close_false_gap"));
     expect(journal.map((j) => j.entityId)).toEqual([faux]);
   });
+
+  it("C01-209 : un vrai oubli ne devient pas « à tort » quand le frigo passe ensuite à un relevé, ou n'est plus suivi", async () => {
+    const base = { establishmentId: est, tempMin: "0", tempMax: "4", kind: "refrigerateur" as const, name: "Frigo" };
+    await saveEquipment(A.ctx, frigo, { ...base, readingsPerDay: 1 });
+    expect(await falseReadingGaps(A.ctx, est)).toEqual([]);
+    await saveEquipment(A.ctx, frigo, { ...base, readingsPerDay: 1, tempTracked: false });
+    expect(await falseReadingGaps(A.ctx, est)).toEqual([]);
+  });
 });

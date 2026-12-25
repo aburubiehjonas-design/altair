@@ -241,6 +241,21 @@ describe("fiches de poste", () => {
     expect(made).toHaveLength(1);
     await archiveJobSheet(A.ctx, made[0]!.id);
   });
+  it("même version, même date : l'équipe changée ou une fiche retirée puis remise ne la bougent pas (C05-074)", async () => {
+    const f = { establishmentId: est, title: "Écailler", team: "Cuisine", mission: "Ouvrir les huîtres." };
+    const { id } = await saveJobSheet(A.ctx, f);
+    const old = new Date("2026-03-02T10:00:00Z");
+    await db.update(schema.jobSheets).set({ updatedAt: old }).where(eq(schema.jobSheets.id, id));
+    await saveJobSheet(A.ctx, { ...f, team: "Salle" }, id);
+    await archiveJobSheet(A.ctx, id);
+    await restoreJobSheet(A.ctx, id);
+    expect(await getJobSheet(A.ctx, id)).toMatchObject({ team: "Salle", version: 1, updatedAt: old });
+    await saveJobSheet(A.ctx, { ...f, mission: "Ouvrir et dresser les huîtres." }, id);
+    const s = await getJobSheet(A.ctx, id);
+    expect(s.version).toBe(2);
+    expect(s.updatedAt.getTime()).toBeGreaterThan(old.getTime());
+    await archiveJobSheet(A.ctx, id);
+  });
   it("un poste ne va qu'à une fiche, une fiche vide est refusée", async () => {
     const f = { establishmentId: est, title: "Voiturier", team: "Salle", mission: "Porter les plats." };
     await expect(saveJobSheet(A.ctx, { ...f, positions: ["serveur"] })).rejects.toThrow(/déjà rattaché/);

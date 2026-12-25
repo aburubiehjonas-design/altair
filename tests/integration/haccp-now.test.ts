@@ -282,3 +282,40 @@ describe("À faire maintenant (v0.383)", () => {
     await expect(saveWitnessSamples(B.ctx, est, false)).rejects.toThrow();
   });
 });
+
+describe("Tournée du matin oubliée (C01-212)", () => {
+  it("le relevé du soir, fait à l'heure, ne déclenche pas de rappel pour le soir", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Soir SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soir" })).id;
+    const f = (
+      await saveEquipment(A.ctx, null, {
+        establishmentId: e,
+        name: "Frigo bar",
+        kind: "refrigerateur",
+        tempMin: "0",
+        tempMax: "4",
+        readingsPerDay: 2,
+      })
+    ).id;
+    // Créé la veille : le jour du test est une journée entière.
+    await db.execute(sql`UPDATE equipment SET created_at = '2026-12-13T09:00:00Z' WHERE id = ${f}`);
+    await recordTemperatures(
+      A.ctx,
+      {
+        establishmentId: e,
+        entries: [{ equipmentId: f, temperature: "3", clientRef: "5b0b6f0e-1c1a-4d7e-9b44-2f6a1c3d9e12" }],
+        offline: { readAt: at("19:05").toISOString() },
+      },
+      db,
+      at("19:06"),
+    );
+    const n = await haccpNow(A.ctx, e, at("19:40"));
+    expect(n.tasks.map((t) => [t.key, t.state])).toEqual([["releve:11:00", "en_retard"]]);
+    await runHaccpLateAlerts(at("19:40"));
+    const keys = await db
+      .select({ k: schema.haccpLateAlerts.taskKey })
+      .from(schema.haccpLateAlerts)
+      .where(eq(schema.haccpLateAlerts.establishmentId, e));
+    expect(keys.map((x) => x.k)).toEqual(["releve:11:00"]);
+  });
+});

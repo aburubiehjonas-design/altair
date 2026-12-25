@@ -20,6 +20,8 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ServiceForm } from "./service-form";
 import { BookingDay, BookingRow, CancelledRow } from "./booking-rows";
 import { AddBooking } from "./booking-form";
+import { googleListingInfo } from "@/lib/services/marketing/seo";
+import { closedButBookable, closedStatus, upcomingSpecialDays } from "@/lib/seo/opening-ld";
 import { ClosedDays } from "./closed-days";
 import { googleButtonAction, openPageAction, servicesAction } from "./actions";
 
@@ -59,14 +61,19 @@ export default async function ReservationsGooglePage({
   const canSettings = hasPermission(s.ctx, "reservations.settings");
   const canPlace = canSettings && hasPermission(s.ctx, "marketing.manage");
   const canManage = hasPermission(s.ctx, "reservations.manage");
-  const [services, online, button, upcoming, clients, exceptions] = await Promise.all([
+  const [services, online, button, upcoming, clients, exceptions, listing] = await Promise.all([
     listServices(s.ctx, est.id),
     getOnlineSettings(s.ctx, est.id),
     getGoogleButton(s.ctx, est.id, origin),
     upcomingReservations(s.ctx, est.id, today),
     bookingClients(s.ctx, est.id, today),
     upcomingExceptions(s.ctx, est.id, today),
+    googleListingInfo(s.ctx.organizationId, est.id),
   ]);
+  // Fermé sur la fiche Google mais encore réservable : le client trouverait porte close.
+  const closedOnGoogle = online.enabled
+    ? closedButBookable(upcomingSpecialDays(listing?.specialDays, today), services, exceptions)
+    : [];
   const pageUrl = online.token ? `${origin}/reserver/${online.token}` : null;
   const covers = upcoming.days.reduce((a, d) => a + d.covers, 0);
   const bySource = (list: typeof upcoming.days) =>
@@ -300,7 +307,19 @@ export default async function ReservationsGooglePage({
                 exceptions={exceptions}
                 services={services.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
                 manage={canSettings}
+                closedOnGoogle={closedOnGoogle}
               />
+            )}
+            {online.enabled && closedStatus(listing?.openStatus) && (
+              <div className="mt-3" data-google-closed>
+                <Alert tone="warning" title="Votre fiche Google indique que le restaurant est fermé.">
+                  La page de réservation accepte encore des clients : fermez-la ici, ou corrigez votre fiche dans{" "}
+                  <Link href={`/referencement?e=${est.id}`} className="text-accent underline">
+                    Référencement
+                  </Link>
+                  .
+                </Alert>
+              </div>
             )}
             {online.enabled && pageUrl && (
               <p className="mt-3 text-sm">
