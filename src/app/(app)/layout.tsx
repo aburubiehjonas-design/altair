@@ -56,11 +56,7 @@ import { headers, cookies } from "next/headers";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { listEstablishments } from "@/lib/services/account/structure";
-import {
-  ESTABLISHMENT_COOKIE,
-  PAGE_ESTABLISHMENT_HEADER,
-  rememberedEstablishment,
-} from "@/lib/web/establishment-choice";
+import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { NavCategoriesProvider } from "@/components/shell/crumb-trail";
@@ -625,11 +621,9 @@ async function restaurantChoices(
   const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const others = s.orgs.filter((o) => o.id !== s.org.id);
   if (ests.length < 2 && !others.length) return null;
-  // L'en-tête montre le restaurant de la page (« ?e= », UX-10), sinon le choix retenu.
+  // Choix retenu ; le restaurant de la page (« ?e= », UX-10) passe devant dans `RestaurantSwitcher`, qui suit l'adresse.
   const ids = ests.map((e) => e.id);
-  const remembered =
-    rememberedEstablishment((await headers()).get(PAGE_ESTABLISHMENT_HEADER), ids) ??
-    rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ids);
+  const remembered = rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ids);
   const groups: RestaurantGroup[] = [
     {
       label: s.org.name,

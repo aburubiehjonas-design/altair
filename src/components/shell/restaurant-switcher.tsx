@@ -1,7 +1,9 @@
 "use client";
-import { useRef } from "react";
+import { useRef, type ComponentProps } from "react";
+import { useSearchParams } from "next/navigation";
 import { Store } from "lucide-react";
 import { useCurseurRendu } from "@/lib/react/curseur-rendu";
+import { restaurantAffiche } from "@/lib/web/establishment-choice";
 import { listeAuClavier } from "@/lib/web/liste-au-clavier";
 
 export type RestaurantOption = { value: string; label: string };
@@ -12,7 +14,18 @@ export type RestaurantGroup = { label: string; options: RestaurantOption[] };
  * seul compte. Le choix s'applique aussitôt et reste retenu.
  */
 /** Site (audit UX lot 2c, UX-10) : le même bouton dans l'en-tête ; `compact` le resserre au téléphone. */
-export function RestaurantSwitcher({
+export function RestaurantSwitcher(props: ComponentProps<typeof Liste>) {
+  // L'en-tête n'est pas redessiné par un lien : sans cette lecture, il gardait l'ancien restaurant sur les données d'un
+  // autre (audit 360°, C11-086). `key` : la liste repart du bon choix.
+  const current = restaurantAffiche(
+    useSearchParams().get("e"),
+    props.current,
+    props.groups.flatMap((g) => g.options.map((o) => o.value)),
+  );
+  return <Liste key={current} {...props} current={current} />;
+}
+
+function Liste({
   action,
   current,
   groups,
