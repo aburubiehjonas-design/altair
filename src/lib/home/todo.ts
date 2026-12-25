@@ -168,6 +168,12 @@ export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoT
   );
 }
 
+/** Le moment de la journée a-t-il départagé des tâches ? Les urgences ont leur ordre fixe et ne comptent pas. */
+export const sortedByMoment = (tasks: readonly TodoTask[]) => {
+  const rest = tasks.filter((t) => t.level !== "urgent");
+  return rest.some((t) => rest.some((o) => o.level === t.level && o.module !== t.module));
+};
+
 /** Choix « J'ai … » de l'accueil, en minutes ; null = tout afficher. */
 export const TIME_CHOICES: readonly { minutes: number | null; label: string }[] = [
   { minutes: 15, label: "15 min" },
@@ -273,15 +279,29 @@ const RH_ACTION: Record<string, string> = {
   visites: "Convoquer",
 };
 
+/**
+ * Mêmes alertes que le suivi RH, dites sans jargon sur l'accueil (C08-157) : « CP N-1 » et « Bande d'heures ≠ 0 » ne parlent
+ * qu'à la paie, et « rien n'est bloqué » contredisait « Urgent ».
+ */
+const RH_PLAIN: Record<string, (i: WatchItem) => Partial<Pick<WatchItem, "title" | "detail">>> = {
+  "cp-n1": (i) => ({ title: i.title.replace(/^CP N-1 /, "Congés de l'an dernier ") }),
+  bande: () => ({ title: "Compteurs d'heures à solder au 31/12" }),
+  "planning-alertes": (i) => ({
+    title: "Alertes sur le planning de la semaine",
+    detail: i.detail.replace(/ : à regarder, rien n'est bloqué$/, ""),
+  }),
+};
+
 /** Une alerte RH devient une tâche : rouge = urgent, orange = cette semaine, bleu = quand vous avez le temps. */
 export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
   const kind = item.key.split("-")[0] === "cp" ? "cp-n1" : item.key.split("-")[0]!;
+  const said = { ...item, ...RH_PLAIN[item.key]?.(item) };
   return {
     key: `rh-${item.key}${suffix}`,
     module: "rh",
     level: item.severity === "rouge" ? "urgent" : item.severity === "orange" ? "semaine" : "temps",
-    title: item.title,
-    detail: item.detail,
+    title: said.title,
+    detail: said.detail,
     date: item.date ?? null,
     amount: null,
     minutes: RH_MINUTES[kind] ?? 5,
