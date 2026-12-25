@@ -21,6 +21,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
 import { pushTag } from "@/lib/notify/priority";
 import { DomainError } from "@/lib/errors";
+import { assertNotAssistance, inAssistance } from "@/lib/services/core/assistance-guard";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class FeedbackError extends DomainError {}
@@ -516,6 +517,9 @@ export async function listNotifications(
  */
 export async function markNotificationsRead(ctx: AccessContext, ids?: readonly string[], dbx: DB = defaultDb) {
   if (ids && !ids.length) return;
+  // Assistance ALTAIR : la page s'ouvre sans rien marquer lu, sinon la personne ne verrait jamais ses alertes (C13-136).
+  if (ids && inAssistance()) return;
+  assertNotAssistance((m) => new FeedbackError(m));
   const N = schema.notifications;
   await dbx
     .update(N)
@@ -535,7 +539,7 @@ export async function markNotificationsRead(ctx: AccessContext, ids?: readonly s
  * d'une autre société de la personne que celle ouverte à l'écran : seul son destinataire compte.
  */
 export async function markTouchedNotification(userId: string, id: string, dbx: DB = defaultDb): Promise<number> {
-  if (!isUuid(id)) return 0;
+  if (!isUuid(id) || inAssistance()) return 0;
   const N = schema.notifications;
   return withoutTenant(async () => {
     const [n] = await dbx
@@ -569,6 +573,7 @@ export async function deleteNotifications(ctx: AccessContext, ids: readonly stri
   const N = schema.notifications;
   const valid = ids.filter(isUuid).slice(0, 2000);
   if (!valid.length) return 0;
+  assertNotAssistance((m) => new FeedbackError(m));
   await forgetWaitingPush(dbx, ctx, valid);
   const gone = await dbx
     .delete(N)
@@ -596,6 +601,7 @@ async function forgetWaitingPush(dbx: DB | Tx, ctx: AccessContext, ids?: string[
 
 /** « Tout supprimer » : efface toutes MES notifications de la cloche (jamais celles des autres). Renvoie le nombre effacé. */
 export async function clearNotifications(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new FeedbackError(m));
   const N = schema.notifications;
   return dbx.transaction(async (tx) => {
     await forgetWaitingPush(tx, ctx);
