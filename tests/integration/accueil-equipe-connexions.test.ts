@@ -1,6 +1,6 @@
 /** Audit 360°, chantier 08, tour 13 : planning à publier, pointages, transport et comptes en panne dans « À faire ». Fictif. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { brokenConnections } from "@/lib/services/account/connect";
@@ -166,6 +166,18 @@ describe("comptes reliés en panne", () => {
       ["pennylane", ["Accueil Fictif"]],
       ["google", []],
     ]);
+    // Accès refusé : ALTAIR ne réessaie pas seul, la première erreur suffit (C08-172).
+    await connection("gmail", { status: "error" });
+    await connection("meta_ads", { establishmentId: est, autoSync: true, status: "error" });
+    await connection("club_groupes", { establishmentId: est, status: "error" });
+    const keys = async (ctx: AccessContext) =>
+      (await brokenConnections(ctx, [est], ["marketing"])).map((c) => c.key).sort();
+    expect(await keys(A.ctx)).toEqual(["club", "gmail", "google", "meta_ads"]);
+    // La boîte d'envoi sert à tous les restaurants : qui n'en voit qu'un ne peut pas la relier.
+    expect(await keys({ ...A.ctx, establishmentIds: [est] })).toEqual(["club", "google", "meta_ads"]);
+    await db
+      .delete(schema.integrationConnections)
+      .where(inArray(schema.integrationConnections.provider, ["gmail", "meta_ads", "club_groupes"]));
     // Module non coché : le compte ne sert plus, on n'en parle pas.
     expect(await brokenConnections(A.ctx, [est], ["haccp"])).toEqual([]);
   });
