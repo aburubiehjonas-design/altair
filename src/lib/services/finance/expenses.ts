@@ -31,7 +31,7 @@ import {
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -170,6 +170,7 @@ export async function deleteExpense(ctx: AccessContext, input: { id: string; rea
   assertPermission(ctx, "expenses.delete");
   const reason = motifSaisi(input.reason);
   if (reason.length < 3) throw new DomainError("Un motif de suppression est obligatoire.");
+  if (!isUuid(input.id)) throw new NotFoundError("Charge introuvable.");
   const [before] = await dbx
     .select()
     .from(schema.expenseEntries)
