@@ -12,7 +12,7 @@ import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { soldQuantitiesUnchecked } from "@/lib/services/purchasing/sales-recipes";
-import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/products";
+import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { yearCounters } from "@/lib/services/finance/month-close";

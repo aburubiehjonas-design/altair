@@ -3,7 +3,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
-import { archiveCleaning, recordCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { archiveCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;

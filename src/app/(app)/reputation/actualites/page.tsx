@@ -7,14 +7,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
 import { TOPIC_LABELS, sourceLabel, statusInfo } from "@/lib/google-posts/rules";
-import {
-  accessState,
-  googlePostQueue,
-  isStoppedGooglePost,
-  listGooglePosts,
-  groupBlocked,
-  publishReadiness,
-} from "@/lib/services/marketing/google-posts";
+import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { googlePostQueue, isStoppedGooglePost, listGooglePosts } from "@/lib/services/marketing/google-posts";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";

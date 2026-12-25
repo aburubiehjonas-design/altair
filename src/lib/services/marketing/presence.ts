@@ -21,7 +21,7 @@ import { percentFigure } from "@/lib/reports/closing";
 import { alertSummary, isCopyField, presenceReport, type CopyField } from "@/lib/seo/presence";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { getVisibility } from "./visibility";
-import { getFacebookPage, getMetaStatus } from "./social";
+import { getFacebookPage, getMetaStatus } from "./social-connexion";
 import { GOOGLE_LISTING_PROVIDER } from "./google-review-cleanup";
 import { SeoError } from "./seo";
 

@@ -30,7 +30,8 @@ import {
   saveGoogleFiche,
   searchGoogleCategories,
 } from "@/lib/services/marketing/google-fiche-edit";
-import { SocialError, syncFacebookHours } from "@/lib/services/marketing/social";
+import { SocialError } from "@/lib/services/marketing/social-commun";
+import { syncFacebookHours } from "@/lib/services/marketing/social-page";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm, asText } from "@/lib/web/action-args";
 

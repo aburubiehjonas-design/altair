@@ -24,7 +24,7 @@ import {
   type ProfitGranularity,
 } from "@/lib/finance";
 import { getOperatingResult, getTicketMetrics } from "@/lib/services/steering/reporting";
-import { LOSS_REASONS } from "@/lib/services/purchasing/products";
+import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";

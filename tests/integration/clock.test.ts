@@ -3,16 +3,11 @@ import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
-import {
-  addManualEvent,
-  applyToPlanning,
-  approveEvent,
-  cancelEvent,
-  dayBoard,
-  punch,
-  punchOffline,
-  weekBoard,
-} from "@/lib/services/team/clock";
+import { addManualEvent, approveEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning } from "@/lib/services/team/clock-validation";
+import { dayBoard, weekBoard } from "@/lib/services/team/clock-tableaux";
+import { punch } from "@/lib/services/team/clock";
+import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";

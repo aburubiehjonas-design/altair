@@ -1,7 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { fileFailure } from "@/lib/http/file-failure";
-import { readGooglePostImage } from "@/lib/services/marketing/google-posts";
+import { readGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
 
 /** Image d'une actualité Google : servie seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {

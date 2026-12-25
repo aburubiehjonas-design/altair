@@ -8,7 +8,8 @@ import { collectStream, zipStream } from "@/lib/files/zip";
 import { exportOrganizationData } from "@/lib/services/account/organization-export";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { clockEventPhoto, clockEventSignature, punch, purgeExpiredPunchProofs } from "@/lib/services/team/clock";
+import { clockEventPhoto, clockEventSignature, purgeExpiredPunchProofs } from "@/lib/services/team/clock-preuves";
+import { punch } from "@/lib/services/team/clock";
 import {
   deplacerPreuves,
   entretenirDossierPreuves,

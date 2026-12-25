@@ -7,12 +7,11 @@ import {
   archiveCleaning,
   cleaningPlan,
   deleteCleaning,
-  recordCleaning,
-  saveChecklistTemplate,
   saveCleaningTask,
   saveZone,
-  submitChecklist,
-} from "@/lib/services/haccp/haccp-routines";
+} from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { saveChecklistTemplate, submitChecklist } from "@/lib/services/haccp/haccp-listes-controle";
 import { haccpNow, saveClosure, saveHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

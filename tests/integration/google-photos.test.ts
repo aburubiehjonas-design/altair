@@ -9,11 +9,9 @@ import { createCanvas } from "@napi-rs/canvas";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { uploadMedia } from "@/lib/services/marketing/media";
-import {
-  generateGooglePostDrafts,
-  googlePhotoLibrary,
-  saveGooglePostSettings,
-} from "@/lib/services/marketing/google-posts";
+import { generateGooglePostDrafts } from "@/lib/services/marketing/google-posts-brouillons";
+import { googlePhotoLibrary } from "@/lib/services/marketing/google-posts-visuels";
+import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const G = schema.googlePosts,

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SocialError } from "@/lib/services/marketing/social";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
   copyPostToEstablishments,
   replyToPostComment,

@@ -30,7 +30,9 @@ import { ALLERGENS } from "@/lib/recipes/allergens";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "@/lib/services/purchasing/recipes";
 import { listInvoices, listSuppliers, purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
-import { LOSS_REASONS, listLosses, stockLevels } from "@/lib/services/purchasing/products";
+import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
+import { listLosses } from "@/lib/services/purchasing/stocks-pertes";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import {
   LIGNES_MAX,
   SITES_MAX,

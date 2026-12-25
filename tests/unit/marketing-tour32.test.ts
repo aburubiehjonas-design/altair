@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ChoixRestaurant, PASTILLES_MAX } from "@/components/ui/choix-restaurant";
-import { groupBlocked } from "@/lib/services/marketing/google-posts";
+import { groupBlocked } from "@/lib/services/marketing/google-posts-reglages";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/referencement",
