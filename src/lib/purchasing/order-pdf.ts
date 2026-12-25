@@ -6,6 +6,7 @@
  * commentaire et pied « numéro · établi via ALTAIR » + « page x / y ».
  * Montants : chaînes décimales déjà calculées par le service (aucun flottant).
  */
+import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { readFile } from "node:fs/promises";
@@ -95,24 +96,25 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   doc.setProducer("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, d, reg, bold);
   const png = await altairLogo();
   const logo: PDFImage | null = png ? await doc.embedPng(png).catch(logged("order-pdf", null)) : null;
   const charset = new Set(reg.getCharacterSet());
   const clean = (t: string) =>
     [...pdfCompose(t).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-")]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
+      .map((c) => (charset.has(c.codePointAt(0)!) || canDraw(reg, c) ? c : pdfFallback(c, charset)))
       .join("");
   const pages: PDFPage[] = [];
   let page!: PDFPage;
   let y = 0;
   const text = (t: string, x: number, yy: number, size: number, font: PDFFont = reg, color = INK) =>
-    page.drawText(clean(t), { x, y: yy, size, font, color });
+    drawText(page, clean(t), { x, y: yy, size, font, color });
   const right = (t: string, xr: number, yy: number, size: number, font: PDFFont = reg, color = INK) =>
-    text(t, xr - font.widthOfTextAtSize(clean(t), size), yy, size, font, color);
+    text(t, xr - textWidth(font, clean(t), size), yy, size, font, color);
   const fit = (t: string, font: PDFFont, size: number, w: number) => {
     let s = clean(t);
-    if (font.widthOfTextAtSize(s, size) <= w) return s;
-    while (s.length > 1 && font.widthOfTextAtSize(`${s}...`, size) > w) s = s.slice(0, -1);
+    if (textWidth(font, s, size) <= w) return s;
+    while (s.length > 1 && textWidth(font, `${s}...`, size) > w) s = s.slice(0, -1);
     return `${s}...`;
   };
   const W = A4.w - 2 * M.x;
@@ -260,8 +262,8 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   pages.forEach((p, i) => {
     p.drawLine({ start: { x: M.x, y: 40 }, end: { x: A4.w - M.x, y: 40 }, thickness: 0.5, color: RULE });
     const t = `${i + 1} / ${pages.length}`;
-    p.drawText(t, { x: A4.w - M.x - reg.widthOfTextAtSize(t, 8), y: 26, size: 8, font: reg, color: INK });
-    p.drawText(clean(`${d.number} · Établi via ALTAIR pour ${d.delivery.name}`).slice(0, 110), {
+    drawText(p, t, { x: A4.w - M.x - textWidth(reg, t, 8), y: 26, size: 8, font: reg, color: INK });
+    drawText(p, clean(`${d.number} · Établi via ALTAIR pour ${d.delivery.name}`).slice(0, 110), {
       x: M.x,
       y: 26,
       size: 7.5,

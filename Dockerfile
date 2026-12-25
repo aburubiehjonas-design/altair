@@ -48,7 +48,7 @@ ARG APT_SEMAINE=local
 # v0.665 : LibreOffice sans interface (MPL-2.0, accord de Jonas du 20/12/2026) pour Word, Excel, PowerPoint ↔ PDF.
 RUN echo "correctifs ${APT_SEMAINE}" && apt-get update \
  && apt-get -y upgrade \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-spa tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-ara poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fontconfig \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-spa tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-ara poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fonts-droid-fallback fontconfig \
     libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
