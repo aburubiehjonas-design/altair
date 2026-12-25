@@ -15,6 +15,8 @@ export interface Definition {
   formule?: string;
   source?: { label: string; url: string };
   page?: { href: string; label: string };
+  /** Absent : la réponse est sûre. « partielle » : elle dit ce qu'elle ne peut pas affirmer. */
+  certitude?: "sure" | "partielle";
 }
 
 interface Entree extends Definition {
@@ -193,7 +195,12 @@ export function definir(texte: string): Definition | null {
   if (/(?<= |^)c est quoi (?:mon|ma|mes|notre|nos)(?= )/.test(texte)) return null;
   // « C'est quoi le ticket moyen le soir ? » : un moment précis demande le chiffre.
   if (/ (?:le |au |du )?(?:midi|soir)$/.test(texte)) return null;
-  return DEFINITIONS.find((d) => d.mots.test(texte)) ?? null;
+  // « C'est quoi le ticket moyen de samedi ? » : une date demande le chiffre, quand ALTAIR a une page qui le montre.
+  const date =
+    / (?:de |du |d |ce |cette |la |le |en )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|hier|aujourd hui|semaine|mois|annee|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: (?:derniere?|passee?|en cours|\d{4}))?$/.test(
+      texte,
+    );
+  return DEFINITIONS.find((d) => d.mots.test(texte) && !(date && d.page)) ?? null;
 }
 
 /** Mots d'une question de droit : « un salarié peut travailler combien d'heures par jour » n'est pas une question de ventes. */
