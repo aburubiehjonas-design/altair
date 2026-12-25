@@ -708,8 +708,14 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     white-space: normal !important;
   }
   & > :not(thead) > tr > :first-child,
-  & > :not(thead) > tr > [colspan] {
+  & > :not(thead) > tr > [colspan],
+  & > :not(thead) > tr > :has(form :is(input:not([type="hidden"]), select, textarea)) {
     grid-column: 1 / -1;
+  }
+  /* Un bouton ne se coupe jamais au milieu d'un mot : « Supprimer » s'écrivait « S / u / p » (C19-221). */
+  & > :not(thead) > tr > * button {
+    flex-shrink: 0;
+    overflow-wrap: normal;
   }
   & > :not(thead) > tr > :first-child {
     font-weight: 500;
