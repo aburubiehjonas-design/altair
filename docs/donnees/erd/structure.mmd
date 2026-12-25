@@ -1,4 +1,13 @@
 erDiagram
+  change_marks {
+    bigint id PK
+    uuid organization_id
+    text source
+    uuid scope
+    date day_from
+    date day_to
+    timestamptz created_at
+  }
   client_measures {
     uuid id PK
     timestamptz created_at

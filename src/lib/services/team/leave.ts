@@ -7,6 +7,7 @@ import { seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy"
 import { trouve } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
+import { LectureParPortee } from "@/lib/cache/empreinte";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
@@ -103,6 +104,69 @@ function groupByDay<T extends { employeeId: string | null }>(rows: readonly T[],
   return out;
 }
 
+/** Jours travaillés gardés par salarié : quatre mille salariés par processus. */
+const KEPT_WORKED = new LectureParPortee<readonly (readonly [day: string, minutes: number])[]>(
+  ["shifts", "clock_events"],
+  4000,
+);
+
+/**
+ * Minutes travaillées de chaque jour depuis l'embauche, par salarié. Tout l'historique est nécessaire (C02-040) : il n'est
+ * relu que pour un salarié dont un service ou un pointage a changé (audit vitesse 360°, C10-053).
+ */
+function workedDays(org: string, ids: string[], today: string, dbx: DB) {
+  return KEPT_WORKED.lire(dbx, org, today, ids, async (some) => {
+    const s = schema.shifts,
+      e = schema.clockEvents;
+    const [shifts, events] = await Promise.all([
+      dbx
+        .select({
+          employeeId: s.employeeId,
+          establishmentId: s.establishmentId,
+          date: s.date,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          breakMinutes: s.breakMinutes,
+          actualStart: s.actualStart,
+          actualEnd: s.actualEnd,
+          actualBreakMinutes: s.actualBreakMinutes,
+          noShow: s.noShow,
+          validatedAt: s.validatedAt,
+        })
+        .from(s)
+        .where(and(eq(s.organizationId, org), inArray(s.employeeId, some), lte(s.date, today))),
+      dbx
+        .select({
+          employeeId: e.employeeId,
+          establishmentId: e.establishmentId,
+          day: e.day,
+          kind: e.kind,
+          at: e.at,
+          status: e.status,
+        })
+        .from(e)
+        .where(and(eq(e.organizationId, org), inArray(e.employeeId, some), lte(e.day, today)))
+        .orderBy(asc(e.at)),
+    ]);
+    const shiftsOf = groupByDay(shifts, (x) => x.date),
+      eventsOf = groupByDay(events, (x) => x.day);
+    return new Map(
+      some.map((id) => {
+        const mine = shiftsOf.get(id) ?? new Map<string, typeof shifts>(),
+          ev = eventsOf.get(id) ?? new Map<string, typeof events>();
+        const days = [...new Set([...mine.keys(), ...ev.keys()])].sort().flatMap((day) => {
+          const minutes = dayMinutesAcross(mine.get(day) ?? [], ev.get(day) ?? [], {
+            plannedFallback: "published",
+            published: false,
+          });
+          return minutes > 0 ? [[day, minutes] as const] : [];
+        });
+        return [id, days] as const;
+      }),
+    );
+  });
+}
+
 /** Calcule les compteurs d'une liste de salariés (déjà autorisés). */
 async function computeFor(
   ctx: AccessContext,
@@ -121,7 +185,12 @@ async function computeFor(
       .where(and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, ids)))
       .orderBy(asc(schema.employeeContracts.startDate)),
     dbx
-      .select()
+      .select({
+        employeeId: schema.planningAbsences.employeeId,
+        date: schema.planningAbsences.date,
+        kind: schema.planningAbsences.kind,
+        part: schema.planningAbsences.part,
+      })
       .from(schema.planningAbsences)
       .where(and(eq(schema.planningAbsences.organizationId, org), inArray(schema.planningAbsences.employeeId, ids))),
     dbx
@@ -143,34 +212,12 @@ async function computeFor(
   // Chaque semaine suit le réglage du restaurant où le salarié était, ce mois-là (C02-098).
   const mayCredit = (p: (typeof people)[number]) =>
     [p.establishmentId, ...transfers.filter((t) => t.employeeId === p.id).map((t) => t.from)].some(rules.everRest);
-  const rcIds = people.filter(mayCredit).map((p) => p.id);
-  const [shifts, events] = rcIds.length
-    ? await Promise.all([
-        dbx
-          .select()
-          .from(schema.shifts)
-          .where(
-            and(
-              eq(schema.shifts.organizationId, org),
-              inArray(schema.shifts.employeeId, rcIds),
-              lte(schema.shifts.date, today),
-            ),
-          ),
-        dbx
-          .select()
-          .from(schema.clockEvents)
-          .where(
-            and(
-              eq(schema.clockEvents.organizationId, org),
-              inArray(schema.clockEvents.employeeId, rcIds),
-              lte(schema.clockEvents.day, today),
-            ),
-          )
-          .orderBy(asc(schema.clockEvents.at)),
-      ])
-    : [[], []];
-  const shiftsOf = groupByDay(shifts, (s) => s.date),
-    eventsOf = groupByDay(events, (e) => e.day);
+  const worked = await workedDays(
+    org,
+    people.filter(mayCredit).map((p) => p.id),
+    today,
+    dbx,
+  );
 
   return people.map((p) => {
     const st = settings.get(p.establishmentId) ?? DEFAULT_LEAVE_SETTINGS;
@@ -185,15 +232,8 @@ async function computeFor(
       .map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason }));
     const weeks: RcWeek[] = [];
     if (mayCredit(p)) {
-      const mine = shiftsOf.get(p.id) ?? new Map<string, typeof shifts>(),
-        ev = eventsOf.get(p.id) ?? new Map<string, typeof events>();
       const byWeek = new Map<string, RcWeek & { workedDates: string[] }>();
-      for (const day of [...new Set([...mine.keys(), ...ev.keys()])].sort()) {
-        const minutes = dayMinutesAcross(mine.get(day) ?? [], ev.get(day) ?? [], {
-          plannedFallback: "published",
-          published: false,
-        });
-        if (minutes <= 0) continue;
+      for (const [day, minutes] of worked.get(p.id) ?? []) {
         const monday = mondayOf(day);
         const week = byWeek.get(monday) ?? { monday, workedMin: 0, workedDates: [] };
         week.workedMin += minutes;
