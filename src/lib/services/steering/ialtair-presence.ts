@@ -933,16 +933,16 @@ export const reservations: Reponseur = async (d) => {
   const cherche = nomReserve(d.texte);
   // « Combien de personnes ont annulé ? » : les réservations annulées, que le compte habituel laisse de côté.
   const annulees = /(?<= |^)annul\w*(?= |$)/.test(d.texte);
+  // « Combien de no-shows » : les tables réservées qui ne sont pas venues, depuis le début du mois.
+  const absents = /(?<= |^)(?:no shows?|pas (?:venue?s?|presentee?s?|honoree?s?))(?= |$)/.test(d.texte);
   const lue = d.periode
     ? d.periode
     : cherche
       ? lirePeriode("90 prochains jours", d.today, true)!
-      : annulees
+      : annulees || absents
         ? { ...lirePeriode("ce mois ci", d.today)!, parDefaut: true }
         : periodeDe(d, "reservations");
   const p: PeriodeLue = { ...lue, period: lue.entiere, enCours: false };
-  // « Combien de no-shows » : les tables réservées qui ne sont pas venues.
-  const absents = /(?<= |^)(?:no shows?|pas (?:venue?s?|presentee?s?|honoree?s?))(?= |$)/.test(d.texte);
   // « La plus grosse réservation » : les plus grandes tables d'abord.
   const grosse = /(?<= |^)(?:plus (?:gros(?:se)?s?|grande?s?)|combien .* au plus)(?= |$)/.test(d.texte);
   const R = schema.reservations;

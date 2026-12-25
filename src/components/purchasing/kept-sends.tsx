@@ -3,8 +3,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { ChevronRight, CloudOff } from "lucide-react";
-import { subscribeStored, writeStored } from "@/lib/react/use-stored";
-import { OFFLINE_SEND_PREFIX, keptSends, type KeptSend } from "@/lib/purchasing/offline-send";
+import { readStored, subscribeStored, writeStored } from "@/lib/react/use-stored";
+import { auteurDe, compteOuvert } from "@/lib/web/compte-ouvert";
+import { OFFLINE_SEND_PREFIX, keptSends, readKeptForm, type KeptSend } from "@/lib/purchasing/offline-send";
 
 const TEXT = {
   reception: [
@@ -34,7 +35,14 @@ const read = () => {
 export function KeptSends() {
   const raw = useSyncExternalStore(subscribeStored, read, () => "");
   const pathname = usePathname();
-  const list = useMemo(() => keptSends(raw ? raw.split("\n") : []).filter((k) => k.path !== pathname), [raw, pathname]);
+  const list = useMemo(
+    () =>
+      keptSends(raw ? raw.split("\n") : []).filter(
+        // Saisie d'une autre société ouverte sur le même appareil : son écran n'existe pas ici, elle attend son compte.
+        (k) => k.path !== pathname && auteurDe(readKeptForm(readStored(k.key))?.account, compteOuvert()) !== "ailleurs",
+      ),
+    [raw, pathname],
+  );
   if (!list.length) return null;
   return (
     <ul className="mb-4 space-y-2 print:hidden" data-kept-sends>

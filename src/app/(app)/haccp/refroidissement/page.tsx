@@ -20,7 +20,7 @@ import { loadScope } from "../../scope-data";
 import { cancelProductTempAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime, fmtTime } from "@/lib/format/date-heure";
+import { aMoment, fmtDateTime, fmtTime } from "@/lib/format/date-heure";
 import { CoolingChart } from "./cooling-chart";
 import { MeasureForm, StartCoolingForm, type MethodChoice } from "./cooling-forms";
 import { cancelCoolingPointAction } from "./actions";
@@ -152,14 +152,15 @@ export default async function CoolingPage({
                           </p>
                           <Link
                             href={`/haccp/refroidissement/${p.id}${q}`}
+                            aria-label={`Détail de ${p.productLabel}`}
                             className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-accent underline underline-offset-2"
                           >
                             Détail
                           </Link>
                         </div>
                         <p className="mt-1 text-xs text-muted">
-                          Départ {p.startTemp.replace(".", ",")} °C à {fmtTime(p.startAt)} par {by} · dernière mesure{" "}
-                          {last.temp.replace(".", ",")} °C à {fmtTime(last.at)}
+                          Départ {p.startTemp.replace(".", ",")} °C {aMoment(p.startAt)} par {by} · dernière mesure{" "}
+                          {last.temp.replace(".", ",")} °C {aMoment(last.at)}
                         </p>
                         <div className="my-2">
                           <CoolingChart
@@ -201,7 +202,7 @@ export default async function CoolingPage({
                             <ul className="mt-1 space-y-1">
                               {points.map(({ point: x, by: who }) => (
                                 <li key={x.id} className={x.cancelledAt ? "ligne-annulee line-through" : undefined}>
-                                  {fmtTime(x.measuredAt)} · {x.temperature.replace(".", ",")} °C
+                                  {aMoment(x.measuredAt).replace(/^(à|le) /, "")} · {x.temperature.replace(".", ",")} °C
                                   {x.note ? ` · ${x.note}` : ""} · {who}
                                   {canManage && !x.cancelledAt && (
                                     <div className="no-underline">
@@ -209,6 +210,7 @@ export default async function CoolingPage({
                                         id={x.id}
                                         action={cancelCoolingPointAction}
                                         label="Annuler cette mesure"
+                                        quoi={fmtTime(x.measuredAt)}
                                       />
                                     </div>
                                   )}
@@ -219,7 +221,12 @@ export default async function CoolingPage({
                         )}
                         {canManage && (
                           <div className="mt-2">
-                            <CancelForm id={p.id} action={cancelProductTempAction} label="Annuler le refroidissement" />
+                            <CancelForm
+                              id={p.id}
+                              action={cancelProductTempAction}
+                              label="Annuler le refroidissement"
+                              quoi={p.productLabel}
+                            />
                           </div>
                         )}
                       </li>

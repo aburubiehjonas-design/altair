@@ -14,6 +14,7 @@ import { GoogleReadingAlert } from "@/components/google/reading-alert";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { loadScope } from "../../scope-data";
 import { removedPhotos } from "@/lib/services/marketing/media";
+import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
 import { listingPhotos } from "@/lib/services/marketing/google-listing-photos";
 import { LISTING_CATEGORIES, LISTING_PHOTO_UNSURE, listingCategoryLabel } from "@/lib/google/listing-photos";
 import {
@@ -57,6 +58,12 @@ export default async function GooglePhotosPage({
   const manage = hasPermission(s.ctx, "marketing.manage");
   const removed = manage ? await removedPhotos(s.ctx, est.id) : [];
   const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
+  const awaited = manage
+    ? await photosAwaited(
+        s.ctx,
+        items.map((p) => p.id),
+      )
+    : new Map<string, number>();
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
@@ -188,9 +195,10 @@ export default async function GooglePhotosPage({
                       buttonClass={small}
                       hidden={{ id: p.id }}
                       confirm={
-                        listing.byMedia.get(p.id)?.state === "envoyee"
+                        (listing.byMedia.get(p.id)?.state === "envoyee"
                           ? "Ne plus utiliser cette photo ? Elle reste sur votre fiche Google : vous pourrez l'en retirer en bas de cette page."
-                          : "Retirer cette photo ? Elle ne sera plus utilisée (les actualités déjà préparées la gardent). Vous pourrez la remettre en bas de la page."
+                          : "Retirer cette photo ? Elle ne sera plus proposée. Vous pourrez la remettre en bas de la page.") +
+                        awaitedPhotoWarning(awaited.get(p.id) ?? 0)
                       }
                     />
                   </>

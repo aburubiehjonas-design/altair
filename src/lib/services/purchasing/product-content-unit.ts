@@ -6,6 +6,7 @@ import { D, convertQuantity, resolveItemContent } from "@/lib/finance";
 import { isCountUnit } from "@/lib/purchasing/count-units";
 import { writeAudit } from "@/lib/services/core/audit";
 import { SharedSettingError } from "@/lib/services/core/scope";
+import { moveRecipeDosesUnchecked } from "./recipe-doses";
 import { ProductError } from "@/lib/services/purchasing/products";
 import { lastPricesUnchecked, parisToday } from "@/lib/services/purchasing/stock";
 import { orderPack } from "@/lib/purchasing/pack-count";
@@ -56,9 +57,7 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
     H = schema.supplierOfferPrices,
     L = schema.purchaseOrderLines,
     P = schema.purchaseOrders,
-    S = schema.itemStockSettings,
-    R = schema.recipeLines,
-    V = schema.recipeVersions;
+    S = schema.itemStockSettings;
   const org = ctx.organizationId;
   return dbx.transaction(async (tx) => {
     // Fiche tenue pendant la conversion : un double appui ne multiplie pas deux fois.
@@ -216,34 +215,9 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
       .where(and(eq(S.organizationId, org), eq(S.itemId, item.id)));
 
     // Fiches techniques dosées « 1 bouteille » : l'unité n'existe plus sur le produit, le coût devenait inconnu.
-    const inNew = (quantity: string) => new D(quantity).times(f).toDecimalPlaces(4).toString();
-    const doses = await tx
-      .select({ id: R.id, quantity: R.quantity })
-      .from(R)
-      .where(and(eq(R.organizationId, org), eq(R.itemId, item.id), eq(R.unit, plan.from)));
-    for (const r of doses)
-      await tx
-        .update(R)
-        .set({ quantity: inNew(r.quantity), unit: plan.to })
-        .where(eq(R.id, r.id));
-    const versions = await tx
-      .select({ id: V.id, lines: V.lines })
-      .from(V)
-      .where(
-        and(
-          eq(V.organizationId, org),
-          sql`${V.lines} @> ${JSON.stringify([{ itemId: item.id, unit: plan.from }])}::jsonb`,
-        ),
-      );
-    for (const v of versions)
-      await tx
-        .update(V)
-        .set({
-          lines: v.lines.map((l) =>
-            l.itemId === item.id && l.unit === plan.from ? { ...l, quantity: inNew(l.quantity), unit: plan.to } : l,
-          ),
-        })
-        .where(eq(V.id, v.id));
+    const doses = await moveRecipeDosesUnchecked(tx, org, item.id, plan.from, plan.to, (q) =>
+      new D(q).times(f).toDecimalPlaces(4).toString(),
+    );
 
     await writeAudit(tx, {
       organizationId: org,
@@ -258,7 +232,7 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
         price: newPrice,
         offers: offers.length,
         openLines: linesDone,
-        recipeLines: doses.length,
+        recipeLines: doses,
       },
     });
     return { ...plan, label, offers: offers.length, openLines: linesDone };

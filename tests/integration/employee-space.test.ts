@@ -630,4 +630,35 @@ describe("Compte invité puis retiré, jamais connecté", () => {
     const r = await grantEmployeeAccess(B.ctx, eveB);
     expect(r.token).not.toBeNull();
   });
+
+  it("une demande en attente reste en tête après des dizaines de demandes traitées (appli Planning, tour 34)", async () => {
+    const [old] = await db
+      .insert(schema.absenceRequests)
+      .values({
+        organizationId: A.org.id,
+        employeeId: cook,
+        kind: "conge_paye",
+        startDate: future(300),
+        endDate: future(301),
+        createdBy: cookCtx.userId,
+        createdAt: new Date("2020-01-01T10:00:00Z"),
+      })
+      .returning();
+    await db.insert(schema.absenceRequests).values(
+      Array.from({ length: 40 }, (_, i) => ({
+        organizationId: A.org.id,
+        employeeId: cook,
+        kind: "repos_hebdo" as const,
+        startDate: future(100 + i),
+        endDate: future(100 + i),
+        status: "acceptee" as const,
+        createdBy: cookCtx.userId,
+      })),
+    );
+    const mine = await myAbsenceRequests(cookCtx);
+    const pending = mine.findIndex((m) => m.id === old!.id);
+    expect(pending).toBeGreaterThanOrEqual(0);
+    expect(mine.slice(0, pending).every((m) => m.status === "en_attente")).toBe(true);
+    expect(mine.length).toBeGreaterThan(40);
+  });
 });
