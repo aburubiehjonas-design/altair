@@ -38,7 +38,8 @@ export const motsCherches = (tape: string): string[] =>
     ...new Set(
       tape
         .trim()
-        .split(/\s+|(?<=\p{L})-(?=\p{L})/u)
+        .replace(/(\p{L})-(?=\p{L})/gu, "$1 ")
+        .split(/\s+/)
         .filter(Boolean)
         .map((m) => (/^\p{L}{4,}[sx]$/iu.test(m) ? m.slice(0, -1) : m)),
     ),

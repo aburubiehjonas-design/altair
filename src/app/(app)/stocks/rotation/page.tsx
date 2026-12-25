@@ -55,7 +55,7 @@ export default async function RotationPage({
     <PageHeader
       eyebrow="ALTAIR Stocks"
       title="Rotation du stock"
-      description="Combien de jours chaque produit peut tenir, au rythme de vos dernières ventes. Avec un seuil de surstock, ALTAIR vous prévient quand il y en a trop ; sans seuil, aucune alerte."
+      description="Combien de jours chaque produit peut tenir, au rythme de vos dernières ventes. Avec un seuil de surstock, cette page signale les produits en trop ; sans seuil, rien n'est signalé."
     />
   );
   if (!est)
@@ -131,7 +131,7 @@ export default async function RotationPage({
             <div>
               <Label
                 htmlFor="r-over"
-                aide="Vous êtes prévenu quand le stock d'un produit dure plus longtemps que ce nombre de jours. Vide : aucune alerte."
+                aide="Cette page signale un produit quand son stock dure plus longtemps que ce nombre de jours. Vide : rien n'est signalé."
               >
                 Trop de stock au-delà de (jours)
               </Label>

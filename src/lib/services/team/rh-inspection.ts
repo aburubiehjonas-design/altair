@@ -21,9 +21,17 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
-import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
+import { contractChains, contractKindLabel } from "@/lib/team/hr";
 import { fileSensitivity } from "@/lib/team/file-rules";
-import { exitCell, internRows, isIntern, registerCsv } from "@/lib/team/register-csv";
+import {
+  contractCell,
+  exitCell,
+  internRows,
+  isRegistered,
+  jobCell,
+  qualificationCell,
+  registerCsv,
+} from "@/lib/team/register-csv";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import {
   PACK_DISCLAIMER,
@@ -270,7 +278,7 @@ async function registerPdf(
   today: string,
 ) {
   // RH-004 : les stagiaires vont dans une partie à part (tuteur, lieu de présence).
-  const rows = allRows.filter((r) => !isIntern(r)),
+  const rows = allRows.filter(isRegistered),
     interns = internRows(allRows);
   const blocks: Block[] = [
     { kind: "title", text: "Registre unique du personnel" },
@@ -279,16 +287,16 @@ async function registerPdf(
       kind: "table",
       size: 7,
       columns: [
-        { label: "N°", width: 0.5 },
-        { label: "Nom, prénom", width: 2 },
-        { label: "Sexe", width: 0.5 },
-        { label: "Naissance", width: 1 },
-        { label: "Nationalité", width: 1.1 },
+        { label: "N°", width: 0.4 },
+        { label: "Nom, prénom", width: 1.6 },
+        { label: "Sexe", width: 0.7 },
+        { label: "Naissance", width: 1.3 },
+        { label: "Nationalité", width: 1.3 },
         { label: "Emploi, qualification", width: 2 },
-        { label: "Contrat", width: 0.9 },
-        { label: "Entrée", width: 1 },
-        { label: "Sortie", width: 1 },
-        { label: "Titre de travail", width: 1.6 },
+        { label: "Contrat", width: 1.4 },
+        { label: "Entrée", width: 1.3 },
+        { label: "Sortie", width: 1.3 },
+        { label: "Titre de travail", width: 1.3 },
       ],
       rows: rows.map((r, i) => [
         String(i + 1),
@@ -296,14 +304,8 @@ async function registerPdf(
         r.e.gender ?? "",
         fr(r.e.birthDate),
         r.e.nationality ?? "",
-        [
-          r.c.position,
-          r.c.level ? `niv. ${r.c.level}${r.c.step ? ` éch. ${r.c.step}` : ""}` : "",
-          categoryLabel(r.c.category),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        contractKindLabel(r.c.kind),
+        [jobCell(r), qualificationCell(r)].filter(Boolean).join(" · "),
+        contractCell(r),
         fr(r.entryDate),
         exitCell(r, today),
         permitHidden
@@ -484,9 +486,12 @@ export async function rhInspectionDossier(
   const included: string[] = [];
 
   if (want("registre")) {
-    const register = await personnelRegister(ctx, [c.establishment.id], dbx);
+    const register = (await personnelRegister(ctx, [c.establishment.id], dbx)).filter((r) => r.c.kind !== "dirigeant");
     const rName = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.pdf`], used);
-    generated.push({ name: rName, bytes: await registerPdf(register, c.establishment.name, !sensitive, today) });
+    generated.push({
+      name: rName,
+      bytes: await registerPdf(register, c.establishment.name, !sensitive, today),
+    });
     const rCsv = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.csv`], used);
     generated.push({
       name: rCsv,

@@ -14,6 +14,7 @@ import { BarChart3, ChevronDown, ChevronUp, Info, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { Money, formatEUR, type StripCell } from "@/lib/finance";
 import { fmtHours } from "@/lib/team/planning";
+import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 import { saveDayBudgetValuesAction, savePlanningObjectivesAction } from "@/app/(app)/planning/strip-actions";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -590,16 +591,19 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (useChanged(saved)) setV(saved);
+  // Échap : la sortie de la case qui suit ne doit pas enregistrer ce qui vient d'être abandonné (C02-143).
+  const dropped = useRef(false);
   const save = () => {
-    if (v.trim() === saved) return;
-    const values: Record<string, string> = {};
-    for (const [k, x] of Object.entries(dayInputs)) values[k] = x;
-    values[date] = v.trim();
+    if (dropped.current || v.trim() === saved) {
+      dropped.current = false;
+      setErr(null);
+      return;
+    }
     start(async () => {
-      const r = await saveDayBudgetValuesAction(establishmentId, monday, values);
+      const r = await gesteSansCoupure(saveDayBudgetValuesAction(establishmentId, monday, { [date]: v.trim() }));
       if (!r.ok) {
+        // La saisie reste : une coupure ou une faute de frappe ne fait pas retaper le montant.
         setErr(r.message);
-        setV(saved);
       } else {
         setErr(null);
         router.refresh();
@@ -624,6 +628,7 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
           if (e.key === "Escape") {
+            dropped.current = true;
             setV(saved);
             (e.target as HTMLInputElement).blur();
           }
@@ -663,10 +668,12 @@ type GoalField =
 function PeriodSwitch({ establishmentId, monday, weekNumber, period, month, canManage }: DockProps) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
   const set = (v: "semaine" | "mois") => {
     if (v === period || !canManage) return;
     start(async () => {
-      const r = await savePlanningObjectivesAction(establishmentId, monday, { objectivePeriod: v });
+      const r = await gesteSansCoupure(savePlanningObjectivesAction(establishmentId, monday, { objectivePeriod: v }));
+      setErr(r.ok ? null : r.message);
       if (r.ok) router.refresh();
     });
   };
@@ -697,6 +704,11 @@ function PeriodSwitch({ establishmentId, monday, weekNumber, period, month, canM
       <button type="button" onClick={() => set("mois")} className={seg(period === "mois")} data-period-set="mois">
         {period === "mois" && month ? month.label : "Mois"}
       </button>
+      {err && (
+        <span className="px-1 text-xs text-danger" role="alert">
+          {err}
+        </span>
+      )}
     </span>
   );
 }
@@ -738,13 +750,14 @@ function GoalInput({
     setOpen(false);
     if (v.trim() === saved || !v.trim()) {
       setV(saved);
+      setErr(null);
       return;
     }
     start(async () => {
-      const r = await savePlanningObjectivesAction(establishmentId, monday, { [field]: v.trim() });
+      const r = await gesteSansCoupure(savePlanningObjectivesAction(establishmentId, monday, { [field]: v.trim() }));
       if (!r.ok) {
+        // La saisie reste : une coupure ou une faute de frappe ne fait pas retaper le montant.
         setErr(r.message);
-        setV(saved);
       } else {
         setErr(null);
         router.refresh();

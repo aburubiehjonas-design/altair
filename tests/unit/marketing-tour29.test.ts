@@ -97,10 +97,38 @@ describe("réponse automatique : avis 1 et 2 ★ (CA21-04)", () => {
     expect(held("Le serveur portait un masque de clown")[0]).toContain("« portait », « masque », « clown »");
   });
 
-  it("3 ★ et plus : seuls les sujets sensibles retiennent, pas un mot rare", () => {
-    expect(held("Jolie verrière et plat correct", 3)).toEqual([]);
-    for (const t of ["Une vis dans ma purée", "Poulet cru", "Entrée refusée à mon père en fauteuil roulant"])
+  it("3 ★ : même règle, 13 textes graves sur 24 passaient encore (CA21-05)", () => {
+    for (const t of [
+      "Ils servent de l'alcool à des mineurs",
+      "Ils ont gardé ma pièce d'identité",
+      "Une vis dans ma purée",
+      "Poulet cru",
+      "Entrée refusée à mon père en fauteuil roulant",
+      "Pas mal au goût, mais mal au ventre ensuite",
+      "Une guêpe dans mon verre",
+      "Le patron tenait un couteau en nous parlant",
+      "Ils ont débité ma carte deux fois sans mon accord et menacé ma sœur",
+      "Le plafond fuyait sur la table",
+    ])
       expect(held(t, 3), t).not.toEqual([]);
-    expect(held("Un verre dans la main, une vue superbe", 3)).toEqual([]);
+  });
+
+  it("3 ★ : les avis mitigés courants partent toujours seuls", () => {
+    for (const t of [
+      "Correct sans plus, le service est un peu long mais le personnel est souriant.",
+      "Emplacement idéal, cuisine moyenne, un peu cher pour ce que c'est.",
+      "Jolie terrasse au soleil, plats copieux mais attente trop longue.",
+      "Accueil charmant, belle décoration, mais assiette peu garnie.",
+      "Pas mal, mais je m'attendais à mieux vu les avis.",
+      "Le serveur était adorable, la soupe à l'oignon excellente, l'addition un peu salée.",
+      "Moyen. Le menu du midi est intéressant, le café était tiède.",
+      "Service impeccable mais plats sans saveur.",
+      "Belle vue, personnel aimable, carte limitée le dimanche soir.",
+    ])
+      expect(held(t, 3), t).toEqual([]);
+  });
+
+  it("4 ★ et plus : un mot rare ne retient pas", () => {
+    expect(held("Jolie verrière et plat correct", 4)).toEqual([]);
   });
 });

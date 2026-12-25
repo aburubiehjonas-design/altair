@@ -115,3 +115,25 @@ describe("annuaire : sociétés des équipements et du registre de sécurité (C
     ]);
   });
 });
+
+describe("panne des locaux, sans équipement (C06-142)", () => {
+  it("se signale sans attendre la direction, sur une seule ligne « Locaux », même à deux en même temps", async () => {
+    const staff = { ...A.ctx, role: "staff" as const };
+    const report = (title: string) =>
+      reportIssue(staff, { equipmentId: "locaux", establishmentId: est, title, severity: "genant" }, null);
+    const [door, light] = await Promise.all([report("La porte ne ferme plus"), report("Ampoule grillée")]);
+    const a = await getIssue(A.ctx, door!.id),
+      b = await getIssue(A.ctx, light!.id);
+    expect(a.equipmentName).toBe("Locaux (porte, éclairage, eau)");
+    expect(b.equipmentId).toBe(a.equipmentId);
+    // Chaque métier du bâtiment est proposé, pas seulement le dernier passé.
+    await saveContact(A.ctx, { establishmentId: est, name: "Élec Fictif", trade: "electricite", phone: "0199004513" });
+    expect((await whoToCall(A.ctx, b)).map((c) => c.name)).toEqual(["Plombier Fictif", "Élec Fictif"]);
+  });
+  it("jamais dans l'établissement d'un autre, ni sans établissement", async () => {
+    const said = { equipmentId: "locaux", title: "Fuite d'eau", severity: "bloquant" as const };
+    await expect(reportIssue(B.ctx, { ...said, establishmentId: est }, null)).rejects.toThrow();
+    await expect(reportIssue(A.ctx, said, null)).rejects.toThrow(/établissement/);
+    await expect(reportIssue(A.ctx, { ...said, equipmentId: "autre" }, null)).rejects.toThrow(/équipement/);
+  });
+});

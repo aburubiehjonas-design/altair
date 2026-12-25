@@ -138,11 +138,17 @@ export default async function RhControlePage({
               <div
                 className={cn(
                   "grid h-20 w-20 shrink-0 place-items-center rounded-full text-2xl font-bold text-white",
-                  c.summary.missing ? "bg-ko-bright" : c.summary.toCheck ? "bg-wait-3" : "bg-ok",
+                  c.summary.missing
+                    ? "bg-ko-bright"
+                    : c.summary.toCheck
+                      ? "bg-wait-3"
+                      : c.summary.employees
+                        ? "bg-ok"
+                        : "bg-stone",
                 )}
                 data-pct
               >
-                {c.summary.pct}%
+                {c.summary.employees ? `${c.summary.pct}%` : "—"}
               </div>
               <div className="min-w-0 flex-1 text-sm">
                 <p className="text-base font-semibold">
@@ -150,7 +156,9 @@ export default async function RhControlePage({
                     ? `${c.summary.missing} pièce${c.summary.missing > 1 ? "s" : ""} manquante${c.summary.missing > 1 ? "s" : ""}`
                     : c.summary.toCheck
                       ? "Presque prêt"
-                      : "Dossier prêt"}
+                      : c.summary.employees
+                        ? "Dossier prêt"
+                        : "Aucun salarié sur la période"}
                 </p>
                 <p className="text-muted">
                   {c.summary.employees} salarié{c.summary.employees > 1 ? "s" : ""} · {c.summary.ready}/
