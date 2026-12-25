@@ -84,26 +84,33 @@ export async function expressDoneThisWeek(
 }
 
 /**
- * Enregistre un inventaire express. Seuls les produits de la feuille du moment sont acceptés ; une case vide = non compté.
+ * Enregistre un inventaire express ; une case vide = non compté. La feuille est refaite à chaque visite : une réception saisie par
+ * un collègue pendant le comptage peut en sortir un produit, qui reste accepté (appli Commande, tour 54).
  * Au moins un produit compté.
  */
 export async function saveExpressCount(
   ctx: AccessContext,
   establishmentId: string,
-  counts: { itemId: string; quantity: string }[],
+  counts: { itemId: string; quantity: string; unit?: string }[],
   dbx: DB = defaultDb,
   now: Date = new Date(),
 ) {
   assertPermission(ctx, "stock.manage");
-  const sheet = await expressCountSheet(ctx, establishmentId, dbx, now);
-  const byId = new Map(sheet.items.map((i) => [i.itemId, i]));
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await stockLevels(ctx, establishmentId, { includeArchived: true }, dbx);
+  const byId = new Map(rows.map((r) => [r.item.id, r]));
   const filled = counts.filter((c) => c.quantity.trim() !== "");
   if (!filled.length) throw new ExpressCountError("Comptez au moins un produit.");
   const seen = new Set<string>();
   const lines = filled.map((c) => {
-    const item = byId.get(c.itemId);
-    if (!item || seen.has(c.itemId)) throw new ExpressCountError("Produit inconnu dans cet inventaire express.");
+    const known = byId.get(c.itemId);
+    if (!known || seen.has(c.itemId)) throw new ExpressCountError("Produit inconnu dans cet inventaire express.");
     seen.add(c.itemId);
+    const item = candidateOf(known);
+    if (c.unit && c.unit !== item.unit)
+      throw new ExpressCountError(
+        `« ${item.name} » se compte maintenant en ${item.unit}, plus en ${c.unit} : rechargez la page et recomptez ce produit.`,
+      );
     const q = qty.safeParse(c.quantity);
     if (!q.success) throw new ExpressCountError(`${item.name} : quantité invalide (ex. 2,5).`);
     return expressLine(item, q.data);
@@ -115,7 +122,7 @@ export async function saveExpressCount(
       .values({
         organizationId: ctx.organizationId,
         establishmentId,
-        countDate: sheet.today,
+        countDate: parisDate(now),
         lines,
         gapValue,
         createdBy: ctx.userId,

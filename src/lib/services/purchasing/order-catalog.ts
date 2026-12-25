@@ -6,6 +6,7 @@
  * fournisseur si la personne le demande, puis attend sa réception.
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
+import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
@@ -377,6 +378,8 @@ export const cartSchema = z.object({
           .trim()
           .transform((v) => v.replace(",", "."))
           .refine((v) => /^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité illisible (ex. 2,5)."),
+        /** Unité et colis affichés au panier (`packKey`) : une page restée ouverte pendant leur changement est refusée. */
+        pack: z.string().max(80).optional(),
       }),
     )
     .min(1, "Le panier est vide.")
@@ -586,6 +589,11 @@ export async function submitCart(
     if (!it || !off)
       throw new OrderError(
         `${it?.name ?? "Un produit"} n'a pas de prix connu chez ce fournisseur : choisissez-en un autre.`,
+      );
+    // « 3 bouteilles » validées après l'ajout d'un colis de 6 sur la fiche partaient en 3 cartons (appli Commande, tour 57).
+    if (l.pack && l.pack !== packKey(it.unit, off.packSize))
+      throw new OrderError(
+        `Le colis de « ${it.name} » a changé pendant votre commande : rechargez la page, puis vérifiez sa quantité.`,
       );
     const g = groups.get(l.supplierId) ?? [];
     g.push({

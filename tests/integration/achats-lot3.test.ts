@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct } from "@/lib/services/purchasing/products";
+import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
 import {
   approveOrder,
   createOrder,
@@ -179,5 +179,15 @@ describe("Inventaire express de la semaine", () => {
     expect(await expressDoneThisWeek(A.ctx, est, undefined, new Date("2026-12-28T10:00:00Z"))).toBe(false);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "express_count.create"));
     expect(audit).toHaveLength(1);
+  });
+
+  it("un produit sorti de la feuille pendant le comptage reste accepté ; une unité changée est refusée", async () => {
+    const id = (await expressCountSheet(A.ctx, est, undefined, NOW)).items[0]!.itemId;
+    const count = (unit: string) => saveExpressCount(A.ctx, est, [{ itemId: id, quantity: "1", unit }], undefined, NOW);
+    await setProductArchived(A.ctx, id, true);
+    expect((await expressCountSheet(A.ctx, est, undefined, NOW)).items.some((i) => i.itemId === id)).toBe(false);
+    expect((await count("kg")).lines[0]).toMatchObject({ itemId: id, counted: "1" });
+    await expect(count("pièce")).rejects.toThrow(/se compte maintenant en kg, plus en pièce/);
+    await setProductArchived(A.ctx, id, false);
   });
 });
