@@ -474,11 +474,40 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       page: { href: "/equipe", label: "Ouvrir l'équipe" },
     },
   },
+  {
+    si: [
+      mots(
+        "(?:je|on) (?:pars?|part|m absente|s absente|serai? absente?) .*|avant (?:de partir|mes vacances|mon depart)",
+      ),
+      mots("vacances|conges?|absente?|partir|depart|m absente"),
+      mots("prepar\\w*|penser|prevoir|verifier|faire|oublier"),
+    ],
+    sauf: mots("combien|qui|quand|commander"),
+    dit: {
+      titre: "Préparer votre absence",
+      texte:
+        "Publiez le planning de toute la période. Donnez à une personne les droits pour les commandes et les contrôles d'hygiène. Payez les factures qui tombent pendant l'absence, passez les commandes régulières, et laissez les numéros utiles en cas de panne. Demandez-moi ensuite « Qu'est-ce que j'ai à faire ? » pour ne rien oublier.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! d accord)|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?)|s etouffe)",
+      ),
+    ],
+    sauf: mots("combien|qui|liste"),
+    dit: {
+      titre: "Un client blessé",
+      texte:
+        "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
+    },
+  },
   // Tour 39 : ce qui arrive dans l'équipe. Règles relues à la source le 25/12/2026.
   {
     si: [
       mots(
-        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?)|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
+        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
       ),
     ],
     sauf: mots("delais?|combien|quels?|quelles?|liste|qui|nombre|dernier"),

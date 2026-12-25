@@ -20,6 +20,7 @@ import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { whoWorks } from "@/lib/services/team/planning";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { listEmployees } from "@/lib/services/team/team-lecture";
+import { isActiveOn } from "@/lib/team/hr";
 import { absenceLabel } from "@/lib/team/planning";
 import { splitBeyondContract } from "@/lib/team/payroll";
 import { weekMinutes } from "@/lib/services/team/transport";
@@ -742,21 +743,44 @@ export const heuresSup: Reponseur = async (d) => {
     lundi(from),
     to,
   );
+  // Chaque semaine se compare au contrat de cette semaine-là, comme la paie, et non à celui d'aujourd'hui.
+  const C = schema.employeeContracts;
+  const contrats = equipe.length
+    ? await db
+        .select({ id: C.employeeId, startDate: C.startDate, endDate: C.endDate, weeklyHours: C.weeklyHours })
+        .from(C)
+        .where(
+          and(
+            eq(C.organizationId, d.ctx.organizationId),
+            inArray(
+              C.employeeId,
+              equipe.map((x) => x.employee.id),
+            ),
+          ),
+        )
+        .orderBy(C.startDate)
+    : [];
+  const heuresLe = (id: string, jour: string) =>
+    contrats.findLast((c) => c.id === id && isActiveOn(c, jour))?.weeklyHours ?? null;
   let planning = 0,
-    connues = 0;
+    connues = 0,
+    melees = 0;
   const lignes = equipe
-    .map(({ employee: e, contract }) => {
-      const contrat = weekMinutes(contract?.weeklyHours ?? null);
+    .map(({ employee: e }) => {
       const semaines = new Map<string, number>();
+      const contratsDe = new Map<string, (string | null)[]>();
       for (const j of joursDe(e.id)) {
         const l = lundi(j.date);
         if (!finie(l)) continue;
         connues += 1;
         if (j.method === "planning") planning += 1;
         semaines.set(l, (semaines.get(l) ?? 0) + j.minutes);
+        contratsDe.set(l, [...(contratsDe.get(l) ?? []), heuresLe(e.id, j.date)]);
       }
-      const minutes = [...semaines.values()].reduce((n, m) => {
-        const s = splitBeyondContract(m, contrat);
+      const minutes = [...semaines].reduce((n, [l, m]) => {
+        const vus = contratsDe.get(l)!;
+        if (new Set(vus).size > 1) melees += 1;
+        const s = splitBeyondContract(m, weekMinutes(vus.at(-1)!));
         return n + s.ot10 + s.ot20 + s.ot50;
       }, 0);
       return { nom: nomDe(e), minutes };
@@ -774,7 +798,7 @@ export const heuresSup: Reponseur = async (d) => {
         : lignes.length === 1
           ? `${lignes[0]!.nom} : ${heures(total)} supplémentaires.`
           : `${heures(total)} supplémentaires en tout. Le plus : ${lignes[0]!.nom}, ${heures(lignes[0]!.minutes)}.`,
-    certitude: !connues ? "absente" : planning || lue.enCours ? "partielle" : "sure",
+    certitude: !connues ? "absente" : planning || melees || lue.enCours ? "partielle" : "sure",
     sources: ["Heures validées, sinon pointages, sinon planning"],
     ...(lignes.length > 1
       ? {
@@ -788,6 +812,11 @@ export const heuresSup: Reponseur = async (d) => {
       : {}),
     aSavoir: [
       "Heures au-delà de 35 h et du contrat, par semaine du lundi au dimanche. Une semaine compte dans la période où elle finit.",
+      ...(melees
+        ? [
+            "Un contrat a changé en milieu de semaine : cette semaine est comparée au nouveau. La paie fait le calcul exact.",
+          ]
+        : []),
       ...(lue.enCours ? [`Compté jusqu'au ${frDate(to)} : la période n'est pas finie.`] : []),
       ...(planning
         ? [`${pluriel(planning, "journée comptée", "journées comptées")} d'après le planning, faute de pointage.`]

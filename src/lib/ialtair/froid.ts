@@ -1,11 +1,13 @@
 import {
   EQUIPMENT_KINDS,
+  OIL_POLAR_MAX,
   RECEPTION_CATEGORIES,
   THRESHOLD_BASIS_LABELS,
   formatRange,
   formatTemperature,
   isConform,
 } from "@/lib/haccp/rules";
+import { toDecimal } from "@/lib/finance";
 import type { Definition } from "./savoir";
 
 /**
@@ -150,10 +152,31 @@ const HORS_DU_FROID: Definition = {
   page: { href: "/haccp/temperatures", label: "Voir les températures" },
 };
 
+/** « Mon huile est à 26 % polaires, je la change ? » : la mesure donnée face à la limite, et non le dernier contrôle noté. */
+const POLAIRES =
+  /(?<= |^)(?:huiles?|bains?|friture|friteuses?|polaires?)(?= |$).*?(?<= )(\d{1,2}(?:,\d)?) ?(?:%|pour ?cents?)|(?<= |^)(\d{1,2}(?:,\d)?) ?(?:%|pour ?cents?)(?= ).*(?<= )(?:huiles?|polaires?|friture)(?= |$)|(?<= |^)polaires? (?:\w+ ){0,2}(\d{1,2}(?:,\d)?)$/;
+function huileMesuree(texte: string): Definition | null {
+  const lu = POLAIRES.exec(texte);
+  // Un prix ou une quantité d'huile : ce n'est pas une mesure de friture.
+  if (!lu || /(?<= |^)(?:prix|coute\w*|augment\w*|hausse|baisse|achet\w*|remise|litres?|marge)(?= |$)/.test(texte))
+    return null;
+  const dit = (lu[1] ?? lu[2] ?? lu[3])!;
+  const trop = toDecimal(dit.replace(",", ".")).gt(OIL_POLAR_MAX);
+  return {
+    titre: "Huile de friture",
+    texte: trop
+      ? `Oui, changez-la : ${dit} % de composés polaires, c'est au-dessus de la limite de ${OIL_POLAR_MAX} %. Jetez l'huile dans le bac de collecte, nettoyez la friteuse et notez le changement.`
+      : `C'est dans la limite : ${dit} % de composés polaires, pour ${OIL_POLAR_MAX} % au plus. Changez-la tout de même si elle fume, mousse ou sent mauvais, et notez le contrôle.`,
+    page: { href: "/haccp/huiles", label: "Noter le contrôle" },
+  };
+}
+
 /** « Quelle température à cœur pour le poulet ? » : la cuisson, et non la température où il se garde. */
 const CUISSON = /(?<= |^)(?:a coeur|cui(?:t|re|s|sent|sson)|cuite?s?)(?= |$)/;
 
 export function temperatureConseillee(texte: string): Definition | null {
+  const huile = huileMesuree(texte);
+  if (huile) return huile;
   if (CUISSON.test(texte)) return null;
   if (LIVRAISON_CHAUDE.test(texte) && /(?<= |^)(?:que|quoi|comment|si)(?= )/.test(texte) && !DEGRES.test(texte))
     return RECEPTION_CHAUDE;

@@ -306,7 +306,11 @@ export function tauxTva(texte: string): Definition | null {
     /\d|(?<= |^)(?:encaisse\w*|collecte\w*|payer?|dois|doit|declar\w*|mois|semaine|annee|hier|trimestre|montant|mes|ma|mon)(?= |$)/.test(
       texte,
     ) ||
-    !/(?<= |^)(?:taux|quelle?|c est combien|combien|a combien)(?= |$)/.test(texte)
+    !(
+      /(?<= |^)(?:taux|quelle?|c est combien|combien|a combien)(?= |$)/.test(texte) ||
+      // « TVA sur un café à emporter ? » : un produit, donc un taux. « TVA sur les ventes » reste un montant.
+      /^(?:la )?tva (?:sur|d|de|du|pour) (?:un|une|le|la|l|du|de la|des) (?!vente|achat|charge|loyer)/.test(texte)
+    )
   )
     return null;
   const quoi = /(?<= |^)(?:alcools?|vins?|bieres?|champagnes?|cocktails?)(?= |$)/.test(texte)
@@ -325,7 +329,9 @@ export function tauxTva(texte: string): Definition | null {
 export function regleDuTravail(texte: string, sujets = 0): Definition | null {
   if (CONGES_DROIT.test(texte)) return CONGES;
   if (
-    /(?<= |^)accidents? (?:du|de) travail(?= |$)/.test(texte) &&
+    /(?<= |^)accidents? (?:du|de|au) travail(?= |$)|(?<= |^)declar\w* (?:un |l |une? |cet )?accidents?(?! (?:de (?:voiture|la route|scooter)|du vehicule))(?= |$)/.test(
+      texte,
+    ) &&
     /(?<= |^)(?:delais?|declar\w*|combien de (?:temps|jours|heures)|quand|que faire|quoi faire|comment)(?= |$)/.test(
       texte,
     )

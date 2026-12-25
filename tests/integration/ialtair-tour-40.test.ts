@@ -1,11 +1,13 @@
 /** IA.LTAIR : 100 questions posées à neuf (audit 360°, tour 40, C15-346 à 357). Attendus posés à la main. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
-import type { Bloc } from "@/lib/ialtair/reponse";
+import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
+import { createShift } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -16,8 +18,11 @@ const vue: Vue = {
   guides: async () => HELP_GUIDES,
 };
 let A: Awaited<ReturnType<typeof makeTenant>>;
-const dire = async (q: string): Promise<Bloc> => {
-  const b = (await repondre(A.ctx, q, vue, null, NOW)).blocs[0]!;
+let site: string;
+const dire = async (...questions: string[]): Promise<Bloc> => {
+  let r: Reponse | null = null;
+  for (const q of questions) r = await repondre(A.ctx, q, vue, r?.contexte ?? null, NOW);
+  const b = r!.blocs[0]!;
   return { ...b, texte: b.texte.replace(/[\u202f\u00a0]/g, " ") };
 };
 
@@ -26,6 +31,7 @@ beforeAll(async () => {
   A = await makeTenant("Tour40");
   const companyId = (await createCompany(A.ctx, { legalName: "Tour40 SAS" })).id;
   const establishmentId = (await createEstablishment(A.ctx, { companyId, name: "Café Test" })).id;
+  site = establishmentId;
   await createEmployee(A.ctx, {
     establishmentId,
     team: "Cuisine",
@@ -92,6 +98,7 @@ describe("IA.LTAIR, tour 40", () => {
     ["J'ai une réservation de 20 personnes samedi", "Un groupe à recevoir", /allergies/],
     ["Quelle est la durée maximale d'une journée de travail ?", "Durée maximale par jour", /cuisinier 11 h/],
     ["Durée maximale de travail par semaine", "Durée maximale par semaine", /48 h/],
+    ["Je pars en vacances, que dois-je préparer ?", "Préparer votre absence", /planning/],
     ["C'est quoi le SMIC hôtelier ?", "SMIC", /12,51 €/],
   ])("la règle qui répond : %s", async (q, titre, texte) => {
     const b = await dire(q);
@@ -104,6 +111,7 @@ describe("IA.LTAIR, tour 40", () => {
     ["À partir de quelle heure je suis rentable ?", "seuil"],
     ["Les ventes de décembre par semaine", "ca"],
     ["Je n'arrive pas à me connecter à ma caisse", "connexions"],
+    ["Combien de repas offerts ce mois-ci ?", "caisse"],
   ])("le bon sujet : %s", async (q, sujet) => expect((await dire(q)).sujet).toBe(sujet));
 
   it("un nom absent de la liste est dit, sans donner le chiffre d'un autre", async () => {
@@ -123,5 +131,70 @@ describe("IA.LTAIR, tour 40", () => {
     expect((await dire("Combien de couverts réservés samedi ?")).texte).not.toMatch(/en moyenne/);
     // Aucune vente le dimanche : aucun repère inventé.
     expect((await dire("Combien de couverts prévoir dimanche ?")).texte).not.toMatch(/en moyenne/);
+  });
+
+  it("les suites gardent le sujet et la période", async () => {
+    const jour = await dire("Mes ventes de décembre", "par jour", "le meilleur jour");
+    expect(jour.titre).toBe("Meilleures journées");
+    expect(jour.portee).toMatch(/décembre 2026/);
+    expect((await dire("Quels produits se vendent le mieux ?", "les 10 premiers")).sujet).toBe("meilleures_ventes");
+    expect((await dire("Mes avis", "qu'est-ce qu'ils reprochent ?")).sujet).toBe("avis");
+  });
+
+  it("« tickets par jour » donne la moyenne, puis le total", async () =>
+    expect((await dire("Combien de tickets par jour en moyenne ?")).texte).toMatch(
+      /^1 tickets? par jour de vente en moyenne \(3 jours\)\. En tout : 3 tickets/,
+    ));
+
+  // Contre-audit du 25/12 (CA15-59 à CA15-62) : la règle, avec d'autres phrases que celles qui étaient citées.
+  it.each([
+    ["L'inspection du travail débarque, je sors quoi ?", "Contrôle du travail"],
+    ["Un inspecteur du travail arrive demain, quels papiers préparer ?", "Contrôle du travail"],
+    ["Un contrôleur de la DDPP est là", "Lors d'un contrôle d'hygiène"],
+    ["Un salarié est tombé dans la cuisine, je fais quoi ?", "Accident au travail"],
+    ["Le commis a glissé en réserve", "Accident au travail"],
+    ["Ma serveuse s'est ouvert la main", "Accident au travail"],
+    ["Un client est tombé dans la salle", "Un client blessé"],
+    ["J'ai combien de jours pour déclarer un accident ?", "Accident du travail"],
+    ["TVA sur un café à emporter ?", "Taux de TVA"],
+    ["Qui n'a pas badgé aujourd'hui ?", "Pointages manquants"],
+    ["Réserve une table pour 4 demain", "Je ne fais aucune action à votre place"],
+  ])("contre-audit : %s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
+
+  it.each([
+    ["Ma huile de friture est à 26 % polaires, je la change ?", /^Oui, changez-la : 26 %/],
+    ["Composés polaires à 25,5 %", /^Oui/],
+    ["L'huile est à 25 % de composés polaires, c'est bon ?", /^C'est dans la limite/],
+    ["Mon coût matière est à 41 %, je fais quoi ?", /repère courant/],
+    ["Ma masse salariale est à 45 %, que faire ?", /repère/],
+  ])("une mesure donnée est comparée à sa limite : %s", async (q, texte) =>
+    expect((await dire(q)).texte).toMatch(texte),
+  );
+
+  it("un frigo en retard de relevé ne montre pas les retards de l'équipe", async () => {
+    const r = await repondre(A.ctx, "Quel frigo est en retard de relevé ?", vue, null, NOW);
+    expect(r.blocs.map((b) => b.sujet)).toEqual(["haccp"]);
+  });
+
+  it("les heures sup d'une semaine passée se comptent avec le contrat de cette semaine-là", async () => {
+    const C = schema.employeeContracts;
+    const [ancien] = await db
+      .select()
+      .from(C)
+      .where(and(eq(C.organizationId, A.ctx.organizationId), isNull(C.endDate)));
+    for (const j of [16, 17, 18, 19, 20])
+      await createShift(A.ctx, {
+        establishmentId: site,
+        employeeId: ancien!.employeeId,
+        date: `2026-11-${j}`,
+        startTime: "09:00",
+        endTime: "17:00",
+        breakMinutes: 0,
+      });
+    // 35 h jusqu'au 30 novembre, 39 h depuis : 40 h en novembre font 5 h de plus, et non 1 h.
+    await db.update(C).set({ endDate: "2026-11-30" }).where(eq(C.id, ancien!.id));
+    const { id: _id, ...copie } = ancien!;
+    await db.insert(C).values({ ...copie, startDate: "2026-12-01", weeklyHours: "39" });
+    expect((await dire("Combien d'heures sup en novembre ?")).texte).toBe("Lou Fictif : 5 h supplémentaires.");
   });
 });

@@ -84,6 +84,24 @@ function jugerTaux(quoi: string | undefined, pct: string): Calcul | null {
 }
 
 const REGLES: readonly Regle[] = [
+  // « Mon coût matière est à 41 %, je fais quoi ? » : ce taux face au repère, puis par où commencer.
+  [
+    new RegExp(
+      `^(?:j ai )?(?:un |une |mon |ma |mes |le |la |les )?(loyer|masse salariale|personnel|couts? (?:de )?matieres?|food cost|ratio (?:matiere|personnel)) (?:est |sont |monte |passe |arrive |tourne )?(?:a |de |autour de )?${N} ?%(?: de mon ca| du ca| des ventes)?(?: alors)? (?:que faire|quoi faire|que dois je faire|(?:je|on) (?:fais|fait|dois faire|doit faire) quoi|comment (?:faire|reagir|baisser|je fais))$`,
+    ),
+    (m) => {
+      const juge = jugerTaux(m[1], m[2]!);
+      return juge && /au-dessus/.test(juge.texte)
+        ? {
+            ...juge,
+            detail: [
+              ...(juge.detail ?? []),
+              "Pour commencer : demandez « Comment baisser mes charges ? » ou « Quels prix ont augmenté ? », les réponses partent de vos chiffres.",
+            ],
+          }
+        : juge;
+    },
+  ],
   // « C'est normal 38 % de masse salariale ? », « 32 % de coût matière c'est bien ? », « un loyer à 12 % du chiffre »
   [
     new RegExp(

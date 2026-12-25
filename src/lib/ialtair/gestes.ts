@@ -61,8 +61,12 @@ const POURQUOI =
   /^pourquoi (?:je ne (?:vois|trouve|recois|peux|retrouve) (?:pas|plus)|(?:mon|ma|mes|le|la|les) (?:\w+ ){1,3}(?:est|sont) (?:faux|fausses?|vides?|bloquee?s?|grisee?s?|negatifs?))(?= |$)/;
 
 export type Geste = "comment" | "envie" | "evenement";
+/** « Mon coût matière est à 41 %, je fais quoi ? » : un taux donné se compare au repère, aucun guide ne le juge. */
+const TAUX_DONNE =
+  /(?<= |^)(?:cout matieres?|couts? matieres?|food cost|masse salariale|ratio\w*|loyer) .*\d ?(?:%|pour ?cents?)/;
 /** La question demande-t-elle un geste ? `dit` est la question telle qu'elle est écrite, sans accents. */
 export function gesteDemande(dit: string): Geste | null {
+  if (TAUX_DONNE.test(dit)) return null;
   if (COMMENT.test(dit) || POURQUOI.test(dit)) return "comment";
   if (COMPTE.test(dit)) return null;
   if (EVENEMENTS.some((re) => re.test(dit))) return "evenement";

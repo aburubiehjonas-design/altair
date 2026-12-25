@@ -148,7 +148,7 @@ const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
     "dernier releve de temperature",
   ],
   [
-    /^qui (?:a oublie|oublie|n a pas) (?:de |d )?(?:badger|badge|pointer|pointe)(?: (?:en (?:sortant|partant|arrivant)|sa (?:sortie|fin)|son (?:arrivee|entree|depart)|(?:a|de) la sortie))*$/,
+    /^qui (?:a oublie|oublie|n a pas) (?:de |d )?(?:badger|badge|pointer|pointe)(?=(?: .*)?$)(?: (?:en (?:sortant|partant|arrivant)|sa (?:sortie|fin)|son (?:arrivee|entree|depart)|(?:a|de) la sortie))*$/,
     "pointages manquants",
   ],
   [
@@ -515,7 +515,8 @@ function relireQuotidien(texte: string): string | null {
   if (
     /(?<= |^)(?:inspect\w*|ddpp|controle (?:d |de l )?(?:hygiene|sanitaire))(?= |$)/.test(texte) &&
     /(?<= |^)(?:montrer?|presenter?|preparer?|sortir|sors|documents?|papiers?)(?= |$)/.test(texte) &&
-    !/(?<= |^)(?:quand|note|resultat)(?= |$)/.test(texte)
+    // Le travail, l'URSSAF, la commission de sécurité demandent d'autres papiers.
+    !/(?<= |^)(?:quand|note|resultat|travail|urssaf|commission|securite|fisc\w*|impots?|douanes?)(?= |$)/.test(texte)
   )
     return "que faut il montrer a l inspecteur";
 
@@ -1159,6 +1160,18 @@ export function relireFamille(ecrit: string): string {
       .replace(
         /^(combien (?:de jours )?de|solde de) vacances (?=(?:est ce qu il |il )?(?:me |lui )?(?:reste|restants?)(?= |$))/,
         "$1 conges ",
+      )
+      // « Combien de repas offerts ? » : ce que la caisse a compté en offerts, et non tous les couverts.
+      .replace(
+        /^combien (?:de |d )(?:repas|plats?|cafes?|boissons?|desserts?|verres?|articles?|produits?|tables?) offerts?(?= |$)/,
+        "remises et offerts",
+      )
+      // « Badger » est le mot de beaucoup de restaurants pour « pointer ».
+      .replace(/(?<= |^)badg(e|er|es|ent)(?= |$)(?<!(?:mon|ma|mes|le|la|les|un|son|ses|des|de) badges?)/g, "point$1")
+      // « Quel frigo est en retard de relevé ? » : les contrôles à faire, et non les retards de l'équipe.
+      .replace(
+        /^(?=.*(?<= |^)(?:frigos?|congelateurs?|releves?|temperatures?)(?= |$))(?=.*(?<= )en retard(?= |$))(?!.*(?<= |^)(?:salarie\w*|equipe|serveu\w*|livraison|facture)(?= |$)).*$/,
+        "quels controles haccp restent a faire",
       )
       // « Un cuisinier au smic me coûte combien ? »
       .replace(

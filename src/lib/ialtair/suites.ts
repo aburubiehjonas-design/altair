@@ -316,6 +316,33 @@ const SUITES: readonly Suite[] = [
     apres: ["tva"],
     question: () => "quand payer la tva",
   },
+  // « Quels produits se vendent le mieux ? », puis « les 10 premiers ».
+  {
+    mots: seule(
+      "(?:donne moi |montre moi )?(?:les )?(\\d{1,2}) (?:premiers?|meilleurs?|plus vendus?)|(?:le |les )?top (\\d{1,2})",
+    ),
+    apres: ["meilleures_ventes"],
+    question: (a, m) => `top ${m[1] ?? m[2]} des produits les plus vendus ${a.quand}`.trim(),
+  },
+  // « Mes ventes de novembre », puis « par jour », « le meilleur jour » : une date de ce mois.
+  {
+    mots: seule(
+      "(?:quel(?:le)? (?:est |etait )?(?:le |la )?|le |la )?(meilleure?|pire|plus (?:gros|fort|calme|faible)) jour(?:nee)?",
+    ),
+    apres: ["ca"],
+    question: (a, m) =>
+      MOIS.test(a.quand)
+        ? `${/^(?:pire|plus (?:calme|faible))/.test(m[1]!) ? "pire" : "meilleur"} jour ${duMois(a.quand)}`
+        : null,
+  },
+  // « Mes avis », puis « qu'est-ce qu'ils reprochent ? ».
+  {
+    mots: seule(
+      "(?:qu est ce qu(?:e| ils| on nous|e les clients)|que|quoi)(?: ils)? (?:me |nous )?(?:reproch\\w*|critiqu\\w*|dis\\w*)(?: les clients| ils)?|(?:ils|les clients) (?:me |nous )?(?:reproch\\w*|critiqu\\w*|se plaignent de) quoi",
+    ),
+    apres: ["avis"],
+    question: () => "les avis negatifs",
+  },
   // « Produit le plus vendu », puis « il représente combien ? », « et le pire ? ».
   {
     mots: seule("(?:il|elle|ca) (?:represente|pese|fait) (?:combien|quel pourcentage|quelle part)"),
