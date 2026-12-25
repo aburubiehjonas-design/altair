@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { Fragment } from "react";
@@ -95,7 +96,11 @@ export default async function GooglePhotosPage({
         </div>
       )}
       <Card>
-        <CardTitle hint="Un vrai titre (« Burger maison », « Terrasse au soleil ») permet aussi à ALTAIR d'en faire le sujet d'une actualité. Un nom de fichier (« IMG_1234 ») sert seulement d'image.">
+        <CardTitle
+          hint={fr(
+            "Un vrai titre (« Burger maison », « Terrasse au soleil ») permet aussi à ALTAIR d'en faire le sujet d'une actualité. Un nom de fichier (« IMG_1234 ») sert seulement d'image.",
+          )}
+        >
           {nombre(lib.photos.length)} photo{lib.photos.length > 1 ? "s" : ""} · {nombre(lib.unused)} jamais publiée
           {lib.unused > 1 ? "s" : ""}
         </CardTitle>
