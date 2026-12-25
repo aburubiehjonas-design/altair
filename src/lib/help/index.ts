@@ -552,11 +552,16 @@ export function searchHelp(
     // La question ressemble-t-elle à une phrase connue d'un guide ? Un mot présent partout compte peu.
     const heard = family(useful);
     const rare = new Map(heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.wayWords.has(w)).length)]));
+    const said = heard.reduce((n, w) => n + rare.get(w)!, 0);
     const near = (way: readonly string[]) => {
-      const both = way.filter((w) => rare.has(w));
-      if (!both.length) return 0;
-      const sum = (l: readonly string[]) => l.reduce((n, w) => n + (rare.get(w) ?? 0.2), 0);
-      return (2 * sum(both)) / (sum(heard) + sum(way));
+      let both = 0;
+      let sum = 0;
+      for (const w of way) {
+        const r = rare.get(w);
+        if (r !== undefined) both += r;
+        sum += r ?? 0.2;
+      }
+      return both && (2 * both) / (said + sum);
     };
     const total = scores.reduce((n, w) => n + w.weight, 0);
     const hits = items
