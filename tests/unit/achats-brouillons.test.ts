@@ -90,7 +90,14 @@ describe("facture commencée sur l'appareil (C03-092)", () => {
     expect(
       invoiceDraftWorthKeeping({ supplierId: "s1", head: {}, lines: [{ ...line, label: "", unitPriceHt: "" }] }),
     ).toBe(false);
-    expect(new Set([invoiceDraftKey("o", "u"), invoiceDraftKey("o", "v"), invoiceDraftKey("p", "u")]).size).toBe(3);
+    expect(
+      new Set([
+        invoiceDraftKey("o", "u"),
+        invoiceDraftKey("o", "v"),
+        invoiceDraftKey("p", "u"),
+        invoiceDraftKey("o", "u", "commande"),
+      ]).size,
+    ).toBe(4);
   });
 });
 

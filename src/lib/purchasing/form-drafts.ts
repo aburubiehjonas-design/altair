@@ -26,8 +26,12 @@ export interface InvoiceDraft {
   lines: InvoiceDraftLine[];
 }
 
-/** Un brouillon par personne et par société : jamais montré à la personne suivante sur une tablette partagée. */
-export const invoiceDraftKey = (organizationId: string, userId: string) => `altair.facture.${organizationId}.${userId}`;
+/**
+ * Un brouillon par personne et par société : jamais montré à la personne suivante sur une tablette partagée.
+ * `source` : commande ou demande d'avoir dont les lignes viennent, chacune a le sien.
+ */
+export const invoiceDraftKey = (organizationId: string, userId: string, source?: string) =>
+  `altair.facture.${organizationId}.${userId}${source ? `.${source}` : ""}`;
 
 /** Vrai dès qu'il y a quelque chose à perdre : un numéro, une désignation ou un prix. */
 export const invoiceDraftWorthKeeping = (d: InvoiceDraft) =>
