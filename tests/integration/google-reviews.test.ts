@@ -177,7 +177,8 @@ function gReview(loc: string, rating: number, createTime: Date, extra: Partial<G
     reviewId: id,
     starRating: STAR[rating]!,
     reviewer: { displayName: `Client ${seq}` },
-    comment: `Avis numéro ${seq}`,
+    // Reproche ordinaire : un avis 1 à 3 ★ avec un mot inhabituel attendrait une relecture (CA21-05).
+    comment: `Repas correct, service un peu long (${seq})`,
     createTime: createTime.toISOString(),
     updateTime: createTime.toISOString(),
     ...extra,
