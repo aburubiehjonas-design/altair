@@ -17,5 +17,14 @@ export function EstablishmentPicker({
   keep?: Record<string, string>;
 }) {
   if (establishments.length < 2) return null;
-  return <EstablishmentSelect action={action} establishments={establishments} selected={selected} keep={keep} />;
+  // `key` : un lien vers un autre restaurant sur la même page change aussi la liste (audit 360°, C11-085).
+  return (
+    <EstablishmentSelect
+      key={selected}
+      action={action}
+      establishments={establishments}
+      selected={selected}
+      keep={keep}
+    />
+  );
 }

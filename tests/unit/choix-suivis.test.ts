@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { remettreChoixSuivis, suivreDeparts } from "@/lib/web/choix-suivis";
 
 const el = (tagName: string, dom: object, react?: object) =>
   ({ tagName, ...dom, ...(react ? { __reactProps$abc: react } : {}) }) as unknown as Element & {
@@ -29,5 +29,53 @@ describe("Listes et cases suivies par React après une remise à zéro (audit 36
   it("la version de React de Next range toujours ses propriétés au même endroit", () => {
     const react = readFileSync("node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.production.js", "utf8");
     expect(react).toContain('"__reactProps$"');
+  });
+});
+
+describe("Même page, autre adresse : les champs suivent (audit 360°, C11-085)", () => {
+  const page = { activeElement: null as unknown };
+  beforeEach(() => vi.stubGlobal("document", page));
+  afterEach(() => {
+    page.activeElement = null;
+    vi.unstubAllGlobals();
+  });
+  /** React change les propriétés de départ sans toucher au champ. */
+  const adresse = (e: Element, react: object) => Object.assign(e, { __reactProps$abc: react });
+
+  it("liste, case et texte reprennent la nouvelle valeur de départ", () => {
+    const liste = el("SELECT", { type: "select-one", value: "cafe" }, { defaultValue: "cafe" });
+    const coche = el("INPUT", { type: "checkbox", checked: true }, { defaultChecked: true });
+    const texte = el("INPUT", { type: "text", value: "modifié" }, { defaultValue: "Lou" });
+    const s = suivreDeparts();
+    s.noter([liste, coche, texte]);
+    adresse(liste, { defaultValue: "bistrot" });
+    adresse(coche, { defaultChecked: undefined });
+    adresse(texte, { defaultValue: "Alex" });
+    s.remettre([liste, coche, texte]);
+    expect([liste.value, coche.checked, texte.value]).toEqual(["bistrot", false, "Alex"]);
+  });
+
+  it("un champ commencé dont le départ n'a pas changé garde sa saisie", () => {
+    const note = el("TEXTAREA", { type: "textarea", value: "Brouillon" }, {});
+    const liste = el("SELECT", { type: "select-one", value: "b" }, { defaultValue: "a" });
+    const s = suivreDeparts();
+    s.noter([note, liste]);
+    s.remettre([note, liste]);
+    expect([note.value, liste.value]).toEqual(["Brouillon", "b"]);
+  });
+
+  it("ne touche ni au champ en cours de frappe, ni aux champs suivis, cachés ou nouveaux", () => {
+    const frappe = el("INPUT", { type: "search", value: "tom" }, { defaultValue: "" });
+    const suivi = el("INPUT", { type: "text", value: "x" }, { value: "x" });
+    const cache = el("INPUT", { type: "hidden", value: "x" }, { defaultValue: "x" });
+    const s = suivreDeparts();
+    s.noter([frappe, suivi, cache]);
+    page.activeElement = frappe;
+    adresse(frappe, { defaultValue: "to" });
+    adresse(suivi, { value: "y" });
+    adresse(cache, { defaultValue: "y" });
+    const nouveau = el("SELECT", { type: "select-one", value: "z" }, { defaultValue: "a" });
+    s.remettre([frappe, suivi, cache, nouveau]);
+    expect([frappe.value, suivi.value, cache.value, nouveau.value]).toEqual(["tom", "x", "x", "z"]);
   });
 });
