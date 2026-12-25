@@ -56,6 +56,8 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const [showAll, setShowAll] = useState(false);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
+  /** Poste dont la photo vient d'être refusée : le motif s'écrit aussi sous son nom. */
+  const [photoDe, setPhotoDe] = useState<string | null>(null);
   useOfflineSent(() => setOfflineMsg(null));
   // Tour 8 : un nouvel identifiant après chaque envoi, sans réseau aussi. Deux nettoyages gardés de suite portaient le même :
   // le second passait pour un renvoi du premier (passage du soir jamais enregistré) ou quittait la file avec lui.
@@ -88,6 +90,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     const f = files?.[0];
     if (!f) return;
     setBusy(id);
+    setPhotoDe(id);
     setPhotoMsg(
       // Même taille que les étiquettes : quinze postes avec photo tiennent dans un seul envoi.
       await preparerPhotos([f], {
@@ -157,7 +160,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                 return (
                   <li
                     key={t.id}
-                    className={`flex items-stretch gap-2 rounded-2xl border ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}
+                    className={`flex flex-wrap items-stretch gap-2 rounded-2xl border ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}
                   >
                     <button
                       type="button"
@@ -235,6 +238,15 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                           />
                         </label>
                       ))}
+                    {/* Tour 64 : téléphone couché, la barre du bas n'est plus collée ; la photo refusée ne disait rien. */}
+                    {on && photoMsg && photoDe === t.id && (
+                      <p
+                        className="hidden basis-full px-4 pb-3 text-sm font-semibold text-danger [@media(max-height:520px)]:block"
+                        data-photo-refusee
+                      >
+                        {photoMsg}
+                      </p>
+                    )}
                   </li>
                 );
               })}
