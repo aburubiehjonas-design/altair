@@ -628,8 +628,11 @@ describe("site public : audit 360° (chantier 09)", () => {
     for (const e of dated) expect(e.lastModified).toMatch(/^2026-\d\d-\d\d$/);
   });
   it("petites pages publiques : le logo ALTAIR y est, et « Accès refusé » a son titre (tour 15)", () => {
-    for (const p of ["sur-ordinateur", "hors-application", "acces-refuse"])
+    for (const p of ["sur-ordinateur", "hors-application"])
       expect(read(`src/app/${p}/page.tsx`), p).toContain("<AltairWordmark");
+    // « Accès refusé » prend le cadre des pages de connexion, qui porte le logo (chantier 18, tour 4).
+    expect(read("src/app/acces-refuse/page.tsx")).toContain("<AuthShell");
+    expect(read("src/app/inscription/shell.tsx")).toContain("<AltairWordmark");
     expect(read("src/app/acces-refuse/page.tsx")).toContain('title: "Accès refusé"');
   });
   it("petits écrans : titres réduits sous 345 px, en-tête non fixe sur un écran très bas (tour 16)", () => {
