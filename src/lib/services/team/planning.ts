@@ -86,7 +86,7 @@ import { teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { contractForOthers, employeeForOthers } from "@/lib/services/team/team";
 import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
-import { DomainError } from "@/lib/errors";
+import { DomainError, seulementRefus } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import { rankReplacements, type ReplacementCandidate } from "@/lib/team/replacement";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
@@ -653,7 +653,8 @@ export async function prefillWeeklyRest(
   if (monday < mondayOf(isoDate.parse(opts.today))) return 0;
   try {
     await openPeriod(dbx, ctx, establishmentId, { from: monday, to: sunday });
-  } catch {
+  } catch (e) {
+    seulementRefus(e); // mois clos
     return 0;
   }
   const A = schema.employeeAvailabilities;

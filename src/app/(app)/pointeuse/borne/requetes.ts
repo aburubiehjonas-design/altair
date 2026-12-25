@@ -64,7 +64,8 @@ export async function kioskPhotoRequest(
 ): Promise<boolean | null> {
   try {
     return await kioskPhotoNeeded(ctx, input);
-  } catch {
+  } catch (e) {
+    console.error("[pointeuse:photo-demandee]", e);
     return null;
   }
 }

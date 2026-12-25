@@ -19,7 +19,7 @@ import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli"
 import { writeAudit } from "@/lib/services/core/audit";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
-import { DomainError } from "@/lib/errors";
+import { DomainError, seulementRefus } from "@/lib/errors";
 
 export class CustomerError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -894,8 +894,8 @@ export async function possibleDuplicates(ctx: AccessContext, id: string, dbx: DB
     try {
       await loadCustomer(ctx, r.id, dbx);
       visible.push(r);
-    } catch {
-      /* hors périmètre */
+    } catch (e) {
+      seulementRefus(e); // hors périmètre
     }
   }
   return visible;

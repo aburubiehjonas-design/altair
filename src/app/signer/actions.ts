@@ -12,6 +12,7 @@ import {
 } from "@/lib/services/team/signatures";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { asForm } from "@/lib/web/action-args";
+import { estRefus } from "@/lib/errors";
 
 /** Le signataire est désigné par le jeton reçu par e-mail, ou par l'identifiant de la demande s'il est connecté à son espace. */
 export type ClientLocator = { token: string } | { id: string };
@@ -39,7 +40,9 @@ const message = (e: unknown, where: string) => {
 export async function signatureInfoAction(l: ClientLocator) {
   try {
     return await signatureView(await toLocator(l), await requestMeta());
-  } catch {
+  } catch (e) {
+    // Panne : la page propose de réessayer. « Ce lien n'est plus valable » faisait redemander un lien encore bon (C12-089).
+    if (!estRefus(e)) throw e;
     return null;
   }
 }

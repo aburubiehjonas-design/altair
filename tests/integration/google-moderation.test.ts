@@ -61,6 +61,9 @@ const shown = ({ reply, ...r }: GReview) => ({
 const fake: GoogleFetcher = async (url, init) => {
   const u = new URL(url);
   calls.push(`${init.method} ${u.pathname}`);
+  // Liste des actualités de la fiche : vide, sauf si la fiche elle-même est introuvable.
+  const listing = u.pathname.match(/^\/v4\/(.+)\/localPosts$/);
+  if (listing) return listing[1] === missing ? res(404, {}) : res(200, { localPosts: [] });
   const post = u.pathname.match(/\/localPosts\/(\w+)$/);
   if (post)
     return postState === 404
@@ -381,6 +384,15 @@ describe("actualités Google relues après l'envoi", () => {
     expect(await notices(/Actualité refusée par Google/)).toHaveLength(1);
     const gone = await addPost();
     postState = 404;
+    // La fiche ne répond plus du tout : l'actualité n'est pas dite retirée pour autant (C04-182).
+    missing = LOC1;
+    expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).gone).toBe(0);
+    expect(await post(gone)).toMatchObject({ status: "publie", googleState: "PROCESSING" });
+    missing = null;
+    await db
+      .update(G)
+      .set({ updatedAt: at("2026-12-21T11:30:00Z") })
+      .where(eq(G.id, gone));
     expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).gone).toBe(1);
     expect(await post(gone)).toMatchObject({ status: "publie", googleState: "DELETED" });
     expect(await recheckPublished(B.ctx.organizationId, NOW, db, fake)).toEqual({ checked: 0, rejected: 0, gone: 0 });

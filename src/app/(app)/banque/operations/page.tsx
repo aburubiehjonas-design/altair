@@ -109,7 +109,9 @@ export default async function OperationsPage({
       </form>
       {list.rows.length === 0 ? (
         <EmptyState title="Aucune opération">
-          Importez un relevé de votre banque (CSV ou OFX) pour voir vos opérations.
+          {f.a || f.c || f.q || f.from || f.to
+            ? "Aucune ne correspond à ces filtres : élargissez les dates ou retirez un filtre."
+            : "Importez un relevé de votre banque (CSV ou OFX) pour voir vos opérations."}
         </EmptyState>
       ) : (
         <Card className="p-0">

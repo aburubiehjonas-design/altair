@@ -395,6 +395,32 @@ export async function listCampaigns(ctx: AccessContext, selection: string | "all
   return rows.map((r) => ({ ...r.c, establishment: r.establishment, results: res.get(r.c.id) ?? null }));
 }
 
+/**
+ * Où en est l'envoi : e-mails encore en file et e-mails refusés. La campagne et sa file sont écrites dans la même transaction,
+ * donc à la même heure exacte : c'est ce qui les relie. Une fois la file purgée (règle de conservation), il ne reste que zéro.
+ */
+async function delivery(id: string, organizationId: string, dbx: DB): Promise<{ pending: number; failed: number }> {
+  const cr = schema.campaignRecipients,
+    o = schema.emailOutbox;
+  const [r] = await dbx
+    .select({
+      pending: sql<number>`count(*) filter (where ${o.status} = 'en_attente')::int`,
+      failed: sql<number>`count(*) filter (where ${o.status} = 'echec')::int`,
+    })
+    .from(cr)
+    .innerJoin(
+      o,
+      and(
+        eq(o.organizationId, organizationId),
+        eq(o.kind, "campagne"),
+        eq(o.createdAt, cr.createdAt),
+        sql`${o.toEmail} = lower(${cr.email})`,
+      ),
+    )
+    .where(and(eq(cr.organizationId, organizationId), eq(cr.campaignId, id)));
+  return { pending: r?.pending ?? 0, failed: r?.failed ?? 0 };
+}
+
 export async function getCampaign(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const c = await load(ctx, id, dbx);
@@ -414,6 +440,7 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
     audienceCount: pending,
     smsAudienceCount,
     results: res,
+    delivery: c.status === "envoyee" ? await delivery(c.id, ctx.organizationId, dbx) : null,
     preview: campaignText(c.body, "Camille", {
       establishment: est?.name ?? "",
       unsubscribe: "(lien personnel de désabonnement)",
