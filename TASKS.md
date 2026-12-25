@@ -395,6 +395,7 @@
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
 - [x] AltairPDF, factures en tableau et comparaison (v0.1360) : lecture rangée par rangée, lignes décalées ignorées.
 - [x] Audit 360°, chantier 20, tour 34 (v0.2076) : photos en PowerPoint, images JPEG 2000 en PNG, commentaires restants annoncés par « Assainir » (CA20-51 à CA20-53).
+- [x] Audit 360°, chantier 20, tour 38 (v0.3730) : cases oubliées d'une facture photographiée relues ou signalées, meilleur choix de la version à lire (CA20-62, CA20-63).
 - [x] Audit 360°, chantier 20, tour 37 (v0.2278) : page de côté ou gondolée remise à plat avant lecture dans tous les outils OCR, passages non lus annoncés, barre de l'éditeur sous l'en-tête (CA20-59 à CA20-61).
 - [x] Audit 360°, chantier 20, tours 35 et 36 (v0.2245) : « PDF en Excel » comparé case par case, photos HEIC converties par le serveur, TIFF à fond transparent refusé, menu des outils de l'éditeur sur téléphone, nom manuscrit lu à une lettre près noirci (CA20-54 à CA20-58).
 - [x] Audit 360°, chantier 20, tour 32 (v0.1553) : scan posé de travers redressé avant lecture, dans « Rendre un scan cherchable », « Lire le texte », « Caviarder », Word et Excel ; mots au bord d'une ombre masqués et comptés (CA20-49, CA20-50).
