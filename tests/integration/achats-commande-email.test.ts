@@ -58,7 +58,7 @@ beforeAll(async () => {
       supplierId,
       priceHt: "2",
       contentQuantity: "1",
-      contentUnit: "kg",
+      contentUnit: itemId === pain ? "pièce" : "kg",
       priceMode: "unite",
     });
 });

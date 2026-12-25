@@ -553,6 +553,13 @@ export async function saveOffer(
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
   if (!sup) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
+  // Page ouverte avant une conversion (fût en litres) : « 90 € l'unité » deviendrait 90 € le litre (tour 68).
+  const priced = !OFFER_PRICE_FIELDS.every((k) => inchanges.has(k));
+  if (priced && data.priceMode && data.priceMode !== "autre" && data.contentUnit !== item.unit)
+    throw new SupplierOfferError(
+      `Ce produit se compte maintenant en ${item.unit}, plus en ${data.contentUnit}. Rien n'est enregistré : rechargez la page.`,
+      { code: "conflit" },
+    );
   const content = offerContent(data, item.unit);
   const values: OfferValues = {
     itemId: data.itemId,
