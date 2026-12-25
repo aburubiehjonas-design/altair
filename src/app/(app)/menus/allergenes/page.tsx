@@ -225,6 +225,12 @@ export default async function AllergenMatrixPage({
               </summary>
               <ActionForm
                 action={setAllergenPageDishesAction}
+                lus={{
+                  plat: dishes
+                    .filter((d) => !hiddenOnPage.has(d.id))
+                    .map((d) => d.id)
+                    .join(","),
+                }}
                 hidden={{ establishmentId: est.id }}
                 submit="Enregistrer les plats"
                 className="mt-3 space-y-3"
