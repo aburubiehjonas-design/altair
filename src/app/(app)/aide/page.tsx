@@ -18,8 +18,17 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
-import { GLOSSARY, HELP_AREAS, foundText, guidesForPage, searchHelp, termsForPage, type HelpHits } from "@/lib/help";
-import { elsewhereGuide, guidesOf, lockedGuide, otherModuleGuide } from "@/lib/help/access";
+import {
+  GLOSSARY,
+  HELP_AREAS,
+  foundText,
+  guidesForPage,
+  ownGuide,
+  searchHelp,
+  termsForPage,
+  type HelpHits,
+} from "@/lib/help";
+import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
 import { EDITOR } from "@/lib/site/legal";
@@ -60,8 +69,10 @@ export default async function AidePage({
   const hits = q ? searchHelp(q, guides) : null;
   const other = hits && !hits.missing ? await otherModuleGuide(s, q, guides) : null;
   const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
-  const locked = !hits || other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
-  const found = other || away || locked ? "Une réponse trouvée." : hits && foundText(hits);
+  const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
+  const locked = !hits || own || other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+  const found =
+    other || away || locked || (own && !hits?.guides.length) ? "Une réponse trouvée." : hits && foundText(hits);
   const categories = menuCategories(s);
   // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
   const search = !s.tablet && canSearch(s.ctx);
@@ -98,7 +109,7 @@ export default async function AidePage({
     const chooses =
       other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
     const none =
-      !other && !away && !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
+      !other && !away && !own && !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
     return (
       <div className="max-w-3xl space-y-6" data-help-results>
         {hits.missing && (
@@ -131,6 +142,12 @@ export default async function AidePage({
               Votre compte n&apos;a pas le droit de faire ce geste : « {locked.title} ». Demandez à la personne qui gère
               ALTAIR dans votre restaurant.
             </p>
+          </Card>
+        )}
+        {own && (
+          <Card data-help-own>
+            <CardTitle>Pour vous, dans Mon espace</CardTitle>
+            <GuideList guides={[own]} />
           </Card>
         )}
         {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}

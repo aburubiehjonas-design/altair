@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { HELP_AREAS, RENAMED, guideBySlug } from "@/lib/help";
-import { elsewhere, guidesOf } from "@/lib/help/access";
+import { elsewhere, guidesOf, myOwnGuides } from "@/lib/help/access";
 import { GuideList } from "@/components/help/guide-list";
 import { Elsewhere } from "@/components/help/elsewhere";
 import { GuideSteps } from "@/components/help/steps";
@@ -23,7 +23,8 @@ export default async function GuidePage({ params }: Props) {
   const guide = guideBySlug(slug);
   if (!guide && RENAMED[slug]) redirect(`/aide/${RENAMED[slug]}`);
   if (!guide) notFound();
-  const mine = await guidesOf(s);
+  // Un responsable ouvre aussi les gestes de son propre espace : la page disait « Votre compte n'ouvre pas cette page ».
+  const mine = [...(await guidesOf(s)), ...(guide.area === "salarie" ? await myOwnGuides(s) : [])];
   const allowed = mine.some((g) => g.slug === guide.slug);
   const place = allowed ? null : await elsewhere(s, guide);
   const area = HELP_AREAS.find((a) => a.code === guide.area)!;
