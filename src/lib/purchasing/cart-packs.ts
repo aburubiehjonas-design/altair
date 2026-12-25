@@ -37,3 +37,26 @@ export const fromUnits = (it: PackedItem, supplierId: string, units: string) => 
 /** Quantité proposée chez ce fournisseur, 1 sans proposition. */
 export const proposedFor = (it: PackedItem, supplierId: string) =>
   it.suggested ? fromUnits(it, supplierId, it.suggested) : "1";
+
+/** Unité et taille du colis d'une ligne de panier, gardées avec elle : « bouteille|1 », « bouteille|6 ». */
+export const packKey = (unit: string, size: string | null) => `${unit}|${new D(size ?? "1").toString()}`;
+
+/**
+ * Ligne gardée au panier avec un autre colis que celui d'aujourd'hui (tour 57) : « 3 bouteilles » d'hier devenaient 3 cartons
+ * de 6 chez le fournisseur. Même unité : la quantité réelle est gardée, arrondie au colis supérieur. Unité changée (fût → L) :
+ * le nombre de colis reste, le contenant est le même. `was` décrit l'ancienne quantité ; null = rien n'a changé.
+ */
+export function repack(
+  it: PackedItem & { unit: string },
+  supplierId: string,
+  amount: string,
+  pack: string | undefined,
+): { amount: string; was: { amount: string; size: string; unit: string } | null } {
+  const [unit, size] = pack?.split("|") ?? [];
+  if (!unit || !size || !/^\d+(\.\d+)?$/.test(size)) return { amount, was: null };
+  if (pack === packKey(it.unit, packOf(it, supplierId).size)) return { amount, was: null };
+  return {
+    amount: unit === it.unit ? inPacksOf(it, supplierId, new D(amount).times(size)) : amount,
+    was: { amount, size, unit },
+  };
+}

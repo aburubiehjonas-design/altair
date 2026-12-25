@@ -470,6 +470,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Écrire à ALTAIR",
     needs: [],
     words: [
+      "collègue a changé",
       "un collègue a modifié la fiche",
       "fichier refusé",
       "fichier trop lourd",
@@ -685,6 +686,30 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "je ne vois pas le module",
     ],
     pages: ["/modules"],
+  },
+  {
+    slug: "regler-le-son-des-alertes-android",
+    area: "reglages",
+    title: "Choisir le son des alertes sur Android",
+    steps: [
+      "Ouvrez une fois l'application ALTAIR, à jour, sur le téléphone.",
+      "Dans les réglages du téléphone, ouvrez Applications, puis l'application ALTAIR et ses notifications.",
+      "Réglez le son de chaque ligne : urgences, alertes, résumés et rapports.",
+    ],
+    tip: "Laissez les urgences avec du son : un frigo hors plage y arrive. Sur iPhone, le réglage est le même pour toutes les alertes.",
+    href: "/aide/applications",
+    open: "Les applications",
+    needs: [],
+    words: [
+      "son des alertes",
+      "son des notifications",
+      "son android",
+      "couper le son",
+      "sans bruit",
+      "changer la sonnerie",
+      "alerte trop forte",
+      "sonnerie",
+    ],
   },
 ];
 
@@ -1177,6 +1202,27 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "supprimer mon document",
       "trompé de document",
       "envoyé par erreur",
+    ],
+  },
+  {
+    slug: "passer-a-mon-autre-employeur",
+    area: "salarie",
+    title: "Passer d'un employeur à l'autre",
+    steps: [
+      "En haut de Mon espace, touchez « Changer » à côté du nom affiché.",
+      "Touchez l'autre société : son planning et ses documents s'ouvrent.",
+    ],
+    tip: "Ce choix n'apparaît que si vos deux employeurs utilisent ALTAIR avec le même e-mail.",
+    href: "/mon-planning",
+    open: "Mon espace",
+    needs: ["self.view"],
+    words: [
+      "deux employeurs",
+      "autre employeur",
+      "deux sociétés",
+      "changer de société",
+      "deux restaurants",
+      "mon autre travail",
     ],
   },
 ];

@@ -505,7 +505,8 @@ export async function getInventory(ctx: AccessContext, id: string, dbx: DB = def
 export async function saveInventoryCounts(
   ctx: AccessContext,
   id: string,
-  counts: { itemId: string; quantity: string }[],
+  /** `unit` : unité affichée au moment du comptage ; une page restée ouverte pendant une conversion est refusée. */
+  counts: { itemId: string; quantity: string; unit?: string }[],
   dbx: DB = defaultDb,
   opts: { merge?: boolean } = {},
 ) {
@@ -518,13 +519,13 @@ export async function saveInventoryCounts(
   const parsed = filled.map((c, i) => {
     const q = qtyStr.safeParse(c.quantity);
     if (!q.success || !isUuid(c.itemId)) throw new StockError(`Ligne ${i + 1} : quantité invalide (ex. 2,5).`);
-    return { itemId: c.itemId, quantity: q.data };
+    return { itemId: c.itemId, quantity: q.data, unit: c.unit };
   });
   if (new Set(parsed.map((p) => p.itemId)).size !== parsed.length)
     throw new StockError("Un article apparaît deux fois.");
   const items = parsed.length
     ? await dbx
-        .select({ id: schema.purchaseItems.id })
+        .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit })
         .from(schema.purchaseItems)
         .where(
           and(
@@ -537,6 +538,12 @@ export async function saveInventoryCounts(
         )
     : [];
   if (items.length !== parsed.length) throw new StockError("Article inconnu dans cet inventaire.");
+  const shownIn = new Map(parsed.map((p) => [p.itemId, p.unit]));
+  const moved = items.find((i) => shownIn.get(i.id) && shownIn.get(i.id) !== i.unit);
+  if (moved)
+    throw new StockError(
+      `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${shownIn.get(moved.id)} : rechargez la page et recomptez ce produit.`,
+    );
   return dbx.transaction(async (tx) => {
     await lockDraftInventory(ctx, tx, id, "Inventaire déjà validé : il ne peut plus être modifié.");
     if (opts.merge) {
