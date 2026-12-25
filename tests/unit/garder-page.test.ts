@@ -25,6 +25,11 @@ describe("page gardée pour l'ouvrir sans réseau (tour 83)", () => {
   it("écrit dans le cache que lit le service worker", () => {
     expect(readFileSync("public/sw.js", "utf8")).toContain(`const MY_CACHE = "${CACHE_HORS_LIGNE}"`);
   });
+  it("appli Commande : ne prépare que des écrans que le service worker sait rouvrir", () => {
+    const pages = /const PAGES = (\[.*\]);/.exec(readFileSync("src/components/purchasing/keep-pages.tsx", "utf8"))![1]!;
+    const known = /const MODULE_PAGES = new Set\((\[.*\])\)/.exec(readFileSync("public/sw.js", "utf8"))![1]!;
+    expect(JSON.parse(known)).toEqual(expect.arrayContaining(JSON.parse(pages)));
+  });
   it("garde la page et ses fichiers, sans l'en-tête Vary qui empêcherait de la retrouver", async () => {
     const { kept, open } = appareil(new Response(page, { headers: { vary: "RSC" } }));
     expect(await garderPage("/stocks/inventaires/x")).toBe(true);
