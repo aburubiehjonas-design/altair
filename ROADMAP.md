@@ -1,5 +1,6 @@
 # Feuille de route
 
+**25/12/2026 (v0.3560.0)** : Aide, audit 360°, tour 56. Guide des objectifs de coûts, installation d'une appli en un bouton, écran d'erreur et guide introuvable plus clairs.
 **25/12/2026 (v0.3460.0)** : Aide, audit 360°, tour 55. Les cinq détails du contre-audit de la v0.2243 sont corrigés, « En clair » n'explique que les mots demandés.
 **25/12/2026 (v0.2245)** : AltairPDF, audit 360°, tours 35 et 36 : photos HEIC, outils de l'éditeur sur téléphone, « Caviarder » sur écriture manuscrite, « PDF en Excel » plus juste.
 

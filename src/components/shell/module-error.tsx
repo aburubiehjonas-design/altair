@@ -49,6 +49,7 @@ export function ModuleError({
 }) {
   // Onglet resté ouvert pendant une mise en ligne : la page se recharge seule (une fois) au lieu d'afficher une erreur.
   const [miseAJour, setMiseAJour] = useState(() => estErreurNouvelleVersion(error));
+  const back = home === "/" ? "Retour à l'accueil" : `Retour à ${module}`;
   const coupure = estCoupureReseau(error);
   const muet = serveurMuet(error);
   const refus = refusAcces(error);
@@ -104,7 +105,7 @@ export function ModuleError({
         <h1 className="text-lg font-semibold">{refus.titre}</h1>
         <p className="mt-2 text-sm text-muted">{refus.texte}</p>
         <Link href={home} className={`${buttonClass("secondary")} mt-4`}>
-          Retour à {module}
+          {back}
         </Link>
       </div>
     );
@@ -130,7 +131,7 @@ export function ModuleError({
       <div className="mt-5 flex flex-wrap gap-2">
         <Button onClick={reessayer}>Réessayer</Button>
         <Link href={home} className={buttonClass("secondary")}>
-          Retour à {module}
+          {back}
         </Link>
         {/* Une tablette appairée n'ouvre pas la page des demandes : la référence suffit au responsable. */}
         {!document.querySelector("[data-tablet]") && (
