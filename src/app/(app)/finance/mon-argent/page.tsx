@@ -4,7 +4,7 @@ import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
-import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
+import { pennylaneAnswers } from "@/lib/services/finance/pennylane-commun";
 import { Fragment, Suspense } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";

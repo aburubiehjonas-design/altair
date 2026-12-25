@@ -9,7 +9,7 @@ import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { AI_PROVIDER, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { seal } from "@/lib/auth/secret-box";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import {
   MAX_NOTE_PAGES,
   SupplierControlError,

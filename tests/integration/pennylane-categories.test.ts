@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createExpense } from "@/lib/services/finance/expenses";
-import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   PennylaneCategoryError,

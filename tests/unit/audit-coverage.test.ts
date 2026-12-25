@@ -58,6 +58,7 @@ const EXEMPT: Record<string, string> = {
     "mesures techniques de la plateforme (contrôle de nuit, tailles des tables), comme les contrôles de chaîne",
   "google-review-cleanup.ts":
     "appelé seulement dans la transaction de google-account et google-business, qui journalisent le changement",
+  "pennylane-synchro.ts": "étapes internes de runPennylaneSync (pennylane), qui journalise chaque lecture",
   "pennylane-changes.ts":
     "garde seulement la date de dernière lecture du journal des changements Pennylane (curseur technique) ; la relecture passe par la synchronisation, tracée",
 };

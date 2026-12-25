@@ -5,6 +5,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveFamily, saveServicePeriod, setFamilyRule } from "@/lib/services/finance/sales-settings";
 import { addRule } from "@/lib/services/finance/bank";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { setAllergenPage } from "@/lib/services/haccp/allergen-matrix";
 import { saveProgram } from "@/lib/services/marketing/loyalty";
 import { saveReplyTexts, saveReputationPolicy } from "@/lib/services/marketing/reputation-policy";
@@ -83,6 +84,15 @@ const GESTES: [string, (n: number) => Promise<(qui: number) => Promise<unknown>>
     async (n) => {
       const e = await nouvelEtablissement(`Achats ${n}`);
       return (qui) => savePurchaseControl(ctx, { establishmentId: e, riseThresholdPct: String(5 + qui) });
+    },
+  ],
+  [
+    "page Facebook",
+    async (n) => {
+      const e = await nouvelEtablissement(`Facebook ${n}`);
+      const page = { status: 200, text: async () => JSON.stringify({ id: "111111", name: "Page fictive" }) };
+      return (qui) =>
+        saveMetaConnection(ctx, e, `EAAfictif${qui}0123456789abcdef0123456789`, "111111", db, async () => page);
     },
   ],
   [

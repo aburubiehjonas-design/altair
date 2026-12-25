@@ -8,7 +8,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { NeverReadAlert } from "@/components/finance/never-read";
-import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane-commun";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { saleAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";

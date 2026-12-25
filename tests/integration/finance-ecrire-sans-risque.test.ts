@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { categorizeInPennylane, updateInvoiceInPennylane } from "@/lib/services/finance/pennylane-write";
 import { createCustomerInvoiceInPennylane } from "@/lib/services/finance/pennylane-write-ventes";
 import { importInvoiceToPennylane } from "@/lib/services/finance/pennylane-write-creation";
