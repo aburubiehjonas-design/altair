@@ -19,7 +19,14 @@ import { heureParis } from "@/lib/format/heure-paris";
 import { pluriel } from "@/lib/format/pluriel";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
 import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
-import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import {
+  MESSAGE_COUPURE,
+  avecDelai,
+  estCoupureReseau,
+  sansCoupure,
+  selonPanne,
+  MESSAGE_MUET,
+} from "@/lib/web/coupure-reseau";
 import { isRedirect } from "@/lib/web/envoi-reussi";
 
 const idle: FormState = { status: "idle", message: null };
@@ -103,21 +110,21 @@ function FillForm({
     // eslint-disable-next-line react-hooks/refs -- fonction exécutée à l'envoi, jamais pendant l'affichage
     sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
       const hasPhoto = [...fd.values()].some((v) => typeof v !== "string" && v.size > 0);
-      const keep = (): FormState => {
+      const keep = (message: string): FormState => {
         // Une photo n'est pas gardée sur l'appareil : la liste reste à l'écran avec ses photos, à renvoyer.
-        if (hasPhoto || photoItems.length) return { status: "error", message: MESSAGE_COUPURE };
+        if (hasPhoto || photoItems.length) return { status: "error", message };
         const a = checklistFromForm(fd, establishmentId, name, () => ref, new Date());
-        if (!a || !keepOffline(a)) return { status: "error", message: MESSAGE_COUPURE };
+        if (!a || !keepOffline(a)) return { status: "error", message };
         setOfflineMsg("Envoi impossible : liste gardée sur l'appareil, envoi au retour du réseau.");
         clear();
         return { status: "idle", message: null };
       };
       try {
         const r = await avecDelai(submitChecklistAction(prev, fd), haccpWait(fd));
-        return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+        return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep(MESSAGE_MUET) : r;
       } catch (e) {
         if (isRedirect(e)) forget(); // liste enregistrée
-        if (estCoupureReseau(e)) return keep();
+        if (estCoupureReseau(e)) return keep(selonPanne(e, MESSAGE_COUPURE));
         throw e;
       }
     }),

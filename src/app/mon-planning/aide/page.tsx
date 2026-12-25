@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesForPage, searchHelp, type HelpGuide } from "@/lib/help";
+import { guidesForPage, salarieHelp, searchHelp, type HelpGuide } from "@/lib/help";
+import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
 import { mySpacePage } from "@/components/help/open";
 import { HelpSearch } from "@/components/help/search-box";
@@ -21,15 +22,16 @@ export default async function MyHelpPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePage("self.view");
+  const s = await requirePage("self.view");
+  const help = salarieHelp(!isPlanningOnly(s.ctx));
   const sp = await searchParams;
   const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
   // Audit 360° (tour 6) : la recherche manquait ici, il fallait lire tous les titres.
-  const hits = q ? searchHelp(q, SALARIE_GUIDES, 4, SALARIE_ANSWERS) : null;
+  const hits = q ? searchHelp(q, help.guides, 4, help.answers) : null;
   // Tour 35 : ouverte depuis une page de Mon espace, l'aide commence par les gestes de cette page.
   const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
-  const here = from && !hits ? guidesForPage(from, SALARIE_GUIDES) : [];
-  const guides = hits ? hits.guides : SALARIE_GUIDES.filter((g) => !here.includes(g));
+  const here = from && !hits ? guidesForPage(from, help.guides) : [];
+  const guides = hits ? hits.guides : help.guides.filter((g) => !here.includes(g));
   const list = (items: readonly HelpGuide[]) =>
     items.map((g, i) => (
       <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0}>

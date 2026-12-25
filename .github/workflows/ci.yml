@@ -82,6 +82,8 @@ jobs:
         run: |
           PG=$(docker ps -q --filter ancestor=mirror.gcr.io/library/postgres:16-alpine)
           docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          # Base jetable : ne pas attendre le disque à chaque écriture (disque lent = 15 min dépassées, tour 31). Jamais en production.
+          for r in fsync full_page_writes synchronous_commit; do docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET $r = off"; done
           docker restart "$PG"
           for i in $(seq 1 30); do docker exec "$PG" pg_isready -U altair && exit 0; sleep 1; done; exit 1
       # Modèle de détourage des photos (v0.239), testé pour de vrai : téléchargé depuis GitHub, empreinte vérifiée.
@@ -273,6 +275,8 @@ jobs:
         run: |
           PG=$(docker ps -q --filter ancestor=mirror.gcr.io/library/postgres:16-alpine)
           docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          # Base jetable : ne pas attendre le disque à chaque écriture (disque lent = 15 min dépassées, tour 31). Jamais en production.
+          for r in fsync full_page_writes synchronous_commit; do docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET $r = off"; done
           docker restart "$PG"
           for i in $(seq 1 30); do docker exec "$PG" pg_isready -U altair && exit 0; sleep 1; done; exit 1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

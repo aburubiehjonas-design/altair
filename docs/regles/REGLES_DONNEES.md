@@ -276,3 +276,12 @@ lignes) n'en a pas besoin.
   aussi. `tests/unit/journal-avec-ecriture` le vérifie ; une exception (appel extérieur au milieu, essai de mot de passe compté
   d'avance) s'y inscrit avec sa raison.
 - Un essai qui échoue au hasard se cherche jusqu'à sa cause avant d'être relancé : l'un d'eux cachait un vrai défaut (C12-106).
+
+## 26. Un service extérieur qui se fige en route (C12-109)
+
+- Le délai d'un appel extérieur couvre aussi la lecture de sa réponse : `signal: AbortSignal.timeout(…)`, jamais une minuterie arrêtée
+  dès l'arrivée des en-têtes. Lire la réponse (`text()`, `json()`) dans le même traitement d'erreur que l'appel.
+- Une lecture coupée est une panne passagère (`INJOIGNABLE`), pas une réponse illisible. Une écriture coupée a un effet inconnu : la
+  personne vérifie chez l'éditeur avant de recommencer.
+- La liste des valeurs présentes dans une très grande table se lit de saut en saut dans un index (`db-cube.ts`), jamais par
+  `SELECT DISTINCT` (C12-110).

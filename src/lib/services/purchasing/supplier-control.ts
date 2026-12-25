@@ -250,6 +250,8 @@ export async function scanDeliveryNote(
   dbx: DB = defaultDb,
   /** Photo déjà redressée par l'écran : lue et enregistrée telle quelle. */
   turned = false,
+  /** Page suivante du bon déjà lu : ses lignes s'ajoutent. Avant, elle le remplaçait et la 1re page passait en manquants. */
+  nextPage = false,
 ) {
   assertPermission(ctx, "purchases.manage");
   const o = await loadOrder(ctx, orderId, dbx);
@@ -263,6 +265,9 @@ export async function scanDeliveryNote(
     );
   const mime = sniffMime(bytes) as DeliveryNoteMime | null;
   if (!mime) throw new SupplierControlError("Photo au format JPEG, PNG ou WebP, ou PDF, seulement.");
+  const previous = nextPage ? await latestScan(ctx, o.id, dbx) : null;
+  if (nextPage && (previous?.status !== "lu" || !previous.extracted))
+    throw new SupplierControlError("Photographiez d'abord la première page du bon.");
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -277,7 +282,7 @@ export async function scanDeliveryNote(
 
   let status: "lu" | "echec" = "lu",
     error: string | null = null,
-    extracted = null as (DeliveryNoteRead & { engine?: "ocr" | "ia" }) | null,
+    extracted = null as (DeliveryNoteRead & { engine?: "ocr" | "ia"; pages?: string[] }) | null,
     cost = "0";
   const readLocally = async () => {
     const expected = await expectedLines(ctx, o, "commande", dbx);
@@ -328,6 +333,22 @@ export async function scanDeliveryNote(
     const turn = await photoTurn(bytes, mime);
     if (turn) throw new PhotoTurnedError(error!, turn);
   }
+  if (previous?.extracted) {
+    // Page illisible : rien n'est enregistré, les pages déjà lues restent.
+    if (status === "echec" || !extracted) throw new SupplierControlError(`${error} Les pages déjà lues sont gardées.`);
+    const key = (l: DeliveryNoteRead["lines"][number]) => JSON.stringify([l.label, l.reference, l.quantity, l.lineHt]);
+    const known = new Set(previous.extracted.lines.map(key));
+    if (extracted.lines.every((l) => known.has(key(l))))
+      throw new SupplierControlError("Cette page est déjà lue : photographiez la page suivante.");
+    extracted = {
+      ...extracted,
+      supplierName: previous.extracted.supplierName ?? extracted.supplierName,
+      number: previous.extracted.number ?? extracted.number,
+      date: previous.extracted.date ?? extracted.date,
+      lines: [...previous.extracted.lines, ...extracted.lines],
+      pages: [...(previous.extracted.pages ?? []), previous.id],
+    };
+  }
   const scan = await dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.deliveryNoteScans)
@@ -355,6 +376,7 @@ export async function scanDeliveryNote(
         scanId: row!.id,
         status,
         engine,
+        page: (extracted?.pages?.length ?? 0) + 1,
         lines: extracted?.lines.length ?? 0,
         number: extracted?.number ?? null,
         costUsd: cost,
@@ -1003,15 +1025,29 @@ export async function pennylaneInvoiceControl(ctx: AccessContext, orderId: strin
 
 /* ───────── Écarts traités, alertes ───────── */
 
+type AckColumns = Pick<Order, "supplierGapsAckAt" | "supplierGapsAckInvoice">;
+const invoiceKey = (i: { id: string; number: string | null }) => i.number?.trim() || i.id;
+
+/** Écart du bon de livraison traité : seulement si le bon a été lu avant. */
+export const noteGapsAcknowledged = (o: AckColumns, scan: { createdAt: Date } | null) =>
+  !!o.supplierGapsAckAt && !!scan && scan.createdAt <= o.supplierGapsAckAt;
+
+/** Écart de la facture traité : seulement si cette facture était déjà comparée à ce moment-là (C03-203). */
+export const invoiceGapsAcknowledged = (o: AckColumns, invoice: { id: string; number: string | null } | null) =>
+  !!o.supplierGapsAckAt &&
+  (o.supplierGapsAckInvoice === "toutes" || (!!invoice && o.supplierGapsAckInvoice === invoiceKey(invoice)));
+
 /** Marque les écarts de la commande comme vus et traités (avoir demandé, accord du fournisseur…). */
 export async function acknowledgeSupplierGaps(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const o = await loadOrder(ctx, orderId, dbx);
   if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
+  const seen = o.status === "received" ? await orderInvoiceUnchecked(ctx, o, dbx) : null;
+  const ackInvoice = seen?.match && seen.invoice ? invoiceKey(seen.invoice) : null;
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.purchaseOrders)
-      .set({ supplierGapsAckAt: new Date(), supplierGapsAckBy: ctx.userId })
+      .set({ supplierGapsAckAt: new Date(), supplierGapsAckBy: ctx.userId, supplierGapsAckInvoice: ackInvoice })
       .where(and(eq(schema.purchaseOrders.id, o.id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -1020,6 +1056,7 @@ export async function acknowledgeSupplierGaps(ctx: AccessContext, orderId: strin
       entityType: "purchase_order",
       entityId: o.id,
       before: { ackAt: o.supplierGapsAckAt },
+      after: { invoice: ackInvoice },
     });
   });
 }
@@ -1044,7 +1081,7 @@ export interface SupplierGap {
 
 /**
  * Commandes des `days` derniers jours avec un écart non traité : bon de livraison lu (dernier scan postérieur au dernier
- * « vu et traité ») ou facture Pennylane rapprochée (tant que la commande n'est pas marquée traitée). Centre d'alertes.
+ * « vu et traité ») ou facture Pennylane rapprochée (tant que cette facture n'a pas été marquée traitée). Centre d'alertes.
  */
 export async function supplierGaps(
   ctx: AccessContext,
@@ -1101,7 +1138,7 @@ export async function supplierGaps(
     };
     const bl = await deliveryNoteControlUnchecked(ctx, o, dbx, { scans, expected });
     const billed = o.status === "received" ? invoices.get(o.id)!.match : null;
-    if (bl.match && bl.match.status === "ecart" && (!o.supplierGapsAckAt || bl.scan!.createdAt > o.supplierGapsAckAt))
+    if (bl.match && bl.match.status === "ecart" && !noteGapsAcknowledged(o, bl.scan))
       out.push({
         ...base,
         source: "bon_de_livraison",
@@ -1111,9 +1148,9 @@ export async function supplierGaps(
         impactHt: bl.match.impactHt,
         overchargedHt: billed ? Money.zero() : overchargedHt(bl.match),
       });
-    if (o.status === "received" && !o.supplierGapsAckAt) {
+    if (o.status === "received") {
       const pl = invoices.get(o.id)!;
-      if (pl.match && pl.match.status === "ecart")
+      if (pl.match && pl.match.status === "ecart" && !invoiceGapsAcknowledged(o, pl.invoice))
         out.push({
           ...base,
           source: "pennylane",

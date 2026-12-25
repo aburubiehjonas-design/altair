@@ -525,8 +525,9 @@ export default async function CustomerPage({
               <PhoneFold label="Voir et effacer">
                 <p className="mb-3 text-xs text-muted">
                   À la demande du client : nom, téléphone, e-mail, allergies, préférences et notes sont effacés de la
-                  fiche, de ses réservations, des newsletters et des e-mails envoyés. Les réservations restent dans les
-                  chiffres, sans nom ; un devis accepté est gardé 10 ans (pièce comptable). Irréversible.
+                  fiche, de ses réservations, des newsletters et des e-mails envoyés, et sa carte de fidélité est
+                  désactivée. Les réservations restent dans les chiffres, sans nom ; un devis accepté est gardé 10 ans
+                  (pièce comptable). Irréversible.
                 </p>
                 <ActionForm
                   action={anonymizeAction}

@@ -201,7 +201,11 @@ export default async function MyAbsences() {
                     {r.startDate === r.endDate ? day(r.startDate) : `du ${day(r.startDate)} au ${day(r.endDate)}`}
                     {r.part !== "journee" ? ` (${r.part === "matin" ? "matin" : "après-midi"})` : ""}
                     {r.kind === "conge_paye" && leave?.cp.eligible && (
-                      <span className="text-muted"> · {fmtDays(cpDaysBetween(r, leave.settings.cpUnit))}</span>
+                      // « 4 j » d'un seul tenant : sur un petit téléphone, le « j » passait seul à la ligne.
+                      <span className="whitespace-nowrap text-muted">
+                        {" "}
+                        · {fmtDays(cpDaysBetween(r, leave.settings.cpUnit))}
+                      </span>
                     )}
                     {r.decisionNote && <span className="block text-xs text-muted">Réponse : {r.decisionNote}</span>}
                   </span>

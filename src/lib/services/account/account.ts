@@ -17,7 +17,9 @@ import { forgetPushAfterPassword } from "@/lib/services/core/notification-center
 import {
   MFA_MAX_ATTEMPTS,
   countRecent,
-  createSession,
+  compteInchange,
+  createVerifiedSession,
+  effacerEssais,
   hashPassword,
   hashToken,
   isThrottled,
@@ -65,9 +67,7 @@ export async function requireCurrentPassword(
         `Trop d'essais. Réessayez dans ${PASSWORD_CHECK_MINUTES} minutes, ou déconnectez-vous et choisissez « Mot de passe oublié ».`,
       );
     if (!(await verifyPassword(user.passwordHash, password))) throw new AccountError("Mot de passe actuel incorrect.");
-    await dbx
-      .delete(schema.authThrottle)
-      .where(and(eq(schema.authThrottle.ip, key), eq(schema.authThrottle.kind, "account_password")));
+    await effacerEssais(dbx, and(eq(schema.authThrottle.ip, key), eq(schema.authThrottle.kind, "account_password")));
   });
 }
 
@@ -81,6 +81,24 @@ export async function confirmOwnPassword(userId: string, password: string, dbx: 
 }
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Première ligne d'un geste protégé par le mot de passe : refusé si le mot de passe a changé depuis sa vérification. */
+export async function exigerInchange(tx: Tx, user: { id: string; passwordHash: string }): Promise<void> {
+  if (!(await compteInchange(tx, user.id, user.passwordHash)))
+    throw new AccountError(
+      "Votre mot de passe vient d'être changé ailleurs : rien n'a été modifié ici. Reconnectez-vous avec le nouveau.",
+    );
+}
+
+/** Écrit dans une transaction qui commence par `exigerInchange`. */
+const apresMotDePasse = <T>(user: { id: string; passwordHash: string }, dbx: DB, ecrire: (tx: Tx) => Promise<T>) =>
+  // Empreinte lisible seulement sous le rôle propriétaire (K-644) ; le geste porte sur le seul compte de la personne.
+  withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      await exigerInchange(tx, user);
+      return ecrire(tx);
+    }),
+  );
 
 /** Liens « mot de passe oublié » et invitations encore ouverts : annulés dès que le mot de passe ou l'e-mail change (C18-003). */
 async function cancelPendingLinks(tx: Tx, userId: string) {
@@ -135,7 +153,7 @@ async function changePasswordUnscoped(
   if (input.next.toLowerCase().includes(u.email.split("@")[0]!.toLowerCase()))
     throw new AccountError("Le mot de passe ne doit pas contenir votre adresse e-mail.");
   const passwordHash = await hashPassword(input.next);
-  return dbx.transaction(async (tx) => {
+  return apresMotDePasse(u, dbx, async (tx) => {
     await tx
       .update(schema.users)
       .set({
@@ -149,6 +167,7 @@ async function changePasswordUnscoped(
     await tx
       .delete(schema.sessions)
       .where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, input.keepSessionId)));
+    await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, userId));
     await forgetPushAfterPassword(userId, input.keepPushId ?? null, tx as unknown as DB);
     await cancelPendingLinks(tx, userId);
     await writeAudit(tx, {
@@ -220,7 +239,7 @@ async function changeLoginUnscoped(
       .limit(1);
     if (taken) throw new AccountError("Ce nom d'utilisateur est déjà pris : choisissez-en un autre.");
   }
-  const mailOrganizationId = await dbx.transaction(async (tx) => {
+  const mailOrganizationId = await apresMotDePasse(u, dbx, async (tx) => {
     // Prévenu AVANT le changement : l'e-mail d'alerte part à l'ancienne adresse, celle du vrai titulaire (C18-003).
     const box = await noticeAccountChange(
       tx,
@@ -256,10 +275,12 @@ export async function beginTotpEnrollment(userId: string, password: string, dbx:
   if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
   await requireCurrentPassword(u, password, dbx);
   const secret = generateTotpSecret();
-  await dbx
-    .update(schema.users)
-    .set({ totpSecretEnc: seal(secret), totpLastStep: null })
-    .where(eq(schema.users.id, userId));
+  await apresMotDePasse(u, dbx, (tx) =>
+    tx
+      .update(schema.users)
+      .set({ totpSecretEnc: seal(secret), totpLastStep: null })
+      .where(eq(schema.users.id, userId)),
+  );
   return { secret, uri: otpauthUri(secret, u.email) };
 }
 
@@ -333,7 +354,7 @@ export async function disableTotp(userId: string, password: string, meta: Meta, 
   const u = await loadUser(userId, dbx);
   if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
   await requireCurrentPassword(u, password, dbx);
-  await dbx.transaction(async (tx) => {
+  await apresMotDePasse(u, dbx, async (tx) => {
     await tx
       .update(schema.users)
       .set({ totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null })
@@ -354,7 +375,7 @@ export async function regenerateRecoveryCodes(userId: string, password: string, 
   const u = await loadUser(userId, dbx);
   if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
   await requireCurrentPassword(u, password, dbx);
-  return dbx.transaction(async (tx) => {
+  return apresMotDePasse(u, dbx, async (tx) => {
     const codes = await replaceRecoveryCodes(tx, userId);
     await writeAudit(tx, {
       organizationId: null,
@@ -448,7 +469,12 @@ export async function completeMfaLogin(
       ? { ok: false, reason: "expired" }
       : { ok: false, reason: "invalid", attemptsLeft: MFA_MAX_ATTEMPTS - attempts };
   }
-  await dbx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.id, id));
+  // La demande a disparu : mot de passe changé pendant la saisie du code, ou même demande déjà utilisée.
+  const mine = await dbx
+    .delete(schema.mfaChallenges)
+    .where(eq(schema.mfaChallenges.id, id))
+    .returning({ id: schema.mfaChallenges.id });
+  if (!mine.length) return { ok: false, reason: "expired" };
   if (usedRecoveryCode)
     await writeAudit(dbx, {
       organizationId: null,
@@ -458,7 +484,8 @@ export async function completeMfaLogin(
       entityId: u.id,
       ip: meta.ip,
     });
-  const s = await createSession(u.id, meta, dbx);
+  const s = await createVerifiedSession(u, meta, dbx);
+  if (!s) return { ok: false, reason: "expired" };
   return { ...s, usedRecoveryCode };
 }
 

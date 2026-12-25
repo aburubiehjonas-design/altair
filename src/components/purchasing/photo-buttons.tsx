@@ -2,7 +2,7 @@
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import { Camera, ImagePlus, RotateCw } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
-import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
+import { estMessageCoupure } from "@/lib/web/coupure-reseau";
 
 const PHOTO = "image/jpeg,image/png,image/webp";
 
@@ -47,7 +47,7 @@ export function PhotoButtons({
       onFile(f);
     },
   } as const;
-  const resend = message === MESSAGE_COUPURE ? last : null;
+  const resend = estMessageCoupure(message) ? last : null;
   // Un seul bouton plein à la fois : « Renvoyer » quand il est là.
   const strong = main && !resend;
   const cls = (v: "primary" | "secondary") =>

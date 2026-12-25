@@ -31,6 +31,6 @@ export function PasswordInput({ className, ...props }: Omit<ComponentProps<"inpu
 export function verifierConfirmation(e: FormEvent<HTMLFormElement>) {
   const champ = (nom: string) => e.currentTarget.elements.namedItem(nom) as HTMLInputElement | null;
   const confirm = champ("confirm");
-  const different = !!confirm?.value && confirm.value !== champ("password")?.value;
+  const different = !!confirm?.value && confirm.value !== (champ("password") ?? champ("next"))?.value;
   confirm?.setCustomValidity(different ? "Les deux mots de passe ne correspondent pas." : "");
 }

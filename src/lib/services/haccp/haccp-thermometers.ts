@@ -32,6 +32,7 @@ import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -487,6 +488,7 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
     .where(
       and(
         isNull(H.archivedAt),
+        organisationOuverte(H.organizationId), // C16-126 : rien ne part d'une société suspendue
         sql`(${H.lastReminderAt} IS NULL OR ${H.lastReminderAt} < ${since})`,
         // Un thermomètre ajouté aujourd'hui n'est rappelé que le lendemain (le temps de le vérifier).
         sql`${H.createdAt} < ${new Date(now.getTime() - 86_400_000)}`,

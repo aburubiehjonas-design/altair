@@ -17,6 +17,16 @@ describe("bouton Catégories de Mercuriales (v0.419)", () => {
   });
 });
 
+describe("noms touchables au téléphone (C03-209, contrôle UX de nuit du 25/12)", () => {
+  const page = readFileSync("src/app/(app)/achats/mercuriales/page.tsx", "utf8");
+  it("20 px de texte et deux marges de 12 px : 44 px ; « N offres » a sa propre cible", () => {
+    expect(page).toMatch(/PHONE_TAP = "[^"]*max-md:-my-3 max-md:py-3"/);
+    for (const mark of ["data-product-link", "data-offer-link"])
+      expect(page).toMatch(new RegExp(`\\$\\{PHONE_TAP\\}[^>]*\\s${mark}`));
+    expect(page).toMatch(/min-h-11[^>]*data-phone-offers-link/);
+  });
+});
+
 describe("catégories proposées (v0.419)", () => {
   it("Vins et champagne et Consommables sont proposés, avec leur propre icône", () => {
     expect(CATEGORY_PRESETS).toContain("Vins et champagne");

@@ -110,6 +110,44 @@ describe("aide : contenu exact", () => {
     expect(missing).toEqual([]);
   }, 60_000);
 
+  it("tour 38 : un geste rangé dans un bloc replié au téléphone nomme ce bloc", () => {
+    // `PhoneFold` : ouvert sur ordinateur, replié au téléphone. Sans son nom, l'étape cite un bouton que l'on ne voit pas.
+    const split = (file: string) => {
+      const raw = withoutComments(readFileSync(file, "utf8"));
+      const { imports } = load(file);
+      const inside: { name: string; text: string }[] = [];
+      const outside = raw.replace(/<PhoneFold[^>]*?label="([^"]+)"[\s\S]*?<\/PhoneFold>/g, (block, name: string) => {
+        const parts = [...block.matchAll(/<([A-Z]\w+)/g)].map((m) => m[1]!).filter((c) => c !== "PhoneFold");
+        const made = new RegExp(`export (async )?function (${parts.join("|")})\\b`);
+        const used = parts.length
+          ? imports.filter((f) => !/components\/ui\//.test(f) && made.test(readFileSync(f, "utf8")))
+          : [];
+        inside.push({ name, text: plain(block) + used.map((f) => load(f).text).join(" ") });
+        return "";
+      });
+      return { inside, outside: plain(outside) };
+    };
+    // Le bouton « Noter un passage » de l'en-tête ouvre lui-même le bloc ; l'accueil regroupe tous les modules.
+    const known = new Set(["suivre-les-nuisibles", "personnaliser-laccueil"]);
+    const missing = HELP_GUIDES.filter((g) => !known.has(g.slug)).flatMap((g) => {
+      const files = new Set(pagesUnder(dirname(pageFile(g.href)!)).flatMap((f) => [f, ...load(f).imports]));
+      const all = [...g.steps, g.tip ?? ""].flatMap(quotedLabels);
+      return [...files]
+        .filter((f) => readFileSync(f, "utf8").includes("<PhoneFold"))
+        .flatMap((file) => {
+          const { inside, outside } = split(file);
+          return inside
+            .filter((f) => !all.includes(f.name))
+            .flatMap((f) =>
+              all
+                .filter((l) => l.length > 9 && f.text.includes(plain(l)) && !outside.includes(plain(l)))
+                .map((l) => `${g.slug} (${file}) : « ${l} » est dans « ${f.name} »`),
+            );
+        });
+    });
+    expect(missing).toEqual([]);
+  }, 60_000);
+
   it("chaque guide mène à une vraie page et demande le droit de cette page", () => {
     for (const g of HELP_GUIDES) {
       const f = pageFile(g.href);
@@ -311,7 +349,7 @@ describe("aide : recherche comme on parle", () => {
     ["donner un accès à ma comptable", "inviter-un-collegue"],
     ["le frigo est trop chaud", "traiter-une-action-corrective"],
     ["température du frigo", "relever-les-temperatures"],
-    ["frigo en panne", "suivre-une-panne"],
+    ["frigo en panne", "signaler-une-panne"],
     ["imprimer une étiquette", "imprimer-une-etiquette-dlc"],
     ["date limite de consommation", "imprimer-une-etiquette-dlc"],
     ["changer l'huile de la friteuse", "controler-lhuile-de-friture"],
@@ -450,14 +488,14 @@ describe("aide : recherche comme on parle", () => {
     ["rupture de stock", "faire-un-inventaire"],
     ["passer un salarié à temps partiel", "faire-un-avenant"],
     ["frigoriste", "trouver-un-numero-utile"],
-    ["fuite d'eau", "suivre-une-panne"],
+    ["fuite d'eau", "signaler-une-panne"],
     ["cafards en cuisine", "suivre-les-nuisibles"],
     ["faire une facture client", "faire-une-facture-client"],
     ["stagiaire", "ajouter-un-salarie"],
   ])("« %s »", (q, slug) => {
     expect(first(q)).toBe(slug);
   });
-  it.each(["xylophone", "climatisation", "météo"])("aucun guide plutôt qu'un guide à côté : « %s »", (q) => {
+  it.each(["xylophone", "trampoline", "météo"])("aucun guide plutôt qu'un guide à côté : « %s »", (q) => {
     expect(searchHelp(q, manager).guides).toEqual([]);
   });
   it.each([

@@ -12,7 +12,7 @@ import { assertPermission, canAccessEstablishment, hasPermission, type AccessCon
 import { todayParis } from "@/lib/web/scope";
 import { csvJoin, csvLine } from "@/lib/reports/period";
 import { souffleur } from "@/lib/web/souffleur";
-import { isSecretField } from "@/lib/services/core/audit";
+import { maskPersonalData } from "@/lib/services/core/audit";
 import {
   JOURNAL_MODULES,
   describeAction,
@@ -153,21 +153,10 @@ export function auditAuthor(r: { who: string | null; userId: string | null; sour
 export const RESERVED_AUDIT_DATA = "Réservé : votre accès ne permet pas de lire ces données";
 const RH_ENTITY = /^(employee|absence|contract|payroll|leave|candidate|signature)/;
 
-/** Jetons et secrets écrits en clair par d'anciennes versions : jamais montrés, à personne (C13-009). */
-function withoutSecrets(v: unknown, depth = 0): unknown {
-  if (v === null || typeof v !== "object" || v instanceof Date || depth > 8) return v;
-  if (Array.isArray(v)) return v.map((x) => withoutSecrets(x, depth + 1));
-  return Object.fromEntries(
-    Object.entries(v).map(([k, x]) => [
-      k,
-      isSecretField(k, x) && !(x as string).startsWith("[masqué") ? "[masqué]" : withoutSecrets(x, depth + 1),
-    ]),
-  );
-}
-
 /**
  * Le journal ne doit pas ouvrir ce que les écrans cachent (chantier 13, C13-009) : salaires, absences et acomptes pour qui
- * lit les données RH sensibles, clients et réservations pour qui y a accès.
+ * lit les données RH sensibles, clients et réservations pour qui y a accès. Ce que d'anciennes versions ont écrit en clair
+ * (jetons, coordonnées de clients) est masqué à la lecture, pour tout le monde (C13-124).
  */
 export function readableAuditData<
   T extends { action: string; entityType: string; before: unknown; after: unknown; reason: string | null },
@@ -185,7 +174,7 @@ export function readableAuditData<
       after: r.after === null ? null : { info: RESERVED_AUDIT_DATA },
       reason: null,
     };
-  return { ...r, before: withoutSecrets(r.before), after: withoutSecrets(r.after) };
+  return { ...r, before: maskPersonalData(r.entityType, r.before), after: maskPersonalData(r.entityType, r.after) };
 }
 
 function select(dbx: DB) {
@@ -279,6 +268,14 @@ async function entityNames(ctx: AccessContext, rows: AuditRow[], dbx: DB): Promi
     ["purchase_item", schema.purchaseItems, schema.purchaseItems.name],
     ["recipe", schema.recipes, schema.recipes.name],
     ["equipment", schema.equipment, schema.equipment.name],
+    // Clients : le nom vient de la fiche, jamais du journal (C13-124), et seulement pour qui voit ces fiches.
+    ...(hasPermission(ctx, "reservations.view")
+      ? ([
+          ["reservation", schema.reservations, schema.reservations.name],
+          ["reservation_waitlist", schema.reservationWaitlist, schema.reservationWaitlist.name],
+        ] as const)
+      : []),
+    ...(hasPermission(ctx, "quotes.view") ? ([["lead", schema.leads, schema.leads.contactName]] as const) : []),
   ] as const;
   for (const [type, table, col] of simple) {
     const list = ids([type]);
