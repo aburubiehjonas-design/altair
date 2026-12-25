@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3630.0)** : audit 360°, chantier 21 (Google), tour 42 : langue et sens en français d'une réponse à un avis étranger (C21-148).
+**25/12/2026 (v0.2305.0)** : audit 360°, chantier 21 (Google), tour 42 : langue et sens en français d'une réponse à un avis étranger (C21-148).
 **25/12/2026 (v0.2276.0)** : HACCP, audit 360°, tour 39 : colonnes cachées à droite sur ordinateur portable et au téléphone (refroidissement, plan sanitaire, suivi) (C01-271 à C01-273).
 
 **25/12/2026 (v0.2245)** : AltairPDF, audit 360°, tours 35 et 36 : photos HEIC, outils de l'éditeur sur téléphone, « Caviarder » sur écriture manuscrite, « PDF en Excel » plus juste.
