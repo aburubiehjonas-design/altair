@@ -4,6 +4,7 @@ import { EDITOR } from "@/lib/site/legal";
 import type { InvoiceLine, InvoiceParty } from "@/lib/db/schema/abonnement";
 import { dayFr } from "./calendar";
 import { parseContract } from "./contract";
+import { drawInvoice, type InvoiceSheet } from "./invoice-layout";
 import { VAT_PERCENT, centsLabel } from "./pricing";
 
 export const LEGAL_NOTICES = {
@@ -25,74 +26,51 @@ export type InvoicePdf = {
   htCents: number;
   vatCents: number;
   ttcCents: number;
-  /** Comment la payer ; vide pour un avoir. */
-  payment: string[];
+  payment: InvoicePayment;
 };
+/** Ce qu'il reste à faire (sous le montant), et l'encadré du paiement ; pas d'encadré pour un avoir. */
+export type InvoicePayment = { status: string; box: InvoiceSheet["payment"] };
 
-/** Mentions obligatoires entre professionnels (Code de commerce, art. L441-9, D441-5, R123-237 ; CGI, ann. II, art. 242 nonies A). */
 export function invoicePdf(i: InvoicePdf): Promise<Uint8Array> {
   const credit = i.kind === "avoir";
-  const blocks: Block[] = [
-    { kind: "title", text: `${credit ? "Avoir" : "Facture"} ${i.number}` },
-    {
-      kind: "table",
-      columns: [
-        { label: "Vendeur", width: 1 },
-        { label: "Client", width: 1 },
-      ],
-      rows: [
-        [
-          [
-            `${EDITOR.name}, ${EDITOR.form}`,
-            `Capital : ${EDITOR.capital}`,
-            EDITOR.address,
-            EDITOR.registration,
-            `TVA : ${EDITOR.vatNumber}`,
-          ].join("\n"),
-          [
-            i.buyer.name,
-            i.buyer.address,
-            `${i.buyer.postalCode} ${i.buyer.city}`,
-            `SIREN ${i.buyer.siren}`,
-            ...(i.buyer.vatNumber ? [`TVA : ${i.buyer.vatNumber}`] : []),
-          ].join("\n"),
-        ],
-      ],
-    },
-    { kind: "space", size: 8 },
-    {
-      kind: "list",
-      items: [
-        `Date d'émission : ${dayFr(i.issuedOn)}`,
-        ...(credit ? [] : [`À payer au plus tard le : ${dayFr(i.dueOn)}`]),
-        `Période : du ${dayFr(i.periodStart)} au ${dayFr(i.periodEnd)}`,
-        `Restaurant : ${i.place}`,
-        "Catégorie de l'opération : prestation de services",
-      ],
-    },
-    {
-      kind: "table",
-      columns: [
-        { label: "Désignation", width: 5 },
-        { label: "Quantité", width: 1, align: "right" },
-        { label: "TVA", width: 1, align: "right" },
-        { label: "Montant HT", width: 1.5, align: "right" },
-      ],
-      rows: i.lines.map((l) =>
-        l.cents ? [l.label, "1", `${VAT_PERCENT} %`, centsLabel(l.cents)] : [l.label, "", "", ""],
-      ),
-    },
-    { kind: "para", align: "right", text: `Total hors taxes : ${centsLabel(i.htCents)}` },
-    { kind: "para", align: "right", text: `TVA ${VAT_PERCENT} % : ${centsLabel(i.vatCents)}` },
-    { kind: "para", align: "right", bold: true, text: `Total TTC : ${centsLabel(i.ttcCents)}` },
-    { kind: "space", size: 8 },
-    ...i.payment.map((text): Block => ({ kind: "para", text })),
-    ...(credit ? [] : Object.values(LEGAL_NOTICES).map((text): Block => ({ kind: "para", text, size: 8 }))),
-  ];
-  return renderPdf(blocks, {
-    title: `${credit ? "Avoir" : "Facture"} ${i.number}`,
+  return drawInvoice({
+    title: credit ? "Avoir" : "Facture",
+    number: i.number,
     author: EDITOR.name,
-    footer: `${EDITOR.name} · ${EDITOR.registration} · ${i.number}`,
+    buyer: {
+      name: i.buyer.name,
+      lines: [
+        i.buyer.address,
+        `${i.buyer.postalCode} ${i.buyer.city}`,
+        `SIREN ${i.buyer.siren.replace(/(\d{3})(?=\d)/g, "$1 ")}`,
+        ...(i.buyer.vatNumber ? [`TVA ${i.buyer.vatNumber}`] : []),
+      ],
+    },
+    facts: [
+      ["Date", dayFr(i.issuedOn)],
+      ...(credit ? [] : ([["À payer le", dayFr(i.dueOn)]] as [string, string][])),
+      ["Période", `du ${dayFr(i.periodStart)} au ${dayFr(i.periodEnd)}`],
+      ["Restaurant", i.place],
+    ],
+    amount: centsLabel(i.ttcCents),
+    status: i.payment.status,
+    rows: i.lines.map((l) => ({
+      // Le restaurant est déjà écrit au-dessus.
+      label: l.label.replace(`, ${i.place},`, ","),
+      quantity: l.cents ? "1" : "",
+      vat: l.cents ? `${VAT_PERCENT} %` : "",
+      amount: l.cents ? centsLabel(l.cents) : "",
+    })),
+    totals: [
+      ["Total HT", centsLabel(i.htCents)],
+      [`TVA ${VAT_PERCENT} %`, centsLabel(i.vatCents)],
+    ],
+    total: ["Total TTC", centsLabel(i.ttcCents)],
+    payment: i.payment.box,
+    legal: [
+      `${EDITOR.name}, ${EDITOR.form} au capital de ${EDITOR.capital}, ${EDITOR.address}. ${EDITOR.registration}. TVA ${EDITOR.vatNumber}. Prestation de services.`,
+      ...(credit ? [] : [Object.values(LEGAL_NOTICES).join(" ")]),
+    ],
   });
 }
 

@@ -514,7 +514,7 @@ describe("payer", () => {
     await expect(cancelInvoice(admin, all[1]!.id, meta)).rejects.toThrow();
     const [mandate] = await db.select().from(schema.billingMandates);
     for (const x of all) expect((await pdfOfInvoice(x, mandate!, null)).length).toBeGreaterThan(1000);
-    expect((await invoicePdf({ ...i!, payment: [] })).length).toBeGreaterThan(1000);
+    expect((await invoicePdf({ ...i!, payment: { status: "", box: null } })).length).toBeGreaterThan(1000);
   });
 });
 
