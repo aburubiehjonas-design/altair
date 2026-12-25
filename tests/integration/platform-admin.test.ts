@@ -321,6 +321,36 @@ describe("suppression définitive d'un client", () => {
     expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
   }, 60_000);
 
+  it("un restaurant qui enregistre sans arrêt s'efface aussi (CA14-03)", async () => {
+    const W = await makeTenant("Sans arrêt");
+    const company = await createCompany(W.ctx, { legalName: "Sans arrêt SARL" });
+    const est = await createEstablishment(W.ctx, { companyId: company.id, name: "Sans arrêt" });
+    let stop = false;
+    let written = 0;
+    const writers = Array.from({ length: 4 }, async () => {
+      while (!stop)
+        await pool
+          .query(
+            "INSERT INTO inventories (organization_id, establishment_id, count_date, created_by) VALUES ($1, $2, '2026-12-25', $3)",
+            [W.org.id, est.id, A.userId],
+          )
+          .then(
+            () => written++,
+            () => {}, // établissement effacé : l'écriture est refusée, c'est le but
+          );
+    });
+    try {
+      await new Promise((r) => setTimeout(r, 200));
+      await deleteClientNow(A.userId, { organizationId: W.org.id, confirmName: "Sans arrêt" }, META);
+    } finally {
+      stop = true;
+      await Promise.all(writers);
+    }
+    expect(written).toBeGreaterThan(0);
+    const left = await db.select().from(schema.inventories).where(eq(schema.inventories.organizationId, W.org.id));
+    expect(left).toEqual([]);
+  }, 60_000);
+
   it("suppression immédiate d'un client dont l'effacement était déjà prévu", async () => {
     const P = await makeTenant("Prévu");
     await deleteClient(A.userId, { organizationId: P.org.id, confirmName: "Prévu" }, META);

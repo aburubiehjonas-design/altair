@@ -7,6 +7,7 @@ import { createInvoiceAction, type ActionState } from "../../actions";
 import { CODE_INPUT, Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { FR_VAT_RATES } from "@/lib/finance/vat";
+import { categoryVatRate, editablePrice, invoiceVatRate } from "@/lib/purchasing/invoice-prefill";
 import { totalsHint } from "@/lib/purchasing/invoice-preview";
 import { computePurchaseTotals } from "@/lib/finance/purchase";
 import { Money, formatEUR } from "@/lib/finance/money";
@@ -19,7 +20,7 @@ import { useDraft } from "@/lib/react/use-draft";
 import { invoiceDraftWorthKeeping, parseInvoiceDraft, type InvoiceDraft } from "@/lib/purchasing/form-drafts";
 
 type Supplier = { id: string; name: string; defaultCategory: string; paymentTermsDays: number | null };
-type Item = { name: string; unit: string; category: string };
+type Item = { name: string; unit: string; category: string; vatRate: string | null };
 type Line = {
   key: number;
   label: string;
@@ -47,7 +48,6 @@ const UNITS = [
   "forfait",
 ];
 const norm = (v: string) => typedNumber(v);
-const defaultVat = (cat: string) => (cat === "beverage" ? "0.20" : cat === "food" ? "0.055" : "0.20");
 const cell = "h-9 text-meta";
 /** Téléphone : chaque champ de ligne porte son libellé (l'en-tête du tableau est masqué). */
 const lab =
@@ -61,7 +61,7 @@ const newLine = (category: string): Line => ({
   quantity: "1",
   unit: "kg",
   unitPriceHt: "",
-  vatRate: defaultVat(category),
+  vatRate: categoryVatRate(category),
   trackPrice: true,
 });
 
@@ -71,7 +71,14 @@ export type InvoicePrefill = {
   creditRequestId?: string;
   requestNumber?: string;
   kind?: "invoice" | "credit_note";
-  lines: { label: string; category: string; quantity: string; unit: string; unitPriceHt: string }[];
+  lines: {
+    label: string;
+    category: string;
+    quantity: string;
+    unit: string;
+    unitPriceHt: string;
+    vatRate: string | null;
+  }[];
 };
 
 export function InvoiceForm({
@@ -87,7 +94,7 @@ export function InvoiceForm({
   items: Item[];
   defaults: { establishmentId: string; supplierId: string; invoiceDate: string };
   prefill?: InvoicePrefill;
-  /** Saisie libre : gardée sur l'appareil sous cette clé jusqu'à l'enregistrement. */
+  /** Saisie gardée sur l'appareil sous cette clé jusqu'à l'enregistrement. */
   draftKey?: string | null;
 }) {
   const send = useMemo(
@@ -117,7 +124,8 @@ export function InvoiceForm({
           label: l.label,
           quantity: l.quantity.replace(".", ","),
           unit: l.unit,
-          unitPriceHt: l.unitPriceHt.replace(".", ","),
+          unitPriceHt: editablePrice(l.unitPriceHt),
+          vatRate: invoiceVatRate(l.vatRate, l.category),
         }))
       : [newLine(supplier?.defaultCategory ?? "food")],
   );
@@ -141,12 +149,17 @@ export function InvoiceForm({
     const category = suppliers.find((x) => x.id === id)?.defaultCategory;
     if (category)
       setLines((ls) =>
-        ls.map((l) => (l.label || l.unitPriceHt ? l : { ...l, category, vatRate: defaultVat(category) })),
+        ls.map((l) => (l.label || l.unitPriceHt ? l : { ...l, category, vatRate: categoryVatRate(category) })),
       );
   };
   const pickItem = (key: number, label: string) => {
     const it = items.find((i) => i.name.toLowerCase() === label.trim().toLowerCase());
-    update(key, it ? { label, unit: it.unit, category: it.category, vatRate: defaultVat(it.category) } : { label });
+    update(
+      key,
+      it
+        ? { label, unit: it.unit, category: it.category, vatRate: invoiceVatRate(it.vatRate, it.category) }
+        : { label },
+    );
   };
 
   // Aperçu calculé par le même moteur que le serveur (decimal.js, aucun flottant).
@@ -222,8 +235,8 @@ export function InvoiceForm({
 
       {prefill?.purchaseOrderId && (
         <Alert tone="info" title={`Facture de la commande ${prefill.orderNumber}`}>
-          Lignes préremplies depuis la réception : corrigez-les selon la facture reçue. Les quantités sont déjà dans le
-          stock et ne seront pas comptées deux fois.
+          Lignes préremplies depuis la réception : corrigez-les selon la facture reçue, TVA comprise. Les quantités sont
+          déjà dans le stock et ne seront pas comptées deux fois.
         </Alert>
       )}
       {prefill?.creditRequestId && (

@@ -12,20 +12,17 @@ import {
 } from "@/lib/services/purchasing/stock";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { cancelLoss, listLosses, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import {
-  cancelLoss,
   createProduct,
   getProduct,
-  listLosses,
-  productMovements,
   productVocabulary,
-  recordLoss,
-  saveStockSettings,
   setProductArchived,
   setProductFamily,
-  stockLevels,
   updateProduct,
 } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

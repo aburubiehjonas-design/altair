@@ -24,14 +24,11 @@ import { notify } from "@/lib/services/core/feedback";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closedDays, estInfo, gatherCommonFacts } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
-import {
-  DEFAULT_SOCIAL_SETTINGS,
-  SocialError,
-  activeConnection,
-  marketingManagers,
-  socialPhotoQueue,
-  toJpeg,
-} from "@/lib/services/marketing/social";
+import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
+import { SocialError } from "@/lib/services/marketing/social-commun";
+import { activeConnection } from "@/lib/services/marketing/social-connexion";
+import { marketingManagers } from "@/lib/services/marketing/social-envoi";
+import { socialPhotoQueue, toJpeg } from "@/lib/services/marketing/social-images";
 import { automationState } from "@/lib/services/steering/automations";
 import {
   addDaysIso,

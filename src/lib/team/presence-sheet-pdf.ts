@@ -13,6 +13,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFP
 import { cleaner, fit } from "./planning-month-pdf";
 import { absenceLabel, fmtHours } from "./planning";
 import { embedPngSafe } from "@/lib/images/safe-image";
+import { logged } from "@/lib/fallback";
 
 type Proof =
   "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "repos" | "aucun";
@@ -128,7 +129,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     const key = createHash("sha1").update(png).digest("hex");
     let img = byContent.get(key);
     if (!img) {
-      img = embedPngSafe(doc, png).catch(() => null); // image illisible : texte seul
+      img = embedPngSafe(doc, png).catch(logged("signature absente de la feuille d'émargement", null)); // image illisible : texte seul
       byContent.set(key, img);
     }
     return img;

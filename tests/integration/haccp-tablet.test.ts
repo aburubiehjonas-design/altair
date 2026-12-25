@@ -3,13 +3,9 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
-import {
-  recordCleaning,
-  saveChecklistTemplate,
-  saveCleaningTask,
-  saveZone,
-  submitChecklist,
-} from "@/lib/services/haccp/haccp-routines";
+import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { saveChecklistTemplate, submitChecklist } from "@/lib/services/haccp/haccp-listes-controle";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { UNIDENTIFIED_TRACE_LABEL, completeTrace, recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { haccpHistory, matchesSearch } from "@/lib/services/haccp/haccp-history";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";

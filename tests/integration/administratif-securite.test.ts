@@ -6,7 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { depositPiece } from "@/lib/services/administratif/administratif-documents";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
-import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
+import { runSafetyReminders, safetyPoints, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import {
   duerpReminders,
   getDuerp,
@@ -82,6 +82,7 @@ describe("rappels de sécurité", () => {
       ["administratif", "semaine", null],
     ]);
     expect(list[1]!.href).toBe(`/administratif/documents?e=${est.id}&piece=ext#deposer`);
+    expect(list[0]!.href).toBe(`/rh/duerp?e=${est.id}#actions`);
     expect(list[0]!.detail).toContain("tapis antidérapant");
     const b = await adminBoard(A.ctx, est.id, { only: ["ext", "elec"] });
     expect(b.pieces.find((p) => p.code === "ext")!.state).toBe("verifier");
@@ -147,7 +148,7 @@ describe("rappels de sécurité", () => {
     expect(other!.body).not.toContain("tapis antidérapant");
     expect(other!.href).toContain("/administratif/documents");
     expect(bell!.body).toContain("tapis antidérapant");
-    expect(bell!.href).toBe(`/administratif/controles/securite?e=${est.id}`);
+    expect(bell!.href).toBe(`/administratif/securite?e=${est.id}#a-faire`);
     expect(await runSafetyReminders(now, 12)).toBe(0);
     expect(await sent()).toHaveLength(first.length);
   });
@@ -176,6 +177,17 @@ describe("rappels de sécurité", () => {
     expect(list).toHaveLength(4);
     expect(list[0]).toMatchObject({ level: "urgent", title: expect.stringMatching(/non conforme/) });
     expect(list[3]).toMatchObject({ level: "semaine", title: "3 autres points de sécurité à voir" });
+    // « 3 autres points » mène à la liste entière, chacun avec son geste (C06-173).
+    expect(list[3]!.href).toBe(`/administratif/securite?e=${busy.id}#a-faire`);
+    const points = await safetyPoints(A.ctx, busy.id, o);
+    expect(points).toHaveLength(6);
+    for (const t of list.slice(0, 3)) expect(points.map((p) => p.label)).toContain(t.title);
+    expect(points.every((p) => p.href.includes(busy.id) && p.href.includes("#"))).toBe(true);
+    // Sans la gestion de la conformité : seulement les rapports à déposer, comme à l'accueil et dans la cloche.
+    const compta = { ...A.ctx, role: "accountant" as const, permissions: null };
+    expect((await safetyPoints(compta, busy.id, o)).every((p) => p.href.includes("/administratif/documents"))).toBe(
+      true,
+    );
     expect(await runSafetyReminders(now, 11)).toBe(1);
     const bells = await db
       .select()

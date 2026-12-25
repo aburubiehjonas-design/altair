@@ -4,31 +4,33 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
-  SocialError,
   approvePost,
-  attachPostImage,
   cancelPost,
-  chooseMetaPage,
-  disconnectMeta,
-  getMetaStatus,
   getPost,
-  metaBack,
-  pageHoursFrom,
-  rememberSocialChoices,
   retryPost,
-  saveFacebookPage,
-  saveMetaConnection,
   schedulePhotoPost,
   scheduleVideoPost,
   updatePost,
 } from "@/lib/services/marketing/social";
+import { attachPostImage } from "@/lib/services/marketing/social-images";
+import {
+  chooseMetaPage,
+  disconnectMeta,
+  getMetaStatus,
+  metaBack,
+  saveMetaConnection,
+} from "@/lib/services/marketing/social-connexion";
+import { pageHoursFrom, saveFacebookPage } from "@/lib/services/marketing/social-page";
+import { rememberSocialChoices } from "@/lib/services/marketing/social-reglages";
 import { saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import type { FormState } from "@/components/ui/action-form";
 import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
 import { asForm, asNumber, asText } from "@/lib/web/action-args";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
@@ -205,14 +207,25 @@ export async function saveFacebookPageAction(_p: FormState, f: FormData): Promis
   const s = await requirePage("marketing.manage");
   try {
     const days: Record<string, string> = {};
-    for (const d of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]) days[d] = str(f, `h_${d}`);
-    await saveFacebookPage(s.ctx, str(f, "establishmentId"), {
-      about: str(f, "about"),
-      phone: str(f, "phone"),
-      website: str(f, "website"),
-      email: str(f, "email"),
-      hours: pageHoursFrom(days),
-    });
+    // Seulement ce qui a été touché : les horaires changés entre-temps (collègue, Google) restent en ligne.
+    const same = champsInchanges(f);
+    for (const d of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"])
+      if (!same.has(`h_${d}`)) days[d] = str(f, `h_${d}`);
+    const envoyee = await saveFacebookPage(
+      s.ctx,
+      str(f, "establishmentId"),
+      {
+        about: str(f, "about"),
+        phone: str(f, "phone"),
+        website: str(f, "website"),
+        email: str(f, "email"),
+        hours: pageHoursFrom(days),
+      },
+      undefined,
+      undefined,
+      same,
+    );
+    if (!envoyee) return { status: "success", message: "Rien n'a changé : la page Facebook reste comme elle est." };
   } catch (e) {
     return fail(e);
   }

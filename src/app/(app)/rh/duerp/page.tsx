@@ -113,7 +113,7 @@ function ActionsCard({ d, manage }: { d: Duerp; manage: boolean }) {
     .sort((a, b) => (a.actionDue ?? "9999").localeCompare(b.actionDue ?? "9999"));
   if (!open.length) return null;
   return (
-    <Card className="mb-5" data-duerp-actions>
+    <Card id="actions" className="mb-5 scroll-mt-24" data-duerp-actions>
       <CardTitle hint="De la plus urgente à la plus lointaine">Actions à mener ({open.length})</CardTitle>
       <LongList
         first={5}
@@ -332,9 +332,11 @@ export default async function DuerpPage({
             )}
             {manage && (
               <div className={`mt-3 ${rowActions}`}>
-                <RiskAdd unitId={u.id} />
+                <RiskAdd unitId={u.id} unit={u.name} />
                 <details>
-                  <summary className={opener}>Modifier ou supprimer l&apos;unité</summary>
+                  <summary className={opener} aria-label={`Modifier ou supprimer l'unité : ${u.name}`}>
+                    Modifier ou supprimer l&apos;unité
+                  </summary>
                   <div className="mt-2 space-y-2">
                     <ActionForm
                       action={saveUnitAction}

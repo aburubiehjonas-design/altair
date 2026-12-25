@@ -182,7 +182,7 @@ export function ProductForm({
             htmlFor="p-pack"
             aide="La façon dont le fournisseur vous le livre : carton de 6, sac de 25 kg, bidon de 5 L."
           >
-            Conditionnement d&apos;achat
+            Conditionnement
           </Label>
           <Input id="p-pack" name="packLabel" defaultValue={initial.packLabel} placeholder="Ex. Colis, Carton" />
         </div>

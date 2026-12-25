@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createUser } from "@/lib/services/core/auth";
-import { clockEventPhoto, dayBoard, punch, punchPhoto } from "@/lib/services/team/clock";
+import { clockEventPhoto, punchPhoto } from "@/lib/services/team/clock-preuves";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
+import { punch } from "@/lib/services/team/clock";
 import { testPng } from "../fixtures/png";
 import {
   TabletError,

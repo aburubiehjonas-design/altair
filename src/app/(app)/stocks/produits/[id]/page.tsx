@@ -10,13 +10,10 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
-import {
-  LOSS_REASONS,
-  getProduct,
-  productMovements,
-  productVocabulary,
-  stockLevels,
-} from "@/lib/services/purchasing/products";
+import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
+import { getProduct, productVocabulary } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { PURCHASE_UNITS, listSuppliers } from "@/lib/services/purchasing/purchases";
 import { D, EXPENSE_CATEGORIES, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -201,7 +198,8 @@ export default async function ProductPage({
             canManage={canManage || hasPermission(s.ctx, "purchases.manage")}
           />
           {canManage && (
-            <div className="mt-4 max-w-xs">
+            <div className="mt-4 max-w-xs sm:hidden">
+              {/* Au téléphone la fiche est repliée : la famille se change ici. À l'ordinateur, elle est déjà dans la fiche. */}
               <FamilyPicker itemId={id} family={item.family} families={vocab.families} />
             </div>
           )}

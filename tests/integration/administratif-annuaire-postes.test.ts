@@ -94,9 +94,16 @@ describe("annuaire", () => {
     await saveContact(A.ctx, contact({ phone: "01 99 00 45 11", note: "24h/24" }), id);
     expect(await directorySummary(A.ctx, est)).toEqual({ contacts: 1, urgent: 1 });
     expect((await emergencySheet(A.ctx, est)).contacts).toMatchObject([{ phone: "01 99 00 45 11", note: "24h/24" }]);
+    // CA05-06 : établissement créé sans adresse, l'annuaire et la fiche le disent.
+    expect((await emergencySheet(A.ctx, est)).missing).toEqual(["Rue", "Code postal", "Ville"]);
+    expect((await contactDirectory(A.ctx, est)).sheetGaps).toEqual({
+      address: ["Rue", "Code postal", "Ville"],
+      phones: [],
+    });
     for (const bad of [
       { phone: "", email: "" },
       { phone: "abc" },
+      { phone: "+33 1 42 68 00" },
       { trade: "licorne" as never },
       { phone: "", email: "a@exemple.test", urgent: true },
       { siret: "12345678901234" },
@@ -325,6 +332,26 @@ describe("fiches de poste", () => {
     expect(await sendSheetWithContract(A.ctx, id)).toBe("Serveur");
     expect(await sendSheetWithContract(A.ctx, id)).toBeNull();
     expect(await sendSheetWithContract(A.ctx, chef).catch((e) => e)).toBeInstanceOf(SignatureError);
+  });
+  it("nouveau poste à venir : la fiche du contrat envoyé part, pas celle d'aujourd'hui (C05-101)", async () => {
+    const id = await hire("Mona", "Serveur", "mona@exemple.test");
+    await saveJobSheet(A.ctx, {
+      establishmentId: est,
+      title: "Caviste",
+      team: "Salle",
+      positions: ["Caviste"],
+      mission: "Tenir la cave.",
+    });
+    const K = schema.employeeContracts;
+    const [now] = await db.select().from(K).where(eq(K.employeeId, id));
+    const { id: _id, ...rest } = now!;
+    const [next] = await db
+      .insert(K)
+      .values({ ...rest, position: "Caviste", startDate: "2031-01-01" })
+      .returning({ id: K.id });
+    expect(await sendSheetWithContract(A.ctx, id, db, next!.id)).toBe("Caviste");
+    expect(await sendSheetWithContract(A.ctx, id, db, next!.id)).toBeNull();
+    expect(await sendSheetWithContract(A.ctx, id, db, now!.id)).toBe("Serveur");
   });
   it("envoi groupé : une adresse refusée n'arrête pas les autres et ne passe pas pour envoyée (C05-044)", async () => {
     const f = {

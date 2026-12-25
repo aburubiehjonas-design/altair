@@ -12,7 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels, type StockRow } from "@/lib/services/purchasing/products";
+import { stockLevels, type StockRow } from "@/lib/services/purchasing/stocks-niveaux";
 import {
   expressGapTotal,
   expressLine,

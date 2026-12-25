@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { AccountError, confirmOwnPassword } from "@/lib/services/account/account";
 import {
   AccountClosureError,
   cancelAccountClosure,
@@ -12,7 +13,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
 const fail = (e: unknown): FormState => {
-  if (e instanceof AccountClosureError || e instanceof ArchiveRequiredError)
+  if (e instanceof AccountClosureError || e instanceof ArchiveRequiredError || e instanceof AccountError)
     return { status: "error", message: e.message };
   if (e instanceof PermissionDeniedError)
     return { status: "error", message: "Seul le propriétaire du compte peut le fermer." };
@@ -24,6 +25,8 @@ export async function requestClosureAction(_p: FormState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage();
   try {
+    // Tout est effacé à la fin du délai : même garde que pour un seul établissement (C18-048).
+    await confirmOwnPassword(s.user.id, String(f.get("password") ?? "").slice(0, 256));
     const r = await requestAccountClosure(s.ctx, { confirmName: String(f.get("confirmName") ?? "") });
     revalidatePath("/", "layout");
     return {

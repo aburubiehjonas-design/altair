@@ -219,6 +219,10 @@ describe("Accueil › En bref", () => {
 
   it("ne se félicite pas d'un résultat incomplet, et ne dit rien quand il n'y a rien à dire", () => {
     expect(homeBrief({ ...calm, tiles: [tile("resultat", { note: "sans les salaires" })] })).toEqual([]);
+    expect(
+      homeBrief({ ...calm, tiles: [tile("achats", { alert: true, note: "nourriture 35,0 %, objectif 28,0 %" })] })[0]!
+        .text,
+    ).toBe("Achats au-dessus de votre objectif : nourriture 35,0 %, objectif 28,0 %.");
     expect(homeBrief({ ...calm, tiles: [tile("resultat", {})] }).map((l) => l.key)).toEqual(["resultat"]);
     expect(homeBrief({ ...calm, tiles: [] })).toEqual([]);
   });

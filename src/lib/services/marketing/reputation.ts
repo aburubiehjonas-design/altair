@@ -627,6 +627,35 @@ export function needsPerson(today: string, now: Date) {
 /** « Voir tout » : au plus ce nombre d'avis sur une page. */
 export const REVIEWS_SHOW_ALL_MAX = 1000;
 
+/** Avis visibles pour une sélection : organisation et établissements ouverts à la personne ; null sans établissement. */
+async function reviewScope(ctx: AccessContext, selection: string, dbx: DB) {
+  assertPermission(ctx, "reviews.view");
+  const ests = await resolveEstablishmentScope(ctx, selection, dbx);
+  return ests.length ? and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests)) : null;
+}
+
+/** Avis sans réponse, dont 1 ou 2 étoiles : deux nombres pour l'accueil, sans relire les avis (C10-056). */
+export async function unansweredReviews(ctx: AccessContext, selection: string, dbx: DB = defaultDb) {
+  const scope = await reviewScope(ctx, selection, dbx);
+  if (!scope) return { count: 0, low: 0 };
+  const [r] = await dbx
+    .select({ count: sql<number>`count(*)::int`, low: sql<number>`(count(*) filter (where ${V.rating} <= 2))::int` })
+    .from(V)
+    .where(and(scope, isNull(V.repliedAt)));
+  return r!;
+}
+
+/** Note moyenne, nombre et retards : les chiffres de la page Avis, sans la liste ni les textes (C10-056). */
+export async function reviewFigures(ctx: AccessContext, selection: string, today: string, dbx: DB = defaultDb) {
+  const scope = await reviewScope(ctx, selection, dbx);
+  return reviewStats(scope ? await reviewDates(scope, dbx) : [], today);
+}
+const reviewDates = (scope: SQL | undefined, dbx: DB) =>
+  dbx
+    .select({ rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt, source: V.source })
+    .from(V)
+    .where(scope);
+
 /**
  * Avis du périmètre. Audit Marketing MK-10 (v0.583) : les chiffres sont calculés sur des colonnes légères (note, dates,
  * plateforme) et la page d'avis est tirée par la base (filtre, tri, limite, décalage) ; le texte n'est lu que pour la page
@@ -661,10 +690,7 @@ export async function listReviews(
     opts.statistics === false
       ? [[], []]
       : await Promise.all([
-          dbx
-            .select({ rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt, source: V.source })
-            .from(V)
-            .where(scope),
+          reviewDates(scope, dbx),
           dbx
             .select({ rating: V.rating, text: V.text, reviewedOn: V.reviewedOn })
             .from(V)

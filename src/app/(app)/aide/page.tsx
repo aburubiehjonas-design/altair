@@ -70,7 +70,7 @@ export default async function AidePage({
   const other = hits && !hits.missing ? await otherModuleGuide(s, q, guides) : null;
   const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
   const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
-  const locked = !hits || own || other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+  const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, q, guides);
   const found =
     other || away || locked || (own && !hits?.guides.length) ? "Une réponse trouvée." : hits && foundText(hits);
   const categories = menuCategories(s);
@@ -163,8 +163,14 @@ export default async function AidePage({
         {!away && hits.guides.length > 0 && (
           <Card>
             <CardTitle>Comment faire</CardTitle>
-            {!other && <UnknownWords words={hits.unknown} />}
-            <GuideList guides={hits.guides} />
+            {!other && !locked && <UnknownWords words={hits.unknown} />}
+            <GuideList guides={hits.guides.slice(0, hits.sure)} />
+            {hits.sure !== undefined && hits.sure < hits.guides.length && (
+              <div className="mt-4 border-t border-border pt-4" data-help-also>
+                <h3 className="mb-1 text-meta font-semibold text-muted">Peut-être aussi</h3>
+                <GuideList guides={hits.guides.slice(hits.sure)} />
+              </div>
+            )}
           </Card>
         )}
         {maybe.length > 0 && (

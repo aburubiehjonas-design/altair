@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getTableColumns, getTableName, is } from "drizzle-orm";
@@ -19,14 +19,14 @@ const AVEC_FICHIER: Record<string, string> = {
   "haccp/haccp-archive.ts haccpImportBatches": "PDF importé recopié dans l'archive",
   "haccp/haccp.ts receptionControlPhotos": "photo copiée sur le contrôle corrigé",
   "haccp/pest-control.ts pestControlVisits": "signature comparée ou enregistrée",
-  "marketing/google-posts.ts googlePosts": "envoi de l'image à Google",
+  "marketing/google-posts-envoi.ts googlePosts": "envoi de l'image à Google",
   "marketing/group-bookings.ts groupBookings": "PDF relu pour compléter le groupe",
   "marketing/social-engagement.ts socialPosts": "copie d'une publication, un geste",
   "purchasing/product-photo-store.ts productPhotos": "la photo elle-même",
   "purchasing/supplier-package.ts supplierLogos": "export des logos",
   "purchasing/supplier-package.ts purchaseFamilies": "export des images",
-  "team/clock.ts clockEventSignatures": "la signature elle-même",
-  "team/clock.ts clockEventPhotos": "la photo elle-même",
+  "team/clock-preuves.ts clockEventSignatures": "la signature elle-même",
+  "team/clock-preuves.ts clockEventPhotos": "la photo elle-même",
   "team/employee-space.ts employeeFiles": "téléchargement",
   "team/payslip-batches.ts payslipBatches": "découpe du PDF",
   "team/signatures.ts signatureRequests": "document à signer",
@@ -40,6 +40,25 @@ const FICHIERS = new Set(
 );
 const RACINE = join(process.cwd(), "src/lib/services");
 const sources = (readdirSync(RACINE, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts"));
+
+/**
+ * Un nom court peut venir d'un fichier voisin (`import { P } from "…/google-posts-commun"`) : sa définition est relue
+ * là-bas et placée en tête, sinon ranger un service en plusieurs fichiers rendrait ce contrôle aveugle.
+ */
+function avecNomsImportes(source: string): string {
+  const noms: string[] = [];
+  for (const [, liste, voisin] of source.matchAll(/import \{([^}]*)\} from "@\/lib\/services\/([\w/-]+)"/g)) {
+    const chemin = join(RACINE, `${voisin}.ts`);
+    if (!existsSync(chemin)) continue;
+    const la = readFileSync(chemin, "utf8");
+    for (const brut of liste!.split(",")) {
+      const [nom, local] = brut.trim().split(/\s+as\s+/);
+      const def = nom && new RegExp(`\\b${nom}\\s*=\\s*schema\\.(\\w+)\\b`).exec(la);
+      if (def) noms.push(`${local ?? nom} = schema.${def[1]};`);
+    }
+  }
+  return `${noms.join("\n")}\n${source}`;
+}
 
 /** Tables à fichiers lues en entier : `.select().from(T)`, sa jointure, `.select({ x: T })`, ou `.returning()` après une écriture. */
 function lectures(source: string): Set<string> {
@@ -71,7 +90,9 @@ function lectures(source: string): Set<string> {
 
 describe("un fichier n'est lu en base que pour servir", () => {
   const vues = sources.flatMap((f) =>
-    [...lectures(readFileSync(join(RACINE, f), "utf8"))].map((t) => `${f.replaceAll("\\", "/")} ${t}`),
+    [...lectures(avecNomsImportes(readFileSync(join(RACINE, f), "utf8")))].map(
+      (t) => `${f.replaceAll("\\", "/")} ${t}`,
+    ),
   );
 
   it("chaque lecture d'une ligne avec son fichier est voulue", () => {

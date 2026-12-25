@@ -4,6 +4,7 @@
  * peut arriver plus tard, seule ou dans un relevé mensuel, et serait alors comptée deux fois.
  */
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { groupBy } from "@/lib/cache/memo";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { db, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -81,27 +82,60 @@ async function deliveriesUncached(org: string, establishmentIds: string[], perio
 const BEFORE = 5,
   AFTER = 35;
 
+interface BilledDay {
+  establishmentId: string;
+  date: string;
+  supplier: string | null;
+}
+/**
+ * Jours de facture par restaurant et fournisseur, cherchés une fois par fournisseur : comparer chaque livraison à chaque facture
+ * prenait la moitié du calcul de Mon argent et du Budget (C10-057). Gardés avec la liste de factures, jamais modifiée : Bénéfice
+ * la présente une fois par tranche (tour 34).
+ */
+function billedDays(invoices: readonly BilledDay[]) {
+  const kept = BILLED_DAYS.get(invoices);
+  if (kept) return kept;
+  const billed = groupBy(invoices, (i) => i.establishmentId);
+  const daysOf = new Map<string, string[]>();
+  const find = (d: UninvoicedDelivery) => {
+    const key = `${d.establishmentId}|${d.supplier}`;
+    let days = daysOf.get(key);
+    if (!days) {
+      days = [
+        ...new Set(
+          (billed.get(d.establishmentId) ?? []).filter((i) => sameSupplier(i.supplier, d.supplier)).map((i) => i.date),
+        ),
+      ];
+      daysOf.set(key, days);
+    }
+    return days;
+  };
+  BILLED_DAYS.set(invoices, find);
+  return find;
+}
+const BILLED_DAYS = new WeakMap<readonly BilledDay[], (d: UninvoicedDelivery) => string[]>();
+
 /**
  * Avertissement du résultat estimé. Prudent : la moindre facture proche du même fournisseur (ALTAIR ou Pennylane, relevé
  * mensuel compris) écarte la livraison, comme une charge d'achats saisie à la main sur ce jour.
  */
 export function uninvoicedWarning(
   deliveries: readonly UninvoicedDelivery[],
-  invoices: readonly { establishmentId: string; date: string; supplier: string | null }[],
+  invoices: readonly BilledDay[],
   charges: readonly { establishmentId: string | null; category: string; periodStart: string; periodEnd: string }[],
 ): string | null {
+  const invoiceDays = billedDays(invoices);
+  const covered = (d: UninvoicedDelivery) => {
+    const from = addDays(d.date, -BEFORE),
+      to = addDays(d.date, AFTER);
+    return invoiceDays(d).some((day) => day >= from && day <= to);
+  };
+  const goods = charges.filter((c) => c.category === "food" || c.category === "beverage");
   const alone = deliveries.filter(
     (d) =>
-      !invoices.some(
-        (i) =>
-          i.establishmentId === d.establishmentId &&
-          i.date >= addDays(d.date, -BEFORE) &&
-          i.date <= addDays(d.date, AFTER) &&
-          sameSupplier(i.supplier, d.supplier),
-      ) &&
-      !charges.some(
+      !covered(d) &&
+      !goods.some(
         (c) =>
-          (c.category === "food" || c.category === "beverage") &&
           (!c.establishmentId || c.establishmentId === d.establishmentId) &&
           c.periodStart <= d.date &&
           c.periodEnd >= d.date,

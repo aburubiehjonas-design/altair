@@ -5,14 +5,14 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
+import { PennylaneAlreadySentError } from "@/lib/services/finance/pennylane-write-commun";
 import {
-  PennylaneAlreadySentError,
   checkCustomerInvoice,
   createCustomerInPennylane,
   createCustomerInvoiceInPennylane,
   customerInvoiceAction,
   type SaleAction,
-} from "@/lib/services/finance/pennylane-write";
+} from "@/lib/services/finance/pennylane-write-ventes";
 import { asForm } from "@/lib/web/action-args";
 
 const UUID = /^[0-9a-f-]{36}$/i;

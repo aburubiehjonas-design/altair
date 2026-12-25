@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import { Fragment } from "react";
@@ -29,7 +30,7 @@ import { loadScope } from "../scope-data";
 import { markListingAction, saveSeoAction, setPublicPageAction } from "./actions";
 import { publicRestaurantPage, publicRestaurantUrl } from "@/lib/services/marketing/visibility";
 import { GoogleSections } from "./google-sections";
-import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { formatPhone } from "@/lib/contact";
@@ -185,7 +186,7 @@ export default async function SeoPage({
                 <li key={c.code} className="flex items-start gap-2 text-sm" data-check={c.code}>
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <b>{c.label}</b> · {c.advice}
+                    <b>{c.label}</b> · {fr(c.advice)}
                     {c.href &&
                       lienOuvrable(s.ctx, c.href) &&
                       (canStructure || !c.href.startsWith("/administration")) && (

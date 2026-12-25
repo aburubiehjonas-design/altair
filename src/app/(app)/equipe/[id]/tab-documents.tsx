@@ -8,7 +8,12 @@ import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { availableDocuments, employeeDossier, employerSignatureInfo } from "@/lib/services/team/hr-documents";
+import {
+  availableDocuments,
+  employeeDossier,
+  employerSignatureInfo,
+  getEmployer,
+} from "@/lib/services/team/hr-documents";
 import { initialsOf } from "@/lib/documents/drawn-signature";
 import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/team/employee-space";
 import {
@@ -27,6 +32,7 @@ import { deleteFileAction, uploadFileAction } from "../space-actions";
 import { cancelSignatureAction, resendSignatureAction } from "../signature-actions";
 import { GenerateDocumentForm, type DocModel } from "./fiche-forms";
 import { EmptyRows, Menu, Modal, Section, softTable } from "./fiche-parts";
+import { AVIS_HORS_HCR, horsHcr } from "@/lib/structure/identifiers";
 import { pluriel } from "@/lib/format/pluriel";
 import { logged } from "@/lib/fallback";
 
@@ -63,10 +69,16 @@ export async function DocumentsTab({
     signatureLog(ctx, e.id),
   ]);
   // v0.286 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».
-  const employerMarks =
+  // C07-107 : restaurant réglé sur une autre convention que HCR, prévenu avant de générer un contrat HCR.
+  const [employerMarks, idcc] =
     canManage && sp.fenetre === "generer"
-      ? await employerSignatureInfo(ctx, e.establishmentId).catch(logged("tab-documents", null))
-      : null;
+      ? await Promise.all([
+          employerSignatureInfo(ctx, e.establishmentId).catch(logged("tab-documents", null)),
+          getEmployer(ctx, e.establishmentId)
+            .then((x) => x.establishment.idcc)
+            .catch(logged("tab-documents", null)),
+        ])
+      : [null, null];
   const marks = employerMarks
     ? {
         signature: employerMarks.dataUrl,
@@ -540,6 +552,19 @@ export async function DocumentsTab({
             Modèle à vérifier avant signature : ALTAIR ne donne pas de conseil juridique, faites-le relire par votre
             conseil en cas de doute.
           </p>
+          {horsHcr(idcc) && (
+            <div className="mb-3" data-hors-hcr>
+              <Alert tone="warning" title={`Votre restaurant est réglé sur la convention IDCC ${idcc}.`}>
+                {AVIS_HORS_HCR}{" "}
+                <Link
+                  href={`/administration/etablissements/${e.establishmentId}?onglet=employeur#trames-contrat`}
+                  className="underline"
+                >
+                  Déposer une trame
+                </Link>
+              </Alert>
+            </div>
+          )}
           {models.length ? (
             <GenerateDocumentForm
               employeeId={e.id}

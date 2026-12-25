@@ -4,7 +4,8 @@ import Link from "next/link";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { requirePage } from "@/lib/auth/session";
 import { listEquipment } from "@/lib/services/haccp/haccp";
-import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { ALERT_CHOICES, getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, heure, readingSlots } from "@/lib/haccp/now";
 import { ActionForm } from "@/components/ui/action-form";
@@ -204,6 +205,7 @@ export default async function HaccpHoursPage({
                       action={removeClosureAction}
                       submit="Retirer"
                       confirm="Retirer cette fermeture ? Les contrôles HACCP de ces jours seront de nouveau attendus."
+                      quoi={c.from === c.to ? `le ${frDay(c.from)}` : `du ${frDay(c.from)} au ${frDay(c.to)}`}
                       buttonClass={buttonClass("ghost", "sm")}
                       hidden={{ establishmentId: est.id, from: c.from }}
                     />

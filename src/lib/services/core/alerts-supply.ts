@@ -3,7 +3,7 @@ import { D, Money, fmtThreshold, formatEUR, formatUnitPrice, totalRiseImpact, ty
 import { listCreditRequests } from "@/lib/services/finance/credit-requests";
 import { lateOrders } from "@/lib/services/purchasing/orders-lecture";
 import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders-controle";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { expiryAlerts, expiryKindLabel } from "@/lib/services/haccp/stock-expiry";
 import { supplierGaps } from "@/lib/services/purchasing/supplier-control";
 import { hasOverstockThreshold, stockRotation } from "@/lib/services/purchasing/theoretical-stock";

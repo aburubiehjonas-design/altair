@@ -3,7 +3,7 @@ import { eq, inArray, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
-import { archiveChecklistTemplate, saveChecklistTemplate } from "@/lib/services/haccp/haccp-routines";
+import { archiveChecklistTemplate, saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
@@ -291,6 +291,16 @@ describe("alertes réglées", () => {
     });
     await settleSolvedAlerts();
     expect(await unread()).toEqual(["équipe"]);
+  });
+
+  it("« Pensez à pointer » d'un service passé ne compte plus, celui du responsable reste", async () => {
+    const N = schema.notifications;
+    await put("oubli_pointage", "/mon-planning/pointer", "hier");
+    await put("oubli_pointage", `/pointeuse/emargement?e=${est}`, "équipe");
+    await db.update(N).set({ createdAt: new Date(Date.now() - 25 * 3_600_000) });
+    await put("oubli_pointage", "/mon-planning/pointer", "aujourd'hui");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["aujourd'hui", "équipe"]);
   });
 
   it.each([

@@ -24,7 +24,7 @@ const PHRASES: Record<string, string> = {
   "deconnecter-un-appareil-perdu":
     "on m'a volé mon téléphone | tablette volée | j'ai laissé ma session ouverte sur un autre ordinateur | j'ai égaré mon téléphone | je ne retrouve plus mon portable | un ordinateur volé avec altair dessus | fermer ma session à distance | j'ai vendu mon ancien téléphone | on m'a piqué la tablette | déconnecter tous les appareils | mon téléphone est tombé dans l'eau | j'ai oublié la tablette dans le train",
   "choisir-ses-notifications":
-    "je reçois trop d'alertes | mon téléphone sonne tout le temps | mon téléphone vibre sans arrêt | ne plus recevoir de mails | être averti seulement des choses importantes | trop de notifications | couper les notifications | je ne reçois pas d'alerte | être prévenu quand un frigo est trop chaud | arrêter les mails d'altair | recevoir moins de messages | activer les notifications | je veux une alerte seulement pour les urgences | trop de messages le soir | ça sonne tout le temps",
+    "je reçois trop d'alertes | mon téléphone sonne tout le temps | mon téléphone vibre sans arrêt | ne plus recevoir de mails | être averti seulement des choses importantes | trop de notifications | couper les notifications | je ne reçois pas d'alerte | être prévenu quand un frigo est trop chaud | arrêter les mails d'altair | recevoir moins de messages | activer les notifications | je veux une alerte seulement pour les urgences | trop de messages le soir | ça sonne tout le temps | je ne veux plus recevoir tous ces mails | trop de mails d'altair",
   "relier-une-tablette":
     "installer la tablette en cuisine | nouvel ipad pour la cuisine | la tablette demande un code | brancher une tablette | configurer la tablette haccp | code pour la tablette | connecter l'ipad de la cuisine | la tablette n'est plus reliée | remplacer la tablette cassée | nouvelle tablette à installer | la tablette s'est déconnectée | la tablette est cassée il faut la changer | mettre un code sur la tablette | j'ai acheté une tablette neuve pour la cuisine | ouvrir le logiciel sur la tablette du bar | mettre altair sur un ipad",
   "relier-une-tablette-de-commande":
@@ -140,7 +140,7 @@ const PHRASES: Record<string, string> = {
   "repondre-a-un-client-allergique":
     "un client ne mange pas de gluten | que peut manger une personne allergique aux fruits à coque | y a-t-il du lait dans ce plat | une cliente ne mange pas de gluten | allergie aux arachides | y a-t-il du lait dedans | plat sans lactose | un client est intolérant | quels plats sans fruits à coque | que contient ce plat | il y a des œufs dans le dessert | est-ce qu'il y a des noix dedans | y a-t-il de l'arachide dans le dessert | une dame est cœliaque | puis-je servir ce plat à quelqu'un d'allergique",
   "faire-le-planning":
-    "créer un planning | planning du mois prochain | mettre quelqu'un samedi soir | qui travaille samedi | besoin de quelqu'un | il me faut du monde ce week-end | mettre quelqu'un sur le service du soir | organiser la semaine de l'équipe | ajouter un shift | organiser les horaires de la semaine | mettre quelqu'un en repos | ajouter un service à un serveur | recopier la semaine dernière | changer l'horaire d'un employé | déplacer un shift | il me manque du monde vendredi soir | remplacer un absent | faire les emplois du temps | mettre un serveur le soir au lieu du midi | qui vient travailler dimanche | je veux deux serveurs samedi | mettre paul en cuisine lundi | deux absents il faut réorganiser | échanger les horaires de deux salariés | changer le jour de repos | je suis en sous-effectif | on ne sera pas assez ce week-end | qui bosse dimanche | qui travaille demain soir | qui est là ce midi | deux jours de repos de suite | donner un week-end de repos | son jour de repos | qui fait la fermeture",
+    "créer un planning | planning du mois prochain | mettre quelqu'un samedi soir | qui travaille samedi | besoin de quelqu'un | il me faut du monde ce week-end | mettre quelqu'un sur le service du soir | organiser la semaine de l'équipe | ajouter un shift | organiser les horaires de la semaine | mettre quelqu'un en repos | ajouter un service à un serveur | recopier la semaine dernière | changer l'horaire d'un employé | déplacer un shift | il me manque du monde vendredi soir | remplacer un absent | faire les emplois du temps | mettre un serveur le soir au lieu du midi | qui vient travailler dimanche | je veux deux serveurs samedi | mettre paul en cuisine lundi | deux absents il faut réorganiser | échanger les horaires de deux salariés | changer le jour de repos | je suis en sous-effectif | on ne sera pas assez ce week-end | qui bosse dimanche | qui travaille demain soir | qui est là ce midi | deux jours de repos de suite | donner un week-end de repos | son jour de repos | qui fait la fermeture | quelles heures peut faire un apprenti de 17 ans | heures d'un mineur | un mineur peut-il travailler le soir | qui est de service samedi",
   "publier-le-planning":
     "envoyer les horaires à l'équipe | l'équipe ne voit pas la semaine prochaine | prévenir tout le monde des horaires | les salariés ne voient pas le planning | montrer le planning aux employés | prévenir qu'un horaire a changé | mes employés n'ont pas reçu leurs horaires",
   "imprimer-le-planning":
@@ -244,7 +244,7 @@ const PHRASES: Record<string, string> = {
   "voir-les-hausses-de-prix":
     "le beurre a augmenté | tout devient plus cher | les prix ont grimpé | la viande a pris cher | tout augmente | quels produits coûtent plus cher qu'avant | évolution du prix de la viande | mon fournisseur a monté ses prix | inflation des achats | un fournisseur a augmenté ses tarifs | le café a pris vingt pour cent | l'huile n'arrête pas de monter | pourquoi je paie plus cher qu'avant | le prix du saumon explose | tout augmente en ce moment | le prix de l'huile a doublé",
   "faire-un-inventaire":
-    "stock | compter la réserve | compter les bouteilles de la cave | comptage de fin de mois | qu'est-ce qui reste en stock | compter le stock | inventaire de fin de mois | compter les bouteilles | valeur de mon stock | faire l'état du stock | combien j'ai en marchandise | combien il reste de bouteilles | ce qu'il y a dans la cave | qu'est-ce qu'il me reste en stock | inventaire | faire mon inventaire | j'ai compté deux fois la même chose | recommencer le comptage | compter à deux | corriger une ligne du comptage",
+    "stock | compter la réserve | compter les bouteilles de la cave | comptage de fin de mois | qu'est-ce qui reste en stock | compter le stock | inventaire de fin de mois | compter les bouteilles | valeur de mon stock | faire l'état du stock | combien j'ai en marchandise | combien il reste de bouteilles | ce qu'il y a dans la cave | qu'est-ce qu'il me reste en stock | inventaire | faire mon inventaire | j'ai compté deux fois la même chose | recommencer le comptage | compter à deux | corriger une ligne du comptage | compter ce qu'il y a dans la chambre froide | compter la marchandise des frigos",
   "faire-un-inventaire-express":
     "stock | compter vite quelques produits | recompter juste les viandes | vérifier quelques produits | compter juste les produits chers | petit inventaire | contrôle rapide du stock | compter seulement la viande",
   "declarer-une-perte":
@@ -284,7 +284,7 @@ const PHRASES: Record<string, string> = {
   "ranger-les-categories-de-produits":
     "classer mes produits | mettre les boissons ensemble | classer les produits | trier par famille de produits | créer une catégorie | un produit est dans la mauvaise catégorie",
   "saisir-une-facture-a-la-main":
-    "taper une facture papier | la facture n'est pas dans altair | entrer une facture papier | taper une facture | facture sans pdf | ajouter un ticket de caisse d'achat | je n'ai que la version papier | j'ai payé en liquide | j'ai acheté au marché en espèces | j'ai juste un ticket de caisse | des courses payées avec ma carte | un achat au supermarché | entrer un petit achat",
+    "taper une facture papier | la facture n'est pas dans altair | entrer une facture papier | taper une facture | facture sans pdf | ajouter un ticket de caisse d'achat | je n'ai que la version papier | j'ai payé en liquide | j'ai acheté au marché en espèces | j'ai juste un ticket de caisse | des courses payées avec ma carte | un achat au supermarché | entrer un petit achat | j'ai acheté au marché | un achat fait au marché",
   "mettre-a-jour-les-prix-avec-les-factures":
     "les prix de mes produits sont vieux | actualiser les prix d'achat | les prix se mettent à jour tout seuls | le prix de la facture n'est pas le bon dans le stock | prix d'achat pas à jour | changer les prix d'après la facture",
   "noter-un-repas-du-personnel":
@@ -298,7 +298,7 @@ const PHRASES: Record<string, string> = {
   "reclamer-un-ecart-au-fournisseur":
     "il manque des cartons | facturé plus que livré | la quantité livrée est fausse | la facture ne correspond pas à la livraison | on m'a facturé plus que reçu | prix différent entre commande et facture | erreur de facturation du fournisseur | trop facturé | le fournisseur m'a volé | on m'a compté un carton de trop | il a facturé dix au lieu de huit | le prix de la facture n'est pas celui prévu | je paie des choses que je n'ai pas eues | le montant de la facture fournisseur est faux | il manque des légumes dans la livraison | il manque deux cartons | on m'a livré moins que prévu | j'ai payé plus que ce que j'ai reçu | la quantité livrée n'est pas la bonne | on m'a compté trop de bouteilles",
   "retrouver-une-saisie-sans-reseau":
-    "ce que j'ai tapé sans internet a disparu | ma saisie n'est pas partie | ma réception a disparu | livraison saisie sans internet | la saisie n'est pas partie | brouillon perdu dans la chambre froide",
+    "ce que j'ai tapé sans internet a disparu | ma saisie n'est pas partie | ma réception a disparu | livraison saisie sans internet | la saisie n'est pas partie | brouillon perdu dans la chambre froide | j'ai fermé la page avant d'enregistrer | j'ai quitté la page sans enregistrer",
   "archiver-un-fournisseur":
     "on ne travaille plus avec lui | je n'achète plus chez lui | on a arrêté avec ce grossiste | supprimer un fournisseur | je ne travaille plus avec lui | fournisseur en faillite | enlever un grossiste de la liste | arrêter avec un fournisseur | mon fournisseur a fermé | je ne travaille plus avec ce grossiste | je change de fournisseur de pain | il ne livre plus chez nous",
   "compter-un-produit-en-litres":
@@ -316,7 +316,7 @@ const PHRASES: Record<string, string> = {
   "completer-une-donnee-manquante":
     "pourquoi il n'y a pas de chiffre | donnée manquante | un chiffre est vide | il n'y a pas de chiffre affiché | pourquoi c'est écrit donnée manquante | information absente | la case reste vide | aucun résultat dans le tableau",
   "ajouter-une-charge-fixe":
-    "mon loyer a augmenté | noter l'électricité et l'assurance | frais de tous les mois | entrer le loyer | abonnement internet du restaurant | assurance mensuelle | frais fixes | électricité tous les mois | ajouter une dépense régulière | noter l'expert-comptable dans les charges | l'électricité me coûte cher | noter edf | facture d'eau tous les mois | ajouter le gaz | je paie un leasing | abonnement téléphone | payer edf | payer le gaz et l'électricité",
+    "mon loyer a augmenté | noter l'électricité et l'assurance | frais de tous les mois | entrer le loyer | abonnement internet du restaurant | assurance mensuelle | frais fixes | électricité tous les mois | ajouter une dépense régulière | noter l'expert-comptable dans les charges | l'électricité me coûte cher | noter edf | facture d'eau tous les mois | ajouter le gaz | je paie un leasing | abonnement téléphone | payer edf | payer le gaz et l'électricité | mon loyer augmente | le loyer change | mon assurance a augmenté",
   "arreter-une-charge-fixe":
     "j'ai fini de payer le leasing | je ne paie plus cette assurance | le loyer a augmenté | résilier un abonnement payé tous les mois | la charge n'existe plus | changer le montant de l'assurance | fin d'un leasing | edf a augmenté | mon loyer passe à cinq mille | l'assurance coûte plus cher maintenant | j'ai changé d'opérateur internet | mon loyer a pris 200 euros | l'électricité a pris 50 euros | mon assurance a pris 10 % | le loyer passe à 3000 | l'électricité a doublé | mon loyer a changé | l'assurance a augmenté | je paie plus de gaz qu'avant",
   "voir-les-factures-a-payer":
@@ -324,7 +324,7 @@ const PHRASES: Record<string, string> = {
   "retrouver-une-facture":
     "où est la facture du boucher | chercher une vieille facture | je ne trouve plus une facture | facture d'un fournisseur l'an dernier | où sont mes factures | copie de facture | voir la facture de la viande | où est ma facture de boisson | une facture a disparu | revoir ce que j'ai payé au boucher | où est la facture du plombier | où est passée la facture de l'électricien | la facture de mars dernier | chercher la facture d'une réparation | facture de l'année dernière",
   "deposer-une-facture":
-    "prendre une facture en photo | scanner une facture | envoyer une facture reçue par mail | envoyer un pdf au comptable | ajouter une facture reçue par mail | photo d'une facture | mettre une facture dans la compta | transmettre un ticket à pennylane | une facture vient d'arriver | j'ai reçu la facture d'eau | que faire d'une facture reçue",
+    "prendre une facture en photo | scanner une facture | envoyer une facture reçue par mail | envoyer un pdf au comptable | ajouter une facture reçue par mail | photo d'une facture | mettre une facture dans la compta | transmettre un ticket à pennylane | une facture vient d'arriver | j'ai reçu la facture d'eau | que faire d'une facture reçue | où je mets la facture du plombier | ranger la facture d'un artisan | où mettre une facture reçue",
   "suivre-la-tresorerie":
     "la banque ne se met pas à jour | combien j'ai en banque | argent sur le compte | est-ce que je vais finir dans le rouge | solde du compte | est-ce que je vais être à découvert | solde de la banque | combien j'aurai dans un mois | prévision de trésorerie | est-ce que je peux payer les salaires | relevé bancaire | je suis dans le rouge | est-ce que j'aurai assez pour payer la fin du mois | combien il y a à la banque | combien il restera sur le compte | je n'ai plus d'argent | la banque m'appelle pour un découvert | prévisionnel de trésorerie | assez d'argent pour payer les salaires | pourrai-je payer tout le monde | est-ce que je peux tenir jusqu'au mois prochain | aurai-je assez d'argent en banque",
   "simuler-un-changement-de-prix":
@@ -414,7 +414,7 @@ const PHRASES: Record<string, string> = {
   "suivre-les-factures-client":
     "un client ne m'a pas payé | qui me doit de l'argent | relancer une facture impayée | facture client impayée | relancer une entreprise qui doit de l'argent | acompte d'un client reçu | l'entreprise n'a toujours pas réglé | une entreprise tarde à payer | la société n'a pas réglé son repas | on me doit de l'argent | un client professionnel paie en retard",
   "comparer-les-salaires-aux-ventes":
-    "trop de personnel pour les ventes | ratio du personnel | salaires par rapport au chiffre d'affaires | mes salaires sont-ils trop élevés | part du personnel dans le chiffre d'affaires | ratio de masse salariale | les salaires mangent mes ventes | est-ce que j'ai trop de monde pour ce que je vends | le personnel coûte plus que ce que je gagne | rapport entre salaires et chiffre | combien pèsent les salaires",
+    "trop de personnel pour les ventes | ratio du personnel | salaires par rapport au chiffre d'affaires | mes salaires sont-ils trop élevés | part du personnel dans le chiffre d'affaires | ratio de masse salariale | les salaires mangent mes ventes | est-ce que j'ai trop de monde pour ce que je vends | le personnel coûte plus que ce que je gagne | rapport entre salaires et chiffre | combien pèsent les salaires | je paye trop de personnel | trop de salaires",
   "preparer-son-bilan":
     "fin d'exercice | documents pour le bilan annuel | bilan annuel | clôture des comptes | résultat de l'année | qu'est-ce que le comptable va me demander en fin d'année | l'année se termine | mon comptable prépare les comptes de l'année",
   "telecharger-le-fec":
@@ -496,7 +496,7 @@ const PHRASES: Record<string, string> = {
   "remettre-un-pdf-a-lendroit":
     "page à l'envers | tourner un scan | document de travers | tourner une page | scan couché",
   "delier-facebook-et-instagram":
-    "déconnecter mon compte facebook | enlever instagram | déconnecter instagram | altair ne doit plus publier | enlever ma page facebook | changer de compte instagram",
+    "déconnecter mon compte facebook | enlever instagram | déconnecter instagram | altair ne doit plus publier | enlever ma page facebook | changer de compte instagram | supprimer mon compte instagram | enlever facebook de altair | ne plus publier sur facebook depuis altair",
   "noter-une-depense-a-venir":
     "je vais acheter un four le mois prochain | gros achat prévu | travaux prévus dans deux mois | achat d'un four le mois prochain | grosse facture qui arrive | prévoir une dépense | impôt à payer en décembre | acheter un four neuf l'année prochaine",
   "savoir-si-un-email-est-parti":
@@ -546,13 +546,13 @@ const PHRASES: Record<string, string> = {
   "prevenir-dun-retard":
     "je vais arriver en retard | mon train est bloqué | je serai là dans vingt minutes | j'arrive dans dix minutes | je suis en retard | je n'ai pas entendu mon réveil | bloqué sur la route | il y a des embouteillages | grève des transports | mon métro est en panne | je n'arrive pas à être à l'heure | dites au chef que j'arrive | ma voiture ne démarre pas | j'ai raté mon bus | j'ai oublié de badger en partant | j'ai oublié de pointer | je n'ai pas pointé hier | je n'ai pas badgé",
   "planning-sans-internet":
-    "voir mes horaires dans le métro | il n'y a plus de réseau | je n'ai plus de forfait | pas de wifi au sous-sol | voir mon planning en avion | internet ne marche pas | plus de connexion",
+    "voir mes horaires dans le métro | il n'y a plus de réseau | je n'ai plus de forfait | pas de wifi au sous-sol | voir mon planning en avion | internet ne marche pas | plus de connexion | mon planning ne s'affiche plus | je ne vois plus rien sur mon téléphone",
   "faire-mon-attestation-employeur":
     "un papier pour mon propriétaire | un papier pour mon logement | prouver que je travaille ici | attestation pour la caf | attestation de travail | un papier pour la banque | justificatif d'emploi | dossier pour louer un appartement | preuve de mon emploi | certificat de travail | pôle emploi me demande un papier | papier pour la préfecture",
   "envoyer-un-papier-a-mon-responsable":
     "donner ma carte vitale | envoyer mon titre de séjour | donner mon rib | j'ai changé de banque | donner ma carte d'identité | envoyer un certificat | mon diplôme | mon permis de séjour est renouvelé | le chef veut mes papiers | attestation de sécurité sociale | prendre un papier en photo | je suis enceinte | annoncer ma grossesse | donner mon certificat de grossesse",
   "voir-qui-travaille-avec-moi":
-    "avec qui je suis ce soir | qui est de service | qui est le chef ce soir | mes collègues de demain | avec qui je travaille | qui est en cuisine ce soir | qui ouvre demain | qui ferme avec moi | est-ce que paul travaille samedi | l'équipe du soir | je bosse avec qui demain | je suis avec qui ce midi | qui est le responsable aujourd'hui",
+    "avec qui je suis ce soir | qui est de service | qui est le chef ce soir | mes collègues de demain | avec qui je travaille | qui est en cuisine ce soir | qui ouvre demain | qui ferme avec moi | est-ce que paul travaille samedi | l'équipe du soir | je bosse avec qui demain | je suis avec qui ce midi | qui est le responsable aujourd'hui | qui est là ce soir | qui est là demain",
   "repondre-au-qcm":
     "répondre aux questions de service | quiz de vente | quizz | le questionnaire du chef | faire le test | quiz sur les vins | mieux vendre en salle | comment proposer un dessert | les étapes du service | ma note au quiz | formation de vente",
   "me-deconnecter":
@@ -562,7 +562,7 @@ const PHRASES: Record<string, string> = {
   "passer-a-mon-autre-employeur":
     "je travaille dans deux restaurants | j'ai deux patrons | j'ai deux employeurs | je travaille aussi ailleurs | voir mon autre restaurant | je travaille aussi dans une autre société | changer de restaurant | mon deuxième travail | mes deux emplois | je ne vois pas mon autre planning",
   "voir-mon-contrat":
-    "relire mon contrat | quand finit mon cdd | je suis en cdi ou en cdd | combien d'heures dans mon contrat | mon type de contrat | ma période d'essai | copie de mon contrat | mon poste | ma date d'embauche | je suis embauché jusqu'à quand",
+    "relire mon contrat | quand finit mon cdd | je suis en cdi ou en cdd | combien d'heures dans mon contrat | mon type de contrat | ma période d'essai | copie de mon contrat | mon poste | ma date d'embauche | je suis embauché jusqu'à quand | avoir mon contrat en papier | une copie de mon contrat",
   "lire-les-risques-au-travail":
     "les dangers de mon poste | risques de mon métier | document sur la sécurité au travail | est-ce que mon travail est dangereux | consignes de sécurité pour les salariés | risque de brûlure | produits dangereux | se protéger au travail | risque de coupure | porter des charges lourdes",
   "informer-apres-un-arret-maladie":
@@ -570,7 +570,7 @@ const PHRASES: Record<string, string> = {
   "retirer-une-absence-notee-par-erreur":
     "elle était notée absente mais elle a travaillé | effacer des vacances posées au mauvais endroit | je l'ai mis absent par erreur | finalement il est venu travailler | effacer un congé du planning | enlever un arrêt maladie noté par erreur | il est venu alors qu'il était absent | je me suis trompé de jour pour son congé | annuler les vacances d'un salarié | ses heures ne comptent pas car il est marqué absent",
   "remplacer-un-papier-expire":
-    "mon attestation n'est plus valable | mon kbis est trop vieux | mon assurance est finie | j'ai reçu la nouvelle attestation | un document n'est plus à jour | mettre à jour mon assurance | on me dit que mon document est expiré | renouveler ma licence | la licence de débit de boissons arrive à la fin | un papier à renouveler | mon permis d'exploitation n'est plus valable",
+    "mon attestation n'est plus valable | mon kbis est trop vieux | mon assurance est finie | j'ai reçu la nouvelle attestation | un document n'est plus à jour | mettre à jour mon assurance | on me dit que mon document est expiré | renouveler ma licence | la licence de débit de boissons arrive à la fin | un papier à renouveler | mon permis d'exploitation n'est plus valable | mon kbis est périmé | le contrat de la hotte est périmé | l'attestation d'assurance est dépassée",
   "nettoyer-un-pdf-avant-envoi":
     "enlever mon nom d'auteur d'un pdf | envoyer un pdf sans traces | on voit qui a écrit le pdf | enlever les commentaires d'un pdf | pdf propre avant envoi",
   "trouver-les-livraisons-sans-facture":
@@ -587,6 +587,14 @@ const PHRASES: Record<string, string> = {
     "quel taux de tva pour le vin | mes produits n'ont pas de tva | la tva n'est pas remplie | mettre 5,5 sur les légumes | tva des boissons | corriger la tva d'un produit",
   "preparer-xiaohongshu-automatiquement":
     "est-ce que xiaohongshu publie tout seul | programmer xiaohongshu chaque semaine",
+  "corriger-un-signalement-de-panne":
+    "je me suis trompé de photo pour la panne | j'ai signalé la panne avec une faute | la panne est plus grave que ce que j'ai mis | enlever une photo floue de la panne | modifier un signalement",
+  "dater-un-papier-a-verifier":
+    "mon kbis est marqué à vérifier | il manque la date sur un document | le rapport de la hotte n'a pas de date | pourquoi mon papier est à vérifier | mettre la date d'un certificat | renseigner la date de mon attestation | écrire la date du contrôle sur le papier déposé",
+  "envoyer-le-duerp-a-la-medecine-du-travail":
+    "à qui envoyer le document unique | la médecine du travail veut le duerp | on est douze, que faire du duerp | noter que le duerp est envoyé",
+  "masquer-un-produit-dun-fournisseur":
+    "je ne veux plus voir cet article quand je commande | cacher les produits que je n'achète jamais chez metro | l'équipe commande un produit trop cher, je veux le cacher | remettre un article caché | trop d'articles dans la mercuriale",
 };
 
 /** Phrases d'un guide. */

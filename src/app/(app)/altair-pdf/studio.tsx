@@ -72,6 +72,7 @@ import {
 import { useChanged } from "@/lib/react/use-changed";
 import { GESTE_COUPURE, envoiSansCoupure } from "@/lib/web/coupure-reseau";
 import { pluriel } from "@/lib/format/pluriel";
+import { useClientValue } from "@/lib/react/use-client-value";
 import { Alert, Badge, Button, Card, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { optionShown, searchTools, type OptionSpec, type ToolCategory, type ToolDef } from "@/lib/pdf-engine/catalog";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
@@ -84,6 +85,7 @@ import { frBytes } from "@/lib/pdf-engine/limits";
 import {
   eraseMyPdfFilesAction,
   previewPdfPagesAction,
+  previewPdfPhotoAction,
   renderPdfPageAction,
   checkTextEditAction,
   previewTextEditsAction,
@@ -546,7 +548,9 @@ const ESSENTIALS: { label: string; hint: string; icon: string; tool?: string; fa
 ];
 
 const OFFICE_ACCEPT = ".docx,.docm,.doc,.odt,.rtf,.txt,.md,.html,.htm,.xlsx,.xlsm,.xls,.ods,.csv,.pptx,.pptm,.ppt,.odp";
-// Pas de HEIC dans la liste : sans lui, l'iPhone donne tout seul un JPEG. Déposé à la souris, il passe par readablePhoto.
+// Pas de HEIC dans la liste d'un iPhone : sans lui, il donne tout seul un JPEG. Ailleurs, le serveur le convertit.
+const HEIC = ",.heic,.heif";
+const onIphone = () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
 const acceptOf = (t: ToolDef) =>
   t.accepts === "office"
     ? OFFICE_ACCEPT
@@ -617,6 +621,7 @@ function ToolPanel({
     setImages([]);
   };
   const input = useRef<HTMLInputElement>(null);
+  const heic = !useClientValue(onIphone, true);
   const resultBox = useRef<HTMLDivElement>(null);
   // Le résultat s'affiche au-dessus du bouton : sur un téléphone, il était hors de l'écran.
   useEffect(() => {
@@ -776,12 +781,16 @@ function ToolPanel({
     const max = tool.extraImages ?? 0;
     if (images.length >= max) return `${pluriel(max, "image")} au plus par document.`;
     if (file.size > maxFileBytes) return `${file.name} : ${frBytes(maxFileBytes)} au plus.`;
-    const read = await readImage(file);
-    if (!read) return `${file.name} ne s'ouvre pas : choisissez une image JPEG, PNG ou WebP.`;
+    let read = await readImage(file);
     const sent = await sendFile(file).catch(() => ({ error: "envoi interrompu, vérifiez votre connexion." }));
     if ("error" in sent) {
-      URL.revokeObjectURL(read.url);
+      if (read) URL.revokeObjectURL(read.url);
       return `${file.name} : ${sent.error}`;
+    }
+    if (!read) {
+      const seen = await previewPdfPhotoAction(sent.uploadId);
+      if (!seen.ok) return seen.message;
+      read = { file, url: seen.photo.image, w: seen.photo.w, h: seen.photo.h };
     }
     const image = { ...read, uploadId: sent.uploadId };
     setImages((c) => [...c, image]);
@@ -903,7 +912,7 @@ function ToolPanel({
         ref={input}
         type="file"
         className="sr-only"
-        accept={acceptOf(tool)}
+        accept={acceptOf(tool) + (heic && /image/.test(acceptOf(tool)) ? HEIC : "")}
         multiple={tool.maxFiles > 1}
         onChange={(e) => {
           if (e.target.files) void addFiles([...e.target.files]);
@@ -1008,6 +1017,7 @@ function ToolPanel({
                 history={history}
                 images={images}
                 addImage={addImage}
+                imageAccept={`image/jpeg,image/png,image/webp${heic ? `,image/tiff,.tif,.tiff${HEIC}` : ""}`}
                 saveButton={
                   <Button
                     type="button"

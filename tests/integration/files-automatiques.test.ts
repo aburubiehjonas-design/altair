@@ -7,17 +7,15 @@ import { runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import {
   AWAITING_ACCESS,
   TOO_LATE,
-  cancelPost,
   refreshSocialStats,
-  renderPendingImages,
-  retryPost,
   runSocialPublisher,
-  saveSocialSettings,
-  saveMetaConnection,
-  updatePost,
-} from "@/lib/services/marketing/social";
+} from "@/lib/services/marketing/social-envoi";
+import { cancelPost, retryPost, updatePost } from "@/lib/services/marketing/social";
+import { renderPendingImages } from "@/lib/services/marketing/social-images";
+import { saveSocialSettings } from "@/lib/services/marketing/social-reglages";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
-import { expireGoogleDrafts } from "@/lib/services/marketing/google-posts";
+import { expireGoogleDrafts } from "@/lib/services/marketing/google-posts-brouillons";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

@@ -50,7 +50,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { garder } from "@/lib/web/saisie-fusion";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
-import { listAccounts, listPlanItems, listRules, statementHistory } from "@/lib/services/finance/bank";
+import { listAccounts, listRules } from "@/lib/services/finance/bank";
+import { listPlanItems, statementHistory } from "@/lib/services/finance/bank-tresorerie";
 import { findDuplicates } from "@/lib/pennylane/duplicates";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { DomainError } from "@/lib/errors";
@@ -116,6 +117,11 @@ export async function saveCashSettings(
   const d = cashSettingsSchema.parse(input);
   // Régime et jour de TVA vont ensemble : l'un touché, les deux viennent de cette saisie.
   const same = new Set(untouched);
+  // Un jour saisi sans régime n'est gardé nulle part : « enregistré » était annoncé et la case revenait vide (C19-235).
+  if (!d.vatRegime && d.vatDueDay !== null && !same.has("vatDueDay"))
+    throw new CashError(
+      "Choisissez aussi la déclaration de TVA (chaque mois ou chaque trimestre), ou effacez le jour.",
+    );
   if (!same.has("vatRegime") || !same.has("vatDueDay")) ["vatRegime", "vatDueDay"].forEach((k) => same.delete(k));
   await dbx.transaction(async (tx) => {
     await tx

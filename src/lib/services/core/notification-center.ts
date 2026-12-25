@@ -50,6 +50,7 @@ import {
   sendNativePush,
 } from "@/lib/notify/native-push";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { privatePushBody, privatePushTitle } from "@/lib/notify/private-push";
 import { cutText } from "@/lib/format/couper";
 import {
   BODY_MAX,
@@ -444,7 +445,12 @@ export async function dispatchNotification(
   // présent soit prévenu sur son téléphone ou par e-mail. Seule à pouvoir l'être, elle reçoit tout comme d'habitude.
   const leave =
     people.length > 1 && waitsForReturn(cat.code, kind) ? await onLeave(dbx, organizationId, people, now) : null;
-  const reachable = (u: string) => (!!cfg && want(u, "email")) || subs.some((s) => s.userId === u);
+  // Une alerte de sécurité et l'essai demandé par la personne tentent toujours l'envoi.
+  const refused =
+    cfg && !n.emailToujours && kind !== "test" && cat.code !== "securite"
+      ? await refusedAddresses(dbx, organizationId, people, now)
+      : new Set<string>();
+  const reachable = (u: string) => (!!cfg && !refused.has(u) && want(u, "email")) || subs.some((s) => s.userId === u);
   const covered = !!leave?.size && people.some((p) => !leave.has(p.id) && reachable(p.id));
   const resting = (u: string) =>
     want(u, "in_app") &&
@@ -547,6 +553,8 @@ export async function dispatchNotification(
           error:
             "Aucune boîte Gmail connectée (Réglages › Connexions) et boîte ALTAIR indisponible ou limite d'envoi atteinte.",
         });
+      else if (refused.has(p.id))
+        deliveries.push({ ...base, userId: p.id, channel: "email", status: "echec", error: ADDRESS_REFUSED });
       else {
         const custom = tpl("email");
         const m = custom
@@ -739,6 +747,42 @@ export async function unreadReminders(dbx: DB | Tx, kind: string, now = new Date
   return rows.map((r) => ({ ...r, est: new URLSearchParams(r.href?.split(/[?#]/)[1] ?? "").get("e") }));
 }
 
+/** Après un refus définitif, l'adresse est laissée tranquille ce temps-là, puis essayée de nouveau. */
+const REFUSED_REST_MS = 3 * 86_400_000;
+
+/**
+ * Personnes dont l'adresse vient d'être refusée pour de bon (C16-150) : leur écrire quand même à chaque alerte use la limite d'envoi
+ * et la réputation de la boîte, pour tous les autres. Une adresse corrigée, ou un e-mail passé depuis, rouvre l'envoi aussitôt.
+ */
+async function refusedAddresses(
+  dbx: DB | Tx,
+  organizationId: string,
+  people: readonly { id: string; email: string }[],
+  now: Date,
+): Promise<Set<string>> {
+  const E = schema.emailOutbox;
+  const key = (email: string) => email.trim().toLowerCase();
+  const rows = await dbx
+    .selectDistinct({ to: sql<string>`lower(${E.toEmail})` })
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, organizationId),
+        eq(E.status, "echec"),
+        eq(E.lastError, ADDRESS_REFUSED),
+        gte(E.createdAt, new Date(now.getTime() - REFUSED_REST_MS)),
+        inArray(
+          sql`lower(${E.toEmail})`,
+          people.map((p) => key(p.email)),
+        ),
+        sql`not exists (select 1 from ${E} later where later.organization_id = ${organizationId} and later.status = 'envoye'
+          and lower(later.to_email) = lower(${E.toEmail}) and later.created_at > ${E.createdAt})`,
+      ),
+    );
+  const to = new Set(rows.map((r) => r.to));
+  return new Set(people.filter((p) => to.has(key(p.email))).map((p) => p.id));
+}
+
 /** Membres actifs ayant un droit (et l'accès à l'établissement, s'il est donné) : destinataires d'une notification d'équipe. */
 export async function membersWith(
   dbx: DB | Tx,
@@ -906,9 +950,11 @@ async function deliverOnePush(
     .innerJoin(O, eq(O.id, S.organizationId))
     .where(eq(S.endpoint, s.endpoint));
   const many = !!n && n.n > 1;
+  // Écrit ici, pas à la mise en file : la file se règle en comparant le texte complet, et l'étiquette en dépend.
+  const body = privatePushBody(d.payload.kind, d.payload.body);
   const message = {
-    title: d.title,
-    body: many ? `${n.name}${d.payload.body ? ` · ${d.payload.body}` : ""}` : d.payload.body,
+    title: privatePushTitle(d.payload.kind, d.title),
+    body: many ? `${n.name}${body ? ` · ${body}` : ""}` : body,
     href: many ? companyHref(s.organizationId, d.payload.href) : d.payload.href,
     tag: pushTag(
       d.category,
@@ -1010,7 +1056,7 @@ async function groupPush(dbx: DB, now: Date, mode: "night" | "grouped") {
       if (list.length <= (day ? GROUP_OVER : NIGHT_SUMMARY_OVER)) continue;
       if (!list.some((d) => d.nextAttemptAt! <= now)) continue;
       const s = nightSummary(
-        list.map((d) => ({ title: d.title, href: d.payload?.href ?? null })),
+        list.map((d) => ({ title: privatePushTitle(d.payload?.kind, d.title), href: d.payload?.href ?? null })),
         day ? "rappels à voir" : undefined,
       );
       // La ligne gardée porte le sujet le plus important : un résumé où tout est « discret » reste sans bruit.

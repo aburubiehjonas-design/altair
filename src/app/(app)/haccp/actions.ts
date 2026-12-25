@@ -26,20 +26,20 @@ import {
 } from "@/lib/services/haccp/haccp";
 import {
   archiveChecklistTemplate,
-  archiveCleaning,
   cancelChecklistRun,
-  cancelCleaningRecord,
-  cancelOilCheck,
-  createCleaningPreset,
-  recordCleaning,
-  recordOilCheck,
   saveChecklistTemplate,
+  submitChecklist,
+} from "@/lib/services/haccp/haccp-listes-controle";
+import {
+  archiveCleaning,
+  createCleaningPreset,
   saveCleaningTask,
   saveZone,
-  submitChecklist,
   deleteCleaning,
   moveCleaning,
-} from "@/lib/services/haccp/haccp-routines";
+} from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { cancelCleaningRecord, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { cancelOilCheck, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
 import {
   UNIDENTIFIED_TRACE_LABEL,
   readTraceLabel,

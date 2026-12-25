@@ -560,7 +560,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     title: "Fermer votre compte, ou annuler la fermeture",
     steps: [
       "Téléchargez d'abord l'archive de vos données.",
-      "Retapez le nom du compte, puis confirmez : il est effacé 30 jours plus tard.",
+      "Retapez le nom du compte, tapez votre mot de passe et confirmez : il est effacé 30 jours plus tard.",
       "Vous changez d'avis ? Revenez ici avant cette date et touchez « Annuler la fermeture ».",
     ],
     tip: "Seul le propriétaire du compte peut le faire. Il est prévenu une semaine avant l'effacement.",
@@ -607,7 +607,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le nom de la personne.",
       "Tout en bas de sa fiche, touchez « Lui transférer la direction ».",
-      "Confirmez : elle devient propriétaire et vous restez administrateur.",
+      "Tapez votre mot de passe et confirmez : elle devient propriétaire et vous restez administrateur.",
     ],
     tip: "La personne doit s'être déjà connectée une fois. Seul le propriétaire du compte voit ce bouton.",
     href: "/administration/membres",

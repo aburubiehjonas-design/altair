@@ -60,7 +60,27 @@ export function columnsOf(g: Row[]): { cols: [number, number][]; clash: number }
     const n = b.length ? clashes(multi, b) : Infinity;
     if (n < clash) [clash, cols] = [n, b];
   }
-  return { cols, clash };
+  return { cols: joinHeads(multi, cols), clash };
+}
+
+/**
+ * Titre de colonne écrit à gauche au-dessus de montants alignés à droite : ils ne se chevauchent pas, et formaient deux
+ * colonnes. Un titre seul dans la sienne, sans titre au-dessus de la suivante, est celui de la suivante.
+ */
+function joinHeads(rows: Row[], cols: [number, number][]): [number, number][] {
+  const [head, ...rest] = rows;
+  if (!head || rest.length < 2) return cols;
+  const titled = new Set(head.cells.map((c) => columnOf(c, cols)));
+  const filled = new Set(rest.flatMap((r) => r.cells.map((c) => columnOf(c, cols))));
+  const out: [number, number][] = [];
+  for (let i = 0; i < cols.length; i++) {
+    const next = cols[i + 1];
+    if (next && titled.has(i) && !filled.has(i) && !titled.has(i + 1)) {
+      out.push([cols[i]![0], next[1]]);
+      i++;
+    } else out.push(cols[i]!);
+  }
+  return out;
 }
 
 /**
@@ -150,7 +170,8 @@ export function readAmount(text: string): { value: string; euros: boolean } | nu
     .replace(/[\u00a0\u202f\u2009]/g, " ")
     .replace(/−/g, "-")
     .trim();
-  const m = /^(-?)\s?(\d+|\d{1,3}(?:([ .])\d{3})(?:\3\d{3})*)(?:([.,])(\d{1,6}))?(\s?(?:€|EUR))?$/.exec(s);
+  const m =
+    /^(-?|\+(?=[\d ]+[.,€]))\s?(\d+|\d{1,3}(?:([ .])\d{3})(?:\3\d{3})*)(?:([.,])(\d{1,6}))?(\s?(?:€|EUR))?$/.exec(s);
   if (!m) return null;
   const [, sign, int, group, mark, dec, unit] = m;
   const digits = int!.replace(/[ .]/g, "");
@@ -159,5 +180,15 @@ export function readAmount(text: string): { value: string; euros: boolean } | nu
   if (group && mark === group) return null;
   if (group && !mark && !unit && (group === "." || digits.length >= 9)) return null;
   if (!group && mark === "." && dec!.length === 3 && !unit) return null;
-  return { value: `${sign}${digits}${dec ? `.${dec}` : ""}`, euros: !!unit };
+  return { value: `${sign === "-" ? "-" : ""}${digits}${dec ? `.${dec}` : ""}`, euros: !!unit };
+}
+
+/** Pourcentage (« 5,5 % », « -10% ») en fraction, calculée sur l'écriture : « 0.055 ». null si ce n'en est pas un. Règle pure. */
+export function readPercent(text: string): { number: string; percent: number } | null {
+  const m = /^([-−+]?)\s?(\d{1,4})(?:[.,](\d{1,4}))?[\s\u00a0\u202f]?%$/.exec(text.trim());
+  if (!m) return null;
+  const [, sign, int, dec = ""] = m;
+  const digits = int!.padStart(3, "0");
+  const whole = digits.slice(0, -2).replace(/^0+(?=\d)/, "");
+  return { number: `${sign && sign !== "+" ? "-" : ""}${whole}.${digits.slice(-2)}${dec}`, percent: dec.length };
 }

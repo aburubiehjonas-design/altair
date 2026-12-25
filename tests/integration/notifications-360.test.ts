@@ -881,6 +881,36 @@ describe("pendant un congé (tour 20)", () => {
     await send();
     expect(await pushed()).toEqual([staff.userId]);
   });
+  it("le seul collègue présent a une adresse refusée : la personne en congé est prévenue (tour 59)", async () => {
+    await absence("journee");
+    await db.delete(S).where(eq(S.userId, A.ctx.userId));
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "resto.test@example.com", senderName: "Test", appUrl: "https://altair.example" },
+    });
+    const [chef] = await db.select().from(schema.users).where(eq(schema.users.id, A.ctx.userId));
+    await setPreference(A.ctx, { category: "hygiene", channel: "email", enabled: true });
+    await send();
+    expect(await pushed()).toEqual([]); // le collègue est prévenu par e-mail
+    await db.delete(D);
+    await db.delete(N);
+    await db.insert(schema.emailOutbox).values({
+      organizationId: A.org.id,
+      kind: "test",
+      toEmail: chef!.email,
+      subject: "Essai",
+      text: "Essai",
+      status: "echec",
+      lastError: "Adresse du destinataire refusée par Gmail.",
+    });
+    await send();
+    expect(await pushed()).toEqual([staff.userId]);
+    await db.delete(schema.emailOutbox);
+    await db.delete(schema.integrationConnections);
+  });
   it("réglage coupé : tout arrive ; il n'existe que pour une personne qui a une fiche salarié", async () => {
     await absence("journee");
     await setPreference(staff, { category: "conges", channel: "push", enabled: false });
@@ -889,6 +919,28 @@ describe("pendant un congé (tour 20)", () => {
     expect((await getPreferences(staff)).quietLeave).toBe(false);
     expect((await getPreferences(A.ctx)).quietLeave).toBeNull();
   });
+});
+
+it("motif d'une absence : dans la cloche, jamais sur l'écran verrouillé (C16-154)", async () => {
+  await savePushSubscription(A.ctx, web("verrou"));
+  const what = "Arrêt maladie du 28/12/2026 au 30/12/2026";
+  await dispatchNotification(db, A.org.id, [A.ctx.userId], {
+    category: "absences",
+    kind: "absence_demande",
+    title: "Demande d'absence : Sam Serveur",
+    body: what,
+    href: "/equipe/demandes",
+    email: false,
+  });
+  await deliverPendingPush();
+  const seen = sentPushLog.filter((x) => x.payload.title === "Demande d'absence : Sam Serveur");
+  expect(seen.length).toBeGreaterThan(0);
+  for (const x of seen) {
+    expect(JSON.stringify(x.payload)).not.toContain("maladie");
+    expect(x.payload.body).toContain("Absence du 28/12/2026 au 30/12/2026");
+  }
+  const [n] = await db.select().from(N).where(eq(N.kind, "absence_demande"));
+  expect(n!.body).toContain(what);
 });
 
 describe("e-mails de la nuit (tour 18)", () => {

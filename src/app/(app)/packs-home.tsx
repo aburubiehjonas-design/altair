@@ -1,3 +1,4 @@
+import { insecable } from "@/lib/format/espaces";
 import { cn } from "@/components/ui/cn";
 import { EcranAJour } from "@/components/haccp/ecran-a-jour";
 import Link from "next/link";
@@ -17,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
-import { RecentPagesStrip } from "@/components/shell/recent-pages";
+import { RecentPagesStrip } from "@/components/shell/recent-pages-strip";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import {
   LEVELS,
@@ -89,11 +90,11 @@ function TaskRow({ t }: { t: TodoTask }) {
           <I className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1 basis-30">
-          <span className="line-clamp-2 text-body font-semibold leading-snug text-fg">{t.title}</span>
+          <span className="line-clamp-2 text-body font-semibold leading-snug text-fg">{insecable(t.title)}</span>
           <span
             className={`line-clamp-3 text-meta leading-snug sm:line-clamp-2 ${urgent ? "font-semibold text-danger" : "text-muted"}`}
           >
-            {t.detail}
+            {insecable(t.detail)}
           </span>
         </span>
         <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatMinutes(t.minutes)}</span>

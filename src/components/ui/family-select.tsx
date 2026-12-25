@@ -1,4 +1,5 @@
 "use client";
+import { useChanged } from "@/lib/react/use-changed";
 import { useState } from "react";
 import { Input, Select } from "./primitives";
 
@@ -23,6 +24,8 @@ export function FamilySelect({
     a.localeCompare(b, "fr"),
   );
   const [value, setValue] = useState(defaultValue ?? "");
+  // Famille changée ailleurs sur la page : la garder ici enregistrait l'ancienne avec le reste de la fiche (C03-241).
+  if (useChanged(defaultValue ?? "")) setValue(defaultValue ?? "");
   const creating = value === "__new__";
   return (
     <div className="space-y-2" data-family-select>

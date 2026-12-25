@@ -12,7 +12,8 @@ import {
   testCashpad,
 } from "@/lib/services/finance/cashpad";
 import { revertImport } from "@/lib/services/finance/sales";
-import { importStatement, saveAccount } from "@/lib/services/finance/bank";
+import { importStatement } from "@/lib/services/finance/bank-releves";
+import { saveAccount } from "@/lib/services/finance/bank";
 import { payables, supplierCredits } from "@/lib/services/finance/payables";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { PermissionDeniedError } from "@/lib/auth/permissions";

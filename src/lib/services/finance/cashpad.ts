@@ -29,7 +29,8 @@ import {
   type Fetcher,
 } from "@/lib/cashpad/client";
 import { archiveToCsv, cashpadRef, parisDateTime, ticketKey } from "@/lib/cashpad/convert";
-import { parseSalesImport } from "@/lib/imports/sales-format";
+import { parEtapes } from "@/lib/imports/par-etapes";
+import { etapesSalesImport } from "@/lib/imports/sales-format";
 import { nextSyncAfter, pannePassagere } from "@/lib/integrations/health";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -38,6 +39,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { importParsedSales } from "@/lib/services/finance/sales";
 import { Money, type Figure } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export { CASHPAD_PROVIDER, CashpadError };
 
@@ -174,7 +176,8 @@ export async function getCashpadSettings(ctx: AccessContext, establishmentId: st
  * Enregistre les accès Cashpad d'un établissement (clé chiffrée), puis les essaie aussitôt par un vrai appel.
  * Dès que Cashpad répond, les ventes arrivent (montants lus × 1 000, selon la documentation officielle de Cashpad).
  */
-export async function saveCashpadAccess(
+export const saveCashpadAccess = recommenceSiDoublon(saveCashpadAccessUneFois);
+async function saveCashpadAccessUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { baseUrl: string; installationId: string; email: string; token: string },
@@ -442,7 +445,7 @@ async function readClosure(
       result = "refused";
       notes.unshift(why);
     };
-    const parsed = parseSalesImport(conv.csv, { today: at.today, format: "v2" });
+    const parsed = await parEtapes(etapesSalesImport(conv.csv, { today: at.today, format: "v2" }));
     if (parsed.errors.length) refuse(`Contrôle des ventes : ${parsed.errors[0]!.message}`);
     else {
       try {

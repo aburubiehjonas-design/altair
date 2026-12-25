@@ -148,7 +148,7 @@ function PhotoField({
       ) : (
         <label
           htmlFor={id}
-          className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg peer-focus-visible:border-accent peer-focus-visible:text-fg touch-manipulation"
+          className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg peer-focus-visible:border-accent peer-focus-visible:text-fg peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 touch-manipulation"
         >
           <Camera className="h-4 w-4" aria-hidden />
           {label}

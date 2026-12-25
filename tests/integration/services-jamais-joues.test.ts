@@ -7,7 +7,7 @@ import { putChunk, startUpload } from "@/lib/fichiers/upload-staging";
 import { TOOL_RUNNERS } from "@/lib/pdf-engine/tools";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { takeOverDevices } from "@/lib/services/account/tablets";
-import { archivePlanItem, listPlanItems, savePlanItem } from "@/lib/services/finance/bank";
+import { archivePlanItem, listPlanItems, savePlanItem } from "@/lib/services/finance/bank-tresorerie";
 import { addThermometer, retireThermometer } from "@/lib/services/haccp/haccp-thermometers";
 import { eraseStudioFiles, runStudioTool } from "@/lib/services/marketing/altair-pdf";
 import { draftCampaignGooglePost } from "@/lib/services/marketing/google-posts";

@@ -71,7 +71,7 @@ export default async function AccountantPage({
 }) {
   const s = await requirePage("accounting.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { closedDays: true });
   const v: AccountingView | null = scope.error
     ? null
     : await accountingView(s.ctx, scope.establishmentIds, scope.period);
@@ -107,6 +107,7 @@ export default async function AccountantPage({
         description="Lus dans Pennylane. Le bilan officiel reste chez l'expert-comptable."
         actions={
           <ScopeFilter
+            closedDays
             action="/finance/comptable"
             establishments={scope.establishments}
             selected={scope.selection}

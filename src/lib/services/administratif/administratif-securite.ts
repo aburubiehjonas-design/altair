@@ -74,6 +74,13 @@ export function oldControls(docs: readonly AdminDoc[], establishmentId: string, 
 const PLAN_DAYS = 30;
 const PLAN_DAYS_BELL = 14;
 
+/** « Noter » ouvre le formulaire, contrôle déjà choisi : sinon il fallait le retrouver sous une liste de quatorze lignes (C06-170). */
+const noteHref = (establishmentId: string, topic: string) =>
+  `/administratif/securite?e=${establishmentId}&noter=${topic}#noter`;
+
+/** Plusieurs points : la liste entière, en tête du registre. Le dossier de la commission n'en montrait presque aucun (C06-173). */
+const todoHref = (establishmentId: string) => `/administratif/securite?e=${establishmentId}#a-faire`;
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
@@ -115,7 +122,7 @@ async function remindersOf(
       detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
       late: (!!x.dueOn && !x.soon) || x.rework === "non_conforme",
       date: x.dueOn,
-      href: `/administratif/securite?e=${establishmentId}`,
+      href: noteHref(establishmentId, x.topic),
       action: "Noter",
     });
   // Un rapport déposé sans date ne crée pas de ligne : la pièce « Documents » le signale déjà.
@@ -126,7 +133,7 @@ async function remindersOf(
       detail: `${deviceLabel(x.device).toLowerCase()}, installation le ${fr(x.installedOn)}`,
       late: false,
       date: null,
-      href: `/administratif/securite?e=${establishmentId}`,
+      href: noteHref(establishmentId, x.topic),
       action: "Noter",
     });
   // Aucun nom ici : la cloche se lit sur l'écran verrouillé d'un téléphone.
@@ -165,7 +172,7 @@ async function remindersOf(
         .slice(0, 140),
       late: true,
       date: duerp.late[0]!.due,
-      href,
+      href: `${href}#actions`,
       action: "Voir",
     });
   if (duerp?.soon.length)
@@ -178,7 +185,7 @@ async function remindersOf(
       detail: `${duerp.soon[0]!.action!.slice(0, 110)}, pour le ${fr(duerp.soon[0]!.due!)}`,
       late: false,
       date: duerp.soon[0]!.due,
-      href,
+      href: `${href}#actions`,
       action: "Voir",
     });
   if (duerp?.draft)
@@ -194,7 +201,7 @@ async function remindersOf(
           : `dernière version du ${fr(duerp.publishedOn!)}, sans vos changements`,
       late: false,
       date: null,
-      href,
+      href: `${href}#publier`,
       action: "Publier",
     });
   // Relu de toute façon s'il a plus d'un an, ou déjà en cours de mise à jour : un seul rappel.
@@ -222,6 +229,27 @@ async function remindersOf(
   return out.sort((a, b) => Number(b.late) - Number(a.late));
 }
 
+/** Ce que la personne connectée peut faire elle-même : « Noter » et « Publier » demandent la gestion. */
+const visibleTo = (ctx: AccessContext, rh: boolean) => ({
+  planDays: PLAN_DAYS,
+  register: hasPermission(ctx, "compliance.manage"),
+  rh: rh && hasPermission(ctx, "compliance.manage"),
+  readable: (d: AdminDoc) => hasPermission(ctx, "documents.manage") && canReadSensitivity(ctx, d.sensitivity),
+});
+
+/** Tous les rappels d'un établissement, pour la carte « À faire » du registre. L'accident à déclarer a déjà la sienne. */
+export async function safetyPoints(
+  ctx: AccessContext,
+  establishmentId: string,
+  o: { rh: boolean; today: string },
+  dbx: DB = defaultDb,
+): Promise<SafetyReminder[]> {
+  assertPermission(ctx, "compliance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const list = await remindersOf(ctx.organizationId, establishmentId, o.today, visibleTo(ctx, o.rh), dbx);
+  return list.filter((r) => r.key !== "declarer");
+}
+
 /** Rappels d'un établissement pour la personne connectée, sous forme de tâches de l'accueil (au plus 3 lignes puis un total). */
 export async function safetyTodos(
   ctx: AccessContext,
@@ -231,19 +259,7 @@ export async function safetyTodos(
 ): Promise<TodoTask[]> {
   assertPermission(ctx, "compliance.view");
   await requireEstablishment(ctx, establishment.id, dbx);
-  const list = await remindersOf(
-    ctx.organizationId,
-    establishment.id,
-    o.today,
-    {
-      planDays: PLAN_DAYS,
-      // « Noter » et « Publier » demandent la gestion : une tâche que la personne ne peut pas faire n'est pas la sienne.
-      register: hasPermission(ctx, "compliance.manage"),
-      rh: o.rh && hasPermission(ctx, "compliance.manage"),
-      readable: (d) => hasPermission(ctx, "documents.manage") && canReadSensitivity(ctx, d.sensitivity),
-    },
-    dbx,
-  );
+  const list = await remindersOf(ctx.organizationId, establishment.id, o.today, visibleTo(ctx, o.rh), dbx);
   const task = (r: SafetyReminder): TodoTask => ({
     key: `securite-${r.key}-${establishment.id}`,
     module: "administratif",
@@ -272,7 +288,7 @@ export async function safetyTodos(
         .join(", "),
       late: rest.some((r) => r.late),
       date: null,
-      href: `/administratif/controles/securite?e=${establishment.id}`,
+      href: todoHref(establishment.id),
       action: "Voir",
     }),
   ];
@@ -402,7 +418,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           kind: "securite_a_jour",
           title,
           body: `${shown.join(", ")}${list.length > 4 ? ` et ${pluriel(list.length - 4, "autre")}` : ""}.`,
-          href: list.length === 1 ? list[0]!.href : `/administratif/controles/securite?e=${e.id}`,
+          href: list.length === 1 ? list[0]!.href : todoHref(e.id),
         });
         any = true;
       }

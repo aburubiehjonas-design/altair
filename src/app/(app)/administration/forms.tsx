@@ -16,7 +16,7 @@ import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "@/app/(app)/equipe/address-field";
 import { lookupStructureAddressAction } from "./siret-actions";
 import { ESTABLISHMENT_KINDS, ESTABLISHMENT_KIND_LABEL } from "@/lib/compliance/rules";
-import { IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
+import { AVIS_HORS_HCR, IDCC_DISCLAIMER, IDCC_OPTIONS, horsHcr } from "@/lib/structure/identifiers";
 import { apeExample, commonApe } from "@/lib/structure/naf";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -530,6 +530,11 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           </div>
         )}
       </div>
+      {horsHcr(choice === "autre" ? other : choice) && (
+        <p role="status" className="text-xs font-medium text-wait-deep" data-hors-hcr>
+          {AVIS_HORS_HCR}
+        </p>
+      )}
       <p className="text-xs text-muted">{IDCC_DISCLAIMER}</p>
     </fieldset>
   );
@@ -595,7 +600,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
           kind="address"
           defaultValue={e.addressLine ?? ""}
           fill={{ postalCode: "ee-cp", city: "ee-city" }}
-          placeholder="Tapez l'adresse : code postal et ville se remplissent"
+          placeholder="Numéro et rue, puis choisissez"
           lookup={lookupStructureAddressAction}
         />
       </div>
@@ -617,7 +622,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label htmlFor="ee-mail">E-mail de l&apos;établissement</Label>
+          <Label htmlFor="ee-mail">E-mail</Label>
           <Input id="ee-mail" name="contactEmail" type="email" maxLength={200} defaultValue={e.contactEmail ?? ""} />
         </div>
         <div>

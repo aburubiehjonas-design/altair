@@ -158,7 +158,7 @@ export async function CashView({
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card className="min-w-0">
+        <Card id="echeancier" className="min-w-0 scroll-mt-20">
           <h2 className="mb-2 text-lead font-semibold text-fg">
             Échéancier <span className="text-sm font-normal text-muted">({p.due.length})</span>
           </h2>
@@ -380,7 +380,7 @@ export async function CashView({
               <div>
                 <Label
                   htmlFor="c-reg"
-                  aide="Tous les mois, tous les trois mois ou une fois par an : votre comptable vous le dira."
+                  aide="Tous les mois ou tous les trois mois : votre comptable vous le dira. Une fois par an : laissez « Non renseignée »."
                 >
                   Déclaration de TVA
                 </Label>

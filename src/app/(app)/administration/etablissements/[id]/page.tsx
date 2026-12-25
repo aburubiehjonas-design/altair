@@ -15,7 +15,8 @@ import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
 import { coversCompany, requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
 import { isOutdatedApe } from "@/lib/structure/naf";
-import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 import { CURRENT_ESTABLISHMENT } from "@/lib/shell/settings-index";
 import { loadScope } from "../../../scope-data";
 import { EstablishmentEditForm } from "../../forms";
@@ -23,6 +24,12 @@ import { canDeleteStructure } from "@/lib/services/account/structure-deletion-ri
 import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Fiche de l'établissement" };
+
+const DESCRIPTION: Record<string, string> = {
+  identite: "Reprise sur vos contrats et devis. Tapez le SIRET : la fiche se remplit seule.",
+  employeur: "Ce que vos contrats et vos DPAE reprennent sur l'employeur.",
+  signature: "Signature, paraphe et tampon de l'employeur.",
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,11 +90,7 @@ export default async function EstablishmentPage({
     `/administration/etablissements/${e.id}${code === "identite" ? "" : `?onglet=${code}`}`;
   return (
     <>
-      <PageHeader
-        eyebrow="Mes restaurants"
-        title={`Fiche de « ${e.name} »`}
-        description="Reprise sur vos contrats et devis. Tapez le SIRET : la fiche se remplit seule."
-      />
+      <PageHeader eyebrow="Mes restaurants" title={`Fiche de « ${e.name} »`} description={DESCRIPTION[tab]} />
       {tabs.length > 1 && (
         <nav
           aria-label="Parties de la fiche"
@@ -130,21 +133,26 @@ export default async function EstablishmentPage({
           </Card>
           <Card>
             <CardTitle>État de la fiche</CardTitle>
+            {/* Une seule phrase d'état ; le détail est ligne par ligne dessous (avant : deux encadrés et la même liste). */}
             {missing.length ? (
-              <Alert tone="warning" title={`À compléter : ${missing.join(", ")}.`} />
+              <Badge tone="warning">{pluriel(missing.length, "information")} à compléter</Badge>
             ) : (
-              <Alert tone="success" title="Fiche complète." />
+              <Badge tone="success">Fiche complète</Badge>
             )}
             <dl className="mt-3 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dt className="text-muted">Adresse</dt>
+              <dd className={e.addressLine ? undefined : "text-wait-deep"}>
+                {e.addressLine ? [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") : "Donnée manquante"}
+              </dd>
               <dt className="text-muted">SIRET</dt>
-              <dd className="num">
+              <dd className={e.siret ? "num" : "text-wait-deep"}>
                 {e.siret
                   ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}`
                   : "Donnée manquante"}
               </dd>
               <dt className="text-muted">Code APE</dt>
               <dd>
-                <span className="num">{e.apeCode ?? "Donnée manquante"}</span>
+                <span className={e.apeCode ? "num" : "text-wait-deep"}>{e.apeCode ?? "Donnée manquante"}</span>
                 {isOutdatedApe(e.apeCode) && (
                   <span className="block text-xs text-muted">
                     Code d'avant 2027. ALTAIR reprend le nouveau chaque jour dans l'annuaire public, dès qu'il y paraît.
@@ -152,16 +160,19 @@ export default async function EstablishmentPage({
                 )}
               </dd>
               <dt className="text-muted">Convention</dt>
-              <dd>
+              <dd className={idccLabel(e.idcc) ? undefined : "text-wait-deep"}>
                 {idccLabel(e.idcc) ?? "Donnée manquante"}
                 {e.idcc && <span className="block text-xs text-muted">À confirmer avec votre expert-comptable.</span>}
               </dd>
             </dl>
             {employer &&
               (needEmployer.length ? (
-                <div className="mt-3" data-contract-missing>
-                  <Alert tone="warning" title={`Pour remplir les contrats, il manque : ${needEmployer.join(", ")}.`} />
-                  <Link href={href("employeur")} className={`${buttonClass("primary", "sm")} mt-3`}>
+                <div className="mt-4 border-t border-border pt-3 text-sm" data-contract-missing>
+                  <p>
+                    Pour remplir les contrats, il manque :{" "}
+                    <span className="text-wait-deep">{needEmployer.join(", ")}.</span>
+                  </p>
+                  <Link href={href("employeur")} className={`${buttonClass("secondary", "sm")} mt-3`}>
                     Compléter les mentions employeur
                   </Link>
                 </div>
