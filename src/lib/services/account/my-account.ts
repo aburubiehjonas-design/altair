@@ -120,9 +120,9 @@ export async function exportMyAccount(
       K = schema.knownDevices,
       P = schema.pushSubscriptions,
       N = schema.notificationPreferences,
-      L = schema.auditLog,
-      C = schema.aiConversations,
-      I = schema.aiMessages;
+      L = schema.auditLog;
+    // Chargé à la demande : l'assistant entier, pour une copie demandée rarement.
+    const { copieConversations } = await import("@/lib/services/steering/ialtair");
     const [members, sessions, devices, pushes, prefs, talks, logs] = await Promise.all([
       dbx
         .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
@@ -138,13 +138,7 @@ export async function exportMyAccount(
       dbx.select().from(K).where(eq(K.userId, userId)).orderBy(desc(K.lastSeenAt)),
       dbx.select({ label: P.label, at: P.createdAt }).from(P).where(eq(P.userId, userId)).orderBy(desc(P.createdAt)),
       dbx.select().from(N).where(eq(N.userId, userId)).orderBy(asc(N.category), asc(N.channel)),
-      dbx
-        .select({ title: C.title, role: I.role, content: I.content, at: I.createdAt, debut: C.createdAt })
-        .from(C)
-        .leftJoin(I, eq(I.conversationId, C.id))
-        .where(eq(C.userId, userId))
-        .orderBy(desc(C.updatedAt), asc(I.createdAt), desc(I.role))
-        .limit(EXPORT_JOURNAL_MAX),
+      copieConversations(userId, EXPORT_JOURNAL_MAX, dbx),
       dbx
         .select({ action: L.action, at: L.createdAt, ip: L.ip })
         .from(L)
@@ -175,12 +169,7 @@ export async function exportMyAccount(
       ...devices.map((x) => ["Appareil connu", x.label, x.lastIp, d(x.lastSeenAt)]),
       ...pushes.map((x) => ["Notifications sur appareil", x.label, null, d(x.at)]),
       ...prefs.map((x) => ["Choix de notification", `${x.category} · ${x.channel}`, x.enabled ? "Oui" : "Non", null]),
-      ...talks.map((x) => [
-        "Conversation avec IA.LTAIR",
-        x.title,
-        x.content && `${x.role === "user" ? "Vous" : "IA.LTAIR"} : ${x.content}`.slice(0, CELLULE_MAX),
-        d(x.at ?? x.debut),
-      ]),
+      ...talks.map((x) => ["Conversation avec IA.LTAIR", x.titre, x.texte && x.texte.slice(0, CELLULE_MAX), d(x.le)]),
       ...logs.map((x) => ["Journal", describeAction(x.action).label, x.ip, d(x.at)]),
       ...(logs.length === EXPORT_JOURNAL_MAX
         ? [["Journal", `Seules les ${EXPORT_JOURNAL_MAX} dernières actions sont reprises`, null, null]]

@@ -264,7 +264,7 @@ it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel a
   await db
     .insert(schema.aiMessages)
     .values([
-      message("assistant", "r".repeat(40_000), "2026-12-25T10:01:00Z"),
+      message("user", "r".repeat(40_000), "2026-12-25T10:01:00Z"),
       message("user", "Quand suis-je en congé ?", "2026-12-25T10:00:00Z"),
     ]);
   expect((await accountOverview(userId)).employee).toBe(true);
@@ -275,11 +275,11 @@ it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel a
     expect.arrayContaining([
       ["Conversation vide", undefined],
       ["Ma question", "Vous : Quand suis-je en congé ?"],
-      ["Ma question", `IA.LTAIR : ${"r".repeat(21)}`],
+      ["Ma question", `Vous : ${"r".repeat(25)}`],
     ]),
   );
-  expect(copie.findIndex((r) => r[2]?.startsWith("Vous"))).toBeLessThan(
-    copie.findIndex((r) => r[2]?.startsWith("IA.LTAIR")),
+  expect(copie.findIndex((r) => r[2]?.startsWith("Vous : Quand"))).toBeLessThan(
+    copie.findIndex((r) => r[2]?.startsWith("Vous : rrr")),
   );
   expect(Math.max(...copie.map((r) => r[2]?.length ?? 0))).toBeLessThan(32_767);
 

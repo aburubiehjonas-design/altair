@@ -144,7 +144,8 @@ import {
 } from "@/lib/ialtair/reponse";
 import { relireSuite, type Avant } from "@/lib/ialtair/suites";
 import { classerSites } from "@/lib/ialtair/classement-sites";
-import { pathHidden, type ModuleView } from "@/lib/modules/packs";
+import { pathHidden, viewOf, type ModuleView } from "@/lib/modules/packs";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { addMonths } from "@/lib/ops/rules";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -3199,6 +3200,43 @@ export async function lireConversation(
     }),
   };
 }
+
+/**
+ * Ses conversations, pour la copie de ses données (Mon compte). Ses questions lui appartiennent ; les réponses sont les chiffres du
+ * restaurant : elles sont relues avec ses accès d'aujourd'hui, comme à l'écran, et rien n'en sort une fois l'accès retiré (C13-155).
+ */
+export async function copieConversations(userId: string, limite: number, dbx: DB = defaultDb) {
+  const O = schema.organizations;
+  const rows = await dbx
+    .select({
+      org: C.organizationId,
+      packs: O.modulePacks,
+      titre: C.title,
+      debut: C.createdAt,
+      role: M.role,
+      texte: M.content,
+      outils: M.tools,
+      le: M.createdAt,
+    })
+    .from(C)
+    .innerJoin(O, eq(O.id, C.organizationId))
+    .leftJoin(M, eq(M.conversationId, C.id))
+    .where(eq(C.userId, userId))
+    .orderBy(desc(C.updatedAt), asc(M.createdAt), desc(M.role))
+    .limit(limite);
+  const acces = new Map<string, AccessContext | null>();
+  for (const { org } of rows) if (!acces.has(org)) acces.set(org, await loadAccessContext(userId, org, dbx));
+  return rows.map((x) => {
+    const ligne = { titre: x.titre, le: x.le ?? x.debut };
+    if (x.role === null) return { ...ligne, texte: null };
+    if (x.role === "user") return { ...ligne, texte: `Vous : ${x.texte}` };
+    const ctx = acces.get(x.org);
+    const r = ctx && peutDemander(ctx) ? relireReponse(x.outils) : null;
+    const lue = ctx && r ? enTexte(relireAvecDroits(ctx, viewOf({ modulePacks: x.packs }), r, x.outils)) : MASQUEE;
+    return { ...ligne, texte: `IA.LTAIR : ${lue}` };
+  });
+}
+const MASQUEE = "Réponse masquée : votre accès à ces chiffres est fermé.";
 
 export async function supprimerConversation(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   verifier(ctx);
