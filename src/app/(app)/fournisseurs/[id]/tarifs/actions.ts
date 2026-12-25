@@ -3,13 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  MAX_PRICE_LIST_BYTES,
-  PriceListError,
-  extractPriceRows,
-  readTable,
-  type PriceList,
-} from "@/lib/imports/price-list";
+import { MAX_PRICE_LIST_BYTES, PriceListError, readPriceFile, type PriceList } from "@/lib/imports/price-list";
 import {
   PriceImportError,
   applyPriceList,
@@ -52,6 +46,8 @@ export type PreviewRow = {
   rawPrice: string;
   /** Unité écrite dans le fichier, telle quelle. */
   fileUnit: string | null;
+  /** « Fruits, ligne 2 » quand le fichier a plusieurs feuilles. */
+  place: string | null;
   itemId: string | null;
   itemName: string | null;
   unit: string | null;
@@ -80,6 +76,8 @@ export type PriceImportState =
       accounts: string[];
       columns: { ref: string | null; name: string | null; price: string };
       headerLine: number;
+      /** Feuilles lues, quand il y en a plusieurs. */
+      sheets: string[];
       /** Photo ou PDF à plusieurs prix par ligne (OPS-18) : colonnes vues et colonne lue. */
       priceColumns: { count: number; chosen: number } | null;
       rows: PreviewRow[];
@@ -131,14 +129,14 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   try {
     const bytes = await octetsRecus(file);
     const text = mime ? await ocrBest(bytes, mime, priceCount, Infinity) : null;
-    const table = mime ? null : readTable(file.name, bytes);
+    const table = mime ? null : readPriceFile(file.name, bytes);
     const col = Number(f.get("priceColumn") ?? 0);
     let list: PriceList;
     try {
       list =
         text !== null
           ? priceRowsFromText(text, Number.isInteger(col) && col >= 1 && col <= 6 ? col : undefined)
-          : extractPriceRows(table!);
+          : table!.list();
     } catch (e) {
       // Rien de lisible sur une photo : elle est peut-être couchée ou à l'envers. L'écran la redresse et la relit une fois.
       const turn = e instanceof PriceListError && mime ? await photoTurn(bytes, mime) : null;
@@ -150,11 +148,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
       const found = recognizeSupplier(
         (await listSuppliers(s.ctx)).map((x) => ({ id: x.id, name: x.name })),
         file.name,
-        text ??
-          table!
-            .slice(0, 40)
-            .map((r) => r.join(" "))
-            .join("\n"),
+        text ?? table!.text,
       );
       if (!found) return { status: "error", message: "Fournisseur non reconnu : choisissez-le dans la liste." };
       supplierId = found.id;
@@ -175,6 +169,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
           accountsOf(f),
         )
       : await previewPriceList(s.ctx, supplierId, list.rows, basis);
+    const places = new Map(list.rows.map((r) => [r.line, r.place]));
     return {
       status: "preview",
       supplierId,
@@ -185,10 +180,12 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
       accounts: baseId ? accountsOf(f) : [],
       columns: list.columns,
       headerLine: list.headerLine,
+      sheets: list.sheets ?? [],
       priceColumns: list.priceColumns ?? null,
       vatOptions: PRODUCT_VAT_OPTIONS,
       rows: lines.map((l) => ({
         line: l.line,
+        place: places.get(l.line) ?? null,
         ref: l.ref,
         name: l.name,
         rawPrice: l.rawPrice,
