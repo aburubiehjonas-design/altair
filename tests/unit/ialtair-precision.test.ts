@@ -3,6 +3,8 @@ import {
   correspond,
   documentDemande,
   lieuDemande,
+  moisAClasser,
+  produitsQuiBougentDans,
   momentDemande,
   nonPrisEnCompte,
   produitsVendus,
@@ -108,5 +110,55 @@ describe("IA.LTAIR : mots cherchés dans les documents", () => {
     ["quel contrat expire bientôt", null],
   ])("%s", (q, mots) => {
     expect(documentDemande(normaliser(q))).toEqual(mots);
+  });
+});
+
+describe("moisAClasser", () => {
+  it("retrouve le poste et le sens", () => {
+    expect(moisAClasser("quel mois j ai eu le plus de charges")).toEqual({
+      poste: "charges",
+      sujet: "charges",
+      sens: "haut",
+    });
+    expect(moisAClasser("quel mois a ete le pire pour la masse salariale")).toMatchObject({
+      poste: "personnel",
+      sens: "haut",
+    });
+    expect(moisAClasser("quel mois a eu la pire marge")).toMatchObject({ poste: "marge", sens: "bas" });
+    expect(moisAClasser("quel mois a eu le meilleur food cost")).toMatchObject({ poste: "matiere", sens: "bas" });
+    expect(moisAClasser("mon plus mauvais mois en couverts")).toMatchObject({ poste: "couverts", sens: "bas" });
+    expect(moisAClasser("mes charges par mois")).toMatchObject({ poste: "charges" });
+  });
+  it("laisse les autres questions", () => {
+    for (const q of [
+      "quel mois j ai vendu le plus",
+      "mes charges fixes par mois",
+      "charges de ce mois",
+      "quel mois de charges",
+    ])
+      expect(moisAClasser(q), q).toBeNull();
+  });
+});
+
+describe("produitsQuiBougentDans", () => {
+  it("retrouve l'évolution demandée", () => {
+    for (const [q, sens] of [
+      ["quel plat a progresse", "hausse"],
+      ["quel plat est en baisse", "baisse"],
+      ["quels produits se vendent moins qu avant", "baisse"],
+      ["produits qui ne se vendent plus", "arretes"],
+      ["nouveaux produits vendus ce mois ci", "nouveaux"],
+    ])
+      expect(produitsQuiBougentDans(q!), q).toBe(sens);
+  });
+  it("laisse les prix d'achat et les classements", () => {
+    for (const q of [
+      "quels produits ont augmente",
+      "quel produit a augmente de prix",
+      "les plats les plus vendus",
+      "plats les moins rentables",
+      "mes ventes ont baisse",
+    ])
+      expect(produitsQuiBougentDans(q), q).toBeNull();
   });
 });

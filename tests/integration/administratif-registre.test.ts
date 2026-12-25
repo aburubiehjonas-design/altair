@@ -30,9 +30,12 @@ import {
   addRegisterEntry,
   cancelRegisterEntry,
   correctRegisterEntry,
+  noteDepositedControls,
+  hasRegisterLine,
   restoreRegisterEntry,
 } from "@/lib/services/compliance/registers";
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { exportEmployeeData } from "@/lib/services/compliance/privacy";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -168,6 +171,34 @@ describe("registre de sécurité", () => {
       .from(schema.notifications)
       .where(eq(schema.notifications.kind, "securite_a_jour"));
     expect(bells.map((b) => b.body).join()).toContain("Exercice d'évacuation : à refaire");
+  });
+
+  it("nouveau rapport déposé : le rappel « à refaire » tombe sans ouvrir le registre (C06-136)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Dépôt SAS" });
+    const ici = (await createEstablishment(A.ctx, { companyId: co.id, name: "Dépôt" })).id;
+    const old = `${Number(T.slice(0, 4)) - 2}-01-10`;
+    const said = { establishmentId: ici, kind: "controle" as const, topic: "extincteurs", performedOn: old };
+    await addRegisterEntry(A.ctx, said, T);
+    const todo = async () =>
+      (await safetyTodos(A.ctx, { id: ici, name: "Dépôt" }, { rh: false, multi: false, today: T })).map((t) => t.title);
+    expect(await todo()).toEqual([expect.stringMatching(/extincteurs : à refaire$/)]);
+    const { id } = await depositPiece(
+      A.ctx,
+      { establishmentId: ici, piece: "ext" },
+      { fileName: "ext.pdf", bytes: new TextEncoder().encode("%PDF-1.4\n% extincteurs dépôt\n") },
+    );
+    const lines = () =>
+      db
+        .select({ on: schema.registerEntries.performedOn })
+        .from(schema.registerEntries)
+        .where(eq(schema.registerEntries.documentId, id));
+    // Sans date, rien n'est supposé ; la date ajoutée ensuite suffit.
+    expect(await lines()).toEqual([]);
+    expect(await todo()).toHaveLength(1);
+    await setDocumentDates(A.ctx, id, { issuedOn: T });
+    expect(await lines()).toEqual([{ on: T }]);
+    expect(await todo()).toEqual([]);
+    await expect(noteDepositedControls(B.ctx, ici)).rejects.toThrow();
   });
 
   it("un registre déposé en PDF l'emporte sur celui d'ALTAIR", async () => {
@@ -350,6 +381,68 @@ describe("accident et document unique", () => {
     await db.execute(sql`SET session_replication_role = DEFAULT`);
     expect(await before()).toBe(old.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }));
   });
+
+  it("un arrêt « accident du travail » fait aussi relire le document unique, rappelé à l'accueil (C06-139)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Arrêt DUERP SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Arrêt" })).id;
+    const back = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const day = (n: number) => back(n).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: e, name: "Cuisine" });
+    await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "coupure", situation: "Couteaux" });
+    const v = await publishDuerp(A.ctx, e, { note: "Création", authorName: "Direction Fictive" });
+    await db.execute(
+      sql`UPDATE duerp_risks SET updated_at = ${back(40).toISOString()}::timestamptz WHERE unit_id = ${u.id}`,
+    );
+    await db.execute(
+      sql`UPDATE duerp_units SET updated_at = ${back(40).toISOString()}::timestamptz WHERE id = ${u.id}`,
+    );
+    await db.execute(sql`SET session_replication_role = replica`);
+    await db.execute(
+      sql`UPDATE duerp_versions SET published_at = ${back(30).toISOString()}::timestamptz WHERE id = ${v.id}`,
+    );
+    await db.execute(sql`SET session_replication_role = DEFAULT`);
+    const p = await createEmployee(A.ctx, {
+      establishmentId: e,
+      team: "Cuisine",
+      firstName: "Sacha",
+      birthName: "Fictif",
+      lastName: "Fictif",
+    });
+    const stop = async (kind: "accident_travail" | "accident_trajet", from: number, to: number, status = "acceptee") =>
+      (
+        await db
+          .insert(schema.absenceRequests)
+          .values({
+            organizationId: A.ctx.organizationId,
+            employeeId: p.id,
+            kind,
+            startDate: day(from),
+            endDate: day(to),
+            status,
+            createdBy: A.ctx.userId,
+          })
+          .returning({ id: schema.absenceRequests.id })
+      )[0]!.id;
+    const todo = async () =>
+      (await safetyTodos(A.ctx, { id: e, name: "Bistrot Arrêt" }, { rh: true, multi: false, today: T })).map(
+        (t) => `${t.title} ${t.detail}`,
+      );
+    // Accident d'avant la version et sa prolongation, trajet, arrêt refusé : rien à relire.
+    await stop("accident_travail", 35, 25);
+    await stop("accident_travail", 23, 20);
+    await stop("accident_trajet", 10, 8);
+    await stop("accident_travail", 7, 6, "refusee");
+    expect(await todo()).toEqual([]);
+    expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBeNull();
+    await stop("accident_travail", 5, 2);
+    const list = await todo();
+    expect(list).toEqual([expect.stringMatching(/à relire après un accident/)]);
+    // Donnée de santé : ni le nom ni la date de l'arrêt.
+    expect(list.join()).not.toMatch(/Sacha|Fictif/);
+    expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBe(day(30));
+    await publishDuerp(A.ctx, e, { note: "Relu après accident", authorName: "Direction Fictive" });
+    expect(await todo()).toEqual([]);
+  });
 });
 
 describe("registre de sécurité, tour 4", () => {
@@ -469,11 +562,7 @@ describe("registre de sécurité, tour 13", () => {
     await expect(drop(day(1))).rejects.toThrow(/dans le futur/);
     const { id } = await drop(lastYear);
     await expect(setDocumentDates(A.ctx, id, { issuedOn: day(1) })).rejects.toThrow(/dans le futur/);
-    const { id: old } = await depositPiece(
-      A.ctx,
-      { establishmentId: e, piece: "elec", issuedOn: lastYear },
-      file("elec.pdf"),
-    );
+    const { id: old } = await depositPiece(A.ctx, { establishmentId: e, piece: "elec" }, file("elec.pdf"));
     // Date future enregistrée avant cette règle.
     await db
       .update(schema.businessDocuments)
@@ -482,6 +571,24 @@ describe("registre de sécurité, tour 13", () => {
     const topics = (await lines()).map((x) => x.topic);
     expect(topics).toContain("gaz");
     expect(topics).not.toContain("electricite");
+  });
+
+  it("C06-137 : archiver un rapport garde son contrôle au registre, et le dit tant que la ligne n'est pas annulée", async () => {
+    const { id } = await depositPiece(
+      A.ctx,
+      { establishmentId: e, piece: "alarme", issuedOn: lastYear },
+      file("alarme-par-erreur.pdf"),
+    );
+    await safetyRegister(A.ctx, e, T);
+    await setDocumentArchived(A.ctx, id, true);
+    expect(await hasRegisterLine(A.ctx, id)).toBe(true);
+    expect(await hasRegisterLine(B.ctx, id)).toBe(false);
+    const line = (await safetyRegister(A.ctx, e, T)).entries.find((x) => x.documentId === id)!;
+    await cancelRegisterEntry(A.ctx, line.id, "Rapport rangé par erreur");
+    expect(await hasRegisterLine(A.ctx, id)).toBe(false);
+    // L'ouverture suivante du registre ne remet pas la ligne annulée.
+    const after = (await safetyRegister(A.ctx, e, T)).entries.filter((x) => x.documentId === id);
+    expect(after.map((x) => !!x.cancelledAt)).toEqual([true]);
   });
 
   it("C06-074 : un nom écrit sous un autre choix est signalé, jamais perdu", async () => {

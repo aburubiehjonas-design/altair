@@ -46,8 +46,11 @@ export type Calcul =
   | { genre: "trimestres" }
   | { genre: "part_jours"; rangs: readonly number[]; dit: string }
   | { genre: "financer"; montant: string; salaire: boolean }
+  | { genre: "gagner"; cible: string; couverts: boolean }
   | { genre: "ticket_pour"; cible: string }
   | { genre: "couverts_a"; ticket: string; cible: string }
+  /** « Quel CA pour avoir 30 % de masse salariale ? » : le même coût, sur plus de ventes. */
+  | { genre: "ca_pour_part"; sujet: "personnel" | "matiere"; pct: string }
   | { genre: "plafond"; sujet: "personnel" | "matiere"; pct: string }
   | { genre: "familles"; parClient: boolean; alcool: boolean }
   | { genre: "manque"; cible: string }
@@ -220,6 +223,15 @@ export function calculDemande(
   ).exec(texte);
   if (ticket && !/par (?:mois|semaine|an)(?= |$)/.test(texte))
     return { genre: "ticket_pour", cible: montant(ticket[1]!, ticket[2]) };
+  const gagner = ici(
+    `combien (?:il |je |on |me |nous )*(?:(?:faut|faudrait|dois|doit|faire|vendre) )*(?:de |d )?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|je dois vendre|vendre) (?:\\w+ ){0,4}?(?:gagner|gagne|degager|benefice de|resultat de) (?:\\w+ ){0,3}?${NOMBRE}`,
+  ).exec(texte);
+  if (gagner && !/(?<= |^)par (?:an|jour|semaine|service)(?= |$)|(?<= |^)(?:de|en) (?:plus|moins)(?= |$)/.test(texte))
+    return {
+      genre: "gagner",
+      cible: montant(gagner[1]!, gagner[2]),
+      couverts: /(?<= |^)(?:couverts?|clients?)(?= |$)/.test(texte),
+    };
   const financer =
     ici(
       `(?:combien de|quel) (?:ca|chiffres?|ventes?) (?:\\w+ ){0,5}(?:financer|payer|couvrir|amortir|rembourser) (?:\\w+ ){0,5}${NOMBRE}`,
@@ -232,6 +244,15 @@ export function calculDemande(
       genre: "financer",
       montant: montant(financer[1]!, financer[2]),
       salaire: /(?<= |^)(?:salaires?|salariee?s?|embauche\w*|recrute\w*|employee?s?|net|brut)(?= |$)/.test(texte),
+    };
+  const caPourPart = ici(
+    "(?:quel|combien de) (?:ca|chiffre(?: d affaires)?|ventes) (?:\\w+ ){0,4}?(?:pour|afin) (?:\\w+ ){0,3}?(\\d{1,2}(?:,\\d+)?) ?(?:%|pour cent|pourcents?) (?:de |d )?(masse salariale|personnel|salaires?|marchandises|food cost|cout matieres?)",
+  ).exec(texte);
+  if (caPourPart && Number(caPourPart[1]!.split(",")[0]) > 0)
+    return {
+      genre: "ca_pour_part",
+      sujet: /masse|personnel|salaire/.test(caPourPart[2]!) ? "personnel" : "matiere",
+      pct: caPourPart[1]!.replace(",", "."),
     };
   const plafond = ici(
     "(masse salariale|personnel|salaires?|achats?|matieres?|marchandises) (?:\\w+ ){0,3}(?:pour )?(?:rester|etre|tenir|ne pas depasser) (?:\\w+ ){0,2}?(\\d{1,2}(?:,\\d+)?) ?(?:%|pour cent|pourcents?)",
@@ -465,6 +486,165 @@ export const relireRaccourci = (texte: string): string =>
       /^(?:(?:mes |les |total des |combien de )?(?:charges|depenses|frais))(?= (?:hors|sans|sauf) (?:les |mes |des )?(?:salaires?|personnel|masse salariale)(?= |$))/,
       "mes plus grosses charges",
     )
+    .replace(
+      /^(?:les |mes |nos |quelles sont (?:les |mes )?)?(meilleures|pires|moins bonnes) ventes(?= |$)(?! (?:par|du restaurant|de l annee)(?= |$))(?!.*(?:jours?|semaines?|services?|heures?))/,
+      (_, x: string) => `produits les ${x === "meilleures" ? "plus" : "moins"} vendus`,
+    )
+    .replace(
+      /^(?:et )?(?:quelle|quelles|quel|quels) (?:charges?|depenses?|frais|couts?) (?:\w+ )?(?:a |ont |me |m a )*(?:le |la |les )?(?:plus )?(?:pese|pesent|coute|coutent)(?: le plus| lourd)?(?= |$)/,
+      "mes plus grosses charges",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:(?:tous |tout )?(?:mes|les|nos) (?:salaries|employes|equipiers)|toute l equipe|tout le monde) (?:ont|a|ont ils|a t il) (?:bien |tous |tout )?(?:un |leur |son )?contrats?(?: de travail)?(?: a jour| signes?)?$/,
+      "qui n a pas de contrat",
+    )
+    .replace(
+      /^(?:ou|chez qui) (?:est ce que |est ce qu )?(?:je |on )?(?:peux |peut )?(?:acheter?|commander?|trouver?|payer?) (?:du |de la |de l |des |le |la |les |l )?([a-z]{3,}(?: [a-z]{3,})?) (?:au |a |le )?(?:moins cher|meilleur prix)$/,
+      "prix du $1",
+    )
+    .replace(
+      /^(?:j ai |il y a |on a |il reste )?(?:combien|quelle somme) (?:d argent )?(?:j ai |il y a |on a |il reste |y a t il )?(?:d argent )?(?:en|dans la|dans ma) caisse$|^(?:j ai|il y a|on a) combien (?:en|dans la|dans ma) caisse$/,
+      "especes en caisse",
+    )
+    .replace(
+      /^(?:quel est |combien coute |combien me coute |c est quoi )?(?:le |un |une |mon )?(?:cout |prix )?(?:d |de )?(?:une |un )?(?:heure )?(?:d |de )?(?:un |une |mon |mes |l )?(?:serveuse|serveur|cuisinier|cuisiniere|salarie|employe|equipier|equipe|personnel)s? (?:par heure|de l heure|a l heure)$/,
+      "cout horaire moyen de l equipe",
+    )
+    // « J'aimerais bien connaître la marge » : la politesse n'est pas un mot de la question.
+    .replace(
+      /^(?:euh |ok |alors |bon |ben |la )*(?:j aimerais|je souhaite|je souhaiterais|j ai besoin de|j aurais besoin de) (?:bien )?(?:savoir|connaitre|avoir|voir)(?= )/,
+      "je voudrais savoir",
+    )
+    .replace(
+      /^quel (?:est|etait|a ete) (?:mon |le )?(?:plus (?:mauvais|faible)|pire|moins bon) mois(?: de vente)?(?= |$)(?!.*(?:pour|en terme))/,
+      "ventes par mois",
+    )
+    .replace(
+      /^quel est (?:le |mon )?(plat|dessert|produit) (?:le |qui est le )(plus|moins) rentable(?= |$)/,
+      "quel $1 est le $2 rentable",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on |nous )?(?:perds?|perdons|gagnes?|gagnons) (?:de l )?argent (?:quand j ouvre )?le (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+      "ca vaut le coup d ouvrir le $1",
+    )
+    .replace(
+      /^combien (?:je |on |nous |est ce que je |est ce qu on )(?:gagne|gagnons|me fais|se fait|margent?) (?:sur|avec|par) (?:un |une |le |la |les |chaque |mon |ma )(?=[a-z]{3,}(?: [a-z]+){0,2}$)(?!mois|jour|semaine|an$|annee|couvert|client|service|salarie|heure|midi|soir)/,
+      "marge du ",
+    )
+    .replace(
+      /^(?:j ai|on a|nous avons) jete combien de (?:marchandises?|nourriture|produits?)(?= |$)|^combien de (?:marchandises?|nourriture) (?:j ai|on a|nous avons) jetee?s?(?= |$)/,
+      "gaspillage",
+    )
+    .replace(
+      /^(?:quel|quels|chez quel) (?:est le )?fournisseurs? (?:est |vend |qui est )?(?:le |la |les )?(?:plus|moins) chere?s? (?:pour|sur|en) (?:le |la |les |l |du |de la )?(?=[a-z]{3,}$)/,
+      "prix du ",
+    )
+    // « Ma masse salariale mois par mois » : sur un an, quand aucune période n'est dite.
+    .replace(
+      /^((?:ma |mon |le |la |mes |les )?(?:masse salariale|cout matieres?|marge(?: brute)?|ticket moyen|couverts) (?:mois par mois|par mois|de chaque mois))$/,
+      "$1 sur les 12 derniers mois",
+    )
+    .replace(
+      /^qui (?:a |ont )?annulee? (?:sa |leur |une |la |des )?(?:reservations?|tables?)(?= |$)/,
+      "reservations annulees",
+    )
+    .replace(
+      /^(?:combien (?:de |d ))?(?:gros )?(?:groupes?|grandes? tables?)(?: (?:reservee?s?|prevue?s?|attendue?s?))?(?= (?:cette|ce|aujourd|demain|la semaine|samedi|dimanche|vendredi|en |lundi|mardi|mercredi|jeudi))/,
+      "grandes tables reservees",
+    )
+    .replace(
+      /^si (?:mon |le |la |mes |les )?(?:loyer|assurance|energie|electricite|gaz|charges|credit|emprunt) (?:augmente|augmentent|monte|montent)(?:nt)? (?:de )?(\d+(?:,\d+)?) ?(?:€|euros?)(?: .*)?$/,
+      "combien de ca pour financer une depense de $1 euros",
+    )
+    .replace(/^qui (?:a |s est )?(?:fait|occupe) (?:du |le )?menage(?= |$)/, "qui a fait le nettoyage haccp")
+    .replace(
+      /^(?:un |une |des |les |quels? )?(?:nouveaux? )?contrats? a (?:faire|rediger|preparer)$/,
+      "qui n a pas de contrat",
+    )
+    .replace(
+      /^comment (?:\w+ ){0,3}(?:calculer?|calcules|fixer?|fixes) (?:le |mon |un |mes |les |des )?(?:bon )?prix de vente(?= |$).*$/,
+      "c est quoi le coefficient multiplicateur",
+    )
+    // « Évolution du ticket moyen » : mois par mois, et non le seul mois en cours.
+    .replace(
+      /^(?:quelle est )?(?:l |la )?(?:evolution|courbe|progression) (?:de |du |des |de la |de ma |de mes |de mon )(ticket moyen|masse salariale|couverts|marge|charges)$/,
+      "$1 mois par mois sur les 12 derniers mois",
+    )
+    .replace(
+      /^(?:quelle est )?(?:l |la )?(?:evolution|courbe|progression) (?:de |du |des |de la |de ma |de mes |de mon )(couverts|charges) sur (?:les )?(\d{1,2}) (?:derniers )?mois$/,
+      "$1 mois par mois sur les $2 derniers mois",
+    )
+    .replace(
+      /^quelles? (?:categories?|familles?) (?:se |s )?(?:vend|marche|rapporte)(?:ent)?(?= |$).*$/,
+      "ventes par categorie",
+    )
+    .replace(/^(combien de jours) de fermeture(?= |$)/, "$1 ferme")
+    .replace(
+      /^(?:est ce qu |est ce que )?(?:on|je|nous) (?:a|ai|avons) progresse depuis (?=\w)/,
+      "ventes par mois depuis ",
+    )
+    .replace(
+      /^(?:quels? (?:sont |ont ete )?)?(?:les |mes |nos )?(?:\d{1,2} )?(meilleurs|pires) jours (?:de |d |en )(?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \d{4})?$)/,
+      (_, m: string) => `${m === "pires" ? "pire" : "meilleure"} journee de `,
+    )
+    .replace(
+      /^combien (?:me |nous )?rapporte le (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+      "ca vaut le coup d ouvrir le $1",
+    )
+    .replace(
+      /^(?:mon |le |quel (?:est |serait )?(?:mon |le )?)?(?:resultat|benefice) si (?:je |on |nous )?(?:ferme|fermais|fermait|fermons) (?=le )/,
+      "combien je perds si je ferme ",
+    )
+    .replace(
+      /^(?:combien (?:d |de )?heures (?:de |en )?(?:moins|trop) )(?:\w+ ){0,3}(?:au |le )?repere$/,
+      "ma masse salariale",
+    )
+    .replace(
+      /^(?:(?:mon |un )?objectif (?:de |d )?|viser |avoir )?(?:ma |mon |une |un |la |le )?(masse salariale|personnel|food cost|cout matieres?) (?:a |de |sous |inferieure? a |en dessous de |sous les )(\d{1,2}(?:,\d+)?) ?%(?: du ca)?$/,
+      (_, x: string, n: string) => `${/food|cout/.test(x) ? "achats" : "masse salariale"} pour rester a ${n} %`,
+    )
+    // « Combien j'ai en banque ce matin » : le solde connu, et non les ventes du matin.
+    .replace(
+      /^(.*(?<= |^)(?:banque|tresorerie|solde|sur (?:le|mon) compte)) (?:de )?(?:ce|du) (?:matin|midi|soir)$/,
+      "$1",
+    )
+    .replace(
+      /^(?:combien )?(?:me |ca me |ca )?coute(?:nt)? (?:un|une|le|les) ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))s? (?:en |de )(?:personnel|salaires?|equipe|masse salariale)$/,
+      "cout du personnel le $1",
+    )
+    .replace(
+      /^(?:quel(?:le)? (?:est )?)?(?:le |mon |la )?(meilleure?|plus faible|pire|plus calme) (?:creneau|service) (?:du |le |de )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+      "$1 service par service le $2",
+    )
+    .replace(
+      /^quel service (?:marche|fonctionne|vend|tourne|rapporte) (?:le (mieux|plus|moins(?: bien)?))(?= |$)/,
+      "ventes par service $1",
+    )
+    .replace(
+      /^(si (?:je |on |nous )?(?:baisse|baissais|reduis|diminue|gagne)(?:s|ns)? )(?:mes |les |mon |le )?(?:achats?|marchandises?|cout d achat)(?= (?:de |d )?\d+(?:,\d+)? points?)/,
+      "$1mon cout matiere",
+    )
+    // « Face à la même semaine l'an dernier » : la comparaison à un an, sur les mêmes jours.
+    .replace(
+      /(?<= |^)(?:face a|contre|par rapport a|compare a) (?:la |le |aux? )?memes? (?:semaine|mois|periode|jours?|date) (?:de |d |il y a )?(?:l )?(?:an dernier|annee derniere|an passe|annee passee|un an)(?= |$)/,
+      "par rapport a l an dernier",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:on|je|nous) (?:fait|fais|faisons|a|ai) (plus|moins) de couverts (?=que |qu )/,
+      "couverts $1 ",
+    )
+    .replace(
+      /^(?:est ce que )?(?:je|on) (?:gagne|gagnais) (?:de l argent )?(?:plus|moins|mieux)(?: d argent)? (?:que|qu) /,
+      "resultat par rapport a ",
+    )
+    .replace(
+      /^combien (?:me )?(?:rapporte|fait gagner) une heure (?:de travail|travaillee|de salarie)$/,
+      "ca par heure travaillee",
+    )
+    .replace(
+      /^((?:le |la )?(?:\w+ )?(?:samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)(?: dernier)?) (?:contre|par rapport a) /,
+      "ca de $1 par rapport a ",
+    )
     // « Burgers vendus le midi » : ce produit-là, et non le classement de tous.
     .replace(
       /^(?:les |mes |des )?(?!(?:plus|moins|mieux|produits?|plats?|articles?|boissons|couverts|tickets?|menus?|formules?|ventes?|quoi|bien|jamais|pas|non|top|meilleure?s?|pires?|tout|tous|ont|est|sont|a|total)(?= |$))([a-z]{4,}s) vendue?s(?= |$)/,
@@ -540,7 +720,7 @@ export const relireRaccourci = (texte: string): string =>
       "ma caisse est elle connectee",
     )
     .replace(
-      /^(?:quels? |les |mes )?(plats?|produits?|desserts?|entrees?|boissons?|vins?) (?:qui )?(?:ne |n )?se vend(?:ent)? (?:plus|jamais)(?= |$)/,
+      /^(?:quels? |les |mes )?(plats?|produits?|desserts?|entrees?|boissons?|vins?) (?:qui )?(?:ne |n )?se vend(?:ent)? jamais(?= |$)/,
       "$1 les moins vendus",
     )
     .replace(
@@ -698,10 +878,14 @@ export function phraseDuCalcul(c: Calcul): string {
       return "ventes par trimestre";
     case "financer":
       return `combien de ca pour financer ${c.salaire ? "un salaire de " : ""}${ecrit(c.montant)}`;
+    case "gagner":
+      return `combien de ${c.couverts ? "couverts" : "ca"} pour gagner ${ecrit(c.cible)}`;
     case "ticket_pour":
       return `ticket moyen pour faire ${ecrit(c.cible)}`;
     case "couverts_a":
       return `combien de couverts a ${ecrit(c.ticket)} pour faire ${ecrit(c.cible)}`;
+    case "ca_pour_part":
+      return `quel ca pour ${c.pct.replace(".", ",")} % de ${c.sujet === "personnel" ? "masse salariale" : "marchandises"}`;
     case "plafond":
       return `${c.sujet === "personnel" ? "masse salariale" : "achats"} pour rester a ${c.pct.replace(".", ",")} %`;
     case "familles":
@@ -779,6 +963,7 @@ export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
       case "manque":
       case "duree":
       case "ticket_pour":
+      case "gagner":
       case "couverts_a":
         return { ...c, cible: n };
       case "financer":

@@ -19,6 +19,7 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export class InventoryImportError extends DomainError {}
 
@@ -107,7 +108,7 @@ export function stockUnitOf(raw: string | null): string | null {
     sachet: "sachet",
     sachets: "sachet",
   };
-  const v = map[u] ?? null;
+  const v = valeurDe(map, u) ?? null;
   return v && (PURCHASE_UNITS_FOR_IMPORT as readonly string[]).includes(v) ? v : null;
 }
 

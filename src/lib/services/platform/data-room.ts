@@ -15,6 +15,7 @@ import { sql } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { withoutTenant } from "@/lib/db/tenant";
+import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 
 export const DATA_ROOM_MODULES = [
@@ -319,8 +320,8 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
     const real = sql`${accountsOnly} AND o.name <> ${PURGED_SIGNUP_NAME}`;
     // Actions qui comptent comme usage réel, pour les comptes réels.
     const activity = sql`
-      SELECT l.organization_id AS org, l.user_id AS person, l.action, l.created_at AS at
-      FROM audit_log l JOIN organizations o ON o.id = l.organization_id
+      SELECT l.organization_id AS org, ${personOf("l")} AS person, l.action, l.created_at AS at
+      FROM audit_log l JOIN organizations o ON o.id = l.organization_id ${tabletPeopleJoin("l")}
       WHERE ${real} AND ${usageReel("l")}`;
     const t = (d: number) => new Date(now.getTime() - d * 86_400_000);
 

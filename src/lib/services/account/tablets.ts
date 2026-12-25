@@ -20,6 +20,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
@@ -678,7 +679,7 @@ async function haccpPersonUser(
   const name = personNames(same).get(employeeId);
   if (!name) return null;
   const label = `${name} · ${TABLET_MODE_LABEL.haccp} ${d.name}`;
-  const email = `personne-${d.id}-${employeeId}@tablettes.altair.invalid`;
+  const email = tabletPersonEmail(d.id, employeeId);
   return withoutTenant(async () => {
     const [u] = await dbx
       .select({ id: schema.users.id, displayName: schema.users.displayName })

@@ -71,6 +71,14 @@ export default async function parcours({ browser, step, loginAs }) {
     // Tour 8 : une faute de frappe propose le mot connu le plus proche.
     await box.getByRole("combobox").fill("buerre");
     await box.locator('[data-quick-row="all"]').filter({ hasText: "Vouliez-vous dire « beurre »" }).waitFor();
+    // Tour 32 : réseau coupé, la fenêtre le dit et « Réessayer » relance la même recherche.
+    await d.ctx.setOffline(true);
+    await box.getByRole("combobox").fill("camille");
+    await box.locator("[data-quick-retry]").waitFor();
+    await d.ctx.setOffline(false);
+    await box.locator("[data-quick-retry]").click();
+    await box.locator('[data-quick-row="result"]').first().waitFor();
+    assert.equal(await box.locator("[data-quick-retry]").count(), 0, "« Réessayer » disparaît après une réponse");
     await box.getByRole("combobox").fill("de");
     await box.locator('[data-quick-row="result"]').first().waitFor();
     for (let i = 0; i < 14; i++) await d.page.keyboard.press("ArrowDown");

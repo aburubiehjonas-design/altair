@@ -1,5 +1,5 @@
 import { cn } from "@/components/ui/cn";
-import { FreshHome } from "@/components/home/fresh-home";
+import { EcranAJour } from "@/components/haccp/ecran-a-jour";
 import Link from "next/link";
 import {
   Boxes,
@@ -131,7 +131,7 @@ export function PacksHome({
   const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup);
   return (
     <>
-      <FreshHome />
+      <EcranAJour />
       <div className="mb-2 sm:mb-5" data-home-head>
         <p className="text-meta font-medium text-muted first-letter:uppercase">
           {longDay}
@@ -192,7 +192,7 @@ export function PacksHome({
             {todo.tasks.length > 1 && (
               <nav
                 aria-label="Temps dont je dispose"
-                className="flex flex-wrap items-center gap-1.5 text-meta text-muted"
+                className="flex flex-wrap items-center gap-1.5 text-meta text-muted lg:shrink-0 lg:flex-nowrap"
                 data-home-time
               >
                 <span className="mr-0.5 hidden sm:inline">J&apos;ai</span>

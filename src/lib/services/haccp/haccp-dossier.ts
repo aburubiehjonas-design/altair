@@ -56,6 +56,7 @@ import { labResultLabel } from "@/lib/services/haccp/lab-sampling";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const MAX_DAYS = 366;
 /** Plafond par rubrique : au-delà, le dossier est refusé (jamais tronqué en silence) et la période doit être découpée. */
@@ -133,7 +134,7 @@ export async function haccpDossier(
   const PV = schema.pestControlVisits;
   const pests = await dbx
     .select({
-      v: PV,
+      v: sansFichiers(PV),
       provider: schema.pestControlContracts.providerName,
       cert: schema.pestControlContracts.certibiocideNumber,
     })

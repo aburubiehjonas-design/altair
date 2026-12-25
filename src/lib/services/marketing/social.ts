@@ -15,7 +15,23 @@ import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  lt,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -89,6 +105,7 @@ import { renderVisualPng } from "@/lib/social/render";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionPublication } from "@/lib/marketing/version-vue";
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { loadImageSafe } from "@/lib/images/safe-image";
@@ -98,6 +115,7 @@ import { DomainError, raisonLisible } from "@/lib/errors";
 import { chacun } from "@/lib/ops/chacun";
 import { logged } from "@/lib/fallback";
 import { readyVideo } from "@/lib/services/marketing/social-video";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class SocialError extends DomainError {}
 export const META_PROVIDER = "meta";
@@ -241,6 +259,7 @@ export async function saveSocialSettings(
   const v = settingsSchema.parse(input);
   const values = { ...v, updatedBy: ctx.userId, updatedAt: new Date() };
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `reseaux-reglages:${e.id}`);
     await tx
       .insert(S)
       .values({ establishmentId: e.id, organizationId: ctx.organizationId, ...values })
@@ -257,6 +276,27 @@ export async function saveSocialSettings(
 }
 
 /**
+ * Change une partie des réglages, relus sous verrou : les autres gardent la valeur enregistrée entre-temps, comme
+ * « Publier seulement après accord » coché par un collègue au même instant (C07-086). `null` : rien à changer.
+ */
+export async function changeSocialSettings(
+  ctx: AccessContext,
+  establishmentId: string,
+  change: (cur: Awaited<ReturnType<typeof getSocialSettings>>) => Partial<SocialSettingsInput> | null,
+  dbx: DB = defaultDb,
+): Promise<void> {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  await dbx.transaction(async (t) => {
+    const tx = t as unknown as DB;
+    await unSeulGeste(t, `reseaux-reglages:${establishmentId}`);
+    const cur = await getSocialSettings(ctx, establishmentId, tx);
+    const part = change(cur);
+    if (part) await saveSocialSettings(ctx, establishmentId, { ...cur, ...part }, tx);
+  });
+}
+
+/**
  * Réseaux et hashtags choisis en programmant une photo ou une vidéo, gardés pour la prochaine fois (Jonas, 18/12).
  * `hashtags` null : le champ n'était pas à l'écran, rien n'est changé. La publication est déjà programmée : un échec ici
  * est journalisé et n'est jamais annoncé comme un échec de la publication (qui serait alors programmée deux fois).
@@ -268,14 +308,18 @@ export async function rememberSocialChoices(
   hashtags: string[] | null,
   dbx: DB = defaultDb,
 ): Promise<void> {
-  const save = async () => {
-    const cur = await getSocialSettings(ctx, establishmentId, dbx);
-    const tags = hashtags ? hashtags.join(" ") || null : cur.hashtags;
-    const key = (xs: readonly string[]) => [...new Set(xs)].sort().join();
-    if (!networks.length || (key(networks) === key(cur.networks) && tags === (cur.hashtags ?? null))) return;
-    await saveSocialSettings(ctx, establishmentId, { ...cur, networks, hashtags: tags }, dbx);
-  };
-  await save().catch(logged("réseaux sociaux, choix gardés", undefined));
+  const key = (xs: readonly string[]) => [...new Set(xs)].sort().join();
+  const save = changeSocialSettings(
+    ctx,
+    establishmentId,
+    (cur) => {
+      const tags = hashtags ? hashtags.join(" ") || null : cur.hashtags;
+      if (!networks.length || (key(networks) === key(cur.networks) && tags === (cur.hashtags ?? null))) return null;
+      return { networks, hashtags: tags };
+    },
+    dbx,
+  );
+  await save.catch(logged("réseaux sociaux, choix gardés", undefined));
 }
 
 /* ──────────────── Connexion Meta ──────────────── */
@@ -1735,6 +1779,10 @@ export async function postsNeedingImage(ctx: AccessContext, establishmentIds: st
     }));
 }
 
+/** Images que le serveur n'a pas su dessiner : laissées de côté quelques heures, elles prenaient les places des autres (C12-092). */
+const dessinsRates = new Map<string, number>();
+const DESSIN_REESSAI_MS = 6 * 3_600_000;
+
 /**
  * Dessine côté serveur les images manquantes (publications automatiques ou programmées non encore dessinées).
  * Rend le nombre d'images enregistrées ; 0 si le dessin serveur n'est pas disponible (le navigateur prend le relais).
@@ -1743,6 +1791,8 @@ export async function renderPendingImages(
   dbx: DB = defaultDb,
   opts: { postId?: string; limit?: number } = {},
 ): Promise<number> {
+  for (const [id, at] of dessinsRates) if (Date.now() - at > DESSIN_REESSAI_MS) dessinsRates.delete(id);
+  const rates = opts.postId ? [] : [...dessinsRates.keys()];
   const rows = await dbx
     .select({
       id: P.id,
@@ -1756,7 +1806,12 @@ export async function renderPendingImages(
     .from(P)
     .innerJoin(V, eq(V.id, P.visualId))
     .where(
-      and(isNull(P.image), inArray(P.status, [...EDITABLE_STATUSES]), ...(opts.postId ? [eq(P.id, opts.postId)] : [])),
+      and(
+        isNull(P.image),
+        inArray(P.status, [...EDITABLE_STATUSES]),
+        opts.postId ? eq(P.id, opts.postId) : undefined,
+        rates.length ? notInArray(P.id, rates) : undefined,
+      ),
     )
     .orderBy(asc(P.scheduledAt))
     .limit(opts.limit ?? 20);
@@ -1799,7 +1854,9 @@ export async function renderPendingImages(
         });
         n++;
       }
+      dessinsRates.delete(r.id);
     } catch (e) {
+      dessinsRates.set(r.id, Date.now());
       console.error("[réseaux sociaux] dessin de l'image", r.id, e);
     }
   }
@@ -1818,9 +1875,11 @@ export async function socialStats(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "marketing.view");
-  const rows = (await listPosts(ctx, establishmentIds, from, to, dbx)).filter(
-    (r) => r.publishedAt && (network === "all" || r.networks.includes(network)),
-  );
+  // Parue sur un seul des deux réseaux : l'autre n'a aucun chiffre à donner, rien ne « manque » de son côté (C04-195).
+  const rows = (await listPosts(ctx, establishmentIds, from, to, dbx))
+    .filter((r) => r.publishedAt)
+    .map((r) => (r.status === "publie" ? r : { ...r, networks: r.networks.filter((n) => r.external[n]) }))
+    .filter((r) => (network === "all" ? r.networks.length > 0 : r.networks.includes(network)));
   return { figures: statFigures(rows, { from, to }, network, now), posts: rows };
 }
 
@@ -1839,7 +1898,7 @@ export async function loadBrand(organizationId: string, establishmentId: string,
       and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId)),
     );
   const [b] = await dbx
-    .select()
+    .select(sansFichiers(B))
     .from(B)
     .where(and(eq(B.establishmentId, establishmentId), eq(B.organizationId, organizationId)));
   return {
@@ -1986,7 +2045,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
           .limit(1);
         const at = nextSlot(now, st.photoTime);
         if (!last || parisDay(last.at) <= addDaysIso(parisDay(at), -gap)) {
-          for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, 10)) {
+          for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
             const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
             if (!m || !(await toJpeg(m.data, m.mime))) continue; // photo illisible : la suivante
             const subject = photoSubject(ph.title);
@@ -2053,6 +2112,9 @@ async function socialPhotoQueue(organizationId: string, establishmentId: string,
     .orderBy(sql`${lastUse} ASC NULLS FIRST`, asc(M.createdAt), asc(M.id))
     .limit(limit);
 }
+
+/** Photos essayées pour une publication automatique : dix fichiers illisibles en tête arrêtaient tout (C12-093). */
+const PHOTOS_ESSAYEES = 60;
 
 /** Page « Mes photos » d'Instagram et Facebook : photos dans l'ordre où ALTAIR les prendra, et dernière publication. */
 export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -2426,6 +2488,7 @@ export async function refreshSocialStats(
       id: P.id,
       organizationId: P.organizationId,
       establishmentId: P.establishmentId,
+      kind: P.kind,
       external: P.external,
       stats: P.stats,
     })
@@ -2465,7 +2528,7 @@ export async function refreshSocialStats(
       try {
         stats[net] =
           net === "instagram"
-            ? await instagramStats(conn, ext.id, fetcher)
+            ? await instagramStats(conn, ext.id, fetcher, r.kind)
             : await facebookStats(conn, ext.id, fetcher);
       } catch (e) {
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] statistiques", r.id, e);

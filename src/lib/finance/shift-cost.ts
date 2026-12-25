@@ -29,8 +29,8 @@ export interface CostEmployee {
   /** Durée hebdomadaire du contrat en minutes, null = extra ou inconnue. */
   weeklyMinutes: number | null;
 }
-/** « reel » : ventes réelles importées de la caisse (vue Réel du planning, v0.361). */
-export type BudgetSource = "jour" | "semaine" | "prevision" | "mois" | "n-1" | "reel";
+/** « reel » : ventes réelles importées de la caisse (vue Réel du planning, v0.361). « ferme » : jour de fermeture, 0 € (C19-198). */
+export type BudgetSource = "jour" | "semaine" | "prevision" | "mois" | "n-1" | "reel" | "ferme";
 export interface DayBudget {
   value: string;
   source: BudgetSource;
@@ -191,7 +191,8 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
   const minProd = input.minProductivity ? new D(input.minProductivity) : null;
   const maxPct = input.maxCostPct ? new D(input.maxCostPct) : null;
   const cell = (a: Acc, budget: DayBudget | null, cap: number | null = null): StripCell => {
-    const b = budget ? new D(budget.value) : null;
+    // Jour de fermeture : aucune vente attendue, donc ni productivité ni maximum d'heures (ménage, inventaire).
+    const b = budget && budget.source !== "ferme" ? new D(budget.value) : null;
     const valued = a.minutes - a.missing;
     const loadedOk = valued > 0 && a.noCoef === 0;
     const costD = valued > 0 ? (loadedOk ? a.loaded : a.gross) : null;
@@ -220,10 +221,11 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
   const dayCells = input.days.map((date) => ({ date, ...cell(perDay.get(date)!, input.budgets.get(date) ?? null) }));
   // Budget de la semaine : somme des jours, seulement si chaque jour en a un (sinon « Donnée manquante »).
   const budgets = input.days.map((d) => input.budgets.get(d));
+  const sources = new Set(budgets.flatMap((b) => (b && b.source !== "ferme" ? [b.source] : [])));
   const weekBudget: DayBudget | null = budgets.every(Boolean)
     ? {
         value: Money.sum(budgets.map((b) => Money.of(b!.value))).toFixed(),
-        source: budgets.every((b) => b!.source === budgets[0]!.source) ? budgets[0]!.source : "jour",
+        source: sources.size === 1 ? [...sources][0]! : sources.size ? "jour" : "ferme",
       }
     : null;
   const warnings: string[] = [];

@@ -234,7 +234,10 @@ function AccidentsCard({
       {duerpBefore && (
         <div className="mb-3" data-accident-duerp>
           <Alert tone="info" title="Un accident peut révéler un risque à ajouter">
-            <p>La dernière version du document unique date du {fr(duerpBefore)}, avant le dernier accident noté.</p>
+            <p>
+              La dernière version du document unique date du {fr(duerpBefore)}, avant le dernier accident du travail
+              noté ici ou dans les absences.
+            </p>
             <a href={`/rh/duerp?e=${est}`} className={linkButton("secondary", "mt-2")}>
               Relire le document unique
             </a>

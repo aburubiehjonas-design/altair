@@ -190,8 +190,12 @@ export default function PrivacyPage() {
             CNIL recommande de ne plus envoyer de nouvelles 3 ans après le dernier contact.
           </li>
           <li>
-            Compte fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données sensibles,
-            masquées) est gardé pour la preuve des modifications.
+            Compte supprimé par un membre depuis « Mon compte » : e-mail, mot de passe, appareils et réglages effacés
+            aussitôt. Son nom reste sur les relevés et signatures que le restaurant doit garder.
+          </li>
+          <li>
+            Compte du restaurant fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données
+            sensibles, masquées) est gardé pour la preuve des modifications.
           </li>
         </ul>
       </section>

@@ -936,6 +936,10 @@ describe("contrôle qualité par plat", () => {
       new Date("2026-12-01T12:20:00Z"),
     );
     expect(ko).toMatchObject({ conform: false, verdict: "trop_leger" });
+    // C01-210 : « 320.5 » répondait « Un choix n'est plus possible : rechargez la page ».
+    await expect(
+      recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, platingOk: "oui", weightG: "320.5" }),
+    ).rejects.toThrow(/Poids entre 1 et 20 000 g, sans virgule/);
     await expect(recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, platingOk: "non" })).rejects.toThrow(
       /dressage/i,
     );

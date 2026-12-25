@@ -38,6 +38,7 @@ import {
   socialPhotoLibrary,
   syncFacebookHours,
   scheduleVideoPost,
+  changeSocialSettings,
   rememberSocialChoices,
 } from "@/lib/services/marketing/social";
 import {
@@ -371,6 +372,14 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect(live).toEqual(["media_publish", "photos"]);
     const p = await getPost(A.ctx, id);
     expect(p).toMatchObject({ status: "partiel", attempts: 1 });
+    // Statistiques : comptée seulement sur le réseau où elle est parue (C04-195).
+    const paru = Object.keys(p.external).filter((n) => n === "instagram" || n === "facebook");
+    expect(paru).toHaveLength(1);
+    const absent = paru[0] === "instagram" ? "facebook" : "instagram";
+    const jour = [parisDay(p.scheduledAt), parisDay(p.scheduledAt)] as const;
+    const st = await socialStats(A.ctx, [est], ...jour, "all");
+    expect(st.posts.find((x) => x.id === id)?.networks).toEqual(paru);
+    expect((await socialStats(A.ctx, [est], ...jour, absent)).posts.some((x) => x.id === id)).toBe(false);
     expect(p.lastError).toMatch(/peut-être déjà en ligne/);
     const told = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "social_echec"));
     expect(told.filter((x) => x.href === `/reseaux-sociaux/${id}`).length).toBeGreaterThan(0);
@@ -619,6 +628,23 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     await rememberSocialChoices(A.ctx, est, ["instagram"], null);
     await rememberSocialChoices(A.ctx, est, ["inconnu"], []);
     expect(await getSocialSettings(A.ctx, est)).toMatchObject({ networks: ["instagram"], hashtags: "#boeuf #paris11" });
+    await saveSocialSettings(A.ctx, est, before);
+  });
+
+  it("C07-086 : programmer une photo pendant qu'un collègue change un réglage ne le remet pas", async () => {
+    const before = await getSocialSettings(A.ctx, est);
+    await Promise.all([1, 2, 3, 4, 5, 6].map(() => pool.query("select pg_sleep(0.05)")));
+    await Promise.all([
+      changeSocialSettings(A.ctx, est, () => ({ autoPhotos: true })),
+      rememberSocialChoices(A.ctx, est, ["facebook"], ["#un"]),
+      changeSocialSettings(A.ctx, est, () => ({ requireApproval: !before.requireApproval })),
+    ]);
+    expect(await getSocialSettings(A.ctx, est)).toMatchObject({
+      autoPhotos: true,
+      requireApproval: !before.requireApproval,
+      networks: ["facebook"],
+      hashtags: "#un",
+    });
     await saveSocialSettings(A.ctx, est, before);
   });
 

@@ -324,5 +324,8 @@ describe("retard de Google (tour 6)", () => {
           : base(url, init);
     expect((await read("2026-12-08", closed(2026, 5, 1))).info!.hasSpecialHours).toBe(false);
     expect((await read("2026-12-08", closed(2026, 12, 8))).info!.hasSpecialHours).toBe(true);
+    expect((await read("2026-12-08", closed(2026, 12, 8))).info!.specialDays).toEqual([
+      { date: "2026-12-08", closed: true, open: "", close: "" },
+    ]);
   });
 });

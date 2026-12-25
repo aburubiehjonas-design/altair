@@ -14,7 +14,7 @@ import {
   type PennylaneSkipped,
 } from "@/lib/pennylane/categories";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   booksPayrollCharges,
   type BooksPayrollInput,
@@ -174,7 +174,7 @@ export async function ratioAlertPeriod(
  * inventaires validés encadrent la période (FIN-RESULT-001), sinon achats à la date de facture ; charges suspectes de
  * double comptage exclues sans suppression (FIN-RESULT-002) ; marge brute (FIN-MARGIN-001) ; masse salariale chargée estimée
  * depuis le planning publié, la pointeuse et les contrats, sans double comptage avec les charges « salaires » saisies
- * (FIN-PAYROLL-001 à 003). Le détail par salarié n'est rendu qu'avec le droit « team.view ».
+ * (FIN-PAYROLL-001 à 003). Le détail par salarié n'est rendu qu'à ceux qui voient l'équipe et lisent la paie.
  */
 export async function getOperatingResult(
   ctx: AccessContext,
@@ -192,7 +192,7 @@ export async function getOperatingResult(
     opts.withBooks === false
       ? { ...loaded, books: [], booksPayroll: undefined, booksPayrollShared: undefined }
       : loaded;
-  return operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
+  return operatingResultFromInputs(inputs, period, establishmentIds, canSeePayByPerson(ctx));
 }
 
 export type OperatingInputs = Awaited<ReturnType<typeof loadOperatingInputs>>;

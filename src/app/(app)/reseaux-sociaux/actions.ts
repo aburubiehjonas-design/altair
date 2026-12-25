@@ -9,18 +9,17 @@ import {
   approvePost,
   attachPostImage,
   cancelPost,
+  changeSocialSettings,
   chooseMetaPage,
   disconnectMeta,
   getMetaStatus,
   getPost,
-  getSocialSettings,
   metaBack,
   pageHoursFrom,
   rememberSocialChoices,
   retryPost,
   saveFacebookPage,
   saveMetaConnection,
-  saveSocialSettings,
   schedulePhotoPost,
   scheduleVideoPost,
   updatePost,
@@ -163,13 +162,11 @@ export async function savePhotoAutoAction(_p: FormState, f: FormData): Promise<F
   const s = await requirePage("marketing.manage");
   try {
     const id = str(f, "establishmentId");
-    const cur = await getSocialSettings(s.ctx, id);
-    await saveSocialSettings(s.ctx, id, {
-      ...cur,
+    await changeSocialSettings(s.ctx, id, () => ({
       autoPhotos: on(f, "autoPhotos"),
       photosPerWeek: str(f, "photosPerWeek") || "3",
       photoTime: str(f, "photoTime") || "12:00",
-    });
+    }));
   } catch (e) {
     return fail(e);
   }
@@ -233,9 +230,11 @@ export async function updatePostAction(_p: FormState, f: FormData): Promise<Form
 export async function approvePostAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
-  let linked = false;
+  let linked = false,
+    late = false;
   try {
     const p = await getPost(s.ctx, str(f, "id"));
+    late = p.scheduledAt.getTime() < Date.now();
     await approvePost(s.ctx, p.id, undefined, str(f, "vue"));
     linked = (await getMetaStatus(s.ctx, p.establishmentId)).state === "connected";
   } catch (e) {
@@ -243,7 +242,9 @@ export async function approvePostAction(_p: FormState, f: FormData): Promise<For
   }
   return done(
     linked
-      ? "Publication validée : elle partira à l'heure prévue."
+      ? late
+        ? "Publication validée : elle part dans les minutes qui viennent."
+        : "Publication validée : elle partira à l'heure prévue."
       : "Publication validée : reliez Instagram et Facebook (Réglages › Connexions) pour qu'elle parte. Plus de 24 h après l'heure prévue, elle ne part plus seule.",
   );
 }

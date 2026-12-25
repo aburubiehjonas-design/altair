@@ -19,6 +19,7 @@ import { euroCents } from "@/lib/format/nombre-saisi";
 import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { D, Money, fromTTC, parseVatRate, FinancialInputError } from "@/lib/finance";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const SALES_TEMPLATE_HEADERS = [
   "date",
@@ -186,7 +187,7 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
   }
   const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t"],
-    transformHeader: (h) => HEADER_ALIASES[normalizeHeader(h)] ?? `__unknown__${normalizeHeader(h)}`,
+    transformHeader: (h) => valeurDe(HEADER_ALIASES, normalizeHeader(h)) ?? `__unknown__${normalizeHeader(h)}`,
   });
   if (!parsed) return empty;
   const delimiter = parsed.meta.delimiter || ";";

@@ -2,7 +2,7 @@
  * Libellés des droits, regroupés par module, pour l'écran « Accès personnalisés » de l'administration.
  * Chaque permission de PERMISSIONS doit figurer ici une fois (un test l'impose).
  */
-import type { Permission } from "./permissions";
+import { PERMISSIONS, type Permission } from "./permissions";
 
 /**
  * `modules` : slugs du registre ; le droit n'est proposé que si l'un d'eux est ouvert à l'organisation (audit Réglages RG-06,
@@ -212,6 +212,30 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
 
 export const permissionLabel = (code: string) =>
   PERMISSION_GROUPS.flatMap((g) => g.items).find((i) => i.code === code)?.label ?? code;
+
+/** Tablette de pointage partagée (compte cuisine) : elle pointe sans jamais ouvrir le suivi des heures. */
+const WITHOUT_VIEW = new Set<string>(["clock.kiosk"]);
+
+/**
+ * Le droit « Voir » dont un geste a besoin : gérer les stocks sans les voir fermait l'accueil d'Achats et les commandes
+ * (audit 360° C11-075). `null` : le droit se suffit.
+ */
+export function viewNeededBy(code: string): Permission | null {
+  const view = `${code.split(".")[0]}.view`;
+  if (code === view || WITHOUT_VIEW.has(code)) return null;
+  return (PERMISSIONS as readonly string[]).includes(view) ? (view as Permission) : null;
+}
+
+/** Retire les gestes dont le « Voir » n'est pas donné : on n'ajoute jamais un droit que personne n'a coché. */
+export function withoutOrphans(granted: Iterable<string>): Set<string> {
+  const all = new Set(granted);
+  return new Set(
+    [...all].filter((p) => {
+      const view = viewNeededBy(p);
+      return !view || all.has(view);
+    }),
+  );
+}
 
 /** Familles de droits proposées à une organisation, selon ses modules ouverts ; `hidden` : droits non proposés. */
 export function visiblePermissionGroups(isOpen: (slug: string) => boolean): {

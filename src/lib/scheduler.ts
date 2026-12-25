@@ -2,6 +2,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
+import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
@@ -40,6 +41,7 @@ import { runDocumentReminders } from "@/lib/services/administratif/administratif
 import { purgeOldQuizzes } from "@/lib/services/administratif/administratif-qcm";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runRhDeadlineReminders } from "@/lib/services/team/rh-deadlines";
+import { runRequestReminders } from "@/lib/services/team/request-reminders";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
@@ -498,6 +500,22 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const r = await runRhDeadlineReminders(now, { hour: parisHour(now) });
         if (r.reminders) info(`échéances RH : ${r.reminders} rappel(s), ${r.establishments} établissement(s)`);
+      },
+    },
+    // Demandes d'absence et d'acompte sans réponse (C16-113) : un seul rappel par demande, entre 8 h et 20 h.
+    {
+      name: "demandes sans réponse",
+      run: async () => {
+        const n = await runRequestReminders(now, { hour: parisHour(now) });
+        if (n) info(`demandes sans réponse : ${n} rappel(s)`);
+      },
+    },
+    // Trésorerie (C16-114) : seuil d'alerte, TVA proche, factures en retard, une notification par restaurant quand c'est nouveau.
+    {
+      name: "alertes de trésorerie",
+      run: async () => {
+        const n = await runTreasuryReminders(now, { hour: parisHour(now) });
+        if (n) info(`alertes de trésorerie : ${n} établissement(s) prévenu(s)`);
       },
     },
     // Contenu des documents cherchable (C05-016) : quelques fichiers par passage.

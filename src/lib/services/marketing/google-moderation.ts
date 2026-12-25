@@ -33,6 +33,7 @@ import {
   safeError,
 } from "@/lib/services/marketing/google-connection";
 import { reviewRecipients } from "@/lib/services/marketing/reputation-policy";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const R = schema.reviewPublications,
   G = schema.googlePosts,
@@ -85,7 +86,7 @@ export async function recheckPublished(
     .orderBy(asc(R.updatedAt))
     .limit(RECHECK_MAX);
   const posts = await dbx
-    .select()
+    .select(sansFichiers(G))
     .from(G)
     .where(
       and(

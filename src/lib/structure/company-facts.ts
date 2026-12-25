@@ -10,6 +10,7 @@
 import { DIRECTORY_URL, DirectoryError, type DirectoryFetcher } from "./company-directory";
 import { compactDigits, isValidSiren, isValidSiret } from "./identifiers";
 import { apeInForce, parisDay } from "./naf";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export interface CompanyFacts {
   /** SIRET de l'établissement trouvé (celui tapé, ou le siège si un SIREN a été tapé). */
@@ -83,7 +84,7 @@ const LEGAL_FORM_FAMILY: Record<string, string> = {
 
 export function legalFormLabel(code: string | null): string | null {
   if (!code) return null;
-  return LEGAL_FORMS[code] ?? LEGAL_FORM_FAMILY[code.slice(0, 2)] ?? null;
+  return valeurDe(LEGAL_FORMS, code) ?? valeurDe(LEGAL_FORM_FAMILY, code.slice(0, 2)) ?? null;
 }
 
 /** Tranches d'effectif salarié INSEE. « NN » = non employeuse ou non renseignée. */

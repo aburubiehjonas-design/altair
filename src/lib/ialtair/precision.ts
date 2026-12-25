@@ -402,7 +402,7 @@ export const demandeDlc = (texte: string): boolean =>
   !/(?<= |^)(?:contrats?|documents?|assurances?|permis|papiers?)(?= |$)/.test(texte);
 /** « Combien j'ai perdu en gaspillage ? » */
 export const demandePertes = (texte: string): boolean =>
-  /(?<= |^)(?:gaspill\w*|(?:perds?|perdons|jette|jetons) (?:on )?le plus|produits? (?:\w+ ){0,2}(?:perds?|perdons|perdus?)|perdu combien d(?:e)? (?!l |temps|argent|clients?)\w+|perdu (?:\w+ ){0,2}(?:marchandises?|nourriture|produits?)|(?:les |mes |des |nos |de )pertes?(?! d argent)|casse|jete(?!r)\w*)(?= |$)/.test(
+  /(?<= |^)(?:gaspill\w*|(?:perds?|perdons|jette|jetons) (?:on )?le plus|produits? (?:\w+ ){0,2}(?:perds?|perdons|perdus?)|perdu combien d(?:e)? (?!l |temps|argent|clients?)\w+|perdu (?:\w+ ){0,2}(?:marchandises?|nourriture|produits?)|(?:les |mes |des |nos |de )pertes?(?! d argent)|(?<=^)pertes?(?! d argent)|casse|jete(?!r)\w*)(?= |$)/.test(
     texte,
   );
 
@@ -781,3 +781,76 @@ export const demandeNouveaux = (texte: string): boolean =>
   ici(
     "embauches(?= |$)|(?:nouveaux?|nouvelles?|recrues?|embauchee?s?|recrutee?s?) (?:\\w+ ){0,3}(?:equipe|salaries?|employes?|arrives?)|derniere?s? (?:embauchee?s?|recrues?|arrivants?|arrivees?)|qui (?:\\w+ ){0,2}(?:arrivee?s?|embauchee?s?|rejoint) (?:\\w+ ){0,2}(?:recemment|dernierement)",
   ).test(texte);
+
+/** « Quel mois j'ai eu le plus de charges ? » : le poste à classer, et le bout du classement demandé. */
+export interface MoisClasses {
+  poste: "personnel" | "matiere" | "marge" | "charges" | "couverts" | "ticket";
+  sujet: IntentionId;
+  sens: "haut" | "bas";
+}
+const POSTES_DU_MOIS: readonly (readonly [RegExp, MoisClasses["poste"], IntentionId])[] = [
+  [/(?<= |^)(?:tickets?|paniers?)(?= |$)/, "ticket", "couverts"],
+  [/(?<= |^)(?:couverts?|clients?|monde)(?= |$)/, "couverts", "couverts"],
+  [/(?<= |^)(?:masse salariale|personnel|salaires?|equipe)(?= |$)/, "personnel", "personnel"],
+  [/(?<= |^)(?:cout matieres?|food cost|marchandises|matieres?)(?= |$)/, "matiere", "matiere"],
+  [/(?<= |^)marges?(?= |$)/, "marge", "marge"],
+  [
+    /(?<= |^)(?:charges?|depens\w*|couts?|frais|loyers?|electricite|gaz|energie|edf|engie|assurances?|entretien|publicite)(?= |$)/,
+    "charges",
+    "charges",
+  ],
+];
+export function moisAClasser(texte: string): MoisClasses | null {
+  const poste = POSTES_DU_MOIS.find(([mots]) => mots.test(texte));
+  if (!poste || /(?<= |^)combien de mois(?= |$)/.test(texte)) return null;
+  const [, nom, sujet] = poste;
+  const depense = nom === "charges" || nom === "personnel" || nom === "matiere";
+  // « Mes charges mois par mois » : le même tableau. Les autres postes ont déjà le leur.
+  if ((nom === "charges" || nom === "couverts") && /(?<= |^)(?:mois par mois|par mois|chaque mois)(?= |$)/.test(texte))
+    return /(?<= |^)(?:combien|moyenne?s?|fixes?|variables?|hors|sans|sauf)(?= |$)/.test(texte)
+      ? null
+      : { poste: nom, sujet, sens: "haut" };
+  if (!/(?<= |^)(?:quels?|quel est le|le|mon) (?:mois|(?:pire|meilleur|plus \w+) mois)(?= |$)/.test(texte)) return null;
+  const mot =
+    /(?<= |^)(?:plus (?:bas|basse|faible|petite?|mauvaise?)|plus|moins|pires?|meilleure?s?|records?|max\w*)(?= |$)/.exec(
+      texte,
+    )?.[0];
+  if (!mot) return null;
+  const peu = /^moins|bas|faible|petit/.test(mot);
+  const mauvais = /pire|mauvais/.test(mot);
+  const bon = /meilleur/.test(mot);
+  return { poste: nom, sujet, sens: depense ? (peu || bon ? "bas" : "haut") : peu || mauvais ? "bas" : "haut" };
+}
+
+export type ProduitsQuiBougent = "hausse" | "baisse" | "nouveaux" | "arretes";
+const PRODUITS = "(?:produits?|plats?|articles?|desserts?|boissons?|entrees?|vins?)";
+/** « Quel plat est en baisse ? », « produits qui ne se vendent plus » : l'évolution, et non le classement ni la marge. */
+export function produitsQuiBougentDans(texte: string): ProduitsQuiBougent | null {
+  if (!ici(PRODUITS).test(texte) || ici("prix|fournisseurs?|achats?|stocks?|cout\\w*|marges?|coutent").test(texte))
+    return null;
+  if (
+    ici(`${PRODUITS} (?:qui |que |qu )?(?:on |je |nous )?(?:ne |n )(?:se )?vend(?:s|ent|ons)? plus(?: du tout)?$`).test(
+      texte,
+    )
+  )
+    return "arretes";
+  if (ici(`nouveaux? ${PRODUITS} (?:vendue?s?|a la vente)`).test(texte)) return "nouveaux";
+  const avant = ici(
+    `${PRODUITS} (?:qui )?(?:se )?(?:vend|vendent|marche|marchent) (moins|mieux|plus)(?: bien)? qu\\w*`,
+  ).exec(texte)?.[1];
+  if (avant) return avant === "moins" ? "baisse" : "hausse";
+  // « Quels produits ont augmenté ? » parle des prix d'achat ; « quel plat a baissé ? », des ventes.
+  if (!ici("plats?|desserts?|boissons?|entrees?|ventes?|vend\\w*|progress\\w*").test(texte)) return null;
+  const verbe = (mots: string) =>
+    ici(
+      `${PRODUITS} (?:qui |se |s )*(?:(?:a|ont|est|sont) )?(?:le |les )?(?:plus |mieux |moins bien )?(?:${mots})`,
+    ).test(texte);
+  if (verbe("progress\\w*|augment\\w*|mont(?:e|ent)|en hausse|en progression|gagn\\w* du terrain")) return "hausse";
+  if (
+    verbe(
+      "en baisse|baiss\\w*|recul\\w*|chut\\w*|diminu\\w*|en recul|en perte de vitesse|marche(?:nt)? moins qu\\w* avant",
+    )
+  )
+    return "baisse";
+  return null;
+}

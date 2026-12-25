@@ -96,15 +96,17 @@ export default async function MonthlyReportPage({
           </Card>
         ))}
       </div>
-      <Card className="mt-4 print:hidden" data-monthly-mail={setting.by ? "on" : "off"}>
+      <Card className="mt-4 print:hidden" data-monthly-mail={setting.receives ? "on" : "off"}>
         <CardTitle hint="Le 1er de chaque mois à partir de 8 h, pour le mois écoulé. Seule la personne qui le demande le reçoit, avec ses droits.">
           Recevoir ce résumé par e-mail
         </CardTitle>
         <p className="mt-1 text-sm text-muted">
           {setting.by
-            ? setting.mine
-              ? "Vous le recevez chaque mois."
-              : `${setting.byName ?? "Une autre personne"} le reçoit chaque mois.`
+            ? !setting.receives
+              ? `${setting.byName ?? "La personne qui le recevait"} n'a plus accès à ce résumé : personne ne le reçoit.`
+              : setting.mine
+                ? "Vous le recevez chaque mois."
+                : `${setting.byName ?? "Une autre personne"} le reçoit chaque mois.`
             : "Aucun envoi pour l'instant."}
           {setting.last ? ` Dernier envoi : ${monthTitle(setting.last)}.` : ""}
         </p>

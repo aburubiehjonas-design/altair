@@ -5,6 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
 import {
   linkOrderInPennylane,
+  markPaidInPennylane,
+  unmatchTransactionInPennylane,
   markToBePaidInPennylane,
   matchTransactionInPennylane,
   pennylaneVatCode,
@@ -24,6 +26,7 @@ const res = (status: number, body = ""): Awaited<ReturnType<Fetcher>> => ({
   headers: { get: () => null },
   text: async () => body,
 });
+let linkStatus = 204;
 const fake: Fetcher = async (url, init) => {
   const path = new URL(url).pathname.replace(/^.*\/v2/, "");
   if (path === "/me")
@@ -36,10 +39,11 @@ const fake: Fetcher = async (url, init) => {
       );
     return res(404);
   }
-  const body = init.body instanceof FormData ? "form" : JSON.parse(String(init.body));
+  const body = init.body instanceof FormData ? "form" : init.body ? JSON.parse(String(init.body)) : null;
   calls.push({ method: init.method, path, body });
   if (path === "/file_attachments") return res(201, JSON.stringify({ id: 77 }));
   if (path === "/purchase_requests/imports") return res(201, JSON.stringify({ id: 88 }));
+  if (path.endsWith("/linked_purchase_requests")) return res(linkStatus);
   return res(path.endsWith("4601") ? 200 : 204, path.endsWith("4601") ? "{}" : "");
 };
 
@@ -163,7 +167,13 @@ describe("Finance › la facture comme dans Pennylane (v0.540)", () => {
         { name: "Bar", quantity: "2.500", unit: "kg", unitPriceHt: "40.00", lineHt: "100.00", vatRate: "0.0550" },
       ],
     };
+    // C19-200 : la demande part, son rattachement échoue ; le nouvel essai la reprend au lieu d'en créer une seconde.
+    linkStatus = 422;
+    await expect(linkOrderInPennylane(A.ctx, inv, order, db, fake)).rejects.toThrow();
+    linkStatus = 204;
+    const sent = calls.length;
     expect(await linkOrderInPennylane(A.ctx, inv, order, db, fake)).toBe(88);
+    expect(calls.splice(sent).map((c) => c.path)).toEqual(["/supplier_invoices/4601/linked_purchase_requests"]);
     expect(calls.map((c) => c.path)).toEqual([
       "/file_attachments",
       "/purchase_requests/imports",
@@ -204,5 +214,29 @@ describe("Finance › la facture comme dans Pennylane (v0.540)", () => {
     expect(sniff(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
     expect(pennylaneVatCode("0.20")).toBe("FR_200");
     expect(pennylaneVatCode("0.07")).toBeNull();
+  });
+
+  it("C19-202 : une facture retirée de Pennylane n'est plus ni payée ni rapprochée depuis ALTAIR", async () => {
+    const R = schema.pennylaneRecords;
+    const [gone] = await db
+      .insert(R)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        kind: "supplier_invoice",
+        externalId: "4699",
+        date: "2026-12-01",
+        amount: "120.00",
+        paymentStatus: "unpaid",
+        raw: { archived_at: "2026-12-06T08:00:00Z", altair_matched_transactions: ["9901"] },
+      })
+      .returning({ id: R.id });
+    const detail = await invoiceDetail(A.ctx, gone!.id);
+    expect(detail).toMatchObject({ cancelled: true, candidates: [] });
+    const before = calls.length;
+    await expect(markPaidInPennylane(A.ctx, gone!.id, db, fake)).rejects.toThrow(/annulée ou retirée/);
+    expect(calls).toHaveLength(before);
+    await unmatchTransactionInPennylane(A.ctx, gone!.id, "9901", db, fake);
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE" });
   });
 });

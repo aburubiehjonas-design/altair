@@ -37,6 +37,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
 import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
+import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 
@@ -173,6 +174,7 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
         sql`DELETE FROM employee_signatures WHERE organization_id = ${org} AND employee_id IN (${list})`,
       );
       await eraseFormerAccounts(tx, org, list, now);
+      await forgetTabletPeople(tx, org, ids);
       return;
     case "salarie_banque":
       await tx.execute(sql`UPDATE employees SET iban_enc = NULL, social_security_enc = NULL, bic = NULL, account_holder = NULL, updated_at = ${n}

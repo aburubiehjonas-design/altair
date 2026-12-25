@@ -92,6 +92,10 @@ ALTAIR_FILE_S3_SECRET_KEY=…            # dans .env.local uniquement
 
 Aucun écran ni service ne l'appelle encore ; aucune donnée déplacée. Prochaines étapes (après choix du fournisseur par Jonas) : table de métadonnées `files`, chiffrement, puis déplacement table par table en commençant par les photos d'étiquettes et de pointage. Tests : `tests/unit/file-store.test.ts` (signature vérifiée sur le vecteur officiel AWS, faux S3).
 
+Un `.select()` sans liste rapporte aussi le fichier (`bytea`) de la ligne (C12-094). Pour afficher une fiche ou une liste :
+`.select(sansFichiers(table))` (`src/lib/db/sans-fichiers.ts`), et `colonne is not null` pour savoir si le fichier existe. Une lecture
+qui sert le fichier est déclarée dans le test `lectures-fichiers`.
+
 ## 9. Une saisie envoyée deux fois (C12-001, C12-015)
 
 - Toute création faite par une personne passe par `dejaSaisi` (`src/lib/services/core/double-geste.ts`) avant l'insertion : même personne, mêmes valeurs, moins de 60 secondes = la ligne déjà enregistrée est rendue. Un fichier joint différent compte comme une autre saisie.
@@ -125,6 +129,10 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Deux gestes sur les mêmes tables prennent leurs verrous dans le même ordre, sinon ils se bloquent : salarié puis contrat, facture
   puis opération bancaire, compte puis liens d'inscription (C12-070, C12-074). Test : `gestes-croises`.
 - Un texte comparé à une zone de saisie se compare avec `\n` : un formulaire envoie `\r\n` (C12-071).
+
+Une connexion commune à tous les établissements (`establishment_id` vide : boîte d'envoi, compte Google) n'est pas protégée par
+`integration_conn_uq`, car PostgreSQL considère deux valeurs vides comme différentes. Appeler `connexionCommuneTenue`
+(`services/core/sync-journal.ts`) dans la transaction, avant de lire puis créer (C12-096).
 
 ## 12. Supprimer, fusionner, recréer (C12-022 à C12-024)
 
@@ -187,6 +195,8 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une limite sans `orderBy` prend toujours les mêmes lignes : les autres ne passent jamais.
 - Ce qui a une heure (publication, message) expire : passé 24 h, la personne est prévenue et décide. Relier un compte n'envoie
   jamais d'un coup ce qui attendait depuis des mois.
+- Un élément impossible à traiter (contenu abîmé) sort de la sélection quelques heures : relu en tête à chaque passe, il prend la
+  place des autres restaurants pour toujours (C12-092). Une note en mémoire suffit si un essai de trop est sans effet.
 
 ## 19. Lire le journal de tous les restaurants (C12-043)
 
@@ -239,3 +249,9 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   test `fichiers-panne` appelle chaque route base coupée.
 - Une erreur technique remplacée à l'écran par une phrase simple est notée au journal : `raisonLisible(e, "…")` le fait.
 - Un `catch` qui attend un doublon (« déjà pris ») vérifie que c'en est un (`uniqueViolation`).
+
+## 23. Écrire beaucoup de lignes à la fois (C12-095)
+
+PostgreSQL refuse une requête de plus de 65 535 valeurs. Une écriture dont le nombre de lignes dépend de l'historique ou d'un
+fichier se fait par paquets de 500, dans la même transaction. Une liste venue d'un formulaire ou d'un import plafonné (2 000
+lignes) n'en a pas besoin.

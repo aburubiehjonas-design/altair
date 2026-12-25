@@ -1544,7 +1544,10 @@ async function checkReplyText(ctx: AccessContext, establishmentId: string, text:
   const t = text.replace(/\r\n?/g, "\n").trim();
   if (t.length < 5) throw new AutopublishError("Réponse trop courte.");
   if (bytes(t) > REPLY_MAX_BYTES)
-    throw new AutopublishError(`Réponse trop longue pour Google (${REPLY_MAX_BYTES} octets au plus).`);
+    // Google compte en octets (un accent en vaut deux) : la personne lit ce qu'il faut enlever (appli MARKETING, tour 34).
+    throw new AutopublishError(
+      `Réponse trop longue pour Google : enlevez environ ${(bytes(t) - REPLY_MAX_BYTES).toLocaleString("fr-FR")} caractères. Rien n'est enregistré.`,
+    );
   const bad = findForbiddenWords(
     t,
     (await reputationPolicyFor(ctx, [establishmentId], dbx)).get(establishmentId)!.forbiddenWords,

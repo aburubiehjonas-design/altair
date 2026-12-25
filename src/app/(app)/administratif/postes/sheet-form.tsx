@@ -99,7 +99,9 @@ export function SheetForm({
             </Label>
             <Select id="team" name="team" defaultValue={draft.team || teams[0]}>
               {[...new Set([...(draft.team ? [draft.team] : []), ...teams])].map((t) => (
-                <option key={t}>{t}</option>
+                <option key={t} value={t}>
+                  {t}
+                </option>
               ))}
             </Select>
           </div>

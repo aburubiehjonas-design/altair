@@ -75,6 +75,7 @@ import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
 /** « Congé payé du 02/12 au 05/12 », « Repos hebdomadaire le 03/12 (matin) ». */
@@ -117,7 +118,7 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
     sunday = addDays(monday, 6),
     days = weekDates(monday);
   const [week] = await dbx
-    .select()
+    .select(sansFichiers(schema.planningWeeks))
     .from(schema.planningWeeks)
     .where(
       and(
@@ -289,7 +290,7 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
     );
   if (!rows.length) return [];
   const weeks = await dbx
-    .select()
+    .select(sansFichiers(schema.planningWeeks))
     .from(schema.planningWeeks)
     .where(
       and(
@@ -1238,7 +1239,8 @@ const settleAbsence = (
     title: absenceTitle(e),
     body: describeRequest(r),
   });
-const absenceTitle = (e: { firstName: string; lastName: string }) => `Demande d'absence : ${e.firstName} ${e.lastName}`;
+export const absenceTitle = (e: { firstName: string; lastName: string }) =>
+  `Demande d'absence : ${e.firstName} ${e.lastName}`;
 
 /**
  * Jours fériés compris dans une demande de congés payés et décomptés comme un congé (v0.889). Un férié chômé n'est pas un

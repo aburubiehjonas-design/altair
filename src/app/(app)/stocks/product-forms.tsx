@@ -1,7 +1,7 @@
 "use client";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
-import { ValeurLue } from "@/components/ui/champs-lus";
+import { ChampsLus, ValeurLue } from "@/components/ui/champs-lus";
 import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -90,6 +90,25 @@ export function ProductForm({
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       {initial.id && <OpenedSince />}
       {initial.id && <ValeurLue name="uniteVue" valeur={initial.unit} reponse={s} />}
+      {/* Prix, référence ou code-barres mis à jour tout seuls pendant la saisie : une case non touchée les garde (tour 63). */}
+      {initial.id && (
+        <ChampsLus
+          reponse={s}
+          valeurs={{
+            name: initial.name,
+            category: initial.category,
+            family: initial.family,
+            storageZone: initial.storageZone,
+            packLabel: initial.packLabel,
+            packSize: initial.packSize,
+            defaultSupplierId: initial.defaultSupplierId,
+            supplierRef: initial.supplierRef,
+            barcode: initial.barcode,
+            catalogPriceHt: initial.catalogPriceHt,
+            vatRate: vatOptionValue(initial.vatRate),
+          }}
+        />
+      )}
       <datalist id="p-zones">
         {zones.map((z) => (
           <option key={z} value={z} />
@@ -114,7 +133,9 @@ export function ProductForm({
             aria-describedby="p-unit-hint"
           >
             {(units.includes(unit) ? units : [unit, ...units]).map((u) => (
-              <option key={u}>{u}</option>
+              <option key={u} value={u}>
+                {u}
+              </option>
             ))}
           </Select>
           <p
@@ -194,7 +215,9 @@ export function ProductForm({
                 className="w-20"
               >
                 {CONTENT_UNITS.map((u) => (
-                  <option key={u}>{u}</option>
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
                 ))}
               </Select>
             </div>
@@ -348,6 +371,12 @@ export function SettingsForm({
                 )}
                 <td className="py-2 pr-3" data-label="Stock minimum">
                   <div className="flex flex-wrap items-center gap-x-2">
+                    {/* Ce qui était affiché : seules les lignes changées partent (tour 62). */}
+                    <input
+                      type="hidden"
+                      name={`was:${r.itemId}`}
+                      value={JSON.stringify([r.unit, r.minStock, r.targetStock, r.overstockDays ?? ""])}
+                    />
                     <Input
                       aria-label={`Stock minimum ${r.name}`}
                       name={`min:${r.itemId}`}

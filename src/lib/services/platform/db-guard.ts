@@ -110,7 +110,7 @@ export async function isolationProblems(dbx: DB = defaultDb): Promise<string[]> 
  * HX-23 (v0.612) : gardes des registres. Le rôle propriétaire de la base (planificateur, migrations) peut désactiver un
  * déclencheur ; les pages, elles, passent sous `altair_tenant` qui n'est pas propriétaire et ne le peut pas. Ce contrôle,
  * lancé à chaque passe du planificateur, signale tout déclencheur de garde ALTAIR désactivé et tout registre auquel il
- * manque une de ses trois gardes : modification, suppression, vidage (C14-095 : une seule des deux premières suffisait).
+ * manque une de ses gardes : modification, suppression, vidage (C14-095 : une seule des deux premières suffisait).
  */
 export const GUARDED_REGISTRIES = [
   "audit_log",
@@ -147,13 +147,42 @@ export const GUARDED_REGISTRIES = [
   "clock_events",
   "sensitive_views",
   "file_downloads",
+  "credit_request_lines",
+  "credit_requests",
+  "inventories",
+  "inventory_lines",
+  "purchase_order_lines",
+  "purchase_orders",
+  "stock_losses",
+  "stock_transfer_lines",
+  "stock_transfers",
 ] as const;
+
+/**
+ * Tables protégées sur deux gestes seulement (le troisième est permis par le logiciel). Absentes de la liste, elles pouvaient
+ * perdre leur garde sans que personne ne soit prévenu : accidents, factures d'achat, ventes (C14-125). Un test compare ces
+ * deux listes aux gardes posées par les migrations.
+ */
+export const PARTLY_GUARDED: Record<string, readonly GuardEvent[]> = {
+  expense_entries: [16, 32],
+  incidents: [8, 32],
+  maintenance_invoices: [8, 32],
+  maintenance_issues: [8, 32],
+  maintenance_quotes: [8, 32],
+  purchase_invoice_lines: [16, 32],
+  purchase_invoices: [16, 32],
+  sales_entries: [16, 32],
+  sales_payments: [16, 32],
+};
 
 const GUARD_EVENTS = [
   [16, "la modification"],
   [8, "la suppression"],
   [32, "le vidage"],
 ] as const;
+type GuardEvent = (typeof GUARD_EVENTS)[number][0];
+/** Déclencheur qui met en forme les adresses et téléphones : il ne protège rien. */
+const NOT_A_GUARD = "altair_normalize_contacts";
 
 export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string[]> {
   const trig = await rows<{ t: string; name: string; enabled: string; fn: string; type: number }>(
@@ -168,9 +197,15 @@ export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string
   const active = (g: (typeof trig)[number]) => g.enabled !== "D" && g.enabled !== "R";
   for (const g of trig) if (!active(g)) out.push(`${g.t} : garde « ${g.name} » désactivée`);
   // tgtype : 8 = DELETE, 16 = UPDATE, 32 = TRUNCATE.
-  for (const t of GUARDED_REGISTRIES) {
-    const mine = trig.filter((g) => g.t === t && active(g));
-    const missing = GUARD_EVENTS.filter(([bit]) => !mine.some((g) => (g.type & bit) !== 0)).map(([, name]) => name);
+  const expected: [string, readonly GuardEvent[]][] = [
+    ...GUARDED_REGISTRIES.map((t): [string, readonly GuardEvent[]] => [t, GUARD_EVENTS.map(([bit]) => bit)]),
+    ...Object.entries(PARTLY_GUARDED),
+  ];
+  for (const [t, bits] of expected) {
+    const mine = trig.filter((g) => g.t === t && g.fn !== NOT_A_GUARD && active(g));
+    const missing = GUARD_EVENTS.filter(([bit]) => bits.includes(bit) && !mine.some((g) => (g.type & bit) !== 0)).map(
+      ([, name]) => name,
+    );
     if (missing.length) out.push(`${t} : aucune garde active contre ${missing.join(" ni ")}`);
   }
   return out;
@@ -183,7 +218,7 @@ export async function runRegistryGuardCheck(dbx: DB = defaultDb): Promise<number
     throw new Error(
       `Gardes des registres : ${pluriel(problems.length, "problème")} : ${problems.slice(0, 5).join(" ; ")}`,
     );
-  return GUARDED_REGISTRIES.length;
+  return GUARDED_REGISTRIES.length + Object.keys(PARTLY_GUARDED).length;
 }
 
 /** Croissance anormale sur 7 jours, d'après les mesures quotidiennes. */
