@@ -161,7 +161,7 @@ export default async function ReviewLinkPage({
                 hidden={{ establishmentId: est.id }}
                 submit={rc.logo === "carte" ? "Remplacer le logo" : "Ajouter le logo"}
                 className="flex flex-wrap items-center gap-2"
-                buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2"
+                buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-10"
               >
                 <label htmlFor="card-logo" className="sr-only">
                   Logo (PNG, JPEG ou WebP, 2 Mo au plus)
@@ -171,7 +171,7 @@ export default async function ReviewLinkPage({
                   name="logo"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  className="max-w-[240px]"
+                  className="max-w-full cursor-pointer py-1.5 text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold file:text-fg sm:max-w-[320px]"
                 />
               </ActionForm>
               {rc.logo === "carte" && (

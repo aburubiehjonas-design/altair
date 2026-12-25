@@ -1,5 +1,6 @@
 # Feuille de route
 
+**25/12/2026 (v0.2550)** : Google (audit 360°, chantier 21, tour 38) : pages Mots-clés, compte Google et rythme des actualités plus claires, faits graves courts en langue étrangère retenus.
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 
 **25/12/2026 (v0.2113)** : Google (audit 360°, chantier 21, tour 37) : un avis dans une autre langue reçoit sa réponse dans cette langue, sans relecture, sauf fait grave.
