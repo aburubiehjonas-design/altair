@@ -186,12 +186,15 @@ export default async function LeaveCountersPage({
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className={cn(tableClass, PHONE_CARDS_TROIS)} data-leave-table>
+            <table
+              className={cn(tableClass, PHONE_CARDS_TROIS, "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5")}
+              data-leave-table
+            >
               <thead>
                 <tr>
                   <th>Collaborateur</th>
-                  <th>Établissement</th>
-                  <th>Équipe</th>
+                  <th className="md:max-xl:hidden">Établissement</th>
+                  <th className="md:max-xl:hidden">Équipe</th>
                   <th className="border-l border-border">Acquis N-1</th>
                   <th>Pris N-1</th>
                   <th>Solde N-1</th>
@@ -216,9 +219,15 @@ export default async function LeaveCountersPage({
                       >
                         {r.employee.name}
                       </Link>
+                      {/* Tablette : ces deux colonnes passent sous le nom, le tableau tient dans l'écran (C02-194). */}
+                      <span className="hidden text-xs text-muted md:max-xl:block">
+                        {[r.employee.establishment, r.employee.team].filter(Boolean).join(" · ")}
+                      </span>
                     </td>
-                    <td data-label="Établissement">{r.employee.establishment}</td>
-                    <td data-label="Équipe" className="case-large">
+                    <td data-label="Établissement" className="md:max-xl:hidden">
+                      {r.employee.establishment}
+                    </td>
+                    <td data-label="Équipe" className="case-large md:max-xl:hidden">
                       {r.employee.team}
                     </td>
                     {!r.cp.eligible ? (
