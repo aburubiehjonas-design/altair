@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.3000.0)** : audit 360°, chantier 13 (cybersécurité), tour 60 : une alerte gardée la nuit suit les accès du matin.
+
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 **25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 

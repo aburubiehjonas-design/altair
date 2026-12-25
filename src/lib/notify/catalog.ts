@@ -198,7 +198,7 @@ export const CATEGORIES: readonly Category[] = [
       "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client, page de réservation coupée.",
     kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client", "page_reservation_coupee"],
     modules: ["reservations-google"],
-    needs: ["reservations.manage"],
+    needs: ["reservations.manage", "reservations.settings"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {
