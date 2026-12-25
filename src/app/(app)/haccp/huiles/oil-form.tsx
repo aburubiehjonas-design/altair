@@ -110,7 +110,7 @@ export function OilForm({
         </div>
       </fieldset>
       {kind === "controle" && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-end gap-3">
           <div>
             <Label htmlFor="oil-t">Température (°C)</Label>
             <Input

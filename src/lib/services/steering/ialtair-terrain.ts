@@ -400,6 +400,7 @@ export const livraisons: Reponseur = async (d) => {
       .filter((j) => !p || (j.day >= p.entiere.from && j.day <= p.entiere.to))
       .flatMap((j) => j.orders.filter((o) => o.state === "recue").map((o) => ({ ...o, jour: j.day })))
       .filter((o) => !chez.length || chez.includes(o.supplierName));
+    const derniere = [...recues].sort((a, b) => b.jour.localeCompare(a.jour))[0];
     const vieux = !!p && p.entiere.from < addDaysIso(d.today, -14);
     const enCours = days
       .flatMap((j) => j.orders)
@@ -408,8 +409,12 @@ export const livraisons: Reponseur = async (d) => {
     return blocChiffres("livraisons", d, p, {
       titre: "Livraisons reçues",
       texte: recues.length
-        ? `${pluriel(recues.length, "commande réceptionnée", "commandes réceptionnées")}${p ? "" : " ces 14 derniers jours"}.`
-        : `Aucune commande réceptionnée dans ALTAIR${p ? " sur cette période" : " ces 14 derniers jours"}.`,
+        ? `${
+            chez.length || /(?<= |^)derniere?(?= |$)/.test(d.texte)
+              ? `Dernière reçue : ${derniere!.supplierName}, le ${frDate(derniere!.jour)}. `
+              : ""
+          }${pluriel(recues.length, "commande réceptionnée", "commandes réceptionnées")}${p ? "" : " ces 14 derniers jours"}.`
+        : `Aucune commande réceptionnée${chez.length ? ` de ${chez.join(" et ")}` : ""} dans ALTAIR${p ? " sur cette période" : " ces 14 derniers jours"}.`,
       chiffres: [],
       certitude: vieux ? "partielle" : "sure",
       sources: ["Achats › réceptions"],

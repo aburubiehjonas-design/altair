@@ -182,3 +182,23 @@ export const sansCoupureErreur =
       throw e;
     }
   };
+
+/**
+ * Morceau d'un envoi lourd (vidéo, PDF) : trois essais espacés, une coupure de 4G de quelques secondes n'arrête pas tout.
+ * À réserver aux envois que le serveur peut recevoir deux fois sans doublon. `refaire` : réponse qui mérite un autre essai.
+ */
+export async function avecReprises<R>(
+  essai: () => Promise<R>,
+  refaire: (r: R) => boolean = () => false,
+  pause = 2000,
+): Promise<R> {
+  for (let n = 1; ; n++) {
+    try {
+      const r = await essai();
+      if (n >= 3 || !refaire(r)) return r;
+    } catch (e) {
+      if (!estCoupureReseau(e) || n >= 3) throw e;
+    }
+    await new Promise((ok) => setTimeout(ok, n * pause));
+  }
+}

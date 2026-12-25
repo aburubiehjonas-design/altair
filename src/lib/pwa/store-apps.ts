@@ -51,8 +51,11 @@ export const STORE_APPS: readonly StoreAppDef[] = data.apps.map((a) => ({
   ...a,
   summary: RESUMES[a.code] ?? a.summary,
 }));
-/** Pages ouvertes dans toutes les applications : connexion, compte, notifications, mentions, appairage. */
-export const STORE_COMMON_PATHS: readonly string[] = data.common;
+/**
+ * Pages ouvertes dans toutes les applications : connexion, compte, notifications, mentions, appairage. IA.LTAIR (audit
+ * 360°, tour 36) est ajouté ici et pas dans le JSON, qui relancerait la fabrication des applications natives.
+ */
+export const STORE_COMMON_PATHS: readonly string[] = [...data.common, "/ialtair"];
 
 /**
  * Version la plus ancienne encore acceptée sans message (AP-07, v0.592). `null` : aucun message. À régler sur la version
@@ -109,6 +112,10 @@ export function storeAppDesktopOnly(app: Pick<StoreAppDef, "desktop">, path: str
   return (app.desktop ?? []).some((x) => under(p, x));
 }
 
+/** Page d'ALTAIR que l'application n'ouvre pas chez elle : elle s'ouvre dans le navigateur du téléphone. */
+export const storeAppElsewhere = (app: StoreAppDef | null, path: string): boolean =>
+  !!app && path.startsWith("/") && path !== "/" && !storeAppDesktopOnly(app, path) && !storeAppAllows(app, path);
+
 /** Adresse de la page « À faire sur ordinateur » pour une page donnée. */
 export const desktopPageUrl = (path: string) => `/sur-ordinateur?${new URLSearchParams({ page: path })}`;
 
@@ -121,6 +128,8 @@ export function storeAppRedirect(app: StoreAppDef, path: string): string | null 
   const p = path.split(/[?#]/)[0] || "/";
   // Fichiers (logo, icônes, polices, images de /brand ou /media…) : jamais redirigés.
   if (/\.[a-z0-9]+$/i.test(p) || p.startsWith("/_next/")) return null;
+  // Images lues par une publication dessinée dans l'application : la page Studio, elle, reste sur ordinateur (tour 49).
+  if (/^\/studio\/(photo|logo)\/[^/]+$/.test(p) && app.paths.includes("/studio")) return null;
   if (storeAppDesktopOnly(app, p)) return desktopPageUrl(path);
   if (storeAppAllows(app, path)) return null;
   return p === "/" ? app.startUrl : "/hors-application";

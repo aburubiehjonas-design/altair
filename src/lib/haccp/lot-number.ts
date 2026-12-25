@@ -43,12 +43,26 @@ export function lotsIn(v: string | null | undefined): string[] {
 }
 
 /**
+ * Lots d'une saisie faite pour un rappel : le fournisseur en donne souvent plusieurs, « L2345, L2346 et L2350 » (C01-230). La
+ * saisie entière d'abord, puis chacun d'eux.
+ */
+export function lotsSaisis(v: string | null | undefined): string[] {
+  const whole = normalizeLot(v);
+  const parts = (v ?? "").split(/[;,]|\s+et\s+/i);
+  return [...new Set([...(whole ? [whole] : []), ...parts.flatMap(lotsIn)])];
+}
+
+/**
  * Motif (lettres et chiffres seulement) qui retrouve un lot tapé dans un lot normalisé : le lot tel quel, n'importe où, ou son
- * numéro sans préfixe, au début. null = pas un n° de lot (nom de produit, saisie trop courte).
+ * numéro sans préfixe, au début. Plusieurs lots tapés : l'un d'eux suffit. null = pas un n° de lot (nom de produit, saisie trop courte).
  */
 export function lotPattern(query: string): string | null {
-  const whole = normalizeLot(query);
-  if (!whole || whole.length < 4 || !/\d/.test(whole)) return null;
+  const motifs = lotsSaisis(query)
+    .filter((l) => l.length >= 4 && /\d/.test(l))
+    .map(motifDuLot);
+  return motifs.length ? motifs.join("|") : null;
+}
+function motifDuLot(whole: string): string {
   const key = sameLotKey(whole);
   // En base, « N° » et « Numéro » ont perdu leur signe ou leur accent : « N », « NUMRO ». « L » ne compte que devant un chiffre.
   const mark = "NUME?RO|NO|N";

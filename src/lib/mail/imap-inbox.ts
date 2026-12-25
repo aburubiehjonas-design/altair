@@ -99,14 +99,15 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
         bytes += size;
         const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
         if (!msg || !msg.source) continue;
-        // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas,
-        // htmlparser2/domutils ne voient donc jamais un HTML piégé envoyé par un inconnu (GHSA-42h4-gpjh-8xhf).
+        // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas.
         // E-mail fabriqué que la lecture refuse : noté sans pièce jointe, il n'arrête pas les mercuriales des autres.
         const p = await simpleParser(msg.source, SAFE_PARSE).catch(() => null);
         if (!p) {
           out.push({ messageId, from: null, subject: null, date: new Date(), recipients: rcpt, attachments: [] });
           continue;
         }
+        // Un seul expéditeur, avec une vraie adresse : un « De » sans adresse ou à plusieurs ne désigne personne.
+        const from = p.from?.value.length === 1 && p.from.value[0]!.address ? p.from.text : null;
         const lourde = p.attachments
           .map((a) => ({ fileName: a.filename ?? "piece-jointe", mime: a.contentType, size: a.size }))
           .find(tooHeavyPriceList);
@@ -114,11 +115,11 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
           ...(lourde ? { tooHeavy: { fileName: lourde.fileName } } : {}),
           // Identifiant et destinataires du tri : relus autrement, un e-mail fabriqué serait téléchargé à chaque passage.
           messageId,
-          from: p.from?.text ?? null,
+          from,
           // Premier en-tête Authentication-Results (écrit par Gmail à la réception) : seul lui prouve l'expéditeur.
           senderVerified: senderAuthenticated(
             p.headerLines.find((h) => h.key === "authentication-results")?.line.replace(/^[^:]*:/, "") ?? null,
-            p.from?.text ?? null,
+            from,
           ),
           subject: p.subject ?? null,
           date: p.date ?? new Date(),
