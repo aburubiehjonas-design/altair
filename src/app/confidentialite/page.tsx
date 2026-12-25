@@ -16,7 +16,16 @@ const duree = (key: RetentionRuleKey) => durationLabel(ruleOf(key)!.months);
 /** Politique de confidentialité (RGPD art. 13 ; v0.412, audit REG-002 et REG-013). */
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Politique de confidentialité d'ALTAIR">
+    <LegalPage
+      title="Politique de confidentialité d'ALTAIR"
+      essentials={[
+        "Vos données sont hébergées en France.",
+        "Les données sensibles, comme le numéro de sécurité sociale et l'IBAN, sont chiffrées.",
+        "Aucune question posée à IA.LTAIR n'est transmise à un service d'intelligence artificielle.",
+        "Vous pouvez demander l'accès, la correction ou la suppression de vos données. Réponse sous un mois.",
+        "Vous êtes salarié ou client d'un restaurant : adressez-vous d'abord à ce restaurant.",
+      ]}
+    >
       <section>
         <h2>1. Qui est responsable</h2>
         <ul>

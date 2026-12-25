@@ -45,6 +45,30 @@ export const IALTAIR_THEMES: { title: string; questions: string[] }[] = frDeep([
       "Quelle est ma note Google ?",
     ],
   },
+  {
+    title: "Les règles du métier",
+    questions: [
+      "Est-ce que les pauses sont payées ?",
+      "Combien d'heures au maximum par jour ?",
+      "Combien de temps garder les bulletins de paie ?",
+    ],
+  },
+  {
+    title: "Les calculs du jour",
+    questions: [
+      "Combien de portions avec 5 kg à 180 g ?",
+      "Combien de bouteilles pour 40 personnes à deux verres ?",
+      "Une bouteille achetée 8 €, je la vends combien ?",
+    ],
+  },
+  {
+    title: "Les imprévus",
+    questions: [
+      "Un salarié s'est blessé, je fais quoi ?",
+      "Un client ne paie pas l'addition",
+      "Mon frigo est en panne, je fais quoi ?",
+    ],
+  },
 ]);
 
 /** Les trois mentions qu'affiche vraiment une réponse chiffrée (src/app/(app)/ialtair/reponse.tsx). */

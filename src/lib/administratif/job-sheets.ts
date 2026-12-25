@@ -265,7 +265,7 @@ export const SHEET_TEMPLATES: readonly SheetTemplate[] = [
     code: "commis",
     title: "Commis de cuisine",
     team: "Cuisine",
-    positions: ["Commis de cuisine", "Employé polyvalent"],
+    positions: ["Commis de cuisine", "Commis de cuisine diplômé", "Employé polyvalent"],
     mission: "Aider la cuisine : préparations, mise en place et nettoyage, en apprenant le métier.",
     sections: {
       avant: ["Laver, éplucher et tailler", "Ranger les livraisons, les plus anciennes devant"],
@@ -309,6 +309,8 @@ const FEMININE: Record<string, string> = {
   employee: "employe",
   polyvalente: "polyvalent",
   plongeuse: "plongeur",
+  commise: "commis",
+  diplomee: "diplome",
   maitresse: "maitre",
   hote: "hotesse",
   premiere: "1er",

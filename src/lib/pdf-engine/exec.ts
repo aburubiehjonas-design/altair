@@ -41,6 +41,7 @@ export type Engine =
   | "gs"
   | "tesseract"
   | "soffice"
+  | "heif-convert"
   | "fc-match";
 
 const ENGINE_NAME: Record<Engine, string> = {
@@ -54,6 +55,7 @@ const ENGINE_NAME: Record<Engine, string> = {
   gs: "Ghostscript",
   tesseract: "Tesseract",
   soffice: "LibreOffice",
+  "heif-convert": "libheif",
   "fc-match": "fontconfig",
 };
 

@@ -1,3 +1,4 @@
+import { insecable } from "@/lib/format/espaces";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus, PlugZap } from "lucide-react";
 import { DATA_STATUS_LABEL, type Reliability } from "@/lib/finance";
@@ -50,8 +51,8 @@ function Tile({ t }: { t: HomeTile }) {
             </span>
           )}
           {t.second && t.second.value !== null && (
-            <span className="num whitespace-nowrap">
-              {tileValue(t.second)}
+            <span className="num">
+              {insecable(tileValue(t.second))}
               {t.second.unit === "percent" && " des ventes"}
             </span>
           )}
@@ -63,7 +64,7 @@ function Tile({ t }: { t: HomeTile }) {
                 t.alert && "font-semibold text-danger",
               )}
             >
-              {t.note}
+              {insecable(t.note)}
             </span>
           )}
         </span>
@@ -189,7 +190,7 @@ export function BriefCard({ lines }: { lines: readonly BriefLine[] }) {
               className="flex min-h-11 items-center gap-2.5 rounded-btn py-1 text-sm font-medium leading-snug text-fg touch-manipulation hover:text-accent sm:min-h-9"
             >
               <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", DOT[l.tone])} />
-              {l.text}
+              {insecable(l.text)}
             </Link>
           </li>
         ))}

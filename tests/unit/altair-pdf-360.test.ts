@@ -19,7 +19,16 @@ import { wordRetention } from "@/lib/pdf-engine/parse";
 import { pageRuns } from "@/lib/pdf-engine/qc";
 import { drawings, dropHiddenAppearances, layersOff } from "@/lib/pdf-engine/hidden";
 import { paperLevel, turnedSize, untilt } from "@/lib/pdf-engine/ocr-variants";
-import { distinct, leftoverTerms, pageList, redactionHits, scrubStrings, unturn } from "@/lib/pdf-engine/redact";
+import {
+  distinct,
+  leftoverTerms,
+  nearHits,
+  pageList,
+  redactionHits,
+  scrubStrings,
+  uncovered,
+  unturn,
+} from "@/lib/pdf-engine/redact";
 
 const words = (s: string) => s.split(" ").map((text) => ({ text }));
 
@@ -314,6 +323,29 @@ describe("caviarder : ce qui échappe à la lecture du texte (contre-audit)", ()
     expect(pageList(Array.from({ length: 20 }, (_, i) => i + 1))).toMatch(/12…$/);
     const box = { x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.2 };
     expect(distinct([box, { ...box, x0: 0.11 }, { ...box, y0: 0.5, y1: 0.6 }])).toBe(2);
+  });
+});
+
+describe("Caviarder : écriture mal lue", () => {
+  const words = (t: string) => t.split(" ").map((text) => ({ text }));
+  const near = (t: string, ...terms: string[]) => nearHits(words(t), terms).map(({ from, to }) => [from, to]);
+  it("un nom à une lettre près est retrouvé, même coupé en deux ; deux lettres à partir de huit", () => {
+    expect(near("Reçu par M. Rupont", "Dupont")).toEqual([[3, 3]]);
+    expect(near("vu Je an Dupent hier", "Jean Dupont")).toEqual([[1, 3]]);
+    expect(near("Kefebvie", "Lefebvre")).toEqual([[0, 0]]);
+  });
+  it("jamais une lettre en plus ou en moins, un nom court, un nombre, ni le mot lui-même", () => {
+    expect(near("demain matin", "Martin")).toEqual([]);
+    expect(near("Paul Paol", "Paul")).toEqual([]);
+    expect(near("12456 le 12/05/2027", "12345", "12/06/2027")).toEqual([]);
+    expect(near("Dupont", "Dupont")).toEqual([]);
+  });
+  it("un mot mal lu n'est désigné que si aucune lecture ne l'a su au même endroit", () => {
+    const [a, b] = [
+      { x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.2 },
+      { x0: 0.6, y0: 0.6, x1: 0.8, y1: 0.7 },
+    ];
+    expect(uncovered([a, b], [{ x0: 0, y0: 0, x1: 0.5, y1: 0.5 }])).toEqual([b]);
   });
 });
 

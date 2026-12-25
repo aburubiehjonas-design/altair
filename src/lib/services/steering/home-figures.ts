@@ -39,6 +39,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { purchasesGap } from "@/lib/finance/purchases-check";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { dailyActuals, enteredClosures } from "@/lib/services/finance/forecast";
+import { purchaseCostOverGoal } from "@/lib/services/finance/budget";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { yearCompareMode } from "@/lib/services/team/my-money";
@@ -59,6 +60,8 @@ export interface HomeFigures {
 export const canSeeHomeFigures = (ctx: AccessContext, packs: readonly PackCode[]) =>
   packs.includes("finance") && hasPermission(ctx, "finance.view") && hasPermission(ctx, "sales.view");
 
+/** Jours terminés avant de comparer le coût des achats à l'objectif du mois. */
+const GOAL_AFTER_DAYS = 7;
 const NO_LOSS = { amountHt: null, count: 0, unvalued: 0, lastAt: null };
 const card = (cards: readonly MoneyCard[], key: MoneyCard["key"]) => cards.find((c) => c.key === key)!;
 
@@ -197,6 +200,12 @@ export async function homeFigures(
   const pay = card(now, "payroll");
   const limit = commonThreshold(establishmentIds, thresholds);
   const over = limit !== null && pay.share?.value != null && toDecimal(pay.share.value).gt(toDecimal(limit));
+  const incomplete = late ? "ventes incomplètes" : gap ? "factures incomplètes" : null;
+  // Une livraison de début de mois fait bondir la part des achats : l'objectif se juge après une semaine (C08-166).
+  const costly =
+    incomplete || period.to < addDaysIso(period.from, GOAL_AFTER_DAYS - 1)
+      ? null
+      : await purchaseCostOverGoal(ctx, establishmentIds, cur, period, dbx);
   tiles.push(
     ratioTile("salaires", "Masse salariale", pay, alone ? null : card(before, "payroll"), {
       href: `/finance/masse-salariale?${q}`,
@@ -209,9 +218,13 @@ export async function homeFigures(
     }),
     ratioTile("achats", "Achats", card(now, "purchases"), gap || alone ? null : card(before, "purchases"), {
       href: money,
-      note: late ? "ventes incomplètes" : gap ? "factures incomplètes" : null,
+      alert: costly !== null,
+      note:
+        incomplete ??
+        (costly &&
+          `${costly.label} ${tileValue(costly.actual)}, objectif ${tileValue({ ...costly.actual, value: trim(costly.target) })}`),
     }),
-    primeTile(cur, gap || alone ? null : prev, money),
+    primeTile(cur, gap || alone ? null : prev, money, incomplete),
   );
 
   /* Fin de mois */
@@ -314,7 +327,12 @@ function purchasesIncomplete(now: readonly MoneyCard[], before: readonly MoneyCa
 }
 
 /** Coûts principaux (« prime cost ») : achats alimentaires et boissons + masse salariale, en part des ventes. */
-function primeTile(cur: OperatingResult, prev: OperatingResult | null, href: string): HomeTile {
+function primeTile(
+  cur: OperatingResult,
+  prev: OperatingResult | null,
+  href: string,
+  incomplete: string | null,
+): HomeTile {
   const figure: Figure = cur.primeCostRatio;
   return {
     key: "prime",
@@ -325,11 +343,14 @@ function primeTile(cur: OperatingResult, prev: OperatingResult | null, href: str
     note:
       figure.value === null && cur.revenueHt.value !== null && !Money.of(cur.revenueHt.value).amount.gt(0)
         ? "pas de ventes à comparer"
-        : figure.value === null || (has(cur, "payroll") && (has(cur, "food") || has(cur, "beverage")))
-          ? "achats + salaires"
-          : has(cur, "payroll")
-            ? "salaires seulement"
-            : "achats seulement",
+        : figure.value !== null && incomplete
+          ? // Même remarque que ses deux parts, Masse salariale et Achats (C08-167).
+            incomplete
+          : figure.value === null || (has(cur, "payroll") && (has(cur, "food") || has(cur, "beverage")))
+            ? "achats + salaires"
+            : has(cur, "payroll")
+              ? "salaires seulement"
+              : "achats seulement",
     alert: false,
     href,
   };

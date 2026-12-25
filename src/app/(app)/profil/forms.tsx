@@ -1,7 +1,8 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { adresseProche } from "@/lib/format/adresse-proche";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
 import {
@@ -81,6 +82,8 @@ export function PasswordForm({ email }: { email: string }) {
 /** E-mail et nom d'utilisateur de connexion (v0.303), sans lien de validation ; mot de passe actuel redemandé. */
 export function LoginForm({ email, username }: { email: string; username: string | null }) {
   const [s, a, p] = useActionState(sansCoupure(changeLoginAction), idle);
+  const champ = useRef<HTMLInputElement>(null);
+  const [proche, setProche] = useState<string | null>(null);
   const aSubmit = useKeptSubmit(s, a);
   const round = useSuccessRound(s);
   return (
@@ -90,7 +93,33 @@ export function LoginForm({ email, username }: { email: string; username: string
         <Label htmlFor="lg-email" required>
           E-mail de connexion
         </Label>
-        <Input id="lg-email" name="email" type="email" autoComplete="email" required defaultValue={email} />
+        <Input
+          ref={champ}
+          id="lg-email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          defaultValue={email}
+          aria-describedby="lg-proche"
+          onChange={(e) => setProche(adresseProche(e.target.value))}
+        />
+        <div id="lg-proche" aria-live="polite">
+          {proche && (
+            <button
+              type="button"
+              className="mt-1 min-h-6 text-left text-sm font-medium text-accent underline [overflow-wrap:anywhere] pointer-coarse:min-h-11"
+              data-email-proche
+              onClick={() => {
+                champ.current!.value = proche;
+                setProche(null);
+                champ.current!.focus();
+              }}
+            >
+              Vouliez-vous dire {proche} ?
+            </button>
+          )}
+        </div>
       </div>
       <div>
         <Label htmlFor="lg-user">Nom d&apos;utilisateur (facultatif)</Label>

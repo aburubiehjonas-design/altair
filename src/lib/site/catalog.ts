@@ -245,7 +245,11 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       { title: "Congés et compteurs", text: "Congés payés, absences et acomptes suivis sans tableur." },
       {
         title: "Échéances de l'équipe",
-        text: "Fin de période d'essai ou de contrat, DPAE à faire, visite médicale en retard : le responsable reçoit une notification.",
+        text: "Fin de période d'essai ou de contrat, DPAE à faire, visite médicale en retard : le responsable reçoit une notification. Après un accident du travail, ALTAIR rappelle le délai pour le déclarer.",
+      },
+      {
+        title: "Départ d'un salarié",
+        text: "Sa fiche propose les documents de sortie et signale les shifts prévus après son dernier jour. Le reçu pour solde de tout compte peut se signer en ligne.",
       },
       { title: "Registre unique du personnel", text: "Tenu à jour à partir des fiches, exportable." },
       {
@@ -321,7 +325,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Réception sur tablette",
-        text: "Vous pointez les quantités reçues, la température et l'état. Les écarts sont notés ligne par ligne.",
+        text: "Vous pointez les quantités reçues, la température et l'état. Photographiez le bon de livraison : ALTAIR en lit les lignes, les compare à la commande, et vous vérifiez les écarts.",
       },
       {
         title: "Demandes d'avoir",
@@ -415,7 +419,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Instagram et Facebook",
-        text: "Une fois votre page reliée : vos publications, les réponses aux commentaires et vos statistiques, depuis ALTAIR.",
+        text: "Une fois votre page reliée : vos publications, les réponses aux commentaires et vos statistiques. Vous pouvez aussi choisir les jours et l'heure : ALTAIR prépare la publication, et elle part seule ou attend votre accord.",
       },
       {
         title: "Votre page de réservation",

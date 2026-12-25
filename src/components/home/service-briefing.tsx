@@ -1,3 +1,4 @@
+import { insecable } from "@/lib/format/espaces";
 import Link from "next/link";
 import { CalendarRange, CalendarCheck, ShieldCheck, Truck, type LucideIcon } from "lucide-react";
 import type { ServiceBriefing } from "@/lib/services/steering/service-briefing";
@@ -144,7 +145,7 @@ export function ServiceBriefingCard({
                     t.warn ? "font-semibold text-danger" : "text-muted",
                   )}
                 >
-                  {t.detail}
+                  {insecable(t.detail)}
                 </span>
               )}
             </>
