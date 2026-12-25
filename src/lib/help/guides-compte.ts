@@ -776,7 +776,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     area: "salarie",
     title: "Voir mes horaires",
     steps: [
-      "Ouvrez « Mon planning » : la semaine en cours s'affiche.",
+      "Ouvrez « Planning » : la semaine en cours s'affiche.",
       "Changez de semaine avec les flèches.",
       "Une semaine vide ? Elle n'est peut-être pas encore publiée par votre responsable.",
     ],
@@ -1089,6 +1089,21 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     words: ["mot de passe", "connexion", "téléphone perdu", "compte"],
   },
   {
+    slug: "changer-ma-photo-de-profil",
+    area: "salarie",
+    title: "Changer ma photo de profil",
+    steps: [
+      "Touchez « Photo de profil ».",
+      "Touchez « Choisir une photo » et prenez-la, ou choisissez-la sur votre téléphone.",
+      "Enregistrez : elle remplace vos initiales.",
+    ],
+    tip: "Vous seul la voyez.",
+    href: "/mon-planning/compte",
+    open: "Mon compte",
+    needs: ["self.view"],
+    words: ["photo de profil", "ma photo", "changer ma photo", "mettre ma photo", "avatar"],
+  },
+  {
     slug: "signer-un-document",
     area: "salarie",
     title: "Signer un contrat ou un document",
@@ -1150,7 +1165,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     area: "salarie",
     title: "Voir mon planning sans internet",
     steps: [
-      "Ouvrez Mon planning une première fois avec du réseau.",
+      "Ouvrez « Planning » une première fois avec du réseau.",
       "Ensuite, les horaires gardés s'affichent même sans réseau.",
       "Touchez « Ajouter mes shifts à l'agenda du téléphone » pour les avoir aussi dans votre agenda.",
     ],
