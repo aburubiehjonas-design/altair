@@ -562,3 +562,17 @@ describe("dates et sujets impossibles", () => {
       expect((await un(q)).titre, q).toBe("Ventes par serveur");
   });
 });
+
+describe("tour 32 : ce qui répondait à côté", () => {
+  it("les pertes, les commandes attendues et le paiement d'une charge", async () => {
+    expect((await un("combien j'ai jeté ce mois-ci")).titre).toBe("Pertes et gaspillage");
+    expect((await un("commande en attente de livraison")).sujet).toBe("livraisons");
+    expect((await un("est-ce que la compta est à jour")).certitude).toBe("absente");
+  });
+  it("la paie d'une personne n'est jamais donnée, quelle que soit la tournure", async () => {
+    expect((await un("combien je paie mon cuisinier")).titre).toBe("Salaire d'une personne");
+  });
+  it("« novembre dernier » après novembre est celui de l'an dernier", async () => {
+    expect((await un("compare novembre à novembre dernier")).texte).not.toMatch(/par rapport à novembre 2026/);
+  });
+});

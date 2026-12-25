@@ -38,7 +38,181 @@ const jours = (texte: string) =>
       )?.[0] ?? "");
 const FAIBLE = mot("moins|pire|mal|plus (?:calme|faible)");
 
+const METIER =
+  "(?:serveurs?|serveuses?|cuisiniers?|cuisinieres?|commis|chefs?(?: de (?:cuisine|rang|partie))?|plongeurs?|plongeuses?|plonge|barmans?|barmaids?|runners?|managers?|extras?|apprentis?)";
+/** Les charges que l'on demande si on a payées : le montant se lit, le paiement non. */
+const A_PAYER =
+  "(?:loyers?|assurances?|electricite|gaz|eau|energie|internet|telephone|honoraires|comptable|abonnements?|salaires?)";
+const ARTICLE = "(?:le |la |les |l |mon |ma |mes |nos |notre |un |une |du |de la |d |des )?";
+
+/** « Combien j'ai jeté », « commande en attente », « combien coûte la plonge », « le loyer est payé ? » : CA15-42 à CA15-45. */
+function relireQuotidien(texte: string): string | null {
+  // Un verbe seul : ce qui est jeté ou perdu en stock est une perte notée, et non un résultat.
+  if (
+    /^(?:combien |qu est ce qu |qu est ce que |ce qu |quoi )?(?:de \w+ )?(?:est ce qu )?(?:j ai|on a|on|je|nous avons) (?:jett?e\w*|gaspille\w*|balance)(?= |$)(?! combien de)/.test(
+      texte,
+    ) ||
+    /^combien (?:j ai|on a|je|on|nous avons) (?:de )?(?:perdu\w*|perds?|perd) (?:en|de|dans le|sur le) (?:stocks?|nourriture|marchandises?|produits?)(?= |$)/.test(
+      texte,
+    ) ||
+    /^(?:on a|j ai|on|je) (?:perdu|perds?) combien (?:en|de|dans le|sur le) (?:stocks?|nourriture|marchandises?|produits?)(?= |$)/.test(
+      texte,
+    ) ||
+    /^(?:je|on|nous) (?:jett?e\w*|jetons|gaspill\w*) (?:trop|beaucoup|encore|autant)(?= |$)/.test(texte) ||
+    /(?<= |^)(?:perds?|perd|perdu|coute|perdons|part) (?:combien )?(?:en|dans le|le) (?:gaspillage|gachis|poubelle)(?= |$)/.test(
+      texte,
+    ) ||
+    /^combien (?:j ai|on a|nous avons) casse (?:d |de |des )/.test(texte) ||
+    /^(?:mes |les )?pertes (?:notees|saisies|declarees|enregistrees)(?= |$)/.test(texte)
+  )
+    return `gaspillage ${jours(texte) || quand(texte)}`.trim();
+
+  // « Combien de cuisiniers j'ai », « combien j'ai de serveurs » : l'effectif, et non le service du jour.
+  const effectif =
+    /^combien (?:(?:j ai|on a|nous avons|ai je) )?(?:de |d )?(cuisiniers?|cuisinieres?|serveurs?|serveuses?|personnes en (?:cuisine|salle))(?: (?:j ai|on a|nous avons|ai je|a t on|est ce que j ai|dans (?:mon|l) equipe|en tout|au total))*$/.exec(
+      texte,
+    )?.[1];
+  if (effectif) return `effectif en ${/^cuisin|cuisine$/.test(effectif) ? "cuisine" : "salle"}`;
+
+  // « Mes clients augmentent ou pas », « mes ventes sont stables ? » : le sens est dit par `direTendance`.
+  const clients =
+    /^(?:est ce que )?(?:mes |les |nos |le nombre de )clients (?:baiss|augment|diminu|recul|progress)\w*(?: ou (?:pas|non))?(?: depuis quand)?$/;
+  if (clients.test(texte)) return "couverts et ticket moyen";
+  if (/^(?:est ce que )?(?:mes |les )?ventes (?:sont|restent) stables?$/.test(texte)) return "mes ventes baissent";
+
+  // « Est-ce que la boucherie est payée », « factures en attente »
+  const chez =
+    /^(?:est ce que )?(?:la |le |l |mon |ma )(boucherie|boucher|poissonnerie|poissonnier|primeur|maraicher|boulangerie|boulanger|cremerie|brasseur|caviste) (?:est|a ete|a bien ete) (?:bien |deja )*(?:payee?|reglee?)$/.exec(
+      texte,
+    )?.[1];
+  if (chez) return `factures a payer chez ${chez}`;
+  if (
+    /^(?:j ai )?(?:combien de |quelles? |mes |les )?factures? (?:sont |encore )*en attente(?: de paiement)?$/.test(
+      texte,
+    )
+  )
+    return "factures a payer";
+  if (/^(?:mes |les |quelles? )?factures? en attente de (?:validation|verification|controle)$/.test(texte))
+    return "factures a valider";
+
+  // « Est-ce que tout est propre »
+  if (/^(?:est ce que )?(?:tout|la cuisine|le restaurant|la salle) est (?:bien )?propre$/.test(texte))
+    return "la cuisine a ete nettoyee";
+
+  // « Compare novembre à novembre dernier » : le même mois, un an avant, et non ce mois comparé à lui-même.
+  const memeMois = new RegExp(
+    `^(?:compare(?:r|z)?(?: moi)? )?(.*?)(?<= |^)(${MOIS}) (?:a|et|avec|contre|vs|par rapport a|versus) (?:celui de |mois de )?\\2 (?:dernier|passe|precedent|d avant)$`,
+  ).exec(texte);
+  if (memeMois)
+    return `${memeMois[1]!.trim() ? `${memeMois[1]}${memeMois[2]}` : `ca de ${memeMois[2]}`} par rapport a l an dernier`;
+
+  // « Il me manque combien pour finir le mois comme novembre »
+  const comme = new RegExp(
+    `^(?:combien )?(?:il )?(?:me |nous )?manque(?: t il)? (?:combien )?pour (?:finir|faire)(?: le mois| un mois)? comme (?:en )?(${MOIS})$`,
+  ).exec(texte)?.[1];
+  if (comme) return `combien il manque pour faire autant qu en ${comme}`;
+
+  // « Yanis a droit à combien de congés »
+  const droits = /^(\w{3,}) a (?:encore )?(?:droit a )?combien de (?:jours de )?conges?$/.exec(texte)?.[1];
+  if (droits && !/^(?:elle|equipe|personne|salarie|salariee)$/.test(droits))
+    return `combien de jours de conges reste a ${droits}`;
+
+  // « Commande en attente de livraison » : une liste demandée, et non l'ordre de commander.
+  if (
+    /^(?:mes |les |quelles? )?(?:commandes?|livraisons?) (?:sont )?(?:en attente|en cours|attendues?|pas arrivees?)(?: de livraison| de reception)?$/.test(
+      texte,
+    )
+  )
+    return "mes commandes pas encore recues";
+
+  // « Nettoyage fait hier soir ? », « le ménage a été fait ? »
+  if (
+    /^(?:est ce que )?(?:le |mon )?(?:nettoyage|menage) (?:(?:a|a bien|est|est bien) (?:ete )?)?(?:bien )?(?:fait|ok|valide|termine)(?= |$)/.test(
+      texte,
+    )
+  )
+    return `la cuisine a ete nettoyee ${jours(texte)}`.trim();
+
+  // « Combien je paie Metro », « combien je paie la boucherie par mois » : un fournisseur, et non les salaires.
+  const paie =
+    /^combien (?:je |on |nous )(?:paie|paye|payons|verse|donne)s? (?:a |chez |au )?(?:la |le |l |mon |ma )?(metro|transgourmet|sysco|pomona|passion froid|brake|promocash|episaveurs|terreazur|boucherie|boucher|poissonnerie|poissonnier|primeur|maraicher|boulangerie|boulanger|cremerie|brasseur|caviste)(?= |$)/.exec(
+      texte,
+    )?.[1];
+  if (paie)
+    return `combien j ai depense chez ${paie} ${/par mois|chaque mois/.test(texte) ? "le mois dernier" : quand(texte)}`.trim();
+
+  // « J'ai besoin de combien de cuisiniers demain »
+  const besoin =
+    /^(?:j ai|on a) besoin de combien de (cuisiniers?|serveurs?|serveuses?|personnes?|monde)(?= |$)(.*)$/.exec(texte);
+  if (besoin) return `combien de ${besoin[1]} il faut${besoin[2]}`;
+
+  // « Combien je paie mon cuisinier », « combien coûte le barman par mois » : un poste, et non un produit acheté.
+  const cout = new RegExp(
+    `^(?:combien (?:me |nous |ca me )?(?:coute(?:nt)?|revien(?:t|nent)) |combien (?:je |on |nous )(?:paie|paye|payons|depense)(?:s|nt)? (?:pour |en )?|(?:ca |cela )?(?:me |nous )?coute(?:nt)? combien )${ARTICLE}(${METIER})(?= |$)(?!.* (?:smic|heures?|jour|jours)(?= |$))`,
+  ).exec(texte)?.[1];
+  // « Combien je paie mon cuisinier » : une seule personne, dont la paie n'est jamais donnée ici.
+  if (cout && /s$|^plonge$/.test(cout) === false && /(?<= |^)(?:mon|ma|notre) /.test(texte))
+    return `combien gagne mon ${cout}`;
+  if (cout)
+    return /s$|^plonge$/.test(cout) && cout !== "commis"
+      ? avec("masse salariale", texte)
+      : "combien coute un serveur par mois";
+  if (
+    new RegExp(`^${ARTICLE}(?:cout|salaires?|paies?) ${ARTICLE}(?:de |de l )?${METIER}(?= |$)`).test(texte) &&
+    /s(?= |$)/.test(texte.split(" ").find((m) => new RegExp(`^${METIER}$`).test(m)) ?? "")
+  )
+    return avec("masse salariale", texte);
+
+  // « Combien me coûte ma cuisine en personnel »
+  const lieu =
+    /^combien (?:me |nous )?coute (?:la |ma |le |mon )?(cuisine|salle|bar) en (?:personnel|salaires?)(?= |$)/.exec(
+      texte,
+    )?.[1];
+  if (lieu) return avec(`cout du personnel en ${lieu}`, texte);
+
+  // « Mon assurance est payée ce mois-ci ? » : la charge, avec la limite dite (`direPaiement`).
+  const paye = chargePayee(texte);
+  if (paye)
+    return paye.startsWith("salaire")
+      ? avec("masse salariale", texte)
+      : `charge ${paye} ${quand(texte) || "le mois dernier"}`;
+
+  // « Les fiches de paie sont prêtes ? »
+  if (/^(?:est ce que )?(?:les |mes )?(?:fiches?|bulletins?) de paies? (?:sont|est|ont ete) \w+$/.test(texte))
+    return "bulletins de paie";
+
+  // « Le chiffre baisse pourquoi » : la même question que « pourquoi le chiffre baisse ».
+  const pourquoi =
+    /^((?:le |mon |mes |les )?(?:ca|chiffre(?: d affaires)?|ventes) (?:baisse|chute|recule|diminue|monte|augmente)(?:nt)?) pourquoi$/.exec(
+      texte,
+    )?.[1];
+  return pourquoi ? `pourquoi ${pourquoi}` : null;
+}
+
+const PAYEE = "(?:payee?s?|reglee?s?|passee?s?|prelevee?s?|viree?s?|versee?s?)";
+
+/** La charge dont on demande si elle est payée, ou rien. « J'ai payé combien d'électricité » demande un montant. */
+export function chargePayee(texte: string): string | null {
+  if (/(?<= |^)(?:(?<!le )combien|montant|prix|qui)(?= |$)/.test(texte)) return null;
+  return (
+    new RegExp(
+      `^(?:est ce que )?(?:le |la |les |l |mon |ma |mes )?(${A_PAYER})(?: (?:de |d |du mois de )?(?:${MOIS}))? (?:est|sont|a|ont)(?: t il| t elle)? (?:bien |deja |ete )*${PAYEE}(?= |$)`,
+    ).exec(texte)?.[1] ??
+    // « Quand est payé le loyer »
+    new RegExp(
+      `^quand (?:est|sont|a ete|ont ete)(?: ce que)? (?:${PAYEE} )?(?:le |la |les |l |mon |ma |mes )?(${A_PAYER})(?: (?:est|sont) ${PAYEE})?$`,
+    ).exec(texte)?.[1] ??
+    new RegExp(
+      `^(?:est ce que |est ce qu )?(?:j ai|on a|ai je|a t on|nous avons) (?:bien |deja )*(?:paye|regle|verse|vire) (?:le |la |les |l |mon |ma |mes )?(${A_PAYER})(?= |$)`,
+    ).exec(texte)?.[1] ??
+    null
+  );
+}
+
 export function relireFamille(texte: string): string {
+  const quotidien = relireQuotidien(texte);
+  if (quotidien) return quotidien;
+
   if (FROID.test(texte) && (!PAS_LES_DEGRES.test(texte) || HORS_LIMITES.test(texte)))
     return `${appareil(texte)} ${jours(texte) || quand(texte) || (mot("problemes?|soucis?|alertes?").test(texte) ? "des 7 derniers jours" : "")}`.trim();
 

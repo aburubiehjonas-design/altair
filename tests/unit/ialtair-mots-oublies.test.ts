@@ -1,9 +1,10 @@
 /** IA.LTAIR : une question redite autrement, et les mots de la question que la réponse n'utilise pas (CA15-35 à CA15-41). */
 import { describe, expect, it } from "vitest";
 import { relireRaccourci } from "@/lib/ialtair/calculs";
-import { motsOublies, signalerOublis } from "@/lib/ialtair/mots-oublies";
+import { direPaiement, motsOublies, signalerOublis } from "@/lib/ialtair/mots-oublies";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { relireSuite } from "@/lib/ialtair/suites";
+import { direTendance } from "@/lib/ialtair/tendance";
 import { normaliser } from "@/lib/ialtair/texte";
 
 const relu = (q: string) => relireRaccourci(normaliser(q));
@@ -98,5 +99,69 @@ describe("suites", () => {
         quand: "",
       }),
     ).toBe("ticket moyen par restaurant");
+  });
+});
+
+describe("tour 32 : pertes, paiements, métiers et sens d'une évolution (CA15-42 à CA15-46)", () => {
+  it.each([
+    ["Combien j'ai jeté ce mois-ci", "gaspillage ce mois ci"],
+    ["On a perdu combien en stock", "gaspillage"],
+    ["On jette trop de pain", "gaspillage"],
+    ["Commande en attente de livraison", "mes commandes pas encore recues"],
+    ["Nettoyage fait hier soir ?", "la cuisine a ete nettoyee hier"],
+    ["Combien me coûte la plonge", "masse salariale"],
+    ["Combien coûtent les cuisiniers en novembre", "masse salariale en novembre"],
+    ["Combien coûte le barman par mois", "combien coute un serveur par mois"],
+    ["Combien je paie mon cuisinier", "combien gagne mon cuisinier"],
+    ["Combien je paie Metro", "combien j ai depense chez metro"],
+    ["Mon assurance est payée en novembre ?", "charge assurance en novembre"],
+    ["Combien de serveurs j'ai", "combien de salaries en salle"],
+    ["Compare novembre à novembre dernier", "ca de novembre par rapport a l an dernier"],
+    ["Yanis a droit à combien de congés", "combien de jours de conges reste a yanis"],
+  ])("« %s »", (question, attendue) => expect(relu(question)).toBe(attendue));
+
+  it.each(["Je paie combien d'impôts", "Prix du beurre", "Combien de serveurs demain", "J'ai perdu combien hier"])(
+    "« %s » n'est pas détournée",
+    (q) => expect(relu(q)).not.toMatch(/gaspillage|masse salariale|effectif en|chez/),
+  );
+
+  const loyer = dit("charges", "Charges", "Loyer : 1 000 € HT.");
+  it("un montant de charge ne dit pas qu'elle est payée", () => {
+    const [b] = direPaiement("le loyer est paye", [loyer]);
+    expect(b!.texte).toMatch(/^Je ne sais pas si c'est payé : .* Loyer : 1 000 € HT\.$/);
+    expect(b!.certitude).toBe("partielle");
+    expect(direPaiement("quand est paye le loyer", [loyer])[0]!.texte).toMatch(
+      /^Je ne connais pas la date du paiement/,
+    );
+    expect(direPaiement("combien de loyer j ai paye", [loyer])).toEqual([loyer]);
+    expect(direPaiement("le loyer", [loyer])).toEqual([loyer]);
+  });
+
+  const ca = (ecart: string) =>
+    dit("ca", "CA", "1 000 € HT.", { points: [`CA HT ${ecart} % par rapport au mois d'avant.`] });
+  it.each([
+    ["+4,0", "Vos ventes sont en hausse : +4,0 % par rapport au mois d'avant. 1 000 € HT."],
+    ["−4,0", "Vos ventes sont en baisse : −4,0 % par rapport au mois d'avant. 1 000 € HT."],
+    ["0,0", "Vos ventes sont stables : 0,0 % par rapport au mois d'avant. 1 000 € HT."],
+  ])("le sens vient de la comparaison déjà calculée (%s)", (ecart, texte) =>
+    expect(direTendance("mes ventes baissent", [ca(ecart)])[0]!.texte).toBe(texte),
+  );
+  it("le ticket moyen, un produit, et les questions qu'il ne faut pas toucher", () => {
+    const couverts = dit("couverts", "Couverts", "410 couverts.", {
+      points: ["Couverts +4,0 % par rapport au mois d'avant.", "Ticket moyen −2,0 % par rapport au mois d'avant."],
+    });
+    expect(direTendance("mon ticket moyen baisse depuis quand", [couverts])[0]!.texte).toBe(
+      "Votre ticket moyen est en baisse : −2,0 % par rapport au mois d'avant. 410 couverts. Pour voir depuis quand, demandez « Ticket moyen mois par mois ».",
+    );
+    const vin = dit("ca", "Ventes : vin", "12 vendus.", { points: ["Ventes +20,0 % par rapport au mois d'avant."] });
+    expect(direTendance("mes ventes de vin baissent", [vin])[0]!.texte).toMatch(/^Ces ventes sont en hausse/);
+    for (const q of ["ca de novembre", "pourquoi mes ventes baissent", "si mes ventes baissent de 5 %"])
+      expect(direTendance(q, [ca("+4,0")]), q).toEqual([ca("+4,0")]);
+  });
+  it("un métier que la réponse ne sépare pas est dit", () => {
+    const tous = dit("personnel", "Masse salariale", "Le personnel a coûté 1 000 €.");
+    expect(motsOublies("combien me coutent les serveurs", [tous])).toEqual(["serveurs"]);
+    expect(motsOublies("combien me coute la plonge", [tous])).toEqual(["plonge"]);
+    expect(motsOublies("combien me coute le personnel", [tous])).toEqual([]);
   });
 });

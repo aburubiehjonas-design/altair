@@ -6,7 +6,8 @@
  * - Droits : chaque sujet exige ses droits et son module ouvert, revérifiés par les services et à la relecture de l'historique.
  * - Historique : `ai_conversations` et `ai_messages`, visible par son auteur seul, effacé après 12 mois sans question.
  */
-import { signalerOublis } from "@/lib/ialtair/mots-oublies";
+import { direPaiement, signalerOublis } from "@/lib/ialtair/mots-oublies";
+import { direTendance } from "@/lib/ialtair/tendance";
 import { and, asc, desc, eq, exists, gte, inArray, lt, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -612,6 +613,12 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     titre: "Comparer aux autres restaurants",
     texte:
       "Je n'ai pas les chiffres des restaurants qui ne sont pas à vous. Je compare vos ventes à votre passé, et vos coûts à des repères du métier : demandez « Comment être plus rentable ? ».",
+  },
+  {
+    mots: /^(?:est ce que )?(?:la |ma |notre )?(?:compta|comptabilite) (?:est|sont) (?:bien )?(?:a jour|faite|ok|terminee|finie)$/,
+    titre: "Comptabilité à jour",
+    texte:
+      "Je ne peux pas le vérifier : votre comptabilité officielle est dans Pennylane. Je peux dire si des achats manquent sans doute dans mes calculs : demandez « Y a-t-il des anomalies ? ».",
   },
   {
     mots: /^(?:quand|a quel moment)(?: est ce que| est ce qu)? (?:.* )?(?:faire|compter|refaire) (?:l |mon |un |le )?(?:inventaire|stock)$/,
@@ -1747,7 +1754,7 @@ export async function repondre(
   const motsEcrits = sansSites(normaliser(brut), tousSites);
   // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
   const pronom =
-    /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera) (?:la|present|absent|en (?:conge|repos))|travaille|bosse|commence|finit|arrive|vient)/;
+    /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera|a ete|etait) (?:souvent |encore |toujours )?(?:la|present|absent|en (?:conge|repos|retard))|a pointe|travaille|bosse|commence|finit|arrive|vient)/;
   const surQui = avant?.precision ?? avant?.question;
   if (
     surQui &&
@@ -2282,7 +2289,10 @@ export async function repondre(
   if (
     salaireDUnePersonne(l.texte) ||
     // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
-    (personnes?.cites.length === 1 && /^(?:combien|que) (?:me |nous )?coute (?!le |la |les |l )/.test(l.texte))
+    (personnes?.cites.length === 1 &&
+      /^(?:combien|que) (?:(?:me |nous )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?) (?!le |la |les |l )/.test(
+        l.texte,
+      ))
   )
     return refuser(
       bloc({
@@ -2657,7 +2667,8 @@ export async function repondre(
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   // « Factures de la boucherie Léa » : un fournisseur, et non la personne.
   const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
-  return fin(signalerOublis(motsEcrits, blocs.flat().map(sansRedite), noms), suites, {
+  const lus = direTendance(motsEcrits, direPaiement(motsEcrits, blocs.flat().map(sansRedite)));
+  return fin(signalerOublis(motsEcrits, lus, noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
     // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.

@@ -3,6 +3,7 @@
  * « couverts », « cuisinier ») et que la réponse n'utilise nulle part. Elle répond alors à autre chose, ou en plus large :
  * elle le dit en tête et ne se présente plus comme sûre. Règle pure, sans lecture de données.
  */
+import { chargePayee } from "./familles";
 import type { Bloc } from "./reponse";
 import { normaliser } from "./texte";
 
@@ -28,13 +29,24 @@ const NOTIONS: readonly Notion[] = [
   { mots: mot("couverts?"), repris: /couvert|reserv|table/, dit: true },
   { mots: mot("ticket moyen|panier moyen"), repris: /ticket|panier|par couvert/ },
   {
-    mots: mot("cuisiniers?|cuisinieres?|commis|plongeurs?|plongeuses?|barmans?|barmaids?|serveurs?|serveuses?"),
-    repris: /cuisin|commis|plong|barm|serveu|salle|(?<= |^)bar(?= |$)|personne|equipe|salarie|poste|absen/,
+    mots: mot("cuisiniers?|cuisinieres?|barmans?|barmaids?|serveurs?|serveuses?"),
+    // « Le personnel a coûté » compte tout le monde : ce n'est pas le métier demandé.
+    repris:
+      /cuisin|barm|serveu|salle|metier|(?<= |^)bar(?= |$)|personnes?(?= |$)|equipe|salaries?(?= |$)|postes?(?= |$)|absen|heures supplementaires a part|financer/,
   },
+  {
+    // Ces métiers n'ont pas d'équipe à eux : « 5 personnes prévues » ne répond pas à « combien de commis ».
+    mots: mot("commis|plongeurs?|plongeuses?|plonge|runners?|apprentis?|managers?"),
+    repris:
+      /commis|plong|runner|apprenti|manager|type de contrat|metier|poste|absen|heures supplementaires a part|financer/,
+  },
+  { mots: mot("extras?"), repris: /extra|contrat|personnes?(?= |$)|renfort|planning|financer|de depense/ },
+  { mots: mot("nettoyages?|nettoyee?s?|menage"), repris: /nettoy|menage|plan de travail/, sansTableau: true },
   {
     mots: mot("fermes?|fermee?s?|fermons|ouvre|ouvrons|ouverts?"),
     repris: /ferm|ouver|ouvr|commence|finit|finissent|resultat moyen/,
   },
+  { mots: mot("produits? d entretien"), repris: /entretien/ },
   { mots: mot("smic"), repris: /smic/ },
   { mots: mot("loyers?"), repris: /loyer|financer/ },
   { mots: mot("electricite|gaz|energie"), repris: /electric|gaz|energie/ },
@@ -106,3 +118,20 @@ export function signalerOublis(question: string, blocs: Bloc[], noms: readonly s
     ...reste.map((b): Bloc => ({ ...b, certitude: b.certitude === "sure" ? "partielle" : b.certitude })),
   ];
 }
+
+/** « Le loyer est payé ? » : ALTAIR donne le montant, et dit qu'il ne vérifie pas le paiement (CA15-42). */
+export function direPaiement(question: string, blocs: Bloc[]): Bloc[] {
+  const [premier, ...reste] = blocs;
+  if (!premier || MUETS.has(premier.sujet) || premier.certitude === "absente" || !PAYE.test(question)) return blocs;
+  if (!chargePayee(question) && premier.sujet !== "echeances") return blocs;
+  return [
+    {
+      ...premier,
+      texte: `${/^quand |(?<= )(?:quand|le combien)$/.test(question) ? "Je ne connais pas la date du paiement" : "Je ne sais pas si c'est payé"} : votre relevé de banque ou Pennylane le dit. Voici ce que je connais. ${premier.texte}`,
+      certitude: "partielle",
+    },
+    ...reste,
+  ];
+}
+const PAYE =
+  /^(?!.*(?<= |^)(?:(?<!le )combien|a payer|dois)(?= |$)).*(?<= |^)(?:payee?s?|reglee?s?|passee?s?|prelevee?s?|viree?s?|versee?s?)(?= |$)/;
