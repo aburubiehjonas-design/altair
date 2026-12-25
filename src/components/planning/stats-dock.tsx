@@ -584,11 +584,8 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
   if (useChanged(saved)) setV(saved);
   const save = () => {
     if (v.trim() === saved) return;
-    const values: Record<string, string> = {};
-    for (const [k, x] of Object.entries(dayInputs)) values[k] = x;
-    values[date] = v.trim();
     start(async () => {
-      const r = await saveDayBudgetValuesAction(establishmentId, monday, values);
+      const r = await saveDayBudgetValuesAction(establishmentId, monday, { [date]: v.trim() });
       if (!r.ok) {
         setErr(r.message);
         setV(saved);

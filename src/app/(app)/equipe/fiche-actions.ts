@@ -86,7 +86,11 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
   let resend = "";
   const autre = await changedByOther(
     s.ctx,
-    { entityType: "employee_contract", entityId: str(f, "contractId"), action: "contract.rectify" },
+    {
+      entityType: "employee_contract",
+      entityId: str(f, "contractId"),
+      action: ["contract.rectify", "contract.correct"],
+    },
     f,
   );
   if (autre) return { status: "error", message: autre };

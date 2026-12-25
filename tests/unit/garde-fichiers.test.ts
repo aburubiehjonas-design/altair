@@ -49,7 +49,10 @@ describe("Registre du personnel en CSV", () => {
       workPermitExpiry: null,
     };
     const c = { kind: "cdi", position: "Serveur", level: null, step: null, category: null, endDate: null };
-    const rows = [{ e, c, establishmentName: "Test", entryDate: "2026-01-01", lastEndDate: null, transfer: null }];
+    const steps = [{ ...c, from: "2026-01-01" }];
+    const rows = [
+      { e, c, steps, establishmentName: "Test", entryDate: "2026-01-01", lastEndDate: null, transfer: null },
+    ];
     const csv = registerCsv(rows as unknown as Parameters<typeof registerCsv>[0], false);
     expect(csv).toContain('"Durand\r=1+1"');
   });

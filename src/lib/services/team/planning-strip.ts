@@ -475,7 +475,7 @@ const dayValue = z
 
 /**
  * Ventes budgétées des jours de la semaine (facultatif) : une valeur vide efface la saisie du jour (le budget reprend
- * alors la semaine, le mois ou N-1). Droit « team.manage » (comme le budget de la semaine), audit `planning.day_budgets`.
+ * alors la semaine, le mois ou N-1) ; un jour absent de `values` n'est pas touché (C02-140). Droit « team.manage » (comme le budget de la semaine), audit `planning.day_budgets`.
  */
 export async function saveDayBudgets(
   ctx: AccessContext,
@@ -487,7 +487,10 @@ export async function saveDayBudgets(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const days = weekDates(mondayOf(isoDate.parse(anyDate)));
-  const parsed = days.map((d) => ({ date: d, value: dayValue.parse(values[d]) }));
+  // Le planning renvoyait toute la semaine telle qu'il l'affichait : deux cases remplies vite, ou deux personnes, s'effaçaient.
+  const given = days.filter((d) => values[d] !== undefined);
+  if (!given.length) return;
+  const parsed = given.map((d) => ({ date: d, value: dayValue.parse(values[d]) }));
   const t = schema.planningDayBudgets;
   await dbx.transaction(async (tx) => {
     const before = await tx

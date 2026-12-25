@@ -1531,6 +1531,8 @@ export async function saveDayNote(
   date: string,
   text: string,
   dbx: DB = defaultDb,
+  /** Note affichée à l'ouverture : changée depuis par un collègue, elle n'est pas remplacée sans le dire (C02-141). */
+  seen?: string | null,
 ) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -1542,6 +1544,13 @@ export async function saveDayNote(
       .select()
       .from(schema.planningDayNotes)
       .where(and(eq(schema.planningDayNotes.establishmentId, establishmentId), eq(schema.planningDayNotes.date, d)));
+    const now = before?.text ?? "";
+    if (seen != null && now !== seen && now !== t)
+      throw new PlanningError(
+        now
+          ? `Un collègue vient de changer cette note : « ${now} ». Enregistrez à nouveau pour garder la vôtre.`
+          : "Un collègue vient d'effacer cette note. Enregistrez à nouveau pour garder la vôtre.",
+      );
     if (!t) {
       if (before) await tx.delete(schema.planningDayNotes).where(eq(schema.planningDayNotes.id, before.id));
     } else
@@ -1907,6 +1916,8 @@ export async function setWeekBudget(
   anyDate: string,
   input: { salesForecastHt?: string | null; hoursBudget?: string | null },
   dbx: DB = defaultDb,
+  /** Cases non touchées : elles gardent ce qu'un collègue y a mis entre-temps (C02-141). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -1924,7 +1935,12 @@ export async function setWeekBudget(
       })
       .onConflictDoUpdate({
         target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart],
-        set: { salesForecastHt: v.salesForecastHt, hoursBudget: v.hoursBudget },
+        set: {
+          salesForecastHt: untouched.has("salesForecastHt")
+            ? sql`${schema.planningWeeks.salesForecastHt}`
+            : v.salesForecastHt,
+          hoursBudget: untouched.has("hoursBudget") ? sql`${schema.planningWeeks.hoursBudget}` : v.hoursBudget,
+        },
       });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
