@@ -517,36 +517,37 @@ async function enregistrerReservation(
   const email = d.consentEmail && !!d.email && sameEmail,
     whatsapp = d.consentWhatsapp && samePhone,
     tracking = email && d.consentEmailTracking;
-  if ((email || whatsapp) && reservation.customerId) {
-    await dbx
-      .update(schema.customers)
-      .set({
-        ...(email
-          ? { consentEmail: true, consentEmailAt: now, consentEmailSource: "reservation_en_ligne" as const }
-          : {}),
-        ...(whatsapp
-          ? { consentWhatsapp: true, consentWhatsappAt: now, consentWhatsappSource: "reservation_en_ligne" as const }
-          : {}),
-        ...(tracking ? { consentEmailTracking: true, consentTrackingAt: now } : {}),
-        consentAt: now,
-        consentSource: "reservation_en_ligne",
-        updatedAt: now,
-      })
-      .where(
-        and(eq(schema.customers.id, reservation.customerId), eq(schema.customers.organizationId, p.s.organizationId)),
-      );
-    await writeAudit(dbx, {
-      organizationId: p.s.organizationId,
-      userId: null,
-      action: "customer.consent",
-      entityType: "customer",
-      entityId: reservation.customerId,
-      after: {
-        ...(email ? { consentEmail: true } : {}),
-        ...(whatsapp ? { consentWhatsapp: true } : {}),
-        ...(tracking ? { consentEmailTracking: true } : {}),
-        source: "reservation_en_ligne",
-      },
+  const { customerId } = reservation;
+  if ((email || whatsapp) && customerId) {
+    await dbx.transaction(async (tx) => {
+      await tx
+        .update(schema.customers)
+        .set({
+          ...(email
+            ? { consentEmail: true, consentEmailAt: now, consentEmailSource: "reservation_en_ligne" as const }
+            : {}),
+          ...(whatsapp
+            ? { consentWhatsapp: true, consentWhatsappAt: now, consentWhatsappSource: "reservation_en_ligne" as const }
+            : {}),
+          ...(tracking ? { consentEmailTracking: true, consentTrackingAt: now } : {}),
+          consentAt: now,
+          consentSource: "reservation_en_ligne",
+          updatedAt: now,
+        })
+        .where(and(eq(schema.customers.id, customerId), eq(schema.customers.organizationId, p.s.organizationId)));
+      await writeAudit(tx, {
+        organizationId: p.s.organizationId,
+        userId: null,
+        action: "customer.consent",
+        entityType: "customer",
+        entityId: customerId,
+        after: {
+          ...(email ? { consentEmail: true } : {}),
+          ...(whatsapp ? { consentWhatsapp: true } : {}),
+          ...(tracking ? { consentEmailTracking: true } : {}),
+          source: "reservation_en_ligne",
+        },
+      });
     });
   }
   // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.

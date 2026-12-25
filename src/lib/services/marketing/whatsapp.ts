@@ -101,17 +101,19 @@ export async function saveContactPhone(ctx: AccessContext, establishmentId: stri
   if (raw.trim() && !phone)
     throw new WhatsappError("Numéro invalide : écrivez-le comme sur votre téléphone (06…) ou au format +33….");
   const v = { contactPhone: phone, updatedBy: ctx.userId, updatedAt: new Date() };
-  await dbx
-    .insert(WS)
-    .values({ establishmentId, organizationId: ctx.organizationId, ...v })
-    .onConflictDoUpdate({ target: WS.establishmentId, set: v, where: eq(WS.organizationId, ctx.organizationId) });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "whatsapp.contact",
-    entityType: "establishment",
-    entityId: establishmentId,
-    after: { phone: phone ? `…${phone.slice(-4)}` : null },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(WS)
+      .values({ establishmentId, organizationId: ctx.organizationId, ...v })
+      .onConflictDoUpdate({ target: WS.establishmentId, set: v, where: eq(WS.organizationId, ctx.organizationId) });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "whatsapp.contact",
+      entityType: "establishment",
+      entityId: establishmentId,
+      after: { phone: phone ? `…${phone.slice(-4)}` : null },
+    });
   });
   return phone;
 }

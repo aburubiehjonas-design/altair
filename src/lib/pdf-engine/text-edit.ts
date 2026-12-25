@@ -274,8 +274,16 @@ const blocs = (texte: string, debut: string, fin: string): string[] =>
     .slice(1)
     .flatMap((p) => (p.includes(fin) ? [p.slice(0, p.indexOf(fin))] : []));
 
+/**
+ * Lectures permises (lettres, chasses, texte des tables) pour toutes les polices d'un document. Une police normale en demande
+ * quelques centaines, une police chinoise 60 000 ; au-delà, elles se lisent sans leurs tables (C13-115).
+ */
+export type Reads = { left: number };
+export const fontReads = (): Reads => ({ left: 1_500_000 });
+
 /** Lit une table ToUnicode (bfchar, bfrange, codespacerange) à l'envers : lettre → code. Règle pure. */
-export function parseToUnicode(cmap: string): FontCodes {
+export function parseToUnicode(cmap: string, reads = fontReads()): FontCodes {
+  reads.left -= cmap.length >> 5;
   const map = new Map<string, string>();
   let bytes = 0;
   const cs = blocs(cmap, "begincodespacerange", "endcodespacerange")[0];
@@ -284,25 +292,29 @@ export function parseToUnicode(cmap: string): FontCodes {
     if (m) bytes = m[1]!.length / 2;
   }
   const put = (code: string, uni: string) => {
-    if ([...uni].length !== 1) return; // ligatures : jamais réutilisées pour une seule lettre
+    reads.left--;
+    if (uni.length > 2 || [...uni].length !== 1) return; // ligatures : jamais réutilisées pour une seule lettre
     if (!bytes) bytes = code.length / 2;
     if (!map.has(uni)) map.set(uni, code.toUpperCase());
   };
   for (const block of blocs(cmap, "beginbfchar", "endbfchar"))
-    for (const m of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi)) put(m[1]!, hexToStr(m[2]!));
+    for (const m of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi))
+      if (reads.left > 0 && m[2]!.length <= 8) put(m[1]!, hexToStr(m[2]!));
   for (const block of blocs(cmap, "beginbfrange", "endbfrange")) {
     for (const m of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(<[0-9a-f]*>|\[[^\][]*\])/gi)) {
       const lo = parseInt(m[1]!, 16),
         hi = parseInt(m[2]!, 16),
         n = m[1]!.length / 2;
+      if (reads.left <= 0) break;
       if (hi < lo || hi - lo > 0xffff) continue;
       if (m[3]!.startsWith("[")) {
         const dst = [...m[3]!.matchAll(/<([0-9a-f]*)>/gi)].map((d) => d[1]!);
-        dst.forEach((d, i) => lo + i <= hi && put(pad(lo + i, n), hexToStr(d)));
-      } else {
+        dst.forEach((d, i) => reads.left > 0 && d.length <= 8 && lo + i <= hi && put(pad(lo + i, n), hexToStr(d)));
+      } else if (m[3]!.length <= 10) {
         const start = hexToStr(m[3]!.slice(1, -1));
         const base = start.charCodeAt(start.length - 1);
-        for (let c = lo; c <= hi; c++) put(pad(c, n), start.slice(0, -1) + String.fromCharCode(base + c - lo));
+        for (let c = lo; c <= hi && reads.left > 0; c++)
+          put(pad(c, n), start.slice(0, -1) + String.fromCharCode(base + c - lo));
       }
     }
   }
@@ -397,7 +409,7 @@ export function glyphChar(name: string): string | null {
 }
 
 /** Codes d'une police simple sans ToUnicode : WinAnsi + /Differences, seulement les codes ayant une largeur. */
-function simpleCodes(font: PDFDict): FontCodes {
+function simpleCodes(font: PDFDict, reads: Reads): FontCodes {
   const map = new Map<string, string>();
   const first = numOf(font.lookup(PDFName.of("FirstChar"))) ?? 0;
   const widths = font.lookup(PDFName.of("Widths"));
@@ -412,7 +424,7 @@ function simpleCodes(font: PDFDict): FontCodes {
   if (encName !== "/MacRomanEncoding") for (let c = 32; c < 256; c++) byCode.set(c, winAnsi(c));
   if (enc instanceof PDFDict) {
     const diff = enc.lookup(PDFName.of("Differences"));
-    if (diff instanceof PDFArray) {
+    if (diff instanceof PDFArray && (reads.left -= diff.size()) > 0) {
       let code = 0;
       for (let i = 0; i < diff.size(); i++) {
         const v = diff.lookup(i);
@@ -479,17 +491,19 @@ export function textWidth(f: DocFont, hex: string): number | null {
   return w / 1000;
 }
 
-/** Chasses d'une police CID (/W : « c [w1 w2 …] » ou « c1 c2 w »), /DW par défaut. */
-function cidWidths(kid: PDFDict): { map: Map<number, number>; dflt: number } {
+/** Chasses d'une police CID (/W : « c [w1 w2 …] » ou « c1 c2 w »), /DW par défaut ; null au-delà des lectures permises. */
+function cidWidths(kid: PDFDict, reads: Reads): { map: Map<number, number>; dflt: number } | null {
   const map = new Map<number, number>();
   const W = kid.lookup(PDFName.of("W"));
   if (W instanceof PDFArray) {
     let i = 0;
     while (i < W.size() && map.size < 70000) {
+      if (--reads.left < 0) return null;
       const c1 = numOf(W.lookup(i));
       const next = W.lookup(i + 1);
       if (c1 === null) break;
       if (next instanceof PDFArray) {
+        if ((reads.left -= next.size()) < 0) return null;
         for (let j = 0; j < next.size(); j++) {
           const v = numOf(next.lookup(j));
           if (v !== null) map.set(c1 + j, v);
@@ -499,6 +513,7 @@ function cidWidths(kid: PDFDict): { map: Map<number, number>; dflt: number } {
         const c2 = numOf(next);
         const v = numOf(W.lookup(i + 2));
         if (c2 === null || v === null) break;
+        if ((reads.left -= Math.min(70000, Math.max(0, c2 - c1))) < 0) return null;
         for (let c = c1; c <= c2 && c - c1 < 70000; c++) map.set(c, v);
         i += 3;
       }
@@ -508,9 +523,13 @@ function cidWidths(kid: PDFDict): { map: Map<number, number>; dflt: number } {
 }
 
 /** Chasses d'une police simple (/FirstChar + /Widths) ; null pour une police standard sans tableau. */
-function simpleWidths(f: PDFDict, desc: PDFDict | null): { map: Map<number, number>; dflt: number } | null {
+function simpleWidths(
+  f: PDFDict,
+  desc: PDFDict | null,
+  reads: Reads,
+): { map: Map<number, number>; dflt: number } | null {
   const arr = f.lookup(PDFName.of("Widths"));
-  if (!(arr instanceof PDFArray)) return null;
+  if (!(arr instanceof PDFArray) || (reads.left -= arr.size()) < 0) return null;
   const first = numOf(f.lookup(PDFName.of("FirstChar"))) ?? 0;
   const map = new Map<number, number>();
   for (let i = 0; i < arr.size(); i++) {
@@ -521,17 +540,18 @@ function simpleWidths(f: PDFDict, desc: PDFDict | null): { map: Map<number, numb
 }
 
 /** Chasses d'une police de la page, pour suivre le texte lettre à lettre ; null si on ne sait pas les lire. */
-export function glyphWidths(f: PDFDict): { bytes: 1 | 2; map: Map<number, number>; dflt: number } | null {
+export function glyphWidths(f: PDFDict, reads: Reads): { bytes: 1 | 2; map: Map<number, number>; dflt: number } | null {
   const sub = f.lookup(PDFName.of("Subtype"));
   if (sub === PDFName.of("Type3")) return null;
   if (sub !== PDFName.of("Type0")) {
-    const w = simpleWidths(f, null);
+    const w = simpleWidths(f, null, reads);
     return w && { bytes: 1, ...w };
   }
   const kids = f.lookup(PDFName.of("DescendantFonts"));
   const kid = kids instanceof PDFArray ? kids.lookup(0) : undefined;
   if (!(kid instanceof PDFDict) || f.lookup(PDFName.of("Encoding")) !== PDFName.of("Identity-H")) return null;
-  return { bytes: 2, ...cidWidths(kid) };
+  const w = cidWidths(kid, reads);
+  return w && { bytes: 2, ...w };
 }
 
 /** Toutes les polices du document qu'on sait réécrire (pages et formulaires XObject, sans doublon). */
@@ -540,6 +560,7 @@ export function docFonts(doc: PDFDocument): DocFont[] {
   const seenRes = new Set<PDFObject>();
   const seenFont = new Set<string>();
   const ctx = doc.context;
+  const reads = fontReads();
   const walk = (res: PDFObject | undefined, depth: number) => {
     if (!(res instanceof PDFDict) || seenRes.has(res) || depth > 8) return;
     seenRes.add(res);
@@ -551,7 +572,7 @@ export function docFonts(doc: PDFDocument): DocFont[] {
         seenFont.add(ref.toString());
         const f = ctx.lookup(ref);
         if (f instanceof PDFDict) {
-          const df = describeFont(f, ref);
+          const df = describeFont(f, ref, reads);
           if (df) out.push(df);
         }
       }
@@ -592,7 +613,8 @@ export function lineSize(height: number, span: number, read: number): number {
   return Math.abs(exact - read) <= 0.35 + 0.03 * read ? exact : read;
 }
 
-function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
+function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
+  if (reads.left <= 0) return null;
   const base = f.lookup(PDFName.of("BaseFont"));
   const name = base instanceof PDFName ? base.decodeText() : "";
   if (!name) return null;
@@ -611,12 +633,12 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
   const tu = f.lookup(PDFName.of("ToUnicode"));
   if (tu instanceof PDFRawStream) {
     try {
-      codes = parseToUnicode(Buffer.from(streamBytes(tu)).toString("latin1"));
+      codes = parseToUnicode(Buffer.from(streamBytes(tu)).toString("latin1"), reads);
     } catch {
       codes = null;
     }
   }
-  if (!codes && !(sub instanceof PDFName && sub.asString() === "/Type0")) codes = simpleCodes(f);
+  if (!codes && !(sub instanceof PDFName && sub.asString() === "/Type0")) codes = simpleCodes(f, reads);
   if (!codes || !codes.map.size) return null;
   const d = desc instanceof PDFDict ? desc : null;
   const flags = numOf(d?.lookup(PDFName.of("Flags"))) ?? 0;
@@ -635,7 +657,7 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
         : false,
     bold: weight >= 600 || /bold|black|heavy|semibold|demi/i.test(plain) || (flags & 0x40000) !== 0,
     italic: (flags & 64) !== 0 || /italic|oblique/i.test(plain),
-    widths: cid ? cidWidths(cid) : simpleWidths(f, d),
+    widths: cid ? cidWidths(cid, reads) : simpleWidths(f, d, reads),
   };
 }
 

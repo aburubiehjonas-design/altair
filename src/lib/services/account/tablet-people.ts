@@ -10,6 +10,8 @@ const TABLET_DOMAIN = "@tablettes.altair.invalid";
 export const tabletDeviceEmail = (deviceId: string) => `appareil-${deviceId}${TABLET_DOMAIN}`;
 export const tabletPersonEmail = (deviceId: string, employeeId: string) =>
   `personne-${deviceId}-${employeeId}${TABLET_DOMAIN}`;
+/** Forme exacte de `tabletPersonEmail` : une autre adresse du même domaine ferait échouer la conversion, et la page (C13-117). */
+const PERSON = `^personne(-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}){2}${TABLET_DOMAIN.replaceAll(".", "\\.")}$`;
 
 /**
  * À joindre au journal d'audit pour compter des personnes : `who` est la personne derrière le compte de la tablette (son propre
@@ -18,7 +20,7 @@ export const tabletPersonEmail = (deviceId: string, employeeId: string) =>
 export function tabletPeopleJoin(log: "l" | "audit_log"): SQL {
   return sql`LEFT JOIN (
       SELECT a.id, coalesce(te.user_id, a.employee_id) AS who FROM (
-        SELECT id, CASE WHEN email LIKE 'personne-%' THEN substring(email from 47 for 36)::uuid END AS employee_id
+        SELECT id, CASE WHEN email ~ ${PERSON} THEN substring(email from 47 for 36)::uuid END AS employee_id
         FROM users WHERE email LIKE ${`%${TABLET_DOMAIN}`}
       ) a LEFT JOIN employees te ON te.id = a.employee_id
     ) tp ON tp.id = ${sql.raw(log)}.user_id`;

@@ -9,7 +9,7 @@ import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { offerPackSize, type offerComparison } from "@/lib/services/purchasing/supplier-offers";
 import { offerUnitPrice } from "@/lib/finance";
 import { archiveOfferAction, saveOfferAction, setOfferHiddenAction } from "../../../achats/actions";
-import { OfferFields, type OfferMode } from "./offer-fields";
+import { OfferFields, type OfferFieldsInitial, type OfferMode } from "./offer-fields";
 
 type Comparison = NonNullable<Awaited<ReturnType<typeof offerComparison>>>;
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
@@ -121,6 +121,7 @@ export function ProductOffers({
                     action={saveOfferAction}
                     submit="Enregistrer"
                     hidden={{ id: o.id, itemId }}
+                    lus={shownOffer(initialOffer(o, unit), unit)}
                     className="mt-3"
                   >
                     <OpenedSince />
@@ -130,17 +131,7 @@ export function ProductOffers({
                       units={units}
                       suppliers={suppliers}
                       itemName={itemName}
-                      initial={{
-                        supplierId: o.supplierId,
-                        supplierRef: o.supplierRef ?? "",
-                        label: o.label ?? "",
-                        packLabel: o.packLabel ?? "",
-                        priceHt: priceInput(o.priceHt),
-                        contentQuantity: plain(o.contentQuantity),
-                        contentUnit: o.contentUnit,
-                        priceDate: o.priceDate ?? "",
-                        ...initialMode(o, unit),
-                      }}
+                      initial={initialOffer(o, unit)}
                     />
                   </ActionForm>
                   <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-border pt-3">
@@ -213,4 +204,32 @@ function initialMode(
   if (q === 1) return { mode: "unite", packCount: pack };
   if (!o.orderPackSize || Number(o.orderPackSize) === q) return { mode: "colis", packCount: plain(o.contentQuantity) };
   return { mode: "autre", packCount: pack };
+}
+
+function initialOffer(
+  o: Parameters<typeof initialMode>[0] & {
+    supplierId: string;
+    supplierRef: string | null;
+    label: string | null;
+    priceHt: string;
+    priceDate: string | null;
+  },
+  unit: string,
+): OfferFieldsInitial {
+  return {
+    supplierId: o.supplierId,
+    supplierRef: o.supplierRef ?? "",
+    label: o.label ?? "",
+    packLabel: o.packLabel ?? "",
+    priceHt: priceInput(o.priceHt),
+    contentQuantity: plain(o.contentQuantity),
+    contentUnit: o.contentUnit,
+    priceDate: o.priceDate ?? "",
+    ...initialMode(o, unit),
+  };
+}
+
+/** Ce que les cases envoient si personne n'y touche (les cases cachées de `OfferFields` comprises). */
+function shownOffer({ mode, ...i }: OfferFieldsInitial, unit: string): Record<string, string> {
+  return { ...i, priceMode: mode, contentUnit: mode === "autre" ? i.contentUnit || unit : unit };
 }

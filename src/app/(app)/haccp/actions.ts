@@ -887,6 +887,17 @@ export async function saveWitnessSamplesAction(_p: FormState, f: FormData): Prom
 export async function saveClosedWeekdaysAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
+    const autre = await changedByOther(
+      ctx,
+      {
+        entityType: "haccp_day_settings",
+        entityId: str(f, "establishmentId"),
+        action: "haccp_day_settings.closed_days",
+        label: "les jours d'ouverture",
+      },
+      f,
+    );
+    if (autre) throw new HaccpError(autre);
     const planning = str(f, "mode") !== "fixe";
     await saveClosedWeekdays(ctx, str(f, "establishmentId"), planning ? null : f.getAll("closed").map(Number));
     return "Enregistré.";
