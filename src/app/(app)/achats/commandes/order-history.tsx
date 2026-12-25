@@ -5,7 +5,7 @@
  * les autres arrivent juste après l'ouverture (useStaged).
  */
 import Link from "next/link";
-import { ChevronRight, Clock, Mail } from "lucide-react";
+import { Camera, ChevronRight, Clock, Mail } from "lucide-react";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -23,6 +23,8 @@ export interface OrderRowView {
   /** « À transmettre » / « E-mail non parti » (téléphone), sinon null. */
   transmit: string | null;
   mailTo: string | null;
+  /** Bon de livraison photographié ou joint. */
+  photo: boolean;
   when: { kind: "received" | "cancelled" | "planned"; text: string; late: boolean };
   badge: { tone: Tone; label: string };
   invoiceMissing: boolean;
@@ -30,7 +32,14 @@ export interface OrderRowView {
   phoneStatus: string;
 }
 
-export function OrderHistory({ groups }: { groups: { day: string; label: string; rows: OrderRowView[] }[] }) {
+export function OrderHistory({
+  groups,
+  toPhoto = false,
+}: {
+  groups: { day: string; label: string; rows: OrderRowView[] }[];
+  /** Onglet « Bons en photo » : la commande s'ouvre sur son bon. */
+  toPhoto?: boolean;
+}) {
   const total = groups.reduce((a, g) => a + g.rows.length, 0);
   const n = useStaged(total, 25, 100);
   let left = n;
@@ -49,7 +58,7 @@ export function OrderHistory({ groups }: { groups: { day: string; label: string;
             {g.rows.map((r) => (
               <li key={r.id} className="border-b border-border last:border-0">
                 <Link
-                  href={`/achats/commandes/${r.id}`}
+                  href={`/achats/commandes/${r.id}${toPhoto ? "#bon-de-livraison" : ""}`}
                   className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:grid-cols-[auto_minmax(0,1fr)_13rem_7rem_6rem_1rem] touch-manipulation"
                   data-order-row={r.status}
                 >
@@ -61,6 +70,7 @@ export function OrderHistory({ groups }: { groups: { day: string; label: string;
                       {r.mailTo !== null && (
                         <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${r.mailTo}`} />
                       )}
+                      {r.photo && <Camera className="ml-1 inline h-3 w-3" aria-label="bon de livraison en photo" />}
                     </p>
                     {/* Sur sa propre ligne : à la fin de la précédente, « À transmettre » était coupé sur tous les téléphones. */}
                     {r.transmit && (

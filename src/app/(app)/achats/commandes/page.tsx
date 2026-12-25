@@ -8,7 +8,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders-commun";
-import { listOrders, orderCounts } from "@/lib/services/purchasing/orders-lecture";
+import { listOrders, orderCounts, ordersWithNotePhoto } from "@/lib/services/purchasing/orders-lecture";
 import { listOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { formatEUR } from "@/lib/finance";
@@ -34,6 +34,7 @@ const TABS = [
   { key: "a_recevoir", label: "À recevoir" },
   { key: "received", label: "Livrées" },
   { key: "cancelled", label: "Annulées" },
+  { key: "bon", label: "Bons en photo" },
 ] as const;
 // Formateurs créés une fois (et non à chaque ligne) : l'historique peut compter des milliers de commandes.
 const SHORT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -68,7 +69,7 @@ export default async function OrdersPage({
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
   const showAll = sp.tout === "1" || !!q;
   const shown = ordersShown(sp.n);
-  const [all, counts, templates, logos] = await Promise.all([
+  const [all, counts, templates, logos, photographed] = await Promise.all([
     listOrders(s.ctx, scope.establishmentIds, {
       status: status || undefined,
       byDate: true,
@@ -77,6 +78,7 @@ export default async function OrdersPage({
     orderCounts(s.ctx, scope.establishmentIds),
     listOrderTemplates(s.ctx, scope.establishmentIds),
     suppliersWithLogo(s.ctx),
+    ordersWithNotePhoto(s.ctx, scope.establishmentIds),
   ]);
   const truncated = !showAll && all.length > shown;
   const listed = truncated ? all.slice(0, shown) : all;
@@ -99,6 +101,7 @@ export default async function OrdersPage({
     a_recevoir: counts.sent + counts.confirmed,
     received: counts.received,
     cancelled: counts.cancelled,
+    bon: photographed.size,
   };
   const qs = (k: string) => {
     const p = new URLSearchParams();
@@ -177,7 +180,7 @@ export default async function OrdersPage({
       </form>
       {!orders.length ? (
         <EmptyState
-          title={q ? "Aucune commande ne correspond" : "Aucune commande"}
+          title={q ? "Aucune commande ne correspond" : status === "bon" ? "Aucun bon en photo" : "Aucune commande"}
           action={
             canManage ? (
               <Link href="/achats/catalogue" className={buttonClass("secondary", "sm")}>
@@ -189,6 +192,7 @@ export default async function OrdersPage({
       ) : (
         <div className="space-y-6" data-order-history>
           <OrderHistory
+            toPhoto={status === "bon"}
             groups={[...groups].map(([d, list]) => ({
               day: d,
               label: heading(d, today),
@@ -211,6 +215,7 @@ export default async function OrdersPage({
                     .filter(Boolean)
                     .join(" · "),
                   transmit: transmit ? ORDER_MAIL_LABELS[transmit.kind] : null,
+                  photo: photographed.has(o.id),
                   mailTo: mail?.kind === "parti" ? mail.to : null,
                   when:
                     st === "received"
