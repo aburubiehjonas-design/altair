@@ -6,6 +6,8 @@ import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import {
   applyPendingPriceLines,
+  assignReceivedPriceList,
+  PENDING_MAX,
   createEstablishmentPriceListInbox,
   createGroupPriceListInbox,
   disableEstablishmentPriceListInbox,
@@ -224,8 +226,10 @@ describe("Mercuriales reçues par e-mail", () => {
       .from(schema.priceListMails)
       .where(eq(schema.priceListMails.inboxId, v.id));
     expect(mails.map((x) => x.status).sort()).toEqual(["illisible", "sans_piece", "traite"]);
-    const [rc] = await receivedPriceLists(C.ctx);
-    expect(rc).toMatchObject({ status: "fournisseur_inconnu", applied: 0 });
+    const seenC = await receivedPriceLists(C.ctx);
+    // La pièce illisible est signalée (C03-199), l'e-mail sans pièce jointe ne dérange personne.
+    expect(seenC.map((x) => x.status).sort()).toEqual(["erreur", "fournisseur_inconnu"]);
+    expect(seenC.find((x) => x.status === "erreur")).toMatchObject({ mailStatus: "illisible", hasFile: true });
     // Les établissements du groupe voient l'adresse du groupe.
     expect((await establishmentPriceListInboxes(A.ctx, estA)).groups.map((g) => g.label)).toEqual(["Groupe Mer"]);
   });
@@ -333,5 +337,116 @@ describe("Mercuriales reçues par e-mail", () => {
     expect(await faits()).toHaveLength(2);
     expect((await db.select().from(M).where(eq(M.id, row!.id)))[0]).toMatchObject({ status: "traite", error: null });
     expect(await mailsToRead(entete, new Date(plusTard.getTime() + 3_600_000))).toEqual([false]);
+  });
+
+  it("plusieurs pièces : toutes les mercuriales lues, une par pièce, une seule fois (C03-198)", async () => {
+    await db.update(schema.suppliers).set({ email: "contact@martin-mer.fr" }).where(eq(schema.suppliers.id, supA));
+    const before = (await receivedPriceLists(A.ctx, 200)).length;
+    const file = (fileName: string, text: string) => ({ ...csv(text), fileName });
+    const m = mail(`boite+m-${groupToken}@gmail.com`, {
+      date: new Date("2026-12-22T07:00:00Z"),
+      attachments: [
+        file("conditions.csv", "Conditions générales de vente\n"),
+        file("saumons.csv", "Produit;Prix HT\nSaumon;22,10\n"),
+        file("bars.csv", "Produit;Prix HT\nBar de ligne;46,00\n"),
+      ],
+    });
+    const now = new Date("2026-12-22T08:00:00Z");
+    await processPriceListMail(m, now);
+    expect(await offerPrice(A.org.id, saumonA)).toBe("22.100000");
+    expect(await offerPrice(A.org.id, barA)).toBe("46.000000");
+    const seen = await receivedPriceLists(A.ctx, 200);
+    expect(seen).toHaveLength(before + 2);
+    expect(
+      seen
+        .filter((x) => x.receivedAt.getTime() === m.date.getTime())
+        .map((x) => x.fileName)
+        .sort(),
+    ).toEqual(["bars.csv", "saumons.csv"]);
+    await processPriceListMail(m, now);
+    expect(await receivedPriceLists(A.ctx, 200)).toHaveLength(before + 2);
+  });
+
+  it("deuxième pièce en cours ailleurs : l'e-mail reste à relire tant qu'elle n'est pas finie (C03-198)", async () => {
+    const M = schema.priceListMails;
+    const m = mail(`boite+m-${groupToken}@gmail.com`, {
+      attachments: [
+        { ...csv("Produit;Prix HT\nSaumon;22,20\n"), fileName: "a.csv" },
+        { ...csv("Produit;Prix HT\nBar de ligne;46,20\n"), fileName: "b.csv" },
+      ],
+    });
+    const t0 = new Date();
+    const [grp] = await db.select().from(schema.priceListInboxes).where(eq(schema.priceListInboxes.token, groupToken));
+    const inboxId = grp!.id;
+    await db.insert(M).values({
+      inboxId,
+      messageId: `${m.messageId}#2`,
+      receivedAt: t0,
+      status: "erreur",
+      error: "essai 1",
+      createdAt: t0,
+    });
+    const entete = [{ messageId: m.messageId, tokens: [groupToken] }];
+    await processPriceListMail(m, new Date(t0.getTime() + 60_000));
+    expect(await mailsToRead(entete, new Date(t0.getTime() + 60_000))).toEqual([true]);
+    const plusTard = new Date(t0.getTime() + 31 * 60_000);
+    await processPriceListMail(m, plusTard);
+    const rows = await db.select().from(M).where(eq(M.inboxId, inboxId));
+    expect(rows.filter((r) => r.messageId.startsWith(m.messageId)).map((r) => r.status)).toEqual(["traite", "traite"]);
+    expect(await mailsToRead(entete, plusTard)).toEqual([false]);
+  });
+
+  it("tarif de plus de 300 lignes : celles des produits du restaurant sont gardées d'abord (C03-200)", async () => {
+    const unknown = Array.from({ length: PENDING_MAX + 20 }, (_, i) => `Article inconnu ${i + 1};5,00`);
+    await processPriceListMail(
+      mail(`boite+m-${groupToken}@gmail.com`, {
+        senderVerified: false,
+        date: new Date("2026-12-23T07:00:00Z"),
+        attachments: [csv(`Produit;Prix HT\n${unknown.join("\n")}\nSaumon;23,00\n`)],
+      }),
+      new Date("2026-12-23T08:00:00Z"),
+    );
+    const r = (await receivedPriceLists(A.ctx, 200)).find((x) => x.pending.length === PENDING_MAX)!;
+    expect(r.pending[0]).toMatchObject({ itemId: saumonA, reason: "non_verifie" });
+  });
+
+  it("pièce trop lourde signalée ; image de signature ou simple réponse, non (C03-199)", async () => {
+    const [box] = await db
+      .insert(schema.priceListInboxes)
+      .values({ establishmentId: estB, token: "lourd234" })
+      .returning();
+    const to = "boite+m-lourd234@gmail.com";
+    const count = async () => (await receivedPriceLists(B.ctx, 200)).filter((x) => x.status === "erreur").length;
+    const before = await count();
+    await processPriceListMail(mail(to));
+    const logo = { fileName: "logo.png", mime: "image/png", size: 30_000, content: new Uint8Array(30_000) };
+    await processPriceListMail(mail(to, { attachments: [logo] }));
+    expect(await count()).toBe(before);
+    await processPriceListMail(
+      mail(to, { date: new Date("2026-12-24T07:00:00Z"), tooHeavy: { fileName: "catalogue.pdf" } }),
+    );
+    expect(await count()).toBe(before + 1);
+    expect((await receivedPriceLists(B.ctx, 200)).find((x) => x.mailError === "trop_lourd")).toMatchObject({
+      fileName: "catalogue.pdf",
+      hasFile: false,
+    });
+    await db.delete(schema.priceListInboxes).where(eq(schema.priceListInboxes.id, box!.id));
+  });
+
+  it("fournisseur inconnu : choisi à la main, le fichier déjà reçu est relu et attend une vérification (C03-201)", async () => {
+    const supC = (await createSupplier(C.ctx, { name: "Marée Bleue" })).id;
+    await createProduct(C.ctx, { name: "Saumon", unit: "kg", category: "food", defaultSupplierId: supC });
+    const r = (await receivedPriceLists(C.ctx, 200)).find((x) => x.status === "fournisseur_inconnu")!;
+    await expect(assignReceivedPriceList({ ...C.ctx, role: "viewer" }, r.id, supC)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    await expect(assignReceivedPriceList(C.ctx, r.id, supA)).rejects.toThrow("Fournisseur introuvable");
+    await expect(assignReceivedPriceList(A.ctx, r.id, supA)).rejects.toThrow("introuvable");
+    expect(await assignReceivedPriceList(C.ctx, r.id, supC)).toEqual({ pending: 1 });
+    const after = (await receivedPriceLists(C.ctx, 200)).find((x) => x.id === r.id)!;
+    expect(after).toMatchObject({ status: "a_verifier", supplierName: "Marée Bleue", applied: 0 });
+    expect(after.pending).toMatchObject([{ itemName: "Saumon", reason: "non_verifie" }]);
+    await expect(assignReceivedPriceList(C.ctx, r.id, supC)).rejects.toThrow("déjà connu");
+    expect(await applyPendingPriceLines(C.ctx, r.id, [after.pending[0]!.line])).toMatchObject({ applied: 1, left: 0 });
   });
 });
