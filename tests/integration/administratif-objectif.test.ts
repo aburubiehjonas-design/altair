@@ -9,6 +9,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   goalToPlanning,
   monthReview,
+  monthGoal,
   objectiveMonth,
   saveObjective,
   weekReview,
@@ -86,12 +87,14 @@ describe("Objectif du mois", () => {
       closures: [{ from: "2027-02-01", to: "2027-02-06", label: "Travaux" }],
     });
     const o = await objectiveMonth(A.ctx, est, "2027-02", TODAY);
+    expect(await monthGoal(A.ctx, est, "2027-02", TODAY)).toEqual(o.goal);
     // Vingt-quatre jours hors dimanche, moins six jours de travaux.
     expect(o.openDays).toBe(18);
     await db.delete(h).where(eq(h.establishmentId, est));
   });
   it("un montant TTC suffit : HT d'après la TVA des ventes, jours, couverts", async () => {
     expect((await objectiveMonth(A.ctx, est, "2026-12", TODAY)).goal).toBeNull();
+    expect(await monthGoal(A.ctx, est, "2026-12", TODAY)).toBeNull();
     await saveObjective(A.ctx, est, { month: "2026-12", revenueTtc: "33 000", covers: "" }, TODAY);
     const o = await objectiveMonth(A.ctx, est, "2026-12", TODAY);
     expect(o.goal).toMatchObject({ ttc: "33000.00", source: "tape", covers: 1500 });
@@ -107,6 +110,7 @@ describe("Objectif du mois", () => {
   it("mois préparé longtemps à l'avance : les 8 dernières semaines connues servent (C05-027)", async () => {
     await saveObjective(A.ctx, est, { month: "2027-05", revenueTtc: "33 000", covers: "" }, TODAY);
     const o = await objectiveMonth(A.ctx, est, "2027-05", TODAY);
+    expect(await monthGoal(A.ctx, est, "2027-05", TODAY)).toEqual(o.goal);
     expect(o).toMatchObject({ profileKnown: true, canConvert: true, recentAverage: "22.00" });
     expect(o.goal).toMatchObject({ ht: "30000.00", covers: 1500 });
     // Fermé le dimanche : cinq dimanches en mai 2027.
