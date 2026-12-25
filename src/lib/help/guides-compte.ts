@@ -607,7 +607,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le nom de la personne.",
       "Tout en bas de sa fiche, touchez « Lui transférer la direction ».",
-      "Confirmez : elle devient propriétaire et vous restez administrateur.",
+      "Tapez votre mot de passe et confirmez : elle devient propriétaire et vous restez administrateur.",
     ],
     tip: "La personne doit s'être déjà connectée une fois. Seul le propriétaire du compte voit ce bouton.",
     href: "/administration/membres",
