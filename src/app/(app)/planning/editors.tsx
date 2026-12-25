@@ -368,7 +368,10 @@ export function DuplicateWeekButton({ c, week }: { c: Ctx; week: string }) {
         {dp ? "Copie…" : "Dupliquer la semaine précédente"}
       </button>
       {ds.message && (
-        <p className={cn("px-2.5 pb-1 text-xs", ds.status === "success" ? "text-success" : "text-danger")}>
+        <p
+          role={ds.status === "error" ? "alert" : "status"}
+          className={cn("px-2.5 pb-1 text-xs", ds.status === "success" ? "text-success" : "text-danger")}
+        >
           {ds.message}
         </p>
       )}
@@ -575,7 +578,12 @@ export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; 
         </Button>
       </div>
       {s.message && (
-        <p className={s.status === "success" ? "text-xs text-success" : "text-xs text-danger"}>{s.message}</p>
+        <p
+          role={s.status === "error" ? "alert" : "status"}
+          className={s.status === "success" ? "text-xs text-success" : "text-xs text-danger"}
+        >
+          {s.message}
+        </p>
       )}
     </form>
   );
@@ -905,7 +913,11 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
         </span>
         {label}
       </button>
-      {s.status === "error" && <p className="text-xs text-danger">{s.message}</p>}
+      {s.status === "error" && (
+        <p role="alert" className="text-xs text-danger">
+          {s.message}
+        </p>
+      )}
     </form>
   );
 }
@@ -929,7 +941,11 @@ export function DeleteTemplateButton({ c, id, name }: { c: Ctx; id: string; name
       <Button type="submit" size="sm" variant="ghost" disabled={p}>
         Supprimer
       </Button>
-      {s.status === "error" && <p className="text-xs text-danger">{s.message}</p>}
+      {s.status === "error" && (
+        <p role="alert" className="text-xs text-danger">
+          {s.message}
+        </p>
+      )}
     </form>
   );
 }

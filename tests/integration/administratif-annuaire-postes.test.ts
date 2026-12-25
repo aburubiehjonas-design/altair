@@ -353,6 +353,23 @@ describe("fiches de poste", () => {
     expect(await sendSheetWithContract(A.ctx, id, db, next!.id)).toBeNull();
     expect(await sendSheetWithContract(A.ctx, id, db, now!.id)).toBe("Serveur");
   });
+  it("avenant : la fiche part si le poste change, pas pour un changement d'heures (C05-103)", async () => {
+    const id = await hire("Lou", "Serveur", "lou@exemple.test");
+    const K = schema.employeeContracts;
+    const [first] = await db.select().from(K).where(eq(K.employeeId, id));
+    const amend = async (from: typeof first, change: Partial<NonNullable<typeof first>>) => {
+      const { id: amendsId, ...rest } = from!;
+      const [row] = await db
+        .insert(K)
+        .values({ ...rest, ...change, amendsId })
+        .returning();
+      return row!;
+    };
+    const hours = await amend(first, { startDate: "2031-01-01", weeklyHours: "30" });
+    expect(await sendSheetWithContract(A.ctx, id, db, hours.id)).toBeNull();
+    const post = await amend(hours, { startDate: "2031-02-01", position: "Caviste" });
+    expect(await sendSheetWithContract(A.ctx, id, db, post.id)).toBe("Caviste");
+  });
   it("envoi groupé : une adresse refusée n'arrête pas les autres et ne passe pas pour envoyée (C05-044)", async () => {
     const f = {
       establishmentId: est,

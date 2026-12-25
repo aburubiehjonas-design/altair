@@ -12,14 +12,8 @@ import {
   reportIssue,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
-import {
-  addQuote,
-  attachInvoice,
-  decideQuote,
-  detachInvoice,
-  releaseQuote,
-  withdrawQuote,
-} from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
+import { attachInvoice, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";

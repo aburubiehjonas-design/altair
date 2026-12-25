@@ -423,6 +423,10 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       feedback_testers: "testeurs",
       envois_uniques: "formulaires déjà envoyés",
       change_marks: "témoins de modification",
+      billing_accounts: "offre et période gratuite ALTAIR",
+      billing_subscriptions: "abonnements à ALTAIR",
+      billing_mandates: "mandats de prélèvement ALTAIR",
+      billing_invoices: "factures ALTAIR",
     },
   },
 ];

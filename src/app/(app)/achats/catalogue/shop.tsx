@@ -2108,7 +2108,11 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
                 <Badge tone="neutral">Brouillon</Badge>
               )}
             </Link>
-            {r.error && <p className="mt-1 px-1 text-xs text-danger">{r.error}</p>}
+            {r.error && (
+              <p role="alert" className="mt-1 px-1 text-xs text-danger">
+                {r.error}
+              </p>
+            )}
             {r.number && !r.mail?.emailed && (
               <div className="mt-2 flex flex-wrap items-center gap-2 px-1" data-cart-transmit-actions>
                 <span className="text-xs text-muted">{MAIL_REASON[r.mail?.reason ?? "aucun"]}</span>

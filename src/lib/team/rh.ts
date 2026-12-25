@@ -267,9 +267,11 @@ const daysFr = (v: D) => `${v.toDecimalPlaces(1).toString().replace(".", ",")} j
 export function watchItems(
   list: readonly WatchEmployee[],
   today: string,
-  opts: { sensitive: boolean; yearEndBank: boolean },
+  opts: { sensitive: boolean; yearEndBank: boolean; establishmentId?: string },
 ): WatchItem[] {
   const out: WatchItem[] = [];
+  // Ces pages montrent un seul restaurant : sans lui dans l'adresse, elles ouvraient le premier du compte (C08-176).
+  const at = opts.establishmentId ? `?e=${opts.establishmentId}` : "";
   const fiche = (id: string) => `/equipe/${id}`;
   for (const e of list) {
     const c = e.contract,
@@ -427,7 +429,7 @@ export function watchItems(
       severity: "orange",
       title: "Soldes de congés à confirmer",
       detail: `${plural(doubtful.length, "salarié")} avec plus d'une année de reliquat (${names(doubtful)}) : reprendre les soldes du dernier bulletin`,
-      href: doubtful.length === 1 ? `/equipe/conges/${doubtful[0]!.id}#solde-bulletin` : "/equipe/conges",
+      href: doubtful.length === 1 ? `/equipe/conges/${doubtful[0]!.id}#solde-bulletin` : `/equipe/conges${at}`,
       action: "Congés",
     });
   const cpLeft = list.filter((e) => e.contract && !e.cpToConfirm && e.cpPrevBalance && new D(e.cpPrevBalance).gt(0));
@@ -439,7 +441,7 @@ export function watchItems(
       severity: "orange",
       title: `CP N-1 à solder avant le ${frShort(end)}`,
       detail: `${plural(cpLeft.length, "salarié")} · ${daysFr(sum)} au total`,
-      href: "/rh/conges",
+      href: `/rh/conges${at}`,
       action: "Congés",
     });
   }
@@ -451,7 +453,7 @@ export function watchItems(
         severity: "bleu",
         title: "Bande d'heures ≠ 0 au 31/12",
         detail: `${plural(bank.length, "salarié")} · à remettre à 0 ou reporter`,
-        href: "/rh/bande-heures",
+        href: `/rh/bande-heures${at}`,
         action: "Bande",
       });
   }

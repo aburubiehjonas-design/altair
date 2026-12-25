@@ -17,7 +17,7 @@ import {
 } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import { connection } from "@/lib/services/finance/pennylane";
+import { connection } from "@/lib/services/finance/pennylane-commun";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 /**

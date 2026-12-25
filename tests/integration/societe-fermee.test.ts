@@ -11,7 +11,7 @@ import {
   pushToHaccpTablets,
   saveNativePushSubscription,
 } from "@/lib/services/core/notification-center";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import { clearPublicAllergensCache, publicAllergenMenu, setAllergenPage } from "@/lib/services/haccp/allergen-matrix";
 import { createSensor, ingestSensorReading, SensorAuthError } from "@/lib/services/haccp/haccp-sensors";

@@ -49,7 +49,7 @@ import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { garder } from "@/lib/web/saisie-fusion";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
+import { getPennylaneSettings } from "@/lib/services/finance/pennylane-connexion";
 import { listAccounts, listRules } from "@/lib/services/finance/bank";
 import { listPlanItems, statementHistory } from "@/lib/services/finance/bank-tresorerie";
 import { findDuplicates } from "@/lib/pennylane/duplicates";

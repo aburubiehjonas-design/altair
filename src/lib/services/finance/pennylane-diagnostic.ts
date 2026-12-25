@@ -20,7 +20,7 @@ import {
   type CheckResult,
   type Diagnostic,
 } from "@/lib/pennylane/diagnostic";
-import { connection, mergeConfig } from "@/lib/services/finance/pennylane";
+import { connection, mergeConfig } from "@/lib/services/finance/pennylane-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 
 /** Pause entre deux appels : Pennylane accepte 25 requêtes toutes les 5 secondes par jeton. */

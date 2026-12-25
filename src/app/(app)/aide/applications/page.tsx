@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { ArrowUpRight, ChevronDown, Globe, KeyRound, QrCode, Tablet } from "lucide-react";
@@ -7,7 +8,7 @@ import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { STORE_APPS, type StoreAppDef } from "@/lib/pwa/store-apps";
 import { fr, frNode } from "@/lib/site/typo";
-import { STORES } from "@/lib/site/stores";
+import { STORES, storeForUserAgent, type StoreId } from "@/lib/site/stores";
 import { storeAppIcon } from "@/components/site/stores";
 import { InstallSteps } from "@/components/shell/install-hint";
 import { Img } from "@/components/ui/img";
@@ -44,7 +45,41 @@ function siteUrl(): string | null {
   );
 }
 
-function StoreButtons({ app }: { app: StoreAppDef }) {
+/**
+ * Sur un téléphone reconnu, un seul gros bouton : celui de sa boutique (tour 56). L'autre reste en petit, pour qui prépare
+ * le téléphone d'un collègue. Sur ordinateur, et sur un iPad qui se présente comme un Mac, les deux.
+ */
+function StoreButtons({ app, phone }: { app: StoreAppDef; phone: StoreId | null }) {
+  const mine = STORES.find((s) => s.id === phone && s.appUrl);
+  if (mine)
+    return (
+      <div className="flex w-full items-center gap-2" data-store-mine={mine.id}>
+        <a
+          href={mine.appUrl!(app.bundleId)}
+          target="_blank"
+          rel="noopener"
+          data-store-app={`${mine.id}:${app.code}`}
+          aria-label={`Installer ALTAIR ${app.shortName} depuis ${mine.name}`}
+          className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-btn bg-fg px-4 text-body font-semibold text-white shadow-xs hover:brightness-125"
+        >
+          Installer
+          <ArrowUpRight className="h-4 w-4 opacity-60" aria-hidden />
+        </a>
+        {STORES.filter((s) => s.id !== mine.id && s.appUrl).map((s) => (
+          <a
+            key={s.id}
+            href={s.appUrl!(app.bundleId)}
+            target="_blank"
+            rel="noopener"
+            data-store-app={`${s.id}:${app.code}`}
+            aria-label={`ALTAIR ${app.shortName} pour ${s.devices}, sur ${s.name}`}
+            className="flex min-h-11 shrink-0 items-center px-2 text-sm text-muted underline underline-offset-2"
+          >
+            Pour {s.devices}
+          </a>
+        ))}
+      </div>
+    );
   return (
     <div className="flex flex-wrap gap-2">
       {STORES.map((s) =>
@@ -85,6 +120,7 @@ export default async function AppsPage() {
     (d) => hasPermission(s.ctx, d.perm) && !(s.org && pathHidden(d.href, viewOf(s.org))),
   );
   const base = siteUrl();
+  const phone = storeForUserAgent((await headers()).get("user-agent"));
   const apps = ORDER.map((c) => STORE_APPS.find((a) => a.code === c)).filter((a): a is StoreAppDef => !!a);
   const qrs = new Map<string, string>();
   if (base)
@@ -133,7 +169,7 @@ export default async function AppsPage() {
                     </p>
                   )}
                   <div className="mt-auto flex items-end justify-between gap-3">
-                    <StoreButtons app={a} />
+                    <StoreButtons app={a} phone={phone} />
                     {qr && (
                       <figure className="hidden shrink-0 text-center lg:block" data-store-qr={a.code}>
                         <div

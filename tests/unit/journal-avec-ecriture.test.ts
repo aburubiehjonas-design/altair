@@ -17,7 +17,7 @@ const RAISONS: Record<string, string> = {
   "core/auth.ts login": "essais ratés comptés à part ; compte et session écrits dans leur propre transaction",
   "marketing/google-posts-brouillons.ts generateGooglePostDrafts":
     "les deux lignes parlent de deux établissements ou de deux étapes",
-  "marketing/social-connexion.ts saveMetaConnection": "appel à Meta entre l'enregistrement et le résultat",
+  "marketing/social-connexion.ts saveMetaConnectionUneFois": "appel à Meta entre l'enregistrement et le résultat",
   "marketing/social-connexion.ts activeConnection": "Instagram retrouvé seul : la ligne ne fait que le signaler",
   "marketing/social-envoi.ts runSocialPublisher": "appels à Meta entre les étapes",
   "purchasing/supplier-package.ts importSupplierPackage":

@@ -200,7 +200,7 @@ export const NOT_EUROS = [
   "google_posts.ai_cost_usd",
 ];
 /** Compteurs par jour (aucune ligne « créée » par une personne). */
-export const NO_DATE_OK = ["booking_button_clicks", "review_qr_scans"];
+export const NO_DATE_OK = ["booking_button_clicks", "review_qr_scans", "billing_counters"];
 export const MONEY_COLUMN = "(amount|price|cost|total|_ht$|_ttc$|salary|fee|budget)";
 
 /**

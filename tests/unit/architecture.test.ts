@@ -28,6 +28,10 @@ const NO_PERMISSION: Record<string, string> = {
   "google-posts-envoi.ts":
     "passe du planificateur ; « publier maintenant » passe par publishGooglePostNow (google-posts), qui vérifie marketing.manage",
   "social-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une légende",
+  "pennylane-synchro.ts":
+    "étapes internes de la lecture Pennylane, lancées par runPennylaneSync (pennylane) ; à la main, syncPennylane vérifie bank.manage",
+  "maintenance-repairs-commun.ts":
+    "interne : passage de la panne en réparation, dans la transaction d'un devis (maintenance-devis), qui vérifie maintenance.manage ou maintenance.approve",
   "pennylane-write.ts": "droit pennylane.write vérifié par target (pennylane-write-commun)",
   "pennylane-write-commandes.ts": "droit pennylane.write vérifié par target (pennylane-write-commun)",
   "pennylane-write-creation.ts": "droit pennylane.write vérifié par establishmentTarget (pennylane-write-commun)",
