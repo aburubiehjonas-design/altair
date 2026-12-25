@@ -192,12 +192,14 @@ const KEPT_DAYS = new LectureGardee<readonly WorkedDay[]>((v) => v.length, 60_00
  * Minutes de chaque journée de l'année. L'équipe entière n'est recalculée que si un shift, un pointage ou une absence de ces
  * salariés a changé (audit vitesse 360°, lot 6 : 34 000 lignes relues à chaque ouverture de la page).
  */
-async function workedDays(ctx: AccessContext, employeeIds: string[], from: string, to: string, dbx: DB) {
+export async function workedDays(ctx: AccessContext, employeeIds: string[], from: string, to: string, dbx: DB) {
   const load = () => workedDaysUncached(ctx, employeeIds, from, to, dbx);
   if (dbx !== defaultDb || employeeIds.length < 2) return load();
   const s = schema.shifts,
     c = schema.clockEvents,
     a = schema.planningAbsences,
+    e = schema.employees,
+    k = schema.employeeContracts,
     org = ctx.organizationId;
   return KEPT_DAYS.lire(
     `${org}|${[...employeeIds].sort().join(",")}|${from}|${to}`,
@@ -216,6 +218,9 @@ async function workedDays(ctx: AccessContext, employeeIds: string[], from: strin
           table: a,
           where: and(eq(a.organizationId, org), inArray(a.employeeId, employeeIds), gte(a.date, from), lte(a.date, to)),
         },
+        // Un départ aussi : sortie des effectifs et fin du dernier contrat (C02-179).
+        { table: e, where: and(eq(e.organizationId, org), inArray(e.id, employeeIds)) },
+        { table: k, where: and(eq(k.organizationId, org), inArray(k.employeeId, employeeIds)) },
       ]),
     load,
   );

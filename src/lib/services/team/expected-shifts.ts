@@ -43,8 +43,9 @@ const clockHalf = sql`case when (ck.at at time zone 'Europe/Paris')::time >= '05
  * ou un service validé par le responsable compte comme avant.
  *
  * Même règle après un départ (C02-179) : un service resté au planning après la fin du dernier contrat d'un salarié sorti des
- * effectifs n'est pas attendu. Ses heures prévues partaient sinon dans la préparation de la paie. Tant que la sortie n'est pas
- * faite (CDD terminé dont la suite n'est pas encore saisie), le service reste compté.
+ * effectifs n'est pas attendu. Ses heures prévues partaient sinon dans la préparation de la paie. Un CDD terminé sort des
+ * effectifs dès le lendemain, même si la personne continue sans que la suite soit saisie : `shiftAfterLeaving` retrouve ces
+ * services, signalés en fin de mois, et ils comptent de nouveau dès que le contrat est ajouté.
  */
 export const expectedShift = (): SQL => EXPECTED;
 const EXPECTED = fixed(
@@ -63,6 +64,14 @@ const EXPECTED = fixed(
     and (not ${leftBefore(sql`${S.employeeId}`, sql`${S.date}`)}
       or exists (select 1 from ${C} ck where ck.employee_id = ${S.employeeId} and ck.day = ${S.date}
         and ck.status <> 'annule'))))`,
+);
+
+/** Service écarté parce que le salarié est parti : ni validé ni pointé, après son dernier contrat (C02-181). */
+export const shiftAfterLeaving = (): SQL => AFTER_LEAVING;
+const AFTER_LEAVING = fixed(
+  sql`(${S.validatedAt} is null and ${leftBefore(sql`${S.employeeId}`, sql`${S.date}`)}
+    and not exists (select 1 from ${C} ck where ck.employee_id = ${S.employeeId} and ck.day = ${S.date}
+      and ck.status <> 'annule'))`,
 );
 
 /**

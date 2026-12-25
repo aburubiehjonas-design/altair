@@ -127,6 +127,8 @@ export type CheckInput = {
   absentClocked?: { name: string; days: string[] }[];
   noShows: { name: string; count: number }[];
   withoutContract: { id: string; name: string }[];
+  /** Services passés ni pointés ni validés, après la fin du dernier contrat : hors du compte (C02-181). */
+  afterEnd?: { id: string; name: string; days: string[] }[];
   withoutHours: { id: string; name: string }[];
   /** Sous contrat dans le mois, sans aucune heure ni absence (RH-04) : la ligne est gardée, à vérifier. */
   idle?: { id: string; name: string }[];
@@ -219,6 +221,24 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       title: "Heures sans contrat",
       detail: `${names(i.withoutContract)} : des heures ce mois-ci mais aucun contrat en cours`,
       href: i.withoutContract.length === 1 ? `/equipe/${i.withoutContract[0]!.id}?onglet=contrats` : "/equipe",
+      action: "Contrat",
+    });
+  const afterEnd = (i.afterEnd ?? []).filter((x) => x.days.length);
+  if (afterEnd.length)
+    out.push({
+      key: "apres-contrat",
+      severity: "rouge",
+      title: "Shifts après la fin du contrat",
+      detail: `${afterEnd
+        .slice(0, 6)
+        .map(
+          (x) =>
+            `${x.name} (${x.days.slice(0, 5).map(fr).join(", ")}${x.days.length > 5 ? ` et ${pluriel(x.days.length - 5, "autre")}` : ""})`,
+        )
+        .join(
+          ", ",
+        )}${afterEnd.length > 6 ? ` et ${pluriel(afterEnd.length - 6, "autre")}` : ""} : heures non comptées. Si la personne a travaillé, ajoutez son nouveau contrat ; sinon, supprimez ces shifts`,
+      href: afterEnd.length === 1 ? `/equipe/${afterEnd[0]!.id}?onglet=contrats` : "/equipe?statut=sortis",
       action: "Contrat",
     });
   if (i.withoutHours.length)
