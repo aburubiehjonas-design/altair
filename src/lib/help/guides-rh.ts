@@ -316,7 +316,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Accepter ou refuser une absence",
     steps: [
-      "Lisez la demande : les dates, le motif et le compteur de congés.",
+      "Lisez la demande : les dates, le motif, le compteur de congés et les collègues de la même équipe déjà absents.",
       "Touchez « Accepter » ou « Refuser ».",
       "Une absence acceptée se pose toute seule sur le planning, et le salarié est prévenu.",
     ],
