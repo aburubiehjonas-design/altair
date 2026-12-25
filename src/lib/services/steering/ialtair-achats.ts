@@ -17,6 +17,7 @@ import {
   estFamille,
   fournisseursDemandes,
   ligneCorrespond,
+  quantiteACommander,
   stockDemande,
 } from "@/lib/ialtair/filtres";
 import { borneEcrite } from "@/lib/ialtair/bornes";
@@ -850,9 +851,11 @@ export async function stockDuProduit(d: Demande): Promise<Bloc | null> {
   const bas = rangs.filter(({ r }) => ETATS[r.status]).length;
   return blocChiffres("stock", d, null, {
     ...base,
-    texte: seul
-      ? `${nomme(seul)} : il reste environ ${dit(seul)}.${ETATS[seul.r.status] ? ` ${ETATS[seul.r.status]}.` : ""}`
-      : `${pluriel(rangs.length, "produit trouvé", "produits trouvés")} pour « ${mot} »${bas ? `, dont ${bas} à recommander` : ""}.`,
+    texte: `${quantiteACommander(d.texte) ? "Je ne calcule pas la quantité à commander : elle dépend de vos ventes à venir. " : ""}${
+      seul
+        ? `${nomme(seul)} : il reste environ ${dit(seul)}.${ETATS[seul.r.status] ? ` ${ETATS[seul.r.status]}.` : ""}`
+        : `${pluriel(rangs.length, "produit trouvé", "produits trouvés")} pour « ${mot} »${bas ? `, dont ${bas} à recommander` : ""}.`
+    }`,
     certitude: "partielle",
     tableau: {
       colonnes: ["Produit", "Reste", "Minimum", "État"],

@@ -84,6 +84,24 @@ function jugerTaux(quoi: string | undefined, pct: string): Calcul | null {
 }
 
 const REGLES: readonly Regle[] = [
+  // « Mon loyer est de 4 500 €, c'est trop ? » : les ventes qu'il faut pour que ce loyer reste au repère.
+  [
+    new RegExp(
+      `^(?=.*(?<= |^)(?:trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup)(?= |$))(?:je (?:paie|paye) |j ai )?(?:un |mon |le )?(?:loyer (?:est |a )?(?:de |a )?${N} ?(?:€|euros?)|${N} ?(?:€|euros?) (?:de |d )loyer)(?: par mois| mensuel| ht)*(?: (?:c est|est ce que c est|est ce|trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup|un peu))*$`,
+    ),
+    (m) => {
+      const loyer = lire((m[1] ?? m[2])!);
+      if (loyer.isZero()) return null;
+      return {
+        titre: `Un loyer de ${eur(loyer)} par mois`,
+        texte: `Tout dépend de vos ventes : il reste au repère courant de 10 % si vous faites au moins ${eur(loyer.times(10))} HT de ventes par mois.`,
+        detail: [
+          "Un repère de la profession, pas une norme : un quartier cher le fait monter.",
+          "Pour votre part réelle, demandez « Mon loyer représente combien du CA ? ».",
+        ],
+      };
+    },
+  ],
   // « Mon coût matière est à 41 %, je fais quoi ? » : ce taux face au repère, puis par où commencer.
   [
     new RegExp(
