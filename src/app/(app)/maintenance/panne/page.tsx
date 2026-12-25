@@ -1,3 +1,4 @@
+import { byNaturalName } from "@/lib/maintenance/choice";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -51,7 +52,7 @@ export default async function ReportIssuePage({
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <Card className="max-w-xl min-w-0">
+        <Card className="max-w-5xl min-w-0">
           {!reg.length && (
             <p className="mb-4 text-sm text-muted">
               {canAdd ? (
@@ -76,6 +77,8 @@ export default async function ReportIssuePage({
               },
               ...reg
                 .filter((r) => !isPremises(r.equipment))
+                // « Frigo 2 » avant « Frigo 10 », sans toucher à l'ordre choisi dans HACCP.
+                .sort((a, b) => a.equipment.position - b.equipment.position || byNaturalName(a.equipment, b.equipment))
                 .map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location })),
             ]}
             known={open.map((i) => ({

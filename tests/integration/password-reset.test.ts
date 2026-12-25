@@ -90,6 +90,23 @@ describe("mot de passe oublié", () => {
     expect((await requestPasswordReset("oubli@test.local", META)).sent).toBe(false);
   });
 
+  it("limite tenue quand les demandes arrivent ensemble, un seul lien valable (C13-128)", async () => {
+    const r = await inviteMember(A.ctx, {
+      name: "Rafale",
+      email: "rafale@test.local",
+      role: "manager",
+      allEstablishments: true,
+    });
+    await acceptInvite(r.token!, PW, META);
+    const essais = await Promise.all(Array.from({ length: 8 }, () => requestPasswordReset("rafale@test.local", META)));
+    expect(essais.filter((x) => x.sent)).toHaveLength(3);
+    const m = (await listMembers(A.ctx)).find((x) => x.email === "rafale@test.local")!;
+    // Deux administrateurs au même instant : un seul des deux liens ouvre le compte.
+    const liens = await Promise.all([memberResetLink(A.ctx, m.id), memberResetLink(A.ctx, m.id)]);
+    const valables = (await Promise.all(liens.map((l) => resetInfo(l.token)))).filter(Boolean);
+    expect(valables).toHaveLength(1);
+  });
+
   it("lien donné par l'administrateur pour un membre déjà connecté", async () => {
     const m = (await listMembers(A.ctx)).find((x) => x.email === "oubli@test.local")!;
     const r = await memberResetLink(A.ctx, m.id);

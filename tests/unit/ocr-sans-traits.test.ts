@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redresse, sansTraits, versPgm, type Gris } from "@/lib/ocr/sans-traits";
+import { auNet, redresse, sansTraits, versPgm, type Gris } from "@/lib/ocr/sans-traits";
 
 // Case de tableau tracée autour d'une « lettre » de 12 × 16 points, sur un papier dont l'ombre va de clair à gris.
 const W = 600,
@@ -40,5 +40,17 @@ describe("Photo remise au propre avant lecture (C03-156)", () => {
   it("fichier PGM lisible par Tesseract", () => {
     const b = versPgm({ width: 2, height: 1, data: new Uint8Array([0, 255]) });
     expect(b.toString("latin1")).toBe("P5\n2 1\n255\n\u0000\u00ff");
+  });
+});
+
+describe("photo floue remise au net (appli Commande, tour 78)", () => {
+  it("un papier uni reste uni, un bord étalé redevient franc", () => {
+    const flat = { width: 9, height: 9, data: new Uint8Array(81).fill(200) };
+    expect([...auNet(flat, 2).data]).toEqual([...flat.data]);
+    const ramp = [200, 200, 200, 200, 170, 130, 90, 60, 60, 60, 60];
+    const edge = { width: 11, height: 3, data: Uint8Array.from([...ramp, ...ramp, ...ramp]) };
+    const row = [...auNet(edge, 2).data].slice(11, 22);
+    expect(row[4]! - row[6]!).toBeGreaterThan(2 * (ramp[4]! - ramp[6]!));
+    expect(edge.data[4]).toBe(170);
   });
 });

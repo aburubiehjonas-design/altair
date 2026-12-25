@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { codeSerre, entrepriseCherchee, montantCherche, rechercheNettoyee } from "@/lib/search/numbers";
+import { typedDay } from "@/lib/search/days";
+import { chiffresTelephone } from "@/lib/format/sans-accent";
+import { changedVisible, hiddenItems, mergeHomeItems, HOME_ITEMS } from "@/lib/home/prefs";
+
+// Audit 360°, chantier 08, tour 39 : numéros, montants et dates écrits de toutes les façons.
+describe("ce qui est tapé ou collé dans la recherche", () => {
+  it.each([
+    ["01‑23‑45‑67‑89", "01-23-45-67-89"],
+    ["« FA-2026-0042 »", "FA-2026-0042"],
+    ["facture n°FA-2026-0042", "facture n° FA-2026-0042"],
+    ["#0042", "0042"],
+    ["tel:+33123456789", "+33123456789"],
+    ["menu\u202f été\n", "menu été"],
+    ["plat n1", "plat n1"],
+  ])("nettoie %s", (tape, propre) => expect(rechercheNettoyee(tape)).toBe(propre));
+
+  it.each(
+    // prettier-ignore
+    ["1593,95", "1 593,95 €", "1.593,95", "1,593.95", "€1593.95", "€ 1 593,95", "1593,95 EUR", "1593,95 eur ttc", "1593€95", "-1593,95", "+1593,95", "- 1 593,95 €", "1’593,95"],
+  )("montant %s", (q) => expect(montantCherche(q)).toBe("1593.95"));
+  it("un euro sans centimes, un seul chiffre de centimes avec la devise", () => {
+    expect(montantCherche("185 €")).toBe("185.00");
+    expect(montantCherche("12,5 €")).toBe("12.50");
+  });
+  it.each(["1593", "1,234", "12.5", "15/12", "1593,950", "lot 1593,95"])("%s n'est pas un montant", (q) =>
+    expect(montantCherche(q)).toBeNull(),
+  );
+
+  it.each(["12345678900012", "123.456.789.00012", "SIRET : 123 456 789 00012", "siret n° 123-456-789-00012"])(
+    "SIRET %s",
+    (q) => expect(entrepriseCherchee(q)).toBe("12345678900012"),
+  );
+  it.each(["123 456 789", "siren 123456789", "FR12123456789", "TVA FR 12 123 456 789"])("SIREN %s", (q) =>
+    expect(entrepriseCherchee(q)).toBe("123456789"),
+  );
+  it.each(["01 23 45 67 89", "tva", "siret", "12345"])("%s ne désigne pas une entreprise", (q) =>
+    expect(entrepriseCherchee(q)).toBeNull(),
+  );
+
+  it("numéro de pièce sans ses séparateurs, jamais un mot ordinaire", () => {
+    for (const q of ["FA20260042", "FA/2026/0042", "fa2026-0042", "FA_2026_0042"])
+      expect(codeSerre(q)).toBe("fa20260042");
+    for (const q of ["boulangerie", "0042", "coca 1.5", "lot12"]) expect(codeSerre(q)).toBeNull();
+  });
+
+  it("téléphone avec des barres, une date reste une date", () => {
+    expect(chiffresTelephone("01/23/45/67/89")).toBe("123456789");
+    expect(chiffresTelephone("23/12/2026")).toBe("");
+  });
+
+  it.each([
+    ["15 12 2026", "2026-12-15"],
+    ["15122026", "2026-12-15"],
+    ["2026/12/15", "2026-12-15"],
+    ["15 / 12 / 2026", "2026-12-15"],
+    ["15dec", "2026-12-15"],
+    ["15 décembre 26", "2026-12-15"],
+    ["mar. 15/12", "2026-12-15"],
+    ["15/12/2026 12h30", "2026-12-15"],
+    ["mardi 15", "2026-12-15"],
+    ["lundi 15", "2027-02-15"],
+    ["le 15", "2026-12-15"],
+    ["le 3", "2027-01-03"],
+  ])("date %s", (q, day) => expect(typedDay(q, "2026-12-25")).toBe(day));
+  it.each(["15", "lundi 32", "le 45", "99122026", "mars 15"])("%s n'est pas une date", (q) =>
+    expect(typedDay(q, "2026-12-25")).toBeNull(),
+  );
+});
+
+describe("« Personnaliser » ouvert sur deux écrans", () => {
+  const all = HOME_ITEMS.map((i) => i.key);
+  const sans = (...keys: string[]) => all.filter((k) => !keys.includes(k));
+  it("le second enregistrement ne remet pas ce que le premier a masqué", () => {
+    const first = mergeHomeItems(null, changedVisible(null, all, sans("bref")));
+    const second = mergeHomeItems(first, changedVisible(first, all, sans("modules")));
+    expect([...hiddenItems(second)].sort()).toEqual(["bref", "modules"]);
+  });
+  it("une case recochée revient bien", () => {
+    const first = mergeHomeItems(null, sans("bref", "jour"));
+    expect(changedVisible(first, sans("bref", "jour"), sans("jour"))).toEqual(sans("jour"));
+  });
+});
