@@ -186,7 +186,9 @@ export default async function RotationPage({
           <EmptyState title="Aucun produit">Aucun stock n&apos;a encore été compté.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS_TROIS} [&_th.text-right]:text-right`}>
+            <table
+              className={`${tableClass} ${PHONE_CARDS_TROIS} [&_th.text-right]:text-right max-md:[&_td:has(>span.text-muted:not(.rounded-full))]:col-span-2`}
+            >
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -209,10 +211,7 @@ export default async function RotationPage({
                         {x.row.item.name}
                       </Link>
                     </td>
-                    <td
-                      data-label="Stock"
-                      className={`num text-right md:whitespace-nowrap ${x.stock === null ? "case-large" : ""}`}
-                    >
+                    <td data-label="Stock" className="num text-right md:whitespace-nowrap">
                       {x.stock === null ? (
                         missing
                       ) : (
