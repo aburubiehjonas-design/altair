@@ -26,12 +26,17 @@ const labels = ABSENCE_KINDS.map((k) => k.label)
 /** Motif suivi des dates ; ce qui vient après (le mot du responsable) reste dans ALTAIR. */
 const ABSENCE = new RegExp(`(?:${labels}) ((?:le|du) [^·]+)`);
 
+/** « Arrêt maladie du 3 au 5 » : « Absence du 3 au 5 », ou rien si le texte ne dit pas une absence. */
+export function withoutAbsenceReason(text: string): string | null {
+  const m = ABSENCE.exec(text);
+  return m ? `${text.slice(0, m.index)}Absence ${m[1]!.trim()}` : null;
+}
+
 export const privatePushTitle = (kind: string | null | undefined, title: string): string =>
   kind && PRIVATE_TITLE_END.has(kind) ? title.split(" : ")[0]! : title;
 
 export function privatePushBody(kind: string | null | undefined, body: string): string {
   if (!body || !kind || !PRIVATE_BODY.has(kind)) return body;
   // Les dates restent : elles suffisent à savoir s'il faut répondre tout de suite.
-  const m = kind.startsWith("absence_") ? ABSENCE.exec(body) : null;
-  return m ? `${body.slice(0, m.index)}Absence ${m[1]!.trim()}` : OPEN;
+  return (kind.startsWith("absence_") && withoutAbsenceReason(body)) || OPEN;
 }

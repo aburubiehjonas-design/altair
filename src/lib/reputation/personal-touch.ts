@@ -407,6 +407,9 @@ const NEGATIVE_PHRASES = [
   " laissaient a desirer ",
   " a revoir ",
   " a ameliorer ",
+  " a rafraichir ",
+  " a renover ",
+  " a nettoyer ",
   " tout sauf ",
   " hors de prix ",
   " trop sale ",
@@ -547,10 +550,13 @@ const FAST = / (?:rapides?|rapidement|rapidite|vite|prompt|promptly|fast|quick|q
 const NO_WAIT = / (?:pas|sans|aucune|no|peu) (?:d )?(?:attente|attendu|attendre|wait) /;
 const SOME_WAIT = / un peu (?:trop )?(?:d attente|attendu|long|longue|lent|lente) /;
 const EASY = / (?:facile|facilement|simple|pratique|easy) /;
+const CLEAN = / (?:propres?|proprete|impeccables?|nickel|clean|spotless) /;
 const QUIET = / (?:sans|pas de|peu de|aucun) bruit /;
 const PLEASANT_PLACE = THEME_WORDS.ambiance.filter((w) => !["bruit", "bruyant", "bruyante", "noisy"].includes(w));
 function reallyPraised(t: ReviewTheme, p: string): boolean {
   if (t === "attente") return !SOME_WAIT.test(p) && (FAST.test(p) || NO_WAIT.test(p) || NOT_BAD.test(p));
+  // « Personnel sympathique, toilettes au sous-sol » : nommer les toilettes n'est pas louer la propreté.
+  if (t === "proprete") return CLEAN.test(p);
   if (t === "reservation") return EASY.test(p);
   if (t === "ambiance") return has(p, PLEASANT_PLACE) || QUIET.test(p) || NOT_BAD.test(p);
   return true;

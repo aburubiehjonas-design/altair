@@ -9,7 +9,7 @@
 import { readFile } from "node:fs/promises";
 import { pluriel } from "@/lib/format/pluriel";
 import { toolById } from "./catalog";
-import { PdfEngineError, oneJobAtATime, withWorkDir } from "./exec";
+import { PdfEngineError, oneJobAtATime, stopIfCancelled, withWorkDir } from "./exec";
 import { PDF_MAX_FILES, PDF_MAX_TOTAL_BYTES, frBytes } from "./limits";
 import type { InputFile } from "./prepare";
 import { qcVerdict, type CheckStatus, type QcCheck } from "./qc";
@@ -101,6 +101,7 @@ export async function runPdfTool(
     () =>
       withWorkDir(async (dir) => {
         const run = await runner(dir, inputs, options);
+        stopIfCancelled();
         const kept = run.outputs.filter((o) => qcVerdict(o.checks) !== "echec");
         const rejected = run.outputs
           .filter((o) => qcVerdict(o.checks) === "echec")

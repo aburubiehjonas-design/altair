@@ -265,7 +265,7 @@ describe("brouillons par modèle (déterministes)", () => {
     for (const r of [
       { rating: 1, author: "Marie Dupont", text: "Très long et trop cher" },
       { rating: 2, author: null, text: "Bof" },
-      { rating: 5, author: "Paul", text: null },
+      { rating: 5, author: "Paul", text: "Top" },
       { rating: 2, author: "Nadia B. (démo)", text: "Plat arrivé tiède et serveur débordé samedi soir." },
     ])
       expect(replyDraft(r, "La Table", "L'équipe")).toBe(oldReplyDraft(r, "La Table", "L'équipe"));

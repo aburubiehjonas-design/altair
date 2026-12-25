@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
+import { HintedTextarea } from "@/components/marketing/hinted-textarea";
 import { nombre } from "@/lib/format/nombre";
 import { MAX_SMS_LENGTH, SEGMENTS, segmentLabel } from "@/lib/marketing/rules";
 import { segmentTag } from "@/lib/customers/tags";
@@ -135,7 +136,8 @@ export function CampaignFields({
         <Label htmlFor="m-body" required>
           Message
         </Label>
-        <textarea
+        <HintedTextarea
+          noImage
           id="m-body"
           name="body"
           required
