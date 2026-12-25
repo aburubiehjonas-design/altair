@@ -133,7 +133,7 @@ export default async function MarketingTodayPage({
                     {frDay(g.day)} {g.time.slice(0, 5)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 block">{g.name}</span>
+                    <span className="line-clamp-2">{g.name}</span>
                     <span className="block text-xs text-muted">{pluriel(g.pax, "couvert")}</span>
                   </span>
                   {g.toValidate && <Badge tone="warning">À valider</Badge>}
@@ -166,7 +166,7 @@ export default async function MarketingTodayPage({
                       {frDay(p.day)} {p.time}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 block">{p.caption}</span>
+                      <span className="line-clamp-2">{p.caption}</span>
                       <span className="block text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
                     </span>
                     {p.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
