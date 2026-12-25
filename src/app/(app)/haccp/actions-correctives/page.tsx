@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { correctiveCounts, listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
+import { gapEquipment } from "@/lib/services/compliance/maintenance-gaps";
 import { falseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
 import { correctiveSourceHref, correctiveSourceLabel } from "@/lib/haccp/automation";
 import { ActionForm } from "@/components/ui/action-form";
@@ -43,6 +44,17 @@ export default async function CorrectivePage({
   const rows = est ? await listCorrectiveActions(s.ctx, [est.id], { status, limit: PAGE_SIZE, offset: debut }) : [];
   const falseGaps =
     est && canManage && status === "ouvertes" ? new Set(await falseReadingGaps(s.ctx, est.id)) : new Set<string>();
+  const broken =
+    est &&
+    status === "ouvertes" &&
+    hasPermission(s.ctx, "maintenance.report") &&
+    hasPermission(s.ctx, "maintenance.view")
+      ? await gapEquipment(
+          s.ctx,
+          est.id,
+          rows.map((r) => r.action),
+        )
+      : null;
   const tab = (v: string, label: string) => (
     <Link
       href={`/haccp/actions-correctives?e=${est?.id ?? ""}${v === "ouvertes" ? "" : `&vue=${v}`}`}
@@ -123,6 +135,7 @@ export default async function CorrectivePage({
                       {a.source === "liste_controle" ? "Voir la liste remplie" : "Voir le refroidissement"}
                     </Link>
                   )}
+                  {broken?.has(a.id) && <Breakdown est={est.id} gap={broken.get(a.id)!} />}
                   {a.closedAt ? (
                     <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm">
                       <span className="font-medium">Action menée&nbsp;:</span> {a.actionTaken}
@@ -282,9 +295,29 @@ export default async function CorrectivePage({
   );
 }
 
+/** Appareil en panne : le réparateur se demande d'ici, équipement déjà choisi, ou la panne en cours s'ouvre (C06-143). */
+function Breakdown({ est, gap }: { est: string; gap: { equipmentId: string; issueId: string | null } }) {
+  return (
+    <Link
+      href={
+        gap.issueId
+          ? `/maintenance/pannes/${gap.issueId}`
+          : `/maintenance/panne?${new URLSearchParams({ e: est, eq: gap.equipmentId, quoi: "Température hors plage" })}`
+      }
+      className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
+      data-gap-breakdown={gap.issueId ? "en-cours" : "a-signaler"}
+    >
+      {gap.issueId ? "Panne déjà signalée : la suivre" : "L'appareil est en panne ? Le signaler"}
+    </Link>
+  );
+}
+
 /** Consignes numérotées (« 1. … 2. … ») en vraie liste : dans l'urgence, un pavé ne se lit pas (C01-037). */
 function Detail({ text }: { text: string }) {
-  const { intro, steps } = splitSteps(text);
+  const { intro, steps } = splitSteps(
+    // Écarts d'avant la v0.1770 : « Maintenance » ne correspond plus à aucune page.
+    text.replace("en cas de panne, déclarez-la dans Maintenance.", "si l'appareil est en panne, signalez-le."),
+  );
   return (
     <div className="mt-2 text-sm text-muted">
       <p>{intro}</p>

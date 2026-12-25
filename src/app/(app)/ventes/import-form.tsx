@@ -7,7 +7,23 @@ import { MAPPING_TARGETS, VAT_RATES } from "@/lib/imports/sales-mapping-targets"
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+
+/** Envoi coupé ou refusé avant de partir : le message s'affiche, les colonnes déjà associées restent à l'écran (C07-083). */
+const importer = async (p: ImportState, f: FormData): Promise<ImportState> => {
+  let recu: ImportState | null = null;
+  const r = await sansCoupure(async (s: FormState, d: FormData) => {
+    recu = await importSalesAction(p, d);
+    return s;
+  })({ status: "idle", message: null }, f);
+  if (recu) return recu;
+  const vide = { message: r.message ?? MESSAGE_COUPURE, errors: [], warnings: [] };
+  return p.status === "mapping"
+    ? { ...vide, status: "mapping", mapping: p.mapping, coupe: true }
+    : { ...vide, status: "error" };
+};
 
 const SHOWN_WARNINGS = 10;
 /** Les avertissements au-delà des 10 affichés sont comptés, jamais cachés (C19-123). */
@@ -23,7 +39,7 @@ export function ImportForm({
   establishments: { id: string; name: string }[];
   defaultEstablishment: string;
 }) {
-  const [state, action, pending] = useActionState<ImportState, FormData>(importSalesAction, { status: "idle" });
+  const [state, action, pending] = useActionState<ImportState, FormData>(importer, { status: "idle" });
   const actionSubmit = useKeptSubmit(state, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
@@ -99,7 +115,7 @@ export function ImportForm({
             </Link>
           </Alert>
         )}
-        {state.status === "mapping" && state.errors.length > 0 && (
+        {state.status === "mapping" && (state.errors.length > 0 || state.coupe) && (
           <Alert tone="danger" title={state.message}>
             <ul className="mt-2 max-h-64 list-disc overflow-auto pl-5 text-xs" data-testid="import-errors">
               {state.errors.map((e, i) => (

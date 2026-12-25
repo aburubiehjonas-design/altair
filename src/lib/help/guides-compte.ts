@@ -270,10 +270,14 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Pour chaque sujet, choisissez où être prévenu : dans ALTAIR, par e-mail ou sur le téléphone.",
       "Coupez ce qui ne vous sert pas : le changement est gardé tout de suite.",
     ],
+    tip: "« Échéances de l'équipe » prévient quand un essai, un contrat, un titre de séjour ou une visite médicale arrive à sa date.",
     href: "/notifications/preferences",
     open: "Mes notifications",
     needs: [],
     words: [
+      "échéances de l'équipe",
+      "prévenir quand un cdd se termine",
+      "fin de contrat approche",
       "mon téléphone sonne trop",
       "je reçois pas les notifications",
       "notification sur iPhone",
@@ -976,6 +980,8 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     open: "Pointer",
     needs: ["self.view"],
     words: [
+      "scanner la borne",
+      "qr code de la borne",
       "position introuvable",
       "pointer sans réseau",
       "se reconnecter pour pointer",

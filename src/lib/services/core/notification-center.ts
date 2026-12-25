@@ -57,6 +57,9 @@ import {
   NIGHT_PREF,
   ON_LEAVE,
   NIGHT_OK,
+  GROUPED,
+  GROUP_OVER,
+  GROUP_WAIT_MS,
   NIGHT_SUMMARY_OVER,
   nightSummary,
   pushLevel,
@@ -388,6 +391,7 @@ export async function dispatchNotification(
     prefs.find((p) => p.userId === u && p.category === cat.code && p.channel === c)?.enabled;
   const quietNight = (u: string) => prefs.find((p) => p.userId === u && p.category === NIGHT_PREF)?.enabled ?? true;
   const later = n.nightOk ? null : untilMorning(kind, now);
+  const grouped = GROUPED.has(kind) ? new Date(now.getTime() + GROUP_WAIT_MS) : null;
   // Attendra le matin si l'envoi, décidé le soir, glisse dans la nuit (nouvel essai, serveur redémarré).
   const quiet = (u: string) => !n.nightOk && !NIGHT_OK.has(kind) && quietNight(u);
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
@@ -577,9 +581,9 @@ export async function dispatchNotification(
             href,
             kind,
             ...(quiet(p.id) ? { quiet: true } : {}),
-            ...(wait ? { night: true } : {}),
+            ...(wait ? { night: true } : grouped ? { grouped: true } : {}),
           },
-          nextAttemptAt: wait,
+          nextAttemptAt: wait ?? grouped,
           title: (m.subject || title).slice(0, 200),
         });
         res.push++;
@@ -877,9 +881,11 @@ async function deliverOnePush(
 
 /**
  * Au matin, avant l'envoi des push gardés la nuit : ceux déjà lus dans ALTAIR ne sonnent plus, et au-delà de trois sur un
- * même appareil, un seul les résume. Tous restent dans la cloche.
+ * même appareil, un seul les résume. Tous restent dans la cloche. Même règle, au-delà de deux, pour les rappels de la journée
+ * partis dans la même passe (C16-120) : le premier arrivé à son heure emmène les autres.
  */
-async function groupNightPush(dbx: DB, now: Date) {
+async function groupPush(dbx: DB, now: Date, mode: "night" | "grouped") {
+  const day = mode === "grouped";
   await dbx.transaction(async (tx) => {
     const rows = await tx
       .select({ d: D, readAt: N.readAt })
@@ -890,8 +896,8 @@ async function groupNightPush(dbx: DB, now: Date) {
           eq(D.channel, "push"),
           eq(D.status, "en_attente"),
           eq(D.attempts, 0),
-          lte(D.nextAttemptAt, now),
-          sql`${D.payload} ->> 'night' = 'true'`,
+          lte(D.nextAttemptAt, day ? new Date(now.getTime() + GROUP_WAIT_MS) : now),
+          sql`${D.payload} ->> ${mode} = 'true'`,
         ),
       )
       .orderBy(asc(D.createdAt))
@@ -902,24 +908,33 @@ async function groupNightPush(dbx: DB, now: Date) {
         : null;
     await drop(
       rows.filter((r) => r.readAt).map((r) => r.d.id),
-      "Déjà lue dans ALTAIR avant le matin.",
+      "Déjà lue dans ALTAIR avant l'envoi.",
     );
     const byDevice = new Map<string, (typeof D.$inferSelect)[]>();
     for (const { d, readAt } of rows)
       if (!readAt && d.pushSubscriptionId)
         byDevice.set(d.pushSubscriptionId, [...(byDevice.get(d.pushSubscriptionId) ?? []), d]);
     for (const list of byDevice.values()) {
-      if (list.length <= NIGHT_SUMMARY_OVER) continue;
-      const s = nightSummary(list.map((d) => ({ title: d.title, href: d.payload?.href ?? null })));
+      if (list.length <= (day ? GROUP_OVER : NIGHT_SUMMARY_OVER)) continue;
+      if (!list.some((d) => d.nextAttemptAt! <= now)) continue;
+      const s = nightSummary(
+        list.map((d) => ({ title: d.title, href: d.payload?.href ?? null })),
+        day ? "rappels à voir" : undefined,
+      );
       // La ligne gardée porte le sujet le plus important : un résumé où tout est « discret » reste sans bruit.
       const keep = list.find((d) => pushLevel(d.category, d.payload?.kind) !== "discret") ?? list[0]!;
       await tx
         .update(D)
-        .set({ title: s.title, payload: { body: s.body, href: s.href, kind: "resume_nuit" }, notificationId: null })
+        .set({
+          title: s.title,
+          payload: { body: s.body, href: s.href, kind: day ? "resume_rappels" : "resume_nuit" },
+          notificationId: null,
+          nextAttemptAt: now,
+        })
         .where(eq(D.id, keep.id));
       await drop(
         list.filter((d) => d !== keep).map((d) => d.id),
-        "Regroupée dans le résumé du matin.",
+        day ? "Réunie avec les autres rappels du jour." : "Regroupée dans le résumé du matin.",
       );
     }
   });
@@ -944,7 +959,8 @@ export async function deliverPendingPush(
           lt(D.createdAt, new Date(now.getTime() - PUSH_EXPIRY_MS)),
         ),
       );
-    await groupNightPush(dbx, now);
+    await groupPush(dbx, now, "night");
+    await groupPush(dbx, now, "grouped");
     // Clés VAPID : seulement pour le Web Push (navigateurs) ; les applications des stores ont leurs propres clés (v0.414).
     const keys = await pushKeys(dbx);
     // Par paquets, 10 envois à la fois : l'un après l'autre, 200 envois dépassaient la réservation de 2 minutes, et la

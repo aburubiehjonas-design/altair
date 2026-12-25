@@ -126,6 +126,22 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     expect(order("camille", "Zoé Camille")[0]).toBe("equipe");
     expect(order("camille", "Zoé Camille")).toContain("pages");
     expect([searchKey("Alex"), searchKey("Travaux"), searchKey("lots")]).toEqual(["alex", "travau", "lot"]);
+    // Tour 35 : « Eva » commence « évacuation », un mot du registre de sécurité, mais c'est le prénom entier d'une personne.
+    const safety = [
+      {
+        code: "administratif",
+        label: "Administratif",
+        icon: "x",
+        href: "/administratif",
+        entries: [{ href: "/administratif/securite", label: "Registre de sécurité", icon: "x", also: [] }],
+      },
+    ] as never;
+    const eva = (q: string, title: string) => withSettings(searchPages(safety, q), null, team(title), q)[0]!.key;
+    expect([eva("eva", "Eva Martin"), eva("eva", "Evan Petit"), eva("incendie", "Incendie Pro")]).toEqual([
+      "equipe",
+      "pages",
+      "pages",
+    ]);
     // Une vraie page reste devant, et une ressemblance aussi quand aucune fiche ne porte le mot.
     expect(order("familles", "Familles Martin")[0]).toBe("pages");
     expect(order("camille", "Zoé Martin")[0]).toBe("pages");
