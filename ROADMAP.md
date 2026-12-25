@@ -14,6 +14,7 @@
 **24/12/2026 (v0.1419)** : Achats (audit 360°, tour 20) : demandes d'avoir proposées au centime, sans rien réclamer deux fois ni de non facturé.
 **25/12/2026 (v0.1428)** : Cybersécurité (audit 360°, chantier 13, tour 36) : lecture des PDF et classeurs reçus mieux bornée, frais de port sans séparateur de milliers lus juste.
 **25/12/2026 (v0.1431)** : IA.LTAIR et sécurité (audit 360°, chantier 06, tour 29) : dates des contrôles lues dans le registre, panne ouverte depuis la recherche.
+**25/12/2026 (v0.1433)** : Google (audit 360°, chantier 21, tours 27 et 28) : réponses aux avis qui ne confondent plus compliment et reproche, avis anglais compris, actualités sans avis critique ni nom d'un autre restaurant.
 
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 

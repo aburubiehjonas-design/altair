@@ -12,7 +12,6 @@
  * - Arrêt d'urgence des automatisations, organisation de démonstration : rien n'est publié. 5 essais au plus.
  * - Audit de chaque essai de publication (au nom de la personne qui a activé la publication automatique).
  */
-import { deLieu } from "@/lib/format/lieu";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -33,6 +32,7 @@ import {
 } from "@/lib/google/business";
 import {
   buildReplyDraft,
+  defaultSignature,
   findForbiddenWords,
   firstNameOf,
   levelOf,
@@ -47,7 +47,7 @@ import {
   leftoverMarkers,
   ratingMismatch,
   repairMarkers,
-  reviewLanguage,
+  draftLanguage,
 } from "@/lib/reputation/reply-safety";
 import {
   AUTOPUBLISH_CONFIRMATION,
@@ -206,12 +206,11 @@ async function draftFor(
   if (!facts.keywords.has(lv))
     facts.keywords.set(lv, replyKeywords(organizationId, establishmentId, level.keywords, pol.forbiddenWords, dbx));
   // v0.611.4 : sans modèle du porteur, ALTAIR répond dans la langue de l'avis (français ou anglais).
-  const original = splitTranslation(review.text).original;
-  const detected = reviewLanguage(original);
-  const language = !level.template && detected ? detected : pol.language;
+  const { original, translation } = splitTranslation(review.text);
+  const language = draftLanguage(original, !!level.template, pol.language);
   const d = buildReplyDraft(review, {
     establishment: name,
-    signature: facts.signature || `L'équipe ${deLieu(name)}`,
+    signature: facts.signature || defaultSignature(name, language),
     action: level.action,
     template: level.template,
     keywords: await facts.keywords.get(lv)!,
@@ -219,7 +218,7 @@ async function draftFor(
     language,
     forbiddenWords: pol.forbiddenWords,
   });
-  const check = checkAutoReply({ ...review, text: original }, d.text, language);
+  const check = checkAutoReply({ ...review, text: original, translation }, d.text, language);
   return {
     text: d.text,
     blocked: d.blocked,

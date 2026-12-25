@@ -93,10 +93,13 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       "double debit",
       "double paiement",
       "double prelevement",
+      "charged me twice",
+      "charged extra",
     ],
     // « débité 2 fois », sans retenir « payer deux fois plus cher ».
     patterns: [
-      /\b(?:debit|prelev|pay|encaiss|compt|charged)\w* (?:\w+ ){0,3}(?:2|3|deux|trois|two|plusieurs) (?:fois|times)\b(?! (?:plus|moins|trop|more|the))/,
+      /\b(?:debit|prelev|pay|encaiss|compt|charged)\w* (?:\w+ ){0,3}(?:2|3|deux|trois|two|three|plusieurs) (?:fois|times)\b(?! (?:plus|moins|trop|more|the))/,
+      /\bcharged (?:\w+ ){1,4}twice\b/,
     ],
   },
   {
@@ -156,6 +159,15 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       // Femme enceinte mal servie, sans retenir « dans l'enceinte du musée » ni « les enceintes trop fortes ».
       /(?<!l'|\b(?:une|les|des|ces|cette|leurs?|deux|grosses?|petites?) )\benceintes?\b/,
       /\b(?:bouts?|morceaux?|eclats?) d[e'] ?(?:verre|plastique|metal|ferraille)\b/,
+      // Tour 27, avis de touristes : « threw up all night », « raw chicken », « glass in my salad » (sans « a glass of wine »).
+      /\b(?:threw|throw|throwing) up\b/,
+      /\b(?:glass|plastic|metal|wire|stones?|nails?|band aid|bandage|larvae?|spiders?) in (?:my|our|the|his|her) (?!hands?\b|room\b|terrace\b|garden\b)/,
+      /\b(?:chicken|pork|meat|burger|poultry|duck) (?:was|were|came|is) (?:\w+ ){0,3}(?:raw|undercooked|pink|rotten|spoiled|off)\b(?! the bone)/,
+      /\b(?:raw|undercooked|rotten|spoiled) (?:chicken|pork|meat|burger|poultry|food|fish)\b/,
+      /\b(?:rotten|expired|spoiled|mould|mold)\b/,
+      /\b(?:spat|spit|spitting) (?:in|on)\b/,
+      // Espagnol, italien, allemand : seulement les mots sans ambiguïté.
+      /\b(?:vomitos?|vomitando|intossicazion\w*|cucarachas?|scarafaggi?o?|lebensmittelvergiftung|kakerlaken?|erbrochen|ubergeben)\b/,
     ],
   },
   {
@@ -212,6 +224,10 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       /\b(?:tomb|chut|gliss|trebuch)\w* (?:\w+ ){0,2}(?:dans|de|du|d'une?|sur|a cause d\w*) ?(?:l'|la |le |les |des |une? |ma |mon )?(?:escaliers?|marches?|chaise|tabouret|banquette|sol|carrelage)\b/,
       /\b(?:sol|carrelage|escaliers?|marches?) (?:\w+ )?glissante?s?\b/,
       /\b(?:cheville|jambe|bras|poignet|dent|pied|genou|nez|epaule|doigt|main)s? (?:\w+ )?(?:casse|foule|tordu|ouvert|coupe)e?s?\b/,
+      /\b(?:broke|chipped|cracked|lost|hurt|burn(?:t|ed)|cut|injured|twisted) (?:a|my|his|her|our) (?:tooth|teeth|back|leg|arm|wrist|hand|finger|foot|knee|tongue|mouth|gum)\b/,
+      /\b(?:slipped|tripped|fell) (?:\w+ ){0,2}(?:on|down|over|off) (?:the|a|some|their)\b(?! bone)/,
+      /\b(?:in|to) the (?:er|a e)\b/,
+      /\b(?:krankenhaus|ospedale|pronto soccorso|notaufnahme)\b/,
       /\b(?:casse|foule|tordu|coupe) (?:une?|la|le|ma|mon) (?:cheville|jambe|bras|poignet|dent|pied|genou|nez|epaule|doigt|main)\b/,
     ],
   },
@@ -267,6 +283,13 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       /(?<!a la )\bvol(?:ee?s?|eurs?|euses?)\b/,
       /\bfai(?:t|re|sait) voler\b/,
       /\b(?:du|le|un) vol\b(?! au vent|-au-vent)/,
+      /\b(?:touched|grabbed|groping|pushed|shoved|hit|slapped|punched) (?:me|us|my|her|him|our)\b(?! to\b)/,
+      /\b(?:yelled|shouted|screamed|swore) at\b/,
+      /\brefused to serve\b/,
+      /\b(?:report|reported|reporting) (?:you|them|this|it)\b/,
+      /\b(?:staff|waiters?|waitress|owner|manager|chef|bartender) (?:was|were|is|are|seemed) (?:\w+ )?(?:drunk|high|stoned)\b/,
+      /\b(?:inappropriate|inappropriately|creepy|sue you|sue them)\b/,
+      /\b(?:rubat[oai]|robaron|robado|gestohlen|bestohlen|razzist[aie]|rassistisch|racistas?)\b/,
     ],
   },
 ];
@@ -319,6 +342,31 @@ export function reviewLanguage(text: string | null | undefined): "fr" | "en" | n
   return null;
 }
 
+/** Mots qui suffisent à reconnaître un avis anglais de deux ou trois mots (« Great food », « Very good »). */
+const EN_SHORT = new Set(
+  "great good very the food staff friendly amazing awesome lovely delicious tasty loved perfect was recommended highly wonderful".split(
+    " ",
+  ),
+);
+
+/**
+ * Langue du brouillon d'ALTAIR : celle de l'avis (texte d'origine, sans la traduction de Google) quand elle est reconnue,
+ * sinon celle des réglages. Un modèle écrit par le restaurant garde toujours sa langue. Même règle pour la réponse
+ * proposée à l'écran et pour la publication automatique.
+ */
+export function draftLanguage(original: string | null, hasTemplate: boolean, fallback: "fr" | "en"): "fr" | "en" {
+  if (hasTemplate) return fallback;
+  const known = reviewLanguage(original);
+  if (known) return known;
+  const words = norm(original ?? "")
+    .replace(/[^a-z' ]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length > 1 && words.length < 4 && words.some((w) => EN_SHORT.has(w)) && !words.some((w) => FR_WORDS.has(w)))
+    return "en";
+  return fallback;
+}
+
 export interface AutoReplyCheck {
   /** Raisons de ne pas publier sans relecture (vide : publiable). */
   hold: string[];
@@ -330,14 +378,16 @@ export interface AutoReplyCheck {
 
 /** Contrôles d'une réponse avant publication sans relecture. */
 export function checkAutoReply(
-  review: { rating: number; text: string | null },
+  review: { rating: number; text: string | null; translation?: string | null },
   reply: string,
   replyLanguage: "fr" | "en",
 ): AutoReplyCheck {
   const markers = leftoverMarkers(reply);
   const wrongRatings = ratingMismatch(reply, review.rating);
   // Un avis positif qui parle d'allergie bien gérée n'a pas besoin d'être retenu : seuls les avis 1 à 3 ★ le sont.
-  const topics = review.rating <= 3 ? sensitiveTopics(review.text).map((t) => t.label) : [];
+  // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
+  const topics =
+    review.rating <= 3 ? sensitiveTopics(`${review.text ?? ""}\n${review.translation ?? ""}`).map((t) => t.label) : [];
   const language = reviewLanguage(review.text);
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
