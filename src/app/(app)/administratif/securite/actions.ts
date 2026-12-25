@@ -286,7 +286,7 @@ export async function declareAccidentAction(_p: FormState, f: FormData): Promise
   f = asForm(f);
   const declared = str(f, "declared") !== "non";
   return run(f, declared ? "Noté : le rappel s'arrête." : "Rappel remis.", (ctx) =>
-    markDeclared(ctx, str(f, "id"), declared, new Date(), todayParis(), db),
+    markDeclared(ctx, str(f, "establishmentId"), str(f, "id"), declared, new Date(), todayParis(), db),
   );
 }
 

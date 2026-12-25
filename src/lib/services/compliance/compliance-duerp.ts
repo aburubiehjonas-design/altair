@@ -29,8 +29,10 @@ import {
   riskPriority,
 } from "@/lib/compliance/duerp";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { accidentStops } from "@/lib/services/compliance/accident-stops";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DOUBLE_GESTE_SECONDES, dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
@@ -225,7 +227,7 @@ export async function duerpChangedSince(
 
 /**
  * Dernier accident du travail depuis la version publiée : accident bénin du registre, ou arrêt « accident du travail » noté
- * dans les absences. Seuls les bénins comptaient, les plus graves jamais (C06-139). La suite d'un même arrêt (trois jours
+ * au planning (C06-168). Seuls les bénins comptaient, les plus graves jamais (C06-139). La suite d'un même arrêt (trois jours
  * au plus après la fin du précédent) n'est pas un nouvel accident. Le jour même de la publication, il compte s'il a été noté
  * après elle (C06-150). Une date seulement : ni la personne ni les détails.
  */
@@ -237,9 +239,7 @@ async function accidentSince(
   dbx: DB,
 ): Promise<string | null> {
   const since = todayParis(published);
-  const A = schema.accidentRecords,
-    L = schema.absenceRequests,
-    E = schema.employees;
+  const A = schema.accidentRecords;
   const [minor, stops] = await allFor(dbx, [
     () =>
       dbx
@@ -261,24 +261,13 @@ async function accidentSince(
             ),
           ),
         ),
-    () =>
-      dbx
-        .select({ on: max(L.startDate) })
-        .from(L)
-        .innerJoin(E, eq(E.id, L.employeeId))
-        .where(
-          and(
-            eq(L.organizationId, organizationId),
-            eq(E.establishmentId, establishmentId),
-            eq(L.kind, "accident_travail"),
-            eq(L.status, "acceptee"),
-            or(gt(L.startDate, since), and(eq(L.startDate, since), gt(L.createdAt, published))),
-            lte(L.startDate, today),
-            sql`not exists (select 1 from absence_requests p where p.employee_id = ${L.employeeId} and p.id <> ${L.id} and p.kind = 'accident_travail' and p.status = 'acceptee' and p.start_date < ${L.startDate} and p.end_date >= ${L.startDate} - 4)`,
-          ),
-        ),
+    // Une semaine de marge : un arrêt commencé avant la version n'est pas un nouvel accident.
+    () => accidentStops(organizationId, { establishmentId }, addDays(since, -7), ["accident_travail"], dbx),
   ]);
-  return [minor[0]?.on, stops[0]?.on].reduce<string | null>((a, x) => (x && (!a || x > a) ? x : a), null);
+  const later = stops
+    .filter((x) => x.from <= today && (x.from > since || (x.from === since && x.notedAt > published)))
+    .map((x) => x.from);
+  return [minor[0]?.on, ...later].reduce<string | null>((a, x) => (x && (!a || x > a) ? x : a), null);
 }
 
 /** Un brouillon se finit en plusieurs fois : on ne le rappelle qu'après une semaine sans y toucher. */

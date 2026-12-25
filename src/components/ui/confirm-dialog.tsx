@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useSyncExternalStore, type FormEvent, type MouseEvent } from "react";
 import { TriangleAlert } from "lucide-react";
-import { buttonClass } from "@/components/ui/primitives";
+import { buttonClass } from "@/components/ui/button-class";
 
 /**
  * Confirmation unique (UX-19, lot 3 UX) : une seule fenêtre pour toutes les suppressions et actions sensibles, à la place
