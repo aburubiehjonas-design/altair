@@ -15,7 +15,12 @@ import { viewOf } from "@/lib/modules/packs";
 import { pluriel } from "@/lib/format/pluriel";
 import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, registerOverdue } from "./administratif-registre";
 import { stopToDeclare } from "./administratif-declaration";
@@ -298,6 +303,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
       ),
     );
   const suite = chacun("rappels de sécurité");
+  const waiting = await unreadReminders(dbx, "securite_a_jour", now);
   let sent = 0;
   for (const e of ests) {
     await suite.essayer(`établissement ${e.id}`, async () => {
@@ -333,6 +339,15 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         }
       }
       const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
+      // Tout est à jour depuis (C16-130) : le rappel de la semaine ne reste pas « non lu ».
+      if (waiting.some((w) => w.org === e.org && w.title === title)) {
+        const every = { planDays: PLAN_DAYS_BELL, rh, register: true };
+        const readable = (d: AdminDoc) => d.sensitivity !== "restreint";
+        if (!(await remindersOf(e.org, e.id, today, { ...every, readable }, dbx)).length) {
+          await settleNotifications(dbx, e.org, { kinds: ["securite_a_jour"], title });
+          return;
+        }
+      }
       if (await toldThisWeek(title)) return;
       // Chacun reçoit ce qu'il peut faire, comme à l'accueil : rapports à déposer pour les documents, registre et document
       // unique pour la conformité (C06-091). Avant, seul le droit sur les documents comptait, pour tout.
