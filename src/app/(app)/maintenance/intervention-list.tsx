@@ -35,7 +35,10 @@ export function InterventionList({
           ) : (
             manage && (
               <details>
-                <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8">
+                <summary
+                  aria-label={`Annuler : ${interventionKindLabel(i.kind)} du ${i.performedOn.split("-").reverse().join("/")}`}
+                  className="flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8"
+                >
                   Annuler
                 </summary>
                 <ActionForm

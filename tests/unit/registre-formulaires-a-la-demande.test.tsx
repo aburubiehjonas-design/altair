@@ -19,16 +19,29 @@ describe("registre de sécurité et DUERP : formulaires préparés à l'ouvertur
   it("montre les titres sans aucun formulaire", () => {
     const html = renderToStaticMarkup(
       <>
-        <EntryCorrect e={{ id: "e1" } as P<typeof EntryCorrect>["e"]} today={today} />
-        <AccidentCorrect a={{ id: "a1" } as P<typeof AccidentCorrect>["a"]} today={today} />
-        <DeviceEdit d={{ id: "d1" } as P<typeof DeviceEdit>["d"]} today={today} />
-        <CancelRow id="e1" of="entry" />
-        <RiskEdit r={{ id: "r1" } as P<typeof RiskEdit>["r"]} unitId="u1" />
-        <RiskAdd unitId="u1" />
+        <EntryCorrect
+          e={{ id: "e1", title: "Extincteurs", performedOn: "2026-12-01" } as P<typeof EntryCorrect>["e"]}
+          today={today}
+        />
+        <AccidentCorrect a={{ id: "a1", recordNo: 7 } as P<typeof AccidentCorrect>["a"]} today={today} />
+        <DeviceEdit d={{ id: "d1", kind: "extincteur", location: "Bar" } as P<typeof DeviceEdit>["d"]} today={today} />
+        <CancelRow id="e1" of="entry" name="Extincteurs, 01/12/2026" />
+        <RiskEdit r={{ id: "r1", situation: "Sol glissant" } as P<typeof RiskEdit>["r"]} unitId="u1" />
+        <RiskAdd unitId="u1" unit="Cuisine" />
       </>,
     );
     for (const t of ["Corriger", "Modifier ou retirer", "Annuler", "Évaluer ou modifier", "Ajouter un risque"])
       expect(html).toContain(t);
+    // Chaque bouton nomme sa ligne pour le lecteur d'écran (C06-172).
+    for (const t of [
+      "Corriger : Extincteurs, 01/12/2026",
+      "Corriger : accident n° 7",
+      "Annuler : Extincteurs, 01/12/2026",
+      "Évaluer ou modifier : Sol glissant",
+      "Ajouter un risque : Cuisine",
+    ])
+      expect(html).toContain(`aria-label="${t}"`);
+    expect(html).toMatch(/aria-label="Modifier ou retirer : [^"]*, Bar"/);
     expect(html).not.toMatch(/<form|<input|<select|<textarea/);
   });
 
