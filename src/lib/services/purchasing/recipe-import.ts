@@ -81,8 +81,8 @@ export function nameFinder<T extends { name: string }>(list: readonly T[]) {
     for (let at = key.indexOf(" "); at >= 0; at = key.indexOf(" ", at + 1)) add(firstWords, key.slice(0, at), x);
   }
   return {
-    exact: (name: string): T[] => whole.get(cleNom(name)) ?? [],
-    starts: (name: string): T[] => firstWords.get(cleNom(name)) ?? [],
+    exact: (name: string): readonly T[] => whole.get(cleNom(name)) ?? [],
+    starts: (name: string): readonly T[] => firstWords.get(cleNom(name)) ?? [],
   };
 }
 const only = <T>(list: readonly T[]): T | null => (list.length === 1 ? list[0]! : null);
@@ -141,7 +141,7 @@ export async function planRecipeImport(
       if (l.problem) return { ...base, match: null, problem: l.problem };
       const unit = l.unit!;
       const self = cleNom(f.name);
-      const notSelf = <T extends { name: string }>(list: T[]) => list.filter((x) => cleNom(x.name) !== self);
+      const notSelf = <T extends { name: string }>(list: readonly T[]) => list.filter((x) => cleNom(x.name) !== self);
       // Le nom exact passe toujours avant un début de nom : « Sauce tomate » est la préparation du fichier, pas le produit
       // « Sauce tomate en boîte 5 kg » (C03-213). Même nom en kg et à la pièce : celui que l'unité permet de doser.
       const twins = findItem.exact(l.ingredient);

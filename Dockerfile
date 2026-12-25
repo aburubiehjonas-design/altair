@@ -61,6 +61,8 @@ COPY --from=build --chown=node:node /app/code-map.json ./code-map.json
 COPY --from=build --chown=node:node /app/cartes-erreurs ./cartes-erreurs
 # Fiches de version de la page Nouveautés (v0.644, audit de propreté PR-03), lues au démarrage du serveur.
 COPY --from=build --chown=node:node /app/versions ./versions
+# Sens des mots pour la recherche de l'aide (ADR-450), lu par le serveur ; sans lui, elle cherche par les mots seuls.
+COPY --from=build --chown=node:node /app/data/aide-mots.bin ./data/aide-mots.bin
 # Journal des migrations : la sonde de santé vérifie que toutes sont appliquées en base (ADR-185).
 COPY --from=build --chown=node:node /app/drizzle/meta/_journal.json ./drizzle/meta/_journal.json
 # Plusieurs copies du serveur sur le même port (ALTAIR_APP_WORKERS, défaut 2 ; 1 = server.js seul).

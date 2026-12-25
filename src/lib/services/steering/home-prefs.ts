@@ -5,7 +5,7 @@
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { hiddenItems, mergeHomeItems, type HomeItemKey } from "@/lib/home/prefs";
+import { changedVisible, hiddenItems, mergeHomeItems, type HomeItemKey } from "@/lib/home/prefs";
 import { writeAudit } from "@/lib/services/core/audit";
 
 const L = schema.dashboardLayouts;
@@ -17,12 +17,20 @@ export async function homeHidden(ctx: AccessContext, dbx: DB = defaultDb): Promi
   return hiddenItems(row?.blocks);
 }
 
-/** Enregistre les éléments affichés ; tout élément absent de la liste est masqué. */
-export async function saveHomeVisible(ctx: AccessContext, visible: readonly string[], dbx: DB = defaultDb) {
+/**
+ * Enregistre les éléments affichés. `before` : ce que l'écran montrait à l'ouverture, seules les cases changées depuis sont
+ * appliquées ; sans lui, tout élément absent de la liste est masqué.
+ */
+export async function saveHomeVisible(
+  ctx: AccessContext,
+  visible: readonly string[],
+  before: readonly string[] | null = null,
+  dbx: DB = defaultDb,
+) {
   assertPermission(ctx, "dashboard.view");
   await dbx.transaction(async (tx) => {
     const [row] = await tx.select().from(L).where(mine(ctx)).for("update");
-    const blocks = mergeHomeItems(row?.blocks, visible);
+    const blocks = mergeHomeItems(row?.blocks, before ? changedVisible(row?.blocks, before, visible) : visible);
     await tx
       .insert(L)
       // « perso » : aucune fonction choisie, le menu garde les onglets du rôle.

@@ -92,6 +92,22 @@ describe("rappels d'échéance", () => {
     expect((await runDocumentReminders(NOW)).reminders).toBe(0);
   });
 
+  it("papier renouvelé, ou étape suivante : l'ancien rappel n'est plus « non lu » (C16-129)", async () => {
+    const { id } = await deposit("enseigne", "renouvele", { expiresOn: "2027-01-12" });
+    const unread = async () =>
+      (await bell(A.ctx.organizationId)).filter((n) => n.href!.includes(`doc=${id}`) && !n.readAt).map((n) => n.title);
+    await runDocumentReminders(NOW);
+    expect(await unread()).toHaveLength(1);
+    await runDocumentReminders(new Date("2027-01-07T10:00:00Z"));
+    expect(await unread()).toHaveLength(1);
+    await runDocumentReminders(new Date("2027-01-08T10:00:00Z"), { hour: 3 });
+    expect(await unread()).toHaveLength(1);
+    await setDocumentDates(A.ctx, id, { expiresOn: "2028-01-12" });
+    await runDocumentReminders(new Date("2027-01-08T10:00:00Z"), { hour: 3 });
+    expect(await unread()).toEqual([]);
+    expect((await bell(A.ctx.organizationId)).length).toBeGreaterThan(1);
+  });
+
   it("deux passages en même temps : un seul envoi", async () => {
     await deposit("kbis", "kbis-double", { expiresOn: "2026-12-28" });
     const before = (await bell(A.ctx.organizationId)).length;

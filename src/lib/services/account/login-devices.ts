@@ -14,6 +14,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { hashToken } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -23,9 +24,10 @@ const K = schema.knownDevices;
 /** Au-delà, les appareils les plus anciens sont oubliés (un compte partagé sur des tablettes ne grossit pas sans fin). */
 export const MAX_DEVICES_PER_USER = 30;
 
-/** « Chrome sur Windows », « Safari sur iPhone »… à partir de l'en-tête User-Agent (lecture approximative, jamais bloquante). */
+/** « Chrome sur Windows », « ALTAIR - HACCP sur iPhone »… à partir de l'en-tête User-Agent (lecture approximative, jamais bloquante). */
 export function deviceLabel(ua: string | null | undefined): string {
   const s = ua ?? "";
+  const app = storeAppFromUserAgent(s);
   const browser = /Edg\//.test(s)
     ? "Edge"
     : /OPR\/|Opera/.test(s)
@@ -54,6 +56,8 @@ export function deviceLabel(ua: string | null | undefined): string {
               : /Linux/.test(s)
                 ? "Linux"
                 : null;
+  // Une application des stores : son nom plutôt que celui du navigateur caché dedans. Un iPad s'y présente comme un Mac.
+  if (app) return `${app.storeName} sur ${os === "Mac" ? "iPad" : (os ?? "téléphone")}`;
   if (browser && os) return `${browser} sur ${os}`;
   return browser ?? os ?? "Appareil inconnu";
 }

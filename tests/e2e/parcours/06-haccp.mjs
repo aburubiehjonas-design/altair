@@ -422,6 +422,7 @@ export default async function parcours({ browser, step, shot, owner }) {
       );
       return Buffer.from(await d.save());
     })();
+    await p.getByText("Ajouter le devis du réparateur").click();
     await p.setInputFiles("#qf-doc", { name: "devis.pdf", mimeType: "application/pdf", buffer: quotePdf });
     await p.fill("#qf-r", "Lavage Pro Service");
     await p.getByRole("button", { name: "Ajouter le devis" }).click();
@@ -430,6 +431,7 @@ export default async function parcours({ browser, step, shot, owner }) {
     await p.locator('[data-quote="valide"]').waitFor();
     await p.locator('[data-stage="valide"]').waitFor();
     await shot(p, "49b-maintenance-devis-valide");
+    await p.getByText("Noter une intervention").click();
     await p.fill("#in-desc", "Résistance de rinçage remplacée");
     await p.fill("#in-c", "245,80");
     await p.getByRole("button", { name: "Enregistrer l'intervention" }).click();

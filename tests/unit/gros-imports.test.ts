@@ -46,12 +46,12 @@ describe("gros fichiers importés (C12-119, C12-120)", () => {
     let trouves = 0;
     for (let i = 0; i < 2000; i++) {
       const cherche = nom(),
-        cle = cleNom(cherche);
-      const exacts = liste.filter((x) => cleNom(x.name) === cle),
-        debuts = liste.filter((x) => cleNom(x.name).startsWith(`${cle} `));
+        c = cleNom(cherche);
+      const exacts = liste.filter((x) => cleNom(x.name) === c),
+        debuts = liste.filter((x) => cleNom(x.name).startsWith(c + " "));
       expect(trouver.exact(cherche)).toEqual(exacts);
       expect(trouver.starts(cherche)).toEqual(debuts);
-      trouves += exacts.length + debuts.length;
+      if (exacts.length + debuts.length) trouves++;
     }
     expect(trouves).toBeGreaterThan(50);
   });

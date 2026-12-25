@@ -9,6 +9,7 @@ import { schema, type DB } from "@/lib/db/pool";
 import { contientMots, pertinence } from "@/lib/db/contient";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
+import { codeSerre } from "@/lib/search/numbers";
 import { chiffresTelephone, motsCherches, trouve } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
 import type { SearchFamily, SearchGroup } from "@/lib/services/core/search";
@@ -40,6 +41,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
   const org = ctx.organizationId;
   const ids = [...ests];
   const telephone = chiffresTelephone(q);
+  const code = codeSerre(q);
   const out: MoreFamily[] = [];
 
   const R = schema.pennylaneRecords;
@@ -65,6 +67,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           eq(R.kind, kind),
           or(
             contientMots([R.number, R.thirdParty, R.label], q),
+            code ? sql`regexp_replace(lower(${R.number}), '[^a-z0-9]', '', 'g') LIKE ${`%${code}%`}` : undefined,
             montant ? sql`abs(${R.amount}) = ${montant}` : undefined,
           ),
         ),

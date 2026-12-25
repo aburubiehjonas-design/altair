@@ -21,8 +21,8 @@ const importsDe = (f: string) =>
 describe("anciens iPad (iOS 15)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("aucun écran HACCP ni tablette n'embarque une expression illisible par Safari 15", () => {
-    const aVoir = globSync("src/{app/(app)/haccp,app/tablette,components,lib/web}/**/*.{ts,tsx}").filter((f) =>
+  it("aucun écran n'embarque une expression illisible par Safari 15", () => {
+    const aVoir = globSync("src/{app,components,lib/web}/**/*.{ts,tsx}").filter((f) =>
       /^\s*"use client"/.test(lire(f)),
     );
     const vus = new Set(aVoir);

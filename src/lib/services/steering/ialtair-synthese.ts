@@ -25,6 +25,7 @@ import {
   ACHATS_INCOMPLETS,
   SITES_MAX,
   achatsIncomplets,
+  sansFacture,
   absent,
   blocChiffres,
   dernieresVentes,
@@ -488,11 +489,12 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
     ].filter((x) => !absent(x.figure)),
     certitude: absent(r.revenueHt)
       ? "absente"
-      : r.missingCategories.length || achatsIncomplets(r)
+      : r.missingCategories.length || achatsIncomplets(r) || sansFacture(r)
         ? "partielle"
         : "sure",
     aSavoir: [
       ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : []),
+      ...[sansFacture(r)].filter((x) => x !== null),
       ...(r.missingCategories.length ? ["Des charges manquent encore : le résultat réel sera plus bas."] : []),
       "Estimation de gestion : votre comptabilité officielle reste Pennylane.",
     ],

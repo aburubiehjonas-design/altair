@@ -32,6 +32,8 @@ import { todayParis } from "@/lib/web/scope";
 import { listRegister } from "@/lib/services/compliance/registers";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { viewOf } from "@/lib/modules/packs";
+import { stopToDeclare, stopsAfterAccidents } from "./administratif-declaration";
+import { trainingsDigest } from "./administratif-formations";
 
 export class SafetyError extends DomainError {}
 const D = schema.safetyDevices,
@@ -123,9 +125,34 @@ export async function safetyRegister(
     devices: devices.sort(
       (a, b) => a.kind.localeCompare(b.kind) || a.location.localeCompare(b.location, "fr", { numeric: true }),
     ),
-    accidents,
+    accidents: accidents && (await withStops(ctx, accidents, dbx)),
+    // Rappel du délai de 48 heures : une date, jamais la personne (C06-151).
+    toDeclare:
+      accidents && (await hasRh(ctx, dbx))
+        ? await stopToDeclare(ctx.organizationId, establishmentId, new Date(), today, dbx)
+        : null,
     duerpBefore: await duerpBeforeAccident(ctx, establishmentId, accidents, today, dbx),
   };
+}
+
+/** Pack RH ouvert : sans lui, ni absences ni document unique à l'écran. */
+async function hasRh(ctx: AccessContext, dbx: DB): Promise<boolean> {
+  const O = schema.organizations;
+  const [org] = await dbx.select({ modulePacks: O.modulePacks }).from(O).where(eq(O.id, ctx.organizationId));
+  return viewOf(org ?? { modulePacks: null }).packs.includes("rh");
+}
+
+/** Chaque accident avec l'arrêt de travail noté ensuite pour la même personne : il n'est alors plus bénin (C06-152). */
+async function withStops<T extends Parameters<typeof stopsAfterAccidents>[1][number]>(
+  ctx: AccessContext,
+  accidents: readonly T[],
+  dbx: DB,
+) {
+  // Les absences d'un salarié se lisent avec le droit sur l'équipe.
+  const stops = hasPermission(ctx, "team.view")
+    ? await stopsAfterAccidents(ctx.organizationId, accidents, dbx)
+    : new Map<string, string>();
+  return accidents.map((a) => ({ ...a, stopOn: stops.get(a.id) ?? null }));
 }
 
 /** Accident noté depuis la dernière version du DUERP : date de cette version, pour proposer de le relire (C06-047). */
@@ -136,10 +163,7 @@ async function duerpBeforeAccident(
   today: string,
   dbx: DB,
 ): Promise<string | null> {
-  if (!accidents) return null;
-  const O = schema.organizations;
-  const [org] = await dbx.select({ modulePacks: O.modulePacks }).from(O).where(eq(O.id, ctx.organizationId));
-  if (!viewOf(org ?? { modulePacks: null }).packs.includes("rh")) return null;
+  if (!accidents || !(await hasRh(ctx, dbx))) return null;
   const { publishedOn, accident } = await duerpReminders(ctx.organizationId, establishmentId, today, dbx);
   return accident ? publishedOn : null;
 }
@@ -714,6 +738,7 @@ export async function safetyRegisterPdf(
 ): Promise<Uint8Array> {
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const r = await safetyRegister(ctx, establishmentId, today, dbx, PDF_ROWS);
+  const trained = await trainingsDigest(ctx.organizationId, establishmentId, today, dbx);
   const active = r.entries.filter((e) => !e.cancelledAt);
   const table = (kind: "controle" | "exercice_incendie"): Block => {
     const rows = active.filter((e) => e.kind === kind);
@@ -766,6 +791,20 @@ export async function safetyRegisterPdf(
       table("controle"),
       { kind: "heading", text: "Exercices d'évacuation et consignes" },
       table("exercice_incendie"),
+      // Des nombres seulement : ce registre se montre, la liste des personnes reste dans ALTAIR (C06-153).
+      { kind: "heading", text: "Personnes formées à la sécurité" },
+      trained.length
+        ? {
+            kind: "table",
+            size: 8,
+            columns: [
+              { label: "Formation", width: 3 },
+              { label: "Personnes formées", width: 1.2, align: "right" },
+              { label: "Dernière formation", width: 1.2 },
+            ],
+            rows: trained.map((t) => [t.label, String(t.people), fr(t.last)]),
+          }
+        : { kind: "para", text: "Aucune formation notée." },
       { kind: "space" },
       { kind: "para", size: 8, text: NOTE },
     ],

@@ -52,7 +52,7 @@ beforeAll(async () => {
   tom = await mk("Tom");
   sam = await mk("Sam", "7");
   const g = await grantEmployeeAccess(A.ctx, lina);
-  const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  const s = await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.9", userAgent: "vitest" });
   linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
 });
 afterAll(async () => {
