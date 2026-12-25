@@ -374,7 +374,7 @@ async function applyInOrg(
     const trusted = !!bySender && msg.senderVerified === true;
     if (!supplier) return { ...base, status: "fournisseur_inconnu" as const };
     const preview = await previewPriceList(ctx, supplier.id, file.rows, "unit", dbx);
-    const toApply: { itemId: string; priceHt: string; ref: string | null }[] = [];
+    const toApply: { itemId: string; priceHt: string; ref: string | null; unit: string }[] = [];
     const pending: PendingPriceLine[] = [];
     for (const l of preview) {
       const variation = l.variation?.toString() ?? null;
@@ -387,7 +387,8 @@ async function applyInOrg(
       });
       if (d === "appliquer") {
         // Prix inchangé : rien à écrire (l'historique ne garde que les changements).
-        if (l.status !== "identique") toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref });
+        if (l.status !== "identique")
+          toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref, unit: l.item!.unit });
       } else
         pending.push({
           line: l.line,
@@ -396,6 +397,7 @@ async function applyInOrg(
           rawPrice: l.rawPrice,
           itemId: l.item?.id ?? null,
           itemName: l.item?.name ?? null,
+          unit: l.item?.unit ?? null,
           newPrice: l.newPrice,
           oldPrice: l.oldPrice,
           variation,
@@ -780,7 +782,7 @@ export async function applyPendingPriceLines(
         fileName: "Mercuriale reçue par e-mail (vérifiée)",
         effectiveDate: todayParis(mail && mail.receivedAt < now ? mail.receivedAt : now),
         basis: "unit",
-        lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref })),
+        lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref, unit: p.unit })),
       },
       tx as unknown as DB,
     );

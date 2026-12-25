@@ -12,17 +12,31 @@ export const champsLus = (values: Record<string, string | null | undefined>): st
 /** Un navigateur envoie les retours à la ligne en CRLF : une réponse de plusieurs lignes passait pour modifiée. */
 const net = (v: string) => v.replace(/\r\n?/g, "\n").trim();
 
+/** Valeurs jointes par le formulaire. Page ouverte avant ce champ, ou contenu illisible : null. */
+function lireLus(f: FormData): Record<string, unknown> | null {
+  const raw = f.get(CHAMPS_LUS);
+  if (typeof raw !== "string") return null;
+  try {
+    const lus: unknown = JSON.parse(raw);
+    return lus && typeof lus === "object" && !Array.isArray(lus) ? (lus as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Liste de cases à cocher : les seules que la personne a cochées ou décochées (`lus[name]` : cases cochées, séparées par « , »). */
+export function casesChangees(f: FormData, name: string): string[] | null {
+  const lu = lireLus(f)?.[name];
+  if (typeof lu !== "string") return null;
+  const avant = new Set(lu.split(",").filter(Boolean));
+  const apres = new Set(f.getAll(name).map(String));
+  return [...new Set([...avant, ...apres])].filter((v) => avant.has(v) !== apres.has(v));
+}
+
 /** Champs que la personne n'a pas touchés. Page ouverte avant ce champ, ou contenu illisible : aucun (comme avant). */
 export function champsInchanges(f: FormData): ReadonlySet<string> {
-  const raw = f.get(CHAMPS_LUS);
-  if (typeof raw !== "string") return new Set();
-  let lus: unknown;
-  try {
-    lus = JSON.parse(raw);
-  } catch {
-    return new Set();
-  }
-  if (!lus || typeof lus !== "object" || Array.isArray(lus)) return new Set();
+  const lus = lireLus(f);
+  if (!lus) return new Set();
   const envoye = (k: string) => {
     const v = f.get(k);
     return typeof v === "string" ? net(v) : "";

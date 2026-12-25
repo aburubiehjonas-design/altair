@@ -224,6 +224,7 @@ export default async function SupplierPage({
               action={saveCustomerRefsAction}
               submit="Enregistrer les numéros"
               hidden={{ supplierId: sup.id }}
+              lus={Object.fromEntries(customerRefs.map((e) => [`ref-${e.establishmentId}`, e.customerRef ?? ""]))}
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 {customerRefs.map((e) => (

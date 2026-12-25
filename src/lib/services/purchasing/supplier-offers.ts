@@ -3,6 +3,7 @@
  * Une offre est archivée, jamais supprimée ; chaque écriture est auditée. Le comparatif exclut les transferts entre établissements.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
+import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { groupBy } from "@/lib/cache/memo";
@@ -499,7 +500,47 @@ export function offerPackSize(
 }
 
 /** Crée ou met à jour une offre (produit et fournisseur de l'organisation). Une seule offre active par produit, fournisseur et référence. */
-export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB = defaultDb) {
+type OfferValues = Pick<
+  OfferRow,
+  "itemId" | "supplierId" | "supplierRef" | "label" | "priceHt" | "contentQuantity" | "contentUnit" | "priceDate"
+> &
+  Partial<Pick<OfferRow, "packLabel" | "orderPackSize">>;
+
+/** Le prix, ce qu'il couvre et le colis se lisent ensemble : ces cases vont par groupe. */
+const OFFER_PRICE_FIELDS = ["priceHt", "priceMode", "packCount", "contentQuantity", "contentUnit"] as const;
+
+/**
+ * Offre modifiée pendant l'arrivée d'une mercuriale (appli Commande, tour 64) : une case non touchée garde la valeur enregistrée
+ * entre-temps. Un prix non touché reste le prix actuel, avec sa date et son origine, tant qu'il couvre la même quantité.
+ */
+function keepUntouchedOffer(values: OfferValues, before: OfferRow, inchanges: ReadonlySet<string>) {
+  const kept = garder(values, before, new Set([...inchanges].filter((k) => OFFER_TEXT_FIELDS.has(k))));
+  const all = OFFER_PRICE_FIELDS.every((k) => inchanges.has(k));
+  const sameContent =
+    new D(values.contentQuantity).eq(before.contentQuantity) && values.contentUnit === before.contentUnit;
+  if (!all && !(inchanges.has("priceHt") && sameContent)) return { ...kept, source: "manual" as const };
+  return {
+    ...kept,
+    priceHt: before.priceHt,
+    source: before.source,
+    ...(inchanges.has("priceDate") && before.priceDate ? { priceDate: before.priceDate } : {}),
+    ...(all
+      ? {
+          contentQuantity: before.contentQuantity,
+          contentUnit: before.contentUnit,
+          orderPackSize: before.orderPackSize,
+        }
+      : {}),
+  };
+}
+const OFFER_TEXT_FIELDS: ReadonlySet<string> = new Set(["supplierId", "supplierRef", "label", "packLabel"]);
+
+export async function saveOffer(
+  ctx: AccessContext,
+  input: OfferInput,
+  dbx: DB = defaultDb,
+  inchanges: ReadonlySet<string> = new Set(),
+) {
   assertPermission(ctx, "purchases.manage");
   const data = offerSchema.parse(input);
   const [item] = await dbx
@@ -518,8 +559,15 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
       ),
     );
   if (!sup) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
+  // Page ouverte avant une conversion (fût en litres) : « 90 € l'unité » deviendrait 90 € le litre (tour 68).
+  const priced = !OFFER_PRICE_FIELDS.every((k) => inchanges.has(k));
+  if (priced && data.priceMode && data.priceMode !== "autre" && data.contentUnit !== item.unit)
+    throw new SupplierOfferError(
+      `Ce produit se compte maintenant en ${item.unit}, plus en ${data.contentUnit}. Rien n'est enregistré : rechargez la page.`,
+      { code: "conflit" },
+    );
   const content = offerContent(data, item.unit);
-  const values = {
+  const values: OfferValues = {
     itemId: data.itemId,
     supplierId: data.supplierId,
     supplierRef: data.supplierRef,
@@ -547,7 +595,7 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
         if (!before) throw new SupplierOfferError("Offre introuvable ou archivée.", { code: "introuvable" });
         const [row] = await tx
           .update(schema.supplierOffers)
-          .set({ ...values, source: "manual", updatedBy: ctx.userId, updatedAt: new Date() })
+          .set({ ...keepUntouchedOffer(values, before, inchanges), updatedBy: ctx.userId, updatedAt: new Date() })
           .where(eq(schema.supplierOffers.id, data.id))
           .returning();
         const changed = await recordOfferPriceUnchecked(tx, ctx, row!, "manual", before, {
