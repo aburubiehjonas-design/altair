@@ -10,6 +10,7 @@ import {
   requestProfileCorrection,
   updateMyContact,
 } from "@/lib/services/team/employee-space";
+import { readShownAvailability } from "@/lib/team/availability";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/account/onboarding";
 import { TeamError } from "@/lib/services/team/team";
@@ -131,7 +132,7 @@ export async function saveMyAvailabilityAction(_p: FormState, f: FormData): Prom
     note: str(f, `note${w}`),
   }));
   return run(
-    () => saveMyAvailability(s.ctx, days),
+    () => saveMyAvailability(s.ctx, days, undefined, readShownAvailability(f.get("avant"))),
     "Disponibilités enregistrées : votre responsable les voit au planning.",
     "/mon-planning/disponibilites",
   );

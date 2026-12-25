@@ -22,6 +22,7 @@ import {
   setManager,
 } from "@/lib/services/team/employee-file";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { readShownAvailability, shownAvailability } from "@/lib/team/availability";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -136,6 +137,27 @@ describe("Fiche salarié : temps de travail et disponibilités", () => {
     expect(days[0]).toMatchObject({ status: "indisponible", note: "Cours le lundi" });
     expect(days[5]).toMatchObject({ status: "partiel", fromTime: "18:00", toTime: "23:59" });
     await expect(saveAvailability(as("staff"), waiter, [])).rejects.toThrow(PermissionDeniedError);
+  });
+  it("deux écrans ouverts : chacun n'enregistre que les jours qu'il a changés (appli Planning, tour 43)", async () => {
+    const week = (over: Record<number, string>) =>
+      [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        weekday,
+        status: (over[weekday] ?? "disponible") as "disponible",
+        fromTime: "",
+        toTime: "",
+        note: "",
+      }));
+    await saveAvailability(A.ctx, cook, week({}));
+    const shown = readShownAvailability(shownAvailability(await getAvailability(A.ctx, cook)));
+    await saveAvailability(A.ctx, cook, week({ 5: "indisponible" }), db, shown);
+    await saveAvailability(A.ctx, cook, week({ 6: "indisponible" }), db, shown);
+    const after = await getAvailability(A.ctx, cook);
+    expect(after.filter((d) => d.status === "indisponible").map((d) => d.weekday)).toEqual([5, 6]);
+    // Le même jour changé des deux côtés : le dernier enregistré gagne ; et revenir à « disponible » reste possible.
+    const now = readShownAvailability(shownAvailability(after));
+    await saveAvailability(A.ctx, cook, week({ 6: "indisponible" }), db, now);
+    expect((await getAvailability(A.ctx, cook))[4]!.status).toBe("disponible");
+    expect(readShownAvailability("pas du json")).toBeNull();
   });
   // Audit 60 métiers A-15 (v0.559) : le salarié déclare lui-même ses disponibilités depuis « Mon espace ».
   it("le salarié relié à sa fiche déclare ses propres disponibilités", async () => {
