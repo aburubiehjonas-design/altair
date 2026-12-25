@@ -1,5 +1,5 @@
 import { and, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import { motsCherches, sansAccent } from "@/lib/format/sans-accent";
+import { finDeMot, motSingulier, motsCherches, motsTapes, sansAccent } from "@/lib/format/sans-accent";
 
 /**
  * Recherche « contient » sans tenir compte des accents ni des majuscules : « creme » trouve « Crème brûlée », « l'huile »
@@ -46,14 +46,19 @@ const debutDeMot = (colonne: SQLWrapper, mot: string): SQL =>
 
 /**
  * Chaque mot tapé est dans une des colonnes, dans n'importe quel ordre : « café grains » trouve « Café en grains », « Lou Marinier »
- * trouve la cliente dont le prénom et le nom sont dans deux colonnes.
+ * trouve la cliente dont le prénom et le nom sont dans deux colonnes. Un pluriel est un mot fini : « poires » trouve « Poire
+ * Williams », pas « Poireau ».
  */
 export const contientMots = (colonnes: readonly SQLWrapper[], tape: string): SQL | undefined =>
   and(
-    ...motsCherches(tape).map((m) => {
+    ...motsTapes(tape).map((entier) => {
+      const m = motSingulier(entier);
       const motif = `%${echappe(m)}%`;
       // Deux ou trois lettres : au début d'un mot seulement, « sel » trouvait « Lave-vaisselle » (contre-audit CA08-02).
       const court = /^\p{L}{2,3}$/u.test(m);
-      return or(...colonnes.map((c) => (court ? and(contient(c, motif), debutDeMot(c, m)) : contient(c, motif))));
+      // Le singulier d'abord, comparaison rapide : la fin du mot n'est regardée que sur les lignes qui le contiennent.
+      const fini = (c: SQLWrapper) =>
+        m === entier ? undefined : or(contient(c, `%${entier}%`), sql`${simple(c)} ~ ${finDeMot(m)}`);
+      return or(...colonnes.map((c) => and(contient(c, motif), court ? debutDeMot(c, m) : fini(c))));
     }),
   );

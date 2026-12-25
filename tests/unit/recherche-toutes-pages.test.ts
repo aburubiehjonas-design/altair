@@ -222,4 +222,21 @@ describe("toutes les pages se trouvent par la recherche", () => {
     );
     expect(groups[0]?.items[0]?.href).toBe(href);
   });
+
+  it("un pluriel tapé est un mot fini : « congés » n'ouvre plus les congélateurs (tour 41)", () => {
+    const hrefs = (q: string) => searchPages(fullMenu, q, () => true, 30)?.items.map((i) => i.href) ?? [];
+    expect(hrefs("congés")).toContain("/rh/conges");
+    expect(hrefs("congés").filter((h) => h.startsWith("/haccp"))).toEqual([]);
+    expect(
+      searchSettings(
+        settingsFor(
+          () => true,
+          () => true,
+        ),
+        "congés",
+      )?.items.map((i) => i.title) ?? [],
+    ).not.toContain("Équipements");
+    // Encore en train de taper « caisse » : le « s » final n'est pas un pluriel.
+    expect(hrefs("cais")).toEqual(expect.arrayContaining(hrefs("caisse").slice(0, 1)));
+  });
 });

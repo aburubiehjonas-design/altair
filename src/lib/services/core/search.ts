@@ -8,8 +8,8 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
-import { chiffresTelephone, motsCherches, trouve } from "@/lib/format/sans-accent";
 import { codeSerre, entrepriseCherchee, montantCherche, rechercheNettoyee } from "@/lib/search/numbers";
+import { chiffresTelephone, motSingulier, motsTapes, trouveMots } from "@/lib/format/sans-accent";
 import { contientCode, contientMots, pertinence } from "@/lib/db/contient";
 import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -433,7 +433,7 @@ async function searchOnce(
             or(
               fiche,
               q.length >= 3
-                ? and(...motsCherches(q).map((w) => or(contientMots(champs, w), contentMatches([w]))))
+                ? and(...motsTapes(q).map((w) => or(contientMots(champs, w), contentMatches([motSingulier(w)]))))
                 : undefined,
             ),
           ),
@@ -582,8 +582,7 @@ async function searchOnce(
     // Audit 100/100 C-12 : équipements HACCP (frigo, congélateur…) par nom, type ou emplacement ; un numéro (avec un
     // chiffre) propose aussi la recherche de lot de la traçabilité.
     const E = schema.equipment;
-    const mots = motsCherches(q);
-    const kindLike = HACCP_KIND_WORDS.filter(([w]) => mots.every((m) => trouve(w, m))).map(([, code]) => code);
+    const kindLike = HACCP_KIND_WORDS.filter(([w]) => trouveMots(w, q)).map(([, code]) => code);
     chercher("haccp", (max) =>
       dbx
         .select({
