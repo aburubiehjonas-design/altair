@@ -95,7 +95,22 @@ function horsLimite(texte: string): Definition | null {
   };
 }
 
+/** « Que faire si la livraison arrive chaude ? » : la règle à l'arrivée, sans degré donné dans la question. */
+const LIVRAISON_CHAUDE =
+  /(?<= |^)(?:livraisons?|marchandises?|produits?|camion|livreur)(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|mauvaise temperature)(?= |$)/;
+const limiteDe = (code: string) => {
+  const c = RECEPTION_CATEGORIES.find((x) => x.code === code);
+  return c?.max ? formatTemperature(c.max) : "";
+};
+const RECEPTION_CHAUDE: Definition = {
+  titre: "Livraison trop chaude",
+  texte: `Mesurez la température à l'arrivée. Au plus : ${limiteDe("viande_hachee")} pour la viande hachée et le poisson, ${limiteDe("viande")} pour la viande et la volaille, ${limiteDe("surgele")} pour le surgelé. Au-dessus, refusez le produit ou écrivez une réserve sur le bon de livraison, puis enregistrez la réception avec sa température.`,
+  page: { href: "/haccp/receptions", label: "Noter une réception" },
+};
+
 export function temperatureConseillee(texte: string): Definition | null {
+  if (LIVRAISON_CHAUDE.test(texte) && /(?<= |^)(?:que|quoi|comment|si)(?= )/.test(texte) && !DEGRES.test(texte))
+    return RECEPTION_CHAUDE;
   const alerte = horsLimite(texte);
   if (alerte) return alerte;
   if (/(?<= |^)(?:plats?|echantillons?|repas) temoins?(?= |$)/.test(texte)) return PLAT_TEMOIN;

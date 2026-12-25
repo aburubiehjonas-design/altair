@@ -526,10 +526,10 @@ const REGLES: readonly Regle[] = [
   // « Combien de verres dans une bouteille ? », « de verres de 12 cl dans une bouteille de 75 » : 75 cl et 12,5 cl sinon.
   [
     new RegExp(
-      `^(?:je (?:sers|fais) |on (?:sert|fait) )?combien de verres(?: de (?:vin|blanc|rouge|rose|champagne))?(?: (?:de |a )?${N} ?(?:cl)?)? (?:dans|par|pour|avec|en) (?:une |1 )?bouteille(?: de (?:vin|blanc|rouge|rose|champagne))?(?: de ${N}(?: ?(?:cl))?)?$`,
+      `^(?:je (?:sers|fais) |on (?:sert|fait) )?combien de verres(?: de (?:vin|blanc|rouge|rose|champagne))?(?: (?:de |a )?${N} ?(?:cl)?)? (?:dans|par|pour|avec|en) (?:une |1 )?bouteille(?: de (?:vin|blanc|rouge|rose|champagne))?(?: de ${N}(?: ?(?:cl))?)?(?: (?:a|de|avec des verres de) ${N} ?cl(?: (?:le|par) verre)?)?$`,
     ),
     (m) => {
-      const verre = m[1] ? lire(m[1]) : new D("12.5");
+      const verre = m[1] || m[3] ? lire(m[1] ?? m[3]!) : new D("12.5");
       const total = m[2] ? lire(m[2]) : new D(75);
       if (verre.isZero() || verre.gt(total)) return null;
       const n = total.div(verre).toDecimalPlaces(0, D.ROUND_DOWN);

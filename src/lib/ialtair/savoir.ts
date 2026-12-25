@@ -141,6 +141,7 @@ const DEFINITIONS: readonly Entree[] = [
 
 /** Règles du travail HCR : la phrase et la source officielle de l'aide, jamais reformulées. */
 const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: string }[] = [
+  { mots: mots("(?:heures?|duree) (?:\\w+ ){0,4}par jour"), code: "jour_max", titre: "Durée maximale par jour" },
   {
     mots: mots(
       "(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?)(?! (?:\\w+ )?(?:par|dans (?:une|la)) jour\\w*)(?= |$)|(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:par semaine(?! (?:en|de|du|depuis|ce|cette)(?= )))|48 ?h(?:eures)?",
@@ -148,7 +149,6 @@ const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: stri
     code: "semaine_max",
     titre: "Durée maximale par semaine",
   },
-  { mots: mots("(?:heures?|duree) (?:\\w+ ){0,4}par jour"), code: "jour_max", titre: "Durée maximale par jour" },
   { mots: mots("heures? sup(?:plementaires?)?"), code: "heures_sup", titre: "Heures supplémentaires" },
   { mots: mots("heures? complementaires?"), code: "heures_complementaires", titre: "Heures complémentaires" },
   {

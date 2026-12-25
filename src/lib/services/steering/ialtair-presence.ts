@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR sur les retards, les personnes en repos et les réservations (audit 360°, C15-045). Lecture seule. */
+import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -113,7 +114,10 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
     d.ecrit,
   );
   if (!cites.length) return null;
-  const venir = { from: d.today, to: addDaysIso(d.today, 365) };
+  const passe = DEJA_FAIT.test(d.texte);
+  const venir = passe
+    ? { from: addDaysIso(d.today, -365), to: d.today }
+    : { from: d.today, to: addDaysIso(d.today, 365) };
   const p: PeriodeLue = d.periode
     ? { ...d.periode, period: d.periode.entiere, enCours: false }
     : {
@@ -121,7 +125,7 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
         period: venir,
         entiere: venir,
         enCours: false,
-        dit: "les douze mois à venir",
+        dit: passe ? "les douze derniers mois" : "les douze mois à venir",
         parDefaut: false,
       };
   const A = schema.planningAbsences;

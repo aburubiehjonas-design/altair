@@ -1,4 +1,5 @@
 /** IA.LTAIR : 156 questions posées à neuf (audit 360°, tour 38, C15-313 à 322). Attendus posés à la main. */
+import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
@@ -177,5 +178,51 @@ describe("IA.LTAIR, tour 38 : questions de tous les jours", () => {
   it("un prénom de l'équipe et un mot courant ne sont pas des inconnus (CA15-56)", async () => {
     for (const q of ["Est-ce que Lou travaille lundi ?", "Cuisine travaille demain ?", "Qui travaille lundi ?"])
       expect((await dire(q)).titre).not.toBe("Personne introuvable");
+  });
+
+  it.each([
+    ["Est-ce que je suis dans les clous pour décembre ?", "objectif"],
+    ["Quel pourcentage de mes ventes c'est du vin ?", "ca"],
+    ["Il faut répondre à quels avis ?", "avis"],
+    ["Je paie trop d'impôts ?", "resultat"],
+    ["Un paiement qui n'est pas normal ?", "anomalies"],
+    ["Quel poste de dépense a explosé ?", "charges"],
+    ["Un temps plein de plus ça passe ?", "personnel"],
+  ] as const)("une tournure de tous les jours a sa réponse (C15-325) : %s", async (q, sujet) => {
+    expect((await dire(q)).sujet).toBe(sujet);
+  });
+
+  it.each([
+    ["Un serveur peut faire 12 heures dans la journée ?", "Durée maximale par jour"],
+    ["Combien d'heures par jour maximum ?", "Durée maximale par jour"],
+    ["Combien d'heures par semaine maximum ?", "Durée maximale par semaine"],
+    ["J'embauche un étudiant, combien d'heures max ?", "Heures d'un étudiant"],
+    ["Que faire si la livraison arrive chaude ?", "Livraison trop chaude"],
+    ["Le poulet doit cuire à combien ?", "Température de cuisson"],
+    ["Rappelle-moi de payer le loyer", "Je ne crée pas de rappel"],
+    ["Tu peux envoyer le planning à l'équipe ?", "Je ne fais aucune action à votre place"],
+    ["Le resto d'à côté fait combien ?", "Comparer aux autres restaurants"],
+    ["Quels documents manquent dans les dossiers salariés ?", "Dossiers des salariés"],
+    ["Est-ce que mon expert-comptable a tout ?", "Comptabilité à jour"],
+  ] as const)("une règle ou une limite, et non un autre sujet (C15-326) : %s", async (q, titre) => {
+    expect((await dire(q)).titre).toBe(titre);
+  });
+
+  it("un fait passé se lit derrière, une question à venir devant (C15-327)", async () => {
+    const [passe, avenir] = [await dire("Qui a travaillé samedi ?"), await dire("Qui travaille samedi ?")];
+    expect(passe.portee).not.toBe(avenir.portee);
+    expect(DEJA_FAIT.test("qui a travaille dimanche")).toBe(true);
+    expect(DEJA_FAIT.test("camille a ete malade combien de jours")).toBe(true);
+    expect(DEJA_FAIT.test("qui travaille dimanche")).toBe(false);
+  });
+
+  it("« la deuxième ? » après une semaine du mois change de semaine (C15-328)", async () => {
+    const b = await dire("Le CA de la première semaine de décembre", "la deuxième ?");
+    expect(b.portee).toMatch(/du 8 au 14 décembre/);
+  });
+
+  it("des mots non suivis sont dits : fêtes, étiquettes (C15-329)", async () => {
+    for (const q of ["Les fêtes ont rapporté combien l'an dernier ?", "Les étiquettes sont à jour ?"])
+      expect((await dire(q)).certitude).not.toBe("sure");
   });
 });

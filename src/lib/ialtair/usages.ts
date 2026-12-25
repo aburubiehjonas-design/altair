@@ -320,6 +320,19 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       },
     },
   },
+  {
+    si: [mots("etudiante?s?"), mots("combien|max\\w*|limite|droit|peut|peuvent|heures?")],
+    sauf: mots("repas|menus?|reduction|tarifs?|clients?|ventes?"),
+    dit: {
+      titre: "Heures d'un étudiant",
+      texte:
+        "Un étudiant français ou européen suit les mêmes limites que les autres salariés. Un étudiant non européen avec un titre de séjour étudiant peut travailler 964 heures par an au plus, et vous le déclarez à la préfecture au moins 2 jours ouvrables avant l'embauche. Un étudiant algérien a ses propres règles : autorisation de travail avant l'embauche. Source : Service-Public.",
+      source: {
+        label: "Service-Public, travail d'un étudiant non européen",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2713",
+      },
+    },
+  },
 ];
 
 /** La règle demandée, ou rien : la question porte alors sur les données du restaurant. */
