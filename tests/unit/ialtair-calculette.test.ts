@@ -82,4 +82,16 @@ describe("calculette", () => {
   ])("laisse passer « %s »", (q) => {
     expect(dire(q)).toBeUndefined();
   });
+  // Audit 360°, chantier 13, tour 52 : une fin de phrase répétée ne doit jamais bloquer le serveur.
+  it.each([" ca fait en tout", " ca fait combien au total", " en tout", " cela donne quoi", " combien"])(
+    "une fin répétée se lit d'un trait : « %s »",
+    (fin) => {
+      const debut = performance.now();
+      for (const n of [1, 12, 28]) {
+        dire(`12 plats à 15 €${fin.repeat(n)} !x`);
+        dire(`12 plats à 15 €${fin.repeat(n)} alors`);
+      }
+      expect(performance.now() - debut).toBeLessThan(1_000);
+    },
+  );
 });
