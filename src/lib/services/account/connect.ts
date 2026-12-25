@@ -24,12 +24,9 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import {
-  PENNYLANE_PROVIDER,
-  disconnectPennylane,
-  runPennylaneSync,
-  syncPennylane,
-} from "@/lib/services/finance/pennylane";
+import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
+import { disconnectPennylane } from "@/lib/services/finance/pennylane-connexion";
+import { runPennylaneSync, syncPennylane } from "@/lib/services/finance/pennylane";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import { MAIL_PROVIDER, disconnectMail, saveMailSettings } from "@/lib/services/core/mail";
 import { noticeOwners } from "@/lib/services/account/owner-notices";

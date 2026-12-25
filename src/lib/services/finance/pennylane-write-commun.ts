@@ -11,7 +11,7 @@ import {
   pennylaneWrite,
   pennylaneUpload,
 } from "@/lib/pennylane/client";
-import { connection } from "@/lib/services/finance/pennylane";
+import { connection } from "@/lib/services/finance/pennylane-commun";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 

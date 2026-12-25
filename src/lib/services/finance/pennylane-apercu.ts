@@ -1,0 +1,182 @@
+import { eq, and, desc, isNull, gte } from "drizzle-orm";
+import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { Money, type Figure } from "@/lib/finance";
+import { type PennylaneKind, awaitsProcessing } from "@/lib/pennylane/client";
+import { addDays } from "@/lib/reservations/rules";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { getPennylaneSettings } from "@/lib/services/finance/pennylane-connexion";
+
+/* ───────── Comparaison avec ALTAIR ───────── */
+
+const norm = (s: string | null) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+export type Comparison = "ok" | "missing_in_altair" | "paid_in_pennylane" | "amount_differs";
+
+/** Factures fournisseurs : Pennylane ↔ ALTAIR (numéro identique, sinon même montant TTC à 5 jours près). */
+export async function pennylaneOverview(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "bank.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const settings = await getPennylaneSettings(ctx, establishmentId, dbx);
+  const isDemo = !!(
+    await dbx
+      .select({ d: schema.organizations.isDemo })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, ctx.organizationId))
+  )[0]?.d;
+  const since = addDays(today, -365);
+  const records = await dbx
+    .select()
+    .from(schema.pennylaneRecords)
+    .where(
+      and(
+        eq(schema.pennylaneRecords.organizationId, ctx.organizationId),
+        eq(schema.pennylaneRecords.establishmentId, establishmentId),
+      ),
+    )
+    .orderBy(desc(schema.pennylaneRecords.date));
+  const altair = await dbx
+    .select({
+      id: schema.purchaseInvoices.id,
+      number: schema.purchaseInvoices.invoiceNumber,
+      kind: schema.purchaseInvoices.kind,
+      date: schema.purchaseInvoices.invoiceDate,
+      ttc: schema.purchaseInvoices.totalTtc,
+      paidAt: schema.purchaseInvoices.paidAt,
+      supplier: schema.suppliers.name,
+    })
+    .from(schema.purchaseInvoices)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .where(
+      and(
+        eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
+        eq(schema.purchaseInvoices.establishmentId, establishmentId),
+        isNull(schema.purchaseInvoices.cancelledAt),
+        gte(schema.purchaseInvoices.invoiceDate, since),
+      ),
+    );
+  const used = new Set<string>();
+  // C19-054 : deux fournisseurs peuvent avoir le même numéro de facture, et un avoir est positif dans ALTAIR mais négatif
+  // dans Pennylane : ni l'un ni l'autre n'est un écart de montant.
+  const byNumber = new Map<string, typeof altair>();
+  for (const a of altair) byNumber.set(norm(a.number), [...(byNumber.get(norm(a.number)) ?? []), a]);
+  const signedTtc = (a: (typeof altair)[number]) =>
+    a.kind === "credit_note" ? Money.of(a.ttc).negate().round() : Money.of(a.ttc).round();
+  const sameSupplier = (a: string, b: string | null) => {
+    const [x, y] = [norm(a), norm(b)];
+    return !x || !y || x.includes(y) || y.includes(x);
+  };
+  const suppliers = records.filter((r) => r.kind === "supplier_invoice");
+  const supplierRows = suppliers.map((r) => {
+    const sameNumber = (norm(r.number) ? (byNumber.get(norm(r.number)) ?? []) : []).filter((x) => !used.has(x.id));
+    let a =
+      sameNumber.find((x) => !!r.amount && signedTtc(x).equals(Money.of(r.amount).round())) ??
+      sameNumber.find((x) => sameSupplier(x.supplier, r.thirdParty));
+    if (!a && r.amount && r.date) {
+      a = altair.find(
+        (x) =>
+          !used.has(x.id) &&
+          x.kind === "invoice" &&
+          Money.of(x.ttc).round().equals(Money.of(r.amount!).round()) &&
+          Math.abs(Date.parse(x.date) - Date.parse(r.date!)) <= 5 * 86_400_000,
+      );
+    }
+    if (a) used.add(a.id);
+    let cmp: Comparison = "ok";
+    if (!a) cmp = "missing_in_altair";
+    else if (r.amount && !signedTtc(a).equals(Money.of(r.amount).round())) cmp = "amount_differs";
+    else if (r.paymentStatus === "paid" && !a.paidAt && a.kind === "invoice") cmp = "paid_in_pennylane";
+    return { ...r, altair: a ?? null, cmp };
+  });
+  const syncedFrom =
+    suppliers
+      .map((r) => r.date)
+      .filter((d): d is string => !!d)
+      .sort()[0] ?? null;
+  const notInPennylane =
+    settings.lastSync.supplier_invoice && !settings.lastSync.supplier_invoice.error && syncedFrom
+      ? altair.filter((a) => !used.has(a.id) && a.date >= syncedFrom).sort((x, y) => y.date.localeCompare(x.date))
+      : [];
+  const customers = records.filter((r) => r.kind === "customer_invoice");
+  const transactions = records.filter((r) => r.kind === "transaction");
+  const lastSync = settings.lastSyncAt?.toISOString() ?? null;
+  const total = (rows: typeof records, ok: (r: (typeof records)[number]) => boolean) =>
+    rows
+      .filter(ok)
+      .reduce((s, r) => s.add(Money.of(r.remaining ?? r.amount ?? "0")), Money.zero())
+      .toFixed();
+  const fig = (key: string, label: string, kind: PennylaneKind, rows: typeof records, formula: string): Figure => {
+    const ks = settings.lastSync[kind];
+    const has = !!ks && !ks.error;
+    return {
+      key,
+      label,
+      value: has
+        ? total(
+            rows,
+            (r) =>
+              (r.paymentStatus === "unpaid" || r.paymentStatus === "partial") &&
+              !(r.kind === "supplier_invoice" && awaitsProcessing(r.raw)),
+          )
+        : null,
+      unit: "EUR",
+      status: has ? "real_unvalidated" : "missing",
+      reliability: has ? "medium" : "none",
+      formula,
+      sources: ["Pennylane (lecture seule)"],
+      period: {
+        from:
+          rows
+            .map((r) => r.date)
+            .filter((d): d is string => !!d)
+            .sort()[0] ?? today,
+        to: today,
+      },
+      lastSyncAt: lastSync,
+      computedAt: new Date().toISOString(),
+      validation: "not_validated",
+      evidence: [],
+      warnings: has
+        ? ks.truncated
+          ? ["Liste incomplète : plus de 5 000 pièces, seules les premières ont été lues."]
+          : []
+        : [ks?.error ?? "Pennylane non synchronisé."],
+      isDemo,
+    };
+  };
+  return {
+    settings,
+    establishment: est.name,
+    figures: {
+      supplierDue: fig(
+        "pennylane.supplier_due",
+        "Reste à payer fournisseurs (Pennylane)",
+        "supplier_invoice",
+        suppliers,
+        "Somme du reste à payer TTC des factures fournisseurs non payées selon Pennylane",
+      ),
+      customerDue: fig(
+        "pennylane.customer_due",
+        "Reste à encaisser clients (Pennylane)",
+        "customer_invoice",
+        customers,
+        "Somme du reste à encaisser TTC des factures clients non payées selon Pennylane",
+      ),
+    },
+    supplierRows,
+    notInPennylane,
+    customers: customers.slice(0, 50),
+    transactions: transactions.slice(0, 50),
+    counts: { suppliers: suppliers.length, customers: customers.length, transactions: transactions.length },
+    gaps: {
+      missing: supplierRows.filter((r) => r.cmp === "missing_in_altair").length,
+      paid: supplierRows.filter((r) => r.cmp === "paid_in_pennylane").length,
+      amount: supplierRows.filter((r) => r.cmp === "amount_differs").length,
+    },
+  };
+}

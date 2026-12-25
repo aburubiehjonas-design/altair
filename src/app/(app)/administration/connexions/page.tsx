@@ -22,7 +22,7 @@ import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { getMailSettings, platformMail } from "@/lib/services/core/mail";
-import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
+import { getPennylaneSettings } from "@/lib/services/finance/pennylane-connexion";
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";

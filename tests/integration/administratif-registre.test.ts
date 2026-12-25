@@ -38,7 +38,7 @@ import {
 } from "@/lib/services/compliance/registers";
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { setDocumentArchived } from "@/lib/services/finance/business-docs";
-import { exportEmployeeData } from "@/lib/services/compliance/privacy";
+import { exportEmployeeData } from "@/lib/services/compliance/privacy-export-salarie";
 import { setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";

@@ -15,7 +15,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { saveService, listServices } from "@/lib/services/reservations/reservations-services";
 import { establishmentIdentityMissing, isValidSiret } from "@/lib/structure/identifiers";
-import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
+import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 import { MAIL_PROVIDER } from "@/lib/services/core/mail";
 import { ESTABLISHMENT_KINDS } from "@/lib/compliance/rules";
 import { DomainError } from "@/lib/errors";

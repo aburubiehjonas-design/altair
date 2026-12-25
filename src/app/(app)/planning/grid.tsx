@@ -1822,7 +1822,11 @@ function ReplacementPicker({ shift, onDone }: { shift: ShiftView; onDone: () => 
           ))}
         </ul>
       )}
-      {err && <p className="text-xs text-danger">{err}</p>}
+      {err && (
+        <p role="alert" className="text-xs text-danger">
+          {err}
+        </p>
+      )}
     </div>
   );
 }

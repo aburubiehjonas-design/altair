@@ -3,14 +3,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  PennylaneError,
-  disconnectPennylane,
-  savePennylaneToken,
-  syncPennylane,
-  testPennylane,
-  type KindSync,
-} from "@/lib/services/finance/pennylane";
+import { PennylaneError } from "@/lib/pennylane/client";
+import { syncPennylane } from "@/lib/services/finance/pennylane";
+import { disconnectPennylane, savePennylaneToken, testPennylane } from "@/lib/services/finance/pennylane-connexion";
+import { type KindSync } from "@/lib/services/finance/pennylane-commun";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import { diagnosePennylane } from "@/lib/services/finance/pennylane-diagnostic";
 import { summarize } from "@/lib/pennylane/diagnostic";

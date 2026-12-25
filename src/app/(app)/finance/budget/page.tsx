@@ -103,7 +103,8 @@ export default async function BudgetPage({
   const year = single ? await budgetYear(s.ctx, single.id, Number(month.slice(0, 4))) : null;
   const goal = await budgetYearGoal(s.ctx, scope.establishmentIds, Number(month.slice(0, 4)), today);
   const hb: BudgetBasis = isBudgetBasis(sp.hb) ? sp.hb : "last_year";
-  const hg = typeof sp.hg === "string" ? sp.hg : "";
+  // « Calculer » sans pourcentage : garder les mêmes chiffres, au lieu de ne rien répondre (Aide, tour 56).
+  const hg = typeof sp.hg === "string" ? sp.hg.trim() || "0" : "";
   let preview: HistoryPreview | null = null;
   let previewError: string | null = null;
   if (single && hg) {

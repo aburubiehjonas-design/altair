@@ -33,10 +33,12 @@ describe("CSS du site public séparée de celle de l'application", () => {
     }
     expect(missing).toEqual([]);
     // Page introuvable : rendue dans la seule mise en page racine. Une feuille importée là part avec chaque écran (site et
-    // application) : la sienne, écrite à la main, est un lien demandé par cette seule page.
+    // application) : la sienne, écrite à la main, est demandée par cette seule page.
     const nf = readFileSync(join(APP, "not-found.tsx"), "utf8");
     expect(nf).not.toMatch(/import\s+["'][^"']+\.css["']/);
-    expect(nf).toMatch(/<link rel="stylesheet" href="\/brand\/page-introuvable\.css\?v=\d+" precedence="default" \/>/);
+    // Un <link> non plus : React le fait précharger par chaque écran (tour 42 du site).
+    expect(nf).not.toMatch(/<link\b/);
+    expect(nf).toMatch(/@import url\(\/brand\/page-introuvable\.css\?v=\d+\);/);
     const css = readFileSync("public/brand/page-introuvable.css", "utf8");
     expect(css).not.toMatch(/@import|@source|@tailwind/);
     expect(css.length).toBeLessThan(4000);

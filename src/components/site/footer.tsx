@@ -81,7 +81,7 @@ export function SiteFooter({
                   <li key={l.href}>
                     <Link
                       href={l.href}
-                      className="inline-flex min-h-9 items-center pointer-coarse:min-h-11 text-sm text-white/75 hover:text-white"
+                      className="inline-flex min-h-9 items-center py-1.5 pointer-coarse:min-h-11 text-sm text-white/75 hover:text-white"
                     >
                       {frNode(l.label)}
                     </Link>

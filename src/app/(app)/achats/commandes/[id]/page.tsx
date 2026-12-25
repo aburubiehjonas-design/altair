@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
-import { FileImage, Mail } from "lucide-react";
+import { Camera, FileImage, Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ORDER_STATUS_LABELS } from "@/lib/services/purchasing/orders-commun";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
@@ -87,10 +87,18 @@ export default async function OrderPage({
                 })}
               />
             )}
-            {/* Le bon est tout en bas d'une commande reçue : un geste depuis le haut (demande de Jonas, 25/12). */}
-            {notePages.length > 0 && (
-              <a href="#bon-de-livraison" className={buttonClass("secondary", "sm")}>
-                <FileImage className="h-4 w-4" aria-hidden /> Bon de livraison
+            {/* Le bon est sous la réception, tout en bas d'une commande reçue : un geste depuis le haut (demande de Jonas, 25/12). */}
+            {(notePages.length > 0 || (receiving && bl)) && (
+              <a href="#bon-de-livraison" className={buttonClass("secondary", "sm")} data-note-shortcut>
+                {notePages.length > 0 ? (
+                  <>
+                    <FileImage className="h-4 w-4" aria-hidden /> Bon de livraison
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-4 w-4" aria-hidden /> Photographier le bon
+                  </>
+                )}
               </a>
             )}
             {mailto && (status === "sent" || status === "confirmed") && (

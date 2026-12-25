@@ -983,7 +983,9 @@ export function ReceptionForm({
                     {(gap || priceGap) && (
                       <>
                         {" "}
-                        · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
+                        <span className="whitespace-nowrap">
+                          · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
+                        </span>
                         {priceGap && ` à ${okNum(v.p) ? formatUnitPrice(norm(v.p)) : `${v.p.trim() || "…"} €`}`}
                       </>
                     )}
@@ -1383,7 +1385,12 @@ export function CancelOrderForm({ id }: { id: string }) {
         Confirmer l&apos;annulation
       </Button>
       {s.message && (
-        <span className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}>{s.message}</span>
+        <span
+          role={s.status === "error" ? "alert" : "status"}
+          className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}
+        >
+          {s.message}
+        </span>
       )}
     </form>
   );

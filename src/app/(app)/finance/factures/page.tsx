@@ -20,7 +20,7 @@ import { cn } from "@/components/ui/cn";
 import { DISPUTE_REASONS, type DisputeReason } from "@/lib/services/finance/pennylane-write";
 import { loadScope } from "../../scope-data";
 import { NeverReadAlert } from "@/components/finance/never-read";
-import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane-commun";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { disputeAction } from "./actions";
 
