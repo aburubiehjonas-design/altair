@@ -1,4 +1,5 @@
 import { LateSalesAlert } from "@/components/finance/late-sales";
+import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
@@ -350,6 +351,7 @@ export default async function MyMoneyPage({
               )
             }
           />
+          <UninvoicedAlert warnings={b?.total.line.profitBeforeTax.warnings ?? []} />
           {gap && y1 && (
             <div className="mb-4" data-purchases-gap>
               <Alert tone="warning" title="Achats sans doute incomplets : le bénéfice est trop beau">
