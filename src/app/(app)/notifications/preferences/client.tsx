@@ -156,7 +156,7 @@ export function PushActivate({
               }
             })
           }
-          className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           {pending ? "Activation…" : "Activer sur ce téléphone"}
         </button>
@@ -178,7 +178,7 @@ export function PushActivate({
           type="button"
           onClick={activate}
           disabled={pending}
-          className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           {pending ? "Activation…" : state === "on" ? "Réenregistrer cet appareil" : "Activer sur cet appareil"}
         </button>

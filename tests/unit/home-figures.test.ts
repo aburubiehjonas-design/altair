@@ -212,7 +212,7 @@ describe("Accueil › En bref", () => {
       ],
     });
     expect(lines.map((l) => l.key)).toEqual(["urgent", "perte", "salaires"]);
-    expect(lines[0]!.text).toBe("2 tâches urgentes, d'abord : Relevé en retard.");
+    expect(lines[0]!.text).toBe("2 tâches urgentes, d'abord « Relevé en retard ».");
     expect(plain(lines[1]!.text)).toBe("Perte estimée de 1 500 € en décembre.");
     expect(lines[2]!.text).toContain("41,2 %");
   });
@@ -252,7 +252,7 @@ describe("Accueil › En bref", () => {
     });
     const day = homeBrief({ ...calm, urgent: { count: 1, first: "A" }, openShifts: 2, lateDeliveries: 1, tiles: [] });
     expect(day.map((l) => l.text)).toEqual([
-      "Une tâche urgente : A.",
+      "Une tâche urgente : « A ».",
       "2 shifts à pourvoir aujourd'hui.",
       "1 livraison en retard.",
     ]);

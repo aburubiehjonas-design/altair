@@ -19,7 +19,15 @@ import {
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { isActiveOn } from "@/lib/team/hr";
-import { addDays, hourlyRateWithMethod, mondayOf, publishedForTeam, workedMinutes } from "@/lib/team/planning";
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
+import {
+  addDays,
+  hourlyRateWithMethod,
+  mondayOf,
+  publishedForTeam,
+  weekDates,
+  workedMinutes,
+} from "@/lib/team/planning";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -358,11 +366,19 @@ function trackingOf(read: PeriodRead, period: Period) {
     return rate;
   };
   // Durée hebdomadaire du contrat (null : extra ou inconnue → majoré au-delà de 35 h), comme le bandeau du planning.
-  const weeklyOn = (emp: string, day: string) => {
+  const dayWeekly = (emp: string, day: string) => {
     const k = contractOn(emp, day);
     return k && k.kind !== "extra" && k.weeklyHours
       ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber()
       : null;
+  };
+  // Avenant en milieu de semaine : même seuil que la paie (C02-182).
+  const mixedWeeks = new Map<string, number | null>();
+  const weeklyOn = (emp: string, day: string) => {
+    const monday = mondayOf(day),
+      key = `${emp}|${monday}`;
+    if (!mixedWeeks.has(key)) mixedWeeks.set(key, mixedWeekMinutes(weekDates(monday).map((d) => dayWeekly(emp, d))));
+    return mixedWeeks.get(key) ?? dayWeekly(emp, day);
   };
 
   // Prévu : chaque shift planifié (publié ou non), à l'équipe du shift.

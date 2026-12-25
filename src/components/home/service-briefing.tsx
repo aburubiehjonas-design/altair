@@ -97,8 +97,11 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
       href: bookingsHref,
       icon: CalendarCheck,
       tone: "clients",
-      value: b.bookings === null ? MISSING : pluriel(b.bookings.covers, "couvert"),
-      detail: b.bookings === null ? null : pluriel(b.bookings.count, "réservation"),
+      // « 0 couvert, 0 réservation » se lisait comme une erreur : même tournure que les livraisons (C08-159).
+      value:
+        b.bookings === null ? MISSING : b.bookings.count ? pluriel(b.bookings.covers, "couvert") : "Aucune ce jour",
+      detail:
+        b.bookings === null ? null : b.bookings.count ? pluriel(b.bookings.count, "réservation") : "rien de réservé",
     });
   return out;
 }
