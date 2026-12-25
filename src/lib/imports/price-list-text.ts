@@ -62,7 +62,7 @@ const splitUnit = (name: string, unit: string | null): { name: string; unit: str
 };
 
 /** « 12,50 €/kg », « 0,55 € HT / pièce » : l'unité écrite juste après le prix. */
-const PRICE_UNIT = /^\s*€?\s*(?:HT)?\s*(?:\/|par\s)\s*((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})/i;
+const PRICE_UNIT = /^\s{0,3}(?:€\s{0,3})?(?:HT\s{0,3})?(?:\/|par\s)\s{0,3}((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})/i;
 /**
  * De quoi le prix est le prix (C19-234) : l'unité écrite après lui, sinon la contenance de la ligne, nombre compris. Sans ce
  * nombre, « Vin rouge 75 cl 4,20 € » devenait 4,20 € le centilitre et « Farine 25 kg 22,50 € » 22,50 € le kilo. « Saumon
