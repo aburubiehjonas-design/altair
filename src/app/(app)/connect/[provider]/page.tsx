@@ -71,12 +71,12 @@ export default async function ConnectorPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Connect"
+        eyebrow="Réglages"
         title={def.name}
-        meta={`${def.category} · ${VERIFICATION_LABEL[def.verification]}. Aucune connexion n'est simulée : l'état ci-dessous vient des derniers appels réels.`}
+        meta="L'état ci-dessous vient des derniers appels réels chez l'éditeur."
         actions={
-          <Link href="/connect" className={buttonClass("secondary", "sm")}>
-            ← Tous les connecteurs
+          <Link href="/administration/connexions" className={buttonClass("secondary", "sm")}>
+            ← Connexions
           </Link>
         }
       />
@@ -92,12 +92,9 @@ export default async function ConnectorPage({
 
       <div className="mb-4 flex flex-wrap gap-2" data-connector-detail={def.provider}>
         <Badge tone={AVAIL_TONE[d.availability]}>{AVAILABILITY_LABEL[d.availability]}</Badge>
-        <span className="min-w-0 text-xs text-muted [overflow-wrap:anywhere]">
-          Fiche vérifiée le {def.checkedOn.split("-").reverse().join("/")} · source : {def.source}
-        </span>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle>Connexion{d.perEstablishment ? "s par établissement" : ""}</CardTitle>
           {!d.actionable ? (
@@ -273,6 +270,11 @@ export default async function ConnectorPage({
                 <dd>{def.officialApi}</dd>
                 <dt className="text-muted">Accès</dt>
                 <dd>{def.auth}</dd>
+                <dt className="text-muted">Vérification</dt>
+                <dd>
+                  {VERIFICATION_LABEL[def.verification]} le {def.checkedOn.split("-").reverse().join("/")} ·{" "}
+                  {def.source}
+                </dd>
               </dl>
               {def.docsUrl && (
                 <a
@@ -302,7 +304,7 @@ export default async function ConnectorPage({
             )}
             {d.missing.length > 0 && (
               <>
-                <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Données manquantes</h3>
+                <h3 className="mt-4 text-meta font-semibold text-fg">Données manquantes</h3>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-xs" data-missing>
                   {d.missing.map((m) => (
                     <li key={m}>{m}</li>

@@ -1025,7 +1025,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     checkedOn: "2026-12-23",
     auth: "OAuth 2.0 (Se connecter avec Google), jetons chiffrés AES-256-GCM dans ALTAIR",
     dataScope:
-      "Identité du compte (e-mail) ; fiche d'établissement et avis une fois l'accès Google accordé ; réponses aux avis et actualités Google seulement après validation ou publication automatique confirmée (v0.132, v0.136).",
+      "Identité du compte (e-mail) ; fiche d'établissement et avis une fois l'accès Google accordé ; réponses aux avis et actualités Google seulement après validation ou publication automatique confirmée.",
     fallback:
       "Aucune : les avis restent lisibles sur votre fiche Google, ALTAIR les reprend dès que le compte est relié",
     fallbackHref: "/reputation",

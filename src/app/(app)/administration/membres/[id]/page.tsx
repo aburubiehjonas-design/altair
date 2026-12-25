@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { describeModuleRoles } from "@/lib/auth/module-roles";
@@ -78,7 +79,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       <PageHeader
         eyebrow="Équipe et accès"
         title={m.name}
-        meta={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}. Changer son rôle ou ses établissements la déconnecte ; le réglage fin s'applique dès sa prochaine page.`}
+        meta={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}`}
       />
       <div className="mb-4 flex flex-wrap gap-1.5" data-member-summary>
         {roles ? (
@@ -95,7 +96,9 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
 
       {m.editable && (
         <Card className="mb-4" data-member-access>
-          <CardTitle hint="Ce que la personne voit, et où">Accès</CardTitle>
+          <CardTitle hint="Ce que la personne voit, et où. Changer son rôle ou ses établissements la déconnecte.">
+            Accès
+          </CardTitle>
           <ActionForm action={updateMemberAction} hidden={{ id: m.id, shown }} submit="Enregistrer l'accès">
             <RoleScope
               prefix={`m-${m.id}`}
@@ -138,23 +141,29 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
 
       {fine && (
         <details
-          className="mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-5"
+          className="group mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-5"
           data-fine-access
           open={diff > 0}
         >
           <summary
-            className="flex cursor-pointer list-none flex-wrap items-center gap-2 [&::-webkit-details-marker]:hidden"
+            className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden"
             data-custom-access
           >
-            <span className="text-body font-semibold text-fg">Réglage fin</span>
-            <span className="text-meta text-muted">droit par droit, pour les modules ouverts</span>
-            {diff > 0 ? (
-              <Badge tone="warning">
-                {diff === 1 ? "1 différence avec le rôle" : `${diff} différences avec le rôle`}
-              </Badge>
-            ) : (
-              <Badge tone="neutral">identique au rôle</Badge>
-            )}
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <span className="text-body font-semibold text-fg">Réglage fin</span>
+              <span className="text-meta text-muted">droit par droit, dès sa prochaine page</span>
+              {diff > 0 ? (
+                <Badge tone="warning">
+                  {diff === 1 ? "1 différence avec le rôle" : `${diff} différences avec le rôle`}
+                </Badge>
+              ) : (
+                <Badge tone="neutral">identique au rôle</Badge>
+              )}
+            </span>
+            <ChevronDown
+              aria-hidden
+              className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+            />
           </summary>
           <div className="mt-4 space-y-4">
             {profilesForRole(fine.role).length > 0 && (

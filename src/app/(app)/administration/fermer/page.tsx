@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
-import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label } from "@/components/ui/primitives";
 import { ArchiveStep } from "@/components/admin/archive-step";
@@ -44,10 +44,16 @@ export default async function CloseAccountPage() {
       </>
     );
   }
+  const journal = hasPermission(s.ctx, "audit.view");
+  const retour = (
+    <Link href={journal ? "/administration/journal" : "/"} className={buttonClass("secondary", "sm")}>
+      ← {journal ? "Journal et données" : "Accueil"}
+    </Link>
+  );
   if (s.org.closureRequestedAt) {
     return (
       <>
-        <PageHeader eyebrow="Réglages" title="Fermer mon compte" />
+        <PageHeader eyebrow="Réglages" title="Fermer mon compte" actions={retour} />
         <Card data-closure-pending>
           <CardTitle>Fermeture prévue le {day(closureDate(s.org.closureRequestedAt))}</CardTitle>
           <p className="mb-3 text-sm text-muted">
@@ -68,8 +74,9 @@ export default async function CloseAccountPage() {
         eyebrow="Réglages"
         title="Fermer mon compte"
         description={`Compte effacé dans ${CLOSURE_DAYS} jours. Vous pouvez annuler d'ici là.`}
+        actions={retour}
       />
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card data-archive-card>
           <CardTitle>1. Gardez une archive</CardTitle>
           <ArchiveStep archivedAt={fr(archivedAt)} />
@@ -98,14 +105,6 @@ export default async function CloseAccountPage() {
           )}
         </Card>
       </div>
-      <p className="mt-4 text-sm">
-        <Link
-          href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"}
-          className="inline-flex min-h-6 items-center underline pointer-coarse:min-h-11"
-        >
-          Retour
-        </Link>
-      </p>
     </>
   );
 }

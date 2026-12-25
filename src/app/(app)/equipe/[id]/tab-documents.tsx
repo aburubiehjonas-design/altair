@@ -559,7 +559,7 @@ export async function DocumentsTab({
               <Link href={mentions} className="text-accent hover:underline">
                 mentions employeur de l&apos;établissement
               </Link>{" "}
-              (Structure et administration).
+              (Réglages › Mes restaurants).
             </p>
           )}
           <p className="mt-3 text-xs text-muted">

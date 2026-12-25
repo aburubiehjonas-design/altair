@@ -18,10 +18,14 @@ function files(dir: string): string[] {
 }
 
 /**
- * Exceptions : écrans masqués eux-mêmes ; liens rendus seulement si leur module est ouvert (`reservationsOpen`, `canTasks`,
+ * Exceptions : écrans masqués eux-mêmes (sauf « /connect/google_account », ouvert depuis Marketing › Google) ; liens rendus seulement si leur module est ouvert (`reservationsOpen`, `canTasks`,
  * `canReport`) ; adresse technique qui renvoie chez Meta (aucune page).
  */
-const HIDDEN_SCREENS = [join("(app)", "connect") + sep, join("(app)", "maintenance") + sep];
+const HIDDEN_SCREENS = [
+  join("(app)", "connect", "page.tsx"),
+  join("(app)", "connect", "comptes") + sep,
+  join("(app)", "maintenance") + sep,
+];
 const GUARDED = new Set([
   "/reservations/nouvelle",
   "/reservations/",
@@ -42,6 +46,17 @@ describe("liens vers des pages masquées", () => {
         if (pathHidden(path.replace(/(.)\/$/, "$1"), view)) bad.push(`${f} → ${path}`);
       }
     }
+    expect(bad).toEqual([]);
+  });
+
+  it("les alertes du compte ouvrent une page visible (C07-098)", () => {
+    // Guides de mise en route retirés de l'écran : gardés pour leurs calculs, leurs liens ne s'affichent plus.
+    const SANS_ECRAN = ["accounts-setup.ts", "getting-started.ts", "setup-guide.ts"];
+    const dir = "src/lib/services/account";
+    const bad: string[] = [];
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && !SANS_ECRAN.includes(x)))
+      for (const m of readFileSync(join(dir, f), "utf8").matchAll(/\bhref:\s*["'`](\/[^"'`?#$]*)/g))
+        if (pathHidden(m[1]!.replace(/(.)\/$/, "$1"), view)) bad.push(`${f} → ${m[1]}`);
     expect(bad).toEqual([]);
   });
 
