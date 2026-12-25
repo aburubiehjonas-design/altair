@@ -173,7 +173,7 @@ export async function NotificationList({
                         </p>
                         {n.body && (
                           // Alerte urgente en entier : sur un téléphone, le dernier frigo et sa température étaient coupés.
-                          <p className={`mt-0.5 text-sm leading-snug text-muted ${urgent ? "" : "line-clamp-5"}`}>
+                          <p className={`mt-0.5 text-sm leading-snug text-muted ${urgent ? "" : "line-clamp-4"}`}>
                             {n.body}
                           </p>
                         )}

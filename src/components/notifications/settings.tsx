@@ -264,11 +264,11 @@ export async function NotificationSettings({
                     ▾
                   </span>
                 </summary>
-                <div className="max-sm:border-t max-sm:border-border">
+                <div>
                   <h2 className="bg-surface-2/60 px-4 py-2 text-xs font-semibold text-muted max-sm:hidden">
                     {g.label}
                   </h2>
-                  <ul className="divide-y divide-border sm:border-t sm:border-border">{g.topics.map(row)}</ul>
+                  <ul className="divide-y divide-border border-t border-border">{g.topics.map(row)}</ul>
                 </div>
               </details>
             ))}
