@@ -12,6 +12,8 @@ import {
   type LocalPostTopic,
 } from "@/lib/google/business";
 import { splitTranslation } from "@/lib/google/moderation";
+import { reviewFeel } from "@/lib/reputation/personal-touch";
+import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { addDaysIso, frLongDay, isHHMM, parisInstant } from "@/lib/social/rules";
 
 export const SUMMARY_MAX = LOCAL_POST_SUMMARY_MAX;
@@ -400,38 +402,77 @@ export function cleanKeywords(raw: readonly string[] | null | undefined, name: s
 
 /** Émoji qui correspond à un plat ou à un mot (premier trouvé) ; null si rien ne correspond. */
 const FOOD_EMOJIS: [RegExp, string][] = [
-  [/pizza/, "🍕"],
-  [/burger|hamburger/, "🍔"],
-  [/p[aâ]tes|spaghetti|tagliatelle|linguine|penne|lasagne|ravioli|carbonara|bolognaise|pasta/, "🍝"],
-  [/sushi|maki|sashimi/, "🍣"],
-  [/salade/, "🥗"],
-  [/soupe|velout[eé]|potage|bouillon/, "🍲"],
-  [/poulet|volaille/, "🍗"],
-  [/steak|b(?:œ|oe)uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veau/, "🥩"],
-  [/frites/, "🍟"],
-  [/poisson|saumon|cabillaud|dorade|bar |thon|truite/, "🐟"],
-  [/crevette|gambas|homard|langouste/, "🦐"],
-  [/hu[iî]tre|moule|fruits de mer/, "🦪"],
-  [/fromage|burrata|camembert|raclette|fondue/, "🧀"],
-  [/cr[eê]pe|galette|pancake/, "🥞"],
-  [/croissant|viennoiserie|brunch|petit[- ]d[eé]j/, "🥐"],
-  [/glace|sorbet/, "🍨"],
-  [/chocolat|fondant|brownie/, "🍫"],
-  [/g[aâ]teau|tarte|tiramisu|dessert|cheesecake|mousse|cr[eè]me br[uû]l[eé]e|profiterole|baba/, "🍰"],
-  [/caf[eé]|cappuccino|espresso/, "☕"],
+  [/galette des rois/u, "👑"],
+  [/pizza/u, "🍕"],
+  [/(?:ham|cheese|fish|chicken )?burger/u, "🍔"],
+  [/p[aâ]tes|spaghetti|tagliatelle|linguine|penne|lasagne|ravioli|carbonara|bolognaise|pasta/u, "🍝"],
+  [/sushi|maki|sashimi/u, "🍣"],
+  [/salade/u, "🥗"],
+  [/soupe|velout[eé]|potage|bouillon/u, "🍲"],
+  [/poulet|volaille/u, "🍗"],
+  [/steak|b(?:œ|oe)uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veaux?(?!\p{L})/u, "🥩"],
+  [/frites/u, "🍟"],
+  [
+    /poisson|saumon|cabillaud|dorade|thon(?!\p{L})|truite|(?:filet|dos|pav[eé]) de bar(?!\p{L})|bar (?:de ligne|sauvage|grill|r[oô]ti|entier|en cro|po[eê]l|[aà] la plancha)/u,
+    "🐟",
+  ],
+  [/crevette|gambas|homard|langouste/u, "🦐"],
+  [/hu[iî]tre|moules?(?!\p{L})|fruits de mer/u, "🦪"],
+  [/fromage|burrata|camembert|raclette|fondue/u, "🧀"],
+  [/cr[eê]pe|galette|pancake/u, "🥞"],
+  [/croissant|viennoiserie|brunch|petit[- ]d[eé]j/u, "🥐"],
+  [/glaces?(?!\p{L})|sorbet/u, "🍨"],
+  [/chocolat|fondant|brownie/u, "🍫"],
+  [/g[aâ]teau|tarte|tiramisu|dessert|cheesecake|mousses?(?!\p{L})|cr[eè]me br[uû]l[eé]e|profiterole|baba/u, "🍰"],
+  [/caf[eé]|cappuccino|espresso/u, "☕"],
   [/(?<!\p{L})(?:thés?(?!\p{L})|the (?:vert|noir|glac[eé]|[aà] la menthe))|tea time/u, "🫖"],
   [/(?<!\p{L})vins?(?!\p{L})|beaujolais|champagne|ap[eé]ro/u, "🍷"],
-  [/bi[eè]re|pression/, "🍺"],
-  [/cocktail|mojito|spritz/, "🍸"],
-  [/œuf|oeuf|omelette/, "🍳"],
-  [/l[eé]gume|v[eé]g[eé]/, "🥦"],
-  [/sandwich|croque/, "🥪"],
+  [/bi[eè]res?(?!\p{L})|pression(?!\p{L})/u, "🍺"],
+  [/cocktail|mojito|spritz/u, "🍸"],
+  [/œuf|oeuf|omelette/u, "🍳"],
+  [/l[eé]gume|v[eé]g[eé]/u, "🥦"],
+  [/sandwich|croque/u, "🥪"],
 ];
+/** Toujours au début d'un mot : « nouveau » contient « veau », « marathon » contient « thon ». */
+const FOOD_WORDS = FOOD_EMOJIS.map(([re, e]) => [new RegExp(`(?<!\\p{L})(?:${re.source})`, "u"), e] as const);
 export function foodEmoji(text: string): string | null {
-  const t = ` ${text.toLowerCase()} `;
-  for (const [re, e] of FOOD_EMOJIS) if (re.test(t)) return e;
+  const t = ` ${text.normalize("NFC").toLowerCase()} `;
+  for (const [re, e] of FOOD_WORDS) if (re.test(t)) return e;
   return null;
 }
+const GENERIC_WORDS = new Set(
+  `restaurant restaurants resto restos brasserie brasseries bistrot bistrots bistro bistros cafe cafes bar bars pizzeria pizzerias creperie creperies
+  trattoria izakaya traiteur rotisserie grill salon glacier
+  gastronomique bistronomique traditionnel traditionnelle familial familiale romantique chic cosy pas cher bon bons bonne meilleur meilleurs meilleure
+  francais francaise italien italienne japonais japonaise chinois chinoise indien indienne libanais libanaise marocain marocaine thai thailandais
+  vietnamien vietnamienne coreen coreenne grec grecque espagnol espagnole mexicain mexicaine portugais portugaise turc turque africain africaine
+  americain americaine mediterraneen mediterraneenne corse breton bretonne alsacien alsacienne asiatique oriental provencal basque
+  vegetarien vegetarienne vegetariens vegan vegane halal casher bio maison sans gluten
+  cuisine manger diner dejeuner brunch gouter midi soir samedi dimanche lundi ouvert tard terrasse vue jardin groupe anniversaire mariage enfants
+  emporter livraison reservation centre ville quartier gare arrondissement proche autour ou et a au aux de des du d en l la le les un une pour avec sur`.split(
+    /\s+/,
+  ),
+);
+/**
+ * Recherche Google faite seulement de mots courants (« brasserie paris 11 », « brunch terrasse ») : la seule reprise dans un
+ * texte public. Google rapporte aussi des recherches sur le nom d'un autre restaurant ou d'une personne : jamais publiées.
+ */
+export function isGenericSearch(search: string, city: string | null | undefined): boolean {
+  const words = (x: string) =>
+    x
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+  const here = new Set(words(city ?? ""));
+  const all = words(search);
+  return (
+    all.length > 0 &&
+    all.every((w) => GENERIC_WORDS.has(w) || here.has(w) || /^\d{1,2}(?:e|er|eme)?$/.test(w) || !!foodEmoji(w))
+  );
+}
+
 const MOMENT_EMOJIS: Record<string, string> = {
   epiphanie: "👑",
   chandeleur: "🥞",
@@ -568,11 +609,21 @@ const tidy = (s: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
+/**
+ * Avis qu'on peut montrer dans une actualité publique : une bonne note ne suffit pas (« 5 ★, très bon mais une souris dans
+ * la salle »). Écarté s'il contient un reproche ou un sujet grave, traduction de Google comprise.
+ */
+export const isShowableReview = (r: { rating: number; text: string }) =>
+  !sensitiveTopics(r.text).length && !reviewFeel(splitTranslation(r.text).original, r.rating).regretted.length;
+
 /** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, `max` caractères au plus. */
 export function anonymizeReviewExcerpt(text: string, author: string | null, max = 200): string {
   // Avis traduit par Google : les mots du client seulement, jamais « (Translated by Google) » (C04-141).
   let t = (splitTranslation(text).original ?? text).replace(/\s+/g, " ").trim();
-  t = t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "").replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, "");
+  t = t
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "")
+    .replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, "");
   // Les particules d'un nom (« Marie de la Tour ») ne désignent personne : les retirer mangerait tous les « de », « la ».
   const PARTICLES = /^(?:de|du|des|la|le|les|el|al|van|von|den|der|da|di|dos|et|and|the|en|au|un|une)$/i;
   for (const w of (author ?? "").split(/[\s.,'’-]+/).filter((x) => x.length >= 2 && !PARTICLES.test(x))) {

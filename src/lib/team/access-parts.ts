@@ -172,6 +172,9 @@ export function partsOfMembership(m: {
   return parts;
 }
 
+/** Accès salarié tel que la fiche l'affiche : repris par le formulaire pour voir s'il a changé entre-temps (C07-072). */
+export const partsFingerprint = (parts: readonly string[] | null) => (parts ? [...parts].sort().join() : "");
+
 export function describeParts(parts: readonly AccessPart[]): string {
   return parts.map((p) => ACCESS_PART_LABEL[p].label).join(" + ") || "aucun accès";
 }

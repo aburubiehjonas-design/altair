@@ -20,6 +20,7 @@ import { publicHolidays } from "@/lib/forecast/calendar";
 import { SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { demandePluieEtVentes, INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
+import { controlesDemandes } from "@/lib/ialtair/controles";
 import {
   lirePeriode,
   nomJour,
@@ -916,7 +917,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/reseaux-sociaux/statistiques", label: "Voir les statistiques" },
   },
   {
-    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)/,
+    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)|(?<= |^)argent (?:\w+ ){0,2}(?:dehors|chez) (?:\w+ ){0,2}clients?(?= |$)/,
     titre: "Factures de vos clients",
     texte:
       "Je ne donne pas ce montant ici. La page Factures client montre ce que vos clients vous doivent encore, lu dans Pennylane.",
@@ -933,9 +934,10 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
 
 /** « CA de novembre par rapport à octobre » : la période, et celle à laquelle la comparer. */
 export function separerComparaison(texte: string): { principal: string; contre: string | null } {
-  const m = /^(.*?) (?:par rapport (?:a|au|aux)|compares? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
-    texte,
-  );
+  const m =
+    /^(.*?) (?:par rapport (?:a|au|aux)|compare(?:e?s|e)? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
+      texte,
+    );
   // « Par rapport à l'année dernière, je suis où ? » : la comparaison est écrite en premier.
   const tete =
     /^(?:par rapport (?:a|au|aux)|compare (?:a|au|aux)) (.+?) (?:je suis|on est|j en suis|on en est|je me situe) (?:ou|comment|a combien)$/.exec(
@@ -1537,6 +1539,8 @@ export async function repondre(
     lirePeriode(l.texte, today) ?? (rel && avant?.periode ? lirePeriode(avant.periode, today) : null);
   const compte = compteDe(l.texte, today, periodeDuCalcul);
   if (compte) l = { ...l, intentions: [calculs.sujetDuCalcul(compte)], devine: false };
+  // « Prochain contrôle du gaz ? » : le registre de sécurité, et non les charges de gaz (C06-127).
+  if (!compte && controlesDemandes(l.texte)) l = { ...l, intentions: ["documents"], devine: false };
   // « Yanis et Lou travaillent samedi ? » : deux noms et une date suffisent, même sans mot connu.
   if (
     personnes?.cites.length &&

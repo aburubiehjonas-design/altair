@@ -329,7 +329,9 @@ function Preview({
         <p className="text-xs text-muted">Aucune ligne à garder : reliez au moins une ligne à un produit.</p>
       )}
       <p className="text-xs text-muted">
-        {counts.toCreate ? `${pluriel(counts.toCreate, "produit")} seront créés. ` : ""}
+        {counts.toCreate
+          ? `${pluriel(counts.toCreate, "produit")} ${counts.toCreate > 1 ? "seront créés" : "sera créé"}. `
+          : ""}
         {counts.skipped ? `${pluriel(counts.skipped, "ligne ignorée")}. ` : ""}L&apos;inventaire est créé en brouillon :
         relisez-le, puis validez-le. Une fois validé, il est figé et ne peut plus être modifié.
       </p>

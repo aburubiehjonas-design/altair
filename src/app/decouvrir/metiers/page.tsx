@@ -19,7 +19,7 @@ const ecrans = Object.fromEntries(
     r.id,
     <div key={r.id}>
       {r.shot.src.endsWith("-m.webp") ? (
-        <Phone shot={r.shot} className="mx-auto w-[68%] max-w-[280px]" />
+        <Phone shot={r.shot} className="mx-auto w-[68%] max-w-[280px]" sizes="280px" />
       ) : (
         <AdaptiveShot shot={r.shot} />
       )}

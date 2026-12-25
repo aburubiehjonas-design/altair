@@ -74,15 +74,20 @@ export default async function ProductPage({
       ? recipesUsingItem(s.ctx, id)
       : [],
   ]);
-  const archiveQuestion = archiveWarning(
-    item.name,
-    usedIn.map((u) => u.name),
-  );
   // v0.366 : `lib:<id>` = photo de la photothèque ALTAIR (pas une photo du restaurant).
   const ownPhoto = own.get(id) ?? null;
   const restaurantPhoto = !!ownPhoto && !ownPhoto.startsWith("lib:");
   const r = levels.find((x) => x.item.id === id);
   const estName = scope.establishments.find((e) => e.id === est)?.name ?? "";
+  const archiveQuestion =
+    canDelete && !item.archivedAt
+      ? archiveWarning(
+          item.name,
+          usedIn.map((u) => u.name),
+          false,
+          r?.quantity?.gt(0) ? `${unitCount(r.quantity, item.unit)} en stock${estName && ` (${estName})`}` : null,
+        )
+      : null;
   return (
     <>
       <PageHeader
