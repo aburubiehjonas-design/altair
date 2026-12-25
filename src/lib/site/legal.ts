@@ -39,7 +39,7 @@ export type LegalEditor = {
 export const EDITOR: LegalEditor = {
   name: "AJM",
   form: "SAS (société par actions simplifiée)",
-  capital: "1 000 €",
+  capital: "1\u00a0000\u00a0€",
   registration: "SIREN 980 376 040, RCS Bobigny",
   vatNumber: "FR56980376040",
   address: "3 rue Jeumont, La Plaine Saint-Denis, 93210 Saint-Denis",
@@ -50,7 +50,7 @@ export const EDITOR: LegalEditor = {
 
 export const HOST = {
   name: "OVH SAS",
-  detail: "SAS au capital de 50 000 000 €, RCS Lille Métropole 424 761 419",
+  detail: "SAS au capital de 50\u00a0000\u00a0000\u00a0€, RCS Lille Métropole 424 761 419",
   address: "2 rue Kellermann, 59100 Roubaix, France",
   phone: "09 72 10 10 07",
   datacenter: null as string | null,

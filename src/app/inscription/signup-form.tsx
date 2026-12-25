@@ -174,14 +174,16 @@ export function SignupForm({ stamp }: { stamp: string }) {
     </div>
   );
   const legend = (n: number, t: string) => (
-    <legend className="mb-2 text-sm font-semibold text-fg">
-      <span className="mr-1.5 text-muted">{n}</span>
+    <legend className="mb-3 flex items-center gap-2 text-base font-semibold text-fg">
+      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs text-accent">
+        {n}
+      </span>
       {t}
     </legend>
   );
 
   return (
-    <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-5" data-signup-form>
+    <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-8" data-signup-form>
       <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
@@ -342,7 +344,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
         Déjà un compte&nbsp;?{" "}
         <Link
           href="/login"
-          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          className="text-accent underline underline-offset-2 inline-flex min-h-6 items-center pointer-coarse:min-h-11"
         >
           Se connecter
         </Link>

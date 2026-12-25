@@ -905,7 +905,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         11,
-        "stocks?|ruptures?|inventaires?|manque t il|(?:faut il|dois je|que faut il|quoi) (?:re)?commander|a (?:re)?commander|sous le minimum",
+        "stocks?|ruptures?|inventaires?|manque t il(?! (?:\\w+ ){0,2}(?:pour (?:\\w+ ){0,3})?(?:atteindre|objectif))|(?:faut il|dois je|que faut il|quoi) (?:re)?commander|a (?:re)?commander|sous le minimum",
       ],
     ],
     exemples: ["Quels produits sont en rupture ?"],
@@ -941,7 +941,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [15, "a combien (?:est|etait|sont|etaient)|combien (?:valait|valaient|coutait|coutaient)"],
       [13, "chez qui (?:\\w+ ){1,6}(?:moins|plus) cher\\w*"],
-      [13, "(?:est|sont) a combien(?: chez)?"],
+      [13, "(?<!on )(?:est|sont) a combien(?! de )(?: chez)?"],
       [
         10,
         "(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d)(?! vente| la semaine| mon plat)|combien coute(?:nt)?(?: le| la| les| l)?|moins cher(?: pour| sur)?|meilleur prix",
@@ -1591,6 +1591,7 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     seul: true,
     motifs: [
+      [15, "^(?:bon courage|bonne continuation)$"],
       [
         15,
         "^(?:(?:bonjour|bonsoir|salut|coucou|hello) )?(?:comment )?(?:ca va|tu vas|vas tu)(?: bien)?(?: et toi| toi)?$",

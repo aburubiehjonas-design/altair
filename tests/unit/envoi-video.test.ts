@@ -23,6 +23,13 @@ describe("Envoi d'une vidéo (appli MARKETING, tour 17)", () => {
     quitterVideo("a", null);
     expect(etatVideo("a").s).toBe("idle");
   });
+  it("un envoi coupé en route reste à reprendre (tour 47)", () => {
+    const reprise = { file: new File(["x"], "plat.mp4"), id: "v2", parts: 25, partBytes: 4, from: 10 };
+    noterVideo("a", { s: "error", message: "Pas de connexion", reprise });
+    quitterVideo("a", null);
+    expect(etatVideo("a")).toMatchObject({ s: "error", reprise: { id: "v2", from: 10 } });
+    noterVideo("a", { s: "idle" });
+  });
 });
 
 describe("Publications en échec sur « Aujourd'hui »", () => {

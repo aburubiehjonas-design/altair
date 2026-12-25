@@ -11,6 +11,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { lecteurReel } from "@/lib/services/core/assistance-guard";
 
 export const GENERATED_SOURCES = ["generated_report", "generated_hr_document", "data_export"] as const;
 export type GeneratedSource = (typeof GENERATED_SOURCES)[number];
@@ -43,7 +44,7 @@ export async function logGeneratedDownload(ctx: AccessContext, f: GeneratedDownl
   await dbx.transaction(async (tx) => {
     await tx.insert(schema.fileDownloads).values({
       organizationId: ctx.organizationId,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: f.source,
       entityId: f.entityId ?? null,
       fileName,

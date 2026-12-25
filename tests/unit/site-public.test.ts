@@ -2,7 +2,19 @@ import { SHIFTS, STAFF, WEEK } from "@/lib/site/demo-semaine";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { APPS, COMING_SOON, FAQ, HOME_FAQ, IALTAIR, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
+import {
+  APPS,
+  COMING_SOON,
+  FAQ,
+  FAQ_THEMES,
+  HOME_FAQ,
+  IALTAIR,
+  MODULES,
+  ROLES,
+  SECURITY,
+  faqOf,
+  moduleBySlug,
+} from "@/lib/site/catalog";
 import { IALTAIR_CERTITUDES, IALTAIR_THEMES } from "@/lib/site/ialtair";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import { lireQuestion } from "@/lib/ialtair/intentions";
@@ -847,5 +859,47 @@ describe("site : la page Groupes dit vrai sur la comparaison des restaurants", (
     expect(soon).not.toContain("Comparaison des établissements");
     for (const p of ["haccp/groupe", "achats/etablissements"])
       expect(readFileSync(`src/app/(app)/${p}/page.tsx`, "utf8").length).toBeGreaterThan(0);
+  });
+});
+
+// Tour 35 (25/12) : quatorze questions à la suite, sans repère. Elles sont rangées par thème.
+describe("site : questions fréquentes par thème", () => {
+  it("chaque question figure dans un seul thème", () => {
+    const shown = FAQ_THEMES.flatMap((t) => faqOf(t.starts)).map((f) => f.q);
+    expect([...shown].sort()).toEqual(FAQ.map((f) => f.q).sort());
+    for (const t of FAQ_THEMES) for (const q of t.starts) expect(faqOf([q]), q).toHaveLength(1);
+  });
+  it("le choix des modules est annoncé au bon moment, comme sur l'inscription", () => {
+    expect(FAQ.find((f) => f.q.startsWith("Dois-je utiliser"))!.a).toContain("À votre première connexion");
+    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).toContain("à la première connexion");
+  });
+});
+
+// Tour 35 (25/12) : un lien périmé laissait deux petits liens ; les mentions légales, une liste à puces sans lien d'appel.
+describe("inscription et mentions légales : l'étape suivante se voit", () => {
+  it("lien périmé : « Recevoir un nouveau lien » est le bouton principal, le mot de passe peut être relu", () => {
+    const box = readFileSync("src/app/inscription/confirmer/confirm-box.tsx", "utf8");
+    expect(box).toMatch(/href="\/inscription\/renvoyer" className=\{`\$\{buttonClass\(\)\}/);
+    expect(box).toContain("<PasswordInput");
+  });
+  it("mentions légales : téléphone et e-mail se touchent, les montants ne se coupent pas", () => {
+    const page = readFileSync("src/app/mentions-legales/page.tsx", "utf8");
+    expect(page).toContain("tel:");
+    expect(page).toContain("mailto:");
+    expect(readFileSync("src/lib/site/legal.ts", "utf8")).not.toMatch(/\d 000/);
+  });
+});
+
+// Tour 36 (25/12) : après la première image, les pages Solutions n'étaient plus que du texte.
+describe("site : chaque page Solutions montre deux écrans", () => {
+  it("la seconde capture existe, avec sa version téléphone", async () => {
+    const { GUIDES } = await import("@/lib/site/guides");
+    for (const g of GUIDES) {
+      const shots = g.sections.flatMap((s) => (s.shot ? [s.shot] : []));
+      expect(shots, g.slug).toHaveLength(1);
+      expect(shots[0]!.src, g.slug).not.toBe(g.shot.src);
+      for (const f of [shots[0]!.src, shots[0]!.src.replace("-d.webp", "-m.webp")])
+        expect(existsSync(`public${f}`), f).toBe(true);
+    }
   });
 });
