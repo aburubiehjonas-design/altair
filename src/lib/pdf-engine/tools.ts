@@ -1775,6 +1775,9 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   };
 }
 
+/** Réécriture par Ghostscript. Sans « None », il tourne chaque page dans le sens de la plupart de ses lettres. */
+const PDFWRITE = ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-dAutoRotatePages=/None"];
+
 // ───────────────────────────── Réparer et alléger ─────────────────────────────
 
 /** Aucune encre sur aucune page (au-delà de 50 pages, le document est tenu pour retrouvé). */
@@ -1833,11 +1836,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   if (r1.code === 0 || r1.code === 3) attempts.push({ engine: "qpdf", path: q });
   const g = join(dir, "repare-gs.pdf");
   if (!inputs[0]!.password && !keep) {
-    const r2 = await runEngine(
-      "gs",
-      ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", `-sOutputFile=${g}`, file.path],
-      { cwd: dir },
-    ).catch(() => null);
+    const r2 = await runEngine("gs", [...PDFWRITE, `-sOutputFile=${g}`, file.path], { cwd: dir }).catch(() => null);
     if (r2 && r2.code === 0) attempts.push({ engine: "Ghostscript", path: g });
   }
   let best: { engine: string; path: string; checks: QcCheck[]; pages: number } | null = null;
@@ -1890,11 +1889,7 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
   const r = await runEngine(
     "gs",
     [
-      "-q",
-      "-dSAFER",
-      "-dNOPAUSE",
-      "-dBATCH",
-      "-sDEVICE=pdfwrite",
+      ...PDFWRITE,
       "-dCompatibilityLevel=1.6",
       `-dPDFSETTINGS=${settings}`,
       "-dDetectDuplicateImages=true",

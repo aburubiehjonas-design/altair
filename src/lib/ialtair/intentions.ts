@@ -87,7 +87,7 @@ const def = (i: Omit<Intention, "sens"> & { sens?: Sens }): Intention => ({ sens
 
 /** « Mes ventes ont augmenté ? » : l'évolution du sujet nommé, et non celle des prix fournisseurs. */
 const BOUGE =
-  "(?:a|ont|est|sont)(?: t (?:il|elle|ils|elles))? (?:beaucoup |encore |bien )?(?:augmente|baisse|monte|en hausse|en baisse)e?s?";
+  "(?:a|ont|est|sont)(?:(?: t)? (?:il|elle|ils|elles))? (?:beaucoup |encore |bien )?(?:augmente|baisse|monte|en hausse|en baisse)e?s?";
 
 export const INTENTIONS: readonly Intention[] = [
   def({
@@ -273,7 +273,10 @@ export const INTENTIONS: readonly Intention[] = [
         "a partir de (?:quel(?:le)?s?|combien de) (?:\\w+ ){0,2}(?:ca|chiffres?(?: d affaires)?|ventes?|recettes?|couverts?) (?:\\w+ ){0,4}(?:gagne|gagner|rentables?|benefices?|perds?|perdre)",
       ],
       [15, "combien (?:de |d )\\w+ (?:\\w+ )?pour payer"],
-      [15, "(?:coute|cout|revient) (?:d )?(?:une |la |chaque )?journee(?: d ouverture| de travail| de service)?"],
+      [
+        15,
+        "(?:coute|cout|revient) (?:d )?(?:une |la |chaque )?(?:journee(?: d ouverture| de travail| de service)?|(?:un |par |chaque )?jour d ouverture)",
+      ],
       [
         15,
         "(?:il )?(?:me |nous )?faut (?:il )?(?:\\w+ ){0,3}(?:ca|chiffre|chiffre d affaires|ventes?) (?:\\w+ )?pour payer",
@@ -705,11 +708,19 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "(?:frais|commissions?|couts?) (?:de |du |des |de la )?(?:bancaires?|banque|carte bleue|cartes? bancaires?|cb|tpe)|(?:prend|prennent|coute|coutent) (?:la |le |ma |mon |les |mes )?(?:banque|cartes? (?:bleues?|bancaires?)|cb|tpe|terminal)",
       ],
+      [
+        16,
+        "commissions? (?:\\w+ ){0,3}(?:livraisons?|plateformes?)|(?:livraisons?|plateformes?) (?:\\w+ ){0,3}commissions?|(?:prend|prennent|coute|coutent) (?:\\w+ ){0,2}plateformes?(?: de livraisons?)?",
+      ],
       [15, "(?:coute|cout|revient|coutent) (?:\\w+ ){0,3}(?:un |par |chaque )couverts?"],
       [15, "(?:poste|source) (?:de |des )?(?:depenses?|charges?|couts?)|plus (?:gros|grand|lourd) poste"],
       [15, "plus (?:grosses?|fortes?|lourdes?) (?:depenses?|charges?|couts?)|(?:charges?|couts?|frais) fixes?"],
       [15, "combien (?:\\w+ ){0,3}(?:de |d |le |l |en )(?:loyers?|electricite|gaz|energie|assurances?)"],
       [15, `(?:charges?|loyers?|energie|electricite|depenses?|frais) ${BOUGE}`],
+      [
+        15,
+        "(?:charges?|loyers?|energie|electricite|depenses?|frais) (?:t elles? |t ils? )?(?:augmentent|baissent|montent|grimpent)",
+      ],
       [13, "(?:abonnements?|loyers?|electricite)(?= |$)"],
       [
         9,
@@ -1920,6 +1931,10 @@ function trancher(texte: string, reconnus: IntentionId[], r: Ressemblance, suite
   return { precis: [], seul: vague ?? (r.lus > r.inconnus ? parLesMots(texte) : null), vague: !!vague };
 }
 
+/** « … par rapport à l'an dernier », « … comparées à novembre » : la période de comparaison, en fin de question. */
+const COMPARE_A =
+  / (?:par rapport|compare(?:e?s|e)?) (?:a|au|aux|avec) (?:(?:l|la|le|les|celui|celle|ceux|celles|de|du|d|meme) )*(?:an|annee|mois|semaine|trimestre|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: (?:derniere?|passee?|precedente?|d avant|\d{4}))?$/;
+
 /** « Quelle part du CA » : le CA est la base du pourcentage, pas le sujet demandé. */
 const BASE_DE_CALCUL =
   /(?<= |^)(part|pourcentage|proportion) (?:du|de mon|sur le) (?:ca|chiffre(?: d affaires?)?)(?= |$)/g;
@@ -1930,7 +1945,9 @@ export function lireQuestion(brut: string): Lecture {
   const texte = entier.replace(/^(?:bonjour|bonsoir|salut|hello|coucou)(?: ia ltair| ialtair)? (?=\w+ \w)/, "");
   // « Il va faire beau demain ? » n'est pas une prévision de CA.
   const dehors = horsSujet(texte);
-  const proche = dehors ? null : ressemblance(texte);
+  // « Mes salaires de novembre par rapport à l'an dernier » : la comparaison ne change pas le sujet (C19-184).
+  const nu = texte.replace(COMPARE_A, "");
+  const proche = dehors ? null : ressemblance(nu !== texte && reconnaitre(nu).length ? nu : texte);
   const reconnus = dehors ? [] : reconnaitre(texte.replace(BASE_DE_CALCUL, "$1"));
   const identique = proche?.identique ?? null;
   const verbe = identique ? null : (ORDRE.exec(texte)?.[1] ?? null);

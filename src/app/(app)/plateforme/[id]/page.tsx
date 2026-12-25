@@ -459,7 +459,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             />
           )}
         </div>
-        <aside className="grid gap-6">
+        <aside aria-label="Contact et gestes sensibles" className="grid gap-6">
           <div className="hidden lg:block">{contact}</div>
           <Card data-gestes-sensibles>
             <CardTitle

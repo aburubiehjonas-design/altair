@@ -16,6 +16,7 @@
  *   sinon la suppression est refusée (rien n'est effacé).
  * - Les comptes utilisateurs restent ; seuls leurs accès à cet établissement disparaissent.
  */
+import { memeNom } from "@/lib/platform/texte";
 import { and, eq, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
@@ -736,7 +737,7 @@ export async function deleteEstablishment(
 ) {
   return dbx.transaction(async (tx) => {
     const { e } = await guard(ctx, input.establishmentId, tx);
-    if (input.confirmName.trim() !== e.name.trim())
+    if (!memeNom(input.confirmName, e.name))
       throw new EstablishmentDeletionError(
         `Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`,
       );

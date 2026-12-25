@@ -37,9 +37,9 @@ export default async function OrderTemplatePage({
   const t = loaded;
   if (!t) notFound();
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
-  const suppliers = (await listSuppliers(s.ctx))
+  const suppliers = (await listSuppliers(s.ctx, { includeArchived: true }))
     .filter((x) => !x.archivedAt || x.id === t.supplierId)
-    .map((x) => ({ id: x.id, name: x.name }));
+    .map((x) => ({ id: x.id, name: x.archivedAt ? `${x.name} (archivé)` : x.name }));
   return (
     <>
       <PageHeader

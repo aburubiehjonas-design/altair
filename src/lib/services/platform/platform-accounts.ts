@@ -8,6 +8,7 @@
  *   n'est jamais montré à l'administrateur.
  * - Refusé sur un compte d'administrateur ALTAIR. Chaque geste est écrit au journal du restaurant.
  */
+import { uneLigne } from "@/lib/platform/texte";
 import { and, desc, eq, exists, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -67,7 +68,7 @@ export async function searchAccounts(
         .where(and(eq(m.userId, u.id), isNull(o.deletedAt), eq(o.isDemo, false), extra));
     // Un compte effacé (anonymisé, plus aucun restaurant) n'est plus une personne à aider.
     const conds: SQL[] = [exists(link())];
-    const q = (input.q ?? "").trim().slice(0, 100);
+    const q = uneLigne(input.q ?? "").slice(0, 100);
     if (q) {
       const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
       conds.push(

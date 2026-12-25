@@ -4,6 +4,7 @@
  * n'est interrogé) : c'est un suivi, la comptabilité officielle reste Pennylane. Super-administrateur seulement ; chaque
  * ajout, arrêt ou suppression est écrit au journal.
  */
+import { uneLigne } from "@/lib/platform/texte";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseAmount } from "@/lib/bank/statement";
@@ -117,7 +118,10 @@ const isoDay = z
     return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
   }, "Date invalide.");
 const costSchema = z.object({
-  label: z.string().trim().min(2, "Donnez un nom à ce coût.").max(80, "80 caractères au plus pour le nom."),
+  label: z
+    .string()
+    .transform(uneLigne)
+    .pipe(z.string().min(2, "Donnez un nom à ce coût.").max(80, "80 caractères au plus pour le nom.")),
   category: z.enum(COST_CATEGORY_CODES, "Choisissez un type de coût."),
   amount: z.string().trim().min(1, "Indiquez le montant payé.").max(30, "Montant invalide."),
   period: z.enum(["mois", "an"], "Choisissez « par mois » ou « par an »."),

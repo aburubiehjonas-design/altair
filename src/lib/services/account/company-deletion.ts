@@ -11,6 +11,7 @@
  *   connexions disparaissent avec leurs lignes). Aucun fichier sur le disque (tout est en base).
  * - Le journal d'audit n'est jamais effacé : une ligne « establishment.delete » par établissement et une « company.delete ».
  */
+import { memeNom } from "@/lib/platform/texte";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -181,7 +182,7 @@ export async function deleteCompany(
   return dbx.transaction(async (tx) => {
     const first = await guard(ctx, input.companyId, tx);
     const legalName = first.company.legalName;
-    if (input.confirmName.trim() !== legalName.trim())
+    if (!memeNom(input.confirmName, legalName))
       throw new CompanyDeletionError(`Pour confirmer, retapez exactement le nom de la société : « ${legalName} ».`);
     await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
