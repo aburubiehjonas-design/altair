@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 03, tours 39 et 40 (v0.3640) : mercuriales Excel lues en entier, produits courants reconnus, fiches fournisseur, prix et Stocks plus lisibles (C03-251 à C03-255).
+- [x] Audit 360°, chantier 03, tours 39 et 40 (v0.2307) : mercuriales Excel lues en entier, produits courants reconnus, fiches fournisseur, prix et Stocks plus lisibles (C03-251 à C03-255).
 - [x] v0.2284.0 (Administration ALTAIR, tour 50) : santé de la base juste en ligne (C14-152), requêtes des restaurants visibles (C14-153), téléphone et impression (C14-154).
 - [x] Audit 360°, chantier 18, tour 9 (v0.2247) : mot de passe redemandé pour fermer le compte et transférer la direction, mots de passe déguisés refusés, faute de frappe dans l'e-mail signalée (C18-048 à C18-052).
 - [x] **Administration ALTAIR : 32 colonnes nommant une personne reconnues comme données personnelles (v0.2259.0, C14-150, C14-151)** ; quatre pages techniques allégées de leurs répétitions.
