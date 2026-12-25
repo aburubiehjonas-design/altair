@@ -85,7 +85,7 @@ const PAR_COUVERT = ici(
 
 /** Ce qui se vend ou se paie autrement qu'à un fournisseur : une autre réponse existe, ou aucune. */
 const PAS_UN_ACHAT = ici(
-  "ventes?|ca|chiffre|carte|menus?|tarifs?|couverts?|clients?|frequentation|ticket|panier|masse|charges?|tva|impots?|objectif|heures?|marge|mes prix|nos prix|les prix|prix de (?:vente|la carte)",
+  "ventes?|ca(?! (?:change|fait|donne|coute|represente))|chiffre|carte|menus?|tarifs?|couverts?|clients?|frequentation|ticket|panier|masse|charges?|tva|impots?|objectif|heures?|marge|mes prix|nos prix|les prix|prix de (?:vente|la carte)",
 );
 const SI_ACHAT = ici(
   "si (?:le |la |les |l |mon |ma |mes )?(?:prix |cout |tarif )?(?:du |de la |de l |des |de |d )?([a-z]{3,}(?: (?:de |du |d )?[a-z]{3,})??) (?:\\w+ )?(augment\\w*|mont\\w*|baiss\\w*|diminu\\w*|grimp\\w*|pren\\w*) (?:encore )?(?:de )?(\\d{1,3}(?:,\\d+)?) ?(?:%|pour ?cents?)",
