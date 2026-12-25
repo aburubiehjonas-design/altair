@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
+import { VisibilityError, setPublicPage } from "@/lib/services/marketing/visibility";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LINK_KEYS } from "@/lib/seo/rules";
@@ -41,7 +42,8 @@ function fail(e: unknown): FormState {
     e instanceof SeoError ||
     e instanceof PermissionDeniedError ||
     e instanceof GoogleError ||
-    e instanceof SocialError
+    e instanceof SocialError ||
+    e instanceof VisibilityError
   )
     return { status: "error", message: e.message };
   console.error("[referencement]", e);
@@ -343,6 +345,25 @@ export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormSta
       message: `Fiche enregistrée dans ALTAIR, mais pas sur Google : ${m.status === "error" ? m.message : "erreur"}`,
     };
   }
+}
+
+/** Page publique déjà créée : la retirer d'internet, ou la remettre à la même adresse. */
+export async function setPublicPageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  const enabled = str(f, "enabled") === "1";
+  try {
+    await setPublicPage(s.ctx, { establishmentId: str(f, "establishmentId"), enabled });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/referencement");
+  return {
+    status: "success",
+    message: enabled
+      ? "Page en ligne."
+      : "Page retirée d'internet. Google peut encore la montrer quelques jours dans ses résultats.",
+  };
 }
 
 export async function markListingAction(_p: FormState, f: FormData): Promise<FormState> {

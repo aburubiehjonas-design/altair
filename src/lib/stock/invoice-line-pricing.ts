@@ -7,6 +7,7 @@
  * Aucun flottant : chaînes décimales et `D`.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { D, labelIndex, normalizeLabel, toStock } from "@/lib/finance";
 
 /** Ressemblance minimale pour relier sans confirmation, et avance minimale sur le deuxième article le plus proche. */
@@ -59,7 +60,7 @@ const NOT_PRODUCT =
   /^frais\b|\bfrais (?:de |d )?(?:port|livraison|transport|gestion|dossier|facturation|service|traitement|emballage|preparation|carburant|deplacement|fixes?)\b|\bport\b(?! salut)|\b(transport|livraison|consigne|deconsigne|remise|ristourne|escompte|eco[- ]?participation|eco[- ]?contribution|taxe|cotisation|abonnement|location|acompte|avoir)\b/;
 export function looksLikeProduct(label: string): boolean {
   const n = normalizeLabel(label);
-  return /[a-z]{3}/.test(n) && !NOT_PRODUCT.test(n);
+  return (/[a-z]{3}/.test(n) || horsAlphabetLatin(n)) && !NOT_PRODUCT.test(n);
 }
 
 /**

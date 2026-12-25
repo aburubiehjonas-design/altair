@@ -148,4 +148,44 @@
   [class~="bg-warning/20"] {
     background-color: rgb(138 82 0 / 20%);
   }
+  /* Teintes écrites « /[0.06] » : les grandes alertes (appli HACCP, tour 55). */
+  [class~="bg-danger/[0.03]"] {
+    background-color: rgb(168 51 10 / 3%);
+  }
+  [class~="bg-danger/[0.05]"] {
+    background-color: rgb(168 51 10 / 5%);
+  }
+  [class~="bg-danger/[0.06]"] {
+    background-color: rgb(168 51 10 / 6%);
+  }
+  [class~="bg-danger/[0.07]"] {
+    background-color: rgb(168 51 10 / 7%);
+  }
+  [class~="bg-danger/[0.08]"] {
+    background-color: rgb(168 51 10 / 8%);
+  }
+  [class~="bg-success/[0.05]"] {
+    background-color: rgb(25 97 58 / 5%);
+  }
+  [class~="bg-success/[0.06]"] {
+    background-color: rgb(25 97 58 / 6%);
+  }
+  [class~="bg-success/[0.07]"] {
+    background-color: rgb(25 97 58 / 7%);
+  }
+  [class~="bg-warning/[0.05]"] {
+    background-color: rgb(138 82 0 / 5%);
+  }
+  [class~="bg-warning/[0.06]"] {
+    background-color: rgb(138 82 0 / 6%);
+  }
+  [class~="bg-warning/[0.07]"] {
+    background-color: rgb(138 82 0 / 7%);
+  }
+  [class~="bg-warning/[0.10]"] {
+    background-color: rgb(138 82 0 / 10%);
+  }
+  [class~="hover:bg-fg/[0.02]"]:hover {
+    background-color: rgb(15 28 54 / 2%);
+  }
 }

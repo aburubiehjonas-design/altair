@@ -151,7 +151,14 @@ export async function marketingToday(
       text: `${groups.toValidate} groupe${groups.toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
       href: `/groupes?e=${est.id}`,
     });
-  if (!googleOk)
+  // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
+  if (!googleOk && oc?.status === "error" && locationOf(ec))
+    alerts.push({
+      tone: "danger",
+      text: "Google : connexion coupée, avis et vues ne se mettent plus à jour. Reliez à nouveau le compte.",
+      href: "/administration/connexions",
+    });
+  else if (!googleOk)
     alerts.push({
       tone: "warning",
       text: "Fiche Google non reliée : avis et vues ne se mettent pas à jour.",

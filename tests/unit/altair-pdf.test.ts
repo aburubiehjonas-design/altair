@@ -213,6 +213,9 @@ describe("comparaison", () => {
 
 describe("signatures : verdict lisible", () => {
   const base: SignatureCheck = {
+    kind: "signature",
+    timestamped: false,
+    after: null,
     index: 0,
     signer: "Essai",
     issuer: "Essai",
@@ -232,6 +235,18 @@ describe("signatures : verdict lisible", () => {
     expect(signatureVerdict({ ...base, signatureOk: null, problem: "Format non pris en charge" }).status).toBe(
       "inconnu",
     );
+  });
+  it("pages changées depuis : nommées, retirées comprises ; rien de visible : valide", () => {
+    const later = (after: SignatureCheck["after"], more: Partial<SignatureCheck> = {}) =>
+      signatureVerdict({ ...base, coversWholeDocument: false, bytesAfter: 26, after, ...more });
+    expect(later({ content: [2, 5, 7], marks: [], removed: 1 }).label).toBe(
+      "Signature intacte, mais modifié APRÈS : contenu changé pages 2, 5 et 7, 1 page retirée",
+    );
+    expect(later({ content: [], marks: [3], removed: 0 }).status).toBe("complete");
+    expect(later({ content: [], marks: [], removed: 0 }, { kind: "horodatage" }).label).toBe(
+      "Horodatage intact, aucune page changée à l'affichage depuis",
+    );
+    expect(later({ content: [], marks: [], removed: 0 }, { digestOk: false }).status).toBe("invalide");
   });
 });
 

@@ -24,7 +24,8 @@ import {
 import { toDecimal } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -385,13 +386,60 @@ function costSummary(
 /* ──────────────── Pannes ──────────────── */
 
 export const issueSchema = z.object({
-  equipmentId: z.string().uuid("Choisissez l'équipement"),
+  equipmentId: z.string().refine((v) => v === PREMISES || isUuid(v), "Choisissez l'équipement"),
+  /** Seulement pour les locaux : un équipement connaît déjà son établissement. */
+  establishmentId: z.string().uuid("Établissement invalide").optional(),
   title: z.string().trim().min(3, "Décrivez la panne en quelques mots").max(160),
   description: optText(2000),
   severity: z.enum(ISSUE_SEVERITIES.map((x) => x.code) as [IssueSeverity, ...IssueSeverity[]], {
     message: "Gravité invalide",
   }),
 });
+
+/** Ligne « Locaux » de l'établissement, ajoutée au premier signalement : signaler n'attend pas la direction. */
+async function premisesOf(ctx: AccessContext, establishmentId: string, tx: Tx) {
+  const E = schema.equipment;
+  await unSeulGeste(tx, `locaux:${establishmentId}`);
+  const [known] = await tx
+    .select()
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, ctx.organizationId),
+        eq(E.establishmentId, establishmentId),
+        eq(E.kind, "autre"),
+        eq(E.name, PREMISES_NAME),
+        isNull(E.archivedAt),
+      ),
+    )
+    .limit(1);
+  if (known) return known;
+  const [last] = await tx
+    .select({ position: sql<number>`coalesce(max(${E.position}), 0)::int` })
+    .from(E)
+    .where(eq(E.establishmentId, establishmentId));
+  const [row] = await tx
+    .insert(E)
+    .values({
+      organizationId: ctx.organizationId,
+      establishmentId,
+      name: PREMISES_NAME,
+      kind: "autre",
+      tempTracked: false,
+      position: last!.position + 1,
+      createdBy: ctx.userId,
+    })
+    .returning();
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "equipment.create",
+    entityType: "equipment",
+    entityId: row!.id,
+    after: row,
+  });
+  return row!;
+}
 
 export async function reportIssue(
   ctx: AccessContext,
@@ -400,9 +448,13 @@ export async function reportIssue(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "maintenance.report");
-  const d = issueSchema.parse(input);
-  const e = await loadEquipment(ctx, d.equipmentId, dbx);
-  if (e.archivedAt) throw new MaintenanceError("Cet équipement est archivé.");
+  const { establishmentId, ...d } = issueSchema.parse(input);
+  const known = d.equipmentId === PREMISES ? null : await loadEquipment(ctx, d.equipmentId, dbx);
+  if (known?.archivedAt) throw new MaintenanceError("Cet équipement est archivé.");
+  if (!known) {
+    if (!establishmentId) throw new MaintenanceError("Choisissez l'établissement.");
+    await requireEstablishment(ctx, establishmentId, dbx);
+  }
   let mime: string | null = null;
   if (photo && photo.length) {
     if (photo.length > MAX_PHOTO) throw new MaintenanceError("Photo trop lourde : 5 Mo au maximum.");
@@ -411,6 +463,7 @@ export async function reportIssue(
       throw new MaintenanceError("La photo doit être une image JPEG, PNG ou WebP.");
   }
   return dbx.transaction(async (tx) => {
+    const e = known ?? (await premisesOf(ctx, establishmentId!, tx));
     const saisie = {
       organizationId: ctx.organizationId,
       establishmentId: e.establishmentId,
@@ -436,7 +489,7 @@ export async function reportIssue(
       action: "maintenance_issue.report",
       entityType: "maintenance_issue",
       entityId: row!.id,
-      after: { ...d, photo: !!mime },
+      after: { ...d, equipmentId: e.id, photo: !!mime },
     });
     await tellIssue(tx, ctx, { ...d, id: row!.id }, e, "signalée");
     return row!;

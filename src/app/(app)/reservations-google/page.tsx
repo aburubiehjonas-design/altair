@@ -11,14 +11,14 @@ import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
 import { BOOKING_TARGETS } from "@/lib/reservations/channels";
-import { isCounted } from "@/lib/reservations/rules";
+import { isCounted, openDays } from "@/lib/reservations/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ServiceForm } from "./service-form";
-import { BookingDay, BookingRow, CancelledRow } from "./booking-rows";
+import { BookingDay, BookingRow, CancelledRow, FoldedDay } from "./booking-rows";
 import { AddBooking } from "./booking-form";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
 import { closedButBookable, closedStatus, upcomingSpecialDays } from "@/lib/seo/opening-ld";
@@ -27,6 +27,8 @@ import { googleButtonAction, openPageAction, servicesAction } from "./actions";
 
 export const metadata: Metadata = { title: "Réservations" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+/** Venues à noter montrées d'un coup. */
+const TO_RECORD_SHOWN = 40;
 const small =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const H2 = ({ n, children }: { n?: number; children: React.ReactNode }) => (
@@ -89,6 +91,21 @@ export default async function ReservationsGooglePage({
     later = bySource(upcoming.later);
   const laterRows = later.flatMap((d) => d.rows);
   const laterPending = laterRows.filter((r) => r.status === "en_attente").length;
+  // Un restaurant très demandé : quelques jours en entier, les autres repliés (1 000 réservations pesaient 5,5 Mo, C04-198).
+  const shownDays = openDays(days, jour),
+    shownLater = openDays(later, jour);
+  const dayBlock = (d: (typeof days)[number], shown: Set<string>) =>
+    shown.has(d.day) ? (
+      <BookingDay key={d.day} d={d} today={today} manage={canManage} />
+    ) : (
+      <FoldedDay
+        key={d.day}
+        d={d}
+        href={`/reservations-google?${new URLSearchParams({ e: est.id, ...(onlyGoogle ? { v: "google" } : {}), j: d.day })}#jour-${d.day}`}
+      />
+    );
+  const toRecord = upcoming.toRecord.slice(0, TO_RECORD_SHOWN),
+    toRecordRest = upcoming.toRecord.length - toRecord.length;
   const ready = online.enabled && services.some((x) => x.active);
   return (
     <>
@@ -474,7 +491,7 @@ export default async function ReservationsGooglePage({
               Elles apparaissent ici dès qu&apos;un client réserve depuis Google, votre site ou par téléphone.
             </EmptyState>
           ) : (
-            days.map((d) => <BookingDay key={d.day} d={d} today={today} manage={canManage} />)
+            days.map((d) => dayBlock(d, shownDays))
           )}
           {later.length > 0 && (
             <details data-later open={later.some((d) => d.day === jour)}>
@@ -482,11 +499,7 @@ export default async function ReservationsGooglePage({
                 Plus tard : {pluriel(laterRows.length, "réservation")}
                 {laterPending ? ` · ${laterPending} à confirmer` : ""}
               </summary>
-              <div className="mt-3 space-y-4">
-                {later.map((d) => (
-                  <BookingDay key={d.day} d={d} today={today} manage={canManage} />
-                ))}
-              </div>
+              <div className="mt-3 space-y-4">{later.map((d) => dayBlock(d, shownLater))}</div>
             </details>
           )}
           {upcoming.cancelled.length > 0 && !onlyGoogle && (
@@ -513,10 +526,16 @@ export default async function ReservationsGooglePage({
                   Notez qui est venu : les visites comptent dans la fiche client et la fidélité.
                 </p>
                 <ul className="divide-y divide-border">
-                  {upcoming.toRecord.map((r) => (
+                  {toRecord.map((r) => (
                     <BookingRow key={r.id} r={r} today={today} manage showDay />
                   ))}
                 </ul>
+                {toRecordRest > 0 && (
+                  <p className="border-t border-border px-5 py-3 text-xs text-muted" data-to-record-rest>
+                    {toRecordRest === 1 ? "Une autre s'affichera" : `${toRecordRest} autres s'afficheront`} ici à mesure
+                    que vous notez celles-ci.
+                  </p>
+                )}
               </Card>
             </details>
           )}

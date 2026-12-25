@@ -17,7 +17,7 @@ export const searchKey = (v: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .split(" ")
-    .map((w) => (w.length > 3 ? w.replace(/(s|(?<=u)x)$/, "") : w))
+    .map((w) => (w.length > 3 ? w.replace(/s$|(u)x$/, "$1") : w))
     .join(" ");
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
@@ -115,6 +115,9 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
   "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
   "/administratif/securite": [
+    "epi",
+    "chaussures de securite",
+    "attestation de vigilance",
     "registre",
     "incendie",
     "extincteur",

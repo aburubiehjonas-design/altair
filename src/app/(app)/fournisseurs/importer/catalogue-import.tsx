@@ -70,6 +70,7 @@ export function CatalogueImport() {
       <div className="space-y-4" data-catalogue-done>
         <Alert tone="success" title="Import terminé">
           {r.suppliersCreated} fournisseur{r.suppliersCreated > 1 ? "s" : ""} créé{r.suppliersCreated > 1 ? "s" : ""}
+          {r.suppliersRestored ? `, ${r.suppliersRestored} réactivé${r.suppliersRestored > 1 ? "s" : ""}` : ""}
           {r.suppliersCompleted ? `, ${r.suppliersCompleted} complété${r.suppliersCompleted > 1 ? "s" : ""}` : ""},{" "}
           {r.productsCreated} produit{r.productsCreated > 1 ? "s" : ""} créé{r.productsCreated > 1 ? "s" : ""}
           {r.productsRepaired
@@ -224,7 +225,7 @@ export function CatalogueImport() {
                       {s.family && <span className="ml-2 text-xs text-muted">{s.family}</span>}
                       {s.existingId && (
                         <Badge tone="neutral" className="ml-2">
-                          Déjà présent
+                          {s.archived ? "Archivé, sera réactivé" : "Déjà présent"}
                         </Badge>
                       )}
                     </td>

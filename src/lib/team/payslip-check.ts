@@ -46,15 +46,18 @@ const plain = (t: string) =>
 /**
  * Nombres d'une ligne au format français, dans l'ordre : « 1 234,56 », « 1.234,56 », « -300,00 », « 300,00- », « 151.67 ».
  */
-export function numbersOf(line: string): D[] {
-  const out: D[] = [];
+export const numbersOf = (line: string): D[] => numbersRead(line).map((n) => n.v);
+
+/** Les mêmes, avec le nombre de décimales écrites : « 13,3430 » en a quatre, ce que la valeur seule ne dit plus. */
+function numbersRead(line: string): { v: D; decimals: number }[] {
+  const out: { v: D; decimals: number }[] = [];
   const re =
     /(-?)\s?(?:(\d{1,3}(?:\.\d{3})+)(?=,\d)|(\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d))|(\d+))(?:[,.](\d+)(-(?=\s|$))?)?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(line))) {
     const int = (m[2] ?? m[3] ?? m[4])!.replace(/[ .\u00a0\u202f]/g, "");
     const raw = `${m[1] === "-" || m[6] ? "-" : ""}${int}${m[5] ? `.${m[5]}` : ""}`;
-    out.push(toDecimal(raw, "nombre du bulletin"));
+    out.push({ v: toDecimal(raw, "nombre du bulletin"), decimals: m[5]?.length ?? 0 });
   }
   return out;
 }
@@ -127,17 +130,20 @@ const near = (a: D, b: D) => a.minus(b).abs().lessThanOrEqualTo("0.05");
 
 /**
  * Quantité d'une ligne. Le nombre qui, multiplié par le taux, donne le montant est sûr, quel que
- * soit l'ordre des colonnes ; un nombre de repas est celui des deux qui est entier. Sinon le premier nombre, sans le code
+ * soit l'ordre des colonnes ; un nombre de repas est celui des deux qui est entier, et un nombre à quatre décimales est un taux
+ * horaire, pas des heures (CA02-17). Sinon le premier nombre, sans le code
  * de majoration du libellé (« HS 110 17,33 »). `null` : rien d'assez clair, le point reste « non reconnu ».
  */
-function quantityOf(nums: D[], hours: boolean): D | null {
+function quantityOf(read: { v: D; decimals: number }[], hours: boolean): D | null {
+  const nums = read.map((n) => n.v);
+  const isRate = (i: number) => read[i]!.decimals >= 4;
   // Montant cherché de droite à gauche : la dernière colonne d'abord, la première en dernier recours.
   for (let k = nums.length - 1; k >= 0 && nums.length > 2; k--)
     for (let i = 0; i < nums.length - 1; i++)
       for (let j = i + 1; j < nums.length; j++) {
         const [a, b, amount] = [nums[i]!, nums[j]!, nums[k]!];
         if (i === k || j === k || a.isZero() || amount.isZero() || !near(a.times(b).abs(), amount.abs())) continue;
-        return !hours && !a.isInteger() && b.isInteger() ? b : a;
+        return (hours ? isRate(i) && !isRate(j) : !a.isInteger() && b.isInteger()) ? b : a;
       }
   const rest = hours && nums.length > 1 && MAJORATIONS.includes(nums[0]!.toFixed()) ? nums.slice(1) : nums;
   const q = rest[0]!;
@@ -182,13 +188,13 @@ export function readPayslip(text: string): PayslipReading {
     for (const r of RULES) {
       if (!r.match.test(p) || r.not?.test(p)) continue;
       const hours = r.key === "heuresSup" || r.key === "heuresComp";
-      const all = numbersOf(withoutRates(hours ? withoutHourRanks(line) : line));
+      const all = numbersRead(withoutRates(hours ? withoutHourRanks(line) : line));
       const nums =
         r.take === "quantite" ? [...all.slice(0, MAX_NUMBERS - 1), ...all.slice(MAX_NUMBERS - 1).slice(-1)] : all;
       if (!nums.length) continue;
       // Reprise des repas : même libellé que l'ajout au brut, montant négatif (« Avantages nourriture - 90,20 »).
-      if (r.key === "repas" && nums.at(-1)!.isNegative()) continue;
-      const v = r.take === "quantite" ? quantityOf(nums, hours) : nums.at(-1)!;
+      if (r.key === "repas" && nums.at(-1)!.v.isNegative()) continue;
+      const v = r.take === "quantite" ? quantityOf(nums, hours) : nums.at(-1)!.v;
       if (!v || v.isZero()) continue;
       entries.set(r.key, [...(entries.get(r.key) ?? []), { v: v.abs(), line, label: p, alone: nums.length === 1 }]);
       break;

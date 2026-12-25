@@ -7,7 +7,8 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, isPriceRise, offerUnitPrice, priceRiseStatus } from "@/lib/finance";
-import { normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/price-list";
+import { cleNom } from "@/lib/format/sans-accent";
+import { variationPct, type PriceListRow } from "@/lib/imports/price-list";
 import { writeAudit } from "@/lib/services/core/audit";
 import { lastPricesUnchecked, parisToday } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -58,7 +59,13 @@ async function loadSupplier(ctx: AccessContext, id: string, dbx: DB) {
   const [s] = await dbx
     .select()
     .from(schema.suppliers)
-    .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    .where(
+      and(
+        eq(schema.suppliers.id, id),
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
   if (!s) throw new PriceImportError("Fournisseur introuvable.", { code: "introuvable" });
   return s;
 }
@@ -144,7 +151,7 @@ export async function previewPriceList(
       const k = it.supplierRef.trim().toLowerCase();
       byRef.set(k, [...(byRef.get(k) ?? []), it]);
     }
-    const n = normalizeLabel(it.name);
+    const n = cleNom(it.name);
     byName.set(n, [...(byName.get(n) ?? []), it]);
   }
   // Références de CE fournisseur sur ses offres (v0.238) : un produit acheté surtout ailleurs est reconnu par sa référence ici,
@@ -182,7 +189,7 @@ export async function previewPriceList(
   const seen = new Set<string>();
   const alreadyRead = (r: PriceListRow) => {
     if (!r.name || r.price === null) return false;
-    const key = `${normalizeLabel(r.name)}|${guessProductSheet(r.name, r.unit).unit}`;
+    const key = `${cleNom(r.name)}|${guessProductSheet(r.name, r.unit).unit}`;
     if (seen.has(key)) return true;
     seen.add(key);
     return false;
@@ -194,8 +201,7 @@ export async function previewPriceList(
       : undefined;
     // Produit créé avant que l'unité soit séparée du nom lu (« Bavette d'aloyau kg ») : retrouvé aussi, jamais créé deux fois.
     const nameHit = r.name
-      ? (byName.get(normalizeLabel(r.name)) ??
-        (r.scanned && r.unit ? byName.get(normalizeLabel(`${r.name} ${r.unit}`)) : undefined))
+      ? (byName.get(cleNom(r.name)) ?? (r.scanned && r.unit ? byName.get(cleNom(`${r.name} ${r.unit}`)) : undefined))
       : undefined;
     // Un rapprochement ambigu (plusieurs produits) ou déjà pris par une autre ligne n'est pas retenu.
     const pick = (l: typeof items | undefined) => (l && l.length === 1 && !used.has(l[0]!.id) ? l[0]! : null);

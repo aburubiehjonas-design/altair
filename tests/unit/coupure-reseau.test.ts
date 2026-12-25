@@ -78,4 +78,21 @@ describe("Coupure de réseau pendant un envoi", () => {
       }
     expect(nus).toEqual([]);
   });
+  it("RH, Planning et pointeuse : un geste sans formulaire ne remplace pas la page par une erreur (C02-142)", () => {
+    const nus: string[] = [];
+    for (const d of [
+      "src/app/(app)/equipe",
+      "src/app/(app)/rh",
+      "src/app/(app)/planning",
+      "src/app/(app)/pointeuse",
+      "src/components/planning",
+    ])
+      for (const f of readdirSync(d, { recursive: true, encoding: "utf8" })) {
+        if (!f.endsWith(".tsx")) continue;
+        const code = readFileSync(join(d, f), "utf8");
+        for (const m of code.matchAll(/await ((?:\w+(?:Action|Dnd)|quick[A-Z]\w*))\((?!s, f\))/g))
+          nus.push(`${d}/${f} : ${m[1]}`);
+      }
+    expect(nus).toEqual([]);
+  });
 });
