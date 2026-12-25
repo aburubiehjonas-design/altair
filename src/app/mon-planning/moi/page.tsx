@@ -51,7 +51,7 @@ export default async function MyProfilePage() {
         <span className="text-sm font-semibold text-accent group-open:hidden">Changer</span>
       </summary>
       <div className="mt-3">
-        <PasswordForm />
+        <PasswordForm email={s.user.email} />
       </div>
     </OpenDetails>
   );
