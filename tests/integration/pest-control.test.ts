@@ -18,6 +18,7 @@ import {
   signVisit,
   nextVisitDue,
 } from "@/lib/services/haccp/pest-control";
+import { testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -25,15 +26,7 @@ let est: string, estB: string, contractId: string;
 const now = new Date("2026-12-01T09:00:00Z");
 
 /** En-tête PNG minimal 200 × 80 (seul l'en-tête est vérifié). */
-function pngDataUrl() {
-  const b = Buffer.alloc(33);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-  b.writeUInt32BE(13, 8);
-  b.write("IHDR", 12, "ascii");
-  b.writeUInt32BE(200, 16);
-  b.writeUInt32BE(80, 20);
-  return `data:image/png;base64,${b.toString("base64")}`;
-}
+const pngDataUrl = () => testPngDataUrl(200, 80);
 
 beforeAll(async () => {
   await resetTestDatabase();

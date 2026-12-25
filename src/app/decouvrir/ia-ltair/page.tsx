@@ -44,7 +44,7 @@ export default async function IaltairPage() {
         <SectionHead
           eyebrow="Vos questions"
           title="Ce que vous pouvez demander."
-          lead="Des exemples, tous posés dans l'application. La réponse dépend de ce que vous y tenez à jour et des comptes que vous reliez."
+          lead="Des exemples, tous posés dans l'application. La réponse dépend de ce que vous y tenez à jour et des comptes que vous reliez. Pour une règle du métier, elle cite sa source."
         />
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {IALTAIR_THEMES.map((t, i) => (

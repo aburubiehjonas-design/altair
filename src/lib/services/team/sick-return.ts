@@ -7,6 +7,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { SickReturn } from "@/lib/team/leave";
+import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { LeaveError, leaveDetail } from "./leave";
@@ -22,7 +23,8 @@ export async function sickReturnsTold(
   dbx: DB = defaultDb,
 ): Promise<Map<string, { returnOn: string; on: string }>> {
   const out = new Map<string, { returnOn: string; on: string }>();
-  if (!employeeIds.length) return out;
+  // Un retour d'arrêt dit qu'il y a eu un arrêt : même droit que le motif d'une absence.
+  if (!employeeIds.length || !seesAbsenceReason(ctx)) return out;
   const A = schema.auditLog;
   const rows = await dbx
     .selectDistinctOn([A.entityId], { id: A.entityId, action: A.action, after: A.after, at: A.createdAt })
