@@ -130,6 +130,34 @@ describe("envoi automatique du planning à signer", () => {
     for (const id of others) await setSignatureAuto(A.ctx, id, "aucun", "2026-12-21");
   });
 
+  it("passage en 2027 : décembre part le 1er janvier, la semaine à cheval le lundi 4, une seule fois chacun", async () => {
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: lina,
+      date: "2026-12-30",
+      startTime: "11:00",
+      endTime: "15:00",
+    });
+    const demandes = async (start: string) =>
+      (
+        await db
+          .select()
+          .from(schema.planningSignatureRequests)
+          .where(eq(schema.planningSignatureRequests.employeeId, lina))
+      ).filter((r) => r.periodStart === start).length;
+    await setSignatureAuto(A.ctx, est, "semaine", "2026-12-29");
+    // Dimanche 03/01 : la semaine du 28/12 n'est pas finie.
+    expect((await runPlanningSignatureAuto(new Date("2027-01-03T10:00:00Z"))).sent).toBe(0);
+    expect((await runPlanningSignatureAuto(new Date("2027-01-04T09:00:00Z"))).sent).toBe(1);
+    expect((await runPlanningSignatureAuto(new Date("2027-01-05T09:00:00Z"))).sent).toBe(0);
+    expect(await demandes("2026-12-28")).toBe(1);
+    await setSignatureAuto(A.ctx, est, "mois", "2026-12-31");
+    expect((await runPlanningSignatureAuto(new Date("2026-12-31T10:00:00Z"))).sent).toBe(0);
+    expect((await runPlanningSignatureAuto(new Date("2027-01-01T09:00:00Z"))).sent).toBe(1);
+    expect((await runPlanningSignatureAuto(new Date("2027-01-02T09:00:00Z"))).sent).toBe(0);
+    expect(await demandes("2026-12-01")).toBe(1);
+  });
+
   it("arrêté : plus rien ne part", async () => {
     expect(await setSignatureAuto(A.ctx, est, "aucun", "2026-12-15")).toBeNull();
     expect(await runPlanningSignatureAuto(new Date("2026-12-21T10:00:00Z"))).toEqual({ sent: 0, establishments: 0 });
