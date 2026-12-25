@@ -22,7 +22,9 @@ async function main() {
   const { schedulerSteps, activeSchedulerSteps } = await import("@/lib/scheduler");
   const { pool } = await import("@/lib/db/pool");
   const hhmm = process.argv[2] ?? "10:05";
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const day =
+    process.env.JOUR ??
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
   for (let pass = 1; pass <= Number(process.argv[3] ?? 2); pass++) {
     // Heure d'hiver (+01:00) : suffisant pour une mesure de durée.
     const now = new Date(new Date(`${day}T${hhmm}:00+01:00`).getTime() + (pass - 1) * 15 * 60_000);
