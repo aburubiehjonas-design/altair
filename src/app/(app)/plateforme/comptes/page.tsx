@@ -13,7 +13,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { pageParam, param } from "@/lib/web/params";
 import { AdminDialog } from "../admin-dialog";
 import { platformMetadata } from "../metadata";
-import { dateTimeFr, iconButton } from "../tabs";
+import { dateTimeFr, iconButton, num } from "../tabs";
 import { sendAccountResetLinkAction, unlockAccountAction } from "./actions";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Comptes");
@@ -90,34 +90,38 @@ export default async function PlatformAccountsPage({
                 className="flex flex-col gap-3 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between"
                 data-compte={a.id}
               >
-                <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold text-fg">{a.displayName}</span>
-                    {a.lock && <Badge tone="danger">{LOCK_LABEL[a.lock]}</Badge>}
-                    {a.disabled && <Badge tone="neutral">Désactivé</Badge>}
-                    {a.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
-                  </p>
-                  <p className="break-all text-xs text-muted">
-                    {a.email}
-                    {a.username ? ` · nom d'utilisateur : ${a.username}` : ""}
-                  </p>
-                  <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
-                    {a.restaurants.map((x) => (
-                      <span key={x.id}>
-                        <Link
-                          href={`/plateforme/${x.id}`}
-                          className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
-                        >
-                          {x.name}
-                        </Link>{" "}
-                        · {ROLE_LABEL[x.role as Role] ?? x.role}
-                        {x.suspended ? " · suspendu" : ""}
-                      </span>
-                    ))}
-                  </p>
-                  <p className="text-xs text-muted">
-                    Dernière connexion : {a.lastLoginAt ? dateTimeFr(a.lastLoginAt) : "jamais"}
-                  </p>
+                <div className="grid min-w-0 flex-1 gap-x-6 lg:grid-cols-2 lg:items-center">
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-fg">{a.displayName}</span>
+                      {a.lock && <Badge tone="danger">{LOCK_LABEL[a.lock]}</Badge>}
+                      {a.disabled && <Badge tone="neutral">Désactivé</Badge>}
+                      {a.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
+                    </p>
+                    <p className="break-all text-xs text-muted">
+                      {a.email}
+                      {a.username ? ` · nom d'utilisateur : ${a.username}` : ""}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
+                      {a.restaurants.map((x) => (
+                        <span key={x.id}>
+                          <Link
+                            href={`/plateforme/${x.id}`}
+                            className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                          >
+                            {x.name}
+                          </Link>{" "}
+                          · {ROLE_LABEL[x.role as Role] ?? x.role}
+                          {x.suspended ? " · suspendu" : ""}
+                        </span>
+                      ))}
+                    </p>
+                    <p className="text-xs text-muted">
+                      Dernière connexion : {a.lastLoginAt ? dateTimeFr(a.lastLoginAt) : "jamais"}
+                    </p>
+                  </div>
                 </div>
                 {!a.disabled && !a.platformAdmin && (
                   <div className="flex flex-wrap items-start gap-2 lg:shrink-0">
@@ -169,8 +173,7 @@ export default async function PlatformAccountsPage({
         </Card>
       )}
       <p className="mt-3 text-center text-xs text-muted" data-comptes-count>
-        {pluriel(r.total, "compte")}
-        {r.pages > 1 ? ` · page ${r.page} sur ${r.pages}` : ""}
+        {pluriel(num(r.total), "compte")}
       </p>
       <Pager page={r.page} pages={r.pages} href={(n) => href({ page: n })} label="Pages des comptes" className="mt-3" />
     </>
