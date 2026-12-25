@@ -7,7 +7,16 @@ import { importedMoment, importKindLabel, searchImportedLot } from "@/lib/servic
 import { decisionLabel } from "@/lib/services/haccp/haccp";
 import { closeReasonLabel } from "@/lib/services/haccp/stock-expiry";
 import { traceUsageLabel } from "@/lib/haccp/rules";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import {
+  Alert,
+  Badge,
+  Card,
+  CardTitle,
+  EmptyState,
+  PageHeader,
+  tableClass,
+  SEARCH_INPUT,
+} from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { fmtDateTime, fmtLabelTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -48,6 +57,7 @@ export default async function LotSearchPage({
           <input
             id="lot-q"
             name="q"
+            {...SEARCH_INPUT}
             defaultValue={q}
             minLength={2}
             maxLength={60}

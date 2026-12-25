@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState } from "react";
-import { Alert } from "@/components/ui/primitives";
+import { Alert, CODE_INPUT } from "@/components/ui/primitives";
 import { supplierRecallAction, tiacAction, type AlertState } from "./actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -66,6 +66,7 @@ export function RecallForm({
           N° de lot
           <input
             name="lot"
+            {...CODE_INPUT}
             required
             minLength={2}
             maxLength={60}

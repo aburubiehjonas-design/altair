@@ -3,7 +3,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { inPhoneBrowser } from "@/lib/pwa/app-files";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup, X } from "lucide-react";
-import { Alert, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Input, Label, Select, SEARCH_INPUT } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import {
   KITCHEN_LABEL_KINDS,
@@ -314,6 +314,7 @@ export function LabelForm({
             onChange={(e) => setQ(e.target.value)}
             placeholder={fromItems(kind) ? "Chercher un produit…" : "Chercher une fiche…"}
             type="search"
+            {...SEARCH_INPUT}
             className="h-12 w-full rounded-xl border border-border bg-surface pl-10 pr-3 text-base text-fg"
           />
         </label>
