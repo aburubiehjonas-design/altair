@@ -46,6 +46,7 @@ import {
   socialPhotoLibrary,
   socialStats,
 } from "@/lib/services/marketing/social";
+import { getSocialAuto } from "@/lib/services/marketing/social-auto";
 import { todayParis } from "@/lib/web/scope";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { FigureCard } from "@/components/finance/figure";
@@ -60,7 +61,6 @@ import {
   Input,
   Label,
   PageHeader,
-  Select,
   tableClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
@@ -71,7 +71,6 @@ import {
   connectMetaAction,
   disconnectMetaAction,
   saveFacebookPageAction,
-  savePhotoAutoAction,
   schedulePhotoAction,
   scheduleVideoAction,
 } from "@/app/(app)/reseaux-sociaux/actions";
@@ -618,7 +617,7 @@ const fmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", t
 export async function NetworkPhotos({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/photos`);
   const manage = hasPermission(s.ctx, "marketing.manage");
-  const [lib, st] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
+  const [lib, auto] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialAuto(s.ctx, est.id)]);
   const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   return (
     <>
@@ -641,46 +640,17 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           )}
         </Card>
         <Card data-photo-auto>
-          <CardTitle>Publier seul</CardTitle>
-          {manage ? (
-            <ActionForm
-              action={savePhotoAutoAction}
-              hidden={{ establishmentId: est.id }}
-              submit="Enregistrer"
-              className="space-y-3"
-            >
-              <fieldset className="flex flex-wrap items-center gap-2 text-sm">
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="autoPhotos" defaultChecked={st.autoPhotos} className={box} />
-                  Oui,
-                </label>
-                <Select
-                  aria-label="Photos par semaine"
-                  name="photosPerWeek"
-                  defaultValue={String(st.photosPerWeek)}
-                  className="w-20"
-                >
-                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </Select>
-                <span>photos par semaine, à</span>
-                <Input aria-label="Heure" type="time" name="photoTime" defaultValue={st.photoTime} className="w-32" />
-              </fieldset>
-            </ActionForm>
-          ) : (
-            <p className="text-sm">
-              {st.autoPhotos
-                ? `Oui, ${st.photosPerWeek} photo${st.photosPerWeek > 1 ? "s" : ""} par semaine à ${st.photoTime}.`
-                : "Non : rien ne part tout seul."}
-            </p>
-          )}
-          <p className="mt-2 text-xs text-muted">
-            Sur {st.networks.map((n) => LABEL[n as SocialNetwork] ?? n).join(" et ")}.{" "}
-            {st.requireApproval ? "À valider avant de partir." : "Publiées sans validation."}
+          <CardTitle>Publier automatiquement</CardTitle>
+          <p className="mb-3 text-sm">
+            {auto.enabled
+              ? auto.requireApproval
+                ? "Activé : ALTAIR prépare, vous validez."
+                : "Activé : les publications partent sans validation."
+              : "Désactivé : rien ne part tout seul."}
           </p>
+          <Link href={`${base(network)}/automatique?e=${est.id}`} className={buttonClass("secondary")}>
+            {manage ? "Régler" : "Voir"}
+          </Link>
         </Card>
       </div>
       {lib.photos.length > 0 && (
@@ -1020,6 +990,16 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
           <Alert tone="danger" title={error} />
         </div>
       )}
+      {!page && !error && (
+        <Card className="max-w-2xl" data-facebook-a-relier>
+          <CardTitle>Une fois Facebook relié, tout se change ici</CardTitle>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm">
+            <li>La présentation de votre restaurant</li>
+            <li>Le téléphone, l&apos;e-mail et le site</li>
+            <li>Les horaires de chaque jour</li>
+          </ul>
+        </Card>
+      )}
       {page && (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.4fr_1fr]">
           <Card data-facebook-page>
@@ -1056,7 +1036,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {PAGE_DAYS.map((d) => (
                       <label key={d} className="flex items-center gap-2 text-sm">
-                        <span className="w-20">{DAY_LABELS[d]}</span>
+                        <span className="w-20 shrink-0">{DAY_LABELS[d]}</span>
                         <Input name={`h_${d}`} defaultValue={dayValue(d)} aria-label={`Horaires ${DAY_LABELS[d]}`} />
                       </label>
                     ))}
@@ -1072,15 +1052,48 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
               </fieldset>
             </ActionForm>
           </Card>
-          {page.link && (
-            <Card>
-              <CardTitle>Vérifier sur Facebook</CardTitle>
-              <p className="text-sm text-muted">Vos clients voient la page telle qu&apos;elle est sur Facebook.</p>
-              <a href={page.link} target="_blank" rel="noopener noreferrer" className={`${small} mt-3`}>
+          <Card data-facebook-apercu>
+            <CardTitle hint="Relu sur Facebook à l'ouverture de cette page">Ce que voient vos clients</CardTitle>
+            <p className="whitespace-pre-line text-sm wrap-anywhere">
+              {page.about || <span className="text-muted">Présentation non renseignée</span>}
+            </p>
+            <dl className="mt-4 divide-y divide-border border-y border-border text-sm">
+              {(
+                [
+                  ["Téléphone", page.phone],
+                  ["E-mail", page.email],
+                  ["Site", page.website],
+                ] as const
+              ).map(([nom, v]) => (
+                <div key={nom} className="flex justify-between gap-4 py-2">
+                  <dt className="text-muted">{nom}</dt>
+                  <dd className="min-w-0 text-right font-medium wrap-anywhere">
+                    {v || <span className="font-normal text-muted">Non renseigné</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 text-sm font-semibold">Horaires</p>
+            {PAGE_DAYS.some((d) => dayValue(d)) ? (
+              <dl className="mt-1 text-sm">
+                {PAGE_DAYS.map((d) => (
+                  <div key={d} className="flex justify-between gap-4 py-1">
+                    <dt className="text-muted">{DAY_LABELS[d]}</dt>
+                    <dd className={dayValue(d) ? "num text-right font-medium" : "text-right text-muted"}>
+                      {dayValue(d).replaceAll(" ", " · ").replaceAll("-", " à ") || "Fermé"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="mt-1 text-sm text-muted">Non renseignés sur Facebook.</p>
+            )}
+            {page.link && (
+              <a href={page.link} target="_blank" rel="noopener noreferrer" className={`${small} mt-4`}>
                 Voir ma page Facebook
               </a>
-            </Card>
-          )}
+            )}
+          </Card>
         </div>
       )}
     </>

@@ -3,6 +3,7 @@ import { StagedRows } from "@/components/ui/staged-rows";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Check } from "lucide-react";
 import { Alert, Button, Card, CardTitle, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { Img } from "@/components/ui/img";
 import { showToast } from "@/components/ui/toast";
@@ -245,6 +246,9 @@ export function XhsComposer({
     lastDay: eventDay ?? (sujet?.kind === "fermeture" || sujet?.kind === "menu" ? sujet.to : null),
   });
   const blocked = firstBlocking(checks);
+  // Ce qui reste à faire d'abord, le reste ensuite : huit lignes au même poids cachaient la seule à corriger.
+  const aReprendre = checks.filter((c) => c.state !== "bon");
+  const bons = checks.filter((c) => c.state === "bon");
   const unknownDish = kind === "plat" && !!dish && !dish.zh;
   const known = new Set(photos.map((p) => p.id));
   const shownPhotos = [
@@ -519,24 +523,27 @@ export function XhsComposer({
             Titre ({len(title)} sur {TITLE_MAX})
           </Label>
           <Input id="xhs-title" lang="zh" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <div className="mt-3">
-            <Label htmlFor="xhs-body">
-              Texte ({len(fullText(body, tags))} sur {BODY_MAX}, hashtags compris)
-            </Label>
-            <textarea
-              id="xhs-body"
-              lang="zh"
-              rows={9}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              className={area}
-            />
-          </div>
-          <div className="mt-3 rounded-lg bg-surface-2 px-4 py-3 text-sm" data-xhs-french>
-            <p className="font-semibold">{french ? "Ce que dit le texte, en français" : "Texte chinois modifié"}</p>
-            <p className="mt-1 whitespace-pre-line leading-relaxed">
-              {french || "La traduction ne suit plus. Faites relire votre version, ou choisissez de nouveau un sujet."}
-            </p>
+          <div className="mt-3 grid gap-3 xl:grid-cols-2">
+            <div>
+              <Label htmlFor="xhs-body">
+                Texte ({len(fullText(body, tags))} sur {BODY_MAX}, hashtags compris)
+              </Label>
+              <textarea
+                id="xhs-body"
+                lang="zh"
+                rows={9}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                className={area}
+              />
+            </div>
+            <div className="rounded-lg bg-surface-2 px-4 py-3 text-sm xl:mt-6" data-xhs-french>
+              <p className="font-semibold">{french ? "Ce que dit le texte, en français" : "Texte chinois modifié"}</p>
+              <p className="mt-1 whitespace-pre-line leading-relaxed">
+                {french ||
+                  "La traduction ne suit plus. Faites relire votre version, ou choisissez de nouveau un sujet."}
+              </p>
+            </div>
           </div>
         </Card>
 
@@ -600,21 +607,34 @@ export function XhsComposer({
         </Card>
         <Card>
           <CardTitle>Contrôle avant publication</CardTitle>
-          <ul className="space-y-2 text-sm" data-xhs-checks>
-            {checks.map((c) => (
-              <li key={c.code} className="flex gap-3">
-                <strong
-                  className={cn(
-                    "w-20 shrink-0",
-                    c.state === "bon" ? "text-success" : c.state === "voir" ? "text-warning" : "text-danger",
-                  )}
-                >
-                  {c.state === "bon" ? "Bon" : c.state === "voir" ? "À voir" : "Corriger"}
-                </strong>
-                <span>{c.label}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="text-sm" data-xhs-checks>
+            {aReprendre.length > 0 && (
+              <ul className="mb-3 space-y-2">
+                {aReprendre.map((c) => (
+                  <li
+                    key={c.code}
+                    className={cn(
+                      "rounded-lg border px-3 py-2",
+                      c.state === "voir" ? "border-warning/40 bg-warning/5" : "border-danger/40 bg-danger/5",
+                    )}
+                  >
+                    <strong className={c.state === "voir" ? "text-warning" : "text-danger"}>
+                      {c.state === "voir" ? "À voir" : "Corriger"}
+                    </strong>{" "}
+                    {c.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ul className="space-y-1.5 text-muted">
+              {bons.map((c) => (
+                <li key={c.code} className="flex gap-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-label="Bon" />
+                  <span>{c.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
           <Button type="button" className="mt-4 w-full" disabled={!!blocked || busy} onClick={save}>
             {busy ? "Enregistrement…" : "Programmer"}
           </Button>

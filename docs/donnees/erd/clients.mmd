@@ -785,6 +785,13 @@ erDiagram
     integer photos_per_week
     text photo_time
     text__ competitors
+    text__ auto_networks
+    int4__ auto_weekdays
+    boolean src_photos
+    boolean src_closures
+    boolean src_best_sellers
+    boolean src_seasonal
+    boolean src_reviews
   }
   social_video_parts {
     uuid video_id FK
@@ -919,6 +926,9 @@ erDiagram
     jsonb dish_names
     uuid updated_by FK
     timestamptz updated_at
+    int4__ auto_weekdays
+    text auto_time
+    boolean auto_ready
   }
   customers ||--o{ campaign_recipients : "customer_id"
   customers ||--o{ campaign_recipients : "organization_id, customer_id"

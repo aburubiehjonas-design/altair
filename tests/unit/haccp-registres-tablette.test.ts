@@ -21,7 +21,7 @@ describe("appli HACCP, tour 7 : registres sur tablette et téléphone couché", 
 
   it("un registre imprimé garde toutes ses lignes", () => {
     const regles = [...css.matchAll(/@media ([^{]+)\{\s*\[data-phone-more="closed"\]/g)].map((m) => m[1]!.trim());
-    expect(regles).toHaveLength(3);
+    expect(regles).toHaveLength(4);
     for (const r of regles) expect(r).toMatch(/^screen\b/);
     expect(lire("src/components/ui/phone-more.tsx")).toContain("print:hidden");
   });
