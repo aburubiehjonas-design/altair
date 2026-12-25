@@ -348,6 +348,12 @@ export function SettingsForm({
                 )}
                 <td className="py-2 pr-3" data-label="Stock minimum">
                   <div className="flex flex-wrap items-center gap-x-2">
+                    {/* Ce qui était affiché : seules les lignes changées partent (tour 62). */}
+                    <input
+                      type="hidden"
+                      name={`was:${r.itemId}`}
+                      value={JSON.stringify([r.unit, r.minStock, r.targetStock, r.overstockDays ?? ""])}
+                    />
                     <Input
                       aria-label={`Stock minimum ${r.name}`}
                       name={`min:${r.itemId}`}

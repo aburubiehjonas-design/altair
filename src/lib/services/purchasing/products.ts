@@ -635,7 +635,14 @@ export function parseOverstockDays(raw: string | null | undefined): number | nul
 export async function saveStockSettings(
   ctx: AccessContext,
   establishmentId: string,
-  rows: { itemId: string; minStock?: string | null; targetStock?: string | null; overstockDays?: string | null }[],
+  rows: {
+    itemId: string;
+    minStock?: string | null;
+    targetStock?: string | null;
+    overstockDays?: string | null;
+    /** Unité affichée pendant la saisie : « 2 fûts » enregistrés après un passage en litres devenaient 2 L. */
+    unit?: string;
+  }[],
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "stock.manage");
@@ -664,7 +671,7 @@ export async function saveStockSettings(
   });
   if (!parsed.length) return 0;
   const owned = await dbx
-    .select({ id: schema.purchaseItems.id })
+    .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit })
     .from(schema.purchaseItems)
     .where(
       and(
@@ -676,6 +683,13 @@ export async function saveStockSettings(
       ),
     );
   if (owned.length !== new Set(parsed.map((p) => p.itemId)).size) throw new ProductError("Produit inconnu.");
+  const seen = new Map(rows.map((r) => [r.itemId, r.unit]));
+  const moved = owned.find((i) => seen.get(i.id) && seen.get(i.id) !== i.unit);
+  if (moved)
+    throw new ProductError(
+      `« ${moved.name} » se compte maintenant en ${moved.unit} : rechargez la page, puis vérifiez ses seuils.`,
+      { code: "conflit" },
+    );
   await dbx.transaction(async (tx) => {
     for (const p of parsed) {
       await tx

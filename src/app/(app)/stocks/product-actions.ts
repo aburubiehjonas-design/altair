@@ -1,4 +1,5 @@
 "use server";
+import { changedSettings } from "@/lib/stock/changed-settings";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
@@ -119,16 +120,15 @@ export async function saveSettingsAction(_p: ProductState, f: FormData): Promise
   ];
   try {
     // Surstock : champ facultatif, absent du formulaire compact de la fiche produit (undefined = inchangé).
-    const n = await saveStockSettings(
-      s.ctx,
-      str(f, "establishmentId"),
-      ids.map((itemId) => ({
-        itemId,
-        minStock: str(f, `min:${itemId}`),
-        targetStock: str(f, `target:${itemId}`),
-        ...(f.has(`overstock:${itemId}`) ? { overstockDays: str(f, `overstock:${itemId}`) } : {}),
-      })),
-    );
+    const rows = ids.map((itemId) => ({
+      itemId,
+      minStock: str(f, `min:${itemId}`),
+      targetStock: str(f, `target:${itemId}`),
+      ...(f.has(`overstock:${itemId}`) ? { overstockDays: str(f, `overstock:${itemId}`) } : {}),
+    }));
+    const changed = changedSettings(rows, (id) => str(f, `was:${id}`));
+    if (!changed.length) return { status: "success", message: "Aucun seuil changé : rien à enregistrer." };
+    const n = await saveStockSettings(s.ctx, str(f, "establishmentId"), changed);
     revalidatePath("/stocks", "layout");
     return { status: "success", message: `Seuils enregistrés (${n} produit${n > 1 ? "s" : ""}).` };
   } catch (e) {
