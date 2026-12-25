@@ -130,6 +130,10 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   puis opération bancaire, compte puis liens d'inscription (C12-070, C12-074). Test : `gestes-croises`.
 - Un texte comparé à une zone de saisie se compare avec `\n` : un formulaire envoie `\r\n` (C12-071).
 
+Une connexion commune à tous les établissements (`establishment_id` vide : boîte d'envoi, compte Google) n'est pas protégée par
+`integration_conn_uq`, car PostgreSQL considère deux valeurs vides comme différentes. Appeler `connexionCommuneTenue`
+(`services/core/sync-journal.ts`) dans la transaction, avant de lire puis créer (C12-096).
+
 ## 12. Supprimer, fusionner, recréer (C12-022 à C12-024)
 
 - Nouvelle table reliée à `employees` : la compter dans `employeeDeletionBlockers`, ou l'écrire dans la liste « part avec la fiche » de `suppression-salarie-arc18` avec sa raison. Le test échoue sinon.
@@ -243,3 +247,9 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   test `fichiers-panne` appelle chaque route base coupée.
 - Une erreur technique remplacée à l'écran par une phrase simple est notée au journal : `raisonLisible(e, "…")` le fait.
 - Un `catch` qui attend un doublon (« déjà pris ») vérifie que c'en est un (`uniqueViolation`).
+
+## 23. Écrire beaucoup de lignes à la fois (C12-095)
+
+PostgreSQL refuse une requête de plus de 65 535 valeurs. Une écriture dont le nombre de lignes dépend de l'historique ou d'un
+fichier se fait par paquets de 500, dans la même transaction. Une liste venue d'un formulaire ou d'un import plafonné (2 000
+lignes) n'en a pas besoin.
