@@ -18,6 +18,9 @@ const VIEWS = [
   { key: "jour", label: "Jour" },
   { key: "semaine", label: "Semaine" },
 ] as const;
+/** « Absent » à côté d'un service du soir : absent le matin seulement, il faut le dire. */
+const absenceText = (a: { kind: string; part: string }) =>
+  absenceShort(a.kind) + (a.part === "matin" ? " (matin)" : a.part === "apres_midi" ? " (après-midi)" : "");
 type View = (typeof VIEWS)[number]["key"];
 
 /**
@@ -175,7 +178,7 @@ export async function TeamPlanningScreen({
                         <span className="text-right">
                           {[
                             ...p.day.map((x) => `${x.startTime} – ${x.endTime}`),
-                            ...new Set(p.abs.map((a) => absenceShort(a.kind))),
+                            ...new Set(p.abs.map((a) => absenceText(a))),
                           ].join(" · ")}
                         </span>
                       </li>
@@ -235,7 +238,7 @@ export async function TeamPlanningScreen({
                                 {x.startTime}–{x.endTime}
                               </div>
                             ))}
-                          {[...new Set(p.absences.filter((a) => a.date === d).map((a) => absenceShort(a.kind)))].map(
+                          {[...new Set(p.absences.filter((a) => a.date === d).map((a) => absenceText(a)))].map(
                             (label) => (
                               <div key={label} className="text-muted">
                                 {label}

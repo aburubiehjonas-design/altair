@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import {
   ecouterVideo,
   etatVideo,
@@ -57,7 +57,10 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
       setState({
         s: "error",
         message: estCoupureReseau(e)
-          ? "Pas de connexion : la vidéo n'est pas partie. Vérifiez le réseau, puis choisissez-la de nouveau."
+          ? selonPanne(
+              e,
+              "Pas de connexion : la vidéo n'est pas partie. Vérifiez le réseau, puis choisissez-la de nouveau.",
+            )
           : "L'envoi a été interrompu : choisissez de nouveau la vidéo.",
       });
     }

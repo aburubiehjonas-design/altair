@@ -257,7 +257,15 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   {
-    words: ["échanger", "échange", "remplacer", "me remplace"],
+    words: [
+      "échanger",
+      "échange",
+      "remplacer",
+      "me remplace",
+      "changer de shift",
+      "changer mon shift",
+      "changer mes horaires",
+    ],
     text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },
   {
@@ -294,6 +302,30 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   ...NOT_IN_ALTAIR,
 ];
+/**
+ * Aide d'un salarié selon son accès : un compte « Mon planning » seul n'ouvre pas le planning de l'équipe. Le guide y menait
+ * quand même, et le bouton ramenait sans un mot à ses propres horaires (tour 48 de l'appli PLANNING).
+ */
+export const salarieHelp = (teamOpen: boolean): { guides: readonly HelpGuide[]; answers: readonly Answer[] } =>
+  teamOpen
+    ? { guides: SALARIE_GUIDES, answers: SALARIE_ANSWERS }
+    : {
+        guides: SALARIE_GUIDES.filter((g) => !g.href.startsWith("/mon-planning/equipe")),
+        answers: [
+          ...SALARIE_ANSWERS,
+          {
+            words: [
+              "qui travaille",
+              "travaille avec moi",
+              "mon collègue",
+              "mes collègues",
+              "mon équipe",
+              "planning des autres",
+            ],
+            text: "Votre accès montre seulement vos horaires. Pour savoir qui travaille avec vous, demandez à votre responsable.",
+          },
+        ],
+      };
 /** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
 export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR);
 const missingFor = (asked: string, answers: readonly Answer[]) =>
