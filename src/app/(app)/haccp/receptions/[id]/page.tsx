@@ -47,7 +47,17 @@ export default async function ReceptionPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title={`Réception ${c.supplierName}`}
-        meta={`${r.establishmentName} · ${fmtDateTime(c.receivedAt)} · contrôlé par ${r.by}`}
+        meta={
+          <>
+            <Badge
+              className="mr-2"
+              tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}
+            >
+              {decisionLabel(c.decision)}
+            </Badge>
+            {`${r.establishmentName} · ${fmtDateTime(c.receivedAt)} · contrôlé par ${r.by}`}
+          </>
+        }
         actions={
           <>
             <PrintButton />
@@ -105,7 +115,7 @@ export default async function ReceptionPage({
           </Alert>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2fr_1fr] xl:items-start">
         <Card>
           <CardTitle>{c.goods.length ? "Températures relevées" : "Produits contrôlés"}</CardTitle>
           {!r.lines.length ? (
@@ -153,17 +163,9 @@ export default async function ReceptionPage({
             </div>
           )}
         </Card>
-        <Card className="xl:self-start">
+        <Card>
           <CardTitle>Livraison</CardTitle>
           <dl className="space-y-2 text-sm [&_dd]:min-w-0 [&_dd]:[overflow-wrap:anywhere] [&_dt]:shrink-0">
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted">Décision</dt>
-              <dd>
-                <Badge tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}>
-                  {decisionLabel(c.decision)}
-                </Badge>
-              </dd>
-            </div>
             {c.goods.length > 0 && (
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Produits livrés</dt>
