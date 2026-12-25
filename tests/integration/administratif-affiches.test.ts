@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { postingsVerdict } from "@/lib/services/administratif/administratif-board";
+import { FREE_CONTROL } from "@/lib/administratif/catalogue";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
+import { adminBoard, postingsVerdict } from "@/lib/services/administratif/administratif-board";
+import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
 import {
   fillPostingFields,
   listPostings,
@@ -99,5 +102,25 @@ describe("affiches au mur", () => {
     await expect(markPostingsPosted(A.ctx, est, null, D2, undefined, {}, (c) => c === "fumer_clients")).rejects.toThrow(
       "déjà notées au mur",
     );
+  });
+
+  it("le contrôleur ne reçoit que des affiches complètes, jamais une feuille « À compléter » (C05-104)", async () => {
+    const period = { from: "2026-12", to: "2026-12" };
+    const piece = async (code: string) =>
+      (await adminBoard(A.ctx, est, { only: [code], period })).pieces.find((p) => p.code === code)!;
+    const dossier = (pieces: string[]) =>
+      adminDossier(A.ctx, { establishmentId: est, pieces, period, control: FREE_CONTROL, author: "D", bare: true });
+    // Rien de rempli : la pièce n'est pas proposée et ne se donne pas.
+    expect(await piece("prix")).toMatchObject({ state: "verifier", available: false });
+    await expect(dossier(["prix"])).rejects.toThrow("Aucun fichier disponible");
+    await fillPostingFields(A.ctx, est, [{ code: "origine_viandes", key: "origines", value: "Boeuf : France" }]);
+    expect(await piece("prix")).toMatchObject({ available: true, detail: expect.stringContaining("non jointes") });
+    expect((await dossier(["prix"])).files).toEqual([expect.stringMatching(/affiche-origine-viandes\.pdf$/)]);
+    // Affiches du personnel : une page par affiche complète.
+    const ready = (await all()).filter((p) => p.model.audience === "salaries" && p.applies && !p.missing.length);
+    const due = (await all()).filter((p) => p.model.audience === "salaries" && p.applies);
+    expect(ready.length).toBeLessThan(due.length);
+    for await (const f of (await dossier(["affs"])).entries)
+      expect((await openPdf(f.bytes!)).getPageCount()).toBe(ready.length);
   });
 });
