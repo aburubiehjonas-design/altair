@@ -33,6 +33,7 @@ import {
   restoreRegisterEntry,
 } from "@/lib/services/compliance/registers";
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { exportEmployeeData } from "@/lib/services/compliance/privacy";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
 import { strFromU8, unzipSync } from "fflate";
@@ -646,6 +647,11 @@ describe("registre de sécurité, tour 16", () => {
     await db.update(schema.employees).set({ establishmentId: to.id }).where(eq(schema.employees.id, person.id));
     const next = await correctAccident(A.ctx, row.id, { ...said, injury: "Genou gauche" }, T);
     expect(next).toMatchObject({ employeeId: person.id, personName: "Lou Fictif", injury: "Genou gauche" });
+    // L'export remis au salarié dit aussi pourquoi la première ligne est annulée (C06-129).
+    const files = unzipSync(await collectStream(zipStream((await exportEmployeeData(A.ctx, person.id)).entries)));
+    const csv = strFromU8(files["accidents_benins.csv"]!);
+    expect(csv).toContain("Motif d'annulation");
+    expect(csv).toContain(`Corrigé, voir le n° ${next.recordNo}`);
     // Un nouvel accident demande toujours un salarié de l'établissement.
     await expect(addAccident(A.ctx, { establishmentId: from.id, ...said }, T)).rejects.toThrow(/introuvable/);
   });
