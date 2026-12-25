@@ -14,7 +14,7 @@
 **25/12/2026 (v0.1459)** : HACCP, audit 360°, tours 23 et 24 : changer un réglage ne rejuge plus les jours passés, archives complètes, repas du personnel à la bonne date.
 **25/12/2026 (v0.1461)** : Marketing, tour 27 : une newsletter dit ce qui reste à envoyer et ce qui n'est pas remis, un désabonnement arrête aussi les e-mails déjà en file.
 
-**25/12/2026 (v0.1536)** : Marketing (audit 360°, chantier 04, tour 26) : modération Google sans fausse alerte, accords e-mail jamais perdus en silence sur les pages publiques.
+**25/12/2026 (v0.1460)** : Marketing (audit 360°, chantier 04, tour 26) : modération Google sans fausse alerte, accords e-mail jamais perdus en silence sur les pages publiques.
 
 **25/12/2026 (v0.1466)** : Google (audit 360°, chantier 21, tour 29) : avis graves toujours relus, anciens avis envoyés selon l'aperçu, récompense à jour dans Google Wallet.
 **24/12/2026 (v0.1409)** : HACCP, audit 360°, tour 22 : nuit du 31 décembre, refroidissement oublié daté, deux personnes sur le même résultat ou le même thermomètre.
