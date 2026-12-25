@@ -191,7 +191,12 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
   const seuil = /(?<= |^)(?:depasse\w*|au dessus|plus de) (?:\w+ ){0,2}(\d+(?:,\d+)?)(?= |$)/.exec(d0.texte)?.[1];
   const compte = seuil || /(?<= |^)depasse\w*(?= |$)/.test(d0.texte);
   const d = compte && !d0.periode ? { ...d0, periode: lirePeriode("30 derniers jours", d0.today) } : d0;
-  const passee = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  const lue = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  // « Cette semaine » va jusqu'à maintenant : un frigo trop chaud ce matin compte (CA15-28).
+  const passee =
+    lue && lue.nature !== "jour" && lue.period.to === addDaysIso(d.today, -1)
+      ? { ...lue, period: { from: lue.period.from, to: d.today }, enCours: false }
+      : lue;
   const mot = objet(d.texte);
   const vise = (nom: string) => !mot || correspond(nom, mot);
   const base = {
@@ -222,6 +227,9 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
           .sort((a, b) => toDecimal(b.reading.temperature).comparedTo(toDecimal(a.reading.temperature)))
       : [];
     const hors = [...par.values()].flat().filter((x) => !x.reading.conform).length;
+    const pire = [...par]
+      .flatMap(([nom, xs]) => xs.filter((x) => !x.reading.conform).map((x) => ({ nom, x })))
+      .sort((a, b) => Date.parse(String(b.x.reading.readAt)) - Date.parse(String(a.x.reading.readAt)))[0];
     const total = [...par.values()].reduce((n, xs) => n + xs.length, 0);
     return blocChiffres("haccp", d, passee, {
       ...base,
@@ -229,7 +237,7 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
         total && seuil
           ? `${au.length ? pluriel(au.length, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${total}.${au[0] ? ` Le plus haut : ${degres(au[0].reading.temperature)}, ${le(new Date(au[0].reading.readAt))}.` : ""}`
           : total
-            ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites` : "tous dans les limites"}.`
+            ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${pire!.nom}, ${degres(pire!.x.reading.temperature)}, ${le(new Date(pire!.x.reading.readAt))}` : "tous dans les limites"}.`
             : lignes.length && mot
               ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
               : "Aucune température n'a été relevée sur cette période.",

@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import { Mail, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -73,66 +74,69 @@ export function GroupRequests({ leads, manage, focus }: { leads: LeadItem[]; man
         <p className="px-5 py-4 text-sm text-muted">Aucune demande en cours.</p>
       ) : (
         <ul className="divide-y divide-border">
-          {leads.map((l) => {
-            const open = OPEN_STAGES.includes(l.stage);
-            const source = LEAD_SOURCES.find((s) => s.code === l.source)?.label;
-            return (
-              <li
-                key={l.id}
-                id={`demande-${l.id}`}
-                className={`scroll-mt-24 space-y-2 px-5 py-4 text-sm ${focus === l.id ? "bg-accent-soft" : ""}`}
-                data-lead={l.id}
-              >
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="font-semibold">
-                    {l.contactName}
-                    {l.company ? ` · ${l.company}` : ""}
-                  </span>
-                  <Badge tone={TONE[l.stage]}>{stageLabel(l.stage)}</Badge>
-                </div>
-                <p>
-                  {eventKindLabel(l.eventKind)} ·{" "}
-                  {l.guests ? pluriel(l.guests, "personne") : "nombre de personnes non précisé"} ·{" "}
-                  {l.eventDate ? day(l.eventDate) : "date non précisée"}
-                </p>
-                <div className="flex flex-wrap gap-x-5">
-                  {l.phone && (
-                    <ContactLink
-                      href={`tel:${l.phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`}
-                      icon={<Phone className="h-4 w-4 shrink-0" aria-hidden />}
-                    >
-                      {formatPhone(l.phone)}
-                    </ContactLink>
-                  )}
-                  {l.email && (
-                    <ContactLink href={`mailto:${l.email}`} icon={<Mail className="h-4 w-4 shrink-0" aria-hidden />}>
-                      {l.email}
-                    </ContactLink>
-                  )}
-                </div>
-                {l.notes && <p className="whitespace-pre-line break-words text-muted">{l.notes}</p>}
-                <p className="text-xs text-muted">
-                  Reçue le {received(l.createdAt)}
-                  {source ? ` · ${source}` : ""}
-                </p>
-                {manage && (
-                  <div className="flex flex-wrap gap-2">
-                    {NEXT[l.stage === "nouveau" ? "nouveau" : open ? "ouverte" : "classee"].map((n) => (
-                      <ActionForm
-                        key={n.stage}
-                        action={leadStageAction}
-                        hidden={{ id: l.id, stage: n.stage }}
-                        submit={n.label}
-                        pending="…"
-                        buttonClass={small}
-                        className="space-y-0"
-                      />
-                    ))}
+          <StagedRows
+            first={15}
+            rows={leads.map((l) => {
+              const open = OPEN_STAGES.includes(l.stage);
+              const source = LEAD_SOURCES.find((s) => s.code === l.source)?.label;
+              return (
+                <li
+                  key={l.id}
+                  id={`demande-${l.id}`}
+                  className={`scroll-mt-24 space-y-2 px-5 py-4 text-sm ${focus === l.id ? "bg-accent-soft" : ""}`}
+                  data-lead={l.id}
+                >
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-semibold">
+                      {l.contactName}
+                      {l.company ? ` · ${l.company}` : ""}
+                    </span>
+                    <Badge tone={TONE[l.stage]}>{stageLabel(l.stage)}</Badge>
                   </div>
-                )}
-              </li>
-            );
-          })}
+                  <p>
+                    {eventKindLabel(l.eventKind)} ·{" "}
+                    {l.guests ? pluriel(l.guests, "personne") : "nombre de personnes non précisé"} ·{" "}
+                    {l.eventDate ? day(l.eventDate) : "date non précisée"}
+                  </p>
+                  <div className="flex flex-wrap gap-x-5">
+                    {l.phone && (
+                      <ContactLink
+                        href={`tel:${l.phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`}
+                        icon={<Phone className="h-4 w-4 shrink-0" aria-hidden />}
+                      >
+                        {formatPhone(l.phone)}
+                      </ContactLink>
+                    )}
+                    {l.email && (
+                      <ContactLink href={`mailto:${l.email}`} icon={<Mail className="h-4 w-4 shrink-0" aria-hidden />}>
+                        {l.email}
+                      </ContactLink>
+                    )}
+                  </div>
+                  {l.notes && <p className="whitespace-pre-line break-words text-muted">{l.notes}</p>}
+                  <p className="text-xs text-muted">
+                    Reçue le {received(l.createdAt)}
+                    {source ? ` · ${source}` : ""}
+                  </p>
+                  {manage && (
+                    <div className="flex flex-wrap gap-2">
+                      {NEXT[l.stage === "nouveau" ? "nouveau" : open ? "ouverte" : "classee"].map((n) => (
+                        <ActionForm
+                          key={n.stage}
+                          action={leadStageAction}
+                          hidden={{ id: l.id, stage: n.stage }}
+                          submit={n.label}
+                          pending="…"
+                          buttonClass={small}
+                          className="space-y-0"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          />
         </ul>
       )}
     </Card>

@@ -1,5 +1,5 @@
 "use client";
-import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/primitives";
@@ -80,7 +80,7 @@ export function AddressField({
           // Réseau coupé pendant la frappe : l'adresse se tape à la main, la fiche en cours n'est pas perdue.
           const r = await lookup(value, kind).catch((e: unknown) => {
             if (!estCoupureReseau(e)) throw e;
-            return { ok: false as const, error: "Pas de connexion : tapez l'adresse à la main." };
+            return { ok: false as const, error: selonPanne(e, "Pas de connexion : tapez l'adresse à la main.") };
           });
           if (n !== seq.current) return;
           if (r.ok) {

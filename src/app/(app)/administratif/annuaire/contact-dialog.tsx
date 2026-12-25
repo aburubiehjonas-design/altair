@@ -1,5 +1,5 @@
 "use client";
-import { MESSAGE_COUPURE, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import { MESSAGE_COUPURE, estCoupureReseau, sansCoupure, selonPanne } from "@/lib/web/coupure-reseau";
 import { useActionState, useEffect, useId, useRef, useState, useTransition, type RefObject } from "react";
 import { Search, X } from "lucide-react";
 import { CONTACT_TRADES, TRADE_GROUPS, siretStillFits, tradeOf } from "@/lib/administratif/directory";
@@ -88,7 +88,7 @@ export function ContactDialog({
   const find = () =>
     startSearch(async () => {
       const r = await findCompaniesAction(v.name).catch((e: unknown) => {
-        if (estCoupureReseau(e)) return { rows: [], error: MESSAGE_COUPURE };
+        if (estCoupureReseau(e)) return { rows: [], error: selonPanne(e, MESSAGE_COUPURE) };
         throw e;
       });
       setRows(r.rows);

@@ -1,6 +1,6 @@
 /** IA.LTAIR : heures, séries de jours, produits par couvert, prix qui bougent, trésorerie d'avance. Attendus posés à la main. */
-import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { Contexte } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -644,6 +644,76 @@ describe("questions de gérant (C15-240 à C15-247)", () => {
   });
   it("l'eau est dans la charge d'énergie", async () => {
     expect((await un("combien m'a coûté l'eau en novembre")).texte).toContain("160,00 €");
+  });
+});
+
+describe("contre-audit du 25 décembre (CA15-27 à CA15-37)", () => {
+  /** La dernière réponse d'une conversation. */
+  const suite = async (q: string, puis: string) => {
+    const a = await repondre(A.ctx, q, vue, null, NOW);
+    const b = (await repondre(A.ctx, puis, vue, a.contexte, NOW)).blocs[0]!;
+    return { ...b, texte: plat(b.texte) };
+  };
+  it("« 10 desserts de plus par jour » : une quantité, au prix moyen vendu, et non 10 €", async () => {
+    // 5 tartes pour 100 € par jour : 20 € pièce.
+    const b = await un("si je vends 10 tartes de plus par jour");
+    expect(b.titre).toBe("Simulation");
+    expect(b.texte).toBe(
+      "10 « Tarte au citron » de plus par jour, c'est environ 200,00 € HT de ventes de plus par jour.",
+    );
+    expect((await un("si je vends 5 pizzas de plus par jour")).certitude).toBe("absente");
+    expect((await un("si je vends 500 euros de plus par jour")).texte).toMatch(/^500,00 € HT de ventes de plus/);
+  });
+  it("le jour où un produit se vend le plus : sur 8 semaines, et non sur la semaine en cours", async () => {
+    const b = await un("quel jour de la semaine je vends le plus de tarte");
+    expect(b.portee).toContain("du 26 octobre au 20 décembre 2026");
+  });
+  it("les achats d'une famille, lus dans les charges ou dans les factures", async () => {
+    const b = await un("combien j'ai acheté de boissons en octobre");
+    expect(b.sujet).toBe("achats");
+  });
+  it("un soir daté garde son jour, et « la semaine d'avant » recule de sept jours", async () => {
+    expect((await un("combien j'ai encaissé jeudi 17 au midi")).portee).toContain("jeudi 17 décembre 2026");
+    expect((await suite("ca de samedi dernier", "et celui d'avant")).portee).toContain("samedi 12 décembre 2026");
+    expect((await suite("combien j'ai fait hier", "et la semaine d'avant")).portee).not.toContain("16 décembre");
+  });
+  it("après les heures d'une personne, son salaire n'est pas dit, et le CA n'est pas donné à la place", async () => {
+    expect((await suite("heures de lina en décembre", "et ça m'a coûté combien")).titre).toBe("Salaire d'une personne");
+  });
+  it("après un produit introuvable, le total des ventes n'est pas donné à la place", async () => {
+    expect((await suite("ventes de tiramisu", "ça fait combien en euros")).titre).toBe("Ventes : tiramisu");
+  });
+  it.each([
+    ["est-ce que je peux embaucher", "personnel", /^Je ne peux pas dire oui ou non sans le salaire/],
+    [
+      "est-ce que je peux me verser 3000 euros",
+      "tresorerie",
+      /^Je ne peux pas décider pour vous\. Avec 3 000,00 € de moins/,
+    ],
+    ["quand serai-je à découvert", "tresorerie", /découvert prévu|passerait sous zéro/],
+    ["combien coûte un client en novembre", "charges", /^Un couvert vous coûte environ/],
+    ["combien de clients par serveur", "incompris", /^Je ne sais pas qui a servi quelle table/],
+    ["fermé le 31 décembre", "prevision_ca", /^Aucune fermeture n'est notée ce jour-là/],
+    ["slt cbn g fai hier", "ca", /HT/],
+  ])("« %s »", async (q, sujet, texte) => {
+    const b = await un(q);
+    expect(b.sujet).toBe(sujet);
+    expect(b.texte).toMatch(texte);
+  });
+  it("une fermeture notée est dite, au lieu d'une prévision de 0 €", async () => {
+    const o = A.ctx.organizationId;
+    const [e] = await db
+      .select({ id: schema.establishments.id })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, o));
+    await db.insert(schema.haccpDaySettings).values({
+      organizationId: o,
+      establishmentId: e!.id,
+      closures: [{ from: "2026-12-31", to: "2026-12-31", label: null }],
+    });
+    const b = await un("prévision du 31 décembre");
+    expect(b.texte).toBe("Fermé le jeudi 31/12/2026 : aucune vente prévue.");
+    expect((await un("fermé le 31 décembre")).texte).toBe(b.texte);
   });
 });
 

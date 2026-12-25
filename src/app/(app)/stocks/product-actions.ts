@@ -148,6 +148,7 @@ export async function recordLossAction(_p: ProductState, f: FormData): Promise<P
         lossDate: str(f, "lossDate"),
         quantity: str(f, "quantity"),
         unit: str(f, "unit"),
+        packShown: str(f, "colisLu") || undefined,
         reason: str(f, "reason"),
         comment: str(f, "comment"),
       });

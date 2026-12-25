@@ -175,6 +175,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         when ${HREF} like '/groupes%' then 'club_groupes' when ${HREF} like '/marketing-aujourdhui%' then 'meta_ads' else 'pennylane' end`,
   },
   {
+    // Page de réservation coupée (C21-129) : réglée dès que ses réglages sont enregistrés de nouveau, ou la page fermée exprès.
+    kinds: ["page_reservation_coupee"],
+    open: sql`select 1 from ${schema.reservationSettings} x where x.organization_id = ${N}.organization_id and x.online_enabled
+      and x.updated_at < ${N}.created_at and ${HREF} = '/reservations-google?e=' || x.establishment_id::text`,
+  },
+  {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
     kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id

@@ -2,6 +2,7 @@
 import { FormPending } from "@/components/ui/form-pending";
 import { useRef } from "react";
 import { Store } from "lucide-react";
+import { listeAuClavier } from "@/lib/web/liste-au-clavier";
 import { vueGardee } from "@/lib/web/vue-gardee";
 
 /**
@@ -42,6 +43,7 @@ export function EstablishmentSelect({
           id="h-e"
           name="e"
           defaultValue={selected}
+          onKeyDown={listeAuClavier}
           onChange={() => {
             const f = form.current;
             if (!f) return;
