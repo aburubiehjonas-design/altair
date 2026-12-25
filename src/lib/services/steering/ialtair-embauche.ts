@@ -26,8 +26,9 @@ export async function coutEmbauche(
   };
   const payees = Math.min(e.heures, 35);
   const smic = smicOn(today);
-  if (!e.brut && !smic) return { ...base, certitude: "absente", texte: "Écrivez le salaire brut par mois." };
-  const brut = e.brut ? Money.of(e.brut) : Money.of(smic!).mul(toDecimal(payees).times(52).div(12)).round();
+  const taux1h = e.horaire ?? smic;
+  if (!e.brut && !taux1h) return { ...base, certitude: "absente", texte: "Écrivez le salaire brut par mois." };
+  const brut = e.brut ? Money.of(e.brut) : Money.of(taux1h!).mul(toDecimal(payees).times(52).div(12)).round();
   const droit = hasPermission(ctx, "team.sensitive") || hasPermission(ctx, "finance.view");
   const taux = droit
     ? await Promise.all(
@@ -42,7 +43,7 @@ export async function coutEmbauche(
   const complet = (p: string) => formatEUR(brut.mul(new D(1).plus(toDecimal(p).div(100))).round());
   const salaire = e.brut
     ? `${formatEUR(brut)} brut par mois`
-    : `${formatEUR(brut)} brut par mois au SMIC, pour ${payees} h par semaine`;
+    : `${formatEUR(brut)} brut par mois ${e.horaire ? `à ${formatEUR(Money.of(e.horaire))} de l'heure` : "au SMIC"}, pour ${payees} h par semaine`;
   return {
     ...base,
     texte:
@@ -58,8 +59,16 @@ export async function coutEmbauche(
       ...(e.heures > 35 ? [`Les heures au-delà de 35 sont majorées : je ne les compte pas ici.`] : []),
     ],
     aSavoir: [
-      ...(e.brut && !e.dit ? [`Je lis ${formatEUR(brut)} comme un salaire brut par mois.`] : []),
-      ...(e.brut ? [] : ["Sans salaire dans la question, je prends le SMIC : la convention HCR peut prévoir plus."]),
+      ...(!e.dit && (e.brut || e.horaire)
+        ? [
+            e.brut
+              ? `Je lis ${formatEUR(brut)} comme un salaire brut par mois.`
+              : `Je lis ${formatEUR(Money.of(e.horaire!))} comme un taux horaire brut.`,
+          ]
+        : []),
+      ...(e.brut || e.horaire
+        ? []
+        : ["Sans salaire dans la question, je prends le SMIC : la convention HCR peut prévoir plus."]),
       "Estimation : les aides, les repas, la mutuelle et les primes ne sont pas comptés. Votre cabinet de paie donne le coût exact.",
     ],
     ...(differents.length || !droit

@@ -2740,7 +2740,7 @@ export async function repondre(
     !!comparee.contre &&
     !lirePeriode(comparee.principal, today) &&
     [paiementDemande, canalDemande, serviceDemande].some((f) => f(comparee.contre!) !== null);
-  const principal = deuxChoses ? completerDates(l.texte) : comparee.principal;
+  let principal = deuxChoses ? completerDates(l.texte) : comparee.principal;
   let contre = deuxChoses ? null : comparee.contre;
   // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
   if (contre) {
@@ -2748,6 +2748,15 @@ export async function repondre(
       b = lirePeriode(contre, today);
     if (a?.nature === "jour" && b?.nature === "jour" && a.period.from === b.period.from)
       contre = addDaysIso(b.period.from, -7).split("-").reverse().join("/");
+    // « Compare novembre et décembre » le 24 décembre : le mois en cours d'abord, pour le comparer sur la même durée.
+    const finie = a && b && a.nature === b.nature && a.nature !== "jour" && b.enCours && a.period.to < b.period.from;
+    // Le résultat d'un mois en cours attend encore des factures : là, le mois fini reste la réponse.
+    const sansFactures = !l.intentions.length || ["ca", "personnel", "couverts"].includes(l.intentions[0]!);
+    const mots = finie && sansFactures && seulementPeriode(contre) ? motsDePeriode(principal, today) : "";
+    if (mots && principal.includes(mots)) {
+      principal = principal.replace(mots, contre);
+      contre = mots;
+    }
   }
   const aPeriode = !!relative || lirePeriode(principal, today) !== null;
   let sujets: IntentionId[] = dansDocuments

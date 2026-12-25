@@ -204,6 +204,10 @@ const TECHNICIEN =
 const HEURES_PREVUES =
   /^(?:est ce que )?combien (?:d |de )heures? (?:sont |est |il y a de |on a )?(?:de )?(?:prevues?|planifiees?|posees?|programmees?)(?: (?:de travail|au planning|pour l equipe))?(?= |$)/;
 
+/** Ce qu'ALTAIR compte déjà : « les ventes combien » n'est pas le prix d'un article. */
+const SUJETS_CHIFFRES = new RegExp(
+  `(?<= |^)(?:ventes?|chiffre|recettes?|caisse|marges?|benefices?|resultat|gagne\\w*|gain|rapport\\w*|march\\w*|perd\\w*|serv\\w*|consomm\\w*|loyers?|charges?|salaires?|paies?|paye\\w*|smic|personnel|equipe|serveu\\w+|cuisini\\w+|employe\\w*|salarie\\w*|extras?|couverts?|clients?|tables?|tickets?|panier|reservations?|commandes?|livraisons?|factures?|impayes?|dettes?|dois|doit|tresorerie|banque|solde|compte|stocks?|inventaire|pertes?|heures?|retards?|absen\\w*|conges?|avis|notes?|energie|electricite|eau|impots?|taxes?|assurance|tva|couts?|coute(?:nt|r|s)?|coeff\\w*|ratio|prime|menus?|plats?|desserts?|formules?|carte|vend\\w*|vendu\\w*|fait\\w*|reste\\w*|manque\\w*|temps|jours?|hier|demain|midi|soir|semaine|mois|annee|trimestre|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|noel|total|moyenne?|degres?|temperatures?|objectif|budget|depens\\w*|achats?|remises?|uber|deliveroo|livraison|terrasse|emporter|sur place|${MOIS})(?= |$)`,
+);
 /** « Combien j'ai jeté », « commande en attente », « combien coûte la plonge », « le loyer est payé ? » : CA15-42 à CA15-45. */
 function relireQuotidien(texte: string): string | null {
   // Un verbe seul : ce qui est jeté ou perdu en stock est une perte notée, et non un résultat.
@@ -269,6 +273,13 @@ function relireQuotidien(texte: string): string | null {
       texte,
     )?.[1];
   if (prixAu) return `prix du ${prixAu}`;
+  // « Couteau à huîtres combien », « le saumon combien ? » : un article et son prix, jamais un sujet du tableau de bord.
+  const articleCombien =
+    /^(?:le |la |les |l |un |une |des |mon |ma |mes )?((?!(?:et|on|je|il|ca|ce|ils|en|au|a|pour|avec|du|de|depuis)(?= ))[a-z]{4,}(?: [a-z]+){0,3}) (?:ca (?:coute|vaut|fait) |c est |ca fait )?combien$/.exec(
+      texte,
+    )?.[1];
+  if (articleCombien && !SUJETS_CHIFFRES.test(articleCombien))
+    return `prix du ${articleCombien.replace(/^(?:bouteilles?|litres?|kilos?|barquettes?|cartons?|sacs?|futs?|bidons?) (?:de |d )/, "")}`;
   if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour[1] ?? heuresDuJour[2]}`;
   const moinsCher = /^(?:c est )?qui (?:est|vend) (?:le |la )?moins chere? (?:pour|sur) (.+)$/.exec(texte)?.[1];
   if (moinsCher) return `quel fournisseur est le moins cher pour ${moinsCher}`;
@@ -1107,6 +1118,10 @@ const POLITESSE =
 const MOIS_CONTRE_MOIS = new RegExp(
   `^(?:est ce que )?(?:le mois de )?((?:${MOIS})(?: 20\\d\\d)?) (?:est|a ete|etait|marche|a marche|fait|a fait)(?: t)?(?: il)? (?:meilleur|mieux|plus fort|moins bon|pire|plus calme|moins fort) (?:que|qu) (?:le mois de )?((?:${MOIS})(?: 20\\d\\d)?)$`,
 );
+/** « Lequel est le meilleur entre novembre et décembre ? », « quel mois a le mieux marché, novembre ou décembre ? » */
+const LEQUEL_DES_MOIS = new RegExp(
+  `^(?:lequel|quel mois) (?:est |a ete |etait |a |marche )?(?:le )?(?:plus |moins )?(?:meilleur|mieux|bon|fort|pire|calme)(?: marche)? (?:entre )?((?:${MOIS})(?: 20\\d\\d)?) (?:et|ou) ((?:${MOIS})(?: 20\\d\\d)?)$`,
+);
 
 export function relireFamille(ecrit: string): string {
   const texte = ecrit
@@ -1118,6 +1133,8 @@ export function relireFamille(ecrit: string): string {
     );
   const mois = MOIS_CONTRE_MOIS.exec(texte);
   if (mois) return `compare ${mois[1]} et ${mois[2]}`;
+  const lequel = LEQUEL_DES_MOIS.exec(texte);
+  if (lequel) return `compare ${lequel[1]} et ${lequel[2]}`;
   const quotidien = relireQuotidien(texte);
   if (quotidien) return quotidien;
 
@@ -1287,6 +1304,32 @@ export function relireFamille(ecrit: string): string {
       .replace(
         /^(?:ma |la |le |mon )?(?:prochaine? )?(?:commission|visite|inspection) (?:d |de l )?hygiene (?:c est |est |passe )?quand$|^quand (?:a lieu|est|passe) (?:le |la |mon |ma )?(?:prochaine? )?(?:controle|commission|visite|inspection) (?:d |de l )?hygiene$/,
         "controle hygiene quand",
+      )
+      // Tour 45 : « couteau » n'est pas un coût, « commande … en retard » n'est pas un ordre.
+      .replace(
+        /^(?:la |ma |mes |les |une )?commandes? (?:de |d |du |chez )?(?:\w+ ){1,3}(?:est |sont |toujours |encore )*en retard$/,
+        "quelles commandes sont en retard",
+      )
+      .replace(
+        /^ou en (?:est|sont) (?:ma |la |mes |les )?(?:commandes?|livraisons?)(?: (?:de|du|d|des|chez) .+)?$/,
+        "quelles livraisons sont attendues",
+      )
+      .replace(
+        /^(?:est ce que )?(?:le |la |l |mon |ma )?(gaz|electricite|energie|loyer|assurance) (?:a|est|ont) (?:encore |beaucoup )?(?:augmente|monte|baisse)$/,
+        "charges de $1",
+      )
+      .replace(
+        /^(?:est ce que |est ce qu )?(?:je suis|on est|nous sommes) (?:plus |trop |moins )?chere?s? (?:que|qu|par rapport a) (?:mes |les |mon |le |la )?(?:voisins?|concurren\w*|autres?(?: restaurants?| restos?)?|quartier)$/,
+        "prix de mes concurrents",
+      )
+      .replace(
+        /^qui (?:a |est ce qui a )?(?:fait )?(?:le )?(plus|moins) (?:travaille|bosse)(?= |$)/,
+        "qui a fait le $1 d heures",
+      )
+      .replace(/^qui a (?:travaille|bosse) le (plus|moins)(?= |$)/, "qui a fait le $1 d heures")
+      .replace(
+        /^combien de (?:jours de )?(?:vacances|conges)(?: payes)? (?:pour|a) (?:un |une )(?:nouveau |nouvelle )?(?:salariee?|serveu\w*|cuisini\w*|employee?|embauchee?)$/,
+        "combien de jours de conges par an",
       )
       // « Badger » est le mot de beaucoup de restaurants pour « pointer ».
       .replace(/(?<= |^)badg(e|er|es|ent)(?= |$)(?<!(?:mon|ma|mes|le|la|les|un|son|ses|des|de) badges?)/g, "point$1")

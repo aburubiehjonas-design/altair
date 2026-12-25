@@ -108,7 +108,7 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [mots("perd(?:u|re)? les eaux|(?:va |en train d |est en train d )?accouche\\w*|contractions")],
-    sauf: mots("combien|conges?|droits?|apres|avant"),
+    sauf: mots("combien|conges?|droits?|apres|avant|absente?s?|absence|prime|naissance|papa|pere"),
     dit: {
       titre: "Une femme va accoucher",
       texte:

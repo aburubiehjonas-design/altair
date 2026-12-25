@@ -18,6 +18,21 @@ const CONSERVATION = {
 /** « Combien de temps garder… », « conserver … combien de temps » : un document, et non un aliment. */
 const GARDER = [mots("gard\\w*|conserv\\w*|archiv\\w*"), mots("combien de temps|combien d annees|duree|jusqu a quand")];
 
+const SANS_CHAUFFAGE = {
+  titre: "Pas de chauffage",
+  texte:
+    "La loi ne fixe pas de température minimale. Mais vous devez chauffer les locaux fermés où l'équipe travaille en saison froide, à une température convenable. Appelez le chauffagiste, prévenez les clients qui ont réservé, et fermez la salle si l'équipe ou les clients ont vraiment froid. N'utilisez jamais à l'intérieur un chauffage de terrasse à gaz ou un barbecue : ils produisent du monoxyde de carbone. Source pour la règle : INRS.",
+  source: { label: "INRS, travail au froid", url: "https://www.inrs.fr/risques/froid/reglementation.html" },
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+};
+
+const CHALEUR_EN_CUISINE = {
+  titre: "Chaleur en cuisine",
+  texte:
+    "La loi ne fixe aucune température maximale. Vous devez quand même protéger l'équipe : de l'eau fraîche près des postes, un air renouvelé, des pauses plus longues, les travaux durs aux heures fraîches, et ce risque écrit dans le document unique (DUERP). Un salarié qui se sent mal s'arrête tout de suite. Il peut se retirer de son poste seulement devant un danger grave et imminent. Source : INRS.",
+  source: { label: "INRS, travail à la chaleur", url: "https://www.inrs.fr/risques/chaleur/reglementation.html" },
+};
+
 /** Un client qui dit avoir été malade, avec ses mots. */
 const SYMPTOMES = "malades?|intoxi\\w*|tiac|vomi\\w*|diarrhees?|nausees?|mal (?:au|a l) (?:ventre|estomac)|mal digere";
 const CONTROLE_HYGIENE: Definition = {
@@ -28,6 +43,125 @@ const CONTROLE_HYGIENE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  {
+    si: [
+      mots("perime\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
+      mots("demain|bientot|dans|ce soir|aujourd hui|apres demain|courtes?"),
+      mots("que faire|quoi faire|je fais quoi|on fait quoi|comment|utilis\\w*|ecouler|jette|jeter|congel\\w*|garder"),
+    ],
+    sauf: mots("combien|quels?|liste|documents?|contrats?|titres?"),
+    dit: {
+      titre: "Un produit bientôt périmé",
+      texte:
+        "Il se sert et se cuisine jusqu'au jour écrit, compris. Mettez-le en premier dans le frigo, proposez-le en plat du jour ou au menu de l'équipe, et notez-le pour toute la cuisine. Congeler se fait bien avant la date, et seulement si votre plan de maîtrise sanitaire le prévoit. Le lendemain de la DLC, jetez ce qui reste et notez la perte.",
+      page: { href: "/stocks", label: "Voir le stock" },
+    },
+  },
+  {
+    si: [
+      mots("numeros?|telephone|appeler|contacter|joindre"),
+      mots("pompiers|samu|police|secours|urgences?|gendarmes?|gendarmerie|antipoison"),
+    ],
+    sauf: mots("combien|fournisseurs?"),
+    dit: {
+      titre: "Numéros d'urgence",
+      texte:
+        "15 : SAMU. 18 : pompiers. 17 : police ou gendarmerie. 112 : partout en Europe. 114 : par SMS, pour une personne sourde ou qui ne peut pas parler. Odeur de gaz : 0 800 47 33 33. Affichez-les près du téléphone et en cuisine.",
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+    },
+  },
+  {
+    si: [
+      mots("ou (?:est|sont|se trouve|se trouvent|ranger|mettre)|c est ou|ou trouver"),
+      mots("trousses?(?: de)? (?:secours|pharmacie)|extincteurs?|defibrillateurs?"),
+    ],
+    dit: {
+      titre: "Où est le matériel de secours",
+      texte:
+        "Regardez le registre de sécurité : l'emplacement s'y trouve s'il a été noté. S'il n'y est pas, demandez au responsable, puis notez-le tout de suite. Toute l'équipe doit savoir où sont la trousse, les extincteurs et le défibrillateur sans chercher.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+    },
+  },
+  {
+    si: [
+      mots("combien|liste|nombre"),
+      mots("accidents?"),
+      mots("annee|mois|semaine|travail|equipe|20\\d\\d|j ai eu|on a eu|total|d accidents"),
+    ],
+    sauf: mots("delais?|heures|temps|coute\\w*|declarer|arrets?|absen\\w*"),
+    dit: {
+      titre: "Compter les accidents",
+      texte:
+        "Je ne compte pas les accidents ici. Les accidents bénins notés sont dans le registre de sécurité, et les arrêts pour accident du travail dans les absences de l'équipe.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("chauffage|chauffe|chaudiere|froid|temperature"),
+      mots("salle|resto|restaurant|clients?|cuisine|equipe"),
+      mots("panne|marche pas|marche plus|casse|coupe|froid|ouvrir|minimum|minimale|legale?"),
+    ],
+    sauf: mots(
+      "frigos?|chambres?|vitrines?|plats?|produits?|releves?|congelateurs?|parasols?|chauffants?|combien coute|facture|stock\\w*|viande|poisson|eau",
+    ),
+    dit: SANS_CHAUFFAGE,
+  },
+  {
+    // « Le chauffage est en panne » : quoi faire, et non la liste des pannes signalées.
+    si: [
+      /^(?:le |mon |notre |la |ma )?(?:chauffage|chaudiere)(?: de la salle| du resto| du restaurant)? (?:est |ne |n )?(?:(?:tombee? )?en panne|marche (?:pas|plus)|a lache|s est (?:arretee?|coupee?)|casse|coupee?)(?= |$)/,
+    ],
+    sauf: mots("combien|signaler|noter|facture|reparat\\w*"),
+    dit: SANS_CHAUFFAGE,
+  },
+  {
+    si: [
+      mots("chaud|chaude|chauffe|chaleur|etouffe|etouffant|clim|climatisation"),
+      mots("trop|fait|panne|marche pas|marche plus|casse\\w*"),
+      mots("salle|clients?|terrasse"),
+    ],
+    sauf: mots("plats?|assiettes?|frigos?|produits?|combien|huile|eau|facture|temperatures?|servir"),
+    dit: {
+      titre: "Il fait trop chaud en salle",
+      texte:
+        "Baissez les stores, créez un courant d'air loin de la cuisine, vérifiez la climatisation et la hotte, et proposez de l'eau aux clients. Placez les personnes âgées et les enfants à l'endroit le plus frais. Si une personne se sent mal, appelez le 15 ou le 112. Si la climatisation est en panne, signalez-la.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [
+      mots("acomptes?|arrhes"),
+      mots("client|groupe|reservations?|table|mariage|banquet|privatisation|annul\\w*"),
+      mots("garder|rembourser|rendre|rembourse|annul\\w*|perd\\w*"),
+    ],
+    sauf: mots("salarie\\w*|salaire|paie|combien|comment|liste|quelles?"),
+    dit: {
+      titre: "Acompte ou arrhes d'un client",
+      texte:
+        "Tout dépend du mot écrit sur le devis signé. Arrhes : si le client annule, vous les gardez ; si c'est vous, vous rendez le double. Acompte : les deux sont engagés, vous le gardez si le client annule. Vos conditions d'annulation écrites passent avant. Sans rien d'écrit, demandez un conseil avant de refuser le remboursement. Source : Service-Public.",
+      source: {
+        label: "Service-Public, arrhes et acompte",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F31187",
+      },
+    },
+  },
+  {
+    si: [
+      mots("salariee?|serveu\\w+|cuisini\\w+|commis|employee?|equipe"),
+      mots("demande\\w*|veut|voudrait|reclame"),
+      mots("conges?|vacances|semaine|jours?|repos|noel|jour de l an"),
+      mots("noel|fetes?|conges?|vacances|repos|semaine de|sa semaine|son week end"),
+    ],
+    sauf: mots("combien|quels?|qui|avance|acompte|augment\\w*|sup\\w*|reste\\w*|solde"),
+    dit: {
+      titre: "Une demande de congé",
+      texte:
+        "C'est vous qui fixez les dates, en tenant compte de sa situation. Regardez qui est déjà absent et les réservations de ces jours, puis répondez vite et par écrit. Si vous refusez, proposez d'autres dates. Traitez tout le monde avec la même règle, par exemple une année sur deux pour Noël. La demande se valide dans les congés, et le planning suit.",
+      page: { href: "/equipe/conges", label: "Voir les congés" },
+    },
+  },
   {
     si: [
       mots("il y a|j ai vu|on a vu|j ai trouve|on a trouve|j ai|on a|vu"),
@@ -393,6 +527,43 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("chauff\\w*|radiateurs?|braseros?|parasols? chauffants?|climatis\\w*|clim"),
+      mots("terrasses?|dehors|exterieur|trottoir"),
+    ],
+    sauf: mots("coute\\w*|combien|panne|plats?|assiettes?|repas|marche (?:pas|plus)"),
+    dit: {
+      titre: "Chauffer la terrasse",
+      texte:
+        "Sur le domaine public, comme un trottoir, c'est interdit depuis le 31 mars 2022, avec tout type de chauffage ou de climatisation. L'exception : une terrasse entièrement couverte et fermée par des parois rigides, étanche à l'air. L'amende peut atteindre 1 500 €, et plus en cas de récidive. Sur votre terrain privé, cette règle ne s'applique pas. Vérifiez aussi votre autorisation de terrasse. Source : CCI Paris Île-de-France.",
+      source: {
+        label: "CCI Paris Île-de-France, terrasses chauffées",
+        url: "https://www.entreprises.cci-paris-idf.fr/web/reglementation/nos-produits/docpratic/actualites-juridiques/terrasses-interdiction-chauffer-climatiser",
+      },
+    },
+  },
+  {
+    // « Quelle quantité de pain pour 80 couverts ? » : une ration, et non le nombre de couverts servis.
+    si: [
+      /(?<= |^)(?:quelles? quantites? (?:de |d )|combien (?:de |d )(?:kilos?|kg|litres?|grammes?|baguettes?|pains?|bouteilles?)(?: (?:de |d )[a-z]+)?(?= ))/,
+      /(?<= )pour \d+ (?:couverts?|personnes?|clients?|convives|repas)(?= |$)/,
+    ],
+    dit: {
+      titre: "Quantité pour un nombre de couverts",
+      texte:
+        "Je ne connais pas vos portions, donc je ne donne pas de quantité au hasard. Prenez la quantité par personne de votre fiche technique et multipliez-la par le nombre de couverts. Écrivez-moi le calcul, par exemple « 80 x 60 », et je le fais.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    // « Il fait 32 en cuisine » : la chaleur, et non les personnes prévues en cuisine.
+    si: [
+      /(?<= |^)(?:il |ca )?fait (?:presque |plus de |deja )?(?:2[89]|[34]\d) ?(?:°c?|degres?|c)? (?:en|dans la) (?:cuisine|plonge)(?= |$)/,
+    ],
+    dit: CHALEUR_EN_CUISINE,
+  },
+  {
+    si: [
       mots(
         "(?:[34]\\d|chaude?s?|chaleur|canicule|brulante?|temperatures? (?:maxi\\w*|max|legales?)) ?(?:°c?|degres?|c)?",
       ),
@@ -402,12 +573,7 @@ const USAGES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("plats?|frigos?|chambres?|huile|soupe|h|heures?|euros?|€|%|clients?|ventes?|heures? par"),
-    dit: {
-      titre: "Chaleur en cuisine",
-      texte:
-        "La loi ne fixe aucune température maximale. Vous devez quand même protéger l'équipe : de l'eau fraîche près des postes, un air renouvelé, des pauses plus longues, les travaux durs aux heures fraîches, et ce risque écrit dans le document unique (DUERP). Un salarié qui se sent mal s'arrête tout de suite. Il peut se retirer de son poste seulement devant un danger grave et imminent. Source : INRS.",
-      source: { label: "INRS, travail à la chaleur", url: "https://www.inrs.fr/risques/chaleur/reglementation.html" },
-    },
+    dit: CHALEUR_EN_CUISINE,
   },
   {
     si: [
@@ -643,7 +809,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("clients?|clientes?|table"),
+      mots("clients?|clientes?|table|quelqu un|personne"),
       mots("oubliee?s?|laissee?s?|perdue?s?"),
       mots(
         "manteaux?|sacs?|telephones?|portefeuilles?|parapluies?|lunettes?|cles?|vestes?|echarpes?|affaires?|bijoux?|bagues?|doudous?|objets?",
@@ -1165,10 +1331,13 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("dlc|dates? limites?(?: de consommation)?|perimee?s?"),
+      // « Qui périme demain » n'est pas dépassé : jeter serait une perte pour rien.
       mots("depassee?s?|passee?s?|perimee?s?"),
       mots("jett?e\\w*|gard\\w*|serv\\w+|utilis\\w*|cuisin\\w*|cui(?:re|s|t)|congel\\w*|que faire|je fais quoi"),
     ],
-    sauf: mots("combien|quels?|liste|ddm|documents?|contrats?|titres?|hier|semaine|mois"),
+    sauf: mots(
+      "combien|quels?|liste|ddm|documents?|contrats?|titres?|hier|semaine|mois|demain|bientot|dans|ce soir|aujourd hui",
+    ),
     dit: {
       titre: "DLC dépassée",
       texte:
