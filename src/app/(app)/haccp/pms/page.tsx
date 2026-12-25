@@ -145,169 +145,173 @@ export default async function PmsPage({
       {!est || !plan ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="max-w-4xl space-y-4">
-          <Card data-testid="pms-status">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm">
-                {plan.validation ? (
-                  plan.validation.upToDate ? (
-                    // Audit ChatGPT OPS-06 (v0.563) : un plan validé avec des manques ne s'affiche pas comme complet.
-                    <>
-                      {plan.todo.length > 0 ? (
-                        <Badge tone="warning">
-                          Validé, {plan.todo.length} point{plan.todo.length > 1 ? "s" : ""} à{" "}
-                          {plan.counts.manquant ? "compléter" : "traiter"}
-                        </Badge>
-                      ) : (
-                        <Badge tone="success">Validé</Badge>
-                      )}{" "}
-                      {plan.validation.by}, {dt(plan.validation.at)}
-                    </>
+        <div className="grid max-w-4xl grid-cols-1 gap-4 xl:max-w-none xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:items-start">
+          <div className="min-w-0 space-y-4">
+            <Card data-testid="pms-status">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm">
+                  {plan.validation ? (
+                    plan.validation.upToDate ? (
+                      // Audit ChatGPT OPS-06 (v0.563) : un plan validé avec des manques ne s'affiche pas comme complet.
+                      <>
+                        {plan.todo.length > 0 ? (
+                          <Badge tone="warning">
+                            Validé, {plan.todo.length} point{plan.todo.length > 1 ? "s" : ""} à{" "}
+                            {plan.counts.manquant ? "compléter" : "traiter"}
+                          </Badge>
+                        ) : (
+                          <Badge tone="success">Validé</Badge>
+                        )}{" "}
+                        {plan.validation.by}, {dt(plan.validation.at)}
+                      </>
+                    ) : (
+                      <>
+                        <Badge tone="warning">À revalider</Badge> réglages changés depuis le {dt(plan.validation.at)}
+                      </>
+                    )
                   ) : (
-                    <>
-                      <Badge tone="warning">À revalider</Badge> réglages changés depuis le {dt(plan.validation.at)}
-                    </>
-                  )
-                ) : (
-                  <Badge tone="danger">Non validé</Badge>
-                )}
-                <span className="ml-2 text-xs text-muted">
-                  {plan.counts.renseigne} ok · {plan.counts.a_valider} à valider · {plan.counts.manquant} incomplètes
-                </span>
-                <span className={`ml-2 text-xs ${plan.review.overdue ? "font-semibold text-danger" : "text-muted"}`}>
-                  {plan.review.dueOn
-                    ? `Revue annuelle avant le ${frDay(plan.review.dueOn)}${plan.review.overdue ? " (en retard)" : ""}`
-                    : "Revue annuelle : à faire"}
-                </span>
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={`/haccp/pms/pdf?e=${est.id}`}
-                  className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface px-5 text-base font-semibold text-fg hover:border-accent"
-                >
-                  PDF
-                </a>
-                {canManage && plan.counts.manquant === 0 && (
-                  <PmsValidateButton
-                    establishmentId={est.id}
-                    label={plan.validation?.upToDate ? "Valider à nouveau" : "Valider le plan"}
-                  />
-                )}
-              </div>
-            </div>
-            {canManage && plan.counts.manquant > 0 && (
-              <p className="mt-3 text-sm text-danger">
-                Complétez les sections «&nbsp;Donnée manquante&nbsp;» pour valider.
-              </p>
-            )}
-            {todo.length > 0 && (
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-testid="pms-todo">
-                {todo.map((t, i) => (
-                  <Link
-                    key={i}
-                    href={t.href}
-                    title={t.text}
-                    className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3.5 text-sm font-medium text-accent shadow-xs hover:border-border-strong hover:bg-surface-2"
-                  >
-                    {t.action}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </Card>
-          {plan.sections.map((sec) => (
-            <details
-              key={sec.id}
-              id={sec.id}
-              data-status={sec.status}
-              className="group rounded-2xl border border-border bg-surface shadow-xs"
-            >
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-base font-semibold">
-                <span>
-                  {sec.number}. {sec.title}
-                </span>
-                <Badge tone={TONE[sec.status]}>{PMS_STATUS_LABEL[sec.status]}</Badge>
-              </summary>
-              <div className="space-y-3 border-t border-border px-5 py-4">
-                {sec.blocks.map((b, i) => (
-                  <BlockView key={i} b={b} ctx={s.ctx} />
-                ))}
-              </div>
-            </details>
-          ))}
-          {canManage && (
-            <details id="ccp" className="rounded-2xl border border-border bg-surface shadow-xs">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-base font-semibold">
-                <span>Diagrammes et points critiques (CCP)</span>
-                {plan.method.diagrams.every((d) => d.confirmed) ? (
-                  <Badge tone="success">Confirmé</Badge>
-                ) : (
-                  <Badge tone="warning">À confirmer</Badge>
-                )}
-              </summary>
-              <div className="space-y-6 border-t border-border px-5 py-4">
-                <p className="text-sm text-muted">
-                  Cochez vos familles de production{plan.method.deduced ? " (proposées d'après vos équipements)" : ""},
-                  puis confirmez les réponses&nbsp;: case cochée = oui. ALTAIR classe chaque étape.
+                    <Badge tone="danger">Non validé</Badge>
+                  )}
+                  <span className="ml-2 text-xs text-muted">
+                    {plan.counts.renseigne} ok · {plan.counts.a_valider} à valider · {plan.counts.manquant} incomplètes
+                  </span>
+                  <span className={`ml-2 text-xs ${plan.review.overdue ? "font-semibold text-danger" : "text-muted"}`}>
+                    {plan.review.dueOn
+                      ? `Revue annuelle avant le ${frDay(plan.review.dueOn)}${plan.review.overdue ? " (en retard)" : ""}`
+                      : "Revue annuelle : à faire"}
+                  </span>
                 </p>
-                <PmsFamiliesForm
-                  establishmentId={est.id}
-                  families={PRODUCTION_FAMILIES.map((f) => ({ code: f.code, label: f.label }))}
-                  selected={plan.method.families}
-                />
-                {plan.method.diagrams.map((d) => (
-                  <div key={d.family} className="space-y-2">
-                    <p className="text-sm font-semibold">
-                      {d.label} {!d.confirmed && <Badge tone="warning">Réponses types</Badge>}
-                    </p>
-                    <PmsCcpForm
-                      key={`${d.family}-${d.steps.map((x) => x.answers.join()).join("|")}`}
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={`/haccp/pms/pdf?e=${est.id}`}
+                    className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface px-5 text-base font-semibold text-fg hover:border-accent"
+                  >
+                    PDF
+                  </a>
+                  {canManage && plan.counts.manquant === 0 && (
+                    <PmsValidateButton
                       establishmentId={est.id}
-                      family={d.family}
-                      steps={d.steps.map((x) => ({ step: x.step, label: x.label, answers: x.answers }))}
+                      label={plan.validation?.upToDate ? "Valider à nouveau" : "Valider le plan"}
                     />
-                  </div>
-                ))}
+                  )}
+                </div>
               </div>
-            </details>
-          )}
-          {canManage && (
-            <details
-              id="reglages"
-              className="rounded-2xl border border-border bg-surface shadow-xs"
-              open={plan.todo.some((t) => t.href === "/haccp/pms#reglages")}
-            >
-              <summary className="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 text-base font-semibold">
-                Réglages du plan
-              </summary>
-              <div className="border-t border-border px-5 py-4">
-                <PmsSettingsForm establishmentId={est.id} settings={plan.settings} waterSources={WATER_SOURCES} />
-              </div>
-            </details>
-          )}
-          {versions.length > 0 && (
-            <details id="versions" className="rounded-2xl border border-border bg-surface shadow-xs">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 text-base font-semibold">
-                Versions validées ({versions.length})
-              </summary>
-              <ul className="divide-y divide-border border-t border-border" data-testid="pms-versions">
-                {versions.map((v) => (
-                  <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
-                    <span>
-                      Version {v.version} · {v.validatedByName}, {dt(v.validatedAt)}
-                    </span>
-                    <a
-                      href={`/haccp/pms/version?v=${v.id}`}
-                      className="inline-flex min-h-11 items-center px-2 font-semibold text-accent underline underline-offset-2"
+              {canManage && plan.counts.manquant > 0 && (
+                <p className="mt-3 text-sm text-danger">
+                  Complétez les sections «&nbsp;Donnée manquante&nbsp;» pour valider.
+                </p>
+              )}
+              {todo.length > 0 && (
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-testid="pms-todo">
+                  {todo.map((t, i) => (
+                    <Link
+                      key={i}
+                      href={t.href}
+                      title={t.text}
+                      className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3.5 text-sm font-medium text-accent shadow-xs hover:border-border-strong hover:bg-surface-2"
                     >
-                      PDF
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <p className="text-xs text-muted">Document de travail, ni certification ni attestation de conformité.</p>
+                      {t.action}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </Card>
+            {plan.sections.map((sec) => (
+              <details
+                key={sec.id}
+                id={sec.id}
+                data-status={sec.status}
+                className="group rounded-2xl border border-border bg-surface shadow-xs"
+              >
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-base font-semibold">
+                  <span>
+                    {sec.number}. {sec.title}
+                  </span>
+                  <Badge tone={TONE[sec.status]}>{PMS_STATUS_LABEL[sec.status]}</Badge>
+                </summary>
+                <div className="space-y-3 border-t border-border px-5 py-4">
+                  {sec.blocks.map((b, i) => (
+                    <BlockView key={i} b={b} ctx={s.ctx} />
+                  ))}
+                </div>
+              </details>
+            ))}
+            {canManage && (
+              <details id="ccp" className="rounded-2xl border border-border bg-surface shadow-xs">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-base font-semibold">
+                  <span>Diagrammes et points critiques (CCP)</span>
+                  {plan.method.diagrams.every((d) => d.confirmed) ? (
+                    <Badge tone="success">Confirmé</Badge>
+                  ) : (
+                    <Badge tone="warning">À confirmer</Badge>
+                  )}
+                </summary>
+                <div className="space-y-6 border-t border-border px-5 py-4">
+                  <p className="text-sm text-muted">
+                    Cochez vos familles de production{plan.method.deduced ? " (proposées d'après vos équipements)" : ""}
+                    , puis confirmez les réponses&nbsp;: case cochée = oui. ALTAIR classe chaque étape.
+                  </p>
+                  <PmsFamiliesForm
+                    establishmentId={est.id}
+                    families={PRODUCTION_FAMILIES.map((f) => ({ code: f.code, label: f.label }))}
+                    selected={plan.method.families}
+                  />
+                  {plan.method.diagrams.map((d) => (
+                    <div key={d.family} className="space-y-2">
+                      <p className="text-sm font-semibold">
+                        {d.label} {!d.confirmed && <Badge tone="warning">Réponses types</Badge>}
+                      </p>
+                      <PmsCcpForm
+                        key={`${d.family}-${d.steps.map((x) => x.answers.join()).join("|")}`}
+                        establishmentId={est.id}
+                        family={d.family}
+                        steps={d.steps.map((x) => ({ step: x.step, label: x.label, answers: x.answers }))}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </div>
+          <div className="min-w-0 space-y-4">
+            {canManage && (
+              <details
+                id="reglages"
+                className="rounded-2xl border border-border bg-surface shadow-xs"
+                open={plan.todo.some((t) => t.href === "/haccp/pms#reglages")}
+              >
+                <summary className="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 text-base font-semibold">
+                  Réglages du plan
+                </summary>
+                <div className="border-t border-border px-5 py-4">
+                  <PmsSettingsForm establishmentId={est.id} settings={plan.settings} waterSources={WATER_SOURCES} />
+                </div>
+              </details>
+            )}
+            {versions.length > 0 && (
+              <details id="versions" className="rounded-2xl border border-border bg-surface shadow-xs">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 text-base font-semibold">
+                  Versions validées ({versions.length})
+                </summary>
+                <ul className="divide-y divide-border border-t border-border" data-testid="pms-versions">
+                  {versions.map((v) => (
+                    <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+                      <span>
+                        Version {v.version} · {v.validatedByName}, {dt(v.validatedAt)}
+                      </span>
+                      <a
+                        href={`/haccp/pms/version?v=${v.id}`}
+                        className="inline-flex min-h-11 items-center px-2 font-semibold text-accent underline underline-offset-2"
+                      >
+                        PDF
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <p className="text-xs text-muted">Document de travail, ni certification ni attestation de conformité.</p>
+          </div>
         </div>
       )}
     </>
