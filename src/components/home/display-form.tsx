@@ -26,6 +26,13 @@ export function DisplayForm({ hidden, withFigures }: { hidden: ReadonlySet<HomeI
         {kept.map((i) => (
           <input key={i.key} type="hidden" name="voir" value={i.key} />
         ))}
+        {/* Ce que cet écran montrait : un choix fait entre-temps sur un autre appareil n'est pas effacé. */}
+        <input type="hidden" name="avant" value="" />
+        {[...HOME_BLOCKS, ...HOME_TILES]
+          .filter((i) => !hidden.has(i.key))
+          .map((i) => (
+            <input key={i.key} type="hidden" name="avant" value={i.key} />
+          ))}
         {groups.map((g) => (
           <fieldset key={g.label}>
             <legend className="mb-1 text-sm font-semibold text-fg">{g.label}</legend>

@@ -10,6 +10,7 @@ import { requireEstablishment, requireWholeCompany } from "@/lib/services/core/s
 import { canDeleteHolding } from "@/lib/services/account/structure-deletion-rights";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { toDecimal } from "@/lib/finance";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
   const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
@@ -149,6 +150,8 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 async function assertUsableSiren(tx: Tx, organizationId: string, siren: string, exceptId: string | null) {
   if (!isValidSiren(siren))
     throw new StructureError("SIREN invalide : la clé de contrôle ne correspond pas (vérifiez une faute de frappe).");
+  // Deux fiches créées au même instant : la seconde attend et voit la première (C13-127).
+  await unSeulGeste(tx, `siren:${organizationId}`);
   const C = schema.companies;
   const [twin] = await tx
     .select({ name: C.legalName })

@@ -28,7 +28,9 @@ export function parseReceptionDraft(raw: string | null, lineIds: readonly string
       q = text(v.q),
       p = text(v.p),
       t = text(record(d.temps)[id]);
-    if (q !== undefined && p !== undefined) out.vals[id] = { q, p };
+    // Seulement les produits validés : les autres suivent la commande ou le bon de livraison lu depuis. Avant, « Reprendre »
+    // remettait à 0 les produits d'une page du bon photographiée après le début de la saisie.
+    if (done.includes(id) && q !== undefined && p !== undefined) out.vals[id] = { q, p };
     if (t !== undefined) out.temps[id] = t;
     if (Object.keys(x).length)
       out.extra[id] = { note: text(x.note), kind: text(x.kind), dlc: text(x.dlc), lot: text(x.lot) };

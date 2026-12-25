@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { compteOuvert } from "@/lib/web/compte-ouvert";
+import { cleEnvoi, exigerMemeCompte } from "@/lib/web/envoi-par-compte";
 import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import {
   ecouterVideo,
@@ -17,27 +19,28 @@ import { finishVideoAction, putVideoPartAction, startVideoAction } from "@/app/(
  * caché `videoId` du formulaire de programmation. L'envoi continue si l'on change d'écran (`envoi-video.ts`).
  */
 export function VideoUpload({ establishmentId }: { establishmentId: string }) {
-  const state = useSyncExternalStore(ecouterVideo, () => etatVideo(establishmentId), etatVideoServeur);
-  const setState = (e: EtatVideo) => noterVideo(establishmentId, e);
+  const state = useSyncExternalStore(ecouterVideo, () => etatVideo(cleEnvoi(establishmentId)), etatVideoServeur);
   const zone = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const form = zone.current?.closest("form");
+    const cle = cleEnvoi(establishmentId);
     let programmee: string | null = null;
     const envoi = () => {
-      const e = etatVideo(establishmentId);
+      const e = etatVideo(cle);
       programmee = e.s === "ready" ? e.id : null;
     };
     form?.addEventListener("submit", envoi);
     return () => {
       form?.removeEventListener("submit", envoi);
-      quitterVideo(establishmentId, programmee);
+      quitterVideo(cle, programmee);
     };
   }, [establishmentId]);
 
   /** Trois essais espacés : une coupure de 4G de quelques secondes ne fait pas recommencer 100 Mo. */
-  async function putPart(f: FormData) {
+  async function putPart(f: FormData, compte: string | null) {
     for (let n = 1; ; n++) {
+      exigerMemeCompte(compte);
       try {
         const r = await putVideoPartAction(f);
         if (r.ok || n >= 3) return r;
@@ -49,9 +52,11 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
   }
 
   async function send(file: File) {
+    const compte = compteOuvert();
+    const setState = (e: EtatVideo) => noterVideo(cleEnvoi(establishmentId, compte), e);
     setState({ s: "sending", pct: 0 });
     try {
-      await sendParts(file);
+      await sendParts(file, compte, setState);
     } catch (e) {
       // Sans ce message, l'écran restait bloqué sur « Envoi… 40 % », bouton éteint (audit de l'appli MARKETING, 23/12).
       setState({
@@ -66,7 +71,7 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
     }
   }
 
-  async function sendParts(file: File) {
+  async function sendParts(file: File, compte: string | null, setState: (e: EtatVideo) => void) {
     const mime = file.type || (file.name.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4");
     const start = await startVideoAction(establishmentId, file.name, mime, file.size);
     if (!start.ok || !start.id || !start.parts || !start.partBytes)
@@ -76,10 +81,11 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
       f.set("id", start.id);
       f.set("idx", String(i));
       f.set("part", file.slice(i * start.partBytes, (i + 1) * start.partBytes));
-      const r = await putPart(f);
+      const r = await putPart(f, compte);
       if (!r.ok) return setState({ s: "error", message: r.message });
       setState({ s: "sending", pct: Math.round(((i + 1) / start.parts) * 100) });
     }
+    exigerMemeCompte(compte);
     const done = await finishVideoAction(start.id);
     if (!done.ok) return setState({ s: "error", message: done.message });
     setState({ s: "ready", id: start.id, name: file.name, seconds: done.seconds ?? null });

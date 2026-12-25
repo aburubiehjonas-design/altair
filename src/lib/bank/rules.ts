@@ -83,6 +83,27 @@ export function categorize(
   return null;
 }
 
+/** Montant attendu en banque pour une facture : une sortie d'argent, une rentrée pour un avoir. */
+const expectedAmount = (inv: { totalTtc: string; kind: string }) =>
+  inv.kind === "credit_note" ? Money.of(inv.totalTtc).round() : Money.of(inv.totalTtc).round().negate();
+
+/**
+ * Factures dont le montant attendu est celui d'une opération, rangées une fois : comparer 5 000 opérations à 2 000 factures une
+ * à une bloquait le serveur 6 secondes, pour tout le monde (C12-119). Les autres factures ont de toute façon la note 0.
+ */
+export function invoicesByAmount<T extends { totalTtc: string; kind: string }>(
+  invoices: readonly T[],
+): (amount: string) => readonly T[] {
+  const byCents = new Map<bigint, T[]>();
+  for (const inv of invoices) {
+    const cents = expectedAmount(inv).toMinor();
+    const list = byCents.get(cents);
+    if (list) list.push(inv);
+    else byCents.set(cents, [inv]);
+  }
+  return (amount) => byCents.get(Money.of(amount).toMinor()) ?? [];
+}
+
 /**
  * Note de rapprochement opération ↔ facture fournisseur (0 à 100) : montant exact obligatoire (TTC, signe inclus),
  * puis proximité de la date (échéance ou date de facture) et nom du fournisseur dans le libellé.
@@ -91,9 +112,7 @@ export function matchScore(
   tx: { amount: string; bookingDate: string; label: string },
   inv: { totalTtc: string; kind: string; invoiceDate: string; dueDate: string | null; supplier: string },
 ): number {
-  const expected =
-    inv.kind === "credit_note" ? Money.of(inv.totalTtc).round() : Money.of(inv.totalTtc).round().negate();
-  if (!Money.of(tx.amount).round().equals(expected)) return 0;
+  if (!Money.of(tx.amount).round().equals(expectedAmount(inv))) return 0;
   const target = inv.dueDate ?? inv.invoiceDate;
   const days = Math.abs((Date.parse(tx.bookingDate) - Date.parse(target)) / 86_400_000);
   if (tx.bookingDate < addDays(inv.invoiceDate, -5)) return 0;

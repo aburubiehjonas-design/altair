@@ -147,11 +147,9 @@ async function changePasswordUnscoped(
 ): Promise<{ mailOrganizationId: string | null }> {
   const u = await loadUser(userId, dbx);
   await requireCurrentPassword(u, input.current, dbx);
-  const policy = validatePasswordPolicy(input.next);
+  const policy = validatePasswordPolicy(input.next, u.email);
   if (policy) throw new AccountError(policy);
   if (input.next === input.current) throw new AccountError("Le nouveau mot de passe doit être différent de l'actuel.");
-  if (input.next.toLowerCase().includes(u.email.split("@")[0]!.toLowerCase()))
-    throw new AccountError("Le mot de passe ne doit pas contenir votre adresse e-mail.");
   const passwordHash = await hashPassword(input.next);
   return apresMotDePasse(u, dbx, async (tx) => {
     await tx

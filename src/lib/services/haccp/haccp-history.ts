@@ -68,8 +68,8 @@ export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string 
   const pattern = lotPattern(q ?? "");
   if (!pattern) return false;
   const lot = new RegExp(pattern);
-  // Le détail écrit chaque lot « lot L-4512 », suivi d'une parenthèse ou d'un point médian.
-  return [...r.detail.matchAll(/\blot ([^()·]+)/gi)].some((m) => lot.test(normalizeLot(m[1]) ?? ""));
+  // Chaque lot est écrit « lot L-4512 », suivi d'une parenthèse ou d'un point médian ; sans produit, il sert de nom à la ligne.
+  return [...`${r.item} · ${r.detail}`.matchAll(/\blot ([^()·]+)/gi)].some((m) => lot.test(normalizeLot(m[1]) ?? ""));
 }
 
 /** Lignes ALTAIR affichées au plus à l'écran ; l'export en demande davantage (EXPORT_MAX_ROWS). */

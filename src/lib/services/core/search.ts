@@ -6,9 +6,10 @@
  * une famille demandée seule (« Voir tous ») en montre jusqu'à 100, avec les mêmes droits et les mêmes règles.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { chiffresTelephone, motsCherches, trouve } from "@/lib/format/sans-accent";
+import { codeSerre, entrepriseCherchee, montantCherche, rechercheNettoyee } from "@/lib/search/numbers";
 import { contientCode, contientMots, pertinence } from "@/lib/db/contient";
 import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -93,13 +94,6 @@ const ORDER_STATE: Record<string, string> = {
   cancelled: "annulée",
 };
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
-/** Montant tapé avec ses centimes ou son € (« 1 593,95 », « 185 € », « 185,26 € TTC », « 185 euros »), au format de la base ; null pour tout autre texte. */
-export const montantCherche = (q: string): string | null => {
-  const m = /^(\d{1,3}(?:[ .]\d{3})+|\d{1,8})(?:[.,](\d{2})\s*(?:€|euros?)?|\s*(?:€|euros?))(?:\s*(?:ttc|ht))?$/i.exec(
-    q.trim(),
-  );
-  return m ? `${m[1]!.replace(/\D/g, "")}.${m[2] ?? "00"}` : null;
-};
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
 
@@ -152,10 +146,7 @@ async function searchOnce(
   /** Phrase entière quand seul un nom ou une date en est cherché. */
   phrase?: string,
 ): Promise<Found> {
-  const q = rawQuery
-    .replace(/[\s\p{Cc}]+/gu, " ")
-    .trim()
-    .slice(0, 60);
+  const q = rechercheNettoyee(rawQuery.slice(0, 200)).slice(0, 60).trim();
   if (q.length < 2) return { q, groups: [], incomplete: false };
   const like = likePattern(q);
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
@@ -169,7 +160,12 @@ async function searchOnce(
         )})`
       : sql`false`;
   const telephone = chiffresTelephone(q);
-  const siret = /^\d{14}$/.test(q.replace(/\s/g, "")) ? q.replace(/\s/g, "") : null;
+  // SIRET entier, ou SIREN : le début des SIRET de la même entreprise.
+  const siret = entrepriseCherchee(q);
+  const code = codeSerre(q);
+  /** Le même numéro de pièce, écrit avec d'autres séparateurs. */
+  const memeCode = (col: SQLWrapper) =>
+    code ? sql`regexp_replace(lower(${col}), '[^a-z0-9]', '', 'g') LIKE ${`%${code}%`}` : undefined;
   const montant = montantCherche(q);
   const limit = family ? SEARCH_FAMILY_LIMIT : SEARCH_LIMIT;
   const tasks: Promise<SearchGroup | null>[] = [];
@@ -226,7 +222,7 @@ async function searchOnce(
               telephone.length >= 4
                 ? sql`regexp_replace(${s.phone}, '\\D', '', 'g') LIKE ${`%${telephone}%`}`
                 : undefined,
-              siret ? eq(sql`regexp_replace(${s.siret}, '\\D', '', 'g')`, siret) : undefined,
+              siret ? sql`regexp_replace(${s.siret}, '\\D', '', 'g') LIKE ${`${siret}%`}` : undefined,
             ),
           ),
         )
@@ -367,7 +363,7 @@ async function searchOnce(
           and(
             eq(d.organizationId, org),
             estIn(d.establishmentId),
-            contientMots([d.number, d.title, d.clientName, d.clientCompany], q),
+            or(contientMots([d.number, d.title, d.clientName, d.clientCompany], q), memeCode(d.number)),
           ),
         )
         .orderBy(desc(d.issuedOn))
@@ -509,6 +505,7 @@ async function searchOnce(
             isNull(P.cancelledAt),
             or(
               contientMots([P.invoiceNumber, S.name], q),
+              memeCode(P.invoiceNumber),
               // Une ligne de banque à retrouver : « 185,26 » cherche le montant exact, hors taxes ou toutes taxes comprises.
               montant ? or(eq(P.totalTtc, montant), eq(P.totalHt, montant)) : undefined,
             ),
@@ -552,7 +549,11 @@ async function searchOnce(
           and(
             eq(O.organizationId, org),
             estIn(O.establishmentId),
-            contientMots([O.number, O.deliveryNoteNumber, S.name], q),
+            or(
+              contientMots([O.number, O.deliveryNoteNumber, S.name], q),
+              memeCode(O.number),
+              memeCode(O.deliveryNoteNumber),
+            ),
           ),
         )
         .orderBy(desc(O.expectedDate), desc(O.id))

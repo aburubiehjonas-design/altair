@@ -117,6 +117,22 @@ describe("veille RappelConso", () => {
     expect(o.state?.lastSuccessAt).toBeTruthy();
     const byCode = await recallOverview(A.ctx, est, { search: "3760001234565", days: 365 });
     expect(byCode.recent).toHaveLength(1);
+    // C01-229 : le lot de l'emballage, quelle que soit son écriture.
+    for (const search of ["Lot L-2401", "L2401", "2401"])
+      expect((await recallOverview(A.ctx, est, { search, days: 365 })).recent.map((x) => x.label)).toEqual([
+        "Comté AOP 18 mois",
+      ]);
+    expect((await recallOverview(A.ctx, est, { search: "L2402", days: 365 })).recent).toEqual([]);
+    // C01-228 : une fiche publiée il y a 60 jours se trouve par la recherche, sans entrer dans la liste des 30 jours.
+    const R = schema.productRecalls;
+    const [comte] = await db.select().from(R).where(eq(R.label, "Comté AOP 18 mois"));
+    await db
+      .update(R)
+      .set({ publishedAt: new Date(Date.now() - 60 * 86_400_000) })
+      .where(eq(R.id, comte!.id));
+    expect((await recallOverview(A.ctx, est, { search: "comté" })).recent).toHaveLength(1);
+    expect((await recallOverview(A.ctx, est)).recent.map((x) => x.label)).not.toContain("Comté AOP 18 mois");
+    await db.update(R).set({ publishedAt: comte!.publishedAt }).where(eq(R.id, comte!.id));
     const ob = await recallOverview(B.ctx, estB, { days: 365 });
     expect(ob.mine).toHaveLength(0);
     await expect(recallOverview(B.ctx, est)).rejects.toThrow();

@@ -279,7 +279,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     );
   if (missingCategories.length)
     warnings.push(
-      `Catégories essentielles sans charge saisie : ${missingCategories.join(", ")}. Le résultat est surestimé.`,
+      `Catégories essentielles sans charge saisie : ${missingCategories.map(categoryName).join(", ")}. Le résultat est surestimé.`,
     );
   if (anyBooks)
     warnings.push(
@@ -596,7 +596,9 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       validation: "not_validated",
       evidence: evidenceExp,
       warnings: [
-        ...(missingCategories.length ? [`Catégories manquantes : ${missingCategories.join(", ")}`] : []),
+        ...(missingCategories.length
+          ? [`Catégories manquantes : ${missingCategories.map(categoryName).join(", ")}`]
+          : []),
         ...cogsWarnings,
         ...excludedWarning,
         ...payrollWarnings,
