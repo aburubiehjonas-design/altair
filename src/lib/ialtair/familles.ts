@@ -246,6 +246,134 @@ function relireQuotidien(texte: string): string | null {
   if (/(?<= )apres avoir (?:tout )?(?:paye|regle)(?= |$)/.test(texte))
     return texte.replace(/apres avoir (?:tout )?(?:paye|regle)/, "une fois tout paye");
 
+  // « Quel sera mon solde fin janvier ? » : la banque à cette date, et non les ventes prévues.
+  const solde =
+    /^(?:quel (?:sera|serait) |combien (?:il )?(?:y )?aura(?: t il)? (?:sur |en )?|j aurai combien (?:sur |en )?)(?:mon |le |notre )?(?:solde(?: (?:bancaire|en banque|de compte))?|compte(?: en banque| bancaire)?|banque|tresorerie)((?: .+)?)$/.exec(
+      texte,
+    );
+  if (solde) return `combien il me restera en banque${solde[1]}`;
+
+  // « Combien va sortir de mon compte la semaine prochaine ? » : les paiements à venir.
+  const sortie =
+    /^combien (?:va|vont|doit|devrait) (?:il )?sortir (?:de |du )(?:mon |ma |la |notre )?(?:compte(?: en banque| bancaire)?|banque|tresorerie)((?: .+)?)$/.exec(
+      texte,
+    );
+  if (sortie) return `combien d argent va sortir${sortie[1]}`;
+
+  // « Combien d'argent je dois encore recevoir ? » : ce que les clients doivent, et non vos factures à payer.
+  if (
+    /^(?:combien (?:d argent )?(?:est ce que )?(?:je |on |il )?(?:dois|doit|me reste|nous reste)(?: a)?|qu est ce que (?:je|on) (?:dois|doit)|quel argent (?:je |on )?(?:dois|doit)) (?:encore )?(?:a )?(?:recevoir|encaisser|toucher|recuperer)$|^qui (?:me|nous) doit (?:encore )?(?:de l argent|combien|des sous)$/.test(
+      texte,
+    )
+  )
+    return "factures de mes clients";
+
+  // « À combien j'achète le saumon ? » : le prix de ce produit, et non le total des achats.
+  const achete =
+    /^(?:a )?(?:combien|quel prix) (?:est ce que )?(?:je |j |on |nous )(?:achetes?|achetons|paie|paye|paies) (?:le |la |les |l |mon |ma |mes )(?!equipe|personnel|loyer|salaires?|charges?|tva|impots?|facture|fournisseurs?|electricite|assurance)([a-z]{3,}(?: [a-z]+)?)$/.exec(
+      texte,
+    );
+  if (achete && /^(?:a |quel prix)/.test(texte)) return `prix du ${achete[1]}`;
+
+  // « Quelle est ma note d'hygiène ? » : les contrôles, et non les avis des clients.
+  if (
+    /^(?:quelle est |c est quoi |quel est )?(?:ma |mon |notre |la |le )?(?:note|score) (?:d |de l |en |de )hygiene$/.test(
+      texte,
+    )
+  )
+    return "score hygiene";
+
+  // « Qu'est-ce qui me coûte trop cher ? » : toutes les charges, et non les seuls salaires.
+  if (
+    /^(?:qu est ce qui|quoi|qu est ce qu il y a qui) (?:me |nous )?coute(?: le)?(?: plus| trop)?(?: cher)?$/.test(texte)
+  )
+    return "mes plus grosses charges";
+
+  // « Quand passe le dératiseur ? », « contrat nuisibles » : le registre des nuisibles.
+  if (
+    /(?<= |^)(?:nuisibles?|derat\w*|desinsect\w*|souris|rats?|cafards?|blattes?)(?= |$)/.test(texte) &&
+    !/(?<= |^)(?:avis|achats?|factures?|ventes?|depens\w*|coute\w*)(?= |$)/.test(texte)
+  )
+    return /(?<= |^)haccp nuisibles/.test(texte) ? texte : "controles haccp nuisibles";
+
+  // « Prochaine révision de la hotte » : son document et son échéance.
+  const revision =
+    /^(?:(?:quand|a quelle date) (?:est|a lieu|faut il faire|se fait|aura lieu) )?(?:la |le )?(?:prochaine?|derniere?)? ?(?:revision|controle|entretien|verification|ramonage|maintenance) (?:de la |du |de l |des |de )(hotte|extincteurs?|chaudiere|gaz|electricite|ascenseur|alarme|climatisation|clim)$/.exec(
+      texte,
+    );
+  if (revision && !texte.startsWith("prochain entretien")) return `prochain entretien de la ${revision[1]}`;
+
+  // « Combien on a encaissé en liquide cette semaine » : un moyen de paiement, et non tout le chiffre.
+  const moyen =
+    /^(?:combien )?(?:est ce qu |est ce que )?(?:on |j |nous )?(?:a |ai |avons |a t on |ai je )?(?:combien )?(?:encaisse|recu|vendu|rentre|fait|pris)(?: combien)? (?:en |par )(liquide|especes|cash|cb|carte(?: bancaire)?|cheques?|tickets? resto|tickets? restaurants?|titres? restaurants?)((?: .*)?)$/.exec(
+      texte,
+    );
+  if (moyen) return `combien en ${moyen[1]}${moyen[2]}`;
+
+  // « Il y a des gros groupes ce week-end ? », « des groupes de plus de 10 samedi » : les grandes tables réservées (CA15-49).
+  const groupe =
+    /^(?:est ce qu )?(?:il y a |y a t il |j ai |on a )?(?:des |de |combien de |les )?(?:(?:tres )?(?:gros|grands?|grosses|grandes) )?(?:groupes?|tables?(?= de plus de))(?: reservee?s?)?(?: de (plus de \d{1,3})(?: personnes?| couverts?)?)?(?: (?:de )?(?:prevus?|reservee?s?|attendus?))?((?: .*)?)$/.exec(
+      texte,
+    );
+  if (groupe && !/(?<= |^)(?:whatsapp|sites?|ventes?|ca|chiffre)(?= |$)/.test(texte))
+    return `grandes tables reservees${groupe[1] ? ` de ${groupe[1]}` : ""}${groupe[2]}`;
+
+  // « Qui est en retard dans mes fournisseurs », « un fournisseur n'a pas livré » : les livraisons (CA15-49).
+  if (
+    /(?<= |^)fournisseurs?(?= |$)/.test(texte) &&
+    /(?<= |^)(?:en retard|pas (?:encore )?livre\w*|retards?)(?= |$)/.test(texte) &&
+    !/(?<= |^)(?:factures?|pay\w*|regl\w*|dois|doit)(?= |$)/.test(texte)
+  )
+    return "livraisons en retard";
+
+  // « C'était comment hier soir niveau monde » : les couverts de ce moment.
+  const monde =
+    /^(?:c etait comment|ca a donne quoi|comment c etait) (.+?) (?:niveau|cote|question) (?:monde|couverts?|clients?|frequentation)$/.exec(
+      texte,
+    );
+  if (monde) return `combien de couverts ${monde[1]}`;
+
+  // « Quand finit l'essai de Lina » : sa période d'essai.
+  const essai =
+    /^(?:quand|a quelle date|quel jour) (?:est ce que )?(?:se |s )?(?:finit|termine|arrete|fini) (?:l |son |la fin de l )?(?:periode d )?essai (?:de |d )(.+)$/.exec(
+      texte,
+    );
+  if (essai) return `periode d essai de ${essai[1]}`;
+
+  // « Si l'électricité passe à 900 € par mois » : un montant mensuel, et non un tableau mois par mois.
+  if (/^(?:et )?si .* (?:passe\w*|monte\w*|descend|baisse|tombe) a \d[\d ]* ?(?:€|euros?)? par mois$/.test(texte))
+    return texte.replace(/ par mois$/, "");
+
+  // « Si je supprime la livraison ? » : ce que ces ventes rapportent, et non les livraisons des fournisseurs.
+  if (
+    /^si (?:je |on )?(?:supprime|arrete|enleve|stoppe|coupe)(?: tout)? (?:la |les |uber |deliveroo)?(?:livraisons?|uber(?: eats)?|deliveroo)$/.test(
+      texte,
+    )
+  )
+    return "ventes par canal";
+
+  // « Mon loyer, c'est combien de pour cent du chiffre ? » : sa part des ventes.
+  const part =
+    /^(?:mon |ma |mes |le |la |les |l )?(loyer|electricite|energie|personnel|salaires|assurances?|charges) (?:c est|ca fait|ca represente|fait|represente|pese) (?:combien|quel) (?:de |d )?(?:pour ?cents?|%|pourcentage)(?: (?:de |du |des |sur )(?:mon |mes |le |les )?(?:ca|chiffre(?: d affaires)?|ventes?))?$/.exec(
+      texte,
+    );
+  if (part) return `${part[1] === "charges" || part[1] === "salaires" ? "les" : "le"} ${part[1]} represente combien`;
+
+  // « Quel mois je vais manquer d'argent ? » : la trésorerie, et non un classement des mois.
+  if (
+    /^(?:quel mois|quand) (?:est ce que )?(?:je |on )(?:vais |va |risque de )?(?:manquer|manque|etre a court) (?:d argent|de tresorerie|de cash)$/.test(
+      texte,
+    )
+  )
+    return "ma tresorerie tient jusqu a quand";
+
+  // « De combien ont augmenté mes charges depuis un an ? » : vos charges, et non les prix des fournisseurs.
+  const hausse =
+    /^de combien (?:ont |a )?(?:augmente|baisse|monte|evolue)(?:nt|s|es)? (?:mes |les |mon |le |la |ma )?(charges|depenses|ventes|salaires|loyer|electricite|chiffre(?: d affaires)?|ca)(?: (?:depuis|en|sur) (?:un an|1 an|l an dernier))?$/.exec(
+      texte,
+    );
+  if (hausse) return `${hausse[1]} le mois dernier par rapport a l an dernier`;
+
   const froid = relireFroid(texte);
   if (froid) return froid;
 
