@@ -6,11 +6,42 @@
  * Ce qui est lu passe ensuite par le même aperçu qu'un fichier Excel : rien n'est enregistré sans validation.
  */
 import { parseProductLine } from "@/lib/ocr/delivery-note-text";
+import { fileVat } from "@/lib/purchasing/import-vat";
 import { MAX_PRICE_LIST_ROWS, PriceListError, normalizeLabel, type PriceList, type PriceListRow } from "./price-list";
 
-const PRICE = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+,\d{2}|\d+[.,]\d{2})(?:\s?€)?(?![\w,.]?\d)/g;
+const PRICE = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+,\d{2}|\d+[.,]\d{2})(?:\s?€)?(?![\w,.]?\d)(?!\s?%)/g;
 /** Prix à trois ou quatre décimales (« 9,125 ») : à la virgule seulement, et jamais un poids (« 2,500 kg »). */
-const FINE_PRICE = /(?<![\w,.])(\d{1,6},\d{3,4})(?:\s?€)?(?![\w,.]?\d)(?!\s?(?:kg|g|l|cl|ml)\b)/gi;
+const FINE_PRICE = /(?<![\w,.])(\d{1,6},\d{3,4})(?:\s?€)?(?![\w,.]?\d)(?!\s?(?:kg|g|l|cl|ml)\b)(?!\s?%)/gi;
+/** Taux écrit sur la ligne : « TVA 5,5 % » partout, « 5,50 % » seul en fin de ligne, « 5,50 » sous une colonne « TVA ». */
+const LINE_VAT = /[\s|(]*\bT\.?V\.?A\.?\s*:?\s*(?:à\s*)?(\d{1,2}(?:[.,]\d{1,2})?)\s?%?\)?/i;
+const LAST_PERCENT = /(?<=\d[\s€|HT]*\s)(\d{1,2}(?:[.,]\d{1,2})?)\s?%[\s|]*$/;
+const LAST_NUMBER = /(?<=\d[\s€|HT]*\s)(\d{1,2}(?:[.,]\d{1,2})?)[\s|]*$/;
+/**
+ * Lignes sans leur taux de TVA, et ce taux à part : laissé en fin de ligne, « 5,50 » devenait le prix du produit. Sans signe
+ * « % », il faut que l'en-tête finisse par « TVA » et que la plupart des lignes finissent par un taux.
+ */
+function splitVat(lines: readonly string[]): { raw: string; vat: string | null }[] {
+  const read = (raw: string, pattern: RegExp) => {
+    const m = raw.length <= 1000 ? raw.match(pattern) : null;
+    const vat = m ? fileVat(`${m[1]!.replace(/^0+(?=\d)/, "")} %`) : null;
+    return m && vat ? { raw: `${raw.slice(0, m.index)}${raw.slice(m.index! + m[0].length)}`, vat } : null;
+  };
+  const column = lines.some((l) => {
+    const h = l.length <= 1000 ? normalizeLabel(l) : "";
+    return /\b(prix|tarif|pu)\b.*\btva( %)?$/.test(h);
+  });
+  const bare = column ? lines.map((l) => read(l, LAST_NUMBER)) : [];
+  const priced = lines.filter((l) => /\d[.,]\d{2}/.test(l)).length;
+  const useBare = bare.filter(Boolean).length * 2 > priced;
+  // « 8,49  10 % » sans le mot TVA nulle part : une remise, peut-être.
+  const named = lines.some((l) => l.length <= 1000 && /\bt\.?v\.?a\b/i.test(l));
+  return lines.map(
+    (raw, i) =>
+      read(raw, LINE_VAT) ??
+      (named ? read(raw, LAST_PERCENT) : null) ??
+      (useBare ? bare[i] : null) ?? { raw, vat: null },
+  );
+}
 /** Nombre en fin de ligne dont la virgule n'a pas été lue (« 849€ » pour « 8,49 € »). */
 const LOST_COMMA = /(?<![\w,.])(\d{3,5})(\s?€)?[\s|]*$/;
 
@@ -50,12 +81,12 @@ const usualCount = (counts: number[]): number => {
 export function priceRowsFromText(text: string, column?: number): PriceList {
   const rows: PriceListRow[] = [];
   let count = 1;
-  const lines = text.split(/\r?\n/).flatMap((raw, i) => {
+  const lines = splitVat(text.split(/\r?\n/)).flatMap(({ raw, vat }, i) => {
     const p = parseProductLine(raw);
-    return p ? [{ raw, line: i + 1, p, prices: readable(raw, PRICE) }] : [];
+    return p ? [{ raw, vat, line: i + 1, p, prices: readable(raw, PRICE) }] : [];
   });
   const usual = usualCount(lines.map((l) => l.prices.length));
-  for (const { raw, line, p, prices } of lines) {
+  for (const { raw, vat, line, p, prices } of lines) {
     let found = prices;
     let lost: string | null = null;
     if (usual && prices.length < usual) {
@@ -75,6 +106,7 @@ export function priceRowsFromText(text: string, column?: number): PriceList {
       price: pick?.price ?? null,
       rawPrice: pick?.raw ?? lost ?? "",
       scanned: true,
+      ...(vat ? { vat } : {}),
     });
   }
   if (!rows.length)

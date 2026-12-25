@@ -4,18 +4,11 @@ import { and, eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  TeamError,
-  addContract,
-  createEmployee,
-  endContract,
-  getEmployee,
-  listEmployees,
-  personnelRegister,
-  setEmployeeArchived,
-  teamNames,
-  updateEmployee,
-} from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
+import { addContract, endContract } from "@/lib/services/team/team-contrats";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { getEmployee, listEmployees, personnelRegister, teamNames } from "@/lib/services/team/team-lecture";
+import { setEmployeeArchived } from "@/lib/services/team/team-depart";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/services/team/employee-space";
 import { addDays } from "@/lib/team/planning";

@@ -60,9 +60,9 @@ export default async function RequestsPage({
           maxLength={100}
           aria-label="Rechercher une demande ou un restaurant"
           placeholder="Demande ou restaurant"
-          className="min-w-0 flex-1 basis-48"
+          className="min-w-0 flex-1 basis-full sm:basis-auto"
         />
-        <Select name="type" defaultValue={kind} aria-label="Type" className="w-auto">
+        <Select name="type" defaultValue={kind} aria-label="Type" className="w-auto flex-1 sm:flex-none">
           <option value="">Tous les types</option>
           {FEEDBACK_KINDS.map((k) => (
             <option key={k.code} value={k.code}>
@@ -128,16 +128,17 @@ export default async function RequestsPage({
                       {it.organization}
                       {it.establishment && it.establishment !== it.organization ? ` · ${it.establishment}` : ""}
                     </span>
-                    <span>{moduleLabel(it.module)}</span>
-                    <span>{it.author ?? "Ancien membre"}</span>
-                    <span>{dateTimeFr(it.createdAt)}</span>
+                    <span>
+                      {moduleLabel(it.module)} · {it.author ?? "Ancien membre"} · {dateTimeFr(it.createdAt)}
+                    </span>
                     {it.toHandle && it.replied && (
                       <span className="font-medium text-fg">Attend depuis le {dateTimeFr(it.waitingSince)}</span>
                     )}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
-                  <StatusBadge status={it.status} />
+                  {/* « Reçue » et « Nouvelle » disaient la même chose : une seule étiquette. */}
+                  {!(it.toHandle && it.status === "recue") && <StatusBadge status={it.status} />}
                   {it.toHandle && <Badge tone="danger">{it.replied ? "Nouveau message" : "Nouvelle"}</Badge>}
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />

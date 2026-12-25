@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
-import { contractSchema } from "@/lib/services/team/team";
+import { contractSchema } from "@/lib/services/team/team-commun";
 import { parseObjectiveInput } from "@/lib/finance/planning-objectives";
 
 const cdi = {

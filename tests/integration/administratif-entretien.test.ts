@@ -128,6 +128,15 @@ describe("rappels de pannes et d'entretien", () => {
     expect(c!.body).not.toContain("Devis");
     expect(await bell(cook.userId)).toHaveLength(0);
     expect(await runMaintenanceReminders(later, 12)).toBe(0);
+    // Semaine suivante, toujours pas lue : la nouvelle liste remplace l'ancienne (C16-141).
+    await db
+      .update(schema.notificationDeliveries)
+      .set({ createdAt: new Date(later.getTime() - 8 * 86_400_000) })
+      .where(eq(schema.notificationDeliveries.category, "maintenance"));
+    expect(await runMaintenanceReminders(later, 12)).toBe(1);
+    const mine = await bell(chef.userId);
+    expect(mine).toHaveLength(2);
+    expect(mine.filter((n) => !n.readAt)).toHaveLength(1);
   });
 
   it("panne prise en charge puis oubliée : rappelée après un mois, jusqu'à la réparation (C06-093)", async () => {

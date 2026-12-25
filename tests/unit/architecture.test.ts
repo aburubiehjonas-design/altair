@@ -25,6 +25,7 @@ const NO_PERMISSION: Record<string, string> = {
   "recipe-doses.ts":
     "interne : suite d'un changement d'unité, updateProduct et convertItemToContentUnit ont déjà vérifié stock.manage",
   "notification-waiting.ts": "envois en attente arrêtés, appelée par le centre de notifications et le planificateur",
+  "mail-retours.ts": "avis de non-remise de la boîte d'ALTAIR, lus par le planificateur sans utilisateur",
   "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",
   "ialtair-oubli.ts": "effacement d'une personne : droit vérifié par l'appelant (fiche client, durées de conservation)",
   "tablet-people.ts":
@@ -35,7 +36,6 @@ const NO_PERMISSION: Record<string, string> = {
     "passe du planificateur, sans personne connectée : un message aux responsables des connexions, un repère sur la connexion",
   "file-encryption.ts":
     "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
-  "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
   "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",
   "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
   "google-moderation.ts":

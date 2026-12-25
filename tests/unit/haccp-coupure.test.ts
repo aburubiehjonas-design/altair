@@ -46,14 +46,14 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
   it("Wi-Fi sans Internet : tournée, nettoyage et saisies gardées partent avec un délai (tour 11)", () => {
     const sync = readFileSync(`${ROOT}/offline-sync.tsx`, "utf8");
     for (const a of ["recordCleaningAction", "syncOfflineHaccpAction", "syncOfflineReadingsAction"])
-      expect(sync).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
+      expect(sync).toMatch(new RegExp(String.raw`(?:avecDelai\(|enFond\(\s*\(\) =>)\s*${a}\(`));
     expect(readFileSync(`${ROOT}/round-form.tsx`, "utf8")).toMatch(/avecDelai\(\s*submitRoundAction\(/);
     for (const [f, a] of [
       ["huiles/oil-form.tsx", "recordOilAction"],
       ["refroidissement/cooling-forms.tsx", "coolingMeasureAction"],
     ]) {
       const src = readFileSync(`${ROOT}/${f}`, "utf8");
-      expect(src).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
+      expect(src).toMatch(new RegExp(String.raw`(?:avecDelai\(|enFond\(\s*\(\) =>)\s*${a}\(`));
       expect(src).toContain('fd.set("clientRef", clientRef)');
     }
   });

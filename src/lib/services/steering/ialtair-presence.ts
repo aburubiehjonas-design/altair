@@ -18,7 +18,7 @@ import { latenessOfMonth } from "@/lib/services/team/lateness";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { whoWorks } from "@/lib/services/team/planning";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { absenceLabel } from "@/lib/team/planning";
 import { splitBeyondContract } from "@/lib/team/payroll";
 import { weekMinutes } from "@/lib/services/team/transport";

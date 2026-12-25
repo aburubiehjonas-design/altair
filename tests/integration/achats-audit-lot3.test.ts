@@ -13,7 +13,9 @@ import {
   listTrackedItems,
   priceHistory,
 } from "@/lib/services/purchasing/purchases";
-import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import {
   consumptionBetween,
   createInventory,

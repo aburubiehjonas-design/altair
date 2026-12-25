@@ -1,7 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
-import { getOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { browserOrigin, createOrderPdfToken } from "@/lib/purchasing/order-pdf-link";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { DomainError } from "@/lib/errors";

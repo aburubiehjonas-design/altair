@@ -12,6 +12,7 @@ import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteEstablishmentForm } from "./form";
 import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { DeletionGroups, totalEfface } from "@/components/admin/deletion-groups";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
@@ -58,30 +59,15 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
       />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
-          <CardTitle hint={`${pluriel(p.total, "élément")} au total`}>Ce qui sera effacé</CardTitle>
+          <CardTitle hint={totalEfface(p.total)}>Ce qui sera effacé</CardTitle>
           {p.groups.length === 0 ? (
             <p className="text-sm text-muted">
               Aucune donnée enregistrée pour cet établissement : seule sa fiche sera effacée.
             </p>
           ) : (
-            <ul className="space-y-3 text-sm">
-              {p.groups.map((g) => (
-                <li key={g.key} data-deletion-group={g.key}>
-                  <p className="font-medium">
-                    {g.label} <span className="num text-muted">({g.total})</span>
-                  </p>
-                  <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted">
-                    {g.items.map((i) => (
-                      <li key={i.table}>
-                        {i.label} : <span className="num">{i.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
+            <DeletionGroups groups={p.groups} />
           )}
-          <p className="mt-3 text-xs text-muted">
+          <p className="mt-4 text-meta text-muted">
             Les photos et documents enregistrés pour cet établissement sont effacés avec lui.
             {p.accessesRemoved > 0
               ? p.accessesRemoved === 1
@@ -91,40 +77,42 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
             Le journal d&apos;audit est conservé.
           </p>
         </Card>
-        <Card data-archive-card>
-          <CardTitle>1. Gardez une archive</CardTitle>
-          <ArchiveStep archivedAt={fr(archivedAt)} />
-          <p className="mt-3 text-xs text-muted">
-            Registres HACCP : ALTAIR garde une copie PDF en lecture seule (HACCP › Archives).
-          </p>
-        </Card>
-        <Card className="xl:col-span-2">
-          <CardTitle>2. Confirmer la suppression</CardTitle>
-          {p.isLast && (
-            <div className="mb-3" data-deletion-last>
-              <Alert
-                tone="warning"
-                title="C'est le dernier établissement de votre compte : après la suppression, votre compte n'aura plus aucun établissement."
-              >
-                Vos accès et vos membres restent. Vous pourrez créer un nouvel établissement depuis
-                l&apos;administration (« Nouvel établissement »).
+        <div className="space-y-6">
+          <Card data-archive-card>
+            <CardTitle>1. Gardez une archive</CardTitle>
+            <ArchiveStep archivedAt={fr(archivedAt)} />
+            <p className="mt-3 text-xs text-muted">
+              Registres HACCP : ALTAIR garde une copie PDF en lecture seule (HACCP › Archives).
+            </p>
+          </Card>
+          <Card>
+            <CardTitle>2. Confirmer la suppression</CardTitle>
+            {p.isLast && (
+              <div className="mb-3" data-deletion-last>
+                <Alert
+                  tone="warning"
+                  title="C'est le dernier établissement de votre compte : après la suppression, votre compte n'aura plus aucun établissement."
+                >
+                  Vos accès et vos membres restent. Vous pourrez créer un nouvel établissement depuis
+                  l&apos;administration (« Nouvel établissement »).
+                </Alert>
+              </div>
+            )}
+            {p.blockers.length > 0 ? (
+              <Alert tone="danger" title="Suppression impossible pour le moment.">
+                Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.
+                {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}
               </Alert>
-            </div>
-          )}
-          {p.blockers.length > 0 ? (
-            <Alert tone="danger" title="Suppression impossible pour le moment.">
-              Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.
-              {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}
-            </Alert>
-          ) : (
-            <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />
-          )}
-          <p className="mt-4 text-sm">
-            <Link href="/administration" className="underline">
-              Annuler et revenir à Mes restaurants
-            </Link>
-          </p>
-        </Card>
+            ) : (
+              <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />
+            )}
+            <p className="mt-4 text-sm">
+              <Link href="/administration" className="underline">
+                Annuler et revenir à Mes restaurants
+              </Link>
+            </p>
+          </Card>
+        </div>
       </div>
     </>
   );

@@ -27,6 +27,7 @@ Conservation). Un test compare ce tableau aux règles du code (`src/lib/privacy/
 | Données | Durée | À partir de |
 |---|---|---|
 | Fiche d'un salarié parti | 5 ans | Départ (sortie des effectifs) |
+| Bulletins de paie d'un salarié parti, avec son nom et sa date de naissance | 50 ans (Code du travail D3243-8) | Dépôt du bulletin |
 | IBAN et numéro de sécurité sociale d'un salarié parti | 6 ans | Départ |
 | Pointages | 3 ans | Jour pointé |
 | Signatures de planning et du règlement d'hygiène | 5 ans | Signature |

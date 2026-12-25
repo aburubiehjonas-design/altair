@@ -4,14 +4,9 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { unzipSync, strFromU8 } from "fflate";
-import {
-  createShift,
-  monthPlanningData,
-  monthPlanningPdf,
-  monthPlanningXlsx,
-  setAbsence,
-  validateShift,
-} from "@/lib/services/team/planning";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { monthPlanningData, monthPlanningPdf, monthPlanningXlsx } from "@/lib/services/team/planning-export-mois";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { rowCounts } from "@/lib/team/planning-month-pdf";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

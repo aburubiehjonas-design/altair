@@ -42,7 +42,7 @@ import {
 } from "@/lib/team/emargement";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { readPhotoMode } from "@/lib/services/team/clock";
-import { unvalidateShift, validateShift } from "@/lib/services/team/planning";
+import { unvalidateShift, validateShift } from "@/lib/services/team/planning-validation";
 import { DomainError, raisonLisible } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 

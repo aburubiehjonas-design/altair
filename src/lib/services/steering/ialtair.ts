@@ -115,7 +115,7 @@ import {
   serviceDemande,
   ventesParServeur,
 } from "@/lib/ialtair/precision";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import {
   calculer,
   definir,

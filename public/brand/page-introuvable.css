@@ -1,7 +1,6 @@
 /*
- * Page introuvable (v0.686) : quelques règles écrites à la main au lieu d'une feuille Tailwind. Next annonce la feuille
- * de la page introuvable racine sur chaque écran : celle-ci pèse moins de 1 Ko, au lieu des 14 Ko compressés du site
- * ou des 32 Ko de l'application. Même rendu qu'avant (vérifié au pixel, survol et focus compris).
+ * Page introuvable (v0.686) : quelques règles écrites à la main au lieu d'une feuille Tailwind. Elle n'est demandée que par
+ * cette page (lien dans src/app/not-found.tsx). Après un changement, augmenter le numéro « ?v= » du lien.
  */
 body:has(.nf-main) { margin: 0; }
 .nf-main {

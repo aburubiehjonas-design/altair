@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee, belowMinimumEmployees } from "@/lib/services/team/team";
+import { createEmployee } from "@/lib/services/team/team";
+import { belowMinimumEmployees } from "@/lib/services/team/team-lecture";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, effectivePermissions } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

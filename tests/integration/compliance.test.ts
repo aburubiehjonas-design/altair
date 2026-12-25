@@ -3,16 +3,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  addContract,
-  createEmployee,
-  getEmployee,
-  listEmployees,
-  personnelRegister,
-  recordDpae,
-  updateEmployee,
-  TeamError,
-} from "@/lib/services/team/team";
+import { addContract, recordDpae } from "@/lib/services/team/team-contrats";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { getEmployee, listEmployees, personnelRegister } from "@/lib/services/team/team-lecture";
+import { TeamError } from "@/lib/services/team/team-commun";
 import { createShift } from "@/lib/services/team/planning";
 import { addDocument, renewDocument, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import {
