@@ -50,6 +50,7 @@ export function QuickSearchDialogs({
     expired?: boolean;
     suggestion?: string | null;
     answer?: string | null;
+    ask?: boolean;
   }>({
     q: "",
     groups: [],
@@ -80,6 +81,16 @@ export function QuickSearchDialogs({
       section: "Pages",
       kind: "page",
     }));
+    // « Combien ai-je vendu hier » : comme sur la page Recherche, IA.LTAIR donne le chiffre.
+    if (found.q === q && found.ask)
+      out.unshift({
+        id: "question",
+        href: `/ialtair?q=${encodeURIComponent(q)}`,
+        label: "Poser cette question à IA.LTAIR",
+        detail: "",
+        section: "",
+        kind: "all",
+      });
     if (found.q === q && found.suggestion)
       out.push({
         id: "suggestion",
@@ -108,7 +119,8 @@ export function QuickSearchDialogs({
       out.push({
         id: "all",
         href: `/recherche?q=${encodeURIComponent(q)}`,
-        label: `Tous les résultats pour « ${q} »`,
+        // Rien trouvé : la page Recherche montre alors les rubriques du menu.
+        label: found.q === q && !out.length ? "Voir les rubriques du menu" : `Tous les résultats pour « ${q} »`,
         detail: "",
         section: "",
         kind: "all",
@@ -141,6 +153,7 @@ export function QuickSearchDialogs({
         expired: false,
         suggestion: null,
         answer: null,
+        ask: false,
       }));
       setFound({
         q,
@@ -149,6 +162,7 @@ export function QuickSearchDialogs({
         expired: r.expired,
         suggestion: r.suggestion,
         answer: r.answer,
+        ask: r.ask,
       });
     }),
   );
@@ -228,10 +242,10 @@ export function QuickSearchDialogs({
             aria-controls={listId}
             aria-activedescendant={rows[current] ? `${listId}-${rows[current]!.id}` : undefined}
             aria-autocomplete="list"
-            placeholder="Une page, un réglage, un salarié, un produit…"
+            placeholder="Page, salarié, produit…"
             aria-label="Rechercher"
             maxLength={60}
-            className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted focus-visible:outline-none focus-visible:ring-0"
+            className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted focus:shadow-none! focus-visible:outline-none"
           />
           {pending && (
             <span className="text-xs text-muted" role="status">
