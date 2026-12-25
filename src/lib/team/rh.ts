@@ -203,6 +203,8 @@ export interface WatchItem {
   href: string;
   action: string;
   date?: string;
+  /** Salariés concernés, pour le rappel par notification (C16-112). `since` : date qui distingue deux rappels sans `date`. */
+  who?: { id: string; name: string; since?: string }[];
 }
 
 export interface WatchEmployee {
@@ -262,7 +264,8 @@ export function watchItems(
   const out: WatchItem[] = [];
   const fiche = (id: string) => `/equipe/${id}`;
   for (const e of list) {
-    const c = e.contract;
+    const c = e.contract,
+      who = { id: e.id, name: e.name };
     if (c?.trialEndDate && c.trialEndDate >= today) {
       const n = daysBetween(today, c.trialEndDate);
       if (n <= 15)
@@ -272,6 +275,7 @@ export function watchItems(
           title: "Fin de période d'essai",
           date: c.trialEndDate,
           detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.trialEndDate)} (${inDays(n)})`,
+          who: [who],
           href: fiche(e.id),
           action: "Fiche",
         });
@@ -285,6 +289,7 @@ export function watchItems(
           title: "Titre de séjour",
           date: e.workPermitExpiry,
           detail: `${e.name} · ${n < 0 ? "expiré le" : "expire le"} ${frDate(e.workPermitExpiry)}`,
+          who: [who],
           href: fiche(e.id),
           action: "Fiche",
         });
@@ -295,6 +300,7 @@ export function watchItems(
         severity: "rouge",
         title: "Autorisation de travail non reçue",
         detail: `${e.name} · à recevoir avant de le faire travailler`,
+        who: [who],
         href: `${fiche(e.id)}?modifier=1`,
         action: "Fiche",
       });
@@ -314,6 +320,7 @@ export function watchItems(
           title: c.kind === "cdd" ? "Fin de CDD" : "Fin de contrat",
           date: c.endDate,
           detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate)} · renouveler ou certificat de travail`,
+          who: [who],
           href: `${fiche(e.id)}?onglet=contrats`,
           action: "Contrat",
         });
@@ -327,6 +334,7 @@ export function watchItems(
           e.dpaeHireDate && e.dpaeHireDate <= today
             ? `${e.name} · en poste depuis le ${frShort(e.dpaeHireDate)} · à déclarer, ou à noter si c'est déjà fait`
             : `${e.name} · à déclarer avant l'embauche${e.dpaeHireDate ? ` du ${frShort(e.dpaeHireDate)}` : ""}`,
+        who: [{ ...who, since: e.dpaeHireDate ?? undefined }],
         href: `${fiche(e.id)}?onglet=contrats#dpae`,
         action: "Contrat",
       });
@@ -358,6 +366,7 @@ export function watchItems(
         severity: "rouge",
         title: "Visite médicale en retard",
         detail: `${plural(late.length, "salarié")} sans visite à jour (${names(late)}) : à convoquer auprès du service de santé au travail`,
+        who: late.map((e) => ({ id: e.id, name: e.name, since: e.medicalVisitNextDue ?? e.hiredOn ?? undefined })),
         href: late.length === 1 ? `${fiche(late[0]!.id)}#sante` : "/equipe",
         action: "Voir",
       });

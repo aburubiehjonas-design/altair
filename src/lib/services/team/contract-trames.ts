@@ -22,7 +22,8 @@ const MAX_ZIP = 5_000_000,
   MAX_FILES = 60;
 
 export interface TrameUploadResult {
-  saved: { position: string; fileName: string; note: string | null }[];
+  /** `replaced` : nom du fichier que ce dépôt remplace, ou null. */
+  saved: { position: string; fileName: string; note: string | null; replaced: string | null }[];
   rejected: { fileName: string; reason: string }[];
 }
 
@@ -79,7 +80,18 @@ export async function uploadTrames(
         throw new TrameError(`zone rouge que ALTAIR ne sait pas remplir : ${t.unknown.join(" ; ")}`);
       if (seen.has(t.position)) throw new TrameError(`deuxième trame pour ${t.position} dans cet envoi`);
       seen.add(t.position);
-      await dbx.transaction(async (tx) => {
+      const replaced = await dbx.transaction(async (tx) => {
+        const [before] = await tx
+          .select({ fileName: T.fileName, trameTitle: T.trameTitle, uploadedAt: T.uploadedAt })
+          .from(T)
+          .where(
+            and(
+              eq(T.organizationId, ctx.organizationId),
+              eq(T.establishmentId, establishmentId),
+              eq(T.position, t.position!),
+            ),
+          )
+          .for("update");
         const values = {
           organizationId: ctx.organizationId,
           establishmentId,
@@ -103,12 +115,15 @@ export async function uploadTrames(
           entityType: "contract_trame",
           entityId: row!.id,
           establishmentId,
+          before: before ?? null,
           after: { position: t.position, fileName: f.name, trameTitle: t.trameTitle, classification: t.classification },
         });
+        return before?.fileName ?? null;
       });
       result.saved.push({
         position: t.position,
         fileName: f.name,
+        replaced,
         note:
           [
             t.trameTitle !== t.position
@@ -140,7 +155,7 @@ export async function deleteTrame(ctx: AccessContext, establishmentId: string, p
       .where(
         and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId), eq(T.position, position)),
       )
-      .returning({ id: T.id });
+      .returning({ id: T.id, fileName: T.fileName });
     if (del.length)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -149,7 +164,7 @@ export async function deleteTrame(ctx: AccessContext, establishmentId: string, p
         entityType: "contract_trame",
         entityId: del[0]!.id,
         establishmentId,
-        before: { position },
+        before: { position, fileName: del[0]!.fileName },
       });
   });
 }

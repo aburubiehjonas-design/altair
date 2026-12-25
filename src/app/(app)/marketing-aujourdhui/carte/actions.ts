@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { canAccessEstablishment } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { canStampCards, publicCard, isCode } from "@/lib/services/marketing/loyalty-cards";
 import { cardCodeFromQr } from "@/lib/loyalty/card-qr";
@@ -24,5 +25,8 @@ export async function openLoyaltyCardAction(_p: FormState, f: FormData): Promise
   if (!card) return { status: "error", message: "Aucune carte à ce numéro : vérifiez les caractères." };
   if (card.organizationId !== s.ctx.organizationId)
     return { status: "error", message: "Cette carte vient d'un autre restaurant." };
+  // Même société, mais un restaurant que ce membre ne gère pas : le dire ici, le tampon serait refusé (C11-073).
+  if (!canAccessEstablishment(s.ctx, card.establishmentId))
+    return { status: "error", message: `Cette carte est celle de ${card.establishment} : vous n'y avez pas accès.` };
   redirect(`/carte/${code}`);
 }

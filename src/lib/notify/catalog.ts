@@ -297,6 +297,17 @@ export const CATEGORIES: readonly Category[] = [
     needs: ["documents.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
+  // C16-112 : RH › À faire les montrait, rien ne prévenait. Une notification par restaurant, seulement quand quelque chose change.
+  {
+    code: "echeances_rh",
+    label: "Échéances de l'équipe",
+    description:
+      "Fin de période d'essai ou de contrat, DPAE à faire, titre de séjour ou visite médicale à renouveler : quand la date approche, jamais chaque jour.",
+    kinds: ["echeance_rh"],
+    modules: ["rh"],
+    needs: ["team.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   {
     code: "courrier",
     label: "Boîte mail (factures reçues)",

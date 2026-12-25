@@ -67,6 +67,8 @@ export interface OrderDraft {
   base: string;
   head: { expectedDate: string; comment: string };
   values: Record<string, { amount: string; price: string }>;
+  /** Unité et colis de chaque produit saisi : « 3 à 90 € » le fût ne se reprend pas en litres. */
+  units?: Record<string, string>;
 }
 export const orderDraftKey = (orderId: string, userId: string) => `altair.bon.${orderId}.${userId}`;
 
@@ -74,13 +76,16 @@ export const orderDraftKey = (orderId: string, userId: string) => `altair.bon.${
 export function parseOrderDraft(
   raw: string | null,
   base: string,
-  known: (itemId: string) => boolean,
-): Omit<OrderDraft, "base"> | null {
+  /** Unité actuelle du produit sur ce bon ; null = produit inconnu. */
+  unitOf: (itemId: string) => string | null,
+): Omit<OrderDraft, "base" | "units"> | null {
   const d = parsed(raw);
   if (!d || d.base !== base) return null;
   const h = record(d.head);
   const values: OrderDraft["values"] = {};
+  const units = record(d.units);
   for (const [id, v] of Object.entries(record(d.values)))
-    if (known(id)) values[id] = { amount: text(record(v).amount), price: text(record(v).price) };
+    if (unitOf(id) !== null && (units[id] === undefined || units[id] === unitOf(id)))
+      values[id] = { amount: text(record(v).amount), price: text(record(v).price) };
   return { head: { expectedDate: text(h.expectedDate), comment: text(h.comment) }, values };
 }
