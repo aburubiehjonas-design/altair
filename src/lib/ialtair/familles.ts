@@ -718,10 +718,27 @@ function relireQuotidien(texte: string): string | null {
 
   // « Combien Lou a travaillé la semaine dernière ? » : ses heures.
   const heuresDe =
-    /^combien (?:de temps |d heures )?(?:est ce que )?(?!(?:je|on|nous|vous|ils?|elles?|ca|tu|equipe|qui|de)(?= ))([a-z]{3,}) (?:a|ont) (?:travaille|bosse|fait d heures)(?: d heures)?( .+)?$/.exec(
-      texte,
+    /^combien (?:de temps |d heures )?(?:est ce que )?(?!(?:je|on|nous|vous|ils?|elles?|ca|tu|equipe|qui|de|les|des|mes|mon|nos|notre|ma|chaque|jours?|heures?|tout|toute|sup\w*|creuses?|reelles?|perdues?)(?= ))([a-z]{3,}(?: [a-z]{2,}){0,2}) (?:a|ont) (?:travaille|bosse|fait d heures)(?: d heures)?( .+)?$/.exec(
+      // « Combien d'heures Marie Martin a fait hier ? » : le même verbe, une fois les heures nommées.
+      texte.replace(/^(combien d heures .* (?:a|ont)) (?:fait|faites?|effectue)(?= |$)/, "$1 travaille"),
     );
   if (heuresDe) return `combien d heures a fait ${heuresDe[1]}${heuresDe[2] ?? ""}`;
+
+  // « Quel plat pour un intolérant au gluten ? », « client allergique aux arachides, quels plats éviter ? » : les fiches.
+  const allergene =
+    /(?<= )(gluten|lactose|lait|oeufs?|arachides?|cacahuetes?|crustaces?|crevettes?|soja|sesame|noix|noisettes?|amandes?|pistaches?|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?|lupin)(?= |$)/.exec(
+      texte,
+    )?.[1] ?? (/(?<= |^)c(?:o)?eliaques?(?= |$)/.test(texte) ? "gluten" : null);
+  if (
+    allergene &&
+    /(?<= |^)(?:allergi\w*|intoleran\w*|coeliaques?|celiaques?|supporte\w* pas|digere\w* pas)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:plats?|desserts?|entrees?|menus?|carte|manger|mange|(?:proposer|servir|sers|propose|donner|conseiller) quoi|quoi (?:proposer|servir|donner|conseiller))(?= |$)/.test(
+      texte,
+    )
+  )
+    return /(?<= |^)(?:evit\w*|contien\w*|interdits?|pas (?:servir|proposer|donner))(?= |$)/.test(texte)
+      ? `quels plats contiennent ${allergene}`
+      : `quels plats sans ${allergene}`;
 
   // « Est-ce que Lou peut travailler dimanche ? » : ce qui est prévu pour Lou ce jour-là.
   const dispo =

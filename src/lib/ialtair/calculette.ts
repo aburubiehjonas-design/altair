@@ -24,6 +24,10 @@ const heures = (d: D) => {
 };
 const eur = (d: D) => formatEUR(Money.of(d.toFixed(4)).round());
 /** Chaque suite de mots ne se lit que d'une façon : deux lectures possibles, répétées, bloquaient le calcul sans fin. */
+const POSTE =
+  "(matieres?(?: premieres?)?|marchandises?|food cost|cout matiere|nourriture|personnel|salaires?|masse salariale|equipe|loyer|charges?|frais)";
+const NOM_POSTE = (n: string) =>
+  /matiere|marchandise|food/.test(n) ? "marchandises" : /salaire|salariale|equipe/.test(n) ? "personnel" : n;
 const FIN = "(?: (?:(?:ca |cela )?(?:fait|donne|represente|coute|font)|combien|quoi|en tout|au total))*$";
 const DEBUT =
   "^(?:et |si |combien (?:font |fait |coutent |coute )?|j ai vendu |je vends |on vend |on a vendu |calcule )*";
@@ -784,6 +788,42 @@ const REGLES: readonly Regle[] = [
       texte: `${eur(lire(m[1]!).div("1.1"))} HT avec une TVA de 10 %, ou ${eur(lire(m[1]!).div("1.2"))} HT pour de l'alcool (20 %).`,
       detail: ["Un prix de carte est lu TTC."],
     }),
+  ],
+  // « J'ai 3 poulets à 12 €, ça fait combien ? » : une quantité et un prix, rien d'autre.
+  [
+    new RegExp(
+      `^(?:j ai |pour |si j achete |j achete |on prend )?(\\d{1,5}) (?:[a-z]+ ){1,3}(?:a|de) ${N}${E}(?: (?:piece|chacune?|l unite|l un|l une|ht|ttc))?(?: (?:ca|cela|fait|coute|donne|combien|en tout|au total))+$`,
+    ),
+    (m) => ({
+      titre: "Total",
+      texte: `${eur(lire(m[1]!).times(lire(m[2]!)))} en tout.`,
+      detail: [`${m[1]} × ${eur(lire(m[2]!))}`],
+    }),
+  ],
+  // « 12 000 € par semaine avec 30 % de matière, il me reste combien ? » : tout est dans la question.
+  [
+    new RegExp(
+      `^(?:avec |sur |j ai |je fais |on fait |si je fais |pour )?${N}${E}(?: (?:de |d |en )?(?:ca|chiffre(?: d affaires?)?|ventes?|recettes?))?(?: (ht|ttc))?(?: par (?:jour|semaine|mois|an))?(?: (?:avec|et|dont|a|moins))? ${N} ?% (?:de |en )?${POSTE}(?:(?: et| plus| avec)? ${N} ?% (?:de |en )?${POSTE})?(?: (?:ca|cela|il|me|m|nous|je|on|reste\\w*|garde\\w*|fait|font|donne|represente|combien|quoi|en))*$`,
+    ),
+    (m) => {
+      const ca = lire(m[1]!);
+      const postes = [[m[3]!, m[4]!], ...(m[5] ? [[m[5], m[6]!]] : [])].map(([taux, nom]) => ({
+        nom: NOM_POSTE(nom!),
+        taux: lire(taux!),
+        montant: ca.times(lire(taux!)).div(100),
+      }));
+      const reste = postes.reduce((r, p) => r.minus(p.montant), ca);
+      if (reste.isNegative()) return null;
+      return {
+        titre: "Ce qu'il reste",
+        texte: `${postes.map((p) => `${eur(p.montant)} de ${p.nom}`).join(" et ")} : il reste ${eur(reste)} sur ${eur(ca)}.`,
+        detail: [
+          ...postes.map((p) => `${eur(ca)} × ${dit(p.taux)} % = ${eur(p.montant)}`),
+          ...(m[2] === "ttc" ? ["Ces taux se comparent au CA HT : retirez d'abord la TVA."] : []),
+          "Les autres charges (loyer, énergie, impôts) restent à payer.",
+        ],
+      };
+    },
   ],
   // « J'ai 15 % de réduction sur 480 €, ça fait combien ? »
   [

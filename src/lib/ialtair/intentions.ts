@@ -1299,7 +1299,7 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
-        "sans (?:gluten|lactose|lait|oeufs?|arachides?|crustaces?|soja|sesame|noix|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?)|(?:contien\\w*) (?:du |de la |des |de l )?(?:gluten|lactose|lait|oeufs?|arachides?|crustaces?|soja|sesame|noix|celeri|moutarde|sulfites?)",
+        "sans (?:gluten|lactose|lait|oeufs?|arachides?|cacahuetes?|crustaces?|crevettes?|soja|sesame|lupin|noix|noisettes?|amandes?|pistaches?|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?)|avec (?:du |de la |des |de l |d )?(?:gluten|lactose|arachides?|cacahuetes?|soja|sesame|noix|noisettes?|sulfites?|lupin)|contien\\w* (?:du |de la |des |de l )?(?:gluten|lactose)|contien\\w* (?:du |de la |des |de l |d )?(?:lait|oeufs?|arachides?|cacahuetes?|crustaces?|crevettes?|soja|sesame|noix|noisettes?|amandes?|pistaches?|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?|lupin)",
       ],
       [15, "allergenes?|allergies?|allergiques?"],
     ],

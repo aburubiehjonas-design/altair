@@ -4,9 +4,13 @@
  */
 import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
+import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
 import type { Definition } from "./savoir";
 
 const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
+
+/** La dernière valeur connue d'un repas : elle change avec le SMIC. */
+const REPAS = MINIMUM_GARANTI.at(-1)!;
 
 const CONSERVATION = {
   label: "Service-Public Entreprendre, durées de conservation",
@@ -764,14 +768,34 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
         "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
     },
   },
+  {
+    si: [
+      mots(
+        "nourrir|nourris|nourri|(?:donner|offrir|fournir|donne|offre|fournis) (?:a manger|(?:le |un |les |des )?repas)|(?:primes?|indemnites?|paniers?|tickets?|avantages?)(?: en nature| compensatrices?)? (?:de |du |des |pour |d )?(?:les? )?(?:repas|paniers?|nourriture)|repas (?:du|de l|des|de mes|pour (?:le|l|les|mes)) ?(?:personnel|equipe|salariee?s?|employee?s?)",
+      ),
+      mots(
+        "equipe|personnel|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|extras?|apprentis?|dois|doit|obligatoires?|oblige",
+      ),
+    ],
+    sauf: mots(
+      "tickets? moyens?|titres? restaurant|coute\\w*|coutent?|depens\\w*|total|mois|semaine|hier|aujourd|combien de (?:repas|primes?)|clients?|animaux|chiens?|chats?",
+    ),
+    dit: {
+      titre: "Les repas de l'équipe",
+      texte: `Dans un hôtel, un café ou un restaurant, le salarié présent à l'heure du repas, quand vous êtes ouvert aux clients, est nourri ou reçoit une indemnité. Un repas compte pour ${REPAS.value.replace(".", ",")} € depuis le ${REPAS.from.split("-").reverse().join("/")} (le minimum garanti). Fourni, c'est un avantage en nature à mettre sur la fiche de paie ; non fourni, c'est cette somme que vous versez. Sources : convention HCR et ${REPAS.source}.`,
+      page: { href: "/rh/masse-salariale", label: "Voir la masse salariale" },
+    },
+  },
   // Tour 39 : ce qui arrive dans l'équipe. Règles relues à la source le 25/12/2026.
   {
     si: [
       mots(
-        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
+        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?|ouverte?|entaillee?|cassee?|foulee?|electrocutee?)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
       ),
     ],
-    sauf: mots("delais?|combien|quels?|quelles?|liste|qui|nombre|dernier"),
+    sauf: mots(
+      "delais?|combien|quels?(?! (?:papiers?|documents?))|quelles?(?! (?:sont les )?(?:demarches?|formalites?))|liste|qui|nombre|dernier",
+    ),
     dit: {
       titre: "Accident au travail",
       texte:

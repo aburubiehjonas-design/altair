@@ -493,7 +493,7 @@ function blocDefinition(def: Definition, view: ModuleView): Bloc {
     sujet: "definition",
     titre: def.titre,
     texte: def.texte,
-    certitude: "sure",
+    certitude: def.certitude ?? "sure",
     ...(def.formule ? { points: [`Calcul : ${def.formule}.`] } : {}),
     ...(def.source ? { sources: [def.source.label] } : {}),
     liens: [
