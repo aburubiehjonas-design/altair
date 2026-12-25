@@ -3,6 +3,7 @@
  * que l'alphabet d'Europe de l'Ouest, ces lettres sortaient toutes « ? ». Une police du serveur prend le relais pour elles
  * seules, rangée dans le fichier avec les seuls caractères utilisés. Rien ne change pour un document sans ces lettres.
  */
+import "@/lib/documents/pdf-rapide";
 import { readFile } from "node:fs/promises";
 import fontkit from "@pdf-lib/fontkit";
 import type { Color, PDFDocument, PDFFont, PDFPage } from "pdf-lib";
