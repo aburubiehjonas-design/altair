@@ -9,7 +9,9 @@ import {
   listSuppliers,
   setSupplierArchived,
 } from "@/lib/services/purchasing/purchases";
-import { createProduct } from "@/lib/services/purchasing/products";
+import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
+import { applyPriceList } from "@/lib/services/purchasing/price-import";
+import { saveSupplierLogo } from "@/lib/services/purchasing/supplier-directory";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { deleteSuppliers, deletedName, previewSupplierDeletion } from "@/lib/services/purchasing/supplier-deletion";
@@ -144,6 +146,40 @@ describe("Supprimer des fournisseurs avec leurs données (v0.354)", () => {
     await expect(deleteSuppliers(A.ctx, [metro], { confirm: true })).rejects.toThrow(/n'existe plus/);
     // Le nom est libre : un nouveau « Metro » peut être créé.
     expect((await createSupplier(A.ctx, { name: "Metro" })).name).toBe("Metro");
+  });
+
+  it("un écran resté ouvert ne remet rien chez un fournisseur supprimé : prix, mercuriale, numéro client, logo, produit (C03-194)", async () => {
+    const introuvable = { code: "introuvable" };
+    await expect(
+      saveOffer(A.ctx, {
+        itemId: farine,
+        supplierId: metro,
+        priceHt: "0,90",
+        contentQuantity: "1",
+        contentUnit: "kg",
+      }),
+    ).rejects.toMatchObject(introuvable);
+    await expect(
+      applyPriceList(A.ctx, metro, {
+        fileName: "mercuriale.csv",
+        basis: "unit",
+        effectiveDate: "2026-12-01",
+        lines: [{ itemId: farine, priceHt: "0.90" }],
+      }),
+    ).rejects.toMatchObject(introuvable);
+    await expect(
+      setSupplierCustomerRefs(A.ctx, metro, [{ establishmentId: est, customerRef: "M-9" }]),
+    ).rejects.toMatchObject(introuvable);
+    await expect(saveSupplierLogo(A.ctx, metro, null)).rejects.toMatchObject(introuvable);
+    await expect(
+      updateProduct(A.ctx, farine, { name: "Farine", unit: "kg", category: "food", defaultSupplierId: metro }),
+    ).rejects.toMatchObject(introuvable);
+    expect(
+      await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.supplierId, metro)),
+    ).toHaveLength(0);
+    expect(
+      await db.select().from(schema.supplierCustomerRefs).where(eq(schema.supplierCustomerRefs.supplierId, metro)),
+    ).toHaveLength(0);
   });
 
   it("nom gardé unique même si deux fournisseurs du même nom sont supprimés le même jour", () => {
