@@ -35,6 +35,7 @@ export function IssueForm({
   equipment,
   severities,
   selected,
+  subject,
   known,
 }: {
   equipment: { id: string; name: string; location: string | null }[];
@@ -42,6 +43,8 @@ export function IssueForm({
   known: { id: string; equipmentId: string; title: string; reported: string }[];
   severities: readonly Opt[];
   selected?: string;
+  /** Texte proposé quand la panne vient d'ailleurs (écart de température), modifiable. */
+  subject?: string;
 }) {
   const [s, dispatch, pending] = useActionState(sansCoupure(reportIssueAction), idle);
   const [eq, setEq] = useState(selected ?? "");
@@ -130,6 +133,7 @@ export function IssueForm({
           required
           minLength={3}
           maxLength={160}
+          defaultValue={subject}
           className={big}
           placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal"
         />

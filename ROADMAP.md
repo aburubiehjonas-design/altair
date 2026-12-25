@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.1770)** : audit 360°, chantier 06, tour 39 : de l'écart de température à la panne, fin de garantie annoncée (C06-143, C06-144).
+
 **25/12/2026 (v0.1512)** : Document unique (audit 360°, chantier 06, tour 36) : à relire aussi après un accident avec arrêt (C06-139).
 
 **25/12/2026 (v0.1515)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
