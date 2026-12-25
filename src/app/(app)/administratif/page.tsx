@@ -70,7 +70,7 @@ export default async function AdministratifPage({
   const complete = controls.filter(isComplete).length;
   const due = postings.postings.filter((x) => x.applies && postingConcerned(x.model.code, b.activity));
   const ready = due.filter((x) => !x.missing.length).length;
-  const toPrint = due.filter((x) => !x.missing.length && !x.record?.installedOn).length;
+  const toPrint = due.filter((x) => !x.missing.length && !x.onWall).length;
   const q = `?e=${est.id}`;
   const tiles = [
     {
