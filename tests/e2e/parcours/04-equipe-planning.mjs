@@ -273,6 +273,49 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     },
   );
 
+  await step("gestes abandonnés : Échap dans les ventes du jour, fichier d'import changé après l'aperçu", async () => {
+    const p = owner.page;
+    // C02-143 : Échap rend la valeur enregistrée, la sortie de la case n'enregistre rien.
+    await p.goto(BASE + "/planning?semaine=2026-11-23");
+    await p.locator("[data-stats-toggle]").click();
+    const cell = p.locator("[data-budget-input]").first();
+    await cell.waitFor();
+    const day = await cell.getAttribute("data-budget-input");
+    const stored = async () => {
+      // Le panneau ouvert est retenu d'une page à l'autre : on attend qu'il revienne avant de décider de l'ouvrir.
+      await p.reload();
+      await p.waitForLoadState("networkidle");
+      if (!(await p.locator("[data-stats-dock]").count())) await p.locator("[data-stats-toggle]").click();
+      return p.locator(`[data-budget-input="${day}"]`).inputValue();
+    };
+    const before = await cell.inputValue();
+    await cell.fill("4321");
+    await cell.press("Escape");
+    assert.equal(await cell.inputValue(), before, "Échap rend la valeur d'avant");
+    await p.waitForTimeout(1000);
+    assert.equal(await stored(), before, "Échap n'enregistre rien");
+    await p.locator("[data-stats-toggle]").click();
+    await p.locator("[data-stats-dock]").waitFor({ state: "detached" });
+    // C02-137 : un autre fichier choisi après l'aperçu demande un nouvel aperçu, rien ne s'importe à l'aveugle.
+    const csv = (name) => ({
+      name: `${name}.csv`,
+      mimeType: "text/csv",
+      buffer: Buffer.from(`Prénom;Nom\n${name};Importé\n`),
+    });
+    await p.goto(BASE + "/equipe/importer");
+    const importer = p.locator("button[name=mode][value=import]");
+    await p.setInputFiles("#setup-file", csv("Premier"));
+    await p.getByRole("button", { name: "Voir l'aperçu" }).click();
+    await p.locator("[data-import-line=new]", { hasText: "Premier" }).waitFor();
+    assert.equal(await importer.isEnabled(), true, "import possible après l'aperçu");
+    await p.setInputFiles("#setup-file", csv("Second"));
+    await p.getByText("Votre choix a changé").waitFor();
+    assert.equal(await importer.isDisabled(), true, "import bloqué tant que l'aperçu n'est pas refait");
+    await p.getByRole("button", { name: "Voir l'aperçu" }).click();
+    await p.locator("[data-import-line=new]", { hasText: "Second" }).waitFor();
+    assert.equal(await importer.isEnabled(), true, "import possible après le nouvel aperçu");
+  });
+
   await step("équipe : masquer du planning, supprimer une fiche créée par erreur", async () => {
     const p = owner.page;
     // Masquer : le salarié de test disparaît du planning tant qu'il n'a rien de planifié la semaine affichée.

@@ -10,6 +10,7 @@ import {
   deleteLeaveAdjustment,
   saveLeaveSettings,
 } from "@/lib/services/team/leave";
+import { noteSickReturn } from "@/lib/services/team/sick-return";
 import type { FormState } from "@/components/ui/action-form";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
@@ -34,6 +35,21 @@ export async function saveLeaveSettingsAction(_p: FormState, f: FormData): Promi
     await saveLeaveSettings(s.ctx, input, undefined, { untouched: champsInchanges(f) });
     revalidatePath("/equipe/conges");
     return { status: "success", message: "Réglages enregistrés : les compteurs sont recalculés." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Retour d'arrêt : le salarié a reçu ses jours de congés et leur date limite. */
+export async function noteSickReturnAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  const id = str(f, "employeeId");
+  const told = str(f, "fait") === "oui";
+  try {
+    await noteSickReturn(s.ctx, id, told);
+    revalidatePath(`/equipe/conges/${id}`);
+    return { status: "success", message: told ? "Noté : la tâche disparaît de l'accueil." : "Note annulée." };
   } catch (e) {
     return fail(e);
   }

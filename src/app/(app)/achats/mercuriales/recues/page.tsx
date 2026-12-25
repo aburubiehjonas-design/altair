@@ -8,6 +8,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import {
   PENDING_MAX,
   TOO_HEAVY,
+  TOO_LONG,
   establishmentPriceListInboxes,
   receivedPriceLists,
 } from "@/lib/services/purchasing/price-list-inbox";
@@ -45,6 +46,8 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "dan
 function whyFailed(r: { mailStatus: string; mailError: string | null }) {
   if (r.mailError === TOO_HEAVY)
     return "Pièce jointe trop lourde (5 Mo au plus) : demandez au fournisseur un fichier plus léger, ou en plusieurs envois.";
+  if (r.mailError === TOO_LONG)
+    return "Les pièces de cet e-mail sont trop longues à lire et celle-ci a été laissée de côté : demandez au fournisseur un fichier Excel, ou un envoi par pièce.";
   if (r.mailStatus === "illisible")
     return "Aucun prix n'a pu être lu dans ce fichier : demandez au fournisseur un Excel ou un PDF plus net.";
   return "Un incident a empêché la mise à jour, aucun prix n'a changé.";

@@ -47,9 +47,11 @@ export const FR_VAT_RATES = [
 
 export const ALLOWED_VAT_RATES: readonly string[] = FR_VAT_RATES.map((r) => r.rate);
 
+const KNOWN_RATES: readonly D[] = FR_VAT_RATES.map((r) => new D(r.rate));
+
 export function assertKnownVatRate(rate: DecimalInput): D {
   const d = toDecimal(rate, "taux de TVA");
-  if (!FR_VAT_RATES.some((r) => new D(r.rate).equals(d))) {
+  if (!KNOWN_RATES.some((r) => r.equals(d))) {
     throw new FinancialInputError(`Taux de TVA non reconnu : ${d.toString()}`);
   }
   return d;

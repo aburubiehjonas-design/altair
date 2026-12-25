@@ -201,7 +201,7 @@ export default async function PlatformDevelopersPage() {
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
                 <CardTitle hint="Dossiers de src/app/(app), du plus gros au plus petit.">Modules (écrans)</CardTitle>
-                <div className="max-h-[28rem] overflow-auto">
+                <div className="max-h-112 overflow-auto">
                   <table className={tableClass}>
                     <caption className="sr-only">Taille de chaque module</caption>
                     <thead>

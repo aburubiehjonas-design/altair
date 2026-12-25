@@ -48,11 +48,23 @@ const MESURES: readonly { sujet: Bloc["sujet"]; mots: RegExp; point: string; nom
 const AUTRE = /(?<= |^)(?:pourquoi|si|combien|par rapport|entre|que|quel\w*|comment|prix)(?= |$)/;
 const ECART = /^(.+?) ([+−-]?)(\d+,\d) % (par rapport .+?)\.$/;
 
+/** « C'est mieux que d'habitude ? », après un chiffre d'affaires, des couverts ou un coût du personnel. */
+const HABITUDE =
+  /(?<= |^)(?:mieux|plus|moins(?: bien)?|pire|moins bon)(?: \w+)? (?:que|qu) (?:d habitude|normal(?:ement)?|la normale)(?= |$)/;
+const SELON_SUJET: Partial<Record<Bloc["sujet"], string>> = {
+  ca: "CA HT",
+  couverts: "Couverts",
+  personnel: "Coût du personnel",
+};
+
 export function direTendance(question: string, blocs: Bloc[]): Bloc[] {
   const posee = question.replace(/^est ce qu(?:e)? /, "");
   const [premier, ...reste] = blocs;
-  if (!premier || premier.certitude === "absente" || AUTRE.test(posee)) return blocs;
-  const mesure = MESURES.find((x) => x.sujet === premier.sujet && x.mots.test(posee));
+  const habitude = HABITUDE.test(posee);
+  if (!premier || premier.certitude === "absente" || (!habitude && AUTRE.test(posee))) return blocs;
+  const mesure = MESURES.find((x) =>
+    habitude ? x.point === SELON_SUJET[premier.sujet] : x.sujet === premier.sujet && x.mots.test(posee),
+  );
   const ecart =
     mesure &&
     (premier.points ?? [])
@@ -70,7 +82,7 @@ export function direTendance(question: string, blocs: Bloc[]): Bloc[] {
   return [
     {
       ...premier,
-      texte: `${nom} ${verbe} ${sens} : ${ecart[2]}${ecart[3]} % ${ecart[4]}. ${premier.texte}${depuis}`,
+      texte: `${nom} ${verbe} ${sens} : ${ecart[2]}${ecart[3]} % ${ecart[4]}. ${premier.texte.replace(/^Jugez avec ces repères\. /, "")}${depuis}`,
     },
     ...reste,
   ];

@@ -1,3 +1,4 @@
+import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { findDuplicates } from "@/lib/pennylane/duplicates";
 import { allFor } from "@/lib/db/concurrency";
 import { cache } from "react";
@@ -64,7 +65,7 @@ async function purchaseLines(
   dbx: DB,
 ): Promise<readonly CogsPurchaseInput[]> {
   assertPermission(ctx, "finance.view");
-  return queryPurchaseLines(ctx, establishmentIds, period, dbx);
+  return queryPurchaseLines(ctx, establishmentIds, period, dbx, { withDeliveries: true });
 }
 
 /**
@@ -197,6 +198,8 @@ export async function getOperatingResult(
     opts.withBooks === false
       ? { ...loaded, books: [], booksPayroll: undefined, booksPayrollShared: undefined }
       : loaded;
+  // Lectures finies ensemble : sans cette pause, chaque gros calcul s'enchaîne et le serveur ne répond à personne (C12-115).
+  await auTourSuivant();
   return operatingResultFromInputs(inputs, period, establishmentIds, canSeePayByPerson(ctx));
 }
 
@@ -1103,6 +1106,7 @@ export async function getSalesMetrics(
     familyRulesForMetrics(ctx, dbx),
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
   ]);
+  await auTourSuivant();
   return computeSalesMetrics({
     period,
     sales: sales.map((s) => ({

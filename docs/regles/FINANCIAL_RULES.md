@@ -56,6 +56,7 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 ### FIN-RESULT-001 — consommation par variation de stock (K-019)
 - Par établissement et par catégorie du coût des marchandises (`food`, `beverage`).
 - Chaîne d'inventaires **validés** I0 < I1 < … < In : I0 = dernier compté au plus tard la veille du début, In = premier compté le dernier jour ou après, plus les inventaires intermédiaires. Un comptage vaut fin de journée (comme `consumptionBetween`) : les achats d'un segment sont datés dans ]Ik ; Ik+1].
+- Livraison et facture séparées par un inventaire validé (C19-216) : la facture d'une commande livrée, et l'avoir d'un article jamais livré, comptent au jour de la réception, dans un segment comme dans le repli aux achats. Sans inventaire entre les deux dates, la date de facture reste. Deux périodes voisines comptent ainsi l'achat une seule fois. Une livraison sans facture ALTAIR n'entre toujours pas dans le résultat.
 - Segment (Ik, Ik+1) : consommation = stock initial + achats nets (factures − avoirs, pièces non annulées) − stock final. Elle devient une charge synthétique couvrant [Ik + 1 jour ; Ik+1], proratisée sur la fenêtre (FIN-ALLOC-001) : facteur 1 quand les inventaires encadrent exactement la période (31/10 → 30/11 pour novembre), méthode « proratisée » et fiabilité moyenne sinon.
 - Une catégorie n'utilise la méthode que si **chaque** inventaire de la chaîne a au moins une ligne de cette catégorie ; sinon elle reste aux achats à la date de facture, motif affiché.
 - Pas de chaîne complète : repli sur FIN-PURCH-001 pour tout l'établissement, avec le motif (« aucun inventaire validé avant le JJ/MM/AAAA », « aucun inventaire validé le JJ/MM/AAAA ou après »).
@@ -157,6 +158,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Unités convertibles : g ↔ kg, cl ↔ L. Toute autre unité doit être identique à l'unité d'achat de l'article.
 - Valeur d'une ligne d'inventaire = quantité × dernier prix unitaire HT d'achat à la date du comptage (établissement de l'inventaire, factures non annulées), arrondie au centime. Pas de prix connu = validation refusée.
 - Consommation d'une période = stock initial + achats nets (factures − avoirs, datés après l'inventaire initial et jusqu'au final inclus) − stock final, par catégorie. Statut : estimation de gestion.
+- Date d'entrée en stock (CA19-02) : la facture d'une commande livrée compte au jour de la réception, à son prix, avec les avoirs d'articles jamais livrés ou facturés en trop. Les autres avoirs et les factures sans commande gardent leur date. Une réception sans facture compte au prix livré ; l'avoir d'un article jamais livré n'est alors pas déduit (C19-212).
 - Coût d'une fiche = Σ quantité convertie × dernier prix HT (tous établissements accessibles), sans arrondi intermédiaire ; coût par portion = total ÷ portions. Un ingrédient sans prix rend le total « Donnée manquante ».
 - Prix de vente HT = TTC ÷ (1 + TVA). Food cost = coût par portion ÷ prix HT × 100, arrondi à 0,1 ; alerte à partir de 32 %. Coefficient = prix HT ÷ coût par portion, arrondi à 0,01.
 
