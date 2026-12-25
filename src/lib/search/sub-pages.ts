@@ -150,6 +150,10 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/referencement", "Référencement Google", "marketing.view", ["seo", "position sur google"]),
     page("/referencement/mots-cles", "Mots-clés Google", "marketing.view"),
     page("/referencement/presence", "Présence en ligne", "marketing.view", ["annuaires", "tripadvisor"]),
+    page("/instagram/automatique", "Publications automatiques Instagram", "marketing.view", [
+      "publier tout seul",
+      "programmer automatiquement",
+    ]),
     page("/instagram/commentaires", "Commentaires Instagram", "marketing.view"),
     page("/instagram/comparer", "Comparer sur Instagram", "marketing.view", ["concurrents"]),
     page("/instagram/photos", "Photos Instagram", "marketing.view"),
@@ -160,6 +164,10 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
       "publier une photo",
       "story",
       "stories",
+    ]),
+    page("/facebook/automatique", "Publications automatiques Facebook", "marketing.view", [
+      "publier tout seul",
+      "programmer automatiquement",
     ]),
     page("/facebook/avis", "Avis Facebook", "reviews.view"),
     page("/facebook/commentaires", "Commentaires Facebook", "marketing.view"),
