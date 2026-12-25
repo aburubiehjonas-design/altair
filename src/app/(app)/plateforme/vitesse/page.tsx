@@ -12,6 +12,7 @@ import {
   type ClientMeasureRow,
 } from "@/lib/services/platform/client-measures";
 import { Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
+import { screenName } from "@/lib/platform/screen-names";
 import { dateTimeFr } from "../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -79,7 +80,7 @@ export default async function PlatformSpeedPage({
                 {shown.map((x) => (
                   <li key={`${x.platform}|${x.route}`} className="py-2.5 first:pt-0">
                     <p className="flex items-baseline justify-between gap-3 text-sm">
-                      <code className="min-w-0 break-words">{x.route}</code>
+                      <ScreenLabel route={x.route} />
                       <span className="shrink-0 text-right text-xs text-muted">
                         {PLATFORM[x.platform] ?? x.platform}
                         <span className="block">{pluriel(affichages(x.m), "affichage")}</span>
@@ -119,7 +120,7 @@ export default async function PlatformSpeedPage({
                     {shown.map((x) => (
                       <tr key={`${x.platform}|${x.route}`} data-vitesse-ecran={x.route}>
                         <td className="text-sm">
-                          <code>{x.route}</code>
+                          <ScreenLabel route={x.route} />
                         </td>
                         <td className="text-xs">{PLATFORM[x.platform] ?? x.platform}</td>
                         {METRICS.map((m) => {
@@ -172,5 +173,16 @@ export default async function PlatformSpeedPage({
         </Card>
       </div>
     </>
+  );
+}
+
+/** Nom de l'écran en clair, son adresse dessous. */
+function ScreenLabel({ route }: { route: string }) {
+  const name = screenName(route);
+  return (
+    <span className="min-w-0">
+      {name ? <span className="block font-medium text-fg">{name}</span> : null}
+      <code className={name ? "break-words text-xs text-muted" : "break-words"}>{route}</code>
+    </span>
   );
 }

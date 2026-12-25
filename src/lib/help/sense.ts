@@ -34,6 +34,9 @@ function load(): Table | null {
   return table;
 }
 
+/** Un mot du dictionnaire : écrit correctement, il n'est pas corrigé. */
+export const isWord = (w: string) => load()?.ids.has(w) ?? false;
+
 /** Ressemblance de deux mots, de 0 (sans rapport) à 1 (le même). En dessous de 0,2, c'est du bruit. */
 const FLOOR = 0.2;
 function alike(t: Table, a: string, b: string): number {

@@ -26,6 +26,7 @@ const SECURITY_EVENTS: readonly [string, string, number][] = [
   ["member.transfer_ownership", "Propriété d'un compte transférée", 0],
   ["member.remove", "Membres retirés", 20],
   ["organization.export", "Exports complets d'un compte", 2],
+  ["file.infected", "Fichiers refusés par l'antivirus", 0],
   ["employee.reveal_sensitive", "NIR ou IBAN affichés en clair", 30],
   ["platform.assistance_start", "Assistances ALTAIR ouvertes", 20],
 ];

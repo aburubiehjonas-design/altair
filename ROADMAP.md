@@ -1,8 +1,13 @@
 # Feuille de route
 
-**25/12/2026 (v0.2550.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
+**25/12/2026 (v0.2555.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
 
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
+
+**25/12/2026 (v0.2113)** : Google (audit 360°, chantier 21, tour 37) : un avis dans une autre langue reçoit sa réponse dans cette langue, sans relecture, sauf fait grave.
+- v0.2114.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 46. Chinois, arabe et cyrillique écrits dans les PDF (C06-156).
+**25/12/2026 (v0.2124)** : Achats (audit 360°, tour 34) : unité des mercuriales importées vérifiée, treize pages plus courtes et plus lisibles au téléphone.
+**25/12/2026 (v0.2131.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une recherche de document ou un bon de livraison très répétitif ne ralentit plus le site.
 
 **25/12/2026 (v0.2080)** : Google (audit 360°, chantier 21, tours 34 à 36) : avis à 4 et 5 étoiles qui racontent un fait grave retenus pour relecture, photos publiques sans lieu de prise de vue, plus de bouton « Réserver » vers une page fermée.
 **25/12/2026 (v0.2082)** : Achats (audit 360°, tour 33) : quantités justes à l'import des inventaires et des fiches, bon de commande imprimé en entier.
@@ -17,6 +22,11 @@
 
 **25/12/2026 (v0.2108)** : cybersécurité, tour 49 : deux gestes contraires au même instant (accès, client effacé, contrat signé) et envois sur un téléphone partagé (C13-130 à C13-133).
 - v0.2110.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 45. Fiche d’une panne et déclaration refaites, recherche d’équipement (C06-154, C06-155).
+**25/12/2026 (v0.2116.0)** : audit 360°, chantier 13 (cybersécurité), tour 50 : antivirus gratuit des fichiers reçus (ClamAV), branché sur tous les envois et éteint par défaut ; reste à l'allumer sur le serveur (`./antivirus.sh on`).
+**25/12/2026 (v0.2117)** : Mon compte, audit 360°, chantier 18, tour 3 : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits (C18-031 à C18-034).
+
+**25/12/2026 (v0.2120)** : Aide, tour 42 : 2 780 phrases de tous les jours, « aucun guide » quand la question est hors sujet, pages Assistance et Applications redessinées, écran d'erreur en mots simples.
+
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
 **25/12/2026 (v0.2057)** : Aide, audit 360°, tour 38 : 255 guides suivis bouton après bouton au téléphone et sur ordinateur, 14 corrigés, acompte en attente dans un autre restaurant signalé.

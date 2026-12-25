@@ -44,7 +44,9 @@ export function formatFigure(f: Figure): string {
       return `${f.value.replace(".", ",")} %`;
     case "count": {
       // Les décimales données sont gardées : une note « 3.0 » s'affiche « 3,0 », pas « 3 » (tour 5 Marketing).
-      const [int, dec] = f.value.split(".");
+      // Une quantité au millième (« 1008.000 », « 1.250 ») perd ses zéros inutiles : « 1 008,000 » se lisait comme un million.
+      const [int, brut] = f.value.split(".");
+      const dec = brut?.length === 3 ? brut.replace(/0+$/, "") : brut;
       const n = Number(int).toLocaleString("fr-FR");
       return dec ? `${n},${dec}` : n;
     }

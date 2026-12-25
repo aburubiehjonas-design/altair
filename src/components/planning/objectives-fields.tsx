@@ -78,18 +78,18 @@ export function ObjectivesFields({
   );
   return (
     <div className="space-y-3" data-objectives-fields>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
         {field("maxCostPct", "Masse salariale max", "%", "25")}
         {field("minProductivityHt", "Productivité min.", "€/h", "60", true)}
       </div>
       <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Semaine</p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {field("targetWeeklySalesHt", "CA HT visé", "€", "15000")}
         {field("maxWeeklyCost", "Coût max", "€", "3750", true)}
         {field("maxWeeklyHours", "Heures max", "h", "200", true)}
       </div>
       <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Mois</p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {field("targetMonthlySalesHt", "CA HT visé", "€", "100000")}
         {field("maxMonthlyCost", "Coût max", "€", "25000", true)}
         {field("maxMonthlyHours", "Heures max", "h", "1350", true)}

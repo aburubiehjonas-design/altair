@@ -47,6 +47,7 @@ import {
   autonomie,
   tenirSiBaisse,
   produitsAchetes,
+  chargePasse,
   parCouvert,
   prixAchat,
   serieDeJours,
@@ -1113,6 +1114,7 @@ export const sujetDuCalcul = (
   if (c.genre === "par_couvert") return "couverts";
   if (c.genre === "prix_achat")
     return desSalaires(c.quoi) ? "personnel" : toutesLesCharges(c.quoi) || chargeDite(c.quoi) ? "charges" : "achats";
+  if (c.genre === "charge_passe") return "charges";
   if (c.genre === "autonomie" || c.genre === "tenir_baisse") return "tresorerie";
   if (c.genre === "fermer") return "resultat";
   return "ca";
@@ -1162,6 +1164,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return joursFeries(d);
     case "battre":
       return battre(d, c);
+    case "charge_passe":
+      return chargePasse(d, c);
     case "rythme_vise":
       return rythmeVise(d, c);
     case "hors":

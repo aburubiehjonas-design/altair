@@ -13,7 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
 import { invoiceBoard } from "@/lib/services/finance/invoice-board";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 import { UNPROCESSED_PAYMENT_STATUS } from "@/lib/pennylane/client";
@@ -305,6 +305,7 @@ export async function setPayDecision(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "bank.manage");
+  if (!isUuid(recordId)) throw new PayableError("Facture introuvable.", { code: "introuvable" });
   const R = schema.pennylaneRecords;
   const [r] = await dbx
     .select({

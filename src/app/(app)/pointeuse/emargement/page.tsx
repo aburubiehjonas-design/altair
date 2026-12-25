@@ -77,32 +77,34 @@ export default async function EmargementPage({
             ) : (
               <input type="hidden" name="e" value={est.id} />
             )}
-            <Link href={href(shiftDay(day, -7))} className={navBtn} aria-label="Semaine précédente">
-              <ChevronsLeft className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link href={href(shiftDay(day, -1))} className={navBtn} aria-label="Jour précédent">
-              <ChevronLeft className="h-4 w-4" aria-hidden />
-            </Link>
-            <input
-              type="date"
-              name="d"
-              defaultValue={day}
-              aria-label="Jour"
-              className="h-10 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs"
-            />
-            <Link href={href(shiftDay(day, 1))} className={navBtn} aria-label="Jour suivant">
-              <ChevronRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link href={href(shiftDay(day, 7))} className={navBtn} aria-label="Semaine suivante">
-              <ChevronsRight className="h-4 w-4" aria-hidden />
-            </Link>
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <Link href={href(shiftDay(day, -7))} className={navBtn} aria-label="Semaine précédente">
+                <ChevronsLeft className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link href={href(shiftDay(day, -1))} className={navBtn} aria-label="Jour précédent">
+                <ChevronLeft className="h-4 w-4" aria-hidden />
+              </Link>
+              <input
+                type="date"
+                name="d"
+                defaultValue={day}
+                aria-label="Jour"
+                className="h-10 min-w-0 flex-1 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-56 sm:flex-none"
+              />
+              <Link href={href(shiftDay(day, 1))} className={navBtn} aria-label="Jour suivant">
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link href={href(shiftDay(day, 7))} className={navBtn} aria-label="Semaine suivante">
+                <ChevronsRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
             <input
               type="search"
               name="q"
               defaultValue={q}
               placeholder="Chercher un salarié"
               aria-label="Chercher un salarié"
-              className="h-10 min-w-[220px] flex-1 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:flex-none"
+              className="h-10 min-w-0 flex-1 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-56 sm:flex-none"
             />
             <SubmitOnChange />
             <button

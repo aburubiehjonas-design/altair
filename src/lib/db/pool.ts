@@ -17,6 +17,27 @@ type ConnectCallback = (
 ) => void;
 
 /**
+ * Rend la connexion quand l'ouverture d'une transaction échoue (CA12-01). Drizzle lance « begin » avant son `try … finally` :
+ * une connexion coupée à cet instant n'était jamais rendue, et après une dizaine de coupures de la base plus rien ne
+ * répondait jusqu'au redémarrage. Seule la première requête de l'emprunt est surveillée.
+ */
+export function rendreSiOuvertureEchoue(client: PoolClient): PoolClient {
+  client.query = ((...args: unknown[]) => {
+    // Retiré dès la première requête : la suivante retrouve la méthode d'origine du pilote.
+    delete (client as Partial<PoolClient>).query;
+    const resultat: unknown = Reflect.apply(client.query, client, args);
+    const premier = args[0] as string | { text?: string };
+    const texte = typeof premier === "string" ? premier : premier?.text;
+    if (!/^\s*begin\b/i.test(texte ?? "") || !(resultat instanceof Promise)) return resultat;
+    return resultat.catch((e: Error) => {
+      client.release(e);
+      throw e;
+    });
+  }) as typeof client.query;
+  return client;
+}
+
+/**
  * Pool qui applique l'isolation des restaurants (tenant.ts) à chaque connexion prise : rôle altair_tenant et
  * organisation courante si une organisation est liée, rôle propriétaire sinon. pool.query passe aussi par connect().
  */
@@ -46,7 +67,7 @@ class TenantPool extends Pool {
         client.release(e as Error);
         throw e;
       }
-      return client;
+      return rendreSiOuvertureEchoue(client);
     });
   }
 }

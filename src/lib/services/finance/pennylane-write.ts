@@ -23,7 +23,7 @@ import {
 import { D, Money, fromHT } from "@/lib/finance";
 import { connection } from "@/lib/services/finance/pennylane";
 import { clearPennylaneLists } from "@/lib/services/finance/pennylane-lists";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -42,6 +42,7 @@ export const isDisputeReason = (v: unknown): v is DisputeReason => DISPUTE_REASO
 
 async function target(ctx: AccessContext, recordId: string, dbx: DB, opts: { evenCancelled?: boolean } = {}) {
   assertPermission(ctx, "pennylane.write");
+  if (!isUuid(recordId)) throw new PennylaneError("Facture Pennylane introuvable.", null, "introuvable");
   const R = schema.pennylaneRecords;
   const [r] = await dbx
     .select()
@@ -294,6 +295,7 @@ export async function matchTransactionInPennylane(
   fetcher?: Fetcher,
 ) {
   const { r, token, connId } = await target(ctx, recordId, dbx);
+  if (!isUuid(transactionRecordId)) throw new PennylaneError("Paiement introuvable.", null, "introuvable");
   const R = schema.pennylaneRecords;
   const [t] = await dbx
     .select()
@@ -1096,6 +1098,7 @@ export async function importInvoiceToPennylane(
 /** Opération bancaire Pennylane de l'organisation, établissement contrôlé, jeton déchiffré. */
 async function txTarget(ctx: AccessContext, recordId: string, dbx: DB) {
   assertPermission(ctx, "pennylane.write");
+  if (!isUuid(recordId)) throw new PennylaneError("Opération bancaire introuvable.", null, "introuvable");
   const R = schema.pennylaneRecords;
   const [t] = await dbx
     .select()
@@ -1158,6 +1161,7 @@ export async function matchInvoiceToTransaction(
   fetcher?: Fetcher,
 ) {
   const { t, token, connId } = await txTarget(ctx, recordId, dbx);
+  if (!isUuid(invoiceRecordId)) throw new PennylaneError("Facture introuvable.", null, "introuvable");
   const R = schema.pennylaneRecords;
   const [inv] = await dbx
     .select()
@@ -1464,6 +1468,7 @@ export async function createCustomerInvoiceInPennylane(
 /** Facture client de l'organisation, établissement contrôlé, jeton déchiffré. */
 async function saleTarget(ctx: AccessContext, recordId: string, dbx: DB) {
   assertPermission(ctx, "pennylane.write");
+  if (!isUuid(recordId)) throw new PennylaneError("Facture client introuvable.", null, "introuvable");
   const R = schema.pennylaneRecords;
   const [r] = await dbx
     .select()
