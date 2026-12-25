@@ -4,7 +4,7 @@
  */
 import { paperLevel } from "./ocr-variants";
 import type { Image } from "@napi-rs/canvas";
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -46,6 +46,60 @@ export function rasterRgba({ width, height, per, data }: Raster): Uint8ClampedAr
   return rgba;
 }
 
+/** Points rendus en une fois : un fichier de 1 Ko peut annoncer vingt pages de cinq mètres, 5 Go à rendre puis à lire (C13-118). */
+export const RASTER_MAX_BYTES = 450 * 1024 * 1024;
+
+/**
+ * Les pages de `runs` dont l'image tient dans `room`, par suites. Une page de trop est laissée de côté : l'appelant la voit
+ * manquer, comme une page que Poppler n'a pas su rendre.
+ */
+export async function fittingRuns(
+  dir: string,
+  pdf: string,
+  runs: readonly [number, number][],
+  dpi: number,
+  per: 1 | 3,
+  box: "MediaBox" | "CropBox" = "MediaBox",
+  room = RASTER_MAX_BYTES,
+): Promise<[number, number][]> {
+  const out: [number, number][] = [];
+  let left = room;
+  for (const [from, to] of runs) {
+    const args = ["-box", "-f", String(from), "-l", String(to), pdf];
+    const r = await runEngine("pdfinfo", args, { cwd: dir });
+    const weight = new Map<number, number>();
+    for (const line of r.stdout.toString("utf8").split("\n")) {
+      const [word, n, name, ...sides] = line.trim().split(/\s+/);
+      if (word !== "Page" || name !== `${box}:`) continue;
+      const [x0, y0, x1, y1] = sides.map(Number) as [number, number, number, number];
+      weight.set(Number(n), Math.abs((x1 - x0) * (y1 - y0)) * (dpi / 72) ** 2 * per);
+    }
+    let last: [number, number] | null = null;
+    for (let n = from; n <= to; n++) {
+      const bytes = weight.get(n) ?? 0;
+      if (!(bytes <= left)) {
+        last = null;
+        continue;
+      }
+      left -= bytes;
+      if (last) last[1] = n;
+      else out.push((last = [n, n]));
+    }
+  }
+  return out;
+}
+
+/** Image écrite par Poppler, lue puis effacée ; null au-delà de `room` octets. */
+export async function takePnm(path: string, room = RASTER_MAX_BYTES): Promise<Uint8Array | null> {
+  const size = await stat(path).then(
+    (s) => s.size,
+    () => Infinity,
+  );
+  const bytes = size <= room + 64 ? await readFile(path) : null;
+  await rm(path, { force: true });
+  return bytes;
+}
+
 /** Page `page` d'un PDF rendue à `dpi` points par pouce ; null si elle n'a pas pu l'être. */
 export async function renderPage(
   dir: string,
@@ -55,16 +109,16 @@ export async function renderPage(
   gray: boolean,
 ): Promise<Raster | null> {
   const prefix = join(dir, `page-${randomBytes(6).toString("hex")}`);
+  if (!(await fittingRuns(dir, pdf, [[page, page]], dpi, gray ? 1 : 3)).length) return null;
   const n = String(page);
   const args = ["-q", "-r", String(dpi), ...(gray ? ["-gray"] : []), "-f", n, "-l", n, "-singlefile", pdf, prefix];
   const file = `${prefix}.${gray ? "pgm" : "ppm"}`;
   const r = await runEngine("pdftoppm", args, { cwd: dir });
-  const image = r.code === 0 ? readPnm(await readFile(file).catch(() => new Uint8Array())) : null;
-  await rm(file, { force: true });
-  return image;
+  const bytes = await takePnm(file);
+  return r.code === 0 && bytes ? readPnm(bytes) : null;
 }
 
-/** Plusieurs pages d'un coup, par suites (`runs`) : un seul lancement de Poppler pour chacune. */
+/** Plusieurs pages d'un coup, par suites (`runs`) : un seul lancement de Poppler pour chacune. Une page trop grande manque. */
 export async function renderPages(
   dir: string,
   pdf: string,
@@ -74,16 +128,19 @@ export async function renderPages(
   extra: string[] = [],
 ): Promise<Map<number, Raster>> {
   const found = new Map<number, Raster>();
-  for (const [from, to] of runs) {
+  let room = RASTER_MAX_BYTES;
+  for (const [from, to] of await fittingRuns(dir, pdf, runs, dpi, gray ? 1 : 3)) {
     const name = `suite-${randomBytes(6).toString("hex")}`;
     const args = ["-q", "-r", String(dpi), ...(gray ? ["-gray"] : []), ...extra, "-f", String(from), "-l", String(to)];
     await runEngine("pdftoppm", [...args, pdf, join(dir, name)], { cwd: dir });
     for (const f of await readdir(dir)) {
       const n = f.startsWith(`${name}-`) ? Number(/-(\d+)\.p[gp]m$/.exec(f)?.[1]) : 0;
       if (!n) continue;
-      const image = readPnm(await readFile(join(dir, f)));
-      if (image) found.set(n, image);
-      await rm(join(dir, f), { force: true });
+      const bytes = await takePnm(join(dir, f), room);
+      const image = bytes && readPnm(bytes);
+      if (!image) continue;
+      room -= bytes.length;
+      found.set(n, image);
     }
   }
   return found;

@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AllergenPageError, setAllergenPage, setAllergenPageDishes } from "@/lib/services/haccp/allergen-matrix";
 import type { FormState } from "@/components/ui/action-form";
+import { casesChangees } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
 
 export async function setAllergenPageAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -40,7 +41,8 @@ export async function setAllergenPageDishesAction(_p: FormState, f: FormData): P
       String(f.get("establishmentId") ?? ""),
       f.getAll("plat").map((v) => String(v)),
       undefined,
-      f.getAll("liste").map((v) => String(v)),
+      // Seuls les plats cochés ou décochés ici : un collègue qui en masque d'autres au même moment n'est pas effacé (tour 65).
+      casesChangees(f, "plat") ?? f.getAll("liste").map((v) => String(v)),
     );
   } catch (e) {
     if (e instanceof PermissionDeniedError || e instanceof AllergenPageError)

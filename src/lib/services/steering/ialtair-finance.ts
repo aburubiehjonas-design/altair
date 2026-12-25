@@ -60,6 +60,7 @@ import { withSideRatios } from "@/lib/services/team/my-money";
 import { moinsVendus } from "@/lib/services/steering/ialtair-produits";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
+  avecSite,
   avecNomsProches,
   ACHATS_INCOMPLETS,
   TROP_BEAU,
@@ -462,7 +463,19 @@ export const couverts: Reponseur = async (d) => {
           )
         ).sort((a, b) => Number(b.v.couverts.value ?? -1) - Number(a.v.couverts.value ?? -1))
       : [];
-  if (sites.length && !absent(sites[0]!.v.couverts))
+  // « Quel restaurant a le meilleur ticket moyen ? » : le premier au ticket, et non au nombre de couverts.
+  const auTicket =
+    /(?<= |^)(?:tickets?|paniers?)(?= |$)/.test(d.texte) && !/(?<= |^)couverts?(?= |$)/.test(d.texte)
+      ? sites
+          .filter((x) => !absent(x.v.ticket))
+          .sort((a, b) => Money.of(b.v.ticket.value!).compare(Money.of(a.v.ticket.value!)))
+      : [];
+  if (auTicket.length > 1 && auTicket.length === sites.length)
+    texte = `${auTicket[0]!.nom} a le meilleur ticket moyen : ${valeur(auTicket[0]!.v.ticket)} TTC, contre ${auTicket
+      .slice(1)
+      .map((x) => `${valeur(x.v.ticket)} pour ${x.nom}`)
+      .join(" et ")}. En tout : ${texte}`;
+  else if (sites.length && !absent(sites[0]!.v.couverts))
     texte = `${sites[0]!.nom} reçoit le plus de monde : ${valeur(sites[0]!.v.couverts)} couverts. En tout : ${texte}`;
   return blocChiffres("couverts", d, p, {
     ...(sites.length
@@ -1195,18 +1208,29 @@ async function impot(d: Demande, p: PeriodeLue) {
   const { tax, profitBeforeTax, profitAfterTax } = total.line;
   // « Combien il me reste après impôts ? » (C19-157) : le net d'abord, puis le calcul.
   const net = /(?<= |^)(?:apres|net d) impots?(?= |$)/.test(d.texte) && !absent(profitAfterTax);
+  // « Résultat sans les impôts », « avant impôts » (CA15-24) : le bénéfice d'abord.
+  const avantImpot =
+    !net && /(?<= |^)(?:avant|sans|hors)(?: compter)?(?: les?| l| mes)? impots?(?= |$)/.test(d.texte) && !absent(tax);
   return blocChiffres("resultat", d, p, {
-    titre: net ? "Bénéfice après impôt estimé" : "Impôt sur les bénéfices estimé",
+    titre: avantImpot
+      ? "Bénéfice avant impôt estimé"
+      : net
+        ? "Bénéfice après impôt estimé"
+        : "Impôt sur les bénéfices estimé",
     texte: absent(tax)
       ? "Je ne peux pas estimer l'impôt sur les bénéfices : il manque des ventes ou des charges."
       : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${
-          net
-            ? `Il reste environ ${valeur(profitAfterTax)} après impôt : ${valeur(profitBeforeTax)} de bénéfice estimé moins ${valeur(tax)} d'impôt sur les bénéfices.`
-            : `Environ ${valeur(tax)} d'impôt sur les bénéfices, pour un bénéfice estimé de ${valeur(profitBeforeTax)}.`
+          avantImpot
+            ? `Environ ${valeur(profitBeforeTax)} avant impôt sur les bénéfices. L'impôt est estimé à ${valeur(tax)}.`
+            : net
+              ? `Il reste environ ${valeur(profitAfterTax)} après impôt : ${valeur(profitBeforeTax)} de bénéfice estimé moins ${valeur(tax)} d'impôt sur les bénéfices.`
+              : `Environ ${valeur(tax)} d'impôt sur les bénéfices, pour un bénéfice estimé de ${valeur(profitBeforeTax)}.`
         }`,
     chiffres: absent(tax)
       ? []
-      : [...(net ? [{ figure: profitAfterTax }] : []), { figure: tax }, { figure: profitBeforeTax }],
+      : avantImpot
+        ? [{ figure: profitBeforeTax }, { figure: tax }]
+        : [...(net ? [{ figure: profitAfterTax }] : []), { figure: tax }, { figure: profitBeforeTax }],
     certitude: absent(tax) ? "absente" : "partielle",
     aSavoir: [
       ...(absent(tax) ? [] : manque(r)),
@@ -1234,13 +1258,23 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   const flous = connus.filter(({ r }) => douteux(r)).length;
   // Un mois sans ses achats paraît toujours le meilleur : il ne gagne pas le classement (C19-158).
   const sur = rang.find(({ r }) => !achatsIncomplets(r));
+  // « Combien je gagne par mois en moyenne ? » : la moyenne d'abord, sauf si la question cherche un mois.
+  const moyenne =
+    connus.length > 1 && /(?<= |^)(?:par mois|en moyenne)(?= |$)/.test(d.texte)
+      ? `${formatEUR(
+          Money.sum(connus.map(({ r }) => Money.of(r.operatingResult.value!)))
+            .div(connus.length)
+            .round(),
+        )} par mois en moyenne, sur ${connus.length} mois. `
+      : "";
   return blocChiffres("resultat", d, p, {
     titre: "Résultat estimé, mois par mois",
     texte: !connus.length
       ? "Je ne peux pas estimer le résultat : aucune vente sur cette période."
-      : pertes.length
-        ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
-        : `Aucun mois en perte parmi les ${connus.length} connus. Le plus faible : ${dit(rang.at(-1)!)}.`,
+      : moyenne +
+        (pertes.length
+          ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
+          : `Aucun mois en perte parmi les ${connus.length} connus. Le plus faible : ${dit(rang.at(-1)!)}.`),
     points: [
       ...(connus.length > 1 && sur ? [`Meilleur mois : ${dit(sur)}.`] : []),
       ...rang
@@ -1396,6 +1430,24 @@ export const resultat: Reponseur = async (d) => {
     connu && servis?.gt(0) && /(?<= |^)par (?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte)
       ? `${perte ? "Vous perdez" : "Il vous reste"} environ ${formatEUR(Money.of(r.operatingResult.value!.replace("-", "")).div(servis).round())} HT par couvert, pour ${valeur(r.covers)} couverts. `
       : "";
+  // « Résultat de novembre sans le loyer » : ce poste remis dans le résultat.
+  const retire = connu ? posteRetire(d.texte) : null;
+  const remis = retire
+    ? Money.sum(
+        r.chargesByCategory.filter((x) => retire.libelle.test(normaliser(x.label))).map((x) => Money.of(x.amountHt)),
+      )
+    : null;
+  if (retire && remis)
+    return blocChiffres("resultat", d, p, {
+      titre: `Résultat hors ${retire.dit}`,
+      texte: remis.isZero()
+        ? `Aucune charge « ${retire.dit} » n'est connue sur cette période. Résultat estimé : ${valeur(r.operatingResult)}.`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${formatEUR(Money.of(r.operatingResult.value!).add(remis))} sans compter ce poste (${retire.dit}) : ${valeur(r.operatingResult)} de résultat estimé, plus ${formatEUR(remis)} HT.`,
+      chiffres: [k("operatingResult"), k("revenueHt"), k("chargesHt", true)],
+      certitude: "partielle",
+      aSavoir: [...manque(r), "C'est un calcul pour comparer : cette charge reste à payer."],
+      liens: [lienPeriode(d, "/finance/resultat", "Voir le résultat", p)],
+    });
   const recu = connu ? null : dernieresVentes(d, p);
   // « Combien je gagne par jour ? » : la moyenne d'abord, le total ensuite.
   const jours = nbJours(p.period);
@@ -1436,7 +1488,11 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
     "commissions des plateformes",
   ],
   [/(?<= |^)loyers?(?= |$)/, /loyer/, "loyer"],
-  [/(?<= |^)(?:electricite|gaz|energie|edf|engie)(?= |$)/, /energie/, "énergie"],
+  [
+    /(?<= |^)(?:electricite|gaz|energie|edf|engie|eau(?! (?:minerale|gazeuse|plate|petillante)))(?= |$)/,
+    /energie/,
+    "énergie",
+  ],
   [/(?<= |^)assurances?(?= |$)/, /assurance/, "assurance"],
   [/(?<= |^)comptables?(?= |$)/, /honoraire|comptab/, "comptable"],
   [/(?<= |^)(?:telephone|internet|telecom)(?= |$)/, /telecom|telephon|internet/, "téléphone"],
@@ -1452,6 +1508,23 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
     "entretien",
   ],
 ];
+
+const SALAIRES_DITS = /(?<= |^)(?:salaires?|paies?|personnel|masse salariale|equipe)(?= |$)/;
+const ACHATS_DITS = /(?<= |^)(?:achats?|marchandises?|matieres?(?: premieres?)?|nourriture)(?= |$)/;
+const HORS_POSTE =
+  /(?<= |^)(?:hors|sans|sauf|en dehors d\w*)(?: compter)? (?:les? |la |l |des |de la |du |mes |mon |ma )?(.+)$/;
+/** « Charges hors loyer », « résultat sans les salaires » : le poste à mettre de côté, et ses catégories. */
+export function posteRetire(texte: string): { libelle: RegExp; dit: string } | null {
+  const apres = HORS_POSTE.exec(texte)?.[1];
+  if (!apres) return null;
+  if (SALAIRES_DITS.test(apres)) return { libelle: /salaire|personnel/, dit: "salaires" };
+  if (ACHATS_DITS.test(apres)) return { libelle: /^achats|marchandises/, dit: "achats de marchandises" };
+  const charge = chargeDite(apres);
+  return charge && { libelle: charge[1], dit: charge[2] };
+}
+/** « Résultat sans le loyer » : le résultat, et non la charge nommée. */
+export const resultatSansPoste = (texte: string) =>
+  /(?<= |^)(?:resultat|benefices?|gagne|gagnerais?)(?= |$)/.test(texte) && posteRetire(texte) !== null;
 
 export const chargeDite = (texte: string) => CHARGES_DITES.find(([mot]) => mot.test(texte)) ?? null;
 
@@ -1497,19 +1570,14 @@ export const charges: Reponseur = async (d) => {
   const fixes = /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/.test(d.texte);
   // « Mes charges variables » (C19-160) : celles qui suivent les ventes, comme dans le seuil de rentabilité.
   const variables = !fixes && /(?<= |^)(?:charges?|couts?|frais) variables?(?= |$)/.test(d.texte);
-  // « Mes charges hors salaires » : la même liste, sans le personnel.
-  const horsSalaires =
-    !fixes &&
-    !variables &&
-    /(?<= |^)(?:hors|sans|sauf|en dehors d\w*) (?:les |la |des |de la |mes )?(?:salaires?|paies?|personnel|masse salariale|equipe)(?= |$)/.test(
-      d.texte,
-    );
+  // « Mes charges hors salaires », « hors loyer » : la même liste, sans ce poste.
+  const retire = fixes || variables ? null : posteRetire(d.texte);
   const rows = r.chargesByCategory
-    .filter((x) => !horsSalaires || !/salaire|personnel/.test(normaliser(x.label)))
+    .filter((x) => !retire?.libelle.test(normaliser(x.label)))
     .filter((x) => (fixes ? isFixedCategory(x.category) : !variables || VARIABLE_CATEGORIES.includes(x.category)))
     .sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
   const total =
-    fixes || variables || horsSalaires
+    fixes || variables || retire
       ? Money.sum(rows.map((x) => Money.of(x.amountHt)))
       : r.chargesHt.value === null
         ? null
@@ -1526,14 +1594,14 @@ export const charges: Reponseur = async (d) => {
     : /(?<= |^)(?:nourriture|marchandises?|matieres?|achats?|food cost)(?= |$)/.test(d.texte)
       ? { f: r.costOfGoods, dit: "de marchandises, boissons comprises" }
       : null;
-  const reparti = poste && !horsSalaires ? (absent(poste.f) ? null : Money.of(poste.f.value!)) : total;
+  const reparti = poste && !retire ? (absent(poste.f) ? null : Money.of(poste.f.value!)) : total;
   const parCouvert =
     reparti && servis?.gt(0) && /couverts?/.test(d.texte)
-      ? `${poste && poste.f === r.costOfGoods && achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Un couvert vous coûte environ ${formatEUR(reparti.div(servis).round())} HT${poste && !horsSalaires ? ` ${poste.dit}` : fixes ? " de charges fixes" : variables ? " de charges variables" : horsSalaires ? ", hors salaires" : ", toutes charges comprises"}, pour ${valeur(r.covers)} couverts. `
+      ? `${poste && poste.f === r.costOfGoods && achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Un couvert vous coûte environ ${formatEUR(reparti.div(servis).round())} HT${poste && !retire ? ` ${poste.dit}` : fixes ? " de charges fixes" : variables ? " de charges variables" : retire ? `, hors ${retire.dit}` : ", toutes charges comprises"}, pour ${valeur(r.covers)} couverts. `
       : "";
   // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
   const anDernier = !d.contre && PAR_RAPPORT_A_L_AN.test(d.texte);
-  const dite = chargeDite(d.texte);
+  const dite = retire ? null : chargeDite(d.texte);
   const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
   const avantLigne = ligne && avantPar.get(ligne.category);
   const seule = !dite
@@ -1627,20 +1695,20 @@ export const charges: Reponseur = async (d) => {
       liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
     });
   return blocChiffres("charges", d, p, {
-    ...(horsSalaires
-      ? { titre: "Charges hors salaires" }
+    ...(retire
+      ? { titre: `Charges hors ${retire.dit}` }
       : fixes
         ? { titre: "Charges fixes" }
         : variables
           ? { titre: "Charges variables" }
           : {}),
     texte: rows.length
-      ? fixes || variables || horsSalaires
-        ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : variables ? "variables" : "hors salaires"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+      ? fixes || variables || retire
+        ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : variables ? "variables" : `hors ${retire!.dit}`}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
         : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
-    chiffres: rows.length && !fixes && !variables && !horsSalaires ? [k("chargesHt", true)] : [],
-    ...(fixes || variables || horsSalaires ? { sources: r.chargesHt.sources } : {}),
+    chiffres: rows.length && !fixes && !variables && !retire ? [k("chargesHt", true)] : [],
+    ...(fixes || variables || retire ? { sources: r.chargesHt.sources } : {}),
     certitude: rows.length
       ? (douteux(r) && !fixes) || (dite && !ligne) || attendues.length
         ? "partielle"
@@ -1760,7 +1828,145 @@ async function autonomie(d: Demande, soldes: readonly { id: string; nom: string;
   );
 }
 
+/** « Combien d'argent va sortir la semaine prochaine ? » : ce que la page Trésorerie prévoit de payer, jour par jour. */
+export const SORTIES_PREVUES =
+  /(?<= |^)(?:(?:argent|sous) (?:\w+ ){0,3}(?:sort|sorte|sortir|partir|sortira|partira)|(?:sorties?|depenses?) (?:d argent |de tresorerie |bancaires? )?(?:prevues?|a venir)|sorties? d argent|prochaines? sorties?|(?:sort|sortir|sortira|partir) (?:d argent|de la banque|du compte))(?= |$)/;
+/** « Qu'est-ce qui va rentrer en banque ? » : les encaissements prévus par la même page. */
+export const RENTREES_PREVUES =
+  /(?<= |^)(?:(?:argent|sous) (?:\w+ ){0,3}(?:rentrer|rentrera)|(?:rentrees?|entrees?|encaissements?) (?:d argent |de tresorerie |bancaires? )?(?:prevue?s?|a venir)|(?:va|vont) rentrer (?:d argent|en banque|sur (?:le|mon) compte)|rentrera (?:en banque|sur (?:le|mon) compte))(?= |$)/;
+
+async function rentreesPrevues(d: Demande): Promise<Bloc | null> {
+  if (d.periode && d.periode.entiere.to < d.today) return null;
+  const bornes = d.periode?.entiere ?? { from: d.today, to: addDaysIso(d.today, 29) };
+  const from = bornes.from < d.today ? d.today : bornes.from;
+  const horizon = CASH_HORIZONS.find((h) => addDaysIso(d.today, h - 1) >= bornes.to);
+  const portee = `${periodeTexte({ from, to: bornes.to })} · ${d.sites.length > 1 ? "tous les établissements" : d.sites[0]!.name}`;
+  const liens = [lienSite(d, "/banque/previsions", "Voir la prévision")];
+  if (!horizon)
+    return blocChiffres("tresorerie", d, null, {
+      titre: "Rentrées d'argent prévues",
+      texte: `Je ne prévois pas les rentrées au-delà de 90 jours : pas de chiffre pour le ${frDate(bornes.to)}.`,
+      chiffres: [],
+      certitude: "absente",
+      liens,
+    });
+  const lus = await Promise.all(
+    d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, horizon) })),
+  );
+  const dedans = (x: { date: string; amount: string }) =>
+    x.date >= from && x.date <= bornes.to && Money.of(x.amount).amount.gt(0);
+  const ventesDe = lus
+    .map(({ s, t }) => ({ s, montant: Money.sum(t.salesFlows.filter(dedans).map((x) => Money.of(x.amount))) }))
+    .filter((x) => x.montant.amount.gt(0));
+  const autres = lus
+    .flatMap(({ s, t }) => t.due.filter((x) => !x.overdue && dedans(x)).map((x) => ({ s, x })))
+    .sort((a, b) => a.x.date.localeCompare(b.x.date));
+  const total = Money.sum([...ventesDe.map((x) => x.montant), ...autres.map(({ x }) => Money.of(x.amount))]);
+  const muets = lus.filter(({ s, t }) => t.salesFlows.length === 0 && !autres.some((x) => x.s.id === s.id));
+  return blocChiffres("tresorerie", d, null, {
+    titre: "Rentrées d'argent prévues",
+    portee,
+    texte: total.isZero()
+      ? "Je ne connais aucune rentrée d'argent à venir sur ces jours."
+      : `Environ ${formatEUR(total)} à recevoir${!ventesDe.length ? "" : autres.length ? `, dont ${formatEUR(Money.sum(ventesDe.map((x) => x.montant)))} de ventes estimées` : ", en encaissements de ventes estimés"}.${muets.length ? ` Sans ${muets.map(({ s }) => s.name).join(", ")} : je ne connais pas ses rentrées à venir.` : ""}`,
+    chiffres: [],
+    certitude: total.isZero() ? "absente" : "partielle",
+    sources: ["Banque › prévisions"],
+    ...(total.isZero()
+      ? {}
+      : {
+          tableau: {
+            colonnes: ["Date", "Rentrée", "Montant"],
+            nombres: [2],
+            lignes: [
+              ...ventesDe.map(({ s, montant }) => [
+                "Chaque jour",
+                avecSite(d, s.name, "Encaissements de ventes estimés"),
+                formatEUR(montant),
+              ]),
+              ...autres
+                .slice(0, LIGNES_MAX)
+                .map(({ s, x }) => [frDate(x.date), avecSite(d, s.name, x.label), formatEUR(Money.of(x.amount))]),
+            ],
+          },
+        }),
+    aSavoir: [
+      "C'est une prévision : la moyenne de vos encaissements récents, les factures de vos clients à leur échéance et les mouvements prévus.",
+      ...new Set(muets.map(({ s, t }) => avecSite(d, s.name, t.salesNote))),
+    ],
+    liens,
+  });
+}
+async function sortiesPrevues(d: Demande): Promise<Bloc | null> {
+  // Une période passée se lit dans les mouvements de la banque.
+  // « Ce qui sortira en janvier » : le mois à venir, et non le dernier passé.
+  const lue = /(?<= |^)sortira(?= |$)/.test(d.texte) ? (lirePeriode(d.texte, d.today, true) ?? d.periode) : d.periode;
+  if (lue && lue.entiere.to < d.today) return null;
+  const bornes = lue?.entiere ?? { from: d.today, to: addDaysIso(d.today, 29) };
+  const from = bornes.from < d.today ? d.today : bornes.from;
+  const horizon = CASH_HORIZONS.find((h) => addDaysIso(d.today, h - 1) >= bornes.to);
+  if (!horizon)
+    return blocChiffres("tresorerie", d, null, {
+      titre: "Sorties d'argent prévues",
+      texte: `Je ne prévois pas les sorties au-delà de 90 jours : pas de chiffre pour le ${frDate(bornes.to)}.`,
+      chiffres: [],
+      certitude: "absente",
+      liens: [lienSite(d, "/banque/previsions", "Voir la prévision")],
+    });
+  const lus = await Promise.all(
+    d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, horizon) })),
+  );
+  const sorties = lus.flatMap(({ s, t }) =>
+    t.due.filter((x) => Money.of(x.amount).isNegative()).map((x) => ({ s, x, montant: Money.of(x.amount).negate() })),
+  );
+  const dedans = sorties
+    .filter(({ x }) => !x.overdue && x.date >= from && x.date <= bornes.to)
+    .sort((a, b) => a.x.date.localeCompare(b.x.date) || b.montant.compare(a.montant));
+  const retard = sorties.filter(({ x }) => x.overdue);
+  const manques = [...new Set(lus.flatMap(({ t }) => t.missingOutflows))];
+  return blocChiffres("tresorerie", d, null, {
+    titre: "Sorties d'argent prévues",
+    portee: `${periodeTexte({ from, to: bornes.to })} · ${d.sites.length > 1 ? "tous les établissements" : d.sites[0]!.name}`,
+    texte: dedans.length
+      ? `Environ ${formatEUR(Money.sum(dedans.map((x) => x.montant)))} à sortir, en ${pluriel(dedans.length, "paiement")}.`
+      : "Je ne connais aucun paiement à venir sur ces jours.",
+    points: retard.length
+      ? [
+          `En plus, ${formatEUR(Money.sum(retard.map((x) => x.montant)))} déjà en retard, en ${pluriel(retard.length, "facture")}.`,
+        ]
+      : [],
+    chiffres: [],
+    certitude: dedans.length ? "partielle" : "absente",
+    sources: ["Banque › prévisions"],
+    ...(dedans.length
+      ? {
+          tableau: {
+            colonnes: ["Date", "Paiement", "Montant"],
+            nombres: [2],
+            lignes: dedans
+              .slice(0, LIGNES_MAX)
+              .map(({ s, x, montant }) => [frDate(x.date), avecSite(d, s.name, x.label), formatEUR(montant)]),
+            ...(dedans.length > LIGNES_MAX ? { reste: `${dedans.length - LIGNES_MAX} autres paiements.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "C'est une prévision : factures fournisseurs à leur échéance, mouvements prévus, TVA estimée et sorties habituelles.",
+      ...(manques.length ? [`Sans montant connu, donc non compté : ${manques.join(", ")}.`] : []),
+    ],
+    liens: [lienSite(d, "/banque/previsions", "Voir la prévision")],
+  });
+}
+
 export const tresorerie: Reponseur = async (d) => {
+  if (RENTREES_PREVUES.test(d.texte)) {
+    const b = await rentreesPrevues(d);
+    if (b) return b;
+  }
+  if (SORTIES_PREVUES.test(d.texte)) {
+    const b = await sortiesPrevues(d);
+    if (b) return b;
+  }
   if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
   // « À la fin du mois » : le solde prévu ce jour-là, en plus de la prévision de la page.
@@ -1895,7 +2101,7 @@ export const aPayer: Reponseur = async (d) => {
       ? `${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
       : inconnu
         ? `Aucune facture à payer au nom de « ${inconnu} » n'est connue.`
-        : "Aucune facture à payer n'est connue.",
+        : "Pennylane ne me donne aucune facture à payer.",
     chiffres: aRegler.length
       ? [
           { figure: f("total", "Total à payer TTC", t.total, "Somme des restes à payer TTC des factures à régler") },
@@ -1933,6 +2139,10 @@ export const aPayer: Reponseur = async (d) => {
 
 /* ───────── Avenir ───────── */
 
+/** « Quel jour sera le plus fort la semaine prochaine ? » : les jours prévus, et non la moyenne des jours passés. */
+export const QUEL_JOUR_SERA =
+  /^(?:quel(?:le)?s? (?:sera |est )?(?:le |la )?(?:(?:meilleure?|plus (?:gros|grosse|forte?)) )?(?:jours?|journees?)(?: (?:sera|seront|va etre|vont etre))? ?(?:le |la |les )?(?:meilleure?|plus (?:forte?|calme|faible|grosse?|gros|chargee?))|(?:meilleur|pire) jour)(?= |$)/;
+
 export const prevision: Reponseur = async (d) => {
   const p = d.periode ?? lirePeriode("semaine prochaine", d.today)!;
   // Seuls les jours à venir se prévoient : une période en cours commence aujourd'hui.
@@ -1945,12 +2155,24 @@ export const prevision: Reponseur = async (d) => {
   const total = f.total;
   const partiel = absent(total) && f.knownTotal !== null;
   const montre = f.days.slice(0, 14);
+  // « Quel jour sera le plus fort ? » : le jour d'abord, le total ensuite.
+  const classes = QUEL_JOUR_SERA.test(d.texte)
+    ? f.days
+        .filter((j) => !j.closed && j.revenue.value !== null)
+        .sort((a, b) => Money.of(b.revenue.value!).compare(Money.of(a.revenue.value!)))
+    : [];
+  const dire = (j: (typeof classes)[number]) =>
+    `le ${nomJour(j.date)} ${frDate(j.date)}, ${valeur(j.revenue)} HT prévus`;
+  const rang =
+    classes.length > 1
+      ? `Le plus fort devrait être ${dire(classes[0]!)}. Le plus calme : ${dire(classes.at(-1)!)}. En tout : `
+      : "";
   return blocChiffres("prevision_ca", d, lue, {
     texte: absent(total)
       ? partiel
         ? `Prévision incomplète : ${formatEUR(Money.of(f.knownTotal!))} HT sur ${pluriel(f.knownDays, "jour connu", "jours connus")} de la période. Les autres jours n'ont pas assez de ventes passées.`
         : "Il n'y a pas assez de ventes passées pour prévoir cette période."
-      : `Environ ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
+      : `${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
     chiffres: absent(total) ? [] : [{ figure: total }],
     certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",
     ...(montre.length > 1

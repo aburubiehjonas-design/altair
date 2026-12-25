@@ -3,6 +3,7 @@ import type { ExtractTablesWithRelations } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import { Pool, type PoolClient } from "pg";
 import * as schema from "./schema";
+import { differerJournal } from "./journal-differe";
 import { poserGardeFichiers } from "./garde-fichiers";
 import { currentTenant, rlsEnabled, syncConnection } from "./tenant";
 
@@ -83,7 +84,10 @@ function getPool(): Pool {
   return globalForDb.altairPool;
 }
 function getDb(): Db {
-  globalForDb.altairDb ??= drizzle(getPool(), { schema });
+  if (!globalForDb.altairDb) {
+    globalForDb.altairDb = drizzle(getPool(), { schema });
+    differerJournal(globalForDb.altairDb);
+  }
   return globalForDb.altairDb;
 }
 

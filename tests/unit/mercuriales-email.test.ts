@@ -6,7 +6,9 @@ import {
   bareEmail,
   inboxAddress,
   newInboxToken,
-  pickPriceListAttachment,
+  looksLikePriceList,
+  priceListAttachments,
+  tooHeavyPriceList,
   supplierFromSender,
   tokensFromRecipients,
 } from "@/lib/purchasing/price-list-inbox";
@@ -29,16 +31,21 @@ describe("Mercuriales par e-mail : règles", () => {
     expect(attachmentKind(a("tarifs.xlsx", "application/octet-stream"))).toBe("table");
     expect(attachmentKind(a("scan.PDF", "application/octet-stream"))).toBe("scan");
     expect(attachmentKind(a("note.docx", "application/msword"))).toBeNull();
+    const names = (...l: ReturnType<typeof a>[]) => priceListAttachments(l).map((r) => r.map((x) => x.fileName));
     expect(
-      pickPriceListAttachment([
-        a("logo.png", "image/png", 3000),
-        a("photo.jpg", "image/jpeg"),
-        a("m.pdf", "application/pdf"),
-      ])?.fileName,
-    ).toBe("m.pdf");
-    expect(pickPriceListAttachment([a("m.pdf", "application/pdf"), a("m.csv", "text/csv")])?.fileName).toBe("m.csv");
-    expect(pickPriceListAttachment([a("logo.png", "image/png", 3000)])).toBeNull();
-    expect(pickPriceListAttachment([a("gros.pdf", "application/pdf", 6 * 1024 * 1024)])).toBeNull();
+      names(a("logo.png", "image/png", 3000), a("photo.jpg", "image/jpeg"), a("m.pdf", "application/pdf")),
+    ).toEqual([["m.pdf"], ["photo.jpg"]]);
+    expect(names(a("m.pdf", "application/pdf"), a("m.csv", "text/csv"))).toEqual([["m.csv"], ["m.pdf"]]);
+    expect(names(a("logo.png", "image/png", 3000))).toEqual([]);
+    expect(names(a("gros.pdf", "application/pdf", 6 * 1024 * 1024))).toEqual([]);
+    // Plusieurs mercuriales dans un même e-mail (C03-198) ; le même tableau en Excel et en CSV ne compte qu'une fois.
+    expect(names(a("viandes.xlsx", ""), a("viandes.csv", "text/csv"), a("poissons.xlsx", ""))).toEqual([
+      ["viandes.xlsx", "poissons.xlsx"],
+    ]);
+    expect(names(a("image.jpg", "image/jpeg"), a("image.jpg", "image/jpeg"))[0]).toHaveLength(2);
+    expect(tooHeavyPriceList(a("gros.pdf", "application/pdf", 6 * 1024 * 1024))).toBe(true);
+    expect(tooHeavyPriceList(a("film.mp4", "video/mp4", 6 * 1024 * 1024))).toBe(false);
+    expect(looksLikePriceList(a("signature.png", "image/png", 40_000))).toBe(false);
   });
 
   it("reconnaît le fournisseur par son adresse, puis par le domaine de son entreprise (jamais gmail.com)", () => {

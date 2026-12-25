@@ -38,6 +38,7 @@ import {
   socialPhotoLibrary,
   syncFacebookHours,
   scheduleVideoPost,
+  changeSocialSettings,
   rememberSocialChoices,
 } from "@/lib/services/marketing/social";
 import {
@@ -627,6 +628,23 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     await rememberSocialChoices(A.ctx, est, ["instagram"], null);
     await rememberSocialChoices(A.ctx, est, ["inconnu"], []);
     expect(await getSocialSettings(A.ctx, est)).toMatchObject({ networks: ["instagram"], hashtags: "#boeuf #paris11" });
+    await saveSocialSettings(A.ctx, est, before);
+  });
+
+  it("C07-086 : programmer une photo pendant qu'un collègue change un réglage ne le remet pas", async () => {
+    const before = await getSocialSettings(A.ctx, est);
+    await Promise.all([1, 2, 3, 4, 5, 6].map(() => pool.query("select pg_sleep(0.05)")));
+    await Promise.all([
+      changeSocialSettings(A.ctx, est, () => ({ autoPhotos: true })),
+      rememberSocialChoices(A.ctx, est, ["facebook"], ["#un"]),
+      changeSocialSettings(A.ctx, est, () => ({ requireApproval: !before.requireApproval })),
+    ]);
+    expect(await getSocialSettings(A.ctx, est)).toMatchObject({
+      autoPhotos: true,
+      requireApproval: !before.requireApproval,
+      networks: ["facebook"],
+      hashtags: "#un",
+    });
     await saveSocialSettings(A.ctx, est, before);
   });
 

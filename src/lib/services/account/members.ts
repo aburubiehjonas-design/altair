@@ -4,6 +4,7 @@
  * Garde-fous : jamais sur soi-même ; le rôle Propriétaire ne se donne ni ne se retire ici ; un administrateur ne gère pas un autre administrateur.
  * Le lien d'invitation (7 jours, une seule utilisation) mène à /bienvenue, comme pour l'espace salarié.
  */
+import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { createHash, randomBytes } from "node:crypto";
 import { closeInvites } from "@/lib/services/account/close-invites";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
@@ -106,7 +107,8 @@ export const inviteSchema = z
       .trim()
       .toLowerCase()
       .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
-      .max(200),
+      .max(200)
+      .refine((v) => !estAdresseReservee(v), ADRESSE_RESERVEE),
   })
   .and(memberSchema);
 

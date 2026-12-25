@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, searchHelp } from "@/lib/help";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesForPage, searchHelp, type HelpGuide } from "@/lib/help";
 import { Fold } from "@/components/help/fold";
+import { mySpacePage } from "@/components/help/open";
 import { HelpSearch } from "@/components/help/search-box";
 import { GuideSteps } from "@/components/help/steps";
 import { buttonClass } from "@/components/ui/primitives";
@@ -25,11 +26,27 @@ export default async function MyHelpPage({
   const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
   // Audit 360° (tour 6) : la recherche manquait ici, il fallait lire tous les titres.
   const hits = q ? searchHelp(q, SALARIE_GUIDES, 4, SALARIE_ANSWERS) : null;
-  const guides = hits ? hits.guides : SALARIE_GUIDES;
+  // Tour 35 : ouverte depuis une page de Mon espace, l'aide commence par les gestes de cette page.
+  const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
+  const here = from && !hits ? guidesForPage(from, SALARIE_GUIDES) : [];
+  const guides = hits ? hits.guides : SALARIE_GUIDES.filter((g) => !here.includes(g));
+  const list = (items: readonly HelpGuide[]) =>
+    items.map((g, i) => (
+      <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0}>
+        <GuideSteps guide={g} />
+        {g.href !== from && (
+          <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
+            Ouvrir « {g.open} »
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        )}
+      </Fold>
+    ));
+  const box = "divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs";
   const ask = `/idees?${new URLSearchParams({ depuis: "/mon-planning/aide", type: "question", ...(q ? { sujet: q } : {}) })}`;
   return (
     <div className="max-w-2xl">
-      <BackLink href="/mon-planning/moi">Moi</BackLink>
+      <BackLink href={from ?? "/mon-planning/moi"}>{from ? "Retour" : "Moi"}</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Aide</h1>
       <HelpSearch q={q} action="/mon-planning/aide" placeholder="Ex. poser un congé" />
       {hits?.missing && (
@@ -40,20 +57,22 @@ export default async function MyHelpPage({
           {hits.missing}
         </p>
       )}
+      {here.length > 0 && (
+        <section aria-labelledby="aide-ici" className="mb-6">
+          <h2 id="aide-ici" className="mb-2 text-body font-bold text-fg">
+            Sur la page où vous étiez
+          </h2>
+          <div className={box} data-my-help-here>
+            {list(here)}
+          </div>
+        </section>
+      )}
       {guides.length > 0 && (
-        <section
-          className="divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs"
-          data-my-help
-        >
-          {guides.map((g, i) => (
-            <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0}>
-              <GuideSteps guide={g} />
-              <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
-                Ouvrir « {g.open} »
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </Fold>
-          ))}
+        <section aria-label="Guides">
+          {here.length > 0 && <h2 className="mb-2 text-body font-bold text-fg">Tous les autres guides</h2>}
+          <div className={box} data-my-help>
+            {list(guides)}
+          </div>
         </section>
       )}
       <section className="mt-4 rounded-2xl border border-border bg-surface px-4 py-4 text-sm shadow-xs">

@@ -33,7 +33,9 @@ export interface MoneyCard {
 }
 
 const pct = (num: Money, den: Money) =>
-  den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
+  den.isZero() || den.isNegative()
+    ? null
+    : num.amount.div(den.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
 
 function shareOf(amount: Figure, revenue: Figure, base = "CA"): Figure {
@@ -162,7 +164,7 @@ export function costOnSide(r: OperatingResult, split: RevenueSplit | null, side:
   const amount = r.chargesByCategory.find((c) => c.category === side)?.amountHt;
   if (!sideHt || amount === undefined || f.value === null) return f;
   const den = Money.of(sideHt);
-  if (den.isZero()) return f;
+  if (den.isZero() || den.isNegative()) return f;
   return {
     ...f,
     value: Money.of(amount).amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),

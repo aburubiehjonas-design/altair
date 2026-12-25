@@ -214,6 +214,12 @@ describe("Pennylane et achats ALTAIR : chaque pièce comptée une fois", () => {
     await expect(
       decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: other.id, decision: "same" }),
     ).rejects.toBeInstanceOf(PennylaneMatchError);
+    // C19-214 : facture ALTAIR annulée entre-temps (page restée ouverte) : la décision n'est pas enregistrée.
+    const annulee = await altairInvoice(sup, "FR-ANN", "2026-09-10", "food", "300.00");
+    await cancelInvoice(A.ctx, { id: annulee.id, reason: "essai" });
+    await expect(
+      decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: annulee.id, decision: "same" }),
+    ).rejects.toBeInstanceOf(PennylaneMatchError);
     const B = await makeTenant("Etranger");
     await expect(
       decidePennylaneMatch(B.ctx, { recordId: rec.id, purchaseInvoiceId: alt.id, decision: "same" }),

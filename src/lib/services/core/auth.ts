@@ -10,6 +10,8 @@ import { blockedBySuspension } from "@/lib/services/platform/platform";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { COMMON_PASSWORDS } from "@/lib/auth/common-passwords";
 import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
+import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
 
 /**
  * Seuils de protection de la connexion. Valeurs par défaut ci-dessous ; le serveur peut les remplacer par variables
@@ -364,25 +366,27 @@ export async function createSession(userId: string, meta: Meta, dbx: DB = defaul
   // depuis une application des stores. Le cookie vit 8 h, la base décide (expiration glissante relue par getSession).
   const admin = !!who?.platformAdmin;
   const expiresAt = new Date(now + (admin ? ADMIN_SESSION_MAX_HOURS * 3_600_000 : sessionTtlMs(meta.userAgent)));
-  await dbx.insert(schema.sessions).values({
-    id: hashToken(token),
-    userId,
-    organizationId: firstMembership?.organizationId ?? null,
-    expiresAt: admin ? adminSessionExpiry(new Date(now), new Date(now)) : expiresAt,
-    ip: meta.ip,
-    userAgent: meta.userAgent?.slice(0, 300) ?? null,
-  });
-  await dbx
-    .update(schema.users)
-    .set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() })
-    .where(eq(schema.users.id, userId));
-  await writeAudit(dbx, {
-    organizationId: firstMembership?.organizationId ?? null,
-    userId,
-    action: "auth.login",
-    entityType: "user",
-    entityId: userId,
-    ip: meta.ip,
+  await dbx.transaction(async (tx) => {
+    await tx.insert(schema.sessions).values({
+      id: hashToken(token),
+      userId,
+      organizationId: firstMembership?.organizationId ?? null,
+      expiresAt: admin ? adminSessionExpiry(new Date(now), new Date(now)) : expiresAt,
+      ip: meta.ip,
+      userAgent: meta.userAgent?.slice(0, 300) ?? null,
+    });
+    await tx
+      .update(schema.users)
+      .set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() })
+      .where(eq(schema.users.id, userId));
+    await writeAudit(tx, {
+      organizationId: firstMembership?.organizationId ?? null,
+      userId,
+      action: "auth.login",
+      entityType: "user",
+      entityId: userId,
+      ip: meta.ip,
+    });
   });
   return { ok: true as const, token, expiresAt, userId };
 }
@@ -531,17 +535,19 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     }
     const lock = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
     if (user) {
-      await dbx
-        .update(schema.users)
-        .set({ failedLoginCount: sql`${schema.users.failedLoginCount} + 1` })
-        .where(eq(schema.users.id, user.id));
-      await writeAudit(dbx, {
-        organizationId: null,
-        userId: user.id,
-        action: lock ? "auth.locked" : "auth.failed",
-        entityType: "user",
-        entityId: user.id,
-        ip: meta.ip,
+      await dbx.transaction(async (tx) => {
+        await tx
+          .update(schema.users)
+          .set({ failedLoginCount: sql`${schema.users.failedLoginCount} + 1` })
+          .where(eq(schema.users.id, user.id));
+        await writeAudit(tx, {
+          organizationId: null,
+          userId: user.id,
+          action: lock ? "auth.locked" : "auth.failed",
+          entityType: "user",
+          entityId: user.id,
+          ip: meta.ip,
+        });
       });
     }
     return { ok: false, reason: lock ? "locked" : "invalid", ...(await slow()), ...(alert ? { alert } : {}) };
@@ -579,21 +585,23 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   if (mfaAvailableFor(user.platformAdmin) && user.totpEnabledAt) {
     const challengeToken = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + MFA_TTL_MINUTES * 60_000);
-    await dbx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, user.id));
-    await dbx.insert(schema.mfaChallenges).values({
-      id: hashToken(challengeToken),
-      userId: user.id,
-      expiresAt,
-      ip: meta.ip,
-      userAgent: meta.userAgent?.slice(0, 300) ?? null,
-    });
-    await writeAudit(dbx, {
-      organizationId: null,
-      userId: user.id,
-      action: "auth.mfa_required",
-      entityType: "user",
-      entityId: user.id,
-      ip: meta.ip,
+    await dbx.transaction(async (tx) => {
+      await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, user.id));
+      await tx.insert(schema.mfaChallenges).values({
+        id: hashToken(challengeToken),
+        userId: user.id,
+        expiresAt,
+        ip: meta.ip,
+        userAgent: meta.userAgent?.slice(0, 300) ?? null,
+      });
+      await writeAudit(tx, {
+        organizationId: null,
+        userId: user.id,
+        action: "auth.mfa_required",
+        entityType: "user",
+        entityId: user.id,
+        ip: meta.ip,
+      });
     });
     return { ok: "mfa", challengeToken, expiresAt };
   }
@@ -714,6 +722,8 @@ export async function insertUser(
     emailVerificationPending?: boolean;
   },
 ) {
+  // Seuls les comptes techniques (désactivés) portent une adresse réservée (C13-117).
+  if (!input.disabled && estAdresseReservee(input.email)) throw new DomainError(ADRESSE_RESERVEE);
   const passwordHash =
     input.passwordHash ?? (await hashPassword(input.password ?? randomBytes(32).toString("base64url")));
   const [u] = await dbx

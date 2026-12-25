@@ -5,14 +5,28 @@ import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { establishmentPriceListInboxes, receivedPriceLists } from "@/lib/services/purchasing/price-list-inbox";
+import {
+  PENDING_MAX,
+  TOO_HEAVY,
+  establishmentPriceListInboxes,
+  receivedPriceLists,
+} from "@/lib/services/purchasing/price-list-inbox";
+import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import type { PendingPriceLine } from "@/lib/db/schema/achats";
 import { PENDING_REASON_LABEL } from "@/lib/purchasing/price-list-inbox";
 import { D, formatUnitPrice } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { CheckAll } from "@/components/ui/check-all";
+import { Badge, Card, CardTitle, EmptyState, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { PriceListInboxAddress } from "@/components/purchasing/price-list-inbox-address";
 import { pluriel } from "@/lib/format/pluriel";
-import { applyPendingAction, createInboxAction, disableInboxAction, dismissPendingAction } from "./actions";
+import {
+  applyPendingAction,
+  assignSupplierAction,
+  createInboxAction,
+  disableInboxAction,
+  dismissPendingAction,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Mercuriales reçues par e-mail" };
 export const dynamic = "force-dynamic";
@@ -27,6 +41,65 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "dan
   erreur: { label: "Non appliquée", tone: "danger" },
 };
 
+/** Pourquoi une mercuriale reçue n'a rien donné, et quoi faire. */
+function whyFailed(r: { mailStatus: string; mailError: string | null }) {
+  if (r.mailError === TOO_HEAVY)
+    return "Pièce jointe trop lourde (5 Mo au plus) : demandez au fournisseur un fichier plus léger, ou en plusieurs envois.";
+  if (r.mailStatus === "illisible")
+    return "Aucun prix n'a pu être lu dans ce fichier : demandez au fournisseur un Excel ou un PDF plus net.";
+  return "Un incident a empêché la mise à jour, aucun prix n'a changé.";
+}
+
+/** Lignes d'une mercuriale qui attendent une décision. Les cases n'existent que sur les lignes applicables. */
+function PendingTable({ lines, canCheck }: { lines: PendingPriceLine[]; canCheck: boolean }) {
+  return (
+    <div className="overflow-x-auto">
+      <PhoneTable className="w-full text-sm">
+        <thead className="text-left text-xs text-muted">
+          <tr>
+            {canCheck && <th className="w-8 py-1" />}
+            <th className="py-1">Ligne lue</th>
+            <th className="py-1">Produit</th>
+            <th className="py-1 text-right">Ancien prix</th>
+            <th className="py-1 text-right">Prix lu</th>
+            <th className="py-1">Pourquoi</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {lines.map((p) => (
+            <tr key={p.line}>
+              {canCheck && (
+                <td className="py-1.5">
+                  <input
+                    type="checkbox"
+                    name="line"
+                    value={p.line}
+                    aria-label={`Appliquer ${p.itemName ?? p.name ?? "la ligne"}`}
+                    className="h-4 w-4 accent-[var(--color-accent)]"
+                  />
+                </td>
+              )}
+              <td className="py-1.5">
+                {p.ref ? <span className="text-muted">{p.ref} · </span> : null}
+                {p.name ?? "—"}
+              </td>
+              <td className="py-1.5">{p.itemName ?? <span className="text-muted">non reconnu</span>}</td>
+              <td className="num py-1.5 text-right">{p.oldPrice ? formatUnitPrice(p.oldPrice) : "—"}</td>
+              <td className="num py-1.5 text-right">
+                {p.newPrice ? formatUnitPrice(p.newPrice) : p.rawPrice || "illisible"}
+              </td>
+              <td className="py-1.5 text-xs text-muted">
+                {PENDING_REASON_LABEL[p.reason as keyof typeof PENDING_REASON_LABEL] ?? p.reason}
+                {p.variation ? ` (${new D(p.variation).gt(0) ? "+" : ""}${new D(p.variation).toFixed(1)} %)` : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </PhoneTable>
+    </div>
+  );
+}
+
 /**
  * Mercuriales reçues par e-mail (v0.694, demande de Jonas du 20/12/2026) : adresse de chaque établissement (et celles
  * de ses groupes), puis ce que chaque mercuriale reçue a fait : prix appliqués, lignes à vérifier, fournisseur inconnu.
@@ -35,9 +108,10 @@ export default async function ReceivedPriceListsPage() {
   const s = await requirePage("stock.view");
   const canManage = hasPermission(s.ctx, "stock.manage");
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e);
-  const [inboxes, received] = await Promise.all([
+  const [inboxes, received, suppliers] = await Promise.all([
     Promise.all(ests.map(async (e) => ({ e, ...(await establishmentPriceListInboxes(s.ctx, e.id)) }))),
     receivedPriceLists(s.ctx),
+    canManage ? listSuppliers(s.ctx) : [],
   ]);
   return (
     <>
@@ -112,6 +186,7 @@ export default async function ReceivedPriceListsPage() {
                 const st = STATUS[r.status] ?? STATUS.erreur!;
                 const open = r.pending.length > 0 && !r.reviewedAt;
                 const applicable = r.pending.filter((p) => p.itemId && p.newPrice);
+                const others = r.pending.filter((p) => !(p.itemId && p.newPrice));
                 return (
                   <li key={r.id} id={`r-${r.id}`} className="scroll-mt-20 space-y-2 py-4" data-mercuriale-recue>
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -125,14 +200,14 @@ export default async function ReceivedPriceListsPage() {
                           {r.subject ? ` · ${r.subject}` : ""}
                         </p>
                       </div>
-                      <div className="text-right text-sm">
+                      <div className="text-sm sm:text-right">
                         <p>{pluriel(r.applied, "prix mis à jour", "prix mis à jour")}</p>
                         {r.increases > 0 && (
                           <Link href="/achats/prix/hausses" className="text-xs text-accent hover:underline">
                             {pluriel(r.increases, "hausse")} : voir l&apos;impact
                           </Link>
                         )}
-                        {r.fileName && (
+                        {r.fileName && r.hasFile && (
                           <p>
                             <a
                               href={`/achats/mercuriales/recues/fichier/${r.id}`}
@@ -144,74 +219,70 @@ export default async function ReceivedPriceListsPage() {
                         )}
                       </div>
                     </div>
-                    {r.status === "fournisseur_inconnu" && (
+                    {r.status === "erreur" && (
                       <p className="text-sm text-muted">
-                        Ajoutez l&apos;adresse {r.fromAddress ?? "de l'expéditeur"} sur la fiche du bon fournisseur : la
-                        prochaine mercuriale sera reconnue. Celle-ci s&apos;importe depuis{" "}
+                        {whyFailed(r)} Vous pouvez aussi l&apos;importer depuis{" "}
                         <Link href="/achats/mercuriales/importer" className="text-accent hover:underline">
                           Mercuriales › Importer
                         </Link>
                         .
                       </p>
                     )}
-                    {open && (
+                    {r.status === "fournisseur_inconnu" && (
+                      <>
+                        <p className="text-sm text-muted">
+                          Ajoutez l&apos;adresse {r.fromAddress ?? "de l'expéditeur"} sur la fiche du bon fournisseur :
+                          la prochaine mercuriale sera reconnue.
+                          {canManage && suppliers.length > 0 ? " Pour celle-ci, choisissez-le ici." : ""}
+                        </p>
+                        {canManage && suppliers.length > 0 && (
+                          <ActionForm
+                            action={assignSupplierAction}
+                            hidden={{ resultId: r.id }}
+                            submit="Lire avec ce fournisseur"
+                            pending="Lecture…"
+                          >
+                            <div className="max-w-sm">
+                              <Label htmlFor={`f-${r.id}`}>Fournisseur de cette mercuriale</Label>
+                              <Select id={`f-${r.id}`} name="supplierId" required defaultValue="">
+                                <option value="" disabled>
+                                  Choisir
+                                </option>
+                                {suppliers.map((x) => (
+                                  <option key={x.id} value={x.id}>
+                                    {x.name}
+                                  </option>
+                                ))}
+                              </Select>
+                            </div>
+                          </ActionForm>
+                        )}
+                      </>
+                    )}
+                    {open && applicable.length > 0 && (
                       <ActionForm
                         action={applyPendingAction}
                         hidden={{ resultId: r.id }}
-                        submit={applicable.length ? "Appliquer les lignes cochées" : undefined}
+                        submit={canManage ? "Appliquer les lignes cochées" : null}
                         pending="Application…"
                       >
-                        <div className="overflow-x-auto">
-                          <PhoneTable className="w-full text-sm">
-                            <thead className="text-left text-xs text-muted">
-                              <tr>
-                                <th className="w-8 py-1" />
-                                <th className="py-1">Ligne lue</th>
-                                <th className="py-1">Produit</th>
-                                <th className="py-1 text-right">Ancien prix</th>
-                                <th className="py-1 text-right">Prix lu</th>
-                                <th className="py-1">Pourquoi</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
-                              {r.pending.map((p) => (
-                                <tr key={p.line}>
-                                  <td className="py-1.5">
-                                    {p.itemId && p.newPrice && canManage ? (
-                                      <input
-                                        type="checkbox"
-                                        name="line"
-                                        value={p.line}
-                                        aria-label={`Appliquer ${p.itemName ?? p.name ?? "la ligne"}`}
-                                        className="h-4 w-4 accent-[var(--color-accent)]"
-                                      />
-                                    ) : null}
-                                  </td>
-                                  <td className="py-1.5">
-                                    {p.ref ? <span className="text-muted">{p.ref} · </span> : null}
-                                    {p.name ?? "—"}
-                                  </td>
-                                  <td className="py-1.5">
-                                    {p.itemName ?? <span className="text-muted">non reconnu</span>}
-                                  </td>
-                                  <td className="num py-1.5 text-right">
-                                    {p.oldPrice ? formatUnitPrice(p.oldPrice) : "—"}
-                                  </td>
-                                  <td className="num py-1.5 text-right">
-                                    {p.newPrice ? formatUnitPrice(p.newPrice) : p.rawPrice || "illisible"}
-                                  </td>
-                                  <td className="py-1.5 text-xs text-muted">
-                                    {PENDING_REASON_LABEL[p.reason as keyof typeof PENDING_REASON_LABEL] ?? p.reason}
-                                    {p.variation
-                                      ? ` (${new D(p.variation).gt(0) ? "+" : ""}${new D(p.variation).toFixed(1)} %)`
-                                      : ""}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </PhoneTable>
-                        </div>
+                        {canManage && applicable.length > 1 && <CheckAll name="line" />}
+                        <PendingTable lines={applicable} canCheck={canManage} />
                       </ActionForm>
+                    )}
+                    {open && others.length > 0 && (
+                      <details open={!applicable.length && others.length <= 10}>
+                        <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium pointer-coarse:min-h-12">
+                          {pluriel(others.length, "autre ligne lue", "autres lignes lues")}, produit ou prix non reconnu
+                        </summary>
+                        <PendingTable lines={others} canCheck={false} />
+                      </details>
+                    )}
+                    {open && r.pending.length >= PENDING_MAX && (
+                      <p className="text-xs text-muted">
+                        Les {PENDING_MAX} premières lignes sont gardées ici, celles de vos produits d&apos;abord. Le
+                        fichier complet reste à télécharger.
+                      </p>
                     )}
                     {open && canManage && (
                       <ActionForm

@@ -6,7 +6,7 @@
  *
  * ALTAIR_MAIL_TRANSPORT=log (tests, e2e, poste de développement) : aucun envoi réseau, le message est seulement construit.
  */
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { openFileData } from "@/lib/team/file-crypt";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
@@ -107,17 +107,15 @@ async function platformOrgId(): Promise<string | null> {
   }
 }
 
+const sharedConnection = (organizationId: string) =>
+  and(
+    eq(schema.integrationConnections.organizationId, organizationId),
+    eq(schema.integrationConnections.provider, MAIL_PROVIDER),
+    isNull(schema.integrationConnections.establishmentId),
+  );
+
 async function connection(organizationId: string, dbx: DB | Tx) {
-  const [c] = await dbx
-    .select()
-    .from(schema.integrationConnections)
-    .where(
-      and(
-        eq(schema.integrationConnections.organizationId, organizationId),
-        eq(schema.integrationConnections.provider, MAIL_PROVIDER),
-        isNull(schema.integrationConnections.establishmentId),
-      ),
-    );
+  const [c] = await dbx.select().from(schema.integrationConnections).where(sharedConnection(organizationId));
   return c ?? null;
 }
 
@@ -427,13 +425,19 @@ export async function saveMailSettings(
   };
   await dbx.transaction(async (tx) => {
     await connexionCommuneTenue(tx, ctx.organizationId, MAIL_PROVIDER);
-    const enPlace = existing ?? (await connection(ctx.organizationId, tx));
-    if (enPlace)
-      await tx
-        .update(schema.integrationConnections)
-        .set(values)
-        .where(eq(schema.integrationConnections.id, enPlace.id));
-    else
+    // Relue une fois tenue (C12-099) : renommer l'expéditeur pendant qu'un collègue relie une autre boîte remettait l'ancienne.
+    const enPlace = await connection(ctx.organizationId, tx);
+    const adresseEnPlace = (enPlace?.publicConfig as Partial<MailConfig> | undefined)?.address;
+    if (!v.appPassword && (enPlace?.secretEnc !== existing?.secretEnc || adresseEnPlace !== known?.address))
+      throw new MailError("Quelqu'un vient de changer cette boîte : rechargez la page, puis recommencez.", {
+        code: "conflit",
+      });
+    if (enPlace) {
+      const C = schema.integrationConnections;
+      await tx.update(C).set(values).where(eq(C.id, enPlace.id));
+      // Ligne en double laissée avant la C12-096 : elle garderait l'ancien mot de passe.
+      await tx.delete(C).where(and(sharedConnection(ctx.organizationId), ne(C.id, enPlace.id)));
+    } else
       await tx
         .insert(schema.integrationConnections)
         .values({ organizationId: ctx.organizationId, provider: MAIL_PROVIDER, ...values });
@@ -445,7 +449,7 @@ export async function saveMailSettings(
       entityId: null,
       after: { address: v.address, senderName: v.senderName, passwordChanged: !!v.appPassword },
     });
-    if (!sameAddress) await onNewAddress?.(tx, v.address);
+    if (adresseEnPlace !== v.address) await onNewAddress?.(tx, v.address);
   });
   return testMail(ctx, dbx);
 }
@@ -473,37 +477,41 @@ export async function testMail(
       text,
       html: brandedHtml(text, { subject, sender: name, platform: isPlatform }),
     });
-    await dbx
-      .update(schema.integrationConnections)
-      .set({ status: "connected", lastSyncAt: new Date(), lastError: null })
-      .where(connexionInchangee(c));
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "mail.test",
-      entityType: "integration",
-      after: { ok: true },
+    await dbx.transaction(async (tx) => {
+      await tx
+        .update(schema.integrationConnections)
+        .set({ status: "connected", lastSyncAt: new Date(), lastError: null })
+        .where(connexionInchangee(c));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "mail.test",
+        entityType: "integration",
+        after: { ok: true },
+      });
     });
     return { ok: true, error: null };
   } catch (e) {
     const error = explain(e);
     // Panne passagère de Gmail ou du réseau : une boîte déjà reliée le reste, ses e-mails repartiront tout seuls.
-    if (c.status !== "connected" || !isPassing(e))
-      await dbx
-        .update(schema.integrationConnections)
-        .set({
-          status: "error",
-          lastError: error,
-          // La personne qui teste voit l'erreur : pas de notification en plus.
-          publicConfig: sql`${schema.integrationConnections.publicConfig} || ${JSON.stringify({ [PANNE_SIGNALEE]: true })}::jsonb`,
-        })
-        .where(connexionInchangee(c));
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "mail.test",
-      entityType: "integration",
-      after: { ok: false, error },
+    await dbx.transaction(async (tx) => {
+      if (c.status !== "connected" || !isPassing(e))
+        await tx
+          .update(schema.integrationConnections)
+          .set({
+            status: "error",
+            lastError: error,
+            // La personne qui teste voit l'erreur : pas de notification en plus.
+            publicConfig: sql`${schema.integrationConnections.publicConfig} || ${JSON.stringify({ [PANNE_SIGNALEE]: true })}::jsonb`,
+          })
+          .where(connexionInchangee(c));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "mail.test",
+        entityType: "integration",
+        after: { ok: false, error },
+      });
     });
     return { ok: false, error };
   }
@@ -513,13 +521,15 @@ export async function testMail(
 export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
   await requireAllEstablishments(ctx, dbx);
-  const c = await connection(ctx.organizationId, dbx);
-  if (!c) return;
   await dbx.transaction(async (tx) => {
-    await tx
+    await connexionCommuneTenue(tx, ctx.organizationId, MAIL_PROVIDER);
+    // Toutes les lignes : deux propriétaires qui reliaient au même instant en laissaient deux (C12-096).
+    const coupees = await tx
       .update(schema.integrationConnections)
       .set({ status: "disabled", secretEnc: null, lastError: null })
-      .where(eq(schema.integrationConnections.id, c.id));
+      .where(sharedConnection(ctx.organizationId))
+      .returning({ id: schema.integrationConnections.id });
+    if (!coupees.length) return;
     await tx
       .update(schema.emailOutbox)
       .set({ status: "echec", lastError: "Boîte déliée avant l'envoi" })

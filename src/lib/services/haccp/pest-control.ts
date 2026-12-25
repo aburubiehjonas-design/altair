@@ -132,7 +132,7 @@ export async function saveContract(
     if (id) {
       if (!isUuid(id)) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       const [before] = await tx
-        .select()
+        .select(sansFichiers(C))
         .from(C)
         .where(
           and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)),
@@ -144,15 +144,15 @@ export async function saveContract(
         .update(C)
         .set({ ...data, updatedAt: new Date() })
         .where(eq(C.id, id))
-        .returning();
+        .returning(sansFichiers(C));
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         action: "pest_contract.update",
         entityType: "pest_control_contract",
         entityId: id,
-        before: { ...before, trapPlan: undefined },
-        after: { ...after!, trapPlan: undefined },
+        before,
+        after: after!,
       });
       return after!;
     }
@@ -171,14 +171,14 @@ export async function saveContract(
     const [row] = await tx
       .insert(C)
       .values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId })
-      .returning();
+      .returning(sansFichiers(C));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "pest_contract.create",
       entityType: "pest_control_contract",
       entityId: row!.id,
-      after: { ...row!, trapPlan: undefined },
+      after: row!,
     });
     return row!;
   });
@@ -536,13 +536,16 @@ export async function renewSignLink(ctx: AccessContext, visitId: string, now = n
   if (v.signedAt) throw new HaccpError("Ce passage est déjà signé.");
   const token = randomBytes(24).toString("base64url");
   await dbx.transaction(async (tx) => {
-    await tx
+    // Signé ou annulé entre-temps : le nouveau lien serait mort, on le dit au lieu de le donner (C01-221).
+    const [done] = await tx
       .update(V)
       .set({
         signTokenHash: hashToken(token),
         signTokenExpiresAt: new Date(now.getTime() + SIGN_LINK_DAYS * 86_400_000),
       })
-      .where(eq(V.id, v.id));
+      .where(and(eq(V.id, v.id), isNull(V.signedAt), isNull(V.cancelledAt)))
+      .returning({ id: V.id });
+    if (!done) throw new HaccpError("Ce passage vient d'être signé ou annulé. Rechargez la page.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -773,12 +776,12 @@ export async function signVisit(
         // Le lien est mort (signé, sans échéance) ; son empreinte reste pour reconnaître la même signature renvoyée.
         signTokenExpiresAt: null,
       })
-      .where(and(eq(V.id, row.v.id), isNull(V.signedAt)))
+      .where(and(eq(V.id, row.v.id), isNull(V.signedAt), isNull(V.cancelledAt)))
       .returning();
     if (!after) {
       const deja = await alreadySigned(token, data.technicianName, png, now, tx);
       if (deja) return deja;
-      throw new HaccpError("Ce passage vient d'être signé.");
+      throw new HaccpError("Ce passage vient d'être signé ou annulé. Demandez un nouveau lien au restaurant.");
     }
     await writeAudit(tx, {
       organizationId: after.organizationId,
@@ -807,7 +810,8 @@ export async function signVisit(
 export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
   const today = parisDay(now),
     month = today.slice(0, 7);
-  const contracts = await dbx.select().from(C).where(isNull(C.archivedAt));
+  // Sans le plan des pièges (jusqu'à 5 Mo par contrat) : cette passe relit les contrats de tous les restaurants (C01-220).
+  const contracts = await dbx.select(sansFichiers(C)).from(C).where(isNull(C.archivedAt));
   const suite = chacun("nuisibles");
   let opened = 0;
   for (const c of contracts) {

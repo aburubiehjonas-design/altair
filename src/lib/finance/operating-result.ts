@@ -178,8 +178,9 @@ export const COGS_METHOD_LABEL: Record<CogsMethod | "mixed", string> = {
   mixed: "Méthode différente selon l'établissement (voir le détail)",
 };
 
+/** Part des ventes. Sans vente, ou avec plus de remboursements que de ventes, elle n'a pas de sens : une perte devenait « 382 % ». */
 function pct(num: Money, den: Money): string | null {
-  if (den.isZero()) return null;
+  if (den.isZero() || den.isNegative()) return null;
   return num.amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 }
 
@@ -353,6 +354,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     return [`inventaire:${a}`, `inventaire:${b}`];
   };
   const evidenceExp = [...new Set([...usedExpenses.flatMap(evidenceOf), ...transferEvidence])];
+  const noShare = revenueHt.isZero() || revenueHt.isNegative();
+  const mkRatio = (...a: Parameters<typeof ratioOf>): Figure => {
+    const f = ratioOf(...a);
+    if (!s.length || !noShare || f.status === "missing") return f;
+    const why = "Ventes nulles ou remboursements supérieurs aux ventes : la part des ventes ne se calcule pas.";
+    return { ...f, status: "missing", reliability: "none", warnings: [why, ...f.warnings] };
+  };
   const ratioStatus: DataStatus = !s.length ? "missing" : "estimated";
 
   const isCogs = (code: ExpenseCategory | "prime") => code === "food" || code === "beverage";
@@ -363,7 +371,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ...(!byCat.has("payroll") ? ["masse salariale"] : []),
   ];
   const primeImpossible = !byCat.has("payroll") || (!byCat.has("food") && !byCat.has("beverage"));
-  const mkRatio = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure =>
+  const ratioOf = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure =>
     code === "prime" && primeImpossible
       ? {
           ...base,
@@ -700,8 +708,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       label: "Taux de marge brute estimé",
       value: marginOk ? pct(grossMargin, revenueHt) : null,
       unit: "percent",
-      status: marginOk && !revenueHt.isZero() ? "estimated" : "missing",
-      reliability: marginOk && !revenueHt.isZero() ? marginRel : "none",
+      status: marginOk && !noShare ? "estimated" : "missing",
+      reliability: marginOk && !noShare ? marginRel : "none",
       formula: "Marge brute estimée ÷ CA HT × 100, arrondie à 0,01",
       sources: [...salesSources, ...expenseSources],
       validation: "not_validated",

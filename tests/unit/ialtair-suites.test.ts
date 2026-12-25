@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { relireRaccourci } from "@/lib/ialtair/calculs";
+import type { IntentionId } from "@/lib/ialtair/intentions";
+import { vacancesScolaires } from "@/lib/ialtair/savoir";
+import { relireSuite } from "@/lib/ialtair/suites";
+import {
+  posteRetire,
+  QUEL_JOUR_SERA,
+  RENTREES_PREVUES,
+  resultatSansPoste,
+} from "@/lib/services/steering/ialtair-finance";
+
+const apres =
+  (sujet: IntentionId, question: string, quand = "novembre", produit: string | null = null) =>
+  (q: string) =>
+    relireSuite(q, { sujets: [sujet], question, quand, produit });
+
+describe("relireSuite (C15-231)", () => {
+  it("un chiffre nommé seul garde la période", () => {
+    expect(apres("ca", "ca de novembre")("ticket moyen")).toBe("et ticket moyen");
+    // Sans période écrite, rien à garder.
+    expect(apres("ca", "ca", "")("ticket moyen")).toBeNull();
+    expect(relireSuite("ticket moyen", { sujets: [], question: "", quand: "novembre", produit: null })).toBeNull();
+  });
+  it("l'autre bout d'un classement", () => {
+    expect(apres("ventes_detail", "meilleur jour de novembre")("et le pire")).toBe("pire jour de novembre");
+    expect(apres("ventes_detail", "pire jour de novembre")("le meilleur")).toBe("meilleur jour de novembre");
+    expect(apres("ca", "ca moyen par jour novembre")("le meilleur")).toBe("meilleur jour de novembre");
+    // Un plat n'est pas un jour.
+    expect(apres("meilleures_ventes", "quel plat marche le mieux")("et le pire")).toBeNull();
+  });
+  it("les heures et le coût d'un planning", () => {
+    const t = apres("equipe_jour", "qui travaille samedi prochain", "samedi prochain");
+    expect(t("ca fait combien d heures")).toBe("combien d heures au planning samedi prochain");
+    expect(t("ca coute combien")).toBe("combien coute le planning samedi prochain");
+    expect(apres("personnel", "heures sup de novembre")("ca coute combien")).toBeNull();
+    expect(apres("absences", "combien d heures au planning novembre")("ca coute combien")).toBeNull();
+  });
+  it("un produit reste le même", () => {
+    const t = apres("ca", "combien de tartes vendues en octobre", "octobre", "tartes");
+    expect(t("et par jour")).toBe("ventes de tartes par jour octobre");
+    expect(t("ca fait combien d euros")).toBe("combien de tartes vendues en octobre");
+    expect(apres("stock", "stock de tomates", "", "tomates")("j en commande combien")).toBe("stock de tomates");
+    expect(apres("stock", "stock", "")("j en commande combien")).toBeNull();
+  });
+  it("« et par jour » après une cible garde la cible", () => {
+    const q = "combien il manque pour 220000 euros";
+    expect(apres("ca", q)("et par jour")).toBe(q);
+  });
+  it("la banque : ce qui rentre, ce qui restera", () => {
+    const t = apres("tresorerie", "combien d argent sort ce mois ci", "ce mois ci");
+    expect(t("et qu est ce qui rentre")).toBe("rentrees d argent prevues ce mois ci");
+    expect(t("il me restera combien")).toBe("combien il me restera en banque ce mois ci");
+    // Après un objectif, ce qui reste est à vendre.
+    expect(apres("objectif", "ou en est mon objectif", "")("il me manque combien")).toBe("ou en est mon objectif");
+  });
+  it("une baisse en % porte sur le poste dont on parle", () => {
+    expect(apres("charges", "mes charges", "")("si je baisse de 10 %")).toBe("si mes charges baissent de 10 %");
+    expect(apres("personnel", "masse salariale")("si on baisse de 5 %")).toBe("si le personnel baisse de 5 % novembre");
+  });
+  it("après une marge, des couverts ou un compte rendu (tour 28)", () => {
+    expect(apres("plats", "marge sur le vin", "")("et sur la biere")).toBe("marge sur biere");
+    expect(apres("couverts", "combien de couverts hier", "hier")("et de boissons")).toBe("ventes de boissons hier");
+    expect(apres("compte_rendu", "resume l annee", "l annee")("les points faibles")).toBe(
+      "comment etre plus rentable l annee",
+    );
+    expect(apres("retards", "qui est le plus souvent en retard", "")("combien de fois")).toBe(
+      "qui est le plus souvent en retard",
+    );
+    expect(apres("ca", "ca de novembre")("et sur la biere")).toBeNull();
+  });
+  it("après des heures, une moyenne, un seuil ou une simulation (tour 29)", () => {
+    const heures = apres("personnel", "qui a fait le plus d heures en novembre", "en novembre");
+    expect(heures("et le moins")).toBe("qui a fait le moins d heures en novembre");
+    expect(heures("combien d heures")).toBe("qui a fait le plus d heures en novembre");
+    expect(apres("absences", "qui est de repos demain", "demain")("et samedi")).toBe("qui est de repos samedi");
+    // Le 19 décembre 2026 est un samedi.
+    expect(apres("couverts", "combien de clients par jour le 19/12/2026", "le 19/12/2026")("et en moyenne")).toBe(
+      "combien de couverts le samedi en moyenne",
+    );
+    expect(apres("couverts", "couverts de novembre", "novembre")("en moyenne")).toBe(
+      "combien de couverts par jour novembre",
+    );
+    expect(apres("tva", "combien de tva je dois payer")("quand")).toBe("quand payer la tva");
+    expect(apres("seuil", "seuil de rentabilite")("si le loyer augmente de 200 euros")).toBe(
+      "si mon loyer augmente de 200 euros",
+    );
+    expect(apres("ca", "si j augmente mes prix de 3 %")("et de 5 %")).toBe("si j augmente mes prix de 5 %");
+    // Sans simulation avant, un pourcentage seul ne veut rien dire.
+    expect(apres("ca", "ca de novembre")("et de 5 %")).toBeNull();
+    expect(apres("compte_rendu", "le mois de novembre est bon", "novembre")("mieux que l an dernier")).toBe(
+      "ca novembre par rapport a l an dernier",
+    );
+    expect(apres("objectif", "ou en est mon objectif")("et par jour")).toBe("ou en est mon objectif");
+    expect(apres("haccp", "temperature du frigo 1")("hier soir")).toBe("temperature du frigo 1 hier");
+  });
+  it("laisse passer ce qui se comprend seul", () => {
+    for (const q of ["combien de couverts hier", "et la semaine derniere", "pourquoi", "stock de beurre"])
+      expect(apres("ca", "ca de novembre")(q), q).toBeNull();
+  });
+});
+
+describe("réécritures (tour 27)", () => {
+  it.each([
+    ["si je reduis mes achats de 10 % je gagne combien", "si mes achats baisse de 10 %"],
+    ["si on coupe 10 % des depenses en novembre", "si mes depenses baisse de 10 % en novembre"],
+    ["si j augmente", "si j augmente"],
+    ["heures prevues samedi", "combien d heures au planning samedi prochain"],
+    ["heures prevues samedi dernier", "combien d heures au planning samedi dernier"],
+    ["combien de tomates commander", "il me reste combien de tomates"],
+  ])("« %s »", (q, attendu) => {
+    expect(relireRaccourci(q)).toBe(attendu);
+  });
+  it("reconnaît le poste mis de côté", () => {
+    expect(posteRetire("charges hors loyer")?.dit).toBe("loyer");
+    expect(posteRetire("charges sans les salaires")?.dit).toBe("salaires");
+    expect(posteRetire("resultat sans les achats")?.dit).toBe("achats de marchandises");
+    expect(posteRetire("charges sans la terrasse")).toBeNull();
+    expect(resultatSansPoste("mon loyer")).toBe(false);
+    expect(resultatSansPoste("resultat sans le loyer")).toBe(true);
+  });
+  it("les jours à venir et les rentrées d'argent", () => {
+    expect(QUEL_JOUR_SERA.test("quel jour sera le plus fort la semaine prochaine")).toBe(true);
+    expect(QUEL_JOUR_SERA.test("quel jour ferme la boulangerie")).toBe(false);
+    expect(RENTREES_PREVUES.test("rentrees d argent prevues")).toBe(true);
+    expect(RENTREES_PREVUES.test("combien d argent sort ce mois ci")).toBe(false);
+  });
+  it("les vacances d'une saison, seulement si on demande leurs dates", () => {
+    const de = (q: string) => vacancesScolaires(q, "2026-12-24")?.texte;
+    expect(de("vacances scolaires de fevrier")).toMatch(/^Vacances d'hiver : /);
+    expect(de("quand sont les vacances de paques")).toMatch(/^Vacances de printemps : /);
+    expect(de("les vacances de noel")).toBeUndefined();
+  });
+});

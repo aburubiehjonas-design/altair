@@ -10,9 +10,10 @@ import { GESTION_GUIDES } from "./guides-gestion";
 import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
+import { chosenFor, pageMatches } from "./page-guides";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
-export { GLOSSARY, SALARIE_GUIDES };
+export { GLOSSARY, SALARIE_GUIDES, pageMatches };
 export * from "./types";
 
 export const HELP_GUIDES: readonly HelpGuide[] = [
@@ -41,19 +42,18 @@ export const guidesFor = (a: HelpAccess, guides: readonly HelpGuide[] = HELP_GUI
       (g.area !== "salarie" || guides === SALARIE_GUIDES || !a.can("team.view")),
   );
 
-/** « /menus/* » : les pages en dessous de /menus, mais pas /menus. */
-export function pageMatches(pattern: string, path: string): boolean {
-  return pattern.endsWith("/*") ? path.startsWith(pattern.slice(0, -1)) : pattern === path;
-}
-
 /** Chemin seul : sans paramètres, sans ancre, sans barre finale. */
 export const cleanPath = (path: string) => path.split(/[?#]/)[0]!.replace(/(.)\/+$/, "$1");
 
 /**
  * Aide de la page ouverte : d'abord les gestes faits ici, puis ceux qui la citent. Une page de détail sans guide
- * (« /achats/avoirs/123 ») reprend ceux de la page au-dessus.
+ * (« /achats/avoirs/123 ») reprend ceux de la page au-dessus. Une page listée dans `page-guides.ts` a sa liste à elle.
  */
 export function guidesForPage(path: string, guides: readonly HelpGuide[], limit = 5): HelpGuide[] {
+  const chosen = chosenFor(cleanPath(path))
+    .map((slug) => guides.find((g) => g.slug === slug))
+    .filter((g) => g !== undefined);
+  if (chosen.length) return chosen.slice(0, limit);
   for (let p = cleanPath(path); p && p !== "/"; p = p.slice(0, p.lastIndexOf("/"))) {
     const here = guides.filter((g) => g.href === p);
     const near = guides.filter((g) => g.href !== p && g.pages?.some((x) => pageMatches(x, p)));

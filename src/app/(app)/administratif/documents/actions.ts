@@ -56,7 +56,11 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
       refresh();
       return {
         status: "success",
-        message: r.duplicate ? "Document enregistré. Le même fichier était déjà dans ALTAIR." : "Document enregistré.",
+        message: r.noticeEnded
+          ? "Document enregistré. L'ancienne date de préavis était passée, elle est retirée : indiquez la nouvelle avec « Modifier »."
+          : r.duplicate
+            ? "Document enregistré. Le même fichier était déjà dans ALTAIR."
+            : "Document enregistré.",
       };
     } catch (e) {
       return fail(e);
