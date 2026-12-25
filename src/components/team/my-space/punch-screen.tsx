@@ -105,6 +105,7 @@ export async function PunchScreen({
             {p.phoneEnabled ? (
               <PhonePunch
                 userId={s.user.id}
+                orgId={s.ctx.organizationId}
                 establishmentId={p.establishmentId}
                 next={p.next}
                 zoneRadius={p.zone?.radiusM ?? null}

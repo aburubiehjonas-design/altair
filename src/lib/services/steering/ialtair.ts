@@ -126,7 +126,9 @@ import {
   memeCalcul,
   smicDuJour,
   type Definition,
+  tauxTva,
 } from "@/lib/ialtair/savoir";
+import { temperatureConseillee } from "@/lib/ialtair/froid";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
 import { calculNomme, relance, relire, type Relance } from "@/lib/ialtair/relance";
@@ -195,6 +197,14 @@ const C = schema.aiConversations,
 function venduSeul(texte: string): string | null {
   const [, nom, reste] = /^(?:et )?(?:le |la |les |l )?([a-z]{3,}) (.+)$/.exec(texte) ?? [];
   return nom && reste && seulementPeriode(reste) ? nomDeProduit(nom) : null;
+}
+/** « Prochaine dératisation » : le registre des nuisibles, ou à défaut le document qui porte ce nom. */
+async function nuisiblesOuDocument(d: DemandeVue): Promise<Bloc | Bloc[]> {
+  const registre = await hygiene.nuisibles(d);
+  const mot = /(?<= |^)(?:deratisation|desinsectisation)(?= |$)/.exec(d.ecrit)?.[0];
+  return registre.certitude === "absente" && mot && hasPermission(d.ctx, "compliance.view")
+    ? terrain.documents({ ...d, texte: `prochaine ${mot}` })
+    : registre;
 }
 const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | Bloc[]>>> = {
   ca: finance.ca,
@@ -303,11 +313,13 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
         ? hygiene.rappels(d)
         : demandeHuile(d.texte)
           ? hygiene.huiles(d)
-          : demandeNettoyage(d.texte)
-            ? hygiene.dernierNettoyage(d)
-            : demandeTemperatures(d.texte)
-              ? hygiene.temperatures(d)
-              : terrain.haccp(d),
+          : /(?<= |^)nuisibles(?= |$)/.test(d.texte)
+            ? nuisiblesOuDocument(d)
+            : demandeNettoyage(d.texte)
+              ? hygiene.dernierNettoyage(d)
+              : demandeTemperatures(d.texte)
+                ? hygiene.temperatures(d)
+                : terrain.haccp(d),
   caisse,
   connexions: liaisons.connexions,
   acomptes: liaisons.acomptes,
@@ -327,6 +339,12 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
     // « Quel est le contrat de Yanis ? » : le contrat lui-même, et non la liste des documents à compléter.
     const contrat = demandeContratDe(d.texte) && hasPermission(d.ctx, "team.view") ? await rh.contratDe(d) : null;
     if (contrat) return demandeFinContrat(d.texte) ? rh.finsDeContrat(d) : contrat;
+    // « Quand finit l'essai de Lina ? » : la date de cette personne, et non la liste des échéances.
+    const essai = /(?<= |^)periodes? d essai(?= |$)/.test(d.texte) ? await rh.essaiDe(d) : null;
+    if (essai) return essai;
+    // « Quels papiers manquent pour Yanis ? » : sa fiche, et non les documents de l'établissement.
+    const siens = /(?<= |^)(?:papiers?|documents?|pieces?)(?= |$)/.test(d.texte) ? await rh.papiersDe(d) : null;
+    if (siens) return siens;
     const equipe = demandeEcheancesRh(d.texte) ? await rh.echeancesRh(d) : null;
     // Un titre de séjour n'est que dans les fiches de l'équipe ; un contrat peut aussi être un bail ou une assurance.
     if (equipe && (!/contrats?/.test(d.texte) || /sign/.test(d.texte))) return equipe;
@@ -485,10 +503,24 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/stocks/ecarts", label: "Voir les écarts" },
   },
   {
-    mots: /(?<= |^)affichages? (?:obligatoires?|legal|legaux|reglementaires?)(?= |$)/,
+    mots: /^(?:mais )?(?:non )?(?:c est|ton chiffre est|ta reponse est|le chiffre est|tu dis) (?:faux|pas (?:ca|juste|vrai|bon)|n importe quoi|errone)(?: (?:ton|ta|ce|le|ces) \w+)?$|^(?:tu te trompes?|j ai (?:rien|pas) compris|je (?:n ai |ne )?comprends? (?:rien|pas))$/,
+    titre: "Vérifier une réponse",
+    texte:
+      "Chaque réponse dit d'où vient le chiffre, la période lue et ce qui manque : lisez « À savoir » sous la réponse. Reposez la question avec d'autres mots, par exemple « CA de novembre ». Si le chiffre reste faux, écrivez-le à l'équipe ALTAIR.",
+    lien: { href: "/idees", label: "Écrire à l'équipe ALTAIR" },
+  },
+  {
+    mots: /(?<= |^)(?:quel age|date de naissance|ne en quelle annee|anniversaires? d)(?= |$)/,
+    titre: "Âge d'une personne",
+    texte:
+      "Je ne donne pas l'âge d'une personne : c'est une donnée personnelle. Sa date de naissance est dans sa fiche, ouverte aux comptes qui en ont le droit.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /(?<= |^)affichages? (?:obligatoires?|legal|legaux|reglementaires?)(?= |$)|(?<= |^)(?:dois|doit|faut)(?: (?:je|on|il|t il))? (?:obligatoirement )?afficher(?= |$)|(?<= |^)(?:quoi|qu est ce qu(?: il|on| on)?) (?:\w+ ){0,3}afficher(?= |$)|(?<= |^)obligatoires? (?:a |d )afficher(?= |$)/,
     titre: "Affichage obligatoire",
     texte:
-      "Je ne vérifie pas ici ce qui est affiché au mur. La page Affichage prépare chaque panneau avec les informations de votre restaurant, prêt à imprimer.",
+      "La liste de vos affichages obligatoires est dans la page Affichage. Je ne vérifie pas ici ce qui est affiché au mur. Cette page prépare chaque panneau avec les informations de votre restaurant, prêt à imprimer.",
     lien: { href: "/administratif/affichage", label: "Voir l'affichage" },
   },
   {
@@ -2147,7 +2179,11 @@ export async function repondre(
       ? null
       : demandeSmic(l.texte) || heuresDuSmic(l.texte)
         ? smicDuJour(today, heuresDuSmic(l.texte))
-        : (jourFerie(l.texte) ?? vacancesScolaires(l.texte, today) ?? definir(l.texte));
+        : (jourFerie(l.texte) ??
+          vacancesScolaires(l.texte, today) ??
+          temperatureConseillee(l.texte) ??
+          tauxTva(l.texte) ??
+          definir(l.texte));
   if (def) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
@@ -2470,7 +2506,10 @@ export async function repondre(
       ? tousSites.filter((s) => s.id === choisi)
       : tousSites;
 
-  if (personnes?.inconnu && (!sujets.length || sujets.some((x) => SUR_UNE_PERSONNE.has(x))))
+  if (
+    personnes?.inconnu &&
+    (!sujets.length || sujets.some((x) => SUR_UNE_PERSONNE.has(x)) || / d essai de /.test(l.texte))
+  )
     return refuser(
       bloc({
         sujet: "incompris",

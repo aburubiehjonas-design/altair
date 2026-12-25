@@ -23,6 +23,7 @@ import {
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -56,7 +57,7 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
   const file = f.get("photo");
   let id: string;
   try {
-    const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+    const photo = file instanceof File && file.size > 0 ? await octetsRecus(file) : null;
     id = (
       await reportIssue(
         s.ctx,
@@ -145,9 +146,7 @@ export async function cancelInterventionAction(_p: FormState, f: FormData): Prom
 
 async function fileOf(f: FormData, key: string) {
   const v = f.get(key);
-  return v instanceof File && v.size > 0
-    ? { bytes: new Uint8Array(await v.arrayBuffer()), name: v.name || null }
-    : null;
+  return v instanceof File && v.size > 0 ? { bytes: await octetsRecus(v), name: v.name || null } : null;
 }
 const euros = (v: string | null) => (v ? formatEUR(Money.of(v)) : null);
 

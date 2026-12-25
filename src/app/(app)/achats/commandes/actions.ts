@@ -44,6 +44,7 @@ import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { asForm } from "@/lib/web/action-args";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { logged } from "@/lib/fallback";
 
 export type OrderState = {
@@ -294,7 +295,7 @@ export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promi
       r = await scanDeliveryNote(
         s.ctx,
         id,
-        new Uint8Array(await file.arrayBuffer()),
+        await octetsRecus(file),
         undefined,
         undefined,
         str(f, "redressee") === "1",

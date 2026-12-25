@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import {
   convertWithMapping,
@@ -70,6 +70,7 @@ async function findBySignature(ctx: AccessContext, signature: string, dbx: DB) {
 
 export async function deleteImportProfile(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.import");
+  if (!isUuid(id)) throw new ImportProfileError("Profil introuvable.", { code: "introuvable" });
   const P = schema.salesImportProfiles;
   const [p] = await dbx
     .select()

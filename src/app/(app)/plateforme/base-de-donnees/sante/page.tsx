@@ -41,19 +41,14 @@ export default async function DatabaseHealthPage() {
           <CardTitle hint="Mesurées maintenant sur la base en ligne. Les mêmes règles sont vérifiées par un test avant chaque mise à jour : une nouvelle table qui ne les respecte pas est refusée.">
             {`Santé et homogénéité · ${ok}/${h.rules.length} règles respectées`}
           </CardTitle>
-          <ul className="grid gap-3" data-db-rules>
+          <ul className="grid gap-x-6 lg:grid-cols-2" data-db-rules>
             {h.rules.map((r) => {
               const [Icon, color, label] = ICON[r.tone];
               return (
-                <li
-                  key={r.key}
-                  className="flex gap-3 rounded-xl border border-border p-4"
-                  data-rule={r.key}
-                  data-tone={r.tone}
-                >
+                <li key={r.key} className="flex gap-3 border-b border-border py-3" data-rule={r.key} data-tone={r.tone}>
                   <Icon className={`mt-0.5 size-5 shrink-0 ${color}`} aria-hidden />
                   <div className="min-w-0">
-                    <p className="font-semibold text-fg">
+                    <p className="text-sm font-semibold text-fg">
                       {r.label}{" "}
                       <span className={`text-meta font-medium ${color}`}>
                         · {label}
@@ -70,13 +65,21 @@ export default async function DatabaseHealthPage() {
             })}
           </ul>
           <p className="mt-4 text-sm text-muted">
-            {num(h.personal)} colonnes personnelles et {num(h.secret)} colonnes secrètes repérées par leur nom. Tables
-            partagées hors cloisonnement, toujours filtrées par les services :{" "}
-            {Object.entries(RLS_EXEMPT)
-              .map(([t, why]) => `${t} (${why})`)
-              .join(" ; ")}
-            .
+            {num(h.personal)} colonnes personnelles et {num(h.secret)} colonnes secrètes repérées par leur nom.
           </p>
+          <details className="mt-1 text-sm" data-db-exempt>
+            <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
+              {Object.keys(RLS_EXEMPT).length} tables partagées hors cloisonnement, toujours filtrées par les services
+            </summary>
+            <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {Object.entries(RLS_EXEMPT).map(([t, why]) => (
+                <div key={t}>
+                  <dt className="font-mono text-xs font-semibold text-fg">{t}</dt>
+                  <dd className="text-muted">{why}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
         </Card>
         <Card data-db-guard>
           <CardTitle hint="Chaque nuit à partir de 4 h : cloisonnement de chaque table d'un restaurant, rôle d'isolation, registres impossibles à modifier ou à effacer, délai des requêtes, croissance des tables. Une protection abîmée déclenche l'alerte par e-mail (signal de vie) et la supervision.">
@@ -174,13 +177,22 @@ export default async function DatabaseHealthPage() {
             {speed.unusedTotal.count ? `, ${bytes(speed.unusedTotal.bytes)}` : ""})
           </h3>
           {speed.unusedIndexes.length ? (
-            <p className="break-all font-mono text-xs text-muted" data-db-unused-indexes>
-              {speed.unusedIndexes
-                .slice(0, 20)
-                .map((i) => `${i.index} (${bytes(i.bytes)})`)
-                .join(", ")}
-              {speed.unusedTotal.count > 20 ? `, et ${num(speed.unusedTotal.count - 20)} autres plus petits` : ""}
-            </p>
+            <div data-db-unused-indexes>
+              <IndexList list={speed.unusedIndexes.slice(0, INDEXES_SHOWN)} />
+              {speed.unusedIndexes.length > INDEXES_SHOWN ? (
+                <details className="text-sm">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
+                    Voir les {speed.unusedIndexes.length - INDEXES_SHOWN} suivants
+                  </summary>
+                  <IndexList list={speed.unusedIndexes.slice(INDEXES_SHOWN)} />
+                </details>
+              ) : null}
+              {speed.unusedTotal.count > speed.unusedIndexes.length ? (
+                <p className="mt-1 text-sm text-muted">
+                  Et {num(speed.unusedTotal.count - speed.unusedIndexes.length)} autres plus petits.
+                </p>
+              ) : null}
+            </div>
           ) : (
             <p className="text-sm text-muted">Aucun.</p>
           )}
@@ -220,25 +232,17 @@ export default async function DatabaseHealthPage() {
             Consultations de la base
           </CardTitle>
           {views.length ? (
-            <table className={tableClass}>
-              <caption className="sr-only">Dernières fiches de table ouvertes</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Quand</th>
-                  <th scope="col">Qui</th>
-                  <th scope="col">Table</th>
-                </tr>
-              </thead>
-              <tbody>
-                {views.map((v, i) => (
-                  <tr key={i}>
-                    <td>{dateTimeFr(v.at)}</td>
-                    <td>{v.who ?? "Compte supprimé"}</td>
-                    <td className="font-mono text-xs">{v.table}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <>
+              <ViewList list={views.slice(0, VIEWS_SHOWN)} />
+              {views.length > VIEWS_SHOWN ? (
+                <details className="text-sm">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
+                    Voir les {views.length - VIEWS_SHOWN} précédentes
+                  </summary>
+                  <ViewList list={views.slice(VIEWS_SHOWN)} />
+                </details>
+              ) : null}
+            </>
           ) : (
             <p className="text-sm text-muted">Aucune fiche ouverte pour l&apos;instant.</p>
           )}
@@ -280,5 +284,36 @@ function QueryTable({ caption, list }: { caption: string; list: SlowQuery[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Index montrés d'abord : les plus gros, les seuls qui pèsent vraiment. */
+const INDEXES_SHOWN = 6;
+function IndexList({ list }: { list: { table: string; index: string; bytes: number }[] }) {
+  return (
+    <ul className="grid gap-x-6 sm:grid-cols-2">
+      {list.map((i) => (
+        <li key={i.index} className="flex items-baseline justify-between gap-3 border-b border-border py-1.5">
+          <span className="min-w-0 font-mono text-xs text-fg wrap-anywhere">{i.index}</span>
+          <span className="shrink-0 text-sm tabular-nums text-muted">{bytes(i.bytes)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const VIEWS_SHOWN = 8;
+function ViewList({ list }: { list: Awaited<ReturnType<typeof dbViews>> }) {
+  return (
+    <ul className="divide-y divide-border" data-db-views>
+      {list.map((v, i) => (
+        <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
+          <span className="min-w-0 font-mono text-xs font-semibold text-fg wrap-anywhere">{v.table}</span>
+          <span className="text-muted">
+            {v.who ?? "Compte supprimé"} · {dateTimeFr(v.at)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

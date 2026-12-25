@@ -76,12 +76,13 @@ export default async function AidePage({
     const hits = searchHelp(q, guides);
     // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
     const app = storeAppFromUserAgent((await headers()).get("user-agent"));
-    const pages = search
-      ? (
-          searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
-          []
-        ).filter((p) => !app || storeAppAllows(app, p.href))
-      : [];
+    const pages =
+      search && !(hits.offTopic && q.includes(" "))
+        ? (
+            searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)
+              ?.items ?? []
+          ).filter((p) => !app || storeAppAllows(app, p.href))
+        : [];
     const other = hits.missing ? null : await otherModuleGuide(s, q, guides);
     const chooses =
       other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
@@ -172,6 +173,12 @@ export default async function AidePage({
           <CardTitle hint="L'équipe ALTAIR lit votre question et vous répond ici.">
             {none ? `Rien trouvé pour « ${q} »` : "Ce n'est pas ce que vous cherchez ?"}
           </CardTitle>
+          {none && hits.offTopic && (
+            <p className="mb-3 text-body text-fg" data-help-off-topic>
+              L&apos;aide répond aux questions sur ALTAIR et votre restaurant : planning, achats, hygiène, factures,
+              avis… Essayez avec d&apos;autres mots.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Link href={ask} className={buttonClass(none ? "primary" : "secondary")} data-help-ask>
               Poser cette question

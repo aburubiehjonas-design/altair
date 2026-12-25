@@ -7,7 +7,7 @@
  */
 import { nomFichier } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -40,6 +40,7 @@ import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { siLibre } from "@/lib/db/verrou";
 
 export class DpaeError extends DomainError {}
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -423,13 +424,11 @@ export async function sendDpae(
   const anomalies = dpaeXmlCheck(input2, todayParis());
   if (anomalies.length) throw new DpaeError(`À compléter avant l'envoi : ${anomalies.map((a) => a.message).join(" ")}`);
   const file = latin1Bytes(buildDpaeXml(input2, { test: transport.test, today: todayParis() }));
-  // Un seul envoi à la fois par contrat (audit du 17/12/2026, RH-12) : verrou Postgres pris pour la durée de l'envoi ;
-  // un double clic ou un second onglet reçoit un refus au lieu d'envoyer une seconde DPAE.
-  const result = await dbx.transaction(async (tx) => {
-    const [lock] = (await tx.execute(sql`SELECT pg_try_advisory_xact_lock(hashtext(${`dpae:${c.id}`})) AS ok`))
-      .rows as { ok: boolean }[];
-    if (!lock?.ok) throw new DpaeError("Une DPAE est en cours d'envoi pour ce contrat : patientez quelques secondes.");
-    const last = await lastSendOf(tx, ctx.organizationId, c.id);
+  // Un seul envoi à la fois par contrat (audit du 17/12/2026, RH-12) : un double clic ou un second onglet reçoit un refus au
+  // lieu d'envoyer une seconde DPAE. Le verrou vit hors du pool (C12-052) : l'URSSAF peut mettre 50 secondes à répondre, et la
+  // connexion gardée pendant ce temps manquait aux pages des autres personnes.
+  const envoi = await siLibre(`dpae:${c.id}`, async () => {
+    const last = await lastSendOf(dbx, ctx.organizationId, c.id);
     if (last && !last.test && last.result === "en_attente")
       throw new DpaeError("Une DPAE est déjà partie pour ce contrat : son accusé de réception arrive dans le dossier.");
     let r;
@@ -440,7 +439,7 @@ export async function sendDpae(
       if (err instanceof DpaeApiError) throw new DpaeError(err.message);
       throw err;
     }
-    await writeAudit(tx, {
+    await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "dpae.send",
@@ -450,6 +449,8 @@ export async function sendDpae(
     });
     return r;
   });
+  if (!envoi.pris) throw new DpaeError("Une DPAE est en cours d'envoi pour ce contrat : patientez quelques secondes.");
+  const result = envoi.valeur;
   if (!result.accepted) return { accepted: false, test: transport.test, fluxId: result.fluxId, registered: false };
   // La DPAE envoyée, rangée dans le dossier (non visible du salarié).
   const bytes = await renderPdf(

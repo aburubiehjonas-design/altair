@@ -207,6 +207,19 @@ export function formatMinutes(m: number): string {
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 
+/** Tâches montrées d'abord dans un niveau qui n'est pas urgent. */
+export const TASKS_FIRST = 5;
+
+/**
+ * Au-delà de cinq, la suite d'un niveau se déplie d'un toucher : 16 tâches faisaient presque cinq écrans de téléphone (tour 40).
+ * L'urgent reste toujours entier, et un repli ne cache jamais une seule tâche.
+ */
+export function foldTasks<T>(level: TodoLevel, list: readonly T[]): { first: readonly T[]; rest: readonly T[] } {
+  return level === "urgent" || list.length <= TASKS_FIRST + 1
+    ? { first: list, rest: [] }
+    : { first: list.slice(0, TASKS_FIRST), rest: list.slice(TASKS_FIRST) };
+}
+
 /* ── RH : alertes « À surveiller » (src/lib/team/rh.ts) ───────────────────── */
 
 /** Durée estimée par type d'alerte RH (préfixe de la clé). */
@@ -222,8 +235,20 @@ const RH_MINUTES: Record<string, number> = {
   bande: 10,
   signatures: 2,
 };
-/** Libellé du bouton : plus parlant que le « Fiche » ou « Voir » de la page RH. */
+/** Libellé du bouton : ce qu'il y a à faire, pas le nom de la page (« Fiche », « Congés », « Émargement »). Clé entière d'abord. */
 const RH_ACTION: Record<string, string> = {
+  essai: "Décider",
+  sejour: "Vérifier",
+  autorisation: "Vérifier",
+  cdd: "Préparer",
+  retour: "Informer",
+  "cp-a-confirmer": "Confirmer",
+  "cp-n1": "Planifier",
+  bande: "Régler",
+  "planning-alertes": "Regarder",
+  "heures-a-confirmer": "Confirmer",
+  "pointages-a-valider": "Valider",
+  visite: "Convoquer",
   dpae: "Déclarer",
   entretien: "Planifier",
   signatures: "Voir",
@@ -243,7 +268,7 @@ export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
     amount: null,
     minutes: RH_MINUTES[kind] ?? 5,
     href: item.href,
-    action: RH_ACTION[kind] ?? item.action,
+    action: RH_ACTION[item.key] ?? RH_ACTION[kind] ?? item.action,
   };
 }
 

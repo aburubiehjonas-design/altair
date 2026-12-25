@@ -1,3 +1,4 @@
+import { RECENT_ORDERS, moreOrders, ordersShown } from "@/lib/purchasing/order-history";
 import { trouveMots } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -53,8 +54,6 @@ const heading = (iso: string, today: string) =>
     : (iso.slice(0, 4) !== today.slice(0, 4) ? HEADING_YEAR : HEADING)
         .format(new Date(`${iso}T12:00:00Z`))
         .replace(/^./, (c) => c.toUpperCase());
-/** Commandes affichées par défaut (les plus récentes) ; « Voir toutes les commandes » ou une recherche les affiche toutes. */
-const RECENT_ORDERS = 100;
 
 /** Historique des commandes (v0.196) : toutes les commandes, classées par date de commande, avec onglets d'état et recherche. */
 export default async function OrdersPage({
@@ -68,18 +67,19 @@ export default async function OrdersPage({
   const status = typeof sp.statut === "string" && TABS.some((t) => t.key === sp.statut) ? sp.statut : "";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
   const showAll = sp.tout === "1" || !!q;
+  const shown = ordersShown(sp.n);
   const [all, counts, templates, logos] = await Promise.all([
     listOrders(s.ctx, scope.establishmentIds, {
       status: status || undefined,
       byDate: true,
-      limit: showAll ? undefined : RECENT_ORDERS + 1,
+      limit: showAll ? undefined : shown + 1,
     }),
     orderCounts(s.ctx, scope.establishmentIds),
     listOrderTemplates(s.ctx, scope.establishmentIds),
     suppliersWithLogo(s.ctx),
   ]);
-  const truncated = !showAll && all.length > RECENT_ORDERS;
-  const listed = truncated ? all.slice(0, RECENT_ORDERS) : all;
+  const truncated = !showAll && all.length > shown;
+  const listed = truncated ? all.slice(0, shown) : all;
   // Commandes qui ne sont pas parties chez le fournisseur (AC-01, AC-02) : « À transmettre » ou « E-mail non parti ».
   const mails = await orderMailStates(
     s.ctx,
@@ -206,7 +206,7 @@ export default async function OrdersPage({
                     o.number ?? (o.approvalRequestedAt ? "À valider" : "Brouillon"),
                     isCostCenter(o.costCenter) ? COST_CENTER_LABELS[o.costCenter] : null,
                     `${lineCount} référence${lineCount > 1 ? "s" : ""}`,
-                    scope.establishments.length > 1 ? establishmentName : null,
+                    scope.establishments.length > 1 && scope.selection === "all" ? establishmentName : null,
                   ]
                     .filter(Boolean)
                     .join(" · "),
@@ -247,15 +247,19 @@ export default async function OrdersPage({
             }))}
           />
           {truncated && (
-            <p className="text-center">
+            <div className="space-y-2 text-center">
+              <p className="text-meta text-muted">
+                {shown} commandes affichées sur {count[status]}
+              </p>
               <Link
-                href={`${qs(status)}${qs(status).includes("?") ? "&" : "?"}tout=1`}
+                href={`${qs(status)}${qs(status).includes("?") ? "&" : "?"}n=${shown + RECENT_ORDERS}`}
+                scroll={false}
                 className={buttonClass("secondary", "sm")}
                 data-orders-more
               >
-                Voir toutes les commandes
+                {moreOrders(shown, count[status] ?? 0)}
               </Link>
-            </p>
+            </div>
           )}
         </div>
       )}

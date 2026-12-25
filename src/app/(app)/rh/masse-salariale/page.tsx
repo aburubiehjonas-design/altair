@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
@@ -219,7 +220,7 @@ export default async function RhPayrollPage({
                 Comparé à l&apos;an dernier
               </CardTitle>
               {data.compared ? (
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Indicateur</th>
@@ -240,7 +241,7 @@ export default async function RhPayrollPage({
                         </tr>
                       ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               ) : (
                 <p className="text-sm text-muted">
                   La période commence aujourd&apos;hui : la comparaison démarre demain, avec une première journée

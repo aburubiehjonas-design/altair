@@ -107,40 +107,38 @@ export default async function NotorieteGooglePage() {
             Recherches visées
           </CardTitle>
           <PhoneFold label={`Voir les ${KEYWORDS.length} recherches`}>
-            <div className="grid gap-5">
+            <div className="gap-x-6 lg:columns-2">
               {segments.map((seg) => {
                 const list = KEYWORDS.filter((k) => k.segment === seg);
                 if (list.length === 0) return null;
                 return (
-                  <section key={seg}>
+                  <section key={seg} className="mb-5 break-inside-avoid">
                     <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
                       {SEGMENT_LABEL[seg]}
                     </h3>
                     <ul className="divide-y divide-border rounded-lg border border-border">
                       {list.map((k) => (
-                        <li
-                          key={k.query}
-                          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0 px-3 py-2"
-                        >
-                          <span className="text-sm font-medium text-fg">« {k.query} »</span>
-                          <span className="flex items-center gap-3 text-sm">
+                        <li key={k.query} className="flex items-center justify-between gap-3 px-3 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium text-fg">« {k.query} »</span>
                             <Link
                               href={k.page}
                               target="_blank"
-                              className="inline-flex min-h-11 items-center text-muted hover:text-fg lg:min-h-0"
+                              className="inline-flex min-h-6 items-center text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
                             >
                               {PAGE_LABEL[k.page] ?? k.page}
                             </Link>
-                            <a
-                              href={googleSearchUrl(k.query)}
-                              target="_blank"
-                              rel="noopener"
-                              className="inline-flex min-h-11 items-center gap-1 font-medium text-accent hover:underline lg:min-h-0"
-                            >
-                              Voir
-                              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                            </a>
                           </span>
+                          <a
+                            href={googleSearchUrl(k.query)}
+                            target="_blank"
+                            rel="noopener"
+                            aria-label={`Voir « ${k.query} » dans Google`}
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline"
+                          >
+                            Voir
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                          </a>
                         </li>
                       ))}
                     </ul>

@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -189,7 +190,7 @@ export default async function RhControlePage({
                     <p className="flex items-center gap-2 font-semibold">
                       <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[g.worst])} />
                       {g.piece.label}
-                      <span className="font-normal text-muted">· {g.list.length}</span>
+                      <span className="whitespace-nowrap font-normal text-muted">· {g.list.length}</span>
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {g.list.map((x) => (
@@ -219,7 +220,7 @@ export default async function RhControlePage({
               <p className="text-sm text-muted">Aucun salarié sur la période.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <PhoneTable compact className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-muted">
                       <th className="py-2 pr-3 font-medium">Salarié</th>
@@ -253,7 +254,7 @@ export default async function RhControlePage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             )}
           </Card>

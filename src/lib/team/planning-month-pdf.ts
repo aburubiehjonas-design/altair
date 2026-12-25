@@ -4,6 +4,7 @@
  * code coloré pour une absence (« AM » arrêt maladie, « CP » congé payé…), « - » hors contrat. Légende en bas de page.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { souffleur } from "@/lib/web/souffleur";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
@@ -123,7 +124,7 @@ export function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   return (t: string) =>
     [...pdfCompose(t).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—−]/g, "-")]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
+      .map((c) => (charset.has(c.codePointAt(0)!) || canDraw(font, c) ? c : pdfFallback(c, charset)))
       .join("");
 }
 /** Découpe un texte en lignes d'au plus `width` points. */
@@ -132,7 +133,7 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
   let cur = "";
   for (const w of text.split(/\s+/)) {
     const next = cur ? `${cur} ${w}` : w;
-    if (cur && font.widthOfTextAtSize(next, size) > width) {
+    if (cur && textWidth(font, next, size) > width) {
       out.push(cur);
       cur = w;
     } else cur = next;
@@ -141,9 +142,9 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
   return out;
 }
 export function fit(text: string, font: PDFFont, size: number, width: number) {
-  if (font.widthOfTextAtSize(text, size) <= width) return text;
+  if (textWidth(font, text, size) <= width) return text;
   let t = text;
-  while (t.length > 1 && font.widthOfTextAtSize(`${t}...`, size) > width) t = t.slice(0, -1);
+  while (t.length > 1 && textWidth(font, `${t}...`, size) > width) t = t.slice(0, -1);
   return `${t}...`;
 }
 
@@ -258,6 +259,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   doc.setAuthor("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, p, reg, bold);
   const clean = cleaner(reg);
   const W = 841.89,
     H = 595.28,
@@ -275,9 +277,9 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       font = o.font ?? reg;
     let s = clean(t);
     if (o.width) s = fit(s, font, size, o.width);
-    const w = font.widthOfTextAtSize(s, size);
+    const w = textWidth(font, s, size);
     const dx = o.width && o.align === "center" ? (o.width - w) / 2 : o.width && o.align === "right" ? o.width - w : 0;
-    pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
+    drawText(pg, s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
 
   const {
@@ -502,7 +504,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
         const fg = c.half && c.style === "work" ? INK : hex(st.fg);
         const tf = c.style === "work" ? reg : bold;
         let ts = c.text.length > 3 ? 5.8 : 7;
-        while (ts > 4.2 && tf.widthOfTextAtSize(clean(c.text), ts) > cellW - 1) ts -= 0.2;
+        while (ts > 4.2 && textWidth(tf, clean(c.text), ts) > cellW - 1) ts -= 0.2;
         put(pg, c.text, xDay(i), y - rowH + 4.6, {
           size: ts,
           font: c.style === "work" ? reg : bold,

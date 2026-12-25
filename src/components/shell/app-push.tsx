@@ -4,7 +4,7 @@ import { BellRing, X } from "lucide-react";
 import { saveNativePushAction } from "@/app/(app)/notifications/actions";
 import { saveTabletPushAction } from "@/app/tablette/actions";
 import { registerDevice } from "@/lib/notify/android-channels";
-import { safeNotificationHref } from "@/lib/notify/notification-href";
+import { safeNotificationHref, withNotice } from "@/lib/notify/notification-href";
 
 /**
  * Notifications des applications des stores (v0.414, APP-003 de l'audit du 13/12/2026).
@@ -80,16 +80,21 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
       p.push.addListener("pushNotificationActionPerformed", (a) => {
         const data = (a as { notification?: { data?: { href?: unknown; notice?: unknown } } }).notification?.data;
         const href = safeNotificationHref(data?.href);
-        const open = () => {
-          if (href) window.location.assign(href);
+        const open = (to: string | null) => {
+          if (to) window.location.assign(to);
         };
-        if (typeof data?.notice !== "string") return open();
+        const notice = data?.notice;
+        if (typeof notice !== "string") return open(href);
         // Touchée = lue dans la cloche ; la page s'ouvre au bout d'une demi-seconde, même sans réponse.
-        const read = fetch(`/api/notifications/lue?n=${encodeURIComponent(data.notice)}`, {
+        const read = fetch(`/api/notifications/lue?n=${encodeURIComponent(notice)}`, {
           method: "POST",
           keepalive: true,
         }).catch(() => undefined);
-        void Promise.race([read, new Promise((r) => setTimeout(r, 500))]).then(open);
+        void Promise.race([read, new Promise((r) => setTimeout(r, 500))]).then((res) => {
+          // Déconnecté (C16-132) : l'adresse garde l'alerte, elle sera lue après la connexion.
+          const out = res instanceof Response && res.status === 401;
+          open(out && href ? withNotice(href, notice) : href);
+        });
       }),
     ];
     void p.push

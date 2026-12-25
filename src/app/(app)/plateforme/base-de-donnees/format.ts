@@ -24,3 +24,41 @@ export const CHANNEL: Record<string, string> = {
   api: "API",
   import: "Import",
 };
+/** Le même canal en un mot, pour les listes serrées (le libellé complet reste sur la page Sources). */
+export const CHANNEL_SHORT: Record<string, string> = {
+  web: "Site",
+  systeme: "Automatique",
+  planificateur: "Automatique",
+  assistance: "Assistance",
+  tablette: "Tablette",
+  api: "API",
+  import: "Import",
+};
+
+const TYPES: Record<string, string> = {
+  uuid: "Identifiant",
+  text: "Texte",
+  "character varying": "Texte",
+  integer: "Nombre entier",
+  bigint: "Nombre entier",
+  smallint: "Nombre entier",
+  numeric: "Nombre exact",
+  "double precision": "Nombre",
+  real: "Nombre",
+  boolean: "Oui ou non",
+  date: "Date",
+  "timestamp with time zone": "Date et heure",
+  "timestamp without time zone": "Date et heure",
+  "time without time zone": "Heure",
+  jsonb: "Données groupées",
+  json: "Données groupées",
+  ARRAY: "Liste",
+  bytea: "Fichier",
+  inet: "Adresse réseau",
+};
+/** Type PostgreSQL d'une colonne, en mots. Un type propre à ALTAIR est une liste de choix fermée. */
+export const typeFr = (type: string) => TYPES[type.replace(/\(.*\)$/, "")] ?? "Choix dans une liste";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Un identifiant de 36 caractères n'apprend rien de plus que ses 8 premiers : la valeur entière reste au survol. */
+export const shortCell = (v: string) => (UUID.test(v) ? `${v.slice(0, 8)}…` : v);
