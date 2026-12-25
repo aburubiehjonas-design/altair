@@ -22,16 +22,23 @@ import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people
 import { assertDbAdmin, readOnly } from "@/lib/services/platform/db-explorer";
 import { auditChannel } from "@/lib/services/platform/data-room";
 
-type Dim = { key: string; label: string; expr: SQL; display?: (v: string) => string };
+/** Colonnes du journal lues par une dimension ou une mesure, en plus de l'organisation et de la date. */
+type Column = "establishment_id" | "entity_type" | "action" | "source" | "user_id";
+type Dim = { key: string; label: string; expr: SQL; cols?: Column[]; display?: (v: string) => string };
 /** `input` : valeur lue sur chaque ligne ; `agg` : agrégat appliqué à la colonne `mi` de la sous-requête. */
-type Measure = { key: string; label: string; input: SQL; agg: SQL; kind: "nombre" | "euros" | "heures" };
+type Measure = {
+  key: string;
+  label: string;
+  input: SQL;
+  cols?: Column[];
+  agg: SQL;
+  kind: "nombre" | "euros" | "heures";
+};
 type Subject = {
   key: string;
   label: string;
   hint: string;
   from: SQL;
-  date: SQL;
-  org: SQL;
   dims: Dim[];
   measures: Measure[];
 };
@@ -78,6 +85,7 @@ const common = (date: SQL): Dim[] => [
     key: "etablissement",
     label: "Restaurant",
     expr: sql`coalesce(e.name || ${SEP}::text || e.id::text, 'Sans restaurant')`,
+    cols: ["establishment_id"],
     display: named,
   },
 ];
@@ -113,30 +121,31 @@ function subjects(entityDomain: SQL): Subject[] {
       key: "activite",
       label: "Activité (journal)",
       hint: "Chaque écriture inscrite au journal « qui a fait quoi ».",
-      from: sql`audit_log l LEFT JOIN organizations o ON o.id = l.organization_id LEFT JOIN establishments e ON e.id = l.establishment_id
+      from: sql`l LEFT JOIN organizations o ON o.id = l.organization_id LEFT JOIN establishments e ON e.id = l.establishment_id
         LEFT JOIN memberships m ON m.user_id = l.user_id AND m.organization_id = l.organization_id ${tabletPeopleJoin("l")}`,
-      date: auditDate,
-      org: sql`l.organization_id`,
       dims: [
         ...common(auditDate),
-        { key: "domaine", label: "Domaine", expr: entityDomain },
+        { key: "domaine", label: "Domaine", expr: entityDomain, cols: ["entity_type"] },
         {
           key: "action",
           label: "Action",
           expr: sql`split_part(l.action, '.', array_length(string_to_array(l.action, '.'), 1))`,
+          cols: ["action"],
           display: (v) => VERB[v] ?? v,
         },
-        { key: "type", label: "Type de fiche", expr: sql`l.entity_type` },
+        { key: "type", label: "Type de fiche", expr: sql`l.entity_type`, cols: ["entity_type"] },
         {
           key: "canal",
           label: "Canal",
           expr: sql`coalesce(${auditChannel("l")}, 'non précisé')`,
+          cols: ["source"],
           display: (v) => CUBE_CHANNEL[v] ?? v,
         },
         {
           key: "role",
           label: "Rôle",
           expr: sql`coalesce(m.role::text, CASE WHEN tp.id IS NULL THEN 'aucun' ELSE 'tablette' END)`,
+          cols: ["user_id"],
           display: (v) =>
             ROLE_LABEL[v as Role] ??
             (v === "aucun" ? "Système ou plateforme" : v === "tablette" ? "Tablette partagée" : v),
@@ -144,7 +153,14 @@ function subjects(entityDomain: SQL): Subject[] {
       ],
       measures: [
         { key: "evenements", label: "Écritures", input: sql`1`, agg: sql`coalesce(sum(x.n), 0)`, kind: "nombre" },
-        { key: "personnes", label: "Personnes", input: personOf("l"), agg: sql`count(DISTINCT x.mi)`, kind: "nombre" },
+        {
+          key: "personnes",
+          label: "Personnes",
+          input: personOf("l"),
+          cols: ["user_id"],
+          agg: sql`count(DISTINCT x.mi)`,
+          kind: "nombre",
+        },
       ],
     },
   ];
@@ -218,6 +234,19 @@ const TYPES_DU_JOURNAL = sql`
   )
   SELECT t FROM s UNION SELECT t FROM p`;
 
+/** Débuts des mois ou des jours de Paris, du premier jour à aujourd'hui. */
+export function periodStarts(firstDay: string, today: string, step: "mois" | "jour"): string[] {
+  const out: string[] = [];
+  const [y, m, d] = firstDay.split("-").map(Number) as [number, number, number];
+  for (let i = 0; ; i++) {
+    const at = new Date(step === "mois" ? Date.UTC(y, m - 1 + i, 1) : Date.UTC(y, m - 1, d + i))
+      .toISOString()
+      .slice(0, 10);
+    if (at > today) return out;
+    out.push(parisInstant(at, "00:00").toISOString());
+  }
+}
+
 /** Calcule le cube : cellules, totaux de ligne, de colonne et général (tous par PostgreSQL). */
 export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb, now: Date = new Date()) {
   await assertDbAdmin(userId, dbx);
@@ -225,8 +254,8 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
     // Domaine d'un type du journal : petite liste lue en base, traduite ici, puis passée en paramètres. Seulement
     // quand le domaine est affiché (C12-043).
     const ask = subjects(sql``).find((x) => x.key === q.sujet) ?? subjects(sql``)[0]!;
-    const used = [chooseRow(ask, q), chooseColumn(ask, q)];
-    const types = used.some((d) => d.key === "domaine")
+    const asked = [chooseRow(ask, q), chooseColumn(ask, q)];
+    const types = asked.some((d) => d.key === "domaine")
       ? ((await tx.execute(TYPES_DU_JOURNAL)).rows as { t: string }[])
       : [];
     const entityDomain = types.length
@@ -245,19 +274,32 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
     const [year, monthNo] = todayParis(now).split("-").map(Number) as [number, number];
     const firstDay = new Date(Date.UTC(year, monthNo - months, 1)).toISOString().slice(0, 10);
     const since = parisInstant(firstDay, "00:00");
-    const conds: SQL[] = [
-      WHERE[s.key]!,
-      sql`${s.date} >= ${since.toISOString()}::timestamptz`,
-      sql`${s.date} <= ${now.toISOString()}::timestamptz`,
-      sql`(o.id IS NULL OR o.is_demo = false)`,
-    ];
-    if (q.org && UUID.test(q.org)) conds.push(sql`${s.org} = ${q.org}::uuid`);
+    const conds: SQL[] = [WHERE[s.key]!, sql`(o.id IS NULL OR o.is_demo = false)`];
+    // Le journal est d'abord réduit à ses colonnes utiles, avec le nombre de lignes semblables, et la date ramenée au début de
+    // son mois ou de son jour de Paris. Les noms, rôles et domaines ne sont cherchés qu'ensuite, sur quelques milliers de
+    // lignes : avec quatre millions de lignes la page dépassait les 5 secondes accordées et ne s'ouvrait plus (C12-012).
+    const dims = [rowDim, colDim];
+    const starts = periodStarts(firstDay, todayParis(now), dims.some((d) => d.key === "jour") ? "jour" : "mois");
+    const read = new Set<Column>([...dims.flatMap((d) => d.cols ?? []), ...(measure.cols ?? [])]);
+    const column = (c: Column) =>
+      read.has(c) ? sql`g.${sql.raw(c)}` : sql.raw(`NULL::${c.endsWith("_id") ? "uuid" : "text"} AS ${c}`);
+    const raw = sql.join(
+      [sql`organization_id`, ...[...read].map((c) => sql.raw(c)), sql`width_bucket(created_at, b.starts)`],
+      sql`, `,
+    );
+    const oneOrg = q.org && UUID.test(q.org) ? sql`AND organization_id = ${q.org}::uuid` : sql``;
     // Sous-requête : les dimensions deviennent des colonnes nommées (a, b), regroupées ensuite par GROUPING SETS. Les lignes
     // semblables y sont d'abord réunies (n = leur nombre) : trier des millions de lignes dépassait les 5 secondes (C12-043).
+    await tx.execute(sql`SET LOCAL work_mem = '64MB'`);
     const res = (
       await tx.execute(sql`
+      WITH b AS (SELECT ${sql.param(starts)}::timestamptz[] AS starts),
+      l AS (SELECT g.organization_id, ${sql.join((["establishment_id", "entity_type", "action", "source", "user_id"] as const).map(column), sql`, `)}, b.starts[g.k] AS created_at, g.c
+        FROM (SELECT ${raw} AS k, count(*) AS c FROM audit_log, b
+          WHERE created_at >= ${since.toISOString()}::timestamptz AND created_at <= ${now.toISOString()}::timestamptz ${oneOrg}
+          GROUP BY ${sql.raw(Array.from({ length: read.size + 2 }, (_, i) => i + 1).join(", "))}) g, b)
       SELECT x.a, x.b, (${measure.agg})::text AS v, GROUPING(x.a) AS ga, GROUPING(x.b) AS gb
-      FROM (SELECT ${rowDim.expr} AS a, ${colDim.expr} AS b, ${measure.input} AS mi, count(*) AS n FROM ${s.from} WHERE ${sql.join(conds, sql` AND `)} GROUP BY 1, 2, 3) x
+      FROM (SELECT ${rowDim.expr} AS a, ${colDim.expr} AS b, ${measure.input} AS mi, sum(l.c) AS n FROM ${s.from} WHERE ${sql.join(conds, sql` AND `)} GROUP BY 1, 2, 3) x
       GROUP BY GROUPING SETS ((x.a, x.b), (x.a), (x.b), ())`)
     ).rows as { a: string | null; b: string | null; v: string; ga: number; gb: number }[];
     const cells = new Map<string, string>();

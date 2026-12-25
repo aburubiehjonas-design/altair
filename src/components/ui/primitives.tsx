@@ -279,5 +279,9 @@ export function Alert({
 }
 
 /** Tableau du design system : en-têtes discrets sur fond teinté, lignes aérées, survol de ligne, dernière ligne sans filet. */
+/** Champ de fichier : « Choisir un fichier » en bouton, comme les autres champs. À ajouter à la classe de `Input`. */
+export const fileInputClass =
+  "py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg";
+
 export const tableClass =
   "w-full max-sm:block max-sm:max-w-full max-sm:overflow-x-auto border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th:not(.text-right,.text-center)]:text-left max-sm:[&_th]:whitespace-nowrap max-sm:[&_td]:min-w-26 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-surface-2/50";

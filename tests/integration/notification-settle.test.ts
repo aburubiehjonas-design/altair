@@ -167,6 +167,65 @@ describe("alertes réglées", () => {
     expect(await unread()).toEqual(["autre sujet"]);
   });
 
+  it("réservations, groupe, demande de prix, commentaires, fermeture annulée : réglés une fois traités (C16-134)", async () => {
+    const L = schema.leads,
+      Q = schema.priceRequests,
+      X = schema.xiaohongshuPosts,
+      O = schema.organizations,
+      R = schema.reservations;
+    const scope = { organizationId: org, establishmentId: est };
+    const [lead] = await db
+      .insert(L)
+      .values({ ...scope, title: "Repas", contactName: "Client Test", createdBy: A.userId })
+      .returning({ id: L.id });
+    const [q] = await db
+      .insert(Q)
+      .values({ ...scope, number: "DP-1", title: "Légumes", replyBy: day(2), status: "envoyee", createdBy: A.userId })
+      .returning({ id: Q.id });
+    await db.insert(X).values({
+      ...scope,
+      kind: "plat",
+      label: "Photo",
+      title: "Titre",
+      body: "Texte",
+      mediaIds: [crypto.randomUUID()],
+      scheduledAt: new Date(),
+      status: "publiee",
+      commentsDue: true,
+    });
+    await db.insert(R).values({
+      ...scope,
+      day: day(1),
+      time: "20:00",
+      startsAt: new Date(),
+      endsAt: new Date(Date.now() + 3_600_000),
+      covers: 2,
+      name: "Client",
+      status: "en_attente",
+      createdBy: A.userId,
+    });
+    await db.update(O).set({ closureRequestedAt: new Date() }).where(eq(O.id, org));
+    await put("groupe_en_ligne", `/groupes?e=${est}&demande=${lead!.id}#demande-${lead!.id}`, "groupe");
+    await put("demande_prix_reponse", `/achats/demandes-de-prix/${q!.id}`, "prix");
+    await put("xiaohongshu_commentaires", `/xiaohongshu/commentaires?e=${est}`, "commentaires");
+    await put("fermeture_rappel", "/administration/fermer", "fermeture");
+    const asked = "Bistrot : Réservation en ligne à confirmer : Client, 2 pers.";
+    await put("reservation_en_ligne", `/reservations?e=${est}&d=${day(1)}`, asked);
+    await put("reservation_en_ligne", `/reservations-google?e=${est}&j=${day(0)}#jour-${day(0)}`, "aujourd'hui");
+    await put("reservation_en_ligne", `/reservations-google?e=${est}&j=${day(-1)}#jour-${day(-1)}`, "hier");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(
+      ["groupe", "prix", "commentaires", "fermeture", asked, "aujourd'hui"].sort(),
+    );
+    await db.update(L).set({ stage: "contacte" });
+    await db.update(Q).set({ status: "annulee" });
+    await db.update(X).set({ commentsDue: false });
+    await db.update(R).set({ status: "confirmee" });
+    await db.update(O).set({ closureRequestedAt: null }).where(eq(O.id, org));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual(["aujourd'hui"]);
+  });
+
   it("livraison : le lien vers une seule commande ne regarde qu'elle", async () => {
     const T = schema.purchaseOrders;
     const mk = async () =>
@@ -642,7 +701,12 @@ describe("alertes réglées", () => {
     expect((await runHaccpLateAlerts(at("15:20"))).sent).toBe(1);
     expect(await unread()).toEqual(["HACCP en retard à Bistrot du Port : Après-midi et 1 autre"]);
     const all = await db.select({ body: N.body }).from(N);
-    expect(all.map((x) => x.body).sort()).toEqual(["Après-midi (16 h 00) · Midi (13 h 00)", "Midi (13 h 00)"]);
+    expect(all.map((x) => x.body).sort()).toEqual(
+      [
+        "À faire avant 13 h 00, pas encore noté. Touchez pour ouvrir la page HACCP.",
+        "Après-midi (16 h 00) · Midi (13 h 00)",
+      ].sort(),
+    );
   });
 
   it("restaurant supprimé ou accès retiré : l'alerte ne reste pas « non lue » (C16-121)", async () => {

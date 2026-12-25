@@ -23,6 +23,7 @@ import {
   markCreditRequestSent,
   type CreditRequestInput,
 } from "@/lib/services/finance/credit-requests";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
 export type CreditState = { status: "idle" | "success" | "error"; message: string | null };
@@ -93,7 +94,7 @@ export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promis
     const file = f.get("photo");
     if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une photo." };
     try {
-      await addCreditPhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+      await addCreditPhoto(s.ctx, id, await octetsRecus(file));
     } catch (e) {
       return toError(e);
     }

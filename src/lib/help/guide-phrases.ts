@@ -3,380 +3,517 @@
  * compare la question à chaque phrase. Une question tombe à côté ? Ajoutez une phrase ici, puis lancez les tests de l'aide.
  */
 const PHRASES: Record<string, string> = {
-  "bien-demarrer": "par quoi commencer | je viens de m'inscrire | premiers réglages | je débute avec altair",
-  "trouver-une-page": "je suis perdu dans le menu | où se trouve | je ne retrouve plus l'écran | chercher dans altair",
+  "bien-demarrer":
+    "par quoi commencer | je viens de m'inscrire | premiers réglages | je débute avec altair | comment ça marche altair | expliquez-moi le logiciel | je n'y connais rien en informatique | que faire en premier | je découvre le logiciel | mode d'emploi | je viens d'ouvrir mon compte | tutoriel pour débutant | installer mon restaurant dans altair",
+  "trouver-une-page":
+    "je suis perdu dans le menu | où se trouve | je ne retrouve plus l'écran | chercher dans altair | où est passé le bouton | je ne trouve pas la page | où sont les réglages | c'est où pour les stocks | comment revenir au menu | rechercher un nom dans le logiciel | la page a disparu du menu",
   "inviter-un-collegue":
-    "donner accès à mon associé | ajouter un manager au compte | mon directeur doit pouvoir se connecter | créer un compte pour quelqu'un",
+    "donner accès à mon associé | ajouter un manager au compte | mon directeur doit pouvoir se connecter | créer un compte pour quelqu'un | mon associé veut voir les chiffres | ma femme doit avoir accès au logiciel | donner un compte à mon second | ajouter un utilisateur | mon comptable veut se connecter | partager altair avec mon responsable de salle | ouvrir un compte au chef de cuisine | nouvelle directrice à inscrire dans le logiciel | mon mari veut suivre le restaurant | donner les codes à mon gérant | que mon frère puisse regarder les comptes",
   "retirer-un-acces":
-    "couper l'accès d'un ancien collègue | il ne doit plus pouvoir se connecter | bloquer un utilisateur | supprimer un utilisateur",
+    "couper l'accès d'un ancien collègue | il ne doit plus pouvoir se connecter | bloquer un utilisateur | supprimer un utilisateur | mon ancien manager peut encore se connecter | enlever quelqu'un du compte | l'ancien directeur a toujours ses codes | bloquer l'accès de mon ex associé | il voit encore mes chiffres alors qu'il est parti | désactiver le compte de quelqu'un | un ancien employé entre encore dans altair | mon ex associé se connecte toujours",
   "ajouter-un-restaurant":
-    "ouvrir un deuxième établissement | nouvelle adresse dans le groupe | j'ai racheté un restaurant | ajouter un point de vente",
+    "ouvrir un deuxième établissement | nouvelle adresse dans le groupe | j'ai racheté un restaurant | ajouter un point de vente | j'ouvre une deuxième adresse | on a un nouveau local | créer un autre établissement | nouveau restaurant dans le même compte | ouverture d'une succursale | j'ai deux restaurants",
   "changer-son-mot-de-passe":
-    "un salarié a perdu son mot de passe | mot de passe oublié | je n'arrive plus à me connecter | mon code ne passe pas | choisir un nouveau mot de passe",
+    "un salarié a perdu son mot de passe | mot de passe oublié | je n'arrive plus à me connecter | mon code ne passe pas | choisir un nouveau mot de passe | je veux un autre code | quelqu'un connaît mon mot de passe | modifier mon code secret | mot de passe refusé | j'ai oublié mon mot de passe | réinitialiser le mot de passe | mdp oublié | mdp perdu",
   "changer-son-e-mail-de-connexion":
-    "j'ai changé d'adresse mail | me connecter avec un autre e-mail | modifier mon adresse de connexion",
+    "j'ai changé d'adresse mail | me connecter avec un autre e-mail | modifier mon adresse de connexion | mon mail n'existe plus | je veux utiliser une autre boîte mail | changer d'adresse e-mail | mon adresse mail est mal écrite | je n'ai plus accès à ma boîte mail",
   "changer-la-fiche-du-restaurant":
-    "le nom du restaurant est faux sur google | le restaurant a déménagé | changer le nom du restaurant | nouveau siret | modifier l'adresse et le téléphone du restaurant | changement de société",
+    "le nom du restaurant est faux sur google | le restaurant a déménagé | changer le nom du restaurant | nouveau siret | modifier l'adresse et le téléphone du restaurant | changement de société | on a changé d'adresse | corriger le téléphone du restaurant | changer d'enseigne | le nom est mal écrit sur les documents | nouvelle raison sociale | modifier le siret | mettre à jour les coordonnées de l'établissement | le restaurant change de nom | on ne s'appelle plus comme avant",
   "changer-la-signature-du-gerant":
-    "ma signature sur les contrats | refaire ma signature | tampon de l'entreprise sur les documents",
+    "ma signature sur les contrats | refaire ma signature | tampon de l'entreprise sur les documents | ajouter mon tampon | mettre ma signature sur les documents | cachet de la société | nouveau gérant qui signe | la mauvaise signature sort sur les papiers",
   "deconnecter-un-appareil-perdu":
-    "on m'a volé mon téléphone | tablette volée | j'ai laissé ma session ouverte sur un autre ordinateur",
+    "on m'a volé mon téléphone | tablette volée | j'ai laissé ma session ouverte sur un autre ordinateur | j'ai égaré mon téléphone | je ne retrouve plus mon portable | un ordinateur volé avec altair dessus | fermer ma session à distance | j'ai vendu mon ancien téléphone | on m'a piqué la tablette | déconnecter tous les appareils | mon téléphone est tombé dans l'eau | j'ai oublié la tablette dans le train",
   "choisir-ses-notifications":
-    "je reçois trop d'alertes | mon téléphone sonne tout le temps | mon téléphone vibre sans arrêt | ne plus recevoir de mails | être averti seulement des choses importantes",
+    "je reçois trop d'alertes | mon téléphone sonne tout le temps | mon téléphone vibre sans arrêt | ne plus recevoir de mails | être averti seulement des choses importantes | trop de notifications | couper les notifications | je ne reçois pas d'alerte | être prévenu quand un frigo est trop chaud | arrêter les mails d'altair | recevoir moins de messages | activer les notifications | je veux une alerte seulement pour les urgences",
   "relier-une-tablette":
-    "installer la tablette en cuisine | nouvel ipad pour la cuisine | la tablette demande un code | brancher une tablette",
-  "relier-une-tablette-de-commande": "tablette pour passer les commandes | commander depuis la réserve avec un ipad",
-  "installer-les-applications": "télécharger l'appli sur mon téléphone | altair sur iphone | où trouver l'application",
+    "installer la tablette en cuisine | nouvel ipad pour la cuisine | la tablette demande un code | brancher une tablette | configurer la tablette haccp | code pour la tablette | connecter l'ipad de la cuisine | la tablette n'est plus reliée | remplacer la tablette cassée | nouvelle tablette à installer | la tablette s'est déconnectée | la tablette est cassée il faut la changer | mettre un code sur la tablette | j'ai acheté une tablette neuve pour la cuisine",
+  "relier-une-tablette-de-commande":
+    "tablette pour passer les commandes | commander depuis la réserve avec un ipad | tablette pour que le chef commande | commander sans ordinateur | mettre les commandes fournisseurs sur l'ipad | l'équipe doit pouvoir préparer les commandes sur une tablette",
+  "installer-les-applications":
+    "télécharger l'appli sur mon téléphone | altair sur iphone | où trouver l'application | mettre altair sur mon portable | application mobile | télécharger sur google play | télécharger sur app store | y a-t-il une appli | installer altair sur android | avoir l'icône sur mon téléphone | j'ai un nouveau téléphone | remettre l'application sur mon portable",
   "envoyer-les-emails-depuis-votre-adresse":
-    "que les mails partent de mon adresse | les fournisseurs voient l'adresse d'altair | utiliser ma boîte gmail",
-  "telecharger-ses-donnees": "récupérer toutes mes informations | sauvegarder mes données | exporter tout mon compte",
+    "que les mails partent de mon adresse | les fournisseurs voient l'adresse d'altair | utiliser ma boîte gmail | les clients reçoivent un mail d'une adresse inconnue | mettre mon adresse comme expéditeur | mes mails arrivent dans les spams | envoyer avec l'adresse du restaurant | brancher ma messagerie",
+  "telecharger-ses-donnees":
+    "récupérer toutes mes informations | sauvegarder mes données | exporter tout mon compte | exporter toutes les données | faire une sauvegarde | partir avec mes données | copie de tout ce qu'il y a dans mon compte | je change de logiciel et je veux garder mes informations | télécharger l'ensemble de mes fichiers",
   "savoir-qui-a-fait-un-changement":
-    "qui a effacé | qui a modifié ça | l'historique des actions | quelqu'un a touché à mes réglages",
-  "demander-de-laide": "parler à quelqu'un | contacter le support | je suis bloqué | j'ai besoin d'un coup de main",
+    "qui a effacé | qui a modifié ça | l'historique des actions | quelqu'un a touché à mes réglages | qui a supprimé ça | quelqu'un a changé les prix | voir l'historique | qui a annulé la commande | une donnée a disparu | qui a touché au planning | trace des modifications | ma fiche a disparu qui l'a effacée | les horaires ont changé tout seuls",
+  "demander-de-laide":
+    "parler à quelqu'un | contacter le support | je suis bloqué | j'ai besoin d'un coup de main | j'ai un problème avec le logiciel | téléphoner à altair | envoyer un message à l'équipe d'altair | signaler un bug | j'ai une idée d'amélioration | je ne comprends rien | qui peut m'aider | contacter altair | le site ne marche pas",
   "comprendre-un-message-derreur":
-    "un message rouge s'affiche | ça ne marche pas | la page affiche une erreur | impossible d'enregistrer | ça plante",
+    "un message rouge s'affiche | ça ne marche pas | la page affiche une erreur | impossible d'enregistrer | ça plante | ça affiche erreur | la page est blanche | le bouton ne fait rien | message d'erreur en rouge | je n'arrive pas à enregistrer | ça tourne sans arrêt | la page ne charge pas | ma saisie n'est pas acceptée | j'ai cliqué et rien ne se passe | tout a disparu de l'écran | l'écran reste bloqué | c'est écrit réessayez | page introuvable | introuvable",
   "garder-une-fiche-plus-longtemps":
-    "conserver les données plus longtemps | combien de temps sont gardées les fiches | durée de conservation des données",
-  "fermer-son-compte": "résilier altair | je ne veux plus d'altair | me désabonner | supprimer mon compte",
-  "supprimer-un-restaurant": "on a fermé un établissement | enlever un restaurant du groupe",
+    "conserver les données plus longtemps | combien de temps sont gardées les fiches | durée de conservation des données | les anciennes fiches vont disparaître | ne pas effacer ce relevé | empêcher la suppression automatique | bientôt effacé | garder une preuve plus de trois ans",
+  "fermer-son-compte":
+    "résilier altair | je ne veux plus d'altair | me désabonner | supprimer mon compte | arrêter altair | quitter altair pour de bon | effacer mon compte | mettre fin à l'abonnement | je ne veux plus utiliser le logiciel | j'ai fermé mon compte par erreur | annuler la fermeture du compte",
+  "supprimer-un-restaurant":
+    "on a fermé un établissement | enlever un restaurant du groupe | j'ai vendu un de mes restaurants | un établissement créé par erreur | un restaurant en trop dans la liste | fermer définitivement une adresse | effacer un établissement",
   "transferer-la-direction":
-    "je vends mon affaire | le restaurant change de propriétaire | passer la main au nouveau patron",
+    "je vends mon affaire | le restaurant change de propriétaire | passer la main au nouveau patron | j'ai vendu le fonds de commerce | nouveau gérant à la tête du restaurant | je prends ma retraite | donner tous les droits à mon associé | changer de propriétaire du compte | mon fils reprend le restaurant | ma fille reprend le restaurant | je vends et je pars | quelqu'un rachète l'affaire | mon frère reprend l'affaire | un beau-frère reprend le restaurant",
   "comprendre-les-rappels-de-la-nuit":
-    "le téléphone vibre la nuit | alerte reçue pendant la nuit | pourquoi un message à trois heures du matin",
+    "le téléphone vibre la nuit | alerte reçue pendant la nuit | pourquoi un message à trois heures du matin | mon téléphone a sonné pendant que je dormais | pourquoi l'alerte n'arrive qu'à sept heures | pas d'alerte la nuit | rappel reçu tôt le matin | heures de silence",
   "personnaliser-laccueil":
-    "changer ce que je vois en premier | déplacer les blocs de l'accueil | enlever un bloc de la page d'accueil",
+    "changer ce que je vois en premier | déplacer les blocs de l'accueil | enlever un bloc de la page d'accueil | changer la page d'accueil | enlever un bloc du tableau de bord | je veux voir le chiffre d'affaires en premier | organiser l'écran d'accueil | déplacer les cartes de l'accueil | l'accueil est trop chargé | ajouter un raccourci",
   "etre-au-calme-en-conge":
-    "je pars en vacances | je pars en vacances et je ne veux rien recevoir | couper les alertes pendant mes congés | être tranquille le dimanche | ne pas être dérangé mon jour de repos",
+    "je pars en vacances | je pars en vacances et je ne veux rien recevoir | couper les alertes pendant mes congés | être tranquille le dimanche | ne pas être dérangé mon jour de repos | je pars en vacances et je ne veux pas d'alerte | ne pas me déranger | mettre en silencieux pendant mes congés | couper les alertes quelques jours | mode vacances | je suis en repos et ça n'arrête pas de sonner | je veux être tranquille pendant une semaine | je pars et je ne veux rien recevoir | qu'on me laisse en paix pendant mes vacances | je m'absente quinze jours",
   "changer-de-restaurant-affiche":
-    "voir l'autre restaurant | je suis sur le mauvais établissement | passer d'un resto à l'autre",
+    "voir l'autre restaurant | je suis sur le mauvais établissement | passer d'un resto à l'autre | voir mon autre restaurant | basculer sur le deuxième restaurant | choisir le restaurant en haut | les chiffres sont ceux de l'autre restaurant",
   "renvoyer-une-invitation":
-    "il n'a pas reçu l'invitation | le lien d'invitation a expiré | le mail d'invitation n'est pas arrivé",
+    "il n'a pas reçu l'invitation | le lien d'invitation a expiré | le mail d'invitation n'est pas arrivé | le lien d'invitation ne marche plus | l'invitation a expiré | mon collègue ne trouve pas le mail pour s'inscrire | relancer l'invitation | je n'ai pas eu le mail pour entrer | le mail d'inscription n'est jamais arrivé | mon associé ne peut pas entrer",
   "afficher-ou-masquer-un-module":
-    "je ne me sers pas de cette partie | enlever un module du menu | il me manque un module | je n'utilise pas les réservations",
+    "je ne me sers pas de cette partie | enlever un module du menu | il me manque un module | je n'utilise pas les réservations | enlever le marketing du menu | cacher ce qui ne me sert pas | activer la finance | il me manque une partie du menu | simplifier le menu | faire réapparaître un module | je ne me sers pas des achats | je n'ai pas besoin de cette partie | trop de choses dans le menu | je ne vois pas la partie finance",
   "regler-le-son-des-alertes-android":
-    "la sonnerie est trop forte | je n'entends pas les alertes | changer le bruit de la notification",
+    "la sonnerie est trop forte | je n'entends pas les alertes | changer le bruit de la notification | changer la sonnerie | l'alerte ne fait pas de bruit | mettre une sonnerie plus forte sur samsung | mon android ne sonne pas | son différent pour altair",
   "changer-les-acces-dun-collegue":
-    "il voit trop de choses | qu'elle ne voie pas les salaires | donner plus de droits à mon second | changer son rôle",
+    "il voit trop de choses | qu'elle ne voie pas les salaires | donner plus de droits à mon second | changer son rôle | il ne doit pas voir les salaires | limiter ce que voit le manager | le chef doit seulement voir la cuisine | changer le rôle de quelqu'un | mon responsable a trop d'accès | autoriser quelqu'un à voir les chiffres | promouvoir un employé manager | mon manager ne doit pas voir la banque | cacher les salaires au chef | qu'elle puisse faire le planning mais rien d'autre",
   "demander-un-acces":
-    "je n'ai pas le droit d'ouvrir la page | accès refusé | on me dit que je n'ai pas l'autorisation",
+    "je n'ai pas le droit d'ouvrir la page | accès refusé | on me dit que je n'ai pas l'autorisation | je n'ai pas le droit d'ouvrir cette page | page interdite | je ne vois pas les finances | il manque un bouton chez moi | vous n'avez pas accès à cette page",
   "relever-les-temperatures":
-    "noter la température du matin | prendre la température des frigos | faire les relevés du jour",
+    "noter la température du matin | prendre la température des frigos | faire les relevés du jour | noter la température de la chambre froide | faire le relevé du matin | le frigo est trop chaud | le congélateur est remonté en température | j'ai oublié le relevé d'hier | prendre les températures | combien doit faire un frigo | quelle température pour le congélateur | combien il fait dans le frigo | la vitrine est à dix degrés | le frigo est à sept | température anormale dans la chambre froide | thermomètre du frigo trop haut | la glace fond",
   "ajouter-un-frigo":
-    "j'ai acheté un nouveau frigo | nouvelle chambre froide | ajouter un congélateur ou une vitrine réfrigérée",
+    "j'ai acheté un nouveau frigo | nouvelle chambre froide | ajouter un congélateur ou une vitrine réfrigérée | nouveau frigo en cuisine | acheté une armoire froide | créer une chambre froide | ajouter un congélateur | mettre la vitrine réfrigérée dans les relevés | un frigo manque dans la liste | changer le nom d'un frigo",
   "controler-une-livraison":
-    "le camion est arrivé chaud | poisson arrivé chaud | vérifier la température à la livraison | le livreur a laissé les produits dehors | produits frais livrés tièdes | refuser un produit abîmé",
+    "le camion est arrivé chaud | poisson arrivé chaud | vérifier la température à la livraison | le livreur a laissé les produits dehors | produits frais livrés tièdes | refuser un produit abîmé | vérifier la marchandise à l'arrivée | prendre la température du camion | refuser un colis abîmé | le poisson livré n'est pas frais | contrôle à réception | la viande est arrivée tiède | produit livré avec une date trop courte | noter la température à la réception | le poisson sent mauvais | le lait est arrivé chaud | le livreur a laissé la glace au soleil | les cartons sont mouillés | colis ouvert à la livraison | produits surgelés arrivés fondus",
   "cocher-le-nettoyage":
-    "on a fini le ménage | qui doit nettoyer ce soir | nettoyer les frigos et les sols | valider le nettoyage",
+    "on a fini le ménage | qui doit nettoyer ce soir | nettoyer les frigos et les sols | valider le nettoyage | valider le ménage du soir | j'ai nettoyé la hotte | dire que le sol est lavé | nettoyage fait | qui a fait le ménage | plan de nettoyage du jour | la plonge est propre",
   "changer-le-plan-de-nettoyage":
-    "ajouter une tâche de ménage | nettoyer la hotte une fois par mois | modifier qui nettoie quoi",
+    "ajouter une tâche de ménage | nettoyer la hotte une fois par mois | modifier qui nettoie quoi | nettoyer la hotte chaque semaine | modifier la fréquence du nettoyage | enlever une zone à nettoyer | créer le plan de nettoyage | changer le produit utilisé | ajouter les toilettes au nettoyage",
   "imprimer-une-etiquette-dlc":
-    "étiqueter une préparation maison | mettre une date sur un bac | imprimer les étiquettes de la mise en place",
+    "étiqueter une préparation maison | mettre une date sur un bac | imprimer les étiquettes de la mise en place | faire une étiquette pour un bac | mettre une date sur une préparation | étiqueter la sauce du jour | date limite sur une boîte ouverte | l'imprimante d'étiquettes | jusqu'à quand je peux garder ce produit ouvert | date de fabrication sur le bac | produit entamé | un bac sans date | on ne sait pas quand ça a été fait | noter quand la sauce a été ouverte | boîte ouverte sans étiquette",
   "regler-les-durees-de-conservation":
-    "combien de jours se garde une sauce | jusqu'à quand garder un produit ouvert | changer la durée d'une dlc | durée de vie d'une préparation",
+    "combien de jours se garde une sauce | jusqu'à quand garder un produit ouvert | changer la durée d'une dlc | durée de vie d'une préparation | combien de jours se garde la mayonnaise | la date calculée est fausse | conserver une viande cuite trois jours | dlc secondaire | combien de temps garder une mousse au chocolat | jambon ouvert combien de jours | peut-on resservir ce plat demain | la soupe d'hier est-elle encore bonne | durée de vie du tiramisu",
   "photographier-les-etiquettes":
-    "garder la photo des étiquettes | prendre en photo le numéro de lot | traçabilité de la viande",
+    "garder la photo des étiquettes | prendre en photo le numéro de lot | traçabilité de la viande | prendre en photo l'étiquette de la viande | garder les numéros de lot | étiquette du boucher | où vient le bœuf | conserver les étiquettes des produits | je dois garder les emballages",
   "retrouver-un-lot":
-    "d'où vient ce poulet | retrouver l'étiquette d'un produit servi la semaine dernière | chercher un numéro de lot",
+    "d'où vient ce poulet | retrouver l'étiquette d'un produit servi la semaine dernière | chercher un numéro de lot | d'où vient ce produit | quand ai-je reçu ce poulet | quel jour on a servi ce poisson | retrouver l'étiquette d'un produit utilisé la semaine dernière | remonter l'origine d'un produit | de quel fournisseur vient cette viande | d'où viennent mes huîtres | qui m'a livré ce poisson",
   "suivre-un-refroidissement":
-    "refroidir une sauce en cellule | passer un plat en cellule | faire redescendre un bouillon en température",
+    "refroidir une sauce en cellule | passer un plat en cellule | faire redescendre un bouillon en température | refroidir une marmite de sauce | cellule de refroidissement | faire descendre la température d'un plat cuisiné | combien de temps pour refroidir un plat | le bouillon a mis trop longtemps à refroidir | plat chaud à mettre au froid | moins de deux heures pour refroidir | j'ai laissé la viande refroidir trop longtemps | mettre un plat chaud au frigo | la soupe de midi pour ce soir",
   "decongeler-un-produit":
-    "steak haché décongelé | sortir du poisson du congélateur | mettre à décongeler | combien de temps après décongélation",
+    "steak haché décongelé | sortir du poisson du congélateur | mettre à décongeler | combien de temps après décongélation | décongélation au frigo | combien de temps garder un produit décongelé | viande surgelée pour le service | mettre des crevettes à décongeler",
   "controler-un-plat-chaud":
-    "température à cœur du poulet | maintien au chaud du plat du jour | cuisson d'un steak haché",
-  "controler-lhuile-de-friture": "l'huile est noire | changer l'huile de la friteuse | tester le bain de friture",
+    "température à cœur du poulet | maintien au chaud du plat du jour | cuisson d'un steak haché | plat tenu au bain-marie | vérifier que le poulet est bien cuit | température à cœur | remise en température | le plat n'est pas assez chaud | cuisson du steak haché | maintien au chaud du buffet | réchauffer un plat de la veille | la viande est encore crue | le poulet n'est pas assez cuit | la volaille est rose | réchauffer la soupe de midi | servi froid",
+  "controler-lhuile-de-friture":
+    "l'huile est noire | changer l'huile de la friteuse | tester le bain de friture | tester l'huile avec une bandelette | bain de friture | quand jeter l'huile | la friteuse fume | huile usagée",
   "traiter-une-action-corrective":
-    "le frigo est trop chaud que faire | température trop haute | noter ce que j'ai fait après un problème d'hygiène | la chambre froide est montée en température",
+    "le frigo est trop chaud que faire | température trop haute | noter ce que j'ai fait après un problème d'hygiène | la chambre froide est montée en température | que faire après une température trop haute | un relevé est en rouge | il y a une non-conformité | noter ce que j'ai fait du produit | fermer une alerte haccp | anomalie à corriger | j'ai jeté le contenu du frigo en panne | le frigo est resté ouvert | des plats sont restés dehors toute la nuit | la viande est restée sur le plan de travail | la chaîne du froid a été coupée | la température est montée que faire des produits | panne de frigo pendant la nuit | produit oublié hors du frigo | le congélateur est à moins dix | congélateur pas assez froid",
   "verifier-les-rappels-de-produits":
-    "un produit rappelé à la radio | lot contaminé à la listeria | rappel conso | est-ce que j'ai ce produit dangereux",
-  "remplir-une-liste-de-controle": "la check-list d'ouverture | vérifications avant le service | liste de fermeture",
+    "un produit rappelé à la radio | lot contaminé à la listeria | rappel conso | est-ce que j'ai ce produit dangereux | un produit est rappelé | alerte listeria | un lot dangereux vendu par mon fournisseur | produits retirés de la vente | salmonelle dans des œufs | ai-je un produit concerné par un rappel | une alerte sur un fromage | on parle d'un produit dangereux aux informations | des boîtes de conserve à ne pas manger | camembert contaminé",
+  "remplir-une-liste-de-controle":
+    "la check-list d'ouverture | vérifications avant le service | liste de fermeture | checklist d'ouverture | contrôle avant de fermer | liste des choses à faire à la fermeture | vérifier le gaz avant de partir | tâches du matin avant le service | qui a fermé hier soir",
   "preparer-un-controle-dhygiene":
-    "la répression des fraudes arrive | l'inspecteur vient d'entrer | contrôle des services vétérinaires | être prêt pour une inspection",
-  "donner-un-acces-au-controleur": "montrer les relevés à l'inspecteur | l'inspecteur veut voir mes papiers d'hygiène",
-  "faire-une-visite-blanche": "s'entraîner avant une inspection | faire mon propre contrôle d'hygiène",
-  "regler-les-heures-haccp": "changer l'heure du relevé | à quelle heure prendre les températures",
+    "la répression des fraudes arrive | l'inspecteur vient d'entrer | contrôle des services vétérinaires | être prêt pour une inspection | les services vétérinaires sont là | contrôle sanitaire surprise | la ddpp arrive | l'inspectrice d'hygiène demande le classeur | montrer les relevés au contrôleur | quoi montrer aux services d'hygiène | sortir le dossier haccp en pdf | la dame de l'hygiène est arrivée | on m'annonce un contrôle sanitaire demain | il veut voir les températures | un inspecteur est en cuisine",
+  "donner-un-acces-au-controleur":
+    "montrer les relevés à l'inspecteur | l'inspecteur veut voir mes papiers d'hygiène | qr code pour l'inspecteur | l'inspecteur veut regarder sur son téléphone | montrer le dossier sans donner mon compte | lien pour le contrôle sanitaire | laisser le contrôleur regarder les relevés",
+  "faire-une-visite-blanche":
+    "s'entraîner avant une inspection | faire mon propre contrôle d'hygiène | s'entraîner au contrôle | est-ce que je suis prêt pour un contrôle | auto-évaluation hygiène | audit interne hygiène | faire comme si l'inspecteur venait | quelle note j'aurais au contrôle | j'ai peur du contrôle | est-ce que ma cuisine est aux normes",
+  "regler-les-heures-haccp":
+    "changer l'heure du relevé | à quelle heure prendre les températures | le rappel sonne trop tôt | relevé seulement le matin | combien de relevés par jour | décaler l'heure des températures | le rappel tombe pendant le service",
   "valider-le-plan-de-maitrise-sanitaire":
-    "le classeur hygiène | mon plan de maîtrise sanitaire est-il à jour | écrire le pms",
+    "le classeur hygiène | mon plan de maîtrise sanitaire est-il à jour | écrire le pms | faire mon pms | plan de maîtrise sanitaire | document hygiène obligatoire | classeur haccp à jour | signer le pms | mes procédures d'hygiène | analyse des dangers",
   "importer-un-ancien-historique-haccp":
-    "récupérer mes relevés de l'ancien logiciel | reprendre l'historique d'hygiène",
-  "brancher-une-sonde": "relevé automatique des frigos | thermomètre connecté | capteur de température",
-  "verifier-un-thermometre": "mon thermomètre est-il juste | étalonner la sonde | tester le thermomètre dans la glace",
+    "récupérer mes relevés de l'ancien logiciel | reprendre l'historique d'hygiène | j'étais sur un autre logiciel d'hygiène | récupérer mes anciens relevés | transférer l'historique de températures | garder les données de mon ancienne tablette",
+  "brancher-une-sonde":
+    "relevé automatique des frigos | thermomètre connecté | capteur de température | température automatique du frigo | capteur dans la chambre froide | ne plus relever à la main | la sonde n'envoie plus rien | installer un capteur | sonde bluetooth",
+  "verifier-un-thermometre":
+    "mon thermomètre est-il juste | étalonner la sonde | tester le thermomètre dans la glace | le thermomètre est faux | mon thermomètre n'est pas précis | calibrage",
   "declarer-une-intoxication":
-    "des clients ont été malades | un client a vomi | plainte après un repas | intoxication alimentaire",
+    "des clients ont été malades | un client a vomi | plainte après un repas | intoxication alimentaire | un client a été malade | des clients ont mal au ventre | quelqu'un a vomi | on m'accuse d'avoir rendu malade un client | plusieurs personnes malades après le repas | repas témoin | une cliente a eu mal au ventre après le repas | un client dit que le poisson l'a rendu malade | une dame a vomi | un client a fait une allergie à table | un client à l'hôpital après avoir mangé ici",
   "indiquer-les-jours-fermes":
-    "fermeture annuelle | on ferme en août | le restaurant est fermé le lundi | fermeture exceptionnelle",
-  "suivre-les-nuisibles": "j'ai vu une souris | des cafards en cuisine | crottes de rat | passage du dératiseur",
+    "fermeture annuelle | on ferme en août | le restaurant est fermé le lundi | fermeture exceptionnelle | fermé le lundi | congés annuels du restaurant | on n'ouvre pas demain | jour férié fermé | fermeture exceptionnelle pour travaux | le relevé est demandé alors qu'on est fermé | vacances du restaurant | fermeture pour l'été | on ferme le 25 décembre | on ne travaille pas le premier mai | on sera fermés en août | fermé pour noël | on ferme exceptionnellement jeudi",
+  "suivre-les-nuisibles":
+    "j'ai vu une souris | des cafards en cuisine | crottes de rat | passage du dératiseur | il y a des cafards | un rat dans la réserve | souris dans la cuisine | traces de rongeurs | contrat de dératisation | insectes dans la farine | piège à souris | une mouche dans l'assiette | des bêtes dans la réserve | des fourmis en cuisine | j'ai vu un cafard | crottes de souris",
   "suivre-la-formation-hygiene":
-    "qui est formé à l'hygiène | attestation de formation haccp | le nouveau doit faire la formation hygiène",
-  "noter-un-prelevement-de-laboratoire": "le labo est passé | résultats d'analyse | échantillon envoyé au laboratoire",
-  "controler-lassiette": "vérifier le dressage | l'assiette n'est pas conforme | qualité des plats envoyés",
-  "travailler-sans-wifi": "la box est en panne | plus de réseau en cuisine | coupure internet pendant le service",
+    "qui est formé à l'hygiène | attestation de formation haccp | le nouveau doit faire la formation hygiène | qui a fait la formation haccp | certificat hygiène du cuisinier | formation obligatoire en hygiène | attestation de formation périmée | former un commis à l'hygiène",
+  "noter-un-prelevement-de-laboratoire":
+    "le labo est passé | résultats d'analyse | échantillon envoyé au laboratoire | analyse d'un plat par un labo | résultat de laboratoire | analyse bactériologique | le labo est passé prendre des échantillons | prélèvement de surface",
+  "controler-lassiette":
+    "vérifier le dressage | l'assiette n'est pas conforme | qualité des plats envoyés | photo du plat avant l'envoi | vérifier la présentation | le plat ne ressemble pas à la photo | contrôle au passe | poids de la portion | qualité des assiettes",
+  "travailler-sans-wifi":
+    "la box est en panne | plus de réseau en cuisine | coupure internet pendant le service | internet est coupé | la connexion saute | hors ligne avec la tablette | le wifi ne va pas jusqu'à la cuisine | enregistrer les températures sans internet | plus d'internet en cuisine | la box a sauté | pas de réseau dans la cave",
   "voir-lhygiene-de-tous-ses-restaurants":
-    "comparer l'hygiène de mes établissements | quel restaurant n'a pas fait ses relevés",
+    "comparer l'hygiène de mes établissements | quel restaurant n'a pas fait ses relevés | haccp du groupe | suivre l'hygiène à distance",
   "ajouter-une-personne-au-haccp":
-    "mettre un nom sur la tablette hygiène | le nouveau cuisinier n'apparaît pas sur la tablette",
+    "mettre un nom sur la tablette hygiène | le nouveau cuisinier n'apparaît pas sur la tablette | mon prénom n'est pas sur la tablette | choisir qui fait le relevé | nouveau cuisinier sur la tablette | enlever un ancien de la tablette | qui signe les relevés",
   "changer-de-prestataire-nuisibles":
-    "nouvelle société de dératisation | changer l'entreprise qui vient pour les souris",
+    "nouvelle société de dératisation | changer l'entreprise qui vient pour les souris | j'ai changé de dératiseur | le contrat nuisibles est avec quelqu'un d'autre",
   "retirer-un-frigo":
-    "on a jeté le frigo | ce congélateur ne sert plus | enlever un frigo de la liste | vieux frigo parti à la benne",
+    "on a jeté le frigo | ce congélateur ne sert plus | enlever un frigo de la liste | vieux frigo parti à la benne | le frigo est parti à la casse | on n'utilise plus cette chambre froide | supprimer un congélateur | frigo éteint pour l'hiver | enlever un frigo des relevés | j'ai vendu le congélateur",
   "repondre-a-un-client-allergique":
-    "un client ne mange pas de gluten | que peut manger une personne allergique aux fruits à coque | y a-t-il du lait dans ce plat",
+    "un client ne mange pas de gluten | que peut manger une personne allergique aux fruits à coque | y a-t-il du lait dans ce plat | une cliente ne mange pas de gluten | allergie aux arachides | y a-t-il du lait dedans | plat sans lactose | un client est intolérant | quels plats sans fruits à coque | que contient ce plat | il y a des œufs dans le dessert | est-ce qu'il y a des noix dedans | y a-t-il de l'arachide dans le dessert | une dame est cœliaque | puis-je servir ce plat à quelqu'un d'allergique",
   "faire-le-planning":
-    "créer un planning | planning du mois prochain | mettre quelqu'un samedi soir | qui travaille samedi | besoin de quelqu'un | il me faut du monde ce week-end | mettre quelqu'un sur le service du soir | organiser la semaine de l'équipe | ajouter un shift",
+    "créer un planning | planning du mois prochain | mettre quelqu'un samedi soir | qui travaille samedi | besoin de quelqu'un | il me faut du monde ce week-end | mettre quelqu'un sur le service du soir | organiser la semaine de l'équipe | ajouter un shift | organiser les horaires de la semaine | mettre quelqu'un en repos | ajouter un service à un serveur | recopier la semaine dernière | changer l'horaire d'un employé | déplacer un shift | il me manque du monde vendredi soir | remplacer un absent | faire les emplois du temps | mettre un serveur le soir au lieu du midi | qui vient travailler dimanche | je veux deux serveurs samedi | mettre paul en cuisine lundi | deux absents il faut réorganiser | échanger les horaires de deux salariés | changer le jour de repos | je suis en sous-effectif | on ne sera pas assez ce week-end",
   "publier-le-planning":
-    "envoyer les horaires à l'équipe | l'équipe ne voit pas la semaine prochaine | prévenir tout le monde des horaires",
-  "imprimer-le-planning": "afficher les horaires en cuisine | planning sur papier | sortir la semaine en pdf",
-  "faire-signer-le-planning": "que chacun signe ses horaires | signature des heures de la semaine",
+    "envoyer les horaires à l'équipe | l'équipe ne voit pas la semaine prochaine | prévenir tout le monde des horaires | les salariés ne voient pas le planning | montrer le planning aux employés | prévenir qu'un horaire a changé | mes employés n'ont pas reçu leurs horaires",
+  "imprimer-le-planning":
+    "afficher les horaires en cuisine | planning sur papier | sortir la semaine en pdf | planning en pdf | afficher les horaires au vestiaire | sortir la feuille de la semaine | télécharger le planning",
+  "faire-signer-le-planning":
+    "que chacun signe ses horaires | signature des heures de la semaine | signature des heures | feuille d'heures signée | émargement de l'équipe | preuve que le salarié est d'accord avec ses heures | valider les heures avec le salarié",
   "ajouter-un-salarie":
-    "contrat d'un saisonnier en cdd | contrat apprenti | prendre un apprenti | j'embauche quelqu'un | un nouveau commence lundi | recruter un serveur | créer la fiche d'un extra",
+    "contrat d'un saisonnier en cdd | contrat apprenti | prendre un apprenti | j'embauche quelqu'un | un nouveau commence lundi | recruter un serveur | créer la fiche d'un extra | nouvelle recrue | j'embauche un cuisinier | nouveau serveur | prendre un extra pour samedi | créer la fiche d'un employé | recruter un apprenti | engager quelqu'un | faire un contrat de travail | un saisonnier arrive | premier jour d'un employé | quelqu'un commence demain | un stagiaire arrive | je prends un apprenti | deux extras pour ce week-end | j'ai trouvé un plongeur | entrer une nouvelle personne dans l'équipe | embaucher un cousin | embaucher quelqu'un de la famille | carte vitale d'un nouveau salarié | carte vitale",
   "changer-un-salarie-de-restaurant":
-    "il part travailler dans l'autre restaurant | muter un cuisinier | prêter un serveur à l'autre établissement",
-  "envoyer-la-dpae": "déclarer une embauche à l'urssaf | déclaration avant la prise de poste",
+    "il part travailler dans l'autre restaurant | muter un cuisinier | prêter un serveur à l'autre établissement | muter un serveur | il va travailler dans l'autre établissement | prêter un cuisinier à mon autre restaurant | transférer un employé | il travaille dans les deux restaurants",
+  "envoyer-la-dpae":
+    "déclarer une embauche à l'urssaf | déclaration avant la prise de poste | déclarer un salarié à l'urssaf | déclaration avant embauche | j'ai oublié de déclarer un employé | déclarer un extra | la déclaration d'embauche est-elle partie | accusé de réception urssaf",
   "donner-un-acces-a-un-salarie":
-    "il ne voit pas ses horaires sur son téléphone | mon serveur veut l'application | envoyer le lien à un employé",
-  "importer-son-equipe": "ajouter tout le monde d'un coup | j'ai la liste du personnel sur excel",
+    "il ne voit pas ses horaires sur son téléphone | mon serveur veut l'application | envoyer le lien à un employé | le salarié veut voir ses horaires sur son téléphone | compte pour un serveur | mon employé n'arrive pas à se connecter | code pour l'application planning | l'équipe doit installer l'appli | envoyer l'accès au nouveau | un serveur ne voit pas ses horaires | mon équipe ne trouve pas l'appli pour ses horaires | les jeunes veulent leurs horaires sur leur portable | envoyer un lien au salarié pour qu'il voie son planning | les salariés ne voient pas le planning | planning pas visible par les employés",
+  "importer-son-equipe":
+    "ajouter tout le monde d'un coup | j'ai la liste du personnel sur excel | j'ai la liste du personnel dans un fichier | ajouter tous les employés d'un coup | fichier excel des salariés | reprendre l'équipe de mon ancien logiciel | trente salariés à entrer",
   "enregistrer-un-depart":
-    "il a démissionné | licencier quelqu'un | rupture conventionnelle | fin de contrat d'un saisonnier | solde de tout compte",
-  "suivre-les-visites-medicales": "médecine du travail | rendez-vous chez le médecin du travail | visite d'embauche",
+    "il a démissionné | licencier quelqu'un | rupture conventionnelle | fin de contrat d'un saisonnier | solde de tout compte | fin de contrat | le cdd se termine | certificat de travail | abandon de poste | il ne vient plus travailler | mon cuisinier me quitte | elle arrête de travailler ici | attestation france travail | elle s'en va | mon chef de rang me quitte | il quitte l'entreprise | un salarié part à la fin du mois | dernier jour d'un employé | mon commis s'est barré | il a trouvé un autre travail | je me sépare d'un employé | quelqu'un ne revient plus | supprimer un salarié | enlever un employé de l'équipe",
+  "suivre-les-visites-medicales":
+    "médecine du travail | rendez-vous chez le médecin du travail | visite d'embauche | rendez-vous médical d'un salarié | le médecin du travail a écrit | visite de reprise | elle doit voir le médecin du travail | retour après un long arrêt | un salarié doit passer sa visite | convocation à la médecine du travail",
   "ajouter-une-mutuelle":
-    "il refuse la mutuelle | affilier un salarié à la complémentaire santé | dispense de mutuelle",
-  "repondre-a-une-absence": "accepter une demande de congé | refuser des vacances | quelqu'un demande son vendredi",
+    "il refuse la mutuelle | affilier un salarié à la complémentaire santé | dispense de mutuelle | il ne veut pas de la mutuelle | complémentaire santé | inscrire à la mutuelle | justificatif de mutuelle | affilier un employé",
+  "repondre-a-une-absence":
+    "accepter une demande de congé | refuser des vacances | quelqu'un demande son vendredi | un salarié demande des congés | demande de vacances | elle veut poser son samedi | valider un congé | j'ai une demande d'absence en attente | il demande un jour de repos | ils veulent tous partir en août | il veut partir en juillet | elle demande si elle peut avoir son lundi | un employé veut son week-end | puis-je refuser des congés | il veut ses vacances pendant noël | paul veut poser trois jours",
   "poser-une-absence":
-    "donner un jour de congé | mon cuisinier est malade | noter un arrêt de travail | mettre un salarié en vacances | absence injustifiée",
+    "donner un jour de congé | mon cuisinier est malade | noter un arrêt de travail | mettre un salarié en vacances | absence injustifiée | un serveur est malade | arrêt de travail | congé maternité | il est en vacances la semaine prochaine | elle ne vient pas aujourd'hui | noter une absence injustifiée | accident du travail d'un employé | jour férié posé | congé paternité | grossesse d'une salariée | enfant malade | elle s'est foulé la cheville | il est à l'hôpital | mon cuisinier a la grippe | un salarié s'est cassé la jambe | il a un certificat du médecin | absente depuis trois jours | elle est en arrêt | le chef n'est pas là aujourd'hui | un employé attend un bébé | mon serveur ne vient pas ce soir | un employé ne vient pas demain",
   "corriger-un-solde-de-conges":
-    "le nombre de jours de congés est faux | combien de jours il lui reste | ajouter des congés payés",
-  "installer-la-pointeuse": "faire badger l'équipe à l'entrée | tablette de pointage | mettre en place la badgeuse",
+    "le nombre de jours de congés est faux | combien de jours il lui reste | ajouter des congés payés | le nombre de congés est faux | combien de congés payés lui reste-t-il | il a droit à combien de jours | ajouter des jours de congé | congés de l'année dernière | compteur de vacances",
+  "installer-la-pointeuse":
+    "faire badger l'équipe à l'entrée | tablette de pointage | mettre en place la badgeuse | pointer en arrivant | badgeuse | tablette pour pointer à l'entrée | faire pointer l'équipe | horodateur | mettre une pointeuse | les salariés signent en arrivant | comment les salariés pointent | montrer à un nouveau comment badger | je veux savoir à quelle heure ils arrivent | contrôler les heures d'arrivée | l'équipe pointe sur une feuille | apprendre à pointer | un nouveau ne sait pas pointer | comment on badge",
   "corriger-un-pointage":
-    "il a oublié de badger | mauvaise heure d'arrivée | elle est partie plus tôt que noté | ajouter des heures oubliées",
+    "il a oublié de badger | mauvaise heure d'arrivée | elle est partie plus tôt que noté | ajouter des heures oubliées | il n'a pas pointé | heure d'arrivée fausse | elle a oublié de pointer en sortant | le pointage est faux | ajouter une pause oubliée | valider les heures de la semaine | il a pointé deux fois | l'heure de fin manque | la badgeuse dit neuf heures alors qu'il est venu à huit | il est parti plus tôt | heure de départ oubliée | la tablette a mis la mauvaise heure | il conteste ses heures | le retard compté est faux",
   "envoyer-la-paie-a-la-comptable":
-    "transmettre les heures du mois | variables de paie | la comptable attend les éléments de salaire",
-  "distribuer-les-bulletins": "envoyer les fiches de paie | donner les bulletins à l'équipe",
-  "suivre-les-navigo": "rembourser le transport | pass navigo d'un employé | justificatif de métro",
+    "transmettre les heures du mois | variables de paie | la comptable attend les éléments de salaire | éléments variables de paie | envoyer les heures au comptable | faire la paie | fin de mois des salaires | le cabinet attend les heures | préparer les salaires | récapitulatif des heures du mois | clôturer les heures | la comptable a besoin des heures | le cabinet me réclame les absences | transmettre les primes au comptable | tout envoyer pour faire les paies | les heures du mois pour le bulletin | la comptable part en vacances et veut les heures avant",
+  "distribuer-les-bulletins":
+    "envoyer les fiches de paie | donner les bulletins à l'équipe | donner les fiches de paie | envoyer les bulletins de salaire | un employé réclame sa fiche de paie | déposer les bulletins | mettre les fiches de paie en ligne | mail avec la fiche de salaire | les employés n'ont pas reçu leur paie | envoyer les fiches de paye | mes salariés veulent leurs fiches de paye | il n'a pas eu son bulletin | où déposer les paies reçues du cabinet",
+  "suivre-les-navigo":
+    "rembourser le transport | pass navigo d'un employé | justificatif de métro | remboursement transport | carte de métro d'un salarié | pass navigo | rembourser la moitié du transport | justificatif de transport | abonnement de bus d'un employé | elle veut se faire rembourser son métro | il réclame son titre de transport | rembourser la carte de bus d'un employé",
   "fixer-les-objectifs-du-planning":
-    "limiter les heures par semaine | budget d'heures | combien d'heures je peux planifier",
-  "preparer-un-controle-urssaf": "l'urssaf vient | inspection du travail | dossier pour un contrôle social",
-  "faire-le-duerp": "document unique | évaluer les risques du métier | risques professionnels",
+    "limiter les heures par semaine | budget d'heures | combien d'heures je peux planifier | ne pas dépasser un budget de salaires | plafond de masse salariale | être averti si le planning coûte trop cher | pourcentage de personnel à ne pas dépasser | nombre d'heures maximum par semaine",
+  "preparer-un-controle-urssaf":
+    "l'urssaf vient | inspection du travail | dossier pour un contrôle social | l'inspection du travail débarque | contrôle de l'urssaf | papiers des salariés à montrer | l'inspecteur du travail demande les contrats | travail au noir contrôle",
+  "faire-le-duerp":
+    "document unique | évaluer les risques du métier | risques professionnels | document unique d'évaluation des risques | risques au travail | évaluer les dangers en cuisine | document obligatoire sécurité des salariés | mettre à jour le document unique | brûlures et coupures risques",
   "traiter-un-acompte":
-    "un salarié veut un acompte | il veut une avance sur sa paie | donner de l'argent avant la fin du mois | verser un acompte",
-  "noter-une-saisie-sur-salaire": "un huissier réclame une partie du salaire | pension alimentaire retenue sur la paie",
+    "un salarié veut un acompte | il veut une avance sur sa paie | donner de l'argent avant la fin du mois | verser un acompte | avance sur salaire | un employé demande une avance | il veut être payé avant | demande d'argent d'un salarié | il a besoin d'argent avant sa paie | donner une avance de 200 euros | acompte | donner un acompte à un salarié | il veut son argent avant la fin du mois",
+  "noter-une-saisie-sur-salaire":
+    "un huissier réclame une partie du salaire | pension alimentaire retenue sur la paie | lettre d'huissier pour un employé | retenue sur salaire | pension alimentaire à prélever | dette d'un salarié à retenir | courrier du tribunal sur la paie d'un employé | saisie attribution",
   "faire-un-avenant":
-    "augmenter un salarié | passer à temps plein | changer les heures du contrat | nouveau poste pour un employé",
-  "saisir-une-prime": "récompenser un serveur | prime de fin d'année | bonus exceptionnel",
-  "voir-le-cout-de-lequipe": "combien me coûte mon personnel | masse salariale du mois | poids des salaires",
-  "suivre-un-titre-de-sejour": "sa carte de séjour expire | papiers d'un salarié étranger | autorisation de travail",
-  "telecharger-le-registre-du-personnel": "liste des entrées et sorties | registre unique du personnel",
+    "augmenter un salarié | passer à temps plein | changer les heures du contrat | nouveau poste pour un employé | augmentation de salaire | passer à temps partiel | il devient chef de rang | changer de poste | modifier le contrat | augmenter le taux horaire | prolonger un cdd | baisser ses heures | passer en cdi | il passe chef | augmenter quelqu'un | elle veut faire plus d'heures | passer un cdd en cdi | il veut passer à mi-temps | changer son contrat | nouvelle fonction pour un salarié",
+  "saisir-une-prime":
+    "récompenser un serveur | prime de fin d'année | bonus exceptionnel | bonus pour l'équipe | récompenser un employé | prime exceptionnelle | treizième mois | ajouter une prime sur la paie | gratification | donner 200 euros de plus à quelqu'un | donner un bonus | remercier un employé avec de l'argent | un petit plus sur la paie | je veux récompenser mon équipe | cadeau de fin d'année en argent | primer le chef",
+  "voir-le-cout-de-lequipe":
+    "combien me coûte mon personnel | masse salariale du mois | poids des salaires | combien je paie de salaires | coût du personnel aujourd'hui | combien coûte une soirée en personnel | charges patronales | coût horaire d'un employé",
+  "suivre-un-titre-de-sejour":
+    "sa carte de séjour expire | papiers d'un salarié étranger | autorisation de travail | autorisation de travail d'un étranger | titre de séjour périmé | récépissé de la préfecture | permis de travail | renouvellement de carte de séjour | ses papiers ne sont plus valables | il n'a pas encore ses papiers | a-t-il le droit de travailler en france | un salarié sans papiers | la préfecture a renouvelé son titre",
+  "telecharger-le-registre-du-personnel":
+    "liste des entrées et sorties | registre unique du personnel | liste de tous les salariés | entrées et sorties du personnel | registre obligatoire des employés | qui a travaillé ici depuis l'ouverture | liste des gens passés dans l'équipe",
   "faire-signer-un-contrat":
-    "envoyer le contrat à signer | signature électronique | son contrat est perdu | faire un cdi",
+    "envoyer le contrat à signer | signature électronique | son contrat est perdu | faire un cdi | envoyer un contrat à signer | le salarié signe sur son téléphone | contrat de travail à signer | faire signer un document à un employé | signer à distance | le stagiaire n'a rien signé | il travaille sans contrat | envoyer la promesse d'embauche | préparer un contrat pour un extra",
   "enregistrer-des-horaires-types":
-    "toujours les mêmes horaires | copier la semaine dernière | créer un modèle de semaine | coupure midi et soir",
-  "faire-proposer-le-planning": "que le planning se fasse tout seul | remplir la semaine automatiquement",
-  "deposer-ses-modeles-de-contrat": "utiliser le contrat de mon avocat | mettre mon propre contrat type",
-  "reprendre-un-ancien-salarie": "réembaucher quelqu'un | le saisonnier de l'an dernier revient",
-  "suivre-la-bande-dheures": "qui a fait trop d'heures | compteur d'heures de l'équipe | heures en plus et en moins",
+    "toujours les mêmes horaires | copier la semaine dernière | créer un modèle de semaine | coupure midi et soir | créer un modèle de shift | horaires du midi et du soir | semaine type | raccourci pour les horaires | service coupé",
+  "faire-proposer-le-planning":
+    "que le planning se fasse tout seul | remplir la semaine automatiquement | planning automatique | altair fait le planning à ma place | générer les horaires | je n'ai pas le temps de faire le planning | combien de personnes il me faut samedi",
+  "deposer-ses-modeles-de-contrat":
+    "utiliser le contrat de mon avocat | mettre mon propre contrat type | mon avocat a fait un contrat | utiliser mon contrat word | importer un modèle | contrat type du restaurant | mon propre contrat de travail",
+  "reprendre-un-ancien-salarie":
+    "réembaucher quelqu'un | le saisonnier de l'an dernier revient | il revient travailler chez nous | réembaucher un ancien | le saisonnier de l'année dernière revient | remettre un salarié archivé | elle reprend son poste",
+  "suivre-la-bande-dheures":
+    "qui a fait trop d'heures | compteur d'heures de l'équipe | heures en plus et en moins | heures supplémentaires | il a trop travaillé | compteur d'heures | elle me doit des heures | combien d'heures sup ce mois | modulation | heures à récupérer | il dépasse 39 heures | elle a fait cinquante heures | il fait trop d'heures | combien d'heures il a faites | des heures en trop cette semaine | il n'a pas fait toutes ses heures | heures dues",
   "convertir-les-heures-sup-en-repos":
-    "récupérer ses heures | donner un jour de repos à la place | ne pas payer les heures supplémentaires mais les rendre",
-  "accepter-les-pointages-hors-ligne": "badgé pendant la coupure | la badgeuse n'avait plus de réseau",
-  "relancer-une-signature": "elle n'a pas encore signé | rappeler de signer | le contrat attend toujours",
-  "supprimer-un-acompte-non-verse": "l'acompte n'a jamais été payé | annuler l'avance d'un salarié",
-  "controler-les-bulletins": "vérifier les fiches de paie | erreur sur un bulletin | la paie est-elle juste",
-  "renouveler-une-periode-dessai": "prolonger l'essai | l'essai se termine bientôt",
-  "faire-un-avertissement": "sanctionner un salarié | il arrive toujours en retard | lettre de reproche | mise à pied",
+    "récupérer ses heures | donner un jour de repos à la place | ne pas payer les heures supplémentaires mais les rendre | récupérer ses heures en jour de repos | repos compensateur | ne pas payer les heures supplémentaires | donner un jour de récupération | transformer des heures en repos",
+  "accepter-les-pointages-hors-ligne":
+    "badgé pendant la coupure | la badgeuse n'avait plus de réseau | pointages en attente | la pointeuse n'avait pas internet | pointage fait sans connexion | heures envoyées plus tard par la tablette",
+  "relancer-une-signature":
+    "elle n'a pas encore signé | rappeler de signer | le contrat attend toujours | le salarié ne signe pas | contrat toujours pas signé | document en attente de signature | qui n'a pas encore signé",
+  "supprimer-un-acompte-non-verse":
+    "l'acompte n'a jamais été payé | annuler l'avance d'un salarié | l'avance n'a finalement pas été donnée | annuler un acompte | acompte saisi par erreur | je n'ai pas fait le virement de l'avance",
+  "controler-les-bulletins":
+    "vérifier les fiches de paie | erreur sur un bulletin | la paie est-elle juste | le salaire du bulletin est-il juste | comparer le bulletin et les heures | la comptable s'est trompée sur une paie",
+  "renouveler-une-periode-dessai":
+    "prolonger l'essai | l'essai se termine bientôt | prolonger la période d'essai | fin de la période d'essai | je ne suis pas sûr de le garder | essai de deux mois | date limite d'essai",
+  "faire-un-avertissement":
+    "sanctionner un salarié | il arrive toujours en retard | lettre de reproche | mise à pied | sanctionner un employé | courrier disciplinaire | il est toujours en retard | il a mal parlé à un client | faute d'un salarié | convoquer un employé | insolence | il ne prévient jamais quand il est absent | il refuse de travailler | il boit pendant le service | elle est insolente avec le chef | il a volé dans la caisse | absence sans prévenir | il répond mal",
   "changer-les-infos-dun-salarie":
-    "nouveau rib d'un employé | elle s'est mariée et change de nom | corriger son numéro de sécu",
+    "nouveau rib d'un employé | elle s'est mariée et change de nom | corriger son numéro de sécu | un employé a déménagé | nouveau rib d'un salarié | changer son numéro | son nom a changé après le mariage | numéro de sécurité sociale | corriger la fiche d'un employé | contact d'urgence",
   "passer-une-commande":
-    "commander des légumes | racheter du café | il me faut du beurre pour demain | faire les courses",
+    "commander des légumes | racheter du café | il me faut du beurre pour demain | faire les courses | commander chez metro | commander de la viande | il me faut des légumes pour demain | faire une commande fournisseur | envoyer un bon de commande | je n'ai plus de lait il faut en racheter | acheter de la marchandise | commander à boire | il n'y a plus de sel | on n'a plus de pain | il manque des citrons pour ce soir | faut que je rachète des serviettes | je dois refaire le plein de boissons | commander des œufs | plus de sucre | on n'a plus de gobelets | on n'a plus de serviettes en papier | il n'y a plus de produit vaisselle | plus de gaz pour les siphons | on manque de tout | je n'ai plus d'huile",
   "programmer-une-commande-habituelle":
-    "commander la même chose chaque semaine | commande automatique | arrêter la commande du mardi",
+    "commander la même chose chaque semaine | commande automatique | arrêter la commande du mardi | la même commande toutes les semaines | commande automatique du lundi | commande récurrente | commander le pain chaque jour | répéter une commande | le boulanger livre tous les matins | recommander comme la semaine dernière | toujours la même liste le vendredi",
   "recevoir-une-livraison":
-    "le maraîcher a livré trop de salades | livré en trop | la marchandise est arrivée | cocher ce qui est livré | le bon de livraison",
+    "le maraîcher a livré trop de salades | livré en trop | la marchandise est arrivée | cocher ce qui est livré | le bon de livraison | le livreur est là | ranger la marchandise dans le stock | valider un bon de livraison | la commande est arrivée | entrer les produits reçus | livraison incomplète | colis reçu | le livreur attend | un camion est devant la porte | metro vient de livrer | bon de livraison",
   "demander-un-avoir":
-    "me faire rembourser par le fournisseur | légumes abîmés à la livraison | produit facturé mais pas reçu",
+    "me faire rembourser par le fournisseur | légumes abîmés à la livraison | produit facturé mais pas reçu | produit abîmé à rembourser | le fournisseur doit me rembourser | tomates pourries à la livraison | il manque un carton | marchandise renvoyée | note de crédit | on m'a facturé un produit non livré | les salades sont pourries | les fruits livrés sont trop mûrs | la moitié est abîmée | marchandise immangeable | je veux être remboursé par mon fournisseur | ils ont oublié la moitié de la commande | les fruits sont noirs | des légumes abîmés sont arrivés | les herbes sont fanées",
   "importer-une-mercuriale":
-    "les prix du saumon | charger la liste de prix du fournisseur | nouveau tarif en pdf | catalogue du grossiste",
+    "les prix du saumon | charger la liste de prix du fournisseur | nouveau tarif en pdf | catalogue du grossiste | liste de prix du fournisseur | nouveaux tarifs | tarif en pdf | mettre à jour les prix du grossiste | catalogue fournisseur | fichier excel de prix | j'ai reçu les nouveaux tarifs | le fournisseur m'a donné sa grille de prix",
   "ajouter-un-fournisseur":
-    "nouveau boucher | travailler avec un nouveau maraîcher | changer l'adresse mail d'un fournisseur | contact du poissonnier",
-  "comparer-les-prix": "chez qui c'est le moins cher | quel fournisseur choisir | trouver moins cher",
+    "nouveau boucher | travailler avec un nouveau maraîcher | changer l'adresse mail d'un fournisseur | contact du poissonnier | créer un fournisseur | je travaille avec un nouveau grossiste | mettre le mail du fournisseur | changer le numéro du livreur | coordonnées d'un fournisseur | jours de livraison du fournisseur | le boucher a un nouveau numéro | le fournisseur a changé de mail | mon maraîcher a changé de compte bancaire | nouveau rib du fournisseur",
+  "comparer-les-prix":
+    "chez qui c'est le moins cher | quel fournisseur choisir | trouver moins cher | qui vend le moins cher | meilleur prix pour le beurre | où acheter mes tomates | différence de prix entre deux fournisseurs | je paie trop cher mon huile | trouver moins cher ailleurs | qui a les meilleurs tarifs | chez qui prendre mon café",
   "voir-les-hausses-de-prix":
-    "le beurre a augmenté | tout devient plus cher | les prix ont grimpé | la viande a pris cher",
+    "le beurre a augmenté | tout devient plus cher | les prix ont grimpé | la viande a pris cher | tout augmente | quels produits coûtent plus cher qu'avant | évolution du prix de la viande | mon fournisseur a monté ses prix | inflation des achats | un fournisseur a augmenté ses tarifs | le café a pris vingt pour cent | l'huile n'arrête pas de monter | pourquoi je paie plus cher qu'avant",
   "faire-un-inventaire":
-    "compter la réserve | compter les bouteilles de la cave | comptage de fin de mois | qu'est-ce qui reste en stock",
-  "faire-un-inventaire-express": "stock | compter vite quelques produits | recompter juste les viandes",
+    "compter la réserve | compter les bouteilles de la cave | comptage de fin de mois | qu'est-ce qui reste en stock | compter le stock | inventaire de fin de mois | compter les bouteilles | valeur de mon stock | faire l'état du stock | combien j'ai en marchandise | combien il reste de bouteilles | ce qu'il y a dans la cave | qu'est-ce qu'il me reste en stock | inventaire | faire mon inventaire",
+  "faire-un-inventaire-express":
+    "stock | compter vite quelques produits | recompter juste les viandes | vérifier quelques produits | compter juste les produits chers | petit inventaire | contrôle rapide du stock | compter seulement la viande",
   "declarer-une-perte":
-    "jeter de la marchandise | j'ai cassé des bouteilles | plat renversé | produits périmés à la poubelle",
+    "jeter de la marchandise | j'ai cassé des bouteilles | plat renversé | produits périmés à la poubelle | j'ai jeté de la viande | produit périmé à la poubelle | assiette cassée | gaspillage | une bouteille s'est brisée | plat renvoyé par un client et jeté | vol de marchandise | nourriture perdue | j'ai fait brûler un gratin | la salade ne sent pas bon | j'ai fait tomber une caisse | œufs périmés | mon apprenti a renversé la sauce | le plat est raté | tout le bac est à jeter | casse de verres | les avocats sont trop mûrs | fruits pourris | légumes fanés à jeter",
   "creer-une-fiche-technique":
-    "écrire la recette d'un plat | nouveau plat à la carte | combien me coûte un plat | quantités d'une recette",
+    "écrire la recette d'un plat | nouveau plat à la carte | combien me coûte un plat | quantités d'une recette | écrire une recette | calculer le coût d'un plat | ingrédients d'un plat | nouvelle recette à la carte | coût matière | ajouter un nouveau dessert | grammage | c'est quoi une fiche technique | modifier une recette | j'ai changé un ingrédient dans mon plat | combien me revient ma pizza | ce que me rapporte un plat | coût d'une assiette | combien de portions je fais avec dix kilos | la part de gâteau me revient à combien | mettre ma carte dans le logiciel | recette du jour | la recette d'un dessert | une recette de mousse au chocolat",
   "suivre-une-fiche-de-fabrication":
-    "préparer dix litres de sauce | faire une recette pas à pas | adapter les quantités à cinquante couverts",
+    "préparer dix litres de sauce | faire une recette pas à pas | adapter les quantités à cinquante couverts | faire dix litres de sauce | multiplier une recette | préparer une recette pour cinquante personnes | peser les ingrédients | suivre la recette étape par étape | production du jour",
   "trouver-son-prix-de-vente":
-    "à combien vendre un plat | quel prix sur la carte | ma marge sur un dessert | coefficient",
-  "relier-les-ventes-aux-fiches": "que le stock baisse quand je vends | associer un plat de la caisse à sa recette",
-  "montrer-les-allergenes": "liste des allergènes pour les clients | affiche allergènes en salle",
-  "fixer-un-budget-dachat": "ne pas dépenser trop en marchandises | limite d'achats du mois",
+    "à combien vendre un plat | quel prix sur la carte | ma marge sur un dessert | coefficient | à combien vendre mon plat | fixer le prix d'un menu | coefficient multiplicateur | quel prix mettre sur la carte | mon plat est-il assez cher | marge sur un cocktail | combien je gagne sur un café | combien me rapporte mon plat du jour | mon plat est-il rentable | quelle marge je fais sur une bière | je vends trop bon marché",
+  "relier-les-ventes-aux-fiches":
+    "que le stock baisse quand je vends | associer un plat de la caisse à sa recette | les plats de la caisse ne correspondent pas | associer un plat vendu à sa recette | la marge du plat est vide | plat sans fiche technique | noms différents entre la caisse et mes recettes",
+  "montrer-les-allergenes":
+    "liste des allergènes pour les clients | affiche allergènes en salle | affiche des allergènes | tableau allergènes obligatoire | menu avec allergènes | document allergènes à imprimer",
+  "fixer-un-budget-dachat":
+    "ne pas dépenser trop en marchandises | limite d'achats du mois | ne pas dépenser trop chez les fournisseurs | limite d'achats par semaine | être prévenu si je commande trop | plafond de dépenses en marchandise | enveloppe pour les courses",
   "verifier-que-la-commande-est-partie":
-    "le fournisseur n'a rien reçu | ma commande est-elle bien envoyée | pas de réponse du fournisseur",
+    "le fournisseur n'a rien reçu | ma commande est-elle bien envoyée | pas de réponse du fournisseur | le mail de commande n'est pas arrivé | le livreur dit qu'il n'a pas de commande | renvoyer la commande",
   "annuler-une-commande":
-    "je me suis trompé dans ma commande | commandé en double | trop commandé | stopper une commande envoyée",
-  "commander-pour-plusieurs-restaurants": "grouper les achats | une seule commande pour tous mes restaurants",
+    "je me suis trompé dans ma commande | commandé en double | trop commandé | stopper une commande envoyée | j'ai commandé trop | erreur dans ma commande | commande en double | changer la quantité après l'envoi | je ne veux plus de cette livraison | ajouter un produit à une commande déjà partie | j'ai commandé quarante au lieu de quatre | j'ai cliqué deux fois sur envoyer | je me suis trompé de fournisseur | trop de tomates commandées | commande partie deux fois",
+  "commander-pour-plusieurs-restaurants":
+    "grouper les achats | une seule commande pour tous mes restaurants | grouper les commandes | une seule commande pour mes deux restaurants | achats du groupe | commander pour tout le monde",
   "comparer-ses-restaurants":
-    "comparer mes deux restaurants | quel restaurant marche le mieux | mes établissements côte à côte",
+    "comparer mes deux restaurants | quel restaurant marche le mieux | mes établissements côte à côte | lequel de mes restaurants gagne le plus | chiffres du groupe | quel établissement marche le mieux | vue d'ensemble de mes restaurants | classement de mes restaurants",
   "transferer-un-produit":
-    "envoyer des produits à l'autre restaurant | prêter de la marchandise entre établissements | dépanner l'autre resto",
-  "retirer-un-produit": "ne plus acheter un article | enlever un produit du stock",
-  "creer-un-produit": "ajouter un nouvel article | le produit n'est pas dans la liste",
+    "envoyer des produits à l'autre restaurant | prêter de la marchandise entre établissements | dépanner l'autre resto | dépanner mon autre restaurant | prêter des caisses de vin à l'autre adresse | envoyer du stock ailleurs | déplacer de la marchandise entre deux restaurants",
+  "retirer-un-produit":
+    "ne plus acheter un article | enlever un produit du stock | je n'achète plus ce produit | supprimer un article du stock | un produit en double | produit arrêté | nettoyer la liste des produits | enlever un ingrédient de la liste | je ne veux plus voir ce produit dans la liste",
+  "creer-un-produit":
+    "ajouter un nouvel article | le produit n'est pas dans la liste | nouvel article | ajouter un ingrédient | un produit n'est pas dans la liste | ajouter une bouteille au stock | créer une référence",
   "regler-les-seuils-de-stock":
-    "me prévenir quand il manque du lait | alerte rupture | stock minimum | ne plus tomber à court",
+    "me prévenir quand il manque du lait | alerte rupture | stock minimum | ne plus tomber à court | être prévenu quand il n'y en a plus | rupture de stock | il n'y a plus de café | alerte quand le stock est bas | on est toujours à court de pain | je tombe en panne de produits | quantité à garder d'avance | on découvre trop tard qu'il n'y en a plus | personne ne m'a dit qu'il manquait du vin | savoir quoi racheter | le produit part trop vite | il n'y avait plus de bière hier soir | je n'ai plus d'huile et personne ne m'a prévenu | on n'a plus de beurre et personne n'a rien dit",
   "reperer-le-stock-qui-dort":
-    "produits qu'on n'utilise jamais | marchandise qui traîne depuis des mois | bouteilles jamais vendues",
+    "produits qu'on n'utilise jamais | marchandise qui traîne depuis des mois | bouteilles jamais vendues | produits qu'on n'utilise pas | trop de stock | des produits traînent en réserve | argent bloqué dans le stock | marchandise qui ne tourne pas | bouteilles invendues | j'ai trop de tomates en réserve | des conserves que personne ne prend | le frigo est plein de choses oubliées | plus de place dans le congélateur",
   "ajouter-les-photos-des-produits":
-    "où sont passées mes photos | mettre une image sur un article | reconnaître les produits en photo",
-  "ranger-les-categories-de-produits": "classer mes produits | mettre les boissons ensemble",
-  "saisir-une-facture-a-la-main": "taper une facture papier | la facture n'est pas dans altair",
-  "mettre-a-jour-les-prix-avec-les-factures": "les prix de mes produits sont vieux | actualiser les prix d'achat",
-  "noter-un-repas-du-personnel": "ce que mange l'équipe | repas des employés | le staff a mangé",
-  "comprendre-un-stock-qui-ne-bouge-pas": "le stock ne descend pas | les quantités restent les mêmes après les ventes",
-  "negocier-un-prix": "demander une remise au fournisseur | faire baisser le prix de la viande",
-  "corriger-un-inventaire-valide": "je me suis trompé dans l'inventaire | erreur de comptage après validation",
-  "reclamer-un-ecart-au-fournisseur": "il manque des cartons | facturé plus que livré | la quantité livrée est fausse",
-  "retrouver-une-saisie-sans-reseau": "ce que j'ai tapé sans internet a disparu | ma saisie n'est pas partie",
+    "où sont passées mes photos | mettre une image sur un article | reconnaître les produits en photo | mettre des images sur les produits | photo d'un article | images du catalogue",
+  "ranger-les-categories-de-produits":
+    "classer mes produits | mettre les boissons ensemble | classer les produits | trier par famille de produits | créer une catégorie | un produit est dans la mauvaise catégorie",
+  "saisir-une-facture-a-la-main":
+    "taper une facture papier | la facture n'est pas dans altair | entrer une facture papier | taper une facture | facture sans pdf | ajouter un ticket de caisse d'achat | je n'ai que la version papier",
+  "mettre-a-jour-les-prix-avec-les-factures":
+    "les prix de mes produits sont vieux | actualiser les prix d'achat | les prix se mettent à jour tout seuls | le prix de la facture n'est pas le bon dans le stock | prix d'achat pas à jour | changer les prix d'après la facture",
+  "noter-un-repas-du-personnel":
+    "ce que mange l'équipe | repas des employés | le staff a mangé | l'équipe a mangé | plat mangé par un serveur | avantage en nature | repas offert au staff | manger du personnel | les cuisiniers mangent sur place | le chef mange ici le midi",
+  "comprendre-un-stock-qui-ne-bouge-pas":
+    "le stock ne descend pas | les quantités restent les mêmes après les ventes | le stock reste pareil après les ventes | mes ventes ne baissent pas le stock | le stock ne diminue pas | stock toujours identique | quantité en stock fausse | stock négatif | le stock affiche zéro alors qu'il en reste | altair dit que j'en ai dix et j'en ai deux | le nombre de bouteilles n'est pas juste",
+  "negocier-un-prix":
+    "demander une remise au fournisseur | faire baisser le prix de la viande | demander une remise | obtenir un rabais | faire baisser le prix du poisson | mail pour discuter les tarifs | menacer de changer de fournisseur | mon grossiste est trop cher | mon boucher abuse sur les prix | mon fournisseur est hors de prix | c'est devenu trop cher chez lui | je veux payer moins cher mon poisson",
+  "corriger-un-inventaire-valide":
+    "je me suis trompé dans l'inventaire | erreur de comptage après validation | erreur dans l'inventaire | je me suis trompé en comptant | rouvrir l'inventaire | modifier un comptage terminé",
+  "reclamer-un-ecart-au-fournisseur":
+    "il manque des cartons | facturé plus que livré | la quantité livrée est fausse | la facture ne correspond pas à la livraison | on m'a facturé plus que reçu | prix différent entre commande et facture | erreur de facturation du fournisseur | trop facturé | le fournisseur m'a volé | on m'a compté un carton de trop | il a facturé dix au lieu de huit | le prix de la facture n'est pas celui prévu | je paie des choses que je n'ai pas eues | le montant de la facture fournisseur est faux",
+  "retrouver-une-saisie-sans-reseau":
+    "ce que j'ai tapé sans internet a disparu | ma saisie n'est pas partie | ma réception a disparu | livraison saisie sans internet | la saisie n'est pas partie | brouillon perdu dans la chambre froide",
   "archiver-un-fournisseur":
-    "on ne travaille plus avec lui | je n'achète plus chez lui | on a arrêté avec ce grossiste | supprimer un fournisseur",
-  "compter-un-produit-en-litres": "changer l'unité d'un produit | en kilos au lieu de pièces | compter au litre",
-  "recevoir-les-prix-par-email": "le fournisseur envoie ses tarifs par mail | prix du jour reçus par mail",
-  "relier-pennylane": "connecter ma compta | brancher le logiciel du comptable",
+    "on ne travaille plus avec lui | je n'achète plus chez lui | on a arrêté avec ce grossiste | supprimer un fournisseur | je ne travaille plus avec lui | fournisseur en faillite | enlever un grossiste de la liste | arrêter avec un fournisseur",
+  "compter-un-produit-en-litres":
+    "changer l'unité d'un produit | en kilos au lieu de pièces | compter au litre | passer de carton à kilo | acheter en caisse et compter en bouteille | combien de pièces dans un carton | unité de mesure fausse | les bouteilles sont comptées en cartons | le stock compte en caisses | un fût fait trente litres",
+  "recevoir-les-prix-par-email":
+    "le fournisseur envoie ses tarifs par mail | prix du jour reçus par mail | le fournisseur m'envoie ses tarifs par mail | lire les prix dans mes mails | transférer un tarif reçu | tarifs automatiques",
+  "relier-pennylane":
+    "connecter ma compta | brancher le logiciel du comptable | brancher pennylane | clé pennylane | synchroniser les factures | relier mon logiciel de comptabilité | pennylane ne se connecte pas",
   "relier-la-caisse":
-    "le z de caisse | connecter la caisse enregistreuse | les ventes n'arrivent pas toutes seules | brancher cashpad",
-  "importer-les-ventes": "importer le z de caisse | entrer le chiffre d'affaires à la main | fichier de caisse",
+    "le z de caisse | connecter la caisse enregistreuse | les ventes n'arrivent pas toutes seules | brancher cashpad | ventes automatiques depuis la caisse | recevoir le chiffre d'affaires de la caisse | quelle caisse est compatible | relier mon tpe | je ne vois pas les ventes de ma caisse | faire arriver les tickets de caisse tout seuls",
+  "importer-les-ventes":
+    "importer le z de caisse | entrer le chiffre d'affaires à la main | fichier de caisse | entrer mon chiffre d'affaires | ajouter les ventes à la main | fichier de ventes excel | mes ventes ne sont pas dans altair | charger un export de caisse | noter la recette du jour",
   "savoir-si-je-gagne-de-largent":
-    "est-ce que je suis rentable | combien il me reste à la fin du mois | je perds de l'argent | mon bénéfice",
-  "completer-une-donnee-manquante": "pourquoi il n'y a pas de chiffre | donnée manquante",
-  "ajouter-une-charge-fixe": "mon loyer a augmenté | noter l'électricité et l'assurance | frais de tous les mois",
-  "arreter-une-charge-fixe": "j'ai fini de payer le leasing | je ne paie plus cette assurance",
+    "est-ce que je suis rentable | combien il me reste à la fin du mois | je perds de l'argent | mon bénéfice | combien je gagne par mois | résultat du mois | est-ce que le restaurant marche | perte ou profit | combien il me reste à la fin | je travaille à perte | est-ce que je m'en sors | est-ce que je gagne ma vie | mon affaire tourne-t-elle | où passe mon argent | je travaille beaucoup et je n'ai rien",
+  "completer-une-donnee-manquante":
+    "pourquoi il n'y a pas de chiffre | donnée manquante | un chiffre est vide | il n'y a pas de chiffre affiché | pourquoi c'est écrit donnée manquante | information absente | la case reste vide | aucun résultat dans le tableau",
+  "ajouter-une-charge-fixe":
+    "mon loyer a augmenté | noter l'électricité et l'assurance | frais de tous les mois | entrer le loyer | abonnement internet du restaurant | assurance mensuelle | frais fixes | électricité tous les mois | ajouter une dépense régulière | noter l'expert-comptable dans les charges | l'électricité me coûte cher | noter edf | facture d'eau tous les mois | ajouter le gaz | je paie un leasing | abonnement téléphone | payer edf | payer le gaz et l'électricité",
+  "arreter-une-charge-fixe":
+    "j'ai fini de payer le leasing | je ne paie plus cette assurance | le loyer a augmenté | résilier un abonnement payé tous les mois | la charge n'existe plus | changer le montant de l'assurance | fin d'un leasing | edf a augmenté | mon loyer passe à cinq mille | l'assurance coûte plus cher maintenant | j'ai changé d'opérateur internet",
   "voir-les-factures-a-payer":
-    "combien je dois à metro | qu'est-ce que je dois aux fournisseurs | factures en retard | échéances de la semaine",
+    "combien je dois à metro | qu'est-ce que je dois aux fournisseurs | factures en retard | échéances de la semaine | ce que je dois aux fournisseurs | facture impayée | qui dois-je payer | payer mes fournisseurs | on me relance pour une facture | je dois combien à metro | mon fournisseur dit que je n'ai pas payé | combien je dois en tout | facture à régler avant vendredi | j'ai oublié de payer quelqu'un",
   "retrouver-une-facture":
-    "où est la facture du boucher | chercher une vieille facture | je ne trouve plus une facture",
-  "deposer-une-facture": "prendre une facture en photo | scanner une facture | envoyer une facture reçue par mail",
+    "où est la facture du boucher | chercher une vieille facture | je ne trouve plus une facture | facture d'un fournisseur l'an dernier | où sont mes factures | copie de facture | voir la facture de la viande | où est ma facture de boisson | une facture a disparu | revoir ce que j'ai payé au boucher",
+  "deposer-une-facture":
+    "prendre une facture en photo | scanner une facture | envoyer une facture reçue par mail | envoyer un pdf au comptable | ajouter une facture reçue par mail | photo d'une facture | mettre une facture dans la compta | transmettre un ticket à pennylane | une facture vient d'arriver | j'ai reçu la facture d'eau | que faire d'une facture reçue",
   "suivre-la-tresorerie":
-    "la banque ne se met pas à jour | combien j'ai en banque | argent sur le compte | est-ce que je vais finir dans le rouge | solde du compte",
+    "la banque ne se met pas à jour | combien j'ai en banque | argent sur le compte | est-ce que je vais finir dans le rouge | solde du compte | est-ce que je vais être à découvert | solde de la banque | combien j'aurai dans un mois | prévision de trésorerie | est-ce que je peux payer les salaires | relevé bancaire | je suis dans le rouge | est-ce que j'aurai assez pour payer la fin du mois | combien il y a à la banque | combien il restera sur le compte | je n'ai plus d'argent | la banque m'appelle pour un découvert | prévisionnel de trésorerie",
   "simuler-un-changement-de-prix":
-    "si j'augmente mes prix | si je passe la formule à vingt euros | effet d'une hausse de la carte",
-  "repondre-a-un-avis": "mauvais commentaire sur google | un client se plaint en ligne | une étoile | critique injuste",
-  "automatiser-les-reponses-aux-avis": "répondre tout seul aux avis | réponse automatique",
-  "obtenir-plus-davis": "faire laisser un avis à mes clients | avoir plus d'étoiles | qr code pour les avis",
+    "si j'augmente mes prix | si je passe la formule à vingt euros | effet d'une hausse de la carte | et si j'augmente mes prix | effet d'un euro de plus sur le menu | tester un nouveau tarif | baisser le prix du plat du jour | combien je gagnerais en plus | passer le menu à vingt euros | si je mets le café à trois euros | augmenter la carte de cinq pour cent | qu'est-ce que je gagne si je monte mes prix",
+  "repondre-a-un-avis":
+    "mauvais commentaire sur google | un client se plaint en ligne | une étoile | critique injuste | un client a laissé un mauvais avis | répondre à un commentaire google | client mécontent sur internet | quoi répondre à une critique | avis négatif | remercier pour un avis | note de deux étoiles | on nous a mis une étoile | un client se plaint sur google | une critique injuste | client déçu qui écrit sur internet",
+  "automatiser-les-reponses-aux-avis":
+    "répondre tout seul aux avis | réponse automatique | que altair réponde à ma place | je n'ai pas le temps de répondre aux avis | répondre tout seul aux cinq étoiles",
+  "obtenir-plus-davis":
+    "faire laisser un avis à mes clients | avoir plus d'étoiles | qr code pour les avis | avoir plus de commentaires | demander aux clients de noter | qr code sur l'addition | faire monter ma note | je n'ai que dix avis | inciter les clients à donner leur avis",
   "publier-une-actualite-google":
-    "annoncer un événement sur google | prévenir d'une soirée spéciale | mettre le menu de noël sur google",
-  "relier-google-et-les-reseaux": "connecter facebook | ajouter mon compte instagram | relier ma fiche google",
-  "envoyer-une-newsletter": "écrire à tous mes clients | mail de promotion | faire revenir les clients",
+    "annoncer un événement sur google | prévenir d'une soirée spéciale | mettre le menu de noël sur google | mettre une offre sur ma fiche google | parler du plat du jour sur google | concert au restaurant | post google | annoncer la fête de la musique | dire sur google qu'on a une nouvelle carte | faire savoir qu'on ouvre une terrasse",
+  "relier-google-et-les-reseaux":
+    "connecter facebook | ajouter mon compte instagram | relier ma fiche google | connecter ma page facebook | brancher instagram | autoriser altair à publier | compte google business",
+  "envoyer-une-newsletter":
+    "écrire à tous mes clients | mail de promotion | faire revenir les clients | mail à tous mes clients | prévenir les clients de la nouvelle carte | envoyer une promotion par mail | campagne d'e-mailing | souhaiter la bonne année aux clients | inviter mes clients à une soirée | dire à mes clients qu'on rouvre | faire revenir du monde en semaine | prévenir les habitués | attirer des clients le mardi",
   "publier-sur-instagram":
-    "mettre une photo du plat du jour | poster sur facebook | programmer un post | faire une story",
+    "mettre une photo du plat du jour | poster sur facebook | programmer un post | faire une story | poster une photo | publier une story | mettre un plat sur facebook | faire de la pub sur les réseaux | annoncer le menu du jour sur instagram | poster une vidéo | montrer une vidéo du chef | mettre une photo de la terrasse sur les réseaux | faire connaître mon plat du jour | attirer du monde avec instagram",
   "prendre-des-reservations-en-ligne":
-    "réserver une table | que les clients réservent sur internet | bouton réserver | réservations sur le site",
+    "réserver une table | que les clients réservent sur internet | bouton réserver | réservations sur le site | les clients réservent sur internet | lien de réservation | réservation depuis mon site | recevoir des réservations | arrêter le carnet papier de réservation | noter une table pour ce soir | on m'appelle pour réserver | six personnes pour ce soir",
   "fermer-les-reservations-un-jour":
-    "on est complet samedi | ne plus prendre de réservations ce soir | bloquer une date",
+    "on est complet samedi | ne plus prendre de réservations ce soir | bloquer une date | bloquer les réservations | ne plus prendre de réservation ce soir | pas de réservation pendant les vacances | la terrasse est fermée aux réservations | on est plein ce soir | plus de place samedi | bloquer des tables | on ne prend plus personne | la salle est pleine",
   "changer-ou-annuler-une-reservation":
-    "ils seront six au lieu de quatre | la table ne vient plus | client qui n'est pas venu | décaler une réservation",
-  "lancer-une-carte-de-fidelite": "récompenser les habitués | un café offert après dix visites",
+    "ils seront six au lieu de quatre | la table ne vient plus | client qui n'est pas venu | décaler une réservation | un client annule sa table | ils seront huit au lieu de quatre | le client n'est pas venu | changer l'heure d'une table | un client a appelé pour annuler | noter une réservation prise au téléphone | la table de ce soir ne vient plus | ils viennent à six au lieu de quatre | une table veut arriver plus tôt | monsieur martin a décommandé | ils arrivent plus tard que prévu | personne ne s'est présenté | table pour deux ce soir | ils seront neuf finalement | ils arrivent à huit | deux personnes de plus à la table",
+  "lancer-une-carte-de-fidelite":
+    "récompenser les habitués | un café offert après dix visites | récompenser les clients fidèles | un repas offert au bout de dix | programme de fidélité | carte à points | faire revenir les clients | carte sur téléphone pour les habitués | offrir un dessert aux habitués | un café gratuit après dix visites | récompenser ceux qui reviennent",
   "modifier-un-pdf":
-    "écrire sur un pdf | assembler plusieurs pdf en un seul | remplir un formulaire pdf | réunir deux pdf",
-  "ranger-les-papiers-du-restaurant": "où mettre le bail | classer mes documents | garder l'assurance et le kbis",
-  "preparer-un-controle": "la mairie vient | visite des pompiers | contrôle de la sacem | commission de sécurité",
+    "écrire sur un pdf | assembler plusieurs pdf en un seul | remplir un formulaire pdf | réunir deux pdf | fusionner des fichiers | assembler plusieurs pdf | signer un pdf | mettre deux scans en un seul | corriger un document pdf | mettre plusieurs scans dans un fichier | coller deux documents l'un après l'autre | ajouter une page à un contrat",
+  "ranger-les-papiers-du-restaurant":
+    "où mettre le bail | classer mes documents | garder l'assurance et le kbis | où ranger le bail | garder le kbis | archiver un contrat d'assurance | déposer un papier important | retrouver un document administratif | attestation d'assurance | où est le bail | où je range mes assurances | j'ai perdu un papier important",
+  "preparer-un-controle":
+    "la mairie vient | visite des pompiers | contrôle de la sacem | commission de sécurité | quels papiers montrer | contrôle de la répression des fraudes | documents obligatoires d'un restaurant | la police demande la licence | la dgccrf arrive | licence de débit de boissons | un contrôleur demande nos papiers | la mairie vient voir le restaurant | quelqu'un du ministère est là",
   "tenir-le-registre-de-securite":
-    "brûlure en cuisine | quelqu'un s'est coupé | petit accident dans la cuisine | extincteurs | vérifier les extincteurs | exercice d'évacuation | alarme incendie",
-  "noter-equipements-et-attestations": "attestation de ramonage | certificat de l'électricien | contrôle du gaz",
-  "suivre-une-panne": "où en est la réparation | le réparateur est venu | le technicien passe quand",
+    "brûlure en cuisine | quelqu'un s'est coupé | petit accident dans la cuisine | extincteurs | vérifier les extincteurs | exercice d'évacuation | alarme incendie | extincteurs contrôlés | alarme incendie vérifiée | vérification électrique | registre incendie | passage des pompiers | contrôle du gaz | sortie de secours | les pompiers viennent | l'électricien a tout vérifié | le gaz a été contrôlé | extincteur à changer",
+  "noter-equipements-et-attestations":
+    "attestation de ramonage | certificat de l'électricien | contrôle du gaz | donner une tenue à un salarié | chaussures de sécurité | gants anti-coupure | attestation de vigilance | clés remises à un employé | la société de ménage doit fournir une attestation | blouse et tablier | tenue de travail donnée au cuisinier | donner des gants à un salarié | les cuisiniers veulent des chaussures antidérapantes",
+  "suivre-une-panne":
+    "où en est la réparation | le réparateur est venu | le technicien passe quand | le réparateur est passé | devis de réparation | où en est la réparation du four | pièce commandée pour le lave-vaisselle | facture du dépanneur | le technicien vient demain | le dépanneur ne vient pas | quand vient le réparateur | combien veut le réparateur | la panne est-elle réparée",
   "prevoir-lentretien-dun-equipement":
-    "faire réviser la chaudière | entretien annuel de la clim | contrat de maintenance",
-  "voir-ce-que-coutent-les-reparations": "combien j'ai dépensé en dépannage | cette machine me coûte trop cher",
+    "faire réviser la chaudière | entretien annuel de la clim | contrat de maintenance | révision de la chaudière | ramonage | entretien de la hotte | vidange du bac à graisse | prochain passage du technicien | rappel d'entretien | quand passe le ramoneur | faire réviser le four tous les ans | nettoyage professionnel de la hotte | contrat d'entretien de l'ascenseur",
+  "voir-ce-que-coutent-les-reparations":
+    "combien j'ai dépensé en dépannage | cette machine me coûte trop cher | le four coûte trop cher à réparer | faut-il le changer ou le réparer | budget maintenance | dépenses de réparation cette année",
   "imprimer-laffichage-obligatoire":
-    "que dois-je afficher aux murs | panneaux obligatoires | affichage des prix et de l'alcool",
-  "creer-les-fiches-de-poste": "décrire le travail d'un commis | missions du chef de rang",
-  "fixer-lobjectif-du-mois": "chiffre d'affaires à atteindre | but du mois pour l'équipe",
+    "que dois-je afficher aux murs | panneaux obligatoires | affichage des prix et de l'alcool | affiches obligatoires pour les salariés | afficher la convention collective | quoi afficher dans le restaurant | panneau interdiction de fumer | affichage des prix | affiche alcool mineurs | qu'est-ce qui doit être affiché au vestiaire | interdit de fumer en terrasse | quelles affiches mettre au mur | mineurs et alcool panneau | affiche des droits des salariés | quels papiers accrocher au mur du vestiaire",
+  "creer-les-fiches-de-poste":
+    "décrire le travail d'un commis | missions du chef de rang | décrire le travail d'un serveur | qui fait quoi | rôle de chacun | définir les tâches d'un poste | description de poste | qui s'occupe de quoi | dire à chacun ce qu'il doit faire",
+  "fixer-lobjectif-du-mois":
+    "chiffre d'affaires à atteindre | but du mois pour l'équipe | objectif de chiffre d'affaires | viser 80 000 euros ce mois | combien je dois vendre par jour | est-ce que je suis en avance sur mon objectif | motiver l'équipe avec un objectif",
   "demander-un-chiffre":
-    "chiffre d'affaires du mois | comparer deux mois de ventes | comparer juillet et août | combien j'ai fait hier | chiffre d'affaires de samedi | combien de couverts la semaine dernière",
-  "prevoir-la-tva": "combien de tva je vais payer | mettre de côté pour la tva",
-  "ajouter-des-photos": "photos du restaurant | ajouter des images pour la communication",
+    "chiffre d'affaires du mois | comparer deux mois de ventes | comparer juillet et août | combien j'ai fait hier | chiffre d'affaires de samedi | combien de couverts la semaine dernière | poser une question sur mes ventes | quel est mon ticket moyen | meilleur jour du mois | mes ventes d'aujourd'hui | qu'est-ce qu'on a fait hier soir | on a fait combien ce week-end | combien de clients samedi | c'était une bonne journée | mon record de ventes | combien de gens ont mangé ici | chiffre du mois dernier | est-ce qu'on a bien travaillé hier | on a fait un bon chiffre | quel plat me rapporte le plus | mon plat le plus vendu | le chiffre d'affaires du mois | mon chiffre d'affaires",
+  "prevoir-la-tva":
+    "combien de tva je vais payer | mettre de côté pour la tva | déclaration de tva | tva à mettre de côté | tva collectée | impôts à payer ce mois | tva du trimestre | tva du mois",
+  "ajouter-des-photos":
+    "photos du restaurant | ajouter des images pour la communication | photos de la salle | mettre des photos de plats | banque d'images du restaurant | déposer des photos | photo de la devanture | images pour les réseaux",
   "repondre-a-un-groupe":
-    "un séminaire de cinquante couverts | repas de fin d'année d'une société | privatiser le restaurant | demande pour quarante personnes | repas d'entreprise | devis pour un mariage",
-  "ecrire-sur-whatsapp": "envoyer un whatsapp à un client | répondre aux messages whatsapp",
-  "preparer-xiaohongshu": "attirer des clients chinois | réseau social chinois",
-  "trouver-un-numero-utile": "numéro d'un plombier | appeler une urgence | téléphone de la mairie",
+    "un séminaire de cinquante couverts | repas de fin d'année d'une société | privatiser le restaurant | demande pour quarante personnes | repas d'entreprise | devis pour un mariage | mariage de cinquante personnes | devis pour un anniversaire | un car de touristes | menu de groupe | demande de séminaire | baptême dimanche | fêter un anniversaire chez nous | trente personnes pour un repas | un pot d'entreprise | une famille veut toute la salle | cinquante couverts d'un coup | fêter un départ à la retraite | privatisation | privatisation de la salle",
+  "ecrire-sur-whatsapp":
+    "envoyer un whatsapp à un client | répondre aux messages whatsapp | envoyer un whatsapp aux clients | message whatsapp | répondre aux clients sur whatsapp | relier whatsapp",
+  "preparer-xiaohongshu":
+    "attirer des clients chinois | réseau social chinois | attirer les clients chinois | publier en chinois | petit livre rouge | touristes chinois | traduction xiaohongshu | traduire pour xiaohongshu",
+  "trouver-un-numero-utile":
+    "numéro d'un plombier | appeler une urgence | téléphone de la mairie | numéro du plombier | téléphone de l'électricien | qui appeler en urgence | annuaire | numéro de la mairie | contact du serrurier | trouver un plombier | je cherche un électricien | contact supprimé par erreur | j'ai supprimé un contact",
   "former-la-salle-a-vendre":
-    "apprendre aux serveurs à proposer un dessert | faire monter le ticket moyen | étapes de service",
-  "faire-une-facture-client": "une société veut une facture | facturer un repas d'affaires",
+    "apprendre aux serveurs à proposer un dessert | faire monter le ticket moyen | étapes de service | apprendre à proposer un dessert | les serveurs ne vendent pas assez | étapes du service | comment accueillir un client | vendre plus de vin | questionnaire pour les serveurs | former un nouveau serveur | mes serveurs ne proposent pas de café | faire vendre plus de desserts | expliquer le service au nouveau",
+  "faire-une-facture-client":
+    "une société veut une facture | facturer un repas d'affaires | un client veut une facture | facture pour une entreprise | facture au nom de la société | note de restaurant avec tva | éditer une facture de repas | faire un devis | on me demande un reçu avec la tva | une société est venue manger et veut un papier | note de frais pour un client | justificatif de repas",
   "changer-ses-horaires-google":
-    "google dit qu'on est fermé | horaires de noël sur google | mauvais horaires sur internet",
+    "google dit qu'on est fermé | horaires de noël sur google | mauvais horaires sur internet | les heures sont fausses sur google | changer l'heure d'ouverture | on ouvre plus tard maintenant | google affiche les mauvaises heures | google met fermé alors qu'on est ouvert | dire à google qu'on ferme plus tard | changer mon numéro de téléphone sur google | mes coordonnées sur google",
   "choisir-ses-mots-cles":
-    "le restaurant n'apparaît pas sur google | être premier sur google | on ne me trouve pas sur internet | référencement",
-  "repondre-aux-commentaires": "commentaires sous mes photos instagram | répondre sur facebook",
+    "le restaurant n'apparaît pas sur google | être premier sur google | on ne me trouve pas sur internet | référencement | mon restaurant n'apparaît pas dans les recherches | être mieux classé | restaurant italien près de moi | les gens ne nous connaissent pas | on n'est pas visible sur internet | les touristes ne nous trouvent pas",
+  "repondre-aux-commentaires":
+    "commentaires sous mes photos instagram | répondre sur facebook | commentaire sous ma photo | on m'a écrit sur facebook | répondre à un commentaire instagram | message sur les réseaux | cacher un commentaire méchant",
   "completer-une-fiche-client":
-    "noter les goûts d'un habitué | ajouter le téléphone d'un client | un client préfère la terrasse",
-  "reunir-deux-fiches-client": "le même client est noté deux fois | client en double",
+    "noter les goûts d'un habitué | ajouter le téléphone d'un client | un client préfère la terrasse | noter qu'un client est allergique | date d'anniversaire d'un client | retrouver le numéro d'un client | préférences d'un habitué | client important | ajouter un client | une cliente a un nouveau numéro | monsieur martin a changé d'adresse mail | noter les goûts d'un client | un habitué préfère la table du fond | noter une allergie d'un habitué",
+  "reunir-deux-fiches-client":
+    "le même client est noté deux fois | client en double | deux fois le même nom | fusionner des clients | le client apparaît deux fois",
   "compter-les-commissions":
-    "combien prennent les plateformes de livraison | uber eats me coûte combien | frais de carte bancaire",
-  "figer-un-mois": "verrouiller le mois | que les chiffres ne bougent plus | clôturer janvier",
-  "voir-les-ventes-par-serveur": "quel serveur vend le plus | classement des serveurs",
-  "reparer-une-connexion": "instagram ne marche plus | google est déconnecté | reconnecter un compte",
-  "faire-un-dossier-pour-la-banque": "demander un prêt | mon banquier veut des documents | crédit pour des travaux",
-  "suivre-les-factures-client": "un client ne m'a pas payé | qui me doit de l'argent | relancer une facture impayée",
+    "combien prennent les plateformes de livraison | uber eats me coûte combien | frais de carte bancaire | combien me coûte uber eats | commission deliveroo | livraison à domicile frais de plateforme | ce que prennent les plateformes | est-ce que la livraison rapporte | uber mange toute ma marge | les livraisons me coûtent cher",
+  "figer-un-mois":
+    "verrouiller le mois | que les chiffres ne bougent plus | clôturer janvier | clôturer le mois | verrouiller les chiffres | que personne ne change le mois dernier | mois terminé",
+  "voir-les-ventes-par-serveur":
+    "quel serveur vend le plus | classement des serveurs | qui vend le mieux | chiffre d'un serveur | meilleur vendeur | comparer les serveurs | ventes de chaque employé",
+  "reparer-une-connexion":
+    "instagram ne marche plus | google est déconnecté | reconnecter un compte | la caisse ne remonte plus | pennylane est déconnecté | instagram s'est déconnecté | reconnecter google | les données ne se mettent plus à jour | connexion expirée | les ventes d'hier ne sont pas arrivées | les ventes de la semaine dernière manquent | les chiffres sont bloqués depuis trois jours | plus rien n'arrive de la caisse | les données d'hier manquent | la banque ne se met plus à jour | il manque des jours de vente",
+  "faire-un-dossier-pour-la-banque":
+    "demander un prêt | mon banquier veut des documents | crédit pour des travaux | la banque veut des documents | dossier pour l'assurance | mon conseiller veut mes chiffres | rendez-vous à la banque | documents pour un crédit | sinistre à déclarer à l'assurance | mon propriétaire veut des garanties | on me demande mes comptes | prouver que mon restaurant va bien | documents pour un bailleur | la banque veut un prévisionnel",
+  "suivre-les-factures-client":
+    "un client ne m'a pas payé | qui me doit de l'argent | relancer une facture impayée | facture client impayée | relancer une entreprise qui doit de l'argent | acompte d'un client reçu | l'entreprise n'a toujours pas réglé | une entreprise tarde à payer | la société n'a pas réglé son repas | on me doit de l'argent",
   "comparer-les-salaires-aux-ventes":
-    "trop de personnel pour les ventes | ratio du personnel | salaires par rapport au chiffre d'affaires",
-  "preparer-son-bilan": "fin d'exercice | documents pour le bilan annuel",
-  "telecharger-le-fec": "fichier des écritures comptables | contrôle fiscal | le comptable veut les écritures",
-  "corriger-le-classement-des-factures": "facture rangée dans la mauvaise catégorie | mauvais compte comptable",
-  "prevenir-un-fournisseur-paye": "dire au fournisseur que le virement est fait | envoyer la preuve du paiement",
-  "lancer-une-campagne-de-groupe": "même publication pour tous mes restaurants | promotion dans tout le groupe",
-  "surveiller-son-budget-publicite": "combien je dépense en pub | publicité facebook trop chère",
-  "recevoir-le-rapport-marketing": "résumé de ma communication par mail | rapport mensuel des réseaux",
-  "trouver-quoi-publier": "je n'ai pas d'idée de post | quoi mettre sur instagram cette semaine",
-  "lire-ses-statistiques-instagram": "combien de gens voient mes posts | nombre d'abonnés",
-  "ranger-les-ventes-par-famille": "séparer boissons et plats dans les ventes | ventes par catégorie",
-  "remettre-une-ligne-annulee": "j'ai annulé par erreur | récupérer une ligne supprimée",
-  "retirer-un-equipement": "on n'a plus ce four | machine vendue | enlever un appareil de la liste",
-  "relancer-une-publication": "mon post n'est pas parti | publication échouée",
-  "numeroter-ou-marquer-un-pdf": "ajouter des numéros de page | écrire copie en travers",
-  "verifier-une-facture-recue": "la facture me paraît fausse | facture en double | prix différent de la commande",
-  "savoir-si-je-peux-embaucher": "ai-je les moyens de prendre quelqu'un | combien coûte un serveur de plus",
-  "comparer-avec-le-comptable": "mes chiffres sont différents de ceux du comptable",
-  "rouvrir-une-panne": "la panne est revenue | c'est encore cassé après la réparation | retombé en panne",
-  "comparer-son-instagram": "voir les autres restaurants sur instagram | mes concurrents font mieux",
-  "valider-une-publication": "relire un post avant qu'il parte | approuver une publication",
-  "ajouter-une-hotte": "nouveau lave-vaisselle | ajouter une machine à café | j'ai acheté un four",
-  "signaler-un-avis-faux": "un concurrent met de faux avis | cet avis est mensonger | faire supprimer un avis",
-  "analyser-sa-clientele": "qui sont mes clients | clients qui ne reviennent plus | combien d'habitués",
+    "trop de personnel pour les ventes | ratio du personnel | salaires par rapport au chiffre d'affaires | mes salaires sont-ils trop élevés | part du personnel dans le chiffre d'affaires | ratio de masse salariale | les salaires mangent mes ventes | est-ce que j'ai trop de monde pour ce que je vends | le personnel coûte plus que ce que je gagne | rapport entre salaires et chiffre | combien pèsent les salaires",
+  "preparer-son-bilan":
+    "fin d'exercice | documents pour le bilan annuel | bilan annuel | clôture des comptes | résultat de l'année | qu'est-ce que le comptable va me demander en fin d'année | l'année se termine | mon comptable prépare les comptes de l'année",
+  "telecharger-le-fec":
+    "fichier des écritures comptables | contrôle fiscal | le comptable veut les écritures | grand livre | exporter la comptabilité | les impôts demandent un fichier | contrôle des impôts | les impôts veulent ma comptabilité | le fisc vient me voir | contrôle du fisc | envoyer les écritures à l'administration",
+  "corriger-le-classement-des-factures":
+    "facture rangée dans la mauvaise catégorie | mauvais compte comptable | une facture est dans la mauvaise catégorie | la facture d'électricité est comptée en nourriture | changer la catégorie d'une dépense | mal classé | dépense au mauvais endroit",
+  "prevenir-un-fournisseur-paye":
+    "dire au fournisseur que le virement est fait | envoyer la preuve du paiement | avis de paiement | le fournisseur demande si je l'ai payé | envoyer une preuve de paiement",
+  "lancer-une-campagne-de-groupe":
+    "même publication pour tous mes restaurants | promotion dans tout le groupe | poster dans tous mes restaurants | même promotion partout | annonce commune | communication du groupe",
+  "surveiller-son-budget-publicite":
+    "combien je dépense en pub | publicité facebook trop chère | la pub rapporte-t-elle | budget de communication | google ads",
+  "recevoir-le-rapport-marketing":
+    "résumé de ma communication par mail | rapport mensuel des réseaux | résumé du mois sur les avis et les réseaux | bilan de ma communication | rapport par mail",
+  "trouver-quoi-publier":
+    "je n'ai pas d'idée de post | quoi mettre sur instagram cette semaine | quand publier | calendrier des fêtes | idées pour les réseaux | que dire sur instagram | à quelle heure poster | comment attirer plus de monde | faire venir des clients | remplir la salle en semaine",
+  "lire-ses-statistiques-instagram":
+    "combien de gens voient mes posts | nombre d'abonnés | nombre de vues | combien d'abonnés | ma publication a-t-elle plu | statistiques des réseaux | likes de mes photos | est-ce que mes posts servent à quelque chose",
+  "ranger-les-ventes-par-famille":
+    "séparer boissons et plats dans les ventes | ventes par catégorie | ventes de boissons | part des desserts | combien de vin vendu | séparer nourriture et boissons | chiffre par type de plat | les desserts ne se vendent pas | je vends plus de vin ou de bière | ce que rapportent les boissons",
+  "remettre-une-ligne-annulee":
+    "j'ai annulé par erreur | récupérer une ligne supprimée | j'ai annulé une vérification par erreur | corriger le registre incendie | erreur dans le registre de sécurité",
+  "retirer-un-equipement":
+    "on n'a plus ce four | machine vendue | enlever un appareil de la liste | j'ai jeté le vieux four | machine remplacée | appareil qu'on n'a plus | j'ai vendu une machine | j'ai revendu le four | la machine est partie à la casse | le vieux frigo n'est plus là",
+  "relancer-une-publication":
+    "mon post n'est pas parti | publication échouée | publication en échec | la photo n'a pas été publiée | réessayer de publier | erreur de publication instagram",
+  "numeroter-ou-marquer-un-pdf":
+    "ajouter des numéros de page | écrire copie en travers | écrire confidentiel sur un document | filigrane copie | logo sur chaque page | mettre des numéros sur mes feuilles",
+  "verifier-une-facture-recue":
+    "la facture me paraît fausse | facture en double | prix différent de la commande | le total de la facture est-il juste | facture mal calculée | vérifier la tva d'une facture | erreur d'addition sur une facture",
+  "savoir-si-je-peux-embaucher":
+    "ai-je les moyens de prendre quelqu'un | combien coûte un serveur de plus | ai-je les moyens de recruter | combien coûte un salarié de plus | prendre un cuisinier de plus | assez de chiffre pour embaucher | combien de ventes en plus pour payer un serveur | prendre quelqu'un en plus | combien me coûterait un cuisinier | est-ce raisonnable de recruter | un temps plein ça coûte combien | j'ai besoin de bras mais ai-je l'argent",
+  "comparer-avec-le-comptable":
+    "mes chiffres sont différents de ceux du comptable | mon comptable n'a pas les mêmes chiffres | différence avec la comptabilité | pourquoi le résultat est différent | altair et pennylane ne disent pas pareil | mon comptable dit que je perds de l'argent et altair dit l'inverse",
+  "rouvrir-une-panne":
+    "la panne est revenue | c'est encore cassé après la réparation | retombé en panne | encore en panne après réparation | j'ai fermé la panne trop vite | devis mal tapé",
+  "comparer-son-instagram":
+    "voir les autres restaurants sur instagram | mes concurrents font mieux | ce que font les concurrents | mes concurrents ont plus d'abonnés | regarder l'instagram du voisin | comparer avec un autre restaurant",
+  "valider-une-publication":
+    "relire un post avant qu'il parte | approuver une publication | approuver un post | relire avant de publier | mon community manager prépare les posts | rien ne doit partir sans mon accord",
+  "ajouter-une-hotte":
+    "nouveau lave-vaisselle | ajouter une machine à café | j'ai acheté un four | nouvel appareil en cuisine | enregistrer le lave-vaisselle | acheté une machine | garantie du four | liste du matériel | nouvelle friteuse | j'ai un nouveau four | on m'a installé un lave-vaisselle | mettre la garantie d'une machine | jusqu'à quand mon four est garanti",
+  "signaler-un-avis-faux":
+    "un concurrent met de faux avis | cet avis est mensonger | faire supprimer un avis | faux commentaire sur google | cette personne n'est jamais venue | avis injurieux | supprimer un avis google | un concurrent met de mauvais avis | avis mensonger | insulte dans un avis | quelqu'un ment sur nous | un ancien employé se venge sur google | elle raconte des mensonges sur le restaurant | un client invente une histoire",
+  "analyser-sa-clientele":
+    "qui sont mes clients | clients qui ne reviennent plus | combien d'habitués | clients perdus | qui sont mes habitués | combien de clients reviennent | nouveaux clients ce mois | clients qui ne reviennent pas | meilleurs clients",
   "voir-les-heures-qui-marchent":
-    "quel jour il y a le plus de monde | à quelle heure on est plein | jour le plus calme | faut-il ouvrir le lundi",
-  "retrouver-un-fichier-retire": "document supprimé par erreur | corbeille | récupérer un papier effacé",
+    "quel jour il y a le plus de monde | à quelle heure on est plein | jour le plus calme | faut-il ouvrir le lundi | quel jour je fais le plus | heure de pointe | est-ce rentable d'ouvrir le lundi | heures creuses | quel service marche le mieux | ouvrir le midi vaut-il le coup | faut-il fermer le lundi | le mardi c'est vide | quel soir je travaille le plus | quel jour je devrais fermer | est-ce que ça vaut le coup le dimanche | mes jours les plus calmes",
+  "retrouver-un-fichier-retire":
+    "document supprimé par erreur | corbeille | récupérer un papier effacé | j'ai supprimé un document par erreur | récupérer un fichier effacé | document disparu",
   "effacer-les-donnees-dun-client":
-    "un client veut disparaître du fichier | rgpd | un client demande qu'on supprime ses coordonnées",
+    "un client veut disparaître du fichier | rgpd | un client demande qu'on supprime ses coordonnées | un client veut disparaître de mes fichiers | supprimer un client | droit à l'oubli | un client ne veut plus être dans ma base",
   "rapprocher-une-facture-de-la-banque":
-    "cette facture est-elle payée | relier un paiement à une facture | facture réglée deux fois",
-  "voir-ses-emprunts": "combien je dois encore à la banque | mensualités du prêt",
-  "effacer-une-conversation-ialtair": "supprimer ma discussion | effacer ce que j'ai écrit à ialtair",
-  "renvoyer-une-reponse-a-google": "ma réponse n'apparaît pas sur google",
-  "retirer-des-pages-dun-pdf": "enlever une page blanche | garder seulement la première page",
-  "comparer-deux-pdf": "voir ce qui a changé entre deux contrats | différences entre deux versions",
-  "verifier-la-signature-dun-pdf": "ce document est-il vraiment signé | signature valable",
-  "exporter-ses-clients": "liste des clients en excel | télécharger mon fichier clients",
-  "savoir-quoi-reimprimer": "quelles affiches sont périmées | mes affichages sont-ils à jour",
-  "cacher-un-nom-dans-un-pdf": "masquer un salaire sur un document | barrer une information confidentielle",
-  "ne-plus-utiliser-une-photo": "retirer une photo de la bibliothèque | cette photo est moche",
+    "cette facture est-elle payée | relier un paiement à une facture | facture réglée deux fois | cette facture est déjà payée | le virement ne correspond pas à la facture | à quoi correspond ce prélèvement | pointer le relevé bancaire | débit inconnu sur le compte | facture affichée impayée alors que je l'ai payée | une somme est partie de mon compte | c'est quoi ce débit | un prélèvement que je ne connais pas | j'ai déjà payé cette facture | j'ai payé deux fois | la banque a pris de l'argent je ne sais pas pourquoi | d'où vient ce virement",
+  "voir-ses-emprunts":
+    "combien je dois encore à la banque | mensualités du prêt | combien il me reste à rembourser | mensualité du crédit | prêt de la banque | fin du crédit | dette du restaurant",
+  "effacer-une-conversation-ialtair":
+    "supprimer ma discussion | effacer ce que j'ai écrit à ialtair | supprimer mes messages ia.ltair | effacer ce que j'ai écrit | retirer une demande envoyée",
+  "renvoyer-une-reponse-a-google":
+    "ma réponse n'apparaît pas sur google | réponse à un avis bloquée | la réponse n'est pas publiée",
+  "retirer-des-pages-dun-pdf":
+    "enlever une page blanche | garder seulement la première page | supprimer une page | couper un pdf | séparer un document | extraire une page | garder deux pages d'un document trop long | le pdf a une page en trop",
+  "comparer-deux-pdf":
+    "voir ce qui a changé entre deux contrats | différences entre deux versions | différences entre deux contrats | qu'est-ce qui a changé dans le nouveau contrat | deux versions d'un document | le bail a-t-il été modifié",
+  "verifier-la-signature-dun-pdf":
+    "ce document est-il vraiment signé | signature valable | la signature est-elle vraie | document signé modifié | preuve de signature | est-ce un faux",
+  "exporter-ses-clients":
+    "liste des clients en excel | télécharger mon fichier clients | liste des clients dans excel | télécharger mes clients | fichier clients | sortir les adresses mail de mes clients",
+  "savoir-quoi-reimprimer":
+    "quelles affiches sont périmées | mes affichages sont-ils à jour | mes affiches sont-elles à jour | affiche périmée | le smic a changé sur l'affiche | remplacer une affiche ancienne",
+  "cacher-un-nom-dans-un-pdf":
+    "masquer un salaire sur un document | barrer une information confidentielle | masquer une information | rayer un salaire sur un document | flouter un numéro | noircir un texte | cacher le rib avant d'envoyer | enlever le salaire d'un papier avant de le montrer | qu'on ne voie pas mon adresse sur le document",
+  "ne-plus-utiliser-une-photo":
+    "retirer une photo de la bibliothèque | cette photo est moche | retirer une photo | une personne ne veut plus être sur la photo | vieille photo à enlever | supprimer une image",
   "noter-un-refus-de-messages":
-    "un client ne veut plus de messages | un client ne veut plus de mails | se désinscrire de la newsletter",
-  "imprimer-le-registre-des-accidents": "la liste des accidents de l'année | sortir le registre des accidents",
-  "remettre-un-pdf-a-lendroit": "page à l'envers | tourner un scan",
-  "delier-facebook-et-instagram": "déconnecter mon compte facebook | enlever instagram",
-  "noter-une-depense-a-venir": "je vais acheter un four le mois prochain | gros achat prévu",
-  "savoir-si-un-email-est-parti": "le mail est-il bien arrivé | il dit n'avoir rien reçu",
+    "un client ne veut plus de messages | un client ne veut plus de mails | se désinscrire de la newsletter | un client se plaint de recevoir des mails | désinscrire un client | stop publicité | ne plus écrire à ce client",
+  "imprimer-le-registre-des-accidents":
+    "la liste des accidents de l'année | sortir le registre des accidents | un cuisinier s'est coupé | petite blessure au travail | brûlure en cuisine | registre des accidents bénins | un employé s'est blessé | chute d'un salarié | glissade en cuisine | un salarié est tombé | il s'est fait mal au bras | elle s'est ébouillantée | un serveur a glissé | il s'est ouvert le doigt",
+  "remettre-un-pdf-a-lendroit":
+    "page à l'envers | tourner un scan | document de travers | tourner une page | scan couché",
+  "delier-facebook-et-instagram":
+    "déconnecter mon compte facebook | enlever instagram | déconnecter instagram | altair ne doit plus publier | enlever ma page facebook | changer de compte instagram",
+  "noter-une-depense-a-venir":
+    "je vais acheter un four le mois prochain | gros achat prévu | travaux prévus dans deux mois | achat d'un four le mois prochain | grosse facture qui arrive | prévoir une dépense | impôt à payer en décembre | acheter un four neuf l'année prochaine",
+  "savoir-si-un-email-est-parti":
+    "le mail est-il bien arrivé | il dit n'avoir rien reçu | le client n'a pas reçu mon mail | mail envoyé ou pas | mail en erreur | voir les e-mails envoyés | le mail est-il arrivé",
   "signaler-une-panne":
-    "la machine à glaçons est cassée | le four fait un bruit bizarre | fuite d'eau | plus de courant | ça ne s'allume plus",
-  "tamponner-une-carte-de-fidelite": "ajouter une visite au client | scanner la carte d'un habitué",
-  "retirer-sa-page-publique": "je ne veux plus de page de réservation | enlever mon site",
+    "la machine à glaçons est cassée | le four fait un bruit bizarre | fuite d'eau | plus de courant | ça ne s'allume plus | le four ne chauffe plus | le lave-vaisselle est cassé | plus d'électricité en cuisine | la friteuse ne s'allume pas | appareil en panne | la climatisation ne marche plus | l'évier est bouché | la machine à café est tombée en panne | le frigo fait du bruit | la hotte ne tourne plus | il y a de l'eau par terre | la chambre froide fuit | ça sent le gaz | une lumière clignote sur la machine | la plaque ne marche plus | le frigo à boissons ne refroidit plus | court-circuit | la chasse d'eau coule | un voyant clignote sur le four",
+  "tamponner-une-carte-de-fidelite":
+    "ajouter une visite au client | scanner la carte d'un habitué | ajouter un point à un client | valider un passage | le client montre sa carte | scanner la carte fidélité | donner la récompense",
+  "retirer-sa-page-publique":
+    "je ne veux plus de page de réservation | enlever mon site | enlever mon restaurant d'internet | cacher ma page | je ne veux plus de page en ligne | supprimer mon site",
   "voir-mon-planning": "quand est-ce que je travaille | je commence à quelle heure demain | mes jours de repos",
   "demander-une-absence": "je voudrais mon samedi | prendre des vacances | poser un jour",
   "envoyer-mon-arret-maladie":
     "j'ai la grippe | je suis malade et je ne peux pas venir | je suis malade | le médecin m'a arrêté",
   "retirer-ma-demande": "je ne veux plus de ces congés | annuler mes vacances",
   "supprimer-mon-compte": "je ne veux plus de mon compte | effacer mon compte | je quitte le restaurant",
-  "signer-mes-heures": "valider ma semaine | confirmer mes heures",
+  "signer-mes-heures": "valider ma semaine | confirmer mes heures | il manque des heures | mes heures sont fausses",
   "trouver-ma-fiche-de-paie": "mon bulletin de salaire | combien je suis payé ce mois",
   "demander-un-acompte": "une avance sur mon salaire | j'ai besoin d'argent avant la fin du mois",
   "annuler-mon-acompte": "je n'ai plus besoin de l'avance",
@@ -395,7 +532,7 @@ const PHRASES: Record<string, string> = {
     "un papier pour mon propriétaire | un papier pour mon logement | prouver que je travaille ici",
   "envoyer-un-papier-a-mon-responsable": "donner ma carte vitale | envoyer mon titre de séjour",
   "voir-qui-travaille-avec-moi": "avec qui je suis ce soir | qui est de service",
-  "repondre-au-qcm": "répondre aux questions de service",
+  "repondre-au-qcm": "répondre aux questions de service | quiz de vente | quizz",
   "me-deconnecter": "je quitte altair | sortir de l'application | quitter ma session",
   "retirer-un-document-envoye":
     "j'ai envoyé le mauvais papier | je me suis trompé de document | j'ai envoyé la mauvaise photo",
@@ -407,3 +544,23 @@ const PHRASES: Record<string, string> = {
 export const phrasesOf = (slug: string): string[] => PHRASES[slug]?.split(" | ") ?? [];
 /** Pour le test : chaque clé doit être un guide qui existe. */
 export const PHRASE_SLUGS = Object.keys(PHRASES);
+
+/** Hors sujet : ce qu'un restaurateur peut taper par erreur. Si la question ressemble plus à cela, aucun guide n'est donné. */
+export const OFF_TOPIC: readonly string[][] = [
+  "est-ce qu'il va pleuvoir demain | météo de la semaine | il fait beau aujourd'hui | température dehors | va-t-il neiger | quel temps pour ce week-end | prévisions météo | soleil et nuages | orage ce soir | tempête | lever du soleil | étoiles dans le ciel | planète mars | tremblement de terre | arc-en-ciel",
+  "score du match de football | résultat du match | classement de la ligue des champions | qui a gagné la coupe du monde | regarder le tour de france | salle de sport | match de rugby | jeux olympiques | tennis | basket | natation | course à pied | marathon | ski | randonnée | formule 1 | boxe | équipe de france | équipe de foot préférée | entraînement sportif | piscine municipale",
+  "billet de train | billet d'avion | réserver un hôtel | chambre d'hôtel pour les vacances | aller à la gare | horaire du bus | trajet en voiture | itinéraire | location de voiture | louer un vélo | agence de voyage | visiter un musée | camping | croisière | visa de tourisme | vol pour le maroc | avion pour l'espagne | week-end à londres | voyage en italie | plage | visiter une ville | train pour marseille | métro ligne 4 | taxi | covoiturage | péage d'autoroute | embouteillages | valise | ambassade | auberge de jeunesse",
+  "raconte une blague | histoire drôle | quel film voir au cinéma | série à regarder | programme de la télévision | écouter de la chanson | paroles d'une chanson | jouer de la guitare | apprendre le piano | jeu vidéo | horoscope du jour | lire un livre | roman | concert de rock | film d'action | acteur célèbre | chanteur | album de musique | théâtre | exposition de peinture | billet pour un concert | youtube | console de jeux | mots croisés | signe astrologique | interprétation des rêves | dessin animé | karaoké",
+  "capitale d'un pays | qui a inventé | en quelle année est né | combien d'habitants en chine | plus haute montagne du monde | histoire de france | président de la république | résultat des élections | actualité politique | guerre | informations du journal | définition d'un mot du dictionnaire | sens de la vie | qui est le roi | quelle est la distance de la lune | ministre | roi d'angleterre | seconde guerre mondiale | homme célèbre | géographie | océan | fleuve | désert | population d'une ville | animal le plus rapide | dinosaures | révolution française | drapeau d'un pays | quelle heure est-il à l'étranger | combien de kilomètres | décalage horaire | vacances scolaires",
+  "combien font sept fois huit | calculer une racine carrée | exercice de maths | devoirs de mon fils | convertir des dollars en euros | théorème | leçon de grammaire | dissertation de philosophie | géométrie | fraction | exercice de physique | chimie | réviser un examen | réviser mes cours | orthographe | conjugaison | rédaction | université | professeur particulier | multiplier deux nombres",
+  "traduire une phrase en japonais | dire bonjour en chinois | apprendre l'espagnol | cours d'allemand | traduction en anglais d'une chanson | parler italien | alphabet russe | apprendre l'arabe | langue des signes",
+  "cours du bitcoin | acheter des actions en bourse | jouer au loto | numéros gagnants du loto | gagner au casino | impôt sur le revenu | placer mon épargne | crédit immobilier pour ma maison | cryptomonnaie | dividendes | assurance vie | livret a | pari sportif | loterie | héritage | testament | impôts personnels | emprunt pour ma maison | taux immobilier",
+  "louer un appartement | acheter une maison | déménager mes meubles | repeindre ma chambre | monter une armoire | planter des fleurs dans le jardin | tondre la pelouse | arroser les plantes | tricoter un pull | coudre un bouton | laver mon linge | potager | gazon | piscine | rideaux | papier peint | cheminée | colocation | agence immobilière | voisin bruyant | ménage chez moi | lessive | repassage | couture | broderie | bricolage",
+  "acheter une voiture d'occasion | changer un pneu | réparer mon vélo | carte grise | permis de conduire | contrôle technique auto | faire le plein d'essence | vidange de la voiture | trottinette | moto | trouver un parking | scooter | batterie de voiture | garage automobile | assurance auto | amende de stationnement | code de la route | points de permis | essence | voiture électrique | accident de voiture | mécanicien auto",
+  "comment maigrir | perdre du poids | régime | mal à la tête | mal au dos | mal de dents | dormir mieux | trouver un dentiste | médecin de garde | pharmacie ouverte | arrêter de fumer | prendre des vitamines | musculation | yoga | grossesse symptômes | calories d'un fruit | mal aux articulations | rhumatisme | tension artérielle | médicament | ordonnance | hôpital | psychologue | kinésithérapeute | opticien | lunettes | abdominaux | méditation | cheveux | peau sèche | vernis | acné",
+  "idée de cadeau d'anniversaire | cadeau pour ma mère | fête des mères | inscrire mon enfant à l'école | crèche pour bébé | se marier | divorcer | rencontrer l'amour | écrire une lettre d'amour | prénom de bébé | mon chat est malade | vétérinaire pour mon chien | adopter un animal | poème | rupture amoureuse | baby-sitter | collège de mon fils | jouets | poussette | ma grand-mère | mariage de ma sœur | robe de mariée | site de rencontre | mon petit ami | poisson rouge | cheval | hamster | nom pour un chien | déguisement",
+  "renouveler mon passeport | refaire ma carte d'identité | carte d'électeur | allocations familiales | aide au logement | retraite personnelle | carte de bibliothèque | nationalité française | acte de naissance | casier judiciaire | allocation chômage pour moi | bourse d'étudiant",
+  "acheter un ordinateur | acheter des chaussures | acheter un téléphone neuf | commander des vêtements | acheter un canapé | parfum | bijou | soldes | coiffeur | tatouage | manucure | télévision | jeux de société | montre | sac à main | baskets | prix d'un téléphone neuf | nœud papillon | manteau | robe | livraison de colis amazon | rembourser un vêtement | brocante | vendre des objets d'occasion",
+  "réinstaller windows | virus sur mon ordinateur | programmer en python | écrire un programme | réparer mon écran de téléphone | intelligence artificielle | créer une chaîne youtube | changer d'opérateur téléphonique | mon ordinateur personnel est lent | forfait téléphonique | box internet à la maison | logiciel de montage vidéo | photoshop | drone | robot",
+  "azerty | script informatique | qui a inventé cet objet | blabla | test test | n'importe quoi | bonjour ça va | comment tu t'appelles | je t'aime | tu es bête | salut | merci beaucoup | au revoir | tu fais quoi | qui es-tu | je m'ennuie | je suis triste | dis quelque chose | hello world | lorem ipsum | fantôme | extraterrestre | licorne",
+].map((l) => l.split(" | "));

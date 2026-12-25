@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AutofillError, importEmployeesFile } from "@/lib/services/account/setup-autofill";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { SetupFileError } from "@/lib/imports/setup-files";
 import type { ImportState } from "./import-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -20,7 +21,7 @@ async function readFile(f: FormData) {
   const file = f.get("file");
   if (!(file instanceof File) || !file.size) throw new AutofillError("Choisissez un fichier.");
   if (file.size > 5 * 1024 * 1024) throw new AutofillError("Fichier trop volumineux (5 Mo maximum).");
-  return { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+  return { fileName: file.name, bytes: await octetsRecus(file) };
 }
 
 function done(r: Awaited<ReturnType<typeof importEmployeesFile>>): ImportState {

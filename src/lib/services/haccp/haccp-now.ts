@@ -581,9 +581,12 @@ export async function runHaccpLateAlerts(
           items.length === 1
             ? `HACCP en retard ${aLieu(e.name)} : ${items[0]!.title}${others ? ` et ${others} autre${others > 1 ? "s" : ""}` : ""}`
             : `HACCP en retard ${aLieu(e.name)} : ${all.length} tâches`;
-        const body = all
-          .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
-          .join(" · ");
+        const by = (t: (typeof all)[number]) => (t.kind === "releve" ? undefined : t.dueBy?.replace(":", " h "));
+        // Une seule tâche : le titre la nomme déjà, le texte répétait la même chose (C16-136).
+        const only = by(all[0]!);
+        const body = others
+          ? all.map((t) => (by(t) ? `${t.title} (${by(t)})` : t.title)).join(" · ")
+          : `${only ? `À faire avant ${only}, pas` : "Pas"} encore noté. Touchez pour ouvrir la page HACCP.`;
         const href = `/haccp?e=${e.id}`;
         await settleNotifications(tx, e.org, { kinds: ["haccp_en_retard"], href, serviceDay: today, userIds: users });
         await dispatchNotification(tx, e.org, users, {

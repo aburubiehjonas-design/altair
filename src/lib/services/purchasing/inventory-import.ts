@@ -141,7 +141,11 @@ function rowMatcher(items: readonly Item[]): (r: InventoryFileRow) => ImportPrev
   const byRef = new Map<string, Item[]>(),
     byCode = new Map<string, Item>(),
     byName = new Map<string, Item[]>();
-  const add = (m: Map<string, Item[]>, k: string, it: Item) => m.set(k, [...(m.get(k) ?? []), it]);
+  const add = (m: Map<string, Item[]>, k: string, it: Item) => {
+    const l = m.get(k);
+    if (l) l.push(it);
+    else m.set(k, [it]);
+  };
   for (const it of items) {
     if (it.supplierRef) add(byRef, normalizeLabel(it.supplierRef), it);
     if (it.barcode) byCode.set(it.barcode.replace(/\D/g, ""), it);

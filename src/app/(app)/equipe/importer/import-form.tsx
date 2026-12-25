@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
-import { Alert, Badge, Input, Label, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Input, Label, fileInputClass, tableClass } from "@/components/ui/primitives";
 import type { ImportReport } from "@/lib/services/account/setup-autofill";
 import { pluriel } from "@/lib/format/pluriel";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -57,7 +57,7 @@ export function SetupImportForm({
           required
           accept=".csv,.txt,.xlsx,text/csv"
           disabled={pending}
-          className="py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg"
+          className={fileInputClass}
         />
         <p className="mt-1 text-xs text-muted">{hint}</p>
       </div>

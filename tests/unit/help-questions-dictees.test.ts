@@ -9,14 +9,15 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
  */
 const GERANT: Record<string, string[]> = {
   "recevoir-une-livraison": [
-    "il manque deux cartons dans la livraison",
     "le boucher est passé ce matin",
     "le maraicher a livré trop de salades",
-    "le fournisseur a oublié les oeufs",
     "la camionnette de poisson est en retard",
   ],
   "controler-une-livraison": ["le poisson sent mauvais a la livraison", "les cagettes sont abimées"],
-  "reclamer-un-ecart-au-fournisseur": ["le fournisseur m'a facturé trop cher"],
+  "reclamer-un-ecart-au-fournisseur": [
+    "il manque deux cartons dans la livraison",
+    "le fournisseur m'a facturé trop cher",
+  ],
   "voir-les-hausses-de-prix": ["le prix du beurre a encore augmenté", "le prix du saumon a doublé"],
   "creer-une-fiche-technique": [
     "combien me coute un burger",
@@ -126,7 +127,7 @@ const GERANT: Record<string, string[]> = {
   "saisir-une-prime": ["prime de noël"],
   "convertir-les-heures-sup-en-repos": ["heures supplementaires recuperees"],
   "corriger-un-solde-de-conges": ["il reste combien de jours de congé a sarah"],
-  "publier-le-planning": ["le planning de la semaine prochaine n'est pas parti", "le salarié ne voit pas son planning"],
+  "publier-le-planning": ["le planning de la semaine prochaine n'est pas parti"],
   "faire-le-planning": [
     "recopier la semaine d'avant",
     "deux salariés veulent le meme weekend",
@@ -139,13 +140,7 @@ const GERANT: Record<string, string[]> = {
   "installer-la-pointeuse": ["la pointeuse ne marche plus"],
   "suivre-un-titre-de-sejour": ["salarié sans papiers", "carte de séjour bientôt finie"],
   "suivre-les-visites-medicales": ["visite du medecin du travail"],
-  "tenir-le-registre-de-securite": [
-    "un salarié s'est coupé",
-    "brulure en cuisine",
-    "mon extincteur est périmé",
-    "exercice incendie",
-    "accident de travail",
-  ],
+  "tenir-le-registre-de-securite": ["mon extincteur est périmé", "exercice incendie", "accident de travail"],
   "noter-une-saisie-sur-salaire": ["huissier salaire"],
   "savoir-si-je-peux-embaucher": ["est ce que je peux prendre quelqu'un en plus"],
   "savoir-si-je-gagne-de-largent": [
@@ -168,12 +163,7 @@ const GERANT: Record<string, string[]> = {
   "relier-la-caisse": ["le z de caisse"],
   "arreter-une-charge-fixe": ["mon loyer a changé"],
   "ajouter-une-charge-fixe": ["j'ai une nouvelle assurance", "payer edf", "abonnement téléphone"],
-  "voir-les-factures-a-payer": [
-    "j'ai deja payé cette facture",
-    "combien je dois a metro",
-    "echeance facture demain",
-    "retard de paiement fournisseur",
-  ],
+  "voir-les-factures-a-payer": ["combien je dois a metro", "echeance facture demain", "retard de paiement fournisseur"],
   "saisir-une-facture-a-la-main": ["facture papier du marché", "le ticket de caisse du marché"],
   "deposer-une-facture": ["prendre une facture en photo", "ma comptable veut les factures"],
   "suivre-la-tresorerie": ["combien il me reste en banque", "la banque ne se met pas à jour"],
@@ -219,6 +209,7 @@ const GERANT: Record<string, string[]> = {
   "preparer-un-controle": ["la commission de securité passe"],
   "imprimer-laffichage-obligatoire": ["affiche interdiction de fumer", "affiche salaire égal"],
   "inviter-un-collegue": [
+    "donner le compte a ma femme",
     "mon associé veut voir les chiffres",
     "donner acces a mon comptable",
     "ma fille m'aide elle peut avoir un compte",
@@ -233,7 +224,7 @@ const GERANT: Record<string, string[]> = {
   ],
   "etre-au-calme-en-conge": ["je pars en vacances"],
   "ajouter-un-restaurant": ["j'ouvre un deuxième restaurant"],
-  "transferer-la-direction": ["j'ai vendu mon restaurant", "donner le compte a ma femme"],
+  "transferer-la-direction": ["j'ai vendu mon restaurant"],
   "demander-de-laide": ["je veux parler a quelqu'un", "ça bug"],
   "comprendre-un-message-derreur": ["la page est blanche", "trop de messages rouges"],
   "retrouver-un-fichier-retire": ["je me suis trompé j'ai supprimé"],
@@ -271,7 +262,7 @@ const GERANT: Record<string, string[]> = {
   "relancer-une-signature": ["le salarié n'a pas signé son contrat", "renvoyer le contrat a signer"],
   "distribuer-les-bulletins": ["donner la fiche de paie", "bulletin pas reçu par le salarié"],
   "controler-les-bulletins": ["la fiche de paie est fausse"],
-  "donner-un-acces-a-un-salarie": ["mon employé n'a pas acces a l'appli"],
+  "donner-un-acces-a-un-salarie": ["le salarié ne voit pas son planning", "mon employé n'a pas acces a l'appli"],
   "suivre-les-navigo": ["remboursement carte navigo"],
   "preparer-un-controle-urssaf": ["inspection du travail demain", "registre du personnel pour un contrôle"],
   "suivre-la-bande-dheures": ["heures en trop de la semaine"],
@@ -315,12 +306,14 @@ const GERANT: Record<string, string[]> = {
   "retirer-des-pages-dun-pdf": ["supprimer une page d'un document"],
   "ajouter-les-photos-des-produits": ["où sont passées mes photos"],
   "personnaliser-laccueil": ["je veux moins de choses sur l'écran d'accueil"],
-  "demander-un-avoir": ["renvoyer une caisse de tomates au fournisseur"],
+  "demander-un-avoir": ["le fournisseur a oublié les oeufs", "renvoyer une caisse de tomates au fournisseur"],
   "renouveler-une-periode-dessai": ["periode d'essai de sofia se termine"],
   "changer-les-infos-dun-salarie": ["rib du salarié changé"],
   "comparer-avec-le-comptable": ["le comptable dit que c'est pas pareil"],
   "fixer-lobjectif-du-mois": ["objectif de vente"],
   "comprendre-les-rappels-de-la-nuit": ["le telephone vibre la nuit"],
+  "imprimer-le-registre-des-accidents": ["un salarié s'est coupé", "brulure en cuisine"],
+  "rapprocher-une-facture-de-la-banque": ["j'ai deja payé cette facture"],
 };
 
 const SALARIE: Record<string, string[]> = {
@@ -377,8 +370,7 @@ describe("aide : questions dictées", () => {
     (q) => expect(searchHelp(q, manager).guides).toEqual([]),
   );
   it("un mot qu'aucun guide ne contient est dit, tel que la personne l'a écrit", () => {
-    expect(searchHelp("réserver un hôtel", manager).unknown).toEqual(["hôtel"]);
-    expect(searchHelp("résultat du match", manager).unknown).toEqual(["match"]);
+    expect(searchHelp("recette de la ratatouille", manager).unknown).toEqual(["ratatouille"]);
     for (const q of ["ajouter un frigo", "je ne trouve plus une facture de mars", "le bip des alertes me gêne"])
       expect(searchHelp(q, manager).unknown).toEqual([]);
   });
@@ -398,6 +390,38 @@ describe("aide : questions dictées", () => {
     ["la banque veut mes chiffres", "faire-un-dossier-pour-la-banque"],
     ["le boucher a augmenté", "voir-les-hausses-de-prix"],
   ])("contre-audit, 2e et 3e séries : « %s »", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
+  it.each([
+    "réserver un hôtel",
+    "résultat du match",
+    "quelle heure est-il à tokyo",
+    "prix du bitcoin",
+    "mon mari ronfle",
+    "location de ski",
+    "renouveler ma carte d'identité",
+    "combien pèse un éléphant",
+    "trouver une salle de sport",
+    "comment perdre du poids",
+  ])("hors sujet, aucun guide : « %s »", (q) => expect(searchHelp(q, manager).guides).toEqual([]));
+  it.each([
+    ["je n'ai plus d'huile d'olive", "regler-les-seuils-de-stock"],
+    ["mon serveur part à la fin du mois", "enregistrer-un-depart"],
+    ["la chambre froide coule", "signaler-une-panne"],
+    ["mon beau-frère reprend l'affaire", "transferer-la-direction"],
+    ["il a fait 45 heures la semaine passée", "suivre-la-bande-dheures"],
+    ["le boulanger a changé d'adresse mail", "ajouter-un-fournisseur"],
+    ["metro dit que je leur dois encore de l'argent", "voir-les-factures-a-payer"],
+    ["une cliente a eu des boutons après le dessert", "declarer-une-intoxication"],
+    ["trente personnes pour un pot de départ", "repondre-a-un-groupe"],
+    ["les pompiers passent jeudi", "tenir-le-registre-de-securite"],
+    ["le bac de sauce n'a pas de date", "imprimer-une-etiquette-dlc"],
+    ["j'ai deux gars absents demain", "faire-le-planning"],
+  ])("tour 42, dans les trois premiers : « %s »", (q, slug) =>
+    expect(
+      searchHelp(q, manager)
+        .guides.slice(0, 3)
+        .map((g) => g.slug),
+    ).toContain(slug),
+  );
   it("les phrases de tous les jours visent des guides qui existent", () => {
     const slugs = new Set([...manager, ...SALARIE_GUIDES].map((g) => g.slug));
     expect(PHRASE_SLUGS.filter((x) => !slugs.has(x))).toEqual([]);

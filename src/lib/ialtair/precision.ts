@@ -298,9 +298,14 @@ export function heuresDUnePersonne(texte: string): string | null {
   }
   return null;
 }
+const NI_UN_NOM = new Set(["chacun", "chacune", "quelqu", "personne"]);
 /** Mots de la question qui peuvent être un prénom ou un nom : ni du métier, ni de liaison, ni une date. */
 export const motsPropres = (texte: string): string[] =>
-  texte.split(" ").filter((w) => w.length > 2 && !PAS_UN_PRODUIT.has(w) && !SANS_PORTEE.has(w) && !VOCABULAIRE.has(w));
+  texte
+    .split(" ")
+    .filter(
+      (w) => w.length > 2 && !NI_UN_NOM.has(w) && !PAS_UN_PRODUIT.has(w) && !SANS_PORTEE.has(w) && !VOCABULAIRE.has(w),
+    );
 
 /** « Quel serveur vend le plus ? » : la caisse importée ne dit pas qui a fait chaque vente. */
 export const ventesParServeur = (texte: string): boolean =>
@@ -640,7 +645,8 @@ export const demandeRepos = (texte: string): boolean =>
 
 const DOCS = "(?:documents?|contrats?|papiers?|fichiers?|pdf|courriers?|attestations?)";
 const PARLE = "(?:(?:parle|mentionne|cite|evoque|traite|concerne|indique)(?:nt)?|contient|contiennent)";
-const LIAISON = "(?:(?:d un|d une|de la|de l|du|des|de|d|la|le|les|l|un|une|mon|ma|mes|mot|sur) )*";
+// Un mot à la fois : « d un » écrit aussi en un seul choix donnait deux lectures, et le calcul doublait à chaque répétition.
+const LIAISON = "(?:(?:du|des|de|d|la|le|les|l|un|une|mon|ma|mes|mot|sur) )*";
 const CONTENU = [
   ici(
     `dans (?:quels?|lesquels) ${DOCS} (?:est ce qu |qu )?(?:on |il |je )?(?:${PARLE}|est|figure|trouve)(?: t on| t il| on)? (?:ecrit |question )?${LIAISON}(.+)`,
@@ -711,7 +717,11 @@ export function simulationDemandee(texte: string): Simulation | null {
   const t = SI_TICKET.exec(texte);
   // « Passe à 40 euros » donne un niveau, pas un supplément : ce n'est pas ce calcul.
   if (t && /[1-9]/.test(t[2]!) && !/(?<= |^)(?:a|etait) $/.test(t[1]!))
-    return { genre: "ticket", nombre: t[2]!.replace(",", "."), sens: t[3] || /baiss|diminu|perd/.test(t[1]!) ? -1 : 1 };
+    return {
+      genre: "ticket",
+      nombre: t[2]!.replace(",", "."),
+      sens: t[3] || /baiss|diminu|perd|redui|(?<= )descend/.test(t[0]) ? -1 : 1,
+    };
   const n = POUR_FAIRE.exec(texte)?.[1];
   return n && /[1-9]/.test(n) ? { genre: "atteindre", nombre: n.replace(",", ".") } : null;
 }

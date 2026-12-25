@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { relireRaccourci } from "@/lib/ialtair/calculs";
 import type { IntentionId } from "@/lib/ialtair/intentions";
 import { heuresDuSmic, smicDuJour, vacancesScolaires } from "@/lib/ialtair/savoir";
-import { demandeJoursDeCouverts } from "@/lib/ialtair/precision";
+import { demandeJoursDeCouverts, simulationDemandee } from "@/lib/ialtair/precision";
 import { relireSuite } from "@/lib/ialtair/suites";
 import { normaliser } from "@/lib/ialtair/texte";
 import {
@@ -245,4 +245,38 @@ describe("équipe, seuil et comparaison (tour 34)", () => {
       "combien de couverts reserves samedi le soir",
     );
   });
+});
+
+describe("simulations (tour 35)", () => {
+  it("baisser le ticket moyen n'est pas l'augmenter", () => {
+    expect(simulationDemandee("si je baisse le ticket moyen de 2 euros")).toEqual({
+      genre: "ticket",
+      nombre: "2",
+      sens: -1,
+    });
+    expect(simulationDemandee("si mon ticket moyen baisse de 2 euros")).toMatchObject({ sens: -1 });
+    expect(simulationDemandee("si j augmente le ticket moyen de 2 euros")).toMatchObject({ sens: 1 });
+  });
+  it("« et 30 ? » refait la simulation", () => {
+    const suite = apres("couverts", "si je fais 20 couverts de plus par jour");
+    expect(suite("et 30")).toBe("si je fais 30 couverts de plus par jour");
+    // Deux nombres avant : lequel changer ne se devine pas.
+    expect(apres("couverts", "si je fais 20 couverts de plus a 30 euros")("et 40")).toBeNull();
+    expect(apres("couverts", "couverts de novembre")("et 30")).toBeNull();
+  });
+  it.each([
+    ["mon loyer c est combien de pour cent du chiffre", "le loyer represente combien"],
+    ["de combien ont augmente mes charges depuis un an", "charges le mois dernier par rapport a l an dernier"],
+    ["quel mois je vais manquer d argent", "ma tresorerie tient jusqu a quand"],
+    ["si l electricite passe a 900 euros par mois", "si l electricite passe a 900 euros"],
+    ["quel sera mon solde fin janvier", "combien il me restera en banque fin janvier"],
+    ["combien va sortir de mon compte la semaine prochaine", "combien d argent va sortir la semaine prochaine"],
+    ["combien d argent je dois encore recevoir", "factures de mes clients"],
+    ["a combien j achete le saumon", "prix du saumon"],
+    ["quelle est ma note d hygiene", "score hygiene"],
+    ["qu est ce qui me coute trop cher", "mes plus grosses charges"],
+    ["quand est la prochaine revision de la hotte", "prochain entretien de la hotte"],
+    ["c etait comment hier soir niveau monde", "combien de couverts hier soir"],
+    ["si je supprime la livraison", "ventes par canal"],
+  ])("« %s »", (q, lu) => expect(relireRaccourci(q)).toBe(lu));
 });

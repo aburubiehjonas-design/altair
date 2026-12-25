@@ -1,5 +1,5 @@
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
-import { PHONE_CARDS, PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS, PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
@@ -221,7 +221,7 @@ export default async function OffersComparisonPage({
                               </span>
                             </Link>
                           </td>
-                          <td data-label="Le moins cher sur">
+                          <td data-label="Le moins cher sur" className={r.compared ? undefined : "case-ligne"}>
                             {r.compared ? (
                               <span
                                 className="flex items-center gap-2"
@@ -245,6 +245,7 @@ export default async function OffersComparisonPage({
                             data-label="Écart moyen"
                             className={cn(
                               "num text-right font-semibold whitespace-nowrap",
+                              vide(!r.compared),
                               r.avgGapPct?.gt(0) ? "text-danger" : "text-success",
                             )}
                           >
@@ -252,14 +253,21 @@ export default async function OffersComparisonPage({
                           </td>
                           <td
                             data-label="Économies possibles"
-                            className="num text-right font-semibold"
+                            className={cn("num text-right font-semibold", vide(!r.compared))}
                             title={
                               r.savingProducts
                                 ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation`
                                 : undefined
                             }
                           >
-                            {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
+                            {/* Sans produit en concurrence, rien n'a été comparé : un « 0 € » vert disait qu'il est au meilleur prix (C03-224). */}
+                            {r.saving.amount.gt(0) ? (
+                              eur0(r.saving.amount)
+                            ) : r.compared ? (
+                              <span className="text-success">0 €</span>
+                            ) : (
+                              "—"
+                            )}
                           </td>
                           <td data-label="Livraison" className="case-large">
                             <div className="space-y-1 text-xs text-muted min-w-40">

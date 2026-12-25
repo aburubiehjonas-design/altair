@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -55,7 +56,7 @@ function payslipMonths(today: string): string[] {
 
 function Stat({ label, v, hint }: { label: string; v: string; hint?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface-2/60 p-4">
+    <div className="rounded-xl border border-border bg-surface-2/60 p-3 sm:p-4">
       <p className="text-xs font-medium text-muted">{label}</p>
       <p
         className={cn(
@@ -107,7 +108,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
         </Alert>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-leave-detail>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6" data-leave-detail>
             <Stat label="Acquis N-1" v={cp.acquiredPrev} />
             <Stat label="Pris N-1" v={cp.takenPrev} />
             <Stat label="Solde N-1" v={cp.balancePrev} />
@@ -119,7 +120,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             <Stat label="Pris N" v={cp.takenCur} />
             <Stat label="Solde N" v={cp.balanceCur} />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <Stat label="Solde total" v={cp.total} />
             <Stat label="CP posés à venir" v={cp.upcoming} />
             <Stat label="Solde prévisionnel" v={cp.projected} hint="après les CP déjà posés" />
@@ -186,7 +187,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
                 Acquisition du {fr(p.start)} au {fr(p.end)}
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Mois</th>
@@ -216,7 +217,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
                       </tr>
                     )}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               <ul className="mt-3 space-y-1 text-sm">
                 <li>
