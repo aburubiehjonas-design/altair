@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2520)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
+**25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 
 **25/12/2026 (v0.2418)** : Mon compte, audit 360°, chantier 18, tour 4 : page du code, liens expirés, page refusée et boutons des e-mails (C18-035 à C18-038).
 
