@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setAbsence, setWeekPublished, updateShift, validateShift } from "@/lib/services/team/planning";
+import { createShift, setAbsence, setWeekPublished, updateShift } from "@/lib/services/team/planning";
 import {
   grantEmployeeAccess,
   myCalendarShifts,
