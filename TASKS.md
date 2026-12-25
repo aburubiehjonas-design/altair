@@ -350,6 +350,10 @@
 - [x] Audit 360°, chantier 16, notifications, tour 48 (v0.2068) : e-mail du matin arrêté si l'alerte est réglée, rappels gardés pendant une suspension, rappel de papier jamais noté sans destinataire.
 - [x] Audit 360°, chantier 16, notifications, tour 49 (v0.2098) : papiers renouvelés, entretien, sécurité et thermomètres, le rappel se règle quand le travail est fait ; alerte de budget publicitaire jamais notée sans destinataire.
 - [x] Audit 360°, chantier 16, notifications, tour 48 (v0.2095) : e-mail du matin arrêté si l'alerte est réglée, rappels gardés pendant une suspension, rappel de papier jamais noté sans destinataire.
+- [x] Audit 360°, chantier 16, notifications, tour 51 (v0.2126) : huit types d'alerte réglés une fois traités (réservations, groupes, demandes de prix, infos en ligne, fermeture annulée) ; envoi chiffré vérifié de bout en bout.
+- [x] Audit 360°, chantier 16, notifications, tour 50 (v0.2335) : réglages rangés par domaine et repliés au téléphone ; alerte touchée sans être connecté, lue après la connexion.
+- [x] Audit 360°, chantier 16, notifications, tour 49 (v0.2145) : papiers renouvelés, entretien, sécurité et thermomètres, le rappel se règle quand le travail est fait ; alerte de budget publicitaire jamais notée sans destinataire.
+- [x] Audit 360°, chantier 16, notifications, tour 48 (v0.2068) : e-mail du matin arrêté si l'alerte est réglée, rappels gardés pendant une suspension, rappel de papier jamais noté sans destinataire.
 - [x] Audit 360°, chantier 16, notifications, tour 47 (v0.2015) : cloche coupée et téléphone gardé, plus de sonnerie pour une demande déjà réglée ni de doublon ; un sujet coupé arrête l'envoi en attente.
 - [x] Audit 360°, chantier 16, notifications, tour 43 (v0.1522) : budget de publicité à 80 % et 100 %, Club des restaurants et publicité Meta coupés signalés.
 - [x] Audit 360°, chantier 16, notifications, tour 44 (v0.1534) : hausses de prix et recyclage de la formation hygiène annoncés ; textes sur le stock corrigés.

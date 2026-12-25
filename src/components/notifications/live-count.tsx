@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { nombre } from "@/lib/format/nombre";
 
 const REMOVED = "altair:notifications-retirees";
 
@@ -16,5 +17,5 @@ export function LiveCount({ total }: { total: number }) {
     return () => window.removeEventListener(REMOVED, less);
   }, [total]);
   // Page relue : le serveur compte déjà sans elles.
-  return <>{Math.max(0, total - (gone.total === total ? gone.n : 0))}</>;
+  return <>{nombre(Math.max(0, total - (gone.total === total ? gone.n : 0)))}</>;
 }

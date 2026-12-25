@@ -229,16 +229,23 @@ const LIVE_PAGES = new Set(["/notifications", "/mon-planning/notifications", "/h
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const href = (event.notification.data && event.notification.data.href) || "/notifications";
-  const url = new URL(href, self.location.origin).href;
+  const notice = event.notification.data && event.notification.data.notice;
+  let url = new URL(href, self.location.origin).href;
   // Personne de plusieurs sociétés : l'adresse passe par « ouvrir », la page à retrouver est dans « vers ».
   const via = new URL(url).pathname === "/api/notifications/ouvrir";
   const page = via ? new URL(new URL(url).searchParams.get("vers") || "/notifications", self.location.origin).pathname : new URL(url).pathname;
   event.waitUntil((async () => {
     // Touchée = lue : la cloche de la page qui s'ouvre ne la compte plus. Une demi-seconde au plus, l'ouverture n'attend pas le réseau.
-    const read = lue(event.notification.data && event.notification.data.notice);
+    const read = lue(notice);
     if (read) {
       event.waitUntil(read);
-      await Promise.race([read, new Promise((r) => setTimeout(r, 500))]);
+      const res = await Promise.race([read, new Promise((r) => setTimeout(r, 500))]);
+      // Déconnecté (C16-132) : l'adresse garde l'alerte, comme le lien d'un e-mail, et elle est lue après la connexion.
+      if (res && res.status === 401) {
+        const u = new URL(url);
+        u.searchParams.set("avis", notice);
+        url = u.href;
+      }
     }
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const mine = all.filter((c) => new URL(c.url).origin === self.location.origin && "focus" in c);
