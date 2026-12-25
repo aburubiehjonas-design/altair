@@ -31,6 +31,8 @@ export interface RecipeFileCandidate {
   /** Rendement d'une préparation (ex. 2 L de fond) : permet de l'utiliser en L, cl, kg… dans une autre fiche. */
   yieldQuantity: string | null;
   yieldUnit: string | null;
+  /** Ce qui empêche de créer la fiche juste, en dehors de ses ingrédients (« portions illisibles »). */
+  issues?: string[];
   lines: RecipeFileLine[];
 }
 
@@ -134,6 +136,21 @@ export function normalizeUnit(raw: string): string | null {
   return valeurDe(UNIT_ALIASES, normalizeLabel(t)) ?? null;
 }
 
+/** Nombre et mot de la même cellule : « 150 g », « 10 personnes ». */
+function numberAndWord(raw: string): { number: string; word: string } | null {
+  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿ]+)\.?\s*$/i.exec(raw);
+  const number = m && parseNumberCell(m[1]!);
+  return number ? { number, word: m[2]! } : null;
+}
+const PORTION_WORD = /^(portions?|personnes?|pers|p|couverts?|cvts?|parts?|assiettes?)$/i;
+/** Portions lues ; « illisible » bloque la fiche : comptée pour 1, une recette pour 10 coûtait dix fois trop (C03-214). */
+function readPortions(raw: string): { value: string | null; unreadable: boolean } {
+  if (!raw || /^[-–—]+$/.test(raw)) return { value: null, unreadable: false };
+  const mixed = numberAndWord(raw);
+  const value = parseNumberCell(raw) ?? (mixed && PORTION_WORD.test(mixed.word) ? mixed.number : null);
+  return { value, unreadable: value === null };
+}
+
 /** Repère la ligne d'en-tête (au moins « Fiche » et « Ingrédient ») et regroupe les lignes par fiche. */
 export function extractRecipes(table: string[][]): {
   recipes: RecipeFileCandidate[];
@@ -181,22 +198,34 @@ export function extractRecipes(table: string[][]): {
       if (!existing) recipes.push(cur);
     }
     if (!cur) continue;
-    cur.portions ??= parseNumberCell(cell(r, "portions"));
-    cur.sellingPriceTtc ??= parseNumberCell(cell(r, "price"));
+    const portions = readPortions(cell(r, "portions"));
+    cur.portions ??= portions.value;
+    if (portions.unreadable && cur.portions === null)
+      cur.issues = [`portions « ${cell(r, "portions").slice(0, 40)} » illisibles : écrivez un nombre`];
+    cur.sellingPriceTtc ??= parseNumberCell(cell(r, "price").replace(/ttc/i, ""));
     cur.category ??= cell(r, "category") || null;
+    const made = numberAndWord(cell(r, "yield")),
+      madeUnit = made && normalizeUnit(made.word);
+    if (madeUnit && cur.yieldQuantity === null) {
+      cur.yieldQuantity = made.number;
+      cur.yieldUnit = madeUnit;
+    }
     cur.yieldQuantity ??= parseNumberCell(cell(r, "yield"));
     cur.yieldUnit ??= normalizeUnit(cell(r, "yieldUnit")) ?? null;
     if (!ingredient) continue;
     const rawQ = cell(r, "quantity"),
       rawU = cell(r, "unit"),
       rawW = cell(r, "waste");
-    const quantity = parseNumberCell(rawQ);
-    const unit = rawU ? normalizeUnit(rawU) : null;
+    // « 150 g » dans la colonne Quantité : la ligne était refusée, unité ou non.
+    const mixed = numberAndWord(rawQ),
+      mixedUnit = mixed && normalizeUnit(mixed.word);
+    const quantity = mixedUnit ? mixed.number : parseNumberCell(rawQ);
+    const unit = mixedUnit ?? (rawU ? normalizeUnit(rawU) : null);
     const waste = rawW ? parseNumberCell(rawW) : null;
     const problem =
       !quantity || new D(quantity).isZero()
         ? `quantité « ${rawQ || "vide"} » illisible`
-        : !rawU
+        : !rawU && !unit
           ? "unité manquante"
           : !unit
             ? `unité « ${rawU} » inconnue (L, cl, ml, kg, g, pièce…)`
