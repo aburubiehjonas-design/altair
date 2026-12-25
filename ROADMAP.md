@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1496)** : Cybersécurité (audit 360°, chantier 13, tour 36) : lecture des PDF et classeurs reçus mieux bornée, frais de port sans séparateur de milliers lus juste.
+**25/12/2026 (v0.1428)** : Cybersécurité (audit 360°, chantier 13, tour 36) : lecture des PDF et classeurs reçus mieux bornée, frais de port sans séparateur de milliers lus juste.
 
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
