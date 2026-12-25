@@ -11,7 +11,6 @@
 - [x] Audit 360°, chantier 08, tour 40 (v0.2115) : case du menu dans une zone de page pour tout le logiciel, accueil plus court, boutons qui disent le geste (C08-017, C08-134 à C08-137).
 - [x] **25/12/2026 (v0.2120)** : Aide, tour 42 : 2 780 phrases de tous les jours, « aucun guide » quand la question est hors sujet, pages Assistance et Applications redessinées, écran d'erreur en mots simples.
 - [x] **25/12/2026 (v0.2137)** : Aide, tour 43 : huit guides ajoutés après comparaison avec les nouveautés, 150 phrases de plus, page des applications raccourcie au téléphone.
-- [x] **25/12/2026 (v0.2345)** : Aide, tour 42 : 2 780 phrases de tous les jours, « aucun guide » quand la question est hors sujet, pages Assistance et Applications redessinées, écran d'erreur en mots simples.
 - [x] v0.2265.0 : Aide, tour 41 du chantier 17 (recherche par le sens, ADR-450).
 - [x] Audit 360°, chantier 18, tour 4 (v0.2135) : page du code, liens expirés, page refusée et boutons des e-mails du compte (C18-035 à C18-038).
 - [x] Audit 360°, chantier 18, tour 3 (v0.2320) : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits, vitesse mesurée sur réseau lent (C18-031 à C18-034).
