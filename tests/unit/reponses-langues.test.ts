@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkAutoReply, draftLanguage, leftoverMarkers } from "@/lib/reputation/reply-safety";
 import { FOREIGN, type ForeignLanguage } from "@/lib/reputation/replies-foreign";
 import { detectReviewLanguage, REPLY_LANGUAGES, type ReplyLanguage } from "@/lib/reputation/review-language";
-import { buildReplyDraft, defaultSignature, type ReplyAction } from "@/lib/reputation/rules";
+import { buildReplyDraft, defaultSignature, signatureFor, type ReplyAction } from "@/lib/reputation/rules";
 
 /** Demande de Jonas (25/12/2026) : un avis dans une autre langue reçoit sa réponse dans cette langue, sans relecture. */
 const REVIEWS: Record<string, string[]> = {
@@ -185,5 +185,15 @@ describe("réponse dans la langue du client", () => {
       checkAutoReply({ rating: 5, text: "Muy atentos con mi alergia, muy buena comida" }, "Gracias.").hold,
     ).toEqual([]);
     expect(checkAutoReply({ rating: 4, text: "The food was not good 🤮" }, "Thank you.").hold).toHaveLength(1);
+  });
+});
+
+describe("signature", () => {
+  it("« L'équipe de… » suit la langue de la réponse, un nom propre est gardé", () => {
+    expect(signatureFor("L'équipe de la Brasserie", "Brasserie", "es")).toBe("El equipo de Brasserie");
+    expect(signatureFor("L’équipe", "Brasserie", "en")).toBe(defaultSignature("Brasserie", "en"));
+    expect(signatureFor("L'équipe de la Brasserie", "Brasserie", "fr")).toBe("L'équipe de la Brasserie");
+    expect(signatureFor("Paul et Anna", "Brasserie", "it")).toBe("Paul et Anna");
+    expect(signatureFor(null, "Brasserie", "it")).toBe("Il team di Brasserie");
   });
 });

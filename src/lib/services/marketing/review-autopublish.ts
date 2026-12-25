@@ -32,7 +32,7 @@ import {
 } from "@/lib/google/business";
 import {
   buildReplyDraft,
-  defaultSignature,
+  signatureFor,
   findForbiddenWords,
   firstNameOf,
   levelOf,
@@ -210,7 +210,7 @@ async function draftFor(
   const { language, template } = draftLanguage(original, level.template, pol.language);
   const d = buildReplyDraft(review, {
     establishment: name,
-    signature: facts.signature || defaultSignature(name, language),
+    signature: signatureFor(facts.signature, name, language),
     action: level.action,
     template,
     keywords: await facts.keywords.get(lv)!,

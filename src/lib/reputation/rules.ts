@@ -538,6 +538,16 @@ export const defaultSignature = (establishment: string, lang: ReplyLanguage) =>
       ? `The team at ${establishment.trim()}`
       : `L'équipe ${deLieu(establishment)}`;
 
+/**
+ * Signature de la réponse. « L'équipe de la Brasserie » se dit dans la langue du client ; un prénom ou un nom propre écrit
+ * dans les réglages est gardé tel quel.
+ */
+export const signatureFor = (custom: string | null | undefined, establishment: string, lang: ReplyLanguage) =>
+  custom &&
+  (lang === "fr" || !/^\s*(?:toute\s+)?(?:l['’]\s*[ée]quipe|la direction|le patron|le g[ée]rant)/i.test(custom))
+    ? custom
+    : defaultSignature(establishment, lang);
+
 export interface DraftOptions {
   establishment: string;
   signature: string;

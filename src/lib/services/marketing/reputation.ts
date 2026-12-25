@@ -16,7 +16,7 @@ import {
   reviewAlertsEnabled,
   REVIEW_SOURCES,
   buildReplyDraft,
-  defaultSignature,
+  signatureFor,
   establishmentReviewStats,
   findForbiddenWords,
   isReplyAction,
@@ -729,7 +729,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const { language, template } = draftLanguage(splitTranslation(r.text).original, level.template, policy.language);
   const built = buildReplyDraft(r, {
     establishment: name,
-    signature: settings.signature || defaultSignature(name, language),
+    signature: signatureFor(settings.signature, name, language),
     action: level.action,
     template,
     keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),
