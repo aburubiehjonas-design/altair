@@ -13,6 +13,11 @@
 - [x] **Administration ALTAIR : suppression immédiate menée au bout même si le restaurant enregistre sans arrêt (v0.2243.0, CA14-03)**.
 - [x] **25/12/2026 (v0.2244.0)** : Sécurité, tour 63 (C13-158) : toute nouvelle fonction appelée par une page doit vérifier un droit, un test l'impose.
 - [x] Audit 360°, chantier 08, tour 47 (v0.2250) : achats comparés à l'objectif du mois, espaces insécables (C08-166 à C08-169).
+- [x] v0.2255.0 : aide, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
+- [x] v0.3260.0 : aide, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
+- [x] v0.3120.0 : aide, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
+- [x] v0.3110.0 : aide, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
+- [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
 - [x] **Administration ALTAIR à grande échelle (v0.2198.0, C14-146 à C14-149)** : recherche de la photothèque fluide, coût sous le centime dit tel quel, comptes sur deux lignes, journal rangé par jour, suppression immédiate menée au bout même en plein service.
 - [x] Audit 360°, chantier 11, lot 38 (v0.2199) : premier enregistrement après une mise en ligne, le message et le texte commencé reviennent après le rechargement ; Listes de contrôle archivées sans erreur d'affichage ; mise en ligne rejouée sur les pages du logiciel.
 - [x] **25/12/2026 (v0.2208)** : Aide, tour 48 : une piste au lieu de « Rien trouvé » quand la recherche doute, et une centaine de synonymes.
