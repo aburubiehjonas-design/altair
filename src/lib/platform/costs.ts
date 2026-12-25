@@ -59,3 +59,6 @@ export function monthTotal(costs: readonly Cost[], month: string): Money | null 
 /** Coût par restaurant ouvert ; null sans coût connu ou sans restaurant. */
 export const costPerRestaurant = (total: Money | null, restaurants: number): Money | null =>
   total && restaurants > 0 ? total.div(restaurants) : null;
+
+/** Coût réel mais inférieur au centime : « 0,00 € » laissait croire qu'un restaurant ne coûte rien. */
+export const underOneCent = (m: Money): boolean => !m.isNegative() && !m.isZero() && m.round().isZero();
