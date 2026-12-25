@@ -11,7 +11,9 @@ import {
   undoPennylaneMatch,
 } from "@/lib/services/finance/pennylane-matches";
 import { cancelInvoice, createInvoice, createSupplier, PurchaseError } from "@/lib/services/purchasing/purchases";
-import { createEmployee, addContract, TeamError } from "@/lib/services/team/team";
+import { createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
+import { TeamError } from "@/lib/services/team/team-commun";
 import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
 import { PlanningError } from "@/lib/services/team/planning-commun";
 import { validateShift } from "@/lib/services/team/planning-validation";

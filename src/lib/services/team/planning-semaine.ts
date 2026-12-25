@@ -22,7 +22,7 @@ import {
   publishedForTeam,
 } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { employeeForOthers, contractForOthers } from "@/lib/services/team/team";
+import { employeeForOthers, contractForOthers } from "@/lib/services/team/team-commun";
 import { employeeWorkPermits, currentWorkPermit } from "@/lib/team/work-permits";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 import { isoDate, weekDue } from "@/lib/services/team/planning-commun";

@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { createOrder, draftsToFinish, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { draftsToFinish } from "@/lib/services/purchasing/orders-lecture";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Accueil Achats (Jonas 19/12/2026 : « pourquoi 1 brouillon, j'ai rien ») : un bon ouvert sans produit n'est pas compté,

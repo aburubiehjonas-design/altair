@@ -17,7 +17,8 @@ import { createDeduction } from "@/lib/services/team/payroll-deductions";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { rhWatch } from "@/lib/services/team/rh-overview";
-import { addContract, correctContract, createEmployee, recordDpae } from "@/lib/services/team/team";
+import { addContract, correctContract, recordDpae } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

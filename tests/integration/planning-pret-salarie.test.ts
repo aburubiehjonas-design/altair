@@ -97,7 +97,7 @@ describe("registre du personnel par établissement (mutation)", () => {
     const { db, schema } = await import("@/lib/db/pool");
     const { eq } = await import("drizzle-orm");
     const { writeAudit } = await import("@/lib/services/core/audit");
-    const { personnelRegister } = await import("@/lib/services/team/team");
+    const { personnelRegister } = await import("@/lib/services/team/team-lecture");
     const e = await createEmployee(A.ctx, {
       establishmentId: a1,
       team: "Salle",

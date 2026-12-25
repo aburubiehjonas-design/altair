@@ -44,7 +44,7 @@ import {
 } from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
-import { seesCivilStatus } from "@/lib/services/team/team";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { DomainError, estRefus } from "@/lib/errors";
 
 export class SignatureError extends DomainError {}

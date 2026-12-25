@@ -16,7 +16,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { dayGroup, periodGroup, typedDay } from "@/lib/search/days";
 import { searchKey } from "@/lib/search/pages";

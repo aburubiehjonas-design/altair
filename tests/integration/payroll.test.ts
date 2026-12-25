@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addContract, createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { addManualEvent } from "@/lib/services/team/clock";

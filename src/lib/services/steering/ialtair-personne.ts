@@ -16,7 +16,7 @@ import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { SITES_MAX, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import { ventes } from "@/lib/services/steering/ialtair-finance";

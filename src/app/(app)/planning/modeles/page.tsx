@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listShiftTemplates, suggestShiftTemplates } from "@/lib/services/team/planning-rapide";
 import { planningFavoriteAbsences } from "@/lib/services/team/planning";
-import { teamNames } from "@/lib/services/team/team";
+import { teamNames } from "@/lib/services/team/team-lecture";
 import { ABSENCE_KINDS, fmtHours, shiftColor, templateHours, templateMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";

@@ -8,7 +8,7 @@ import { PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { getRhPayroll } from "@/lib/services/team/rh-payroll";
 import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
 import { salesArrivals } from "@/lib/services/finance/forecast";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { Alert, Card, CardTitle, EmptyState, Input, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { PayrollTrackingView, eur } from "@/components/finance/payroll-tracking-view";

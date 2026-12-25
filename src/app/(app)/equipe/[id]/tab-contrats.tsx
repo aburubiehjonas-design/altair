@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Bus, Eye, FileText, History, MinusCircle, MoreHorizontal, Pencil, Plus, ShieldPlus } from "lucide-react";
 import { Money, formatEUR } from "@/lib/finance";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { END_REASONS } from "@/lib/services/team/team";
+import { END_REASONS } from "@/lib/services/team/team-contrats";
 import { RectifyPositionFields } from "../contract-fields";
 import { dpaeVue } from "@/lib/team/dpae";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel, type contractChains } from "@/lib/team/hr";

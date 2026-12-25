@@ -5,7 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { listAuditLog, readableAuditData } from "@/lib/services/compliance/audit-journal";
 import { createLead } from "@/lib/services/marketing/commercial";
 import { addReview, deleteReview } from "@/lib/services/marketing/reputation";
-import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation } from "@/lib/services/reservations/reservations";
 import { addToWaitlist } from "@/lib/services/reservations/waitlist";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

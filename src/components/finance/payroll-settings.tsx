@@ -4,7 +4,7 @@ import { Alert, Card, CardTitle, Input, Label, Select, tableClass } from "@/comp
 import { Money, formatEUR } from "@/lib/finance";
 import type { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import type { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
-import type { listEmployees } from "@/lib/services/team/team";
+import type { listEmployees } from "@/lib/services/team/team-lecture";
 import {
   createPayrollBonusAction,
   deletePayrollBonusAction,

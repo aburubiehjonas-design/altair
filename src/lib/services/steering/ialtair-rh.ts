@@ -12,7 +12,9 @@ import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { addDaysIso } from "@/lib/reports/period";
-import { END_REASONS, listEmployees, seesCivilStatus } from "@/lib/services/team/team";
+import { END_REASONS } from "@/lib/services/team/team-contrats";
+import { listEmployees } from "@/lib/services/team/team-lecture";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import {
   SITES_MAX,
   blocChiffres,

@@ -21,7 +21,8 @@ import { registerCsv } from "@/lib/team/register-csv";
 import { complianceOverview, ComplianceError, type OverviewRow } from "@/lib/services/compliance/compliance";
 import { dossierPeriodError, haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
-import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
+import { personnelRegister } from "@/lib/services/team/team-lecture";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
