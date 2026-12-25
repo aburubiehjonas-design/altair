@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3290.0)** : Sécurité, audit 360°, chantier 13, tour 63 : droits vérifiés fonction par fonction, contrôle automatique avant chaque mise en ligne (C13-158).
+**25/12/2026 (v0.2244.0)** : Sécurité, audit 360°, chantier 13, tour 63 : droits vérifiés fonction par fonction, contrôle automatique avant chaque mise en ligne (C13-158).
 **25/12/2026 (v0.2211.1)** : HACCP, audit 360°, tour 37 : un dossier scellé remis à un contrôleur reste vérifiable après la suppression du restaurant (C01-265, migration 0322), réglages HACCP en pleine largeur sur tablette (C01-266).
 
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
