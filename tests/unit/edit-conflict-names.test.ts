@@ -13,11 +13,13 @@ describe("fiche modifiée par une autre personne : noms du journal", () => {
     .filter((f) => f.endsWith("actions.ts"))
     .flatMap((f) =>
       [
-        ...readFileSync(f, "utf8").matchAll(/changedByOther\([\s\S]*?entityType: "([^"]+)"[\s\S]*?action: "([^"]+)"/g),
-      ].map((m) => ({ type: m[1]!, action: m[2]! })),
+        ...readFileSync(f, "utf8").matchAll(
+          /changedByOther\([\s\S]*?entityType: "([^"]+)"[\s\S]*?action: (\[[^\]]+\]|"[^"]+")/g,
+        ),
+      ].flatMap((m) => [...m[2]!.matchAll(/"([^"]+)"/g)].map((a) => ({ type: m[1]!, action: a[1]! }))),
     );
 
-  it("couvre chaque fiche gardée", () => expect(asked).toHaveLength(42));
+  it("couvre chaque fiche gardée", () => expect(asked).toHaveLength(47));
   it.each(asked)("$action est écrit avec le type $type", ({ type, action }) => {
     // Forme courte du DUERP : `audit(tx, ctx, "action", "type", …)`, qui appelle `writeAudit` avec ces deux valeurs.
     const short = new RegExp(`\\baudit\\(\\s*tx,\\s*ctx,\\s*"${action.replace(".", "\\.")}",\\s*"${type}"`);

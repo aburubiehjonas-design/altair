@@ -2,6 +2,7 @@ import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { fmtHours } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -77,14 +78,16 @@ export default async function RhWatchPage({
             Ajoutez votre équipe : 8 champs par salarié, il complète le reste lui-même. Les alertes (visites médicales,
             fins de contrat, DPAE…) apparaîtront ici toutes seules.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={`/equipe/nouveau?e=${est.id}`} className={buttonClass("primary")}>
-              Ajouter un salarié
-            </Link>
-            <Link href="/equipe/importer" className={buttonClass("secondary")}>
-              Importer un fichier
-            </Link>
-          </div>
+          {hasPermission(s.ctx, "team.manage") && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href={`/equipe/nouveau?e=${est.id}`} className={buttonClass("primary")}>
+                Ajouter un salarié
+              </Link>
+              <Link href="/equipe/importer" className={buttonClass("secondary")}>
+                Importer un fichier
+              </Link>
+            </div>
+          )}
         </div>
       ) : !items.length ? (
         <p className="rounded-tile border border-border bg-surface p-5 text-sm text-muted" data-watch-empty>

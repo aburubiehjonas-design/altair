@@ -101,6 +101,28 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.day_budgets")));
     expect(logs).toHaveLength(1);
 
+    // Un autre jour saisi ensuite n'efface pas le premier (C02-140).
+    await saveDayBudgets(A.ctx, est, monday, { "2026-12-04": "900" });
+    r = await planningCostStrip(A.ctx, est, monday);
+    expect(r.days[4]!.budget).toEqual({ value: "900.00", source: "jour" });
+    expect(r.days[5]!.budget).toEqual({ value: "2200.00", source: "jour" });
+    await saveDayBudgets(A.ctx, est, monday, { "2026-12-04": "" });
+
+    // Budget de la semaine : une case non touchée garde ce qu'un collègue y a mis (C02-141).
+    await setWeekBudget(A.ctx, est, monday, { salesForecastHt: "7000", hoursBudget: "120" });
+    await setWeekBudget(
+      A.ctx,
+      est,
+      monday,
+      { salesForecastHt: "8000", hoursBudget: "" },
+      undefined,
+      new Set(["hoursBudget"]),
+    );
+    const [week] = await db
+      .select()
+      .from(schema.planningWeeks)
+      .where(and(eq(schema.planningWeeks.establishmentId, est), eq(schema.planningWeeks.weekStart, monday)));
+    expect([Number(week!.salesForecastHt), Number(week!.hoursBudget)]).toEqual([8000, 120]);
     await saveDayBudgets(A.ctx, est, monday, { "2026-12-05": "" });
     await setWeekBudget(A.ctx, est, monday, { salesForecastHt: "" });
     await saveBudget(A.ctx, { establishmentId: est, month: "2026-11", revenueHt: "30000" });

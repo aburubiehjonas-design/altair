@@ -220,7 +220,11 @@ describe("Fiche salarié : contrat, mutuelle, transport", () => {
       monthlyAmount: "45,10",
       startDate: "2026-09-01",
     });
-    expect(await listTransport(A.ctx, waiter)).toHaveLength(1);
+    expect(await listTransport(A.ctx, waiter)).toMatchObject([{ monthlyAmount: "45.1000" }]);
+    // Le chef voit l'équipe, pas les montants versés (C02-138).
+    expect(await listTransport({ ...A.ctx, role: "chef" }, waiter)).toMatchObject([
+      { label: "Abonnement mensuel", monthlyAmount: null },
+    ]);
     await expect(deleteTransport(B.ctx, t.id)).rejects.toThrow(EmployeeFileError);
     await deleteTransport(A.ctx, t.id);
     expect(await listTransport(A.ctx, waiter)).toHaveLength(0);
