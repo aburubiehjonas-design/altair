@@ -6,7 +6,7 @@ import { createUser } from "@/lib/services/core/auth";
 import { clockEventPhoto, punchPhoto } from "@/lib/services/team/clock-preuves";
 import { dayBoard } from "@/lib/services/team/clock-tableaux";
 import { punch } from "@/lib/services/team/clock";
-import { testPng } from "../fixtures/png";
+import { testJpeg, testPng } from "../fixtures/png";
 import {
   TabletError,
   createTablet,
@@ -35,10 +35,7 @@ let est: string, other: string, lea: string, tom: string, leaUser: string;
 const T0 = new Date("2026-11-24T09:00:00+01:00");
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
-// JPEG minimal (signature FF D8 FF) : suffit au contrôle de type.
-const JPEG = new Uint8Array([
-  0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9,
-]);
+const JPEG = testJpeg();
 
 beforeAll(async () => {
   await resetTestDatabase();
