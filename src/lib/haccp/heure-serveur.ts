@@ -21,6 +21,29 @@ export function lireEcart(raw: string | null, now: number): number {
   return raw && Number.isFinite(ecart) && Number.isFinite(at) && Math.abs(now - at!) <= GARDE_MS ? ecart! : 0;
 }
 
+let mesure: Promise<number | null> | null = null;
+
+/**
+ * Demande l'heure au serveur ; `null` sans réseau (le dernier écart connu sert encore). Une seule demande à la fois pour
+ * toute la page : chaque chronomètre faisait la sienne, douze refroidissements en cours en envoyaient douze (tour 65).
+ */
+export function mesurerEcart(): Promise<number | null> {
+  mesure ??= (async () => {
+    try {
+      const debut = Date.now();
+      const r = await fetch("/api/health", { cache: "no-store", signal: signalDelai(8000) });
+      const e = ecartHorloge(r.headers.get("date"), debut, Date.now());
+      if (e !== null) writeStored(CLE, e ? `${e}|${Date.now()}` : null);
+      return e;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    mesure = null;
+  });
+  return mesure;
+}
+
 /**
  * Heure du serveur, tenue à jour toutes les `chaque` ms. Les chronomètres (refroidissement, remise en température) partent de
  * l'heure du serveur : sur une tablette en avance de 40 minutes, ils annonçaient « délai dépassé » et réclamaient une action
@@ -36,16 +59,8 @@ export function useHeureServeur(chaque: number, depart: number): number {
   useEffect(() => {
     let fini = false;
     const mesurer = async () => {
-      try {
-        const debut = Date.now();
-        const r = await fetch("/api/health", { cache: "no-store", signal: signalDelai(8000) });
-        const e = ecartHorloge(r.headers.get("date"), debut, Date.now());
-        if (fini || e === null) return;
-        writeStored(CLE, e ? `${e}|${Date.now()}` : null);
-        setEcart(e);
-      } catch {
-        /* sans réseau : dernier écart connu */
-      }
+      const e = await mesurerEcart();
+      if (!fini && e !== null) setEcart(e);
     };
     const tic = () => setNow(Date.now());
     // Tablette sortie de veille : l'heure affichée était celle d'avant, et l'horloge a pu être réglée entre-temps.
