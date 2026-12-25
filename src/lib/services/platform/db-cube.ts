@@ -100,6 +100,7 @@ export function domainOfEntity(entityType: string): string {
   }
   if (/^(auth|platform|account|session|user|privacy|retention|db_)/.test(e)) return domainLabel("securite");
   const NAMED: Record<string, Parameters<typeof domainLabel>[0]> = {
+    accident_stop: "rh",
     campaign: "clients",
     contract_trame: "rh",
     document: "outils",

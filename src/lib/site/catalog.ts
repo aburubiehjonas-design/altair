@@ -647,7 +647,14 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       desktop: shot("administration", "d", "Mes restaurants dans ALTAIR : établissements, sociétés et participations"),
       tablet: shot("equipe", "t", "Équipe par établissement dans ALTAIR sur tablette"),
       phone: shot("administration", "m", "Restaurants et sociétés du groupe dans ALTAIR sur téléphone"),
-      extra: [shot("equipe", "d", "Collaborateurs et rattachements par établissement")],
+      extra: [
+        shot(
+          "finance_restaurants",
+          "d",
+          "Restaurants comparés dans ALTAIR : chiffre d'affaires, personnel, achats et bénéfice de chacun",
+        ),
+        shot("equipe", "d", "Collaborateurs et rattachements par établissement"),
+      ],
     },
     problems: [
       "Un compte par restaurant, et autant de mots de passe.",

@@ -14,7 +14,7 @@ import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
 import { recheckPublished } from "@/lib/services/marketing/google-moderation";
 import { versionTexte } from "@/lib/marketing/version-vue";
-import { canPublishReply, editScheduledReply, publishReply } from "@/lib/services/marketing/review-autopublish";
+import { canPublishReply, editScheduledReply, publishReply } from "@/lib/services/marketing/avis-auto-actions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";

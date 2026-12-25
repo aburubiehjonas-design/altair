@@ -12,6 +12,7 @@ import {
   fromWatchItem,
   parisHourOf,
   parseTimeChoice,
+  offersTimeChoice,
   rankTodos,
   totalMinutes,
   type TodoTask,
@@ -214,8 +215,19 @@ describe("accueil « À faire » : sources", () => {
     const out = fromHaccpNow(list, "2026-12-19", { homeHref: "/haccp" });
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ level: "semaine", title: "16 nettoyages", minutes: 80 });
-    expect(out[0]!.detail).toContain("avant 15:00");
+    // L'heure d'abord : la liste des noms peut être coupée au téléphone (tour 42).
+    expect(out[0]!.detail).toBe("avant 15:00 · Poste 0, Poste 1, Poste 2…");
     expect(out.some((t) => t.level === "urgent")).toBe(false);
+  });
+});
+
+describe("Accueil : « J'ai 15 min » (tour 42)", () => {
+  it("proposé seulement si tout ne tient pas dans le plus petit choix, ou si un choix est déjà fait", () => {
+    const two = [t({ key: "a" }), t({ key: "b" })];
+    expect(offersTimeChoice(two, null)).toBe(false);
+    expect(offersTimeChoice(two, 15)).toBe(true);
+    expect(offersTimeChoice([...two, t({ key: "c", minutes: 30 })], null)).toBe(true);
+    expect(offersTimeChoice([t({ key: "c", minutes: 30 })], null)).toBe(false);
   });
 });
 

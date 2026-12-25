@@ -845,7 +845,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Faites la déclaration sur net-entreprises.fr, dans les 48 heures après l'avoir appris.",
       "Notez l'arrêt dans le planning, avec le motif « Accident du travail » ou « Accident de trajet ».",
-      "Un rappel s'affiche en haut du registre de sécurité ? Touchez « C'est déclaré » une fois la déclaration faite.",
+      "ALTAIR vous le rappelle à l'accueil et en haut du registre de sécurité, avec la date et l'heure limites.",
+      "Déclaration faite ? Dans le registre, touchez « C'est déclaré » : le rappel s'arrête.",
     ],
     tip: "ALTAIR ne fait pas la déclaration à votre place. Les dimanches et les jours fériés ne comptent pas dans les 48 heures.",
     href: "/administratif/securite",
@@ -1622,7 +1623,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Préparer son bilan de l'année",
     steps: [
       "Choisissez l'année et le restaurant : les chiffres changent tout de suite.",
-      "Lisez « Résultat avant impôt » et « Mois par mois ».",
+      "Lisez « Résultat avant impôt » dans « Mois par mois ». Au téléphone, touchez « Voir les mois ».",
       "Réglez les points de « Avant la clôture » avant de voir votre comptable.",
     ],
     tip: "Ce n'est pas le bilan officiel : votre expert-comptable le fait.",

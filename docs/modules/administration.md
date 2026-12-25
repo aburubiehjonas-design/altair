@@ -11,7 +11,7 @@ Fiche relevée dans le code le 19/12/2026 (v0.622, audit d'architecture ARC-05).
 
 ## Services
 
-`src/lib/services/account/members.ts`, `src/lib/services/platform/db-cube.ts`, `src/lib/services/platform/db-explorer.ts`, `src/lib/services/platform/db-guard.ts`, `src/lib/services/platform/db-speed.ts`, `src/lib/services/platform/platform-admin.ts`, `src/lib/services/platform/platform-catalog-common.ts`, `src/lib/services/platform/platform-catalog-suppliers.ts`, `src/lib/services/platform/platform-catalog.ts`, `src/lib/services/platform/platform-family-icons.ts`, `src/lib/services/platform/platform-price-list.ts`, `src/lib/services/platform/platform-settings.ts`, `src/lib/services/platform/platform.ts`, `src/lib/services/platform/supervision.ts`
+`src/lib/services/account/members.ts`, `src/lib/services/platform/db-cube.ts`, `src/lib/services/platform/db-explorer.ts`, `src/lib/services/platform/db-guard.ts`, `src/lib/services/platform/db-speed.ts`, `src/lib/services/platform/platform-admin.ts`, `src/lib/services/platform/platform-catalog-common.ts`, `src/lib/services/platform/platform-catalog-suppliers.ts`, `src/lib/services/platform/catalogue-commun.ts`, `src/lib/services/platform/catalogue-comptes.ts`, `src/lib/services/platform/catalogue-copie.ts`, `src/lib/services/platform/catalogue-masquage.ts`, `src/lib/services/platform/catalogue-report.ts`, `src/lib/services/platform/platform-catalog.ts`, `src/lib/services/platform/platform-family-icons.ts`, `src/lib/services/platform/platform-price-list.ts`, `src/lib/services/platform/platform-settings.ts`, `src/lib/services/platform/platform.ts`, `src/lib/services/platform/supervision.ts`
 
 ## Tables
 

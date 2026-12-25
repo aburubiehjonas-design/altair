@@ -1,3 +1,4 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { PennylaneError } from "@/lib/pennylane/client";
@@ -26,7 +27,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   return new Response(Buffer.from(out.bytes), {
     headers: {
       "Content-Type": out.type,
-      "Content-Disposition": contentDisposition(dl ? "attachment" : "inline", out.fileName),
+      "Content-Disposition": contentDisposition(
+        dl ? "attachment" : "inline",
+        nomSur(out.fileName, out.type, "facture"),
+      ),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

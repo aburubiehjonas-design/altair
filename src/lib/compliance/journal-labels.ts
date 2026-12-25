@@ -97,6 +97,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "safety_training",
       "duerp",
       "accident",
+      "accident_stop",
       "regulatory_obligation",
       "regulatory_profile",
       "administratif",
@@ -812,6 +813,7 @@ const SUBJECT: Record<string, string> = {
   duerp_risk: "Risque (document unique)",
   duerp_version: "Version du document unique",
   accident: "Accident bénin",
+  accident_stop: "Accident avec arrêt",
   regulatory_obligation: "Obligation réglementaire",
   regulatory_profile: "Profil réglementaire",
   report: "Rapport",
@@ -1214,3 +1216,25 @@ export function journalSummary(r: { action: string; before: unknown; after: unkn
   if (!names.length) return capitalize(label);
   return `${capitalize(label)} · Modifié : ${names.join(", ")}${more ? ` et ${more} autre${more > 1 ? "s" : ""}` : ""}`;
 }
+
+/** Motifs écrits sous forme de code par un traitement automatique : le journal les montre en français, la ligne reste intacte. */
+const REASON_CODES: Record<string, string> = {
+  already_installed: "Déjà installé",
+  closed: "Fermé",
+  disabled: "Compte désactivé",
+  duplicate_invoice: "Facture déjà enregistrée",
+  existing: "Existe déjà",
+  expired: "Délai dépassé",
+  invalid: "Identifiants refusés",
+  late: "Créneau dépassé",
+  locked: "Trop d'essais",
+  outdated: "Date passée",
+  rights: "Droits insuffisants",
+  suspended: "Compte suspendu",
+  throttled: "Trop de demandes",
+  unknown_user: "Compte introuvable",
+  unvalidated: "Pas validé à temps",
+  unverified: "Adresse non vérifiée",
+};
+export const reasonLabel = (reason: string | null): string | null =>
+  reason === null ? null : Object.hasOwn(REASON_CODES, reason) ? REASON_CODES[reason]! : reason;

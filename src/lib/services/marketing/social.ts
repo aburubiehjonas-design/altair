@@ -84,6 +84,7 @@ import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
+import { noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
 import { automationState } from "@/lib/services/steering/automations";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { publicPhoto } from "@/lib/images/public-photo";
@@ -2063,6 +2064,8 @@ export async function runSocialPublisher(
         publicToken: P.publicToken,
         kind: P.kind,
         source: P.source,
+        sourceKey: P.sourceKey,
+        createdAt: P.createdAt,
         approvedBy: P.approvedBy,
         mediaIds: P.mediaIds,
         videoToken: sql<
@@ -2092,6 +2095,48 @@ export async function runSocialPublisher(
     if (!conn) {
       await wait(AWAITING_ACCESS);
       return;
+    }
+    // Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216).
+    if (p.source !== "manuel" && !p.approvedBy && !Object.keys(p.external ?? {}).length) {
+      const why = await noLongerTrue(
+        {
+          organizationId: p.organizationId,
+          establishmentId: p.establishmentId,
+          source: p.source === "fermeture" ? "horaires" : p.source,
+          sourceKey: p.sourceKey,
+          mediaIds: p.mediaIds,
+          day: parisDay(now),
+          announced: { text: p.caption, preparedOn: parisDay(p.createdAt) },
+        },
+        dbx,
+      );
+      if (why) {
+        await dbx.transaction(async (tx) => {
+          const r = await tx
+            .update(P)
+            .set({ status: "a_valider", approvedAt: null, lastError: why, updatedAt: now })
+            .where(planifiee)
+            .returning({ id: P.id });
+          if (!r.length) return;
+          await writeAudit(tx, {
+            organizationId: p.organizationId,
+            userId: null,
+            action: "social.post_held",
+            entityType: "social_post",
+            entityId: p.id,
+            after: { status: "a_valider", reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
+          });
+          await notify(tx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, tx), {
+            kind: "social_a_valider",
+            establishmentId: p.establishmentId,
+            title: "Publication retenue avant son envoi",
+            body: `${why} Rien n'est parti.`,
+            href: `/reseaux-sociaux/${p.id}`,
+          });
+        });
+        out.waiting++;
+        return;
+      }
     }
     const reel = p.kind === "reel";
     if (reel && !p.videoToken) {

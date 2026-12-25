@@ -859,3 +859,24 @@ export const conseilShot = (c: Conseil): Shot | undefined => {
 };
 export const conseilPath = (slug: string) => `/decouvrir/conseils/${slug}`;
 export const CONSEILS_HOME = "/decouvrir/conseils";
+
+const MONTHS = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
+
+/** « 21 décembre 2026 », la date de relecture des sources. */
+export const dayFr = (iso: string) => {
+  const [y, mo, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[(mo ?? 1) - 1]} ${y}`;
+};
