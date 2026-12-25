@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { seal } from "@/lib/auth/secret-box";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { accountingView, companyLoans } from "@/lib/services/finance/accounting-balance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { Money } from "@/lib/finance";

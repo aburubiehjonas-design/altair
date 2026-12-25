@@ -17,7 +17,7 @@ import {
   type ExpenseCategory,
   type Period,
 } from "@/lib/finance";
-import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
+import { pennylaneAnswers } from "@/lib/services/finance/pennylane-commun";
 
 export interface FixedChargeRow {
   category: ExpenseCategory;

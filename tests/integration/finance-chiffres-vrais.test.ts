@@ -8,7 +8,7 @@ import { Money } from "@/lib/finance";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { payables, supplierCredits } from "@/lib/services/finance/payables";
-import { getPennylaneSettings, savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { getPennylaneSettings, savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
