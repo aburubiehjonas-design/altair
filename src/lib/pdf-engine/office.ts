@@ -605,6 +605,16 @@ async function pdfVersWordTexte(dir: string, pdf: string): Promise<string> {
 /** Au-delà, un Word « mise en page » prendrait plus d'une minute et finirait par être arrêté. */
 const WORD_LAYOUT_MAX_PAGES = 300;
 
+/** LibreOffice reprend aussi le texte rogné, posé hors de la page ; Ghostscript n'écrit que ce qui tombe dessus. */
+async function withoutCropped(dir: string, pdf: string): Promise<string> {
+  const out = join(dir, "sans-rognures.pdf");
+  const images = ["Color", "Gray"].flatMap((c) => [`-dAutoFilter${c}Images=false`, `-d${c}ImageFilter=/FlateEncode`]);
+  const device = ["-sDEVICE=pdfwrite", "-dAutoRotatePages=/None", ...images, `-sOutputFile=${out}`];
+  const r = await runEngine("gs", ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", ...device, pdf], { cwd: dir });
+  if (r.code !== 0) throw new PdfEngineError("Ce PDF recadré n'a pas pu être préparé pour la conversion.");
+  return out;
+}
+
 /** @internal Mode forcé pour les tests ; « auto » en production. */
 export async function pdfVersOffice(
   dir: string,
@@ -624,8 +634,8 @@ export async function pdfVersOffice(
           : "Aucun texte n'a pu être lu sur ce scan : vérifiez qu'il est net et droit.",
       );
   };
-  let sourceText = p.textPages.join("\n");
-  let from = p.path;
+  let sourceText = p.seenText.join("\n");
+  let from = p.viewPath;
   if (target === "pptx") {
     const upright = await uprightText(dir, p.viewPath);
     const written = upright.pages.some((x) => !x.blocks.length)
@@ -672,6 +682,7 @@ export async function pdfVersOffice(
   refuse();
   if (mode !== "texte" && !long) {
     const out = join(dir, "office");
+    if (p.viewPath !== p.path) from = await withoutCropped(dir, from);
     // LibreOffice refuse un PDF dont l'en-tête ne commence pas au premier octet : qpdf le réécrit proprement.
     let clean = from;
     if ((await readFile(from)).subarray(0, 5).toString("latin1") !== "%PDF-") {
@@ -689,7 +700,7 @@ export async function pdfVersOffice(
   let texte = false;
   if (target === "docx" && (mode === "texte" || long || failed(checks))) {
     // Deuxième essai en texte suivi : on ne livre jamais un Word qui a perdu du texte.
-    file = await pdfVersWordTexte(dir, p.path);
+    file = await pdfVersWordTexte(dir, p.viewPath);
     checks = await reread(dir, file, p.info.pages, sourceText, target, "texte");
     texte = true;
   }
