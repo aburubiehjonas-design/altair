@@ -45,7 +45,7 @@ export default async function ResultPage({
 }) {
   const s = await requirePage("finance.view");
   const central = isCentralPurchasing(s.user);
-  const scope = await loadScope(s.ctx, await searchParams);
+  const scope = await loadScope(s.ctx, await searchParams, { closedDays: true });
   const canSales = hasPermission(s.ctx, "sales.view");
   const canExpenses = hasPermission(s.ctx, "expenses.view");
   const canDecide = hasPermission(s.ctx, "expenses.create");
@@ -146,6 +146,7 @@ export default async function ResultPage({
         description="Ce que le restaurant gagne sur la période : les ventes hors taxes, moins le coût des produits et les charges, comptées au jour près. Avec deux inventaires validés, le coût des produits tient compte du stock. C'est une estimation : le résultat comptable vient de Pennylane."
         actions={
           <ScopeFilter
+            closedDays
             action="/finance/resultat"
             establishments={scope.establishments}
             selected={scope.selection}

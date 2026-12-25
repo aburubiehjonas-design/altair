@@ -15,7 +15,7 @@ import {
   type PreBilan,
 } from "@/lib/services/finance/pre-bilan";
 import { Alert, Card, CardTitle, PageHeader, Select, tableClass } from "@/components/ui/primitives";
-import { todayParis } from "@/lib/web/scope";
+import { closedDaysPeriod, todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
@@ -67,8 +67,10 @@ export default async function PreBilanPage({
   const today = todayParis();
   const fiscalEnd = await fiscalYearEnd(s.ctx, scope.establishmentIds);
   const thisYear = currentFiscalYear(today, fiscalEnd.month);
-  const raw = Number(typeof sp.annee === "string" ? sp.annee : thisYear);
-  const year = Number.isInteger(raw) && raw >= thisYear - 5 && raw <= thisYear ? raw : thisYear;
+  // Les premiers jours d'un exercice, c'est l'année finie qu'on vient regarder : la nouvelle est encore vide (C19-236).
+  const shown = currentFiscalYear(closedDaysPeriod(today).to, fiscalEnd.month);
+  const raw = Number(typeof sp.annee === "string" ? sp.annee : shown);
+  const year = Number.isInteger(raw) && raw >= thisYear - 5 && raw <= thisYear ? raw : shown;
   let data: PreBilan | null = null;
   let error: string | null = null;
   if (!hasPermission(s.ctx, "sales.view")) error = "Le pré-bilan part des ventes : il faut aussi le droit « Ventes ».";
