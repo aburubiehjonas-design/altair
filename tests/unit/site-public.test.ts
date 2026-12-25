@@ -886,3 +886,17 @@ describe("inscription et mentions légales : l'étape suivante se voit", () => {
     expect(readFileSync("src/lib/site/legal.ts", "utf8")).not.toMatch(/\d 000/);
   });
 });
+
+// Tour 36 (25/12) : après la première image, les pages Solutions n'étaient plus que du texte.
+describe("site : chaque page Solutions montre deux écrans", () => {
+  it("la seconde capture existe, avec sa version téléphone", async () => {
+    const { GUIDES } = await import("@/lib/site/guides");
+    for (const g of GUIDES) {
+      const shots = g.sections.flatMap((s) => (s.shot ? [s.shot] : []));
+      expect(shots, g.slug).toHaveLength(1);
+      expect(shots[0]!.src, g.slug).not.toBe(g.shot.src);
+      for (const f of [shots[0]!.src, shots[0]!.src.replace("-d.webp", "-m.webp")])
+        expect(existsSync(`public${f}`), f).toBe(true);
+    }
+  });
+});
