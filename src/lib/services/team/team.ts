@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
+import { fusionner } from "@/lib/web/saisie-fusion";
 import { employeeTransfers } from "@/lib/services/team/employee-homes";
 import { type TypedUnits, typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
@@ -586,6 +587,7 @@ function ibanChange(before: string | null, next: string | null | undefined): "aj
 /**
  * `etablissementVu` : l'établissement affiché à l'ouverture de la fiche. Transféré depuis par quelqu'un d'autre, le salarié
  * reste où il est si la liste n'a pas été touchée ; une fiche restée ouverte annulait le transfert (C12-069).
+ * `inchanges` : cases non touchées ; elles gardent ce que le salarié ou un collègue y a mis entre-temps (C12-077).
  */
 export async function updateEmployee(
   ctx: AccessContext,
@@ -593,11 +595,12 @@ export async function updateEmployee(
   input: EmployeeInput,
   dbx: DB = defaultDb,
   etablissementVu?: string | null,
+  inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "team.manage");
   const before = await loadEmployee(ctx, id, dbx);
   if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
-  const data = employeeSchema.parse(input);
+  const data = employeeSchema.parse(fusionner(input, before as Partial<EmployeeInput>, inchanges));
   await requireEstablishment(ctx, data.establishmentId, dbx);
   // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
   const sensitive = seesHrSensitive(ctx);
