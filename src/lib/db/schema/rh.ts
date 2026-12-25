@@ -437,6 +437,7 @@ export const shifts = pgTable(
   },
   (t) => [
     check("shifts_meals_ck", sql`${t.meals} >= 0 AND ${t.meals} <= 3`),
+    index("shifts_org_date_idx").on(t.organizationId, t.date),
     index("shifts_est_date_idx").on(t.establishmentId, t.date),
     index("shifts_emp_date_idx").on(t.employeeId, t.date),
     check(
@@ -1319,7 +1320,11 @@ export const clockEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    index("clock_events_org_day_idx").on(t.organizationId, t.day),
     index("clock_events_est_day_idx").on(t.establishmentId, t.day),
+    index("clock_events_a_valider_idx")
+      .on(t.establishmentId, t.day)
+      .where(sql`${t.status} = 'a_valider'`),
     index("clock_events_emp_day_idx").on(t.employeeId, t.day, t.at),
     check("clock_events_kind_ck", sql`${t.kind} IN ('in', 'break_start', 'break_end', 'out')`),
     check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne', 'qr', 'telephone')`),

@@ -37,8 +37,8 @@ import { tableLabel } from "@/lib/services/account/establishment-deletion";
 import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
 import { NotFoundError } from "@/lib/errors";
 
-/** Tables jamais exportées : connexions, invitations et abonnements techniques. */
-const SKIP_TABLES = new Set(["sessions", "account_invites", "push_subscriptions"]);
+/** Tables jamais exportées : connexions, invitations, abonnements et témoins techniques (aucune donnée du restaurant). */
+const SKIP_TABLES = new Set(["sessions", "account_invites", "push_subscriptions", "change_marks"]);
 /** Colonnes de secret, jamais exportées (mot de passe, jeton, code, clé chiffrée). */
 const SECRET_COLUMN = /(password|secret|totp|token)|_enc$|(pin|code)_hash$/;
 /** Colonnes chiffrées rendues en clair : données des salariés utiles au restaurant (paie, déclarations). */
