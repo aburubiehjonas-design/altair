@@ -38,10 +38,10 @@ it("un prix au carton n'est jamais pris pour un prix au kilo", () => {
   expect(p("24", "Caisse", { name: "Limonade", unit: "bouteille" })).toEqual(["24", true]);
 });
 
-it("même unité, unité inconnue ou prix proche du dernier : rien ne change", () => {
+it("même unité, colonne vide ou prix proche du dernier : rien ne change", () => {
   expect(p("9", "Kg", kg, "4")).toEqual(["9", false]);
   expect(p("9", null, kg)).toEqual(["9", false]);
-  expect(p("9", "SPC", kg)).toEqual(["9", false]);
+  expect(p("9", "-", kg)).toEqual(["9", false]);
   expect(p("8.2", "Carton", kg, "8")).toEqual(["8.2", false]);
   expect(p("3", "Pièce", { name: "Limonade", unit: "bouteille" })).toEqual(["3", false]);
 });
@@ -63,6 +63,45 @@ it("par e-mail, un prix dans une autre unité attend une personne", () => {
   expect(
     autoDecision({ status: "unite_differente", itemId: "i", newPrice: "48", variation: null, trusted: true }),
   ).toBe("unite");
+});
+
+// Contre-audit CA03-02 : une unité non comprise passait sans avertir, « CTN » à 48 € devenait 48 € / kg.
+it("une unité écrite mais non comprise, ou un contenant sans contenance, est toujours signalée", () => {
+  for (const u of ["CTN", "Palette", "Cart.", "SPC", "Plq", "Boîte 4/4", "COL", "Bourriche", "SAC25"])
+    expect([u, ...p("48", u, kg)]).toEqual([u, "48", true]);
+  expect(p("8.2", "CTN", kg, "8")).toEqual(["8.2", false]);
+  expect(p("9", "Boîte", { name: "Œuf plein air", unit: "pièce" })).toEqual(["9", true]);
+  expect(p("9", "Boîte", { name: "Tomates concassées boîte 4/4", unit: "pièce" })).toEqual(["9", false]);
+});
+
+it("les contenances des grossistes sont converties", () => {
+  expect(p("80", "10x1kg", kg, "8")).toEqual(["8", false]);
+  expect(p("18", "6 x 1L", { name: "Huile", unit: "L" }, "3")).toEqual(["3", false]);
+  expect(p("4", "1/2 kg", kg, "8")).toEqual(["8", false]);
+  expect(p("300", "hl", { name: "Huile", unit: "L" }, "3")).toEqual(["3", false]);
+  const oeuf = { name: "Œuf", unit: "pièce" };
+  expect(p("4.8", "Douzaine", oeuf, "0.4")).toEqual(["0.4", false]);
+  expect(p("40", "le 100", oeuf, "0.4")).toEqual(["0.4", false]);
+  expect(p("12", "Plateau de 30 œufs", oeuf, "0.4")).toEqual(["0.4", false]);
+  expect(p("80", "10x1kg", kg)).toEqual(["8", true]);
+});
+
+it("« 75 cl » est converti même quand le dernier prix est proche ; en cas de doute, signalé", () => {
+  const huile = { name: "Huile", unit: "L" };
+  expect(p("2.25", "75 cl", huile, "3.06")).toEqual(["3", false]);
+  expect(p("2.25", "75 cl", huile, "2.4")).toEqual(["3", true]);
+});
+
+it("produit créé : contenance, compte ou colis, jamais un prix au kilo inventé", () => {
+  const n = (price: string, raw: string, unit: string) => Object.values(newProductPrice(price, raw, unit)).join(" ");
+  expect(n("62", "10x1kg", "pièce")).toBe("kg 6.2");
+  expect(n("55", "CTN", "kg")).toBe("carton 55");
+  expect(n("900", "Palette", "kg")).toBe("colis 900");
+  expect(n("9", "SPC", "kg")).toBe("colis 9");
+  expect(n("4.8", "Douzaine", "pièce")).toBe("pièce 0.4");
+  expect(n("36", "Carton 6x75cl", "bouteille")).toBe("bouteille 6");
+  expect(n("6", "Bouteille 75cl", "bouteille")).toBe("bouteille 6");
+  expect(n("3", "Barquette", "kg")).toBe("pièce 3");
 });
 
 it("espaces en trop dans la cellule : même lecture, sans attente", () => {
