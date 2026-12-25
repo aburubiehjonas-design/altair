@@ -6,6 +6,7 @@
  *
  * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
@@ -317,7 +318,7 @@ export async function runRecallWatch(
       ? new Date(state.lastSuccessAt.getTime() - 3 * 86_400_000)
       : new Date(now.getTime() - MATCH_WINDOW_DAYS * 86_400_000);
     try {
-      fetched = await syncRecalls(opts.fetchImpl ?? fetch, dbx, now, from.toISOString().slice(0, 10));
+      fetched = await syncRecalls(opts.fetchImpl ?? appelExterne, dbx, now, from.toISOString().slice(0, 10));
       await markSource(dbx, true, fetched, null, now);
     } catch (e) {
       await markSource(dbx, false, null, String((e as Error).message ?? e).slice(0, 300), now);

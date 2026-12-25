@@ -101,7 +101,7 @@ export default async function TransfersPage({
                     </td>
                     <td className="num text-right">{r.lines}</td>
                     <td className="num text-right">{formatEUR(Money.of(r.transfer.totalValue))}</td>
-                    <td>{r.transfer.cancelledAt ? <Badge>annulé</Badge> : <Badge tone="success">actif</Badge>}</td>
+                    <td>{r.transfer.cancelledAt ? <Badge>Annulé</Badge> : <Badge tone="success">Fait</Badge>}</td>
                   </tr>
                 ))}
               </tbody>

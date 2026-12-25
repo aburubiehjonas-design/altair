@@ -718,6 +718,21 @@ const SUITES: readonly Suite[] = [
     apres: ["tresorerie"],
     question: pareil,
   },
+  // « Mes charges ont-elles augmenté ? », puis « laquelle surtout ? ».
+  {
+    mots: seule("(?:lesquelles|laquelle|quoi)(?: (?:surtout|le plus|en particulier|principalement))?"),
+    apres: ["charges"],
+    dite: /(?<= |^)(?:augment|mont|hauss)\w*(?= |$)/,
+    question: avec("quelle charge a le plus augmente"),
+  },
+  // « Dernier avis reçu ? », puis « je réponds quoi ? ».
+  {
+    mots: seule(
+      "(?:je |on |il faut |comment |qu est ce que je )*(?:lui |leur |y )?(?:reponds?|repondre)(?: quoi| comment| a ca)?",
+    ),
+    apres: ["avis"],
+    question: () => "comment repondre a un avis",
+  },
   { mots: seule("chez (?:quels? fournisseurs?|qui)|a qui"), apres: ["a_payer"], question: pareil },
   // « Température du frigo 1 », puis « hier soir ? ».
   {

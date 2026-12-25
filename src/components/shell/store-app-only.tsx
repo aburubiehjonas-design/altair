@@ -13,10 +13,8 @@ export const DayWatch = dynamic(() => import("./day-watch").then((m) => m.DayWat
 export const StoreAppLinkGuard = dynamic(() => import("./store-app-link-guard").then((m) => m.StoreAppLinkGuard));
 /** Tablette ou borne appairée seulement (v0.911) : un compte ouvert dans un navigateur n'en porte pas le poids. */
 export const DeviceLogout = dynamic(() => import("./device-logout").then((m) => m.DeviceLogout));
+export const TabletTabs = dynamic(() => import("@/app/tablette/tablet-tabs").then((m) => m.TabletTabs));
 /** Pointage gardé sans réseau par un responsable qui pointe dans l'appli PLANNING ou POINTEUSE : il part de n'importe quelle page. */
 export const KeptPunches = dynamic(() => import("@/components/team/my-space/kept-punches").then((m) => m.KeptPunches), {
   ssr: false,
 });
-/** Tablette appairée seulement (tour 87, appli Commande) : garde l'écran allumé, rien à afficher. */
-export const KeepAwake = dynamic(() => import("@/components/pwa/keep-awake").then((m) => m.KeepAwake), { ssr: false });
-export const TabletTabs = dynamic(() => import("@/app/tablette/tablet-tabs").then((m) => m.TabletTabs));

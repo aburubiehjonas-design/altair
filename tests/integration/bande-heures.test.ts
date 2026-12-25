@@ -141,10 +141,31 @@ describe("bande d'heures", () => {
     expect(p.hourBank).toBe(true);
     // 4 semaines de janvier (lundis 5, 12, 19, 26) × 4 h structurelles (36e à 39e heure), rien au-delà.
     expect(p.rows[0]!.split).toMatchObject({ ot10: 4 * 4 * 60, ot20: 0, ot50: 0 });
+    // Embauche un jeudi (C02-183) : 4 jours sur 7 de la première semaine, soit 4 h × 4/7, puis des semaines entières.
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Jeudi",
+      birthName: "Exemple",
+      contract: { kind: "cdi", startDate: "2026-01-15", position: "Serveur", weeklyHours: "39", hourlyRateGross: "14" },
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: id,
+      date: "2026-01-16",
+      startTime: "09:00",
+      endTime: "16:00",
+    });
+    const late = (await payrollMonth(A.ctx, est, "2026-01")).rows.find((r) => r.employee.id === id)!;
+    expect(late.split.ot10).toBe(Math.round((4 * 60 * 4) / 7) + 2 * 4 * 60);
+    expect(late.contractOt.ot10).toBe(late.split.ot10); // déjà dans le salaire : rien à ajouter au bulletin
     const m = await monthPlanningData(A.ctx, est, "2026-01");
-    expect(m.groups[0]!.rows[0]!.bank).toBe("0h");
+    expect(m.groups.flatMap((g) => g.rows).find((r) => r.name.includes("Karim"))!.bank).toBe("0h");
     const f = await monthPlanningData(A.ctx, est, "2026-02");
-    expect(f.groups[0]!.rows[0]!.cells[21]).toMatchObject({ text: "RB", style: "recup_bande" });
+    expect(f.groups.flatMap((g) => g.rows).find((r) => r.name.includes("Karim"))!.cells[21]).toMatchObject({
+      text: "RB",
+      style: "recup_bande",
+    });
     await expect(
       setHourBank({ ...A.ctx, role: "staff", permissions: new Set(["team.view"]) }, est, false),
     ).rejects.toThrow();

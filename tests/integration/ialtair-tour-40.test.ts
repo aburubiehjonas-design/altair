@@ -80,7 +80,7 @@ beforeAll(async () => {
 afterAll(() => pool.end());
 
 describe("IA.LTAIR, tour 40", () => {
-  it.each(["Quelle température à cœur pour le poulet ?", "À quelle température cuire un steak haché ?"])(
+  it.each(["Quelle température à cœur pour le poulet ?", "Quelle température pour cuire du porc ?"])(
     "la cuisson n'est jamais confondue avec la température où un produit se garde : %s",
     async (q) => {
       const b = await dire(q);
