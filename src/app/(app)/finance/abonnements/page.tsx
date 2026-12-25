@@ -79,31 +79,33 @@ export default async function SubscriptionsPage({
           />
         </div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-3" data-subscription-totals>
-        <Card>
-          <p className="text-xs text-muted">Coût mensuel estimé (HT)</p>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {totals.count ? eur(totals.monthlyHt) : "Donnée manquante"}
-          </p>
-          <p className="text-xs text-muted">{pluriel(totals.count, "abonnement actif")}</p>
-        </Card>
-        <Card>
-          <p className="text-xs text-muted">Coût annuel estimé (HT)</p>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {totals.count ? eur(totals.yearlyHt) : "Donnée manquante"}
-          </p>
-          <p className="text-xs text-muted">Dernier montant × échéances par an</p>
-        </Card>
-        <Card>
-          <p className="text-xs text-muted">À regarder</p>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {totals.toCheck + totals.increases}
-          </p>
-          <p className="text-xs text-muted">
-            {totals.toCheck} sans paiement récent · {pluriel(totals.increases, "hausse")} de prix
-          </p>
-        </Card>
-      </div>
+      {list.length > 0 && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-3" data-subscription-totals>
+          <Card>
+            <p className="text-xs text-muted">Coût mensuel estimé (HT)</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
+              {totals.count ? eur(totals.monthlyHt) : "Donnée manquante"}
+            </p>
+            <p className="text-xs text-muted">{pluriel(totals.count, "abonnement actif")}</p>
+          </Card>
+          <Card>
+            <p className="text-xs text-muted">Coût annuel estimé (HT)</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
+              {totals.count ? eur(totals.yearlyHt) : "Donnée manquante"}
+            </p>
+            <p className="text-xs text-muted">Dernier montant × échéances par an</p>
+          </Card>
+          <Card>
+            <p className="text-xs text-muted">À regarder</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
+              {totals.toCheck + totals.increases}
+            </p>
+            <p className="text-xs text-muted">
+              {totals.toCheck} sans paiement récent · {pluriel(totals.increases, "hausse")} de prix
+            </p>
+          </Card>
+        </div>
+      )}
       {list.length === 0 ? (
         <EmptyState title="Aucun abonnement repéré">
           Il faut au moins 3 paiements réguliers d&apos;un même fournisseur (2 pour un abonnement annuel), d&apos;un
@@ -122,9 +124,9 @@ export default async function SubscriptionsPage({
             Loyer, assurances et autres charges fixes
           </h2>
           <p className="mb-3 text-sm text-muted">
-            Payés eux aussi chaque mois ou chaque année, mais ce ne sont pas des abonnements : ils ne sont pas dans le
-            total du haut. {fixedTotals.count ? `Ensemble : ${eur(fixedTotals.monthlyHt)} HT par mois.` : ""} Leur
-            détail est dans{" "}
+            Payés eux aussi chaque mois ou chaque année, mais ce ne sont pas des abonnements
+            {list.length ? " : ils ne sont pas dans le total du haut." : "."}{" "}
+            {fixedTotals.count ? `Ensemble : ${eur(fixedTotals.monthlyHt)} HT par mois.` : ""} Leur détail est dans{" "}
             <Link href="/finance/charges-fixes" className="text-accent hover:underline">
               Charges fixes
             </Link>

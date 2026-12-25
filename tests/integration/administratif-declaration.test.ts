@@ -1,6 +1,7 @@
 /** Audit 360°, chantier 06, tour 43 : accident avec arrêt à déclarer, accident bénin qui ne l'est plus. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, like } from "drizzle-orm";
+import { effectivePermissions } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addAccident, cancelAccident, safetyRegister } from "@/lib/services/administratif/administratif-registre";
@@ -173,5 +174,25 @@ describe("accident bénin suivi d'un arrêt (C06-152)", () => {
     await stop(p.id, "accident_travail", 125, 121);
     await stop(p.id, "accident_travail", 10, 8);
     expect((await safetyRegister(A.ctx, e.id, T)).accidents!.map((x) => x.stopOn)).toEqual([null]);
+  });
+
+  it("voir l'équipe sans gérer ses dossiers : le motif et la date de l'arrêt ne se lisent pas (C13-143)", async () => {
+    const e = await place("Bistrot Discret");
+    const p = await person(e.id, "Lou");
+    await addAccident(
+      A.ctx,
+      { ...fact, establishmentId: e.id, employeeId: p.id, personName: "", occurredOn: day(2) },
+      T,
+    );
+    await stop(p.id, "accident_travail", 1, 0);
+    const complet = await safetyRegister(A.ctx, e.id, T);
+    expect([complet.toDeclare[0]!.on, complet.accidents![0]!.stopOn]).toEqual([day(1), day(1)]);
+    const chef = {
+      ...A.ctx,
+      role: "chef" as const,
+      permissions: effectivePermissions("chef", ["compliance.view", "compliance.manage"]),
+    };
+    const vu = await safetyRegister(chef, e.id, T);
+    expect([vu.toDeclare[0]!.on, vu.accidents![0]!.stopOn]).toEqual([null, null]);
   });
 });

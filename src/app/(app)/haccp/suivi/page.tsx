@@ -226,7 +226,7 @@ export default async function HaccpDailyPage({
                             <FreshBadge f={m.freshness} />
                             {m.last && (
                               <p className="mt-1 text-xs text-muted">
-                                {fmtDateTime(m.last)} · total {m.total}
+                                {fmtDateTime(m.last)} · total {m.total.toLocaleString("fr-FR")}
                               </p>
                             )}
                           </td>

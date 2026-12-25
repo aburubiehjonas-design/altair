@@ -203,7 +203,7 @@ function DeclareAlert({ stop }: { stop: SafetyRegister["toDeclare"][number] }) {
   if (stop.declared)
     return (
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted" data-accident-declared>
-        <p>Accident avec arrêt à partir du {fr(stop.on)} : noté comme déclaré.</p>
+        <p>Accident avec arrêt{stop.on ? ` à partir du ${fr(stop.on)}` : ""} : noté comme déclaré.</p>
         <ActionForm
           action={declareAccidentAction}
           hidden={{ id: stop.id, declared: "non" }}
@@ -223,10 +223,10 @@ function DeclareAlert({ stop }: { stop: SafetyRegister["toDeclare"][number] }) {
         }
       >
         <p>
-          Un arrêt pour accident du travail ou de trajet, à partir du {fr(stop.on)}, est noté dans les absences.{" "}
-          {stop.late ? "Déclarez-le sans attendre. " : ""}Les 48 heures partent du moment où il a été noté ici, sans les
-          dimanches ni les jours fériés : si vous l&apos;avez su plus tôt, le délai finit plus tôt. ALTAIR ne fait pas
-          la déclaration.
+          Un arrêt pour accident du travail ou de trajet{stop.on ? `, à partir du ${fr(stop.on)},` : ""} est noté dans
+          les absences. {stop.late ? "Déclarez-le sans attendre. " : ""}Les 48 heures partent du moment où il a été noté
+          ici, sans les dimanches ni les jours fériés : si vous l&apos;avez su plus tôt, le délai finit plus tôt. ALTAIR
+          ne fait pas la déclaration.
         </p>
         <div className="mt-2 flex flex-wrap items-start gap-2">
           <a href="https://www.net-entreprises.fr/" target="_blank" rel="noopener" className={linkButton("secondary")}>

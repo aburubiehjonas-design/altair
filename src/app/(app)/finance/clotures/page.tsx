@@ -224,6 +224,7 @@ export default async function PeriodClosesPage({
                             hidden={{ establishmentId: m.establishmentId, month: m.month }}
                             submit="Clôturer"
                             pending="…"
+                            className="space-y-0"
                             buttonClass={buttonClass("secondary", "sm")}
                             confirm={`${m.salesGap ? `Ventes à vérifier. ${m.salesGap} Après la clôture, leur import sera refusé. ` : ""}Clôturer ${monthLabel(m.month)} ? Plus aucune écriture de ce mois ne sera possible sans le rouvrir avec un motif.`}
                           />

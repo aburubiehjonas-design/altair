@@ -10,6 +10,12 @@ import { subPagesOf } from "@/lib/search/sub-pages";
 
 /** Accents, casse, « œ » et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
 export const searchKey = (v: string) =>
+  typedWords(v)
+    .map((w) => (w.length > 3 ? w.replace(/s$|(u)x$/, "$1") : w))
+    .join(" ");
+
+/** Les mêmes mots, avec leur « s » ou leur « x » final. */
+const typedWords = (v: string) =>
   v
     .replace(/œ/gi, "oe")
     .replace(/æ/gi, "ae")
@@ -18,9 +24,7 @@ export const searchKey = (v: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .split(" ")
-    .map((w) => (w.length > 3 ? w.replace(/s$|(u)x$/, "$1") : w))
-    .join(" ");
+    .split(" ");
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
 export const PAGE_WORDS: Record<string, readonly string[]> = {
@@ -280,8 +284,9 @@ const WEAK = 4;
  * -1 titre tapé en entier (« Contrôles » n'arrivait qu'en cinquième) ; 0 début d'un mot du titre ; 1 mot courant entier ; 2 début d'un mot courant ; 3 la recherche contient un mot de la page
  * (« facture altair ») ; 4 une faute de frappe près ; 5 au milieu d'un mot (« gélateur »), dès 4 lettres : « congé »
  * proposait « Décongélation » avant « Congés payés ».
+ * Un pluriel tapé en entier est un mot fini : « congés » ne commence pas « congélateur » (`raw` : la recherche avec ses « s »).
  */
-export function matchRank(label: string, otherWords: readonly string[], q: string): number | null {
+export function matchRank(label: string, otherWords: readonly string[], q: string, raw = q): number | null {
   const title = searchKey(label);
   const others = otherWords.map(searchKey);
   const all = [title, ...others];
@@ -289,7 +294,14 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   const useful = typed.filter((w) => !SMALL_WORDS.has(w));
   const words = useful.length ? useful : typed;
   // Tous les mots tapés commencent un mot du même texte, dans n'importe quel ordre.
-  const starts = (text: string) => words.every((w) => ` ${text}`.includes(` ${w}`));
+  const plurals = new Map(typedWords(raw).map((w) => [searchKey(w), w]));
+  const begins = (text: string, w: string) => {
+    const plural = plurals.get(w) ?? w;
+    return plural === w
+      ? ` ${text}`.includes(` ${w}`)
+      : ` ${text} `.includes(` ${w} `) || ` ${text}`.includes(` ${plural}`);
+  };
+  const starts = (text: string) => words.every((w) => begins(text, w));
   if (title === q) return -1;
   if (starts(title)) return 0;
   if (others.some((w) => ` ${w} `.includes(` ${q} `))) return 1;
@@ -300,8 +312,8 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
   const long = words.filter((x) => x.length >= 4);
   const tokens = all.flatMap((w) => w.split(" "));
-  if (long.length && long.every((x) => tokens.some((t) => t.startsWith(x) || nearWord(x, t)))) return WEAK;
-  return q.length >= 4 && all.some((w) => w.includes(q)) ? WEAK + 1 : null;
+  if (long.length && long.every((x) => tokens.some((t) => begins(t, x) || nearWord(x, t)))) return WEAK;
+  return q.length >= 4 && !words.some((w) => plurals.get(w) !== w) && all.some((w) => w.includes(q)) ? WEAK + 1 : null;
 }
 
 /**
@@ -359,7 +371,7 @@ function rankPages(
   const found: { item: SearchGroup["items"][number]; rank: number }[] = [];
   const consider = (href: string, label: string, where: string, sub?: readonly string[]) => {
     const path = href.split("?")[0]!;
-    const match = matchRank(label, [...(PAGE_WORDS[path] ?? []), ...(sub ?? [])], q);
+    const match = matchRank(label, [...(PAGE_WORDS[path] ?? []), ...(sub ?? [])], q, rawQuery);
     if (seen.has(path)) {
       // Même page sous un autre nom, tapé en entier (« Commandes fournisseurs ») : elle garde son nom du menu, mais en tête.
       const same = match === -1 ? found.find((f) => f.item.href === href) : null;

@@ -94,8 +94,14 @@ export default async function ExportsPage({
           <FormPending />
           <input type="hidden" name="e" value={est} />
           <div className="grid gap-3 min-[360px]:grid-cols-2">
-            <input name="du" type="date" defaultValue={from} aria-label="Du" required className={field} />
-            <input name="au" type="date" defaultValue={to} aria-label="Au" required className={field} />
+            <label className="text-xs text-muted">
+              Du
+              <input name="du" type="date" defaultValue={from} required className={`${field} mt-1 block`} />
+            </label>
+            <label className="text-xs text-muted">
+              Au
+              <input name="au" type="date" defaultValue={to} required className={`${field} mt-1 block`} />
+            </label>
           </div>
           <div className="flex flex-wrap gap-2">
             <button

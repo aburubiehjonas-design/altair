@@ -1,7 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -69,15 +68,6 @@ export default async function DepositPage({
         title="Déposer une facture"
         description={
           op ? `Justificatif de « ${op.record.label ?? "l'opération"} ».` : "Le fichier part dans Pennylane."
-        }
-        actions={
-          <Link
-            href="/finance/factures"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-fg"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            Factures
-          </Link>
         }
       />
       {pl && (
@@ -166,7 +156,7 @@ export default async function DepositPage({
                   ))}
                 </select>
               </div>
-              <details className="sm:col-span-2" data-second-rate>
+              <details className="col-span-2" data-second-rate>
                 <summary className="cursor-pointer text-sm font-medium text-muted">Facture à deux taux de TVA</summary>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   <div>

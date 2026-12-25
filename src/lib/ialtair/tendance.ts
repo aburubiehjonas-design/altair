@@ -43,9 +43,16 @@ const MESURES: readonly { sujet: Bloc["sujet"]; mots: RegExp; point: string; nom
     nom: "Votre coût du personnel",
     mois: "Masse salariale mois par mois",
   },
+  {
+    sujet: "resultat",
+    mots: dit("resultat|benefices?|rentabilite"),
+    point: "Résultat",
+    nom: "Votre résultat",
+    mois: "Résultat mois par mois",
+  },
 ];
 /** Une période comparée, une cause ou une hypothèse : la réponse est déjà précise. */
-const AUTRE = /(?<= |^)(?:pourquoi|si|combien|par rapport|entre|que|quel\w*|comment|prix)(?= |$)/;
+const AUTRE = /(?<= |^)(?:si|combien|par rapport|entre|que|quel\w*|comment|prix)(?= |$)/;
 const ECART = /^(.+?) ([+−-]?)(\d+,\d) % (par rapport .+?)\.$/;
 
 /** « C'est mieux que d'habitude ? », après un chiffre d'affaires, des couverts ou un coût du personnel. */

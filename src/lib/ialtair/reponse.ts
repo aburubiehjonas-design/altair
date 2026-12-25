@@ -67,6 +67,8 @@ export interface Contexte {
   question?: string | null;
   /** Période de la réponse encore d'avant, sur le même sujet : « lequel est le meilleur ? » compare les deux. */
   periodeAvant?: string | null;
+  /** La période comparée dans cette réponse : « compare novembre et octobre », puis « en couverts ? ». */
+  contre?: string | null;
   /** Le prix de vente qui vient d'être calculé : « et avec 75 % de marge ? » le refait. */
   calcul?: string | null;
   /** La réponse d'avant était un refus : « pourquoi ? » le répète au lieu de parler du sujet encore d'avant. */

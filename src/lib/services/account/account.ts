@@ -417,7 +417,9 @@ export async function completeMfaLogin(
   if (!u?.totpEnabledAt || !u.totpSecretEnc || !mfaAvailableFor(u.platformAdmin))
     return { ok: false, reason: "expired" };
 
-  const trimmed = code.trim();
+  // Code recopié ou collé « 123-456 », avec des espaces insécables… : seuls les chiffres comptent.
+  const digits = code.replace(/[\s\p{Pd}\p{Cf}]/gu, "");
+  const trimmed = /^\d{6}$/.test(digits) ? digits : code.trim();
   let usedRecoveryCode = false;
   let accepted = false;
   if (/^\d{3}\s?\d{3}$/.test(trimmed)) {

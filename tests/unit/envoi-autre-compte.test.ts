@@ -41,4 +41,12 @@ describe("Envoi gardé hors de l'écran, puis un autre compte sur le même appar
       expect(code).not.toMatch(/(?:etat|noter|quitter)(?:Fichiers|Video)\(establishmentId/);
     }
   });
+
+  it("les photos aussi (tour 50 de l'appli Marketing) : gardées après une coupure, jamais renvoyées par la personne suivante", () => {
+    const code = readFileSync("src/app/(app)/reputation/photos/upload.tsx", "utf8");
+    expect(code).toMatch(
+      /if \(autreCompteOuvert\(compte\)\) \{[\s\S]{0,200}break;[\s\S]{0,80}uploadGooglePhotoAction\(f\)/,
+    );
+    expect(code).not.toMatch(/(?:etat|noter|quitter)Fichiers\((?:lieu|establishmentId|`)/);
+  });
 });

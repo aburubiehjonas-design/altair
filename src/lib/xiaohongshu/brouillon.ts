@@ -1,4 +1,5 @@
 import { DUREE_SAISIE_MS } from "@/lib/web/saisie-gardee";
+import { PREFIXE_BROUILLON_XHS } from "@/lib/web/cle-saisie";
 import { isKind, type XhsKind } from "./rules";
 
 /**
@@ -21,7 +22,7 @@ export type XhsBrouillon = {
 };
 
 export const cleBrouillon = (establishmentId: string, postId: string | null) =>
-  `altair:xhs:${establishmentId}:${postId ?? "nouveau"}`;
+  `${PREFIXE_BROUILLON_XHS}${establishmentId}:${postId ?? "nouveau"}`;
 
 const textes = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 

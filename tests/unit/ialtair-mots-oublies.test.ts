@@ -155,7 +155,9 @@ describe("tour 32 : pertes, paiements, métiers et sens d'une évolution (CA15-4
     );
     const vin = dit("ca", "Ventes : vin", "12 vendus.", { points: ["Ventes +20,0 % par rapport au mois d'avant."] });
     expect(direTendance("mes ventes de vin baissent", [vin])[0]!.texte).toMatch(/^Ces ventes sont en hausse/);
-    for (const q of ["ca de novembre", "pourquoi mes ventes baissent", "si mes ventes baissent de 5 %"])
+    // « Pourquoi mes ventes baissent ? » alors qu'elles montent : la réponse le corrige d'abord (tour 36).
+    expect(direTendance("pourquoi mes ventes baissent", [ca("+4,0")])[0]!.texte).toMatch(/^Vos ventes sont en hausse/);
+    for (const q of ["ca de novembre", "si mes ventes baissent de 5 %"])
       expect(direTendance(q, [ca("+4,0")]), q).toEqual([ca("+4,0")]);
   });
   it("« mieux que d'habitude ? » : le sens, d'après le sujet de la réponse", () => {

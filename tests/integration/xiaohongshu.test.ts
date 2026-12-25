@@ -141,7 +141,7 @@ describe("préparer, publier, suivre", () => {
   it("« C'est publié » touché trop tôt se rattrape (tour 33) : à publier de nouveau, sans rappel de commentaires", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
     const id = await saveXhsPost(A.ctx, draft(), NOW);
-    await expect(reopenXhsPost(A.ctx, id, NOW)).rejects.toThrow(/déjà changé/);
+    await expect(reopenXhsPost(A.ctx, id, NOW)).rejects.toThrow(/est validée et reste à publier/);
     await markXhsPublished(A.ctx, id, NOW);
     await expect(reopenXhsPost(as("viewer"), id, NOW)).rejects.toThrow(PermissionDeniedError);
     await expect(reopenXhsPost(B.ctx, id, NOW)).rejects.toThrow(/introuvable/);
@@ -219,7 +219,9 @@ describe("préparer, publier, suivre", () => {
     await snoozeXhsPost(A.ctx, id, due);
     expect(await runXhsReminders(new Date(due.getTime() + 3_600_000))).toBe(1);
     await markXhsPublished(A.ctx, id, due);
-    await expect(markXhsPublished(A.ctx, id, due)).rejects.toThrow(/déjà changé/);
+    // Renvoyé après une coupure de réseau, ou noté par un collègue : le message dit ce qui est fait (tour 50).
+    await expect(markXhsPublished(A.ctx, id, due)).rejects.toThrow(/déjà notée comme publiée/);
+    await expect(cancelXhsPost(A.ctx, id, due)).rejects.toThrow(/déjà notée comme publiée/);
     // Publiée à 18 h 30 : rappel à 20 h 30, puis le lendemain, puis à trois jours, puis plus rien.
     expect(await runXhsReminders(new Date("2026-12-22T19:29:00Z"))).toBe(0);
     expect(await runXhsReminders(new Date("2026-12-22T19:30:00Z"))).toBe(1);

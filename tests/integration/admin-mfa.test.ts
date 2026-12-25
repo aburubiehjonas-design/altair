@@ -71,6 +71,18 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
       usedRecoveryCode: false,
     });
 
+    // C18-035 : code recopié avec un tiret ou collé avec une espace insécable, sans perdre un essai.
+    for (const [i, sep] of ["-", "\u202f"].entries()) {
+      await db.update(schema.users).set({ totpLastStep: null }).where(eq(schema.users.id, ADMIN.userId));
+      const again = await login(adminEmail, PW, meta);
+      if (again.ok !== "mfa") throw new Error("code attendu");
+      const c = totpAt(secret);
+      expect(
+        await completeMfaLogin(again.challengeToken, `${c.slice(0, 3)}${sep}${c.slice(3)}`, meta),
+        `${i}`,
+      ).toMatchObject({ ok: true, usedRecoveryCode: false });
+    }
+
     const r2 = await login(adminEmail, PW, meta);
     if (r2.ok !== "mfa") throw new Error("code attendu");
     expect(await completeMfaLogin(r2.challengeToken, codes[0]!, meta)).toMatchObject({
