@@ -4,6 +4,11 @@
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
 **25/12/2026 (v0.2057)** : Aide, audit 360°, tour 38 : 255 guides suivis bouton après bouton au téléphone et sur ordinateur, 14 corrigés, acompte en attente dans un autre restaurant signalé.
 **25/12/2026 (v0.2073)** : Aide, questions dictées mieux comprises (383 questions neuves), guide « changer les infos d'un salarié », et six pages signalent ce qui attend dans un autre restaurant.
+**25/12/2026 (v0.2079)** : Aide, tour 40 : le sujet de la question compte plus que le verbe, mot inconnu dit franchement, « œuf » et « bœuf » bien lus.
+
+**25/12/2026 (v0.2115)** : Aide, questions dictées mieux comprises (383 questions neuves), guide « changer les infos d'un salarié », et six pages signalent ce qui attend dans un autre restaurant.
+
+**25/12/2026 (v0.2015)** : Aide, audit 360°, tour 38 : 255 guides suivis bouton après bouton au téléphone et sur ordinateur, 14 corrigés, acompte en attente dans un autre restaurant signalé.
 
 **25/12/2026 (v0.2074, numéro provisoire)** : audit 360°, chantier 06, tour 42 : document unique ouvert à l'équipe dans Mon espace, accident du jour même pris en compte (C06-149, C06-150).
 **25/12/2026 (v0.2045)** : Achats (audit 360°, tours 31 et 32) : bons de livraison de plusieurs pages jusque dans la demande d'avoir, facture trop chère toujours signalée, demandes de prix justes après un passage au litre.
