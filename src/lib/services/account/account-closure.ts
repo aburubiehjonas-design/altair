@@ -8,6 +8,7 @@
  * - Refusée pour la société de test interne (is_test) et pour un compte dont un administrateur ALTAIR est membre.
  * Chaque écriture : propriétaire vérifié (assertCanDeleteStructure), filtrage organization_id, audit.
  */
+import { memeNom } from "@/lib/platform/texte";
 import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -60,7 +61,7 @@ export async function requestAccountClosure(
     throw new AccountClosureError(
       `Fermeture déjà prévue le ${closureDate(org.closureRequestedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`,
     );
-  if (input.confirmName.trim() !== org.name.trim())
+  if (!memeNom(input.confirmName, org.name))
     throw new AccountClosureError(`Pour confirmer, retapez exactement le nom du compte : « ${org.name} ».`);
   await assertRecentExport(org.id, dbx);
   await dbx.transaction(async (tx) => {

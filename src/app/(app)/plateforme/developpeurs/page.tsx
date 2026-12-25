@@ -12,6 +12,7 @@ export const generateMetadata = platformMetadata("Administration ALTAIR · Déve
 export const dynamic = "force-dynamic";
 
 const nf = new Intl.NumberFormat("fr-FR");
+const dayFr = (d: string) => new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 const MISSING = "Donnée manquante";
 
 /** Point d'entrée d'un développeur qui découvre le projet (dans l'ordre de lecture). */
@@ -83,7 +84,7 @@ export default async function PlatformDevelopersPage() {
 
         <Card data-quality>
           <CardTitle
-            hint={`Évaluation du ${new Date(last.date).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} (v${last.version}), mêmes dix axes que l'audit.`}
+            hint={`Évaluation du ${dayFr(last.date)} (v${last.version}), mêmes dix axes que l'audit.`}
             action={
               <Badge tone={last.total >= 85 ? "success" : last.total >= 70 ? "warning" : "danger"}>
                 {last.total}/100
@@ -110,7 +111,7 @@ export default async function PlatformDevelopersPage() {
                   <th scope="col" className="text-right">
                     Audit
                   </th>
-                  <th scope="col">Aujourd&apos;hui</th>
+                  <th scope="col">Le {dayFr(last.date)}</th>
                 </tr>
               </thead>
               <tbody>
@@ -120,13 +121,13 @@ export default async function PlatformDevelopersPage() {
                     <tr key={a.key}>
                       <td className="font-medium">{a.label}</td>
                       <td className="text-xs text-muted">{a.measure}</td>
-                      <td className="text-right tabular-nums">{first.scores[a.key]}</td>
+                      <td className="text-right tabular-nums">{nf.format(first.scores[a.key])}</td>
                       <td>
                         <div className="flex items-center gap-2">
                           <div className="h-2 w-24 overflow-hidden rounded-full bg-surface-2" aria-hidden>
                             <div className="h-full rounded-full bg-accent" style={{ width: `${now * 10}%` }} />
                           </div>
-                          <span className="tabular-nums">{now}/10</span>
+                          <span className="tabular-nums">{nf.format(now)}/10</span>
                         </div>
                       </td>
                     </tr>

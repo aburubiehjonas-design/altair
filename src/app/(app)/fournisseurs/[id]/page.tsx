@@ -42,6 +42,9 @@ import { supplierAccounts } from "@/lib/services/platform/platform-catalog";
 import { formatPhone } from "@/lib/contact";
 import { RowHistory } from "@/components/ui/row-history";
 import { pluriel } from "@/lib/format/pluriel";
+import { AskForm } from "@/components/ui/ask-form";
+import { supplierUsage } from "@/lib/services/purchasing/supplier-usage";
+import { supplierArchiveWarning } from "@/lib/purchasing/supplier-archive-warning";
 
 export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -79,6 +82,10 @@ export default async function SupplierPage({
     suppliersWithLogo(s.ctx),
   ]);
   const canChangeShared = canManage && coversAll;
+  const archiveQuestion =
+    canChangeShared && !sup.archivedAt && !sup.deletedAt
+      ? supplierArchiveWarning(sup.name, await supplierUsage(s.ctx, id))
+      : null;
   const rating = ratings.get(id);
   const logo = logos.get(id) ?? null;
   const total = Money.sum(
@@ -267,16 +274,32 @@ export default async function SupplierPage({
               <dd className="whitespace-pre-line">{sup.notes ?? "—"}</dd>
             </dl>
           )}
-          {canChangeShared && !sup.deletedAt && (
-            <form action={archiveSupplierAction} className="mt-6 border-t border-border pt-4">
-              <FormPending />
-              <input type="hidden" name="id" value={sup.id} />
-              <input type="hidden" name="archived" value={sup.archivedAt ? "0" : "1"} />
-              <Button type="submit" variant="ghost" size="sm">
-                {sup.archivedAt ? "Réactiver ce fournisseur" : "Archiver ce fournisseur"}
-              </Button>
-            </form>
-          )}
+          {canChangeShared &&
+            !sup.deletedAt &&
+            (archiveQuestion ? (
+              <AskForm
+                action={archiveSupplierAction}
+                message={archiveQuestion}
+                confirmLabel="Oui, archiver"
+                className="mt-6 border-t border-border pt-4"
+                data-supplier-archive
+              >
+                <input type="hidden" name="id" value={sup.id} />
+                <input type="hidden" name="archived" value="1" />
+                <Button type="submit" variant="ghost" size="sm">
+                  Archiver ce fournisseur
+                </Button>
+              </AskForm>
+            ) : (
+              <form action={archiveSupplierAction} className="mt-6 border-t border-border pt-4">
+                <FormPending />
+                <input type="hidden" name="id" value={sup.id} />
+                <input type="hidden" name="archived" value={sup.archivedAt ? "0" : "1"} />
+                <Button type="submit" variant="ghost" size="sm">
+                  {sup.archivedAt ? "Réactiver ce fournisseur" : "Archiver ce fournisseur"}
+                </Button>
+              </form>
+            ))}
         </Card>
         <Card className="xl:col-span-2" data-supplier-offers>
           <CardTitle

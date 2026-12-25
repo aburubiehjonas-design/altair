@@ -543,6 +543,18 @@ export function compteDeCaisse(texte: string): CompteCaisse | null {
     return "annulations";
   return ici("remises?|reductions?|ristournes?|offerts|gestes? commercia(?:l|ux)").test(texte) ? "remises" : null;
 }
+/** « Combien je gagne le lundi ? », au présent : tous les lundis, et non le dernier seul (C19-185). */
+export function joursPresents(texte: string): { dit: string; rangs: readonly number[] } | null {
+  const habituel = joursHabituels(texte);
+  if (habituel || ici("(?:ai|a|ont|avons|avait|avais|etait|etais|dernier|derniere|passe)").test(texte)) return habituel;
+  const m =
+    /(?<= |^)(?:le|les|chaque|tous les) (week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)(?! \d)/.exec(
+      texte,
+    );
+  if (!m) return null;
+  const rang = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ").indexOf(m[1]!);
+  return rang < 0 ? { dit: "le week-end", rangs: [5, 6] } : { dit: `le ${m[1]}`, rangs: [rang] };
+}
 /** « Mon panier moyen le week-end » : tous les week-ends récents, et non le dernier seulement. Rang des jours, lundi = 0. */
 const CES_JOURS =
   /(?<= |^)(?:(?:tous |toutes )?les |des |\w+ derniers )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?: (?:de |d |du |en |depuis |cette |ce )|$)/;

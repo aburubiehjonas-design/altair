@@ -5,10 +5,16 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createOrder, saveOrderDraft, sendOrder, sendOrRequestApproval } from "@/lib/services/purchasing/orders";
-import { prepareFromTemplate, runOrderTemplates, saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
-import { createProduct } from "@/lib/services/purchasing/products";
+import {
+  getOrderTemplate,
+  listOrderTemplates,
+  prepareFromTemplate,
+  runOrderTemplates,
+  saveOrderTemplate,
+} from "@/lib/services/purchasing/order-templates";
+import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° Achats, tour 6 : budget de la semaine et commandes récurrentes. Données fictives.
@@ -129,5 +135,40 @@ describe("Commandes récurrentes", () => {
     await modele(A.ctx, id);
     await db.update(schema.orderTemplates).set({ lastPreparedOn: null });
     expect((await runOrderTemplates()).prepared).toBe(1);
+  });
+});
+
+describe("Produit ou fournisseur archivé depuis (appli Commande, tour 49)", () => {
+  it("la liste le dit, le modèle s'enregistre encore, un produit archivé ne s'ajoute pas", async () => {
+    const product = async (name: string) =>
+      (await createProduct(A.ctx, { name, unit: "kg", category: "food", catalogPriceHt: "3" })).id;
+    const four = (await createSupplier(A.ctx, { name: "Primeur" })).id;
+    const poire = await product("Poire");
+    const kiwi = await product("Kiwi");
+    const input = {
+      establishmentId: est,
+      supplierId: four,
+      name: "Fruits",
+      weekdays: [],
+      lines: [
+        { itemId: beurre, amount: "1" },
+        { itemId: poire, amount: "2" },
+      ],
+    };
+    const { id } = await saveOrderTemplate(A.ctx, null, input);
+    const row = async () => (await listOrderTemplates(A.ctx, [est])).find((t) => t.id === id);
+    expect(await row()).toMatchObject({ archivedCount: 0, supplierArchived: false });
+    await setProductArchived(A.ctx, poire, true);
+    await setProductArchived(A.ctx, kiwi, true);
+    expect(await row()).toMatchObject({ lineCount: 2, archivedCount: 1 });
+    expect((await getOrderTemplate(A.ctx, id))!.lines[1]).toMatchObject({ name: "Poire", archived: true });
+    await saveOrderTemplate(A.ctx, id, { ...input, name: "Fruits du lundi" });
+    expect((await getOrderTemplate(A.ctx, id))!.lines).toHaveLength(2);
+    const kiwis = { ...input, lines: [...input.lines, { itemId: kiwi, amount: "1" }] };
+    await expect(saveOrderTemplate(A.ctx, id, kiwis)).rejects.toThrow(/archivé/);
+    await expect(saveOrderTemplate(A.ctx, null, input)).rejects.toThrow(/archivé/);
+    await setSupplierArchived(A.ctx, four, true);
+    expect(await row()).toMatchObject({ supplierArchived: true });
+    await expect(saveOrderTemplate(A.ctx, id, input)).rejects.toThrow(/Primeur est archivé/);
   });
 });
