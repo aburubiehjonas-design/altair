@@ -125,7 +125,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
             canScan={canManage}
             bl={bl}
             pl={pl}
-            ackAt={o.supplierGapsAckAt}
+            order={o}
             connectLink={!s.tablet}
           />
         </Card>

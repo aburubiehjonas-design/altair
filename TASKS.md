@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 08, tour 38 (v0.2110) : une tâche faite disparaît de l'accueil, retour d'arrêt à noter, papier renouvelé, document libre remplacé (C08-126 à C08-129).
+- [x] Audit 360°, chantier 08, tour 38 (v0.2130) : une tâche faite disparaît de l'accueil, retour d'arrêt à noter, papier renouvelé, document libre remplacé (C08-126 à C08-129).
 - [x] Audit 360°, chantier 14, tour 38 (v0.1559) : pages de l'Administration sans débordement en texte doublé sur téléphone (CA14-02), test du demi-centime sur les coûts (CA14-01, corrigé par C19-203), rappels automatiques exclus de l'activité (CA14-03).
 - [x] Audit 360°, chantier 14, tour 37 (v0.1537) : inscription jamais confirmée effacée en entier, prénoms des tablettes effacés avec le restaurant ou la société (C14-130 et C14-131).
 - [x] Audit 360°, chantier 06, tour 40 (v0.1562, provisoire) : registre de sécurité dans le dossier de l'inspection du travail, équipements remis dans l'archive du compte (C06-145, C06-146).
@@ -169,6 +169,7 @@
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tours 31 et 32 (v0.2045, migration 0319) : bons de plusieurs pages, écarts de facture après « traités », avoirs, demandes de prix (C03-203 à C03-209).
 - [x] Audit 360°, chantier 03, tour 30 (v0.1556) : mercuriales reçues par e-mail (C03-198 à C03-201), contrôle des commandes plus court au téléphone (C03-202).
 - [x] Audit 360°, chantier 03, tour 29 (v0.1524) : imports de fournisseurs et de prix plus sûrs (C03-194, 195, 197).
 - [x] Audit 360°, chantier 03, tour 28 (v0.1491) : état des livraisons visible sur la carte.

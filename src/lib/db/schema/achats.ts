@@ -1093,6 +1093,11 @@ export const purchaseOrders = pgTable(
     /** Écarts fournisseur (bon de livraison lu, facture Pennylane) vus et traités : l'alerte s'éteint jusqu'au prochain document. */
     supplierGapsAckAt: timestamp("supplier_gaps_ack_at", { withTimezone: true }),
     supplierGapsAckBy: uuid("supplier_gaps_ack_by").references((): AnyPgColumn => users.id),
+    /**
+     * Facture comparée au moment de « vus et traités » (son numéro, sinon son identifiant), null s'il n'y en avait pas encore :
+     * une facture trop chère arrivée après est de nouveau signalée. « toutes » : traité avant que ce soit noté (C03-203).
+     */
+    supplierGapsAckInvoice: text("supplier_gaps_ack_invoice"),
     receivedHt: money("received_ht"),
     receptionComment: text("reception_comment"),
     receivedBy: uuid("received_by").references(() => users.id),
@@ -1867,6 +1872,8 @@ export const deliveryNoteScans = pgTable(
       }[];
       engine?: "ocr" | "ia";
       learned?: { itemId: string; name: string; kind: "barcode" | "supplier_ref"; code: string }[];
+      /** Bon de plusieurs pages : lectures des pages précédentes, dans l'ordre. `lines` réunit alors toutes les pages (C03-204). */
+      pages?: string[];
     }>(),
     error: text("error"),
     costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),

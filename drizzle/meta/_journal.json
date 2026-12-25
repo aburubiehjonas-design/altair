@@ -2213,6 +2213,13 @@
       "when": 1798152194472,
       "tag": "0318_affiche_empreinte",
       "breakpoints": true
+    },
+    {
+      "idx": 316,
+      "version": "7",
+      "when": 1798183963547,
+      "tag": "0319_ecarts_factures_vues",
+      "breakpoints": true
     }
   ]
 }
