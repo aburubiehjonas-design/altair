@@ -31,23 +31,34 @@ function Tile({ t }: { t: HomeTile }) {
       >
         {tileValue(t.figure)}
       </span>
-      <span className="mt-auto flex flex-wrap items-center gap-x-2 pt-1 text-meta leading-snug text-muted">
-        {t.change && Arrow && (
-          <span className={cn("num inline-flex items-center gap-0.5 font-semibold", TONE[t.change.tone])}>
-            <Arrow className="h-3.5 w-3.5" aria-hidden />
-            {t.change.text}
-            <span className="sr-only"> sur un an</span>
-          </span>
-        )}
-        {t.second && t.second.value !== null && (
-          <span className="num whitespace-nowrap">
-            {tileValue(t.second)}
-            {t.second.unit === "percent" && " des ventes"}
-          </span>
-        )}
-        {/* Le point sépare la part des ventes de la remarque : « 41,1 % des ventes · ventes incomplètes ». */}
-        {t.note && t.second && t.second.value !== null && <span aria-hidden>·</span>}
-        {t.note && <span className={cn(t.alert && "font-semibold text-danger")}>{t.note}</span>}
+      {/* Le point est posé dans la marge : quand la remarque passe à la ligne, il est coupé au lieu de traîner au bout. */}
+      <span className="mt-auto overflow-hidden pt-1 text-meta leading-snug text-muted">
+        <span className="-ml-3.5 flex flex-wrap items-center *:ml-3.5">
+          {t.change && Arrow && (
+            <span className={cn("num inline-flex items-center gap-0.5 font-semibold", TONE[t.change.tone])}>
+              <Arrow className="h-3.5 w-3.5" aria-hidden />
+              {t.change.text}
+              <span className="sr-only"> sur un an</span>
+            </span>
+          )}
+          {t.second && t.second.value !== null && (
+            <span className="num whitespace-nowrap">
+              {tileValue(t.second)}
+              {t.second.unit === "percent" && " des ventes"}
+            </span>
+          )}
+          {/* Le point sépare la part des ventes de la remarque : « 41,1 % des ventes · ventes incomplètes ». */}
+          {t.note && (
+            <span
+              className={cn(
+                t.second && t.second.value !== null && "relative before:absolute before:-left-2.5 before:content-['·']",
+                t.alert && "font-semibold text-danger",
+              )}
+            >
+              {t.note}
+            </span>
+          )}
+        </span>
       </span>
     </Link>
   );

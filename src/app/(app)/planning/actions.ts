@@ -10,30 +10,29 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import {
   addShiftFromTemplate,
-  setPlanningFavoriteAbsence,
-  createShift,
   createSplitShift,
   deleteShiftsById,
-  moveAbsences,
-  deleteShift,
   deleteShiftTemplate,
   deleteShifts,
-  duplicateWeek,
   moveShift,
+  saveShiftTemplate,
+} from "@/lib/services/team/planning-rapide";
+import {
+  setPlanningFavoriteAbsence,
+  createShift,
+  moveAbsences,
+  deleteShift,
+  duplicateWeek,
   removeAbsence,
   saveDayNote,
-  saveShiftTemplate,
   setAbsence,
-  setWeekBudget,
   setWeekPublished,
-  suggestReplacements,
-  unvalidateShift,
   updateShift,
-  validateDay,
-  validateShift,
-  restoreShifts,
   ShiftChangedError,
 } from "@/lib/services/team/planning";
+import { setWeekBudget, unvalidateShift, validateDay, validateShift } from "@/lib/services/team/planning-validation";
+import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
+import { restoreShifts } from "@/lib/services/team/planning-retablir";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";

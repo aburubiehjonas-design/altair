@@ -197,6 +197,10 @@ export function fitInTime(ranked: readonly TodoTask[], budget: number | null): {
 
 export const totalMinutes = (tasks: readonly TodoTask[]) => tasks.reduce((n, t) => n + t.minutes, 0);
 
+/** « J'ai 15 min » ne sert que si tout ne tient pas dans le plus petit choix : deux tâches de 5 min donnaient quatre boutons sans effet. */
+export const offersTimeChoice = (tasks: readonly TodoTask[], time: number | null) =>
+  time !== null || (tasks.length > 1 && totalMinutes(tasks) > TIME_CHOICES[0]!.minutes!);
+
 /** « 5 min », « 1 h », « 1 h 15 ». */
 export function formatMinutes(m: number): string {
   if (m < 60) return `${m} min`;
@@ -336,10 +340,12 @@ export function fromHaccpNow(
         level: late ? "urgent" : "semaine",
         title: tallyTitle(tally),
         tally,
+        // Plusieurs : l'heure et le restaurant d'abord, la liste des noms peut être coupée au téléphone.
         detail: [
-          what,
+          one ? what : null,
           due ? (late ? `prévu ${opts.eve && due >= "04:00" ? "hier " : ""}à ${due}` : `avant ${due}`) : null,
           opts.establishment,
+          one ? null : what,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -453,7 +459,10 @@ export function fromOpenGaps(
         module: "haccp",
         title: tallyTitle(tally),
         tally,
-        detail: [names(list), more, o.place].filter(Boolean).join(" · "),
+        // Plusieurs : le restaurant d'abord, la liste des noms peut être coupée au téléphone.
+        detail: (list.length > 1 ? [o.place, names(list), more] : [names(list), more, o.place])
+          .filter(Boolean)
+          .join(" · "),
         date: null,
         amount: null,
         minutes: Math.min(5 * list.length, 30),
@@ -726,7 +735,7 @@ export function fromDueDocuments(docs: readonly DueDocument[], place: (d: DueDoc
           .join(" · "),
         date,
         minutes: 10,
-        action: state === "expired" ? "Renouveler" : "Voir",
+        action: notice ? "Décider" : "Renouveler",
       };
     });
   });

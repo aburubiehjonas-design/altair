@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Bus, Eye, FileText, History, MinusCircle, MoreHorizontal, Pencil, Plus, ShieldPlus } from "lucide-react";
 import { Money, formatEUR } from "@/lib/finance";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { END_REASONS } from "@/lib/services/team/team";
+import { END_REASONS } from "@/lib/services/team/team-contrats";
 import { RectifyPositionFields } from "../contract-fields";
 import { dpaeVue } from "@/lib/team/dpae";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel, type contractChains } from "@/lib/team/hr";
@@ -121,8 +121,8 @@ function EndForm({
   today: string;
 }) {
   return (
-    <details className="mb-1 text-xs">
-      <summary className={cn(iconBtn, "ml-auto w-fit cursor-pointer")}>Arrêter</summary>
+    <details className="text-xs">
+      <summary className={cn(iconBtn, "w-fit cursor-pointer")}>Arrêter</summary>
       <ActionForm
         action={action}
         hidden={{ id }}
@@ -450,23 +450,25 @@ export async function ContratsTab({
                   </td>
                   {editable && (
                     <td className="text-right">
-                      {periodOf(c, today) === "en_cours" && c.endDate !== today && (
-                        <EndForm
-                          id={c.id}
-                          action={endCoverageAction}
-                          startDate={c.startDate}
-                          endDate={c.endDate}
-                          today={today}
+                      <div className="flex flex-wrap items-start gap-1.5 md:justify-end">
+                        {periodOf(c, today) === "en_cours" && c.endDate !== today && (
+                          <EndForm
+                            id={c.id}
+                            action={endCoverageAction}
+                            startDate={c.startDate}
+                            endDate={c.endDate}
+                            today={today}
+                          />
+                        )}
+                        <ActionForm
+                          action={deleteCoverageAction}
+                          hidden={{ id: c.id }}
+                          submit="Supprimer"
+                          confirm="Supprimer cette ligne de mutuelle, y compris pour les mois passés ? Pour un changement de mutuelle, utilisez « Arrêter »."
+                          className="space-y-0"
+                          buttonClass={iconBtn}
                         />
-                      )}
-                      <ActionForm
-                        action={deleteCoverageAction}
-                        hidden={{ id: c.id }}
-                        submit="Supprimer"
-                        confirm="Supprimer cette ligne de mutuelle, y compris pour les mois passés ? Pour un changement de mutuelle, utilisez « Arrêter »."
-                        className="space-y-1"
-                        buttonClass={iconBtn}
-                      />
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -549,23 +551,25 @@ export async function ContratsTab({
                     </td>
                     {editable && (
                       <td className="text-right">
-                        {periodOf(t, today) === "en_cours" && t.endDate !== today && (
-                          <EndForm
-                            id={t.id}
-                            action={endTransportAction}
-                            startDate={t.startDate}
-                            endDate={t.endDate}
-                            today={today}
+                        <div className="flex flex-wrap items-start gap-1.5 md:justify-end">
+                          {periodOf(t, today) === "en_cours" && t.endDate !== today && (
+                            <EndForm
+                              id={t.id}
+                              action={endTransportAction}
+                              startDate={t.startDate}
+                              endDate={t.endDate}
+                              today={today}
+                            />
+                          )}
+                          <ActionForm
+                            action={deleteTransportAction}
+                            hidden={{ id: t.id }}
+                            submit="Supprimer"
+                            confirm="Supprimer cette indemnité, y compris des mois passés ? Pour l'arrêter sans toucher au passé, utilisez « Arrêter »."
+                            className="space-y-0"
+                            buttonClass={iconBtn}
                           />
-                        )}
-                        <ActionForm
-                          action={deleteTransportAction}
-                          hidden={{ id: t.id }}
-                          submit="Supprimer"
-                          confirm="Supprimer cette indemnité, y compris des mois passés ? Pour l'arrêter sans toucher au passé, utilisez « Arrêter »."
-                          className="space-y-1"
-                          buttonClass={iconBtn}
-                        />
+                        </div>
                       </td>
                     )}
                   </tr>

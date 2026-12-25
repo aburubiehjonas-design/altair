@@ -3,12 +3,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { pool } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  createDefaultServices,
-  createReservation,
-  getReservation,
-  setReservationStatus,
-} from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation, getReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";

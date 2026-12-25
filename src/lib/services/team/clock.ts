@@ -3,9 +3,10 @@
  * présences du jour, écarts avec le planning, corrections tracées et report des heures dans le planning.
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
+import { lirePreuve, rangerPreuve } from "@/lib/services/team/preuves-pointage";
 import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -36,7 +37,7 @@ import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
-import { validateShift } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -163,6 +164,10 @@ async function record(
   const day = await punchDay(ctx, establishmentId, e.id, now, kind, dbx);
   // Mois clos (FIN-004) : la nuit du 1er, la journée de service peut encore appartenir au mois clôturé.
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
+  // Fichiers rangés avant la transaction (C12-010) : s'ils ne passent pas, rien n'est enregistré et la borne le dit.
+  const id = randomUUID();
+  const signature = await rangerPreuve("signature", ctx.organizationId, id, proofs.signature);
+  const photo = proofs.photo ? await rangerPreuve("photo", ctx.organizationId, id, proofs.photo) : null;
   return dbx.transaction(async (tx) => {
     // Course au pointage (TEC-006) : verrou par salarié, puis relecture du dernier pointage DANS la transaction.
     // Deux appuis simultanés (borne + téléphone, réseau lent) passent l'un après l'autre : le second voit le premier.
@@ -176,6 +181,7 @@ async function record(
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
+        id,
         organizationId: ctx.organizationId,
         establishmentId,
         employeeId: e.id,
@@ -205,8 +211,8 @@ async function record(
       },
     });
     const proof = { eventId: row!.id, organizationId: ctx.organizationId };
-    await tx.insert(schema.clockEventSignatures).values({ ...proof, ...proofs.signature });
-    if (proofs.photo) await tx.insert(schema.clockEventPhotos).values({ ...proof, ...proofs.photo });
+    await tx.insert(schema.clockEventSignatures).values({ ...proof, ...signature });
+    if (photo) await tx.insert(schema.clockEventPhotos).values({ ...proof, ...photo });
     if (proofs.photoMissing)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -324,7 +330,8 @@ export async function clockEventSignature(ctx: AccessContext, eventId: string, d
     );
   if (!r) return null;
   await requireEstablishment(ctx, r.est, dbx);
-  return { mime: r.p.mime, data: r.p.data };
+  const data = await lirePreuve("signature", ctx.organizationId, eventId, r.p.data);
+  return data && { mime: r.p.mime, data };
 }
 
 /* ───────────── Photo au pointage (facultative, borne appairée) ───────────── */
@@ -375,7 +382,8 @@ export async function clockEventPhoto(ctx: AccessContext, eventId: string, dbx: 
     );
   if (!r) return null;
   await requireEstablishment(ctx, r.est, dbx);
-  return { mime: r.p.mime, data: r.p.data };
+  const data = await lirePreuve("photo", ctx.organizationId, eventId, r.p.data);
+  return data && { mime: r.p.mime, data };
 }
 
 /* ───────────── Pointage par QR code (téléphone du salarié) ───────────── */
@@ -776,7 +784,7 @@ async function recordOfflineEvent(
     if (sign)
       await tx
         .insert(schema.clockEventSignatures)
-        .values({ eventId: row!.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
+        .values({ eventId: row!.id, organizationId: ctx.organizationId, ...sign });
     return { id: row!.id, duplicate: false };
   });
 }
@@ -1750,7 +1758,12 @@ export async function punchPhone(
 
 const phoneOfflineSchema = phonePunchSchema.extend({
   at: z.string().datetime({ offset: true, message: "Heure incomplète : écrivez-la comme 14:30." }),
+  /** Avance (+) ou retard (-) de l'heure d'ALTAIR sur celle du téléphone, mesuré à l'envoi. */
+  ecartMs: z.number().finite().default(0),
 });
+
+/** En dessous, l'écart vient de la durée d'envoi : l'heure du téléphone est gardée telle quelle. */
+const ECART_MIN_MS = 60_000;
 
 /**
  * Audit performance PERF-17 (v0.643) : pointage du téléphone fait sans réseau, envoyé au retour du réseau. Mêmes
@@ -1769,8 +1782,12 @@ export async function punchPhoneOffline(
   const v = phoneOfflineSchema.parse(input);
   const sign = punchSignature(signature);
   if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
+  // Téléphone mal réglé : en avance, son pointage était refusé (« dans le futur ») et perdu ; en retard, gardé à une
+  // heure fausse. La borne corrigeait déjà la sienne (tour 58).
+  const ecart = Math.abs(v.ecartMs) >= ECART_MIN_MS ? Math.round(v.ecartMs) : 0;
+  const at = new Date(new Date(v.at).getTime() + ecart);
   // Salarié prêté : le shift du jour du geste, pas du jour où le téléphone retrouve le réseau.
-  const found = await myEmployeeFor(ctx, v.establishmentId, new Date(v.at), dbx);
+  const found = await myEmployeeFor(ctx, v.establishmentId, at, dbx);
   if (!found)
     throw new ClockError(
       "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y aviez pas de shift ce jour-là : voyez votre responsable.",
@@ -1790,11 +1807,15 @@ export async function punchPhoneOffline(
     e,
     v.establishmentId,
     v.kind as ClockKind,
-    new Date(v.at),
+    at,
     now,
     dbx,
     sign,
-    { via: "telephone", ...(geo ? { distanceM: geo.distanceM } : {}) },
+    {
+      via: "telephone",
+      ...(geo ? { distanceM: geo.distanceM } : {}),
+      ...(ecart ? { heureTelephone: v.at, ecartMs: ecart } : {}),
+    },
   );
 }
 

@@ -18,11 +18,14 @@ import {
   archiveSafetyDevice,
   cancelAccident,
   correctAccident,
+  eraseOldAccidents,
   restoreAccident,
   restoreSafetyDevice,
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
+import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
 import { addSafetyTraining, setSafetyTrainingCancelled } from "@/lib/services/administratif/administratif-formations";
+import { db } from "@/lib/db/pool";
 import type { DeviceKind, SafetyTraining } from "@/lib/admin/safety";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -244,4 +247,17 @@ export async function cancelAccidentAction(_p: FormState, f: FormData): Promise<
 export async function restoreAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(f, "Accident remis au registre.", (ctx) => restoreAccident(ctx, str(f, "id")));
+}
+
+export async function declareAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const declared = str(f, "declared") !== "non";
+  return run(f, declared ? "Noté : le rappel s'arrête." : "Rappel remis.", (ctx) =>
+    markDeclared(ctx, str(f, "establishmentId"), str(f, "id"), declared, new Date(), todayParis(), db),
+  );
+}
+
+export async function eraseAccidentsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Accidents de plus de 5 ans effacés.", (ctx) => eraseOldAccidents(ctx, str(f, "establishmentId")));
 }

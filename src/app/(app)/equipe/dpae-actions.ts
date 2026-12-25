@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DpaeError, sendDpae } from "@/lib/services/team/dpae";
 import { SpaceError } from "@/lib/services/team/employee-space";
-import { TeamError } from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 

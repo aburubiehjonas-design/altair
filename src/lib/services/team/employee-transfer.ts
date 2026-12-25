@@ -22,7 +22,8 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
-import { TeamError, endContract } from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
+import { endContract } from "@/lib/services/team/team-contrats";
 import { todayParis } from "@/lib/web/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 

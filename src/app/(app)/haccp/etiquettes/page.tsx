@@ -21,7 +21,7 @@ import {
 } from "@/lib/haccp/kitchen-labels";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { Pager } from "@/components/ui/pager";
@@ -163,6 +163,7 @@ export default async function LabelsPage({
               <input type="hidden" name="e" value={est.id} />
               <input
                 name="q"
+                {...SEARCH_INPUT}
                 defaultValue={q}
                 maxLength={60}
                 aria-label="Rechercher un produit ou un lot"
@@ -193,7 +194,7 @@ export default async function LabelsPage({
                       return (
                         <li
                           key={r.id}
-                          className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}
+                          className={`flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}
                         >
                           <div className="min-w-0 flex-1 text-sm">
                             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-fg">
@@ -225,7 +226,7 @@ export default async function LabelsPage({
                             {r.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {r.cancelReason}</p>}
                           </div>
                           {!r.cancelledAt && (
-                            <div className="flex shrink-0 flex-col items-end gap-1">
+                            <div className="flex items-center justify-between gap-2 sm:shrink-0 sm:flex-row-reverse">
                               <ReprintButton
                                 ids={[r.id]}
                                 copies={1}

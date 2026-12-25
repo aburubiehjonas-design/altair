@@ -4,7 +4,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
-import { createOrder, getOrder, orderCatalog, reorderOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { getOrder, orderCatalog, reorderOrder } from "@/lib/services/purchasing/orders-lecture";
 import { orderPlan } from "@/lib/services/purchasing/order-planning";
 import { orderingCatalog } from "@/lib/services/purchasing/order-catalog";
 import { prepareFromTemplate, saveOrderTemplate } from "@/lib/services/purchasing/order-templates";

@@ -1,3 +1,4 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readRepairFile } from "@/lib/services/compliance/maintenance-repairs";
@@ -12,11 +13,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ what: s
   if (what !== "devis" && what !== "facture") return new Response("Document introuvable", { status: 404 });
   try {
     const { data, mime, name } = await readRepairFile(s.ctx, what, id);
-    const file = (name ?? `${what}.${mime === "application/pdf" ? "pdf" : "jpg"}`).replace(/["\\\r\n]/g, "");
+    const file = nomSur(name, mime, what);
     return new Response(new Uint8Array(data), {
       headers: {
         "Content-Type": mime,
-        "Cache-Control": "private, max-age=600",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": `inline; filename="${file.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(file)}`,
       },

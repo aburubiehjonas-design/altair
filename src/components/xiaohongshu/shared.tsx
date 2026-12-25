@@ -55,8 +55,9 @@ export function XhsThumb({ mediaId }: { mediaId: string | undefined }) {
   );
 }
 
-/** « Mardi 22 décembre à 18 h 30 ». */
-export const xhsWhen = (at: Date) => {
-  const d = frLongDay(parisDay(at));
+/** « Mardi 22 décembre à 18 h 30 » : l'année seulement quand ce n'est pas la nôtre. */
+export const xhsWhen = (at: Date, now = new Date()) => {
+  const year = parisDay(now).slice(0, 4);
+  const d = frLongDay(parisDay(at)).replace(new RegExp(` ${year}$`), "");
   return `${d.charAt(0).toUpperCase()}${d.slice(1)} à ${parisTime(at).replace(":", "\u00a0h\u00a0")}`;
 };

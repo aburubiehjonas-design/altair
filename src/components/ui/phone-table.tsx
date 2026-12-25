@@ -17,10 +17,17 @@ const stepOf = (columns: number, shift: number) =>
     ? "@max-xs:table-cartes"
     : STEPS[Math.min(STEPS.length - 1, Math.max(0, (columns <= 5 ? 0 : columns <= 7 ? 1 : 2) + shift))];
 
+/**
+ * Case d'un tableau large (plus de 7 colonnes, toujours en cartes sous 1024 px) que la source ne remplit pas : la carte la
+ * passe au lieu d'afficher « — » sur une ligne (C19-230). Un zéro connu reste affiché.
+ */
+export const hideIfEmpty = (value: string | number | boolean | null | undefined) =>
+  value || value === 0 ? "" : "max-lg:[&&]:hidden!";
+
 /** Au-delà, les lignes du bas ne partent plus deux fois avec la page. */
 const LONG = 40;
 
-type AnyProps = { children?: ReactNode; colSpan?: number; "data-label"?: string };
+type AnyProps = { children?: ReactNode; className?: string; colSpan?: number; "data-label"?: string };
 /** Les lignes d'un fragment gardent la clé du fragment devant la leur : sans elle, deux groupes donnaient la même clé. */
 const flat = (node: ReactNode): ReactNode[] =>
   Children.toArray(node).flatMap((c) =>
@@ -34,6 +41,8 @@ const elements = (node: ReactNode) => flat(node).filter((c): c is ReactElement<A
 export function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(headerText).join("");
+  // Titre caché à l'œil (« Actions ») : il ne sert qu'aux lecteurs d'écran, la carte ne l'affiche pas non plus.
+  if (isValidElement<AnyProps>(node) && node.props.className?.split(" ").includes("sr-only")) return "";
   if (isValidElement<AnyProps>(node)) return ` ${headerText(node.props.children)}`;
   return "";
 }
@@ -89,7 +98,11 @@ export function PhoneTable({
     );
   return (
     <div className="@container">
-      <table className={cn(className, stepOf(columns.length, roomy ? 1 : compact ? -1 : 0))} data-phone-cards {...rest}>
+      <table
+        className={cn(className, stepOf(columns.length, roomy ? 1 : compact ? -1 : 0))}
+        data-phone-cards={compact ? "compact" : true}
+        {...rest}
+      >
         {elements(children).map((p) => withLabels(p, columns))}
       </table>
     </div>

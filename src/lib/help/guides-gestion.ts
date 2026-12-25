@@ -1125,7 +1125,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Donnez un vrai nom à chacune, par exemple « Burger maison ».",
       "ALTAIR les joint ensuite à vos actualités Google.",
     ],
-    tip: "Les mêmes photos servent aussi pour Instagram et Facebook.",
+    tip: "Le réseau a coupé ? Les photos restantes sont gardées : touchez « Renvoyer ». Les mêmes photos servent pour Instagram et Facebook.",
     href: "/reputation/photos",
     open: "Mes photos",
     needs: ["reviews.view", "reviews.manage"],
@@ -1315,7 +1315,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Choisir les recherches où apparaître",
     steps: [
       "Regardez les recherches proposées : quartier, cuisine, plats.",
-      "Touchez « Ajouter à mes mots-clés » sur celles qui vous ressemblent.",
+      "Touchez « Ajouter » sur celles qui vous ressemblent.",
       "ALTAIR les reprend à tour de rôle dans vos actualités Google.",
       "Revenez le mois suivant voir si Google montre votre fiche.",
     ],
@@ -1568,7 +1568,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "finance",
     title: "Comparer les salaires aux ventes",
     steps: [
-      "Choisissez le restaurant et la période, puis touchez « Afficher ».",
+      "Choisissez le restaurant et la période : les chiffres changent tout de suite.",
       "Regardez la masse salariale par rapport au CA : c'est la part de vos ventes qui paie l'équipe.",
       "Comparez le montant prévu (le planning) et le montant réel (les heures faites).",
     ],
@@ -1583,8 +1583,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "finance",
     title: "Préparer son bilan de l'année",
     steps: [
-      "Choisissez l'année et le restaurant, puis touchez « Afficher ».",
-      "Lisez « Résultat avant impôt » et « Mois par mois ».",
+      "Choisissez l'année et le restaurant : les chiffres changent tout de suite.",
+      "Lisez « Résultat avant impôt » dans « Mois par mois ». Au téléphone, touchez « Voir les mois ».",
       "Réglez les points de « Avant la clôture » avant de voir votre comptable.",
     ],
     tip: "Ce n'est pas le bilan officiel : votre expert-comptable le fait.",
@@ -2141,7 +2141,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Savoir s'il manque des factures dans le bénéfice",
     steps: [
       "Choisissez la période à vérifier.",
-      "Lisez les avertissements : ils donnent le nombre de livraisons sans facture, leur montant et les fournisseurs.",
+      "Un message s'affiche en haut s'il manque des factures : il donne le montant et les fournisseurs.",
       "Demandez la facture au fournisseur, ou attendez qu'elle arrive de Pennylane.",
       "Vous avez la facture en papier ? Recopiez-la dans Achats, Factures.",
     ],
@@ -2149,6 +2149,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/finance/resultat",
     open: "Résultat estimé",
     needs: ["finance.view"],
+    pages: ["/finance/mon-argent", "/finance/benefice"],
     words: [
       "livraison sans facture",
       "facture jamais reçue",

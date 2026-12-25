@@ -14,6 +14,7 @@ import { DomainError } from "@/lib/errors";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
+import { closedDays, PHOTO_REMOVED, photoRemoved } from "@/lib/services/marketing/post-facts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -218,35 +219,6 @@ export async function saveXhsSettings(
 }
 
 /* ──────────────── Faits du restaurant ──────────────── */
-
-/** Jours de fermeture connus entre deux dates : calendrier des réservations et fermetures notées dans HACCP. */
-async function closedDays(organizationId: string, establishmentId: string, from: string, to: string, dbx: DB) {
-  const X = schema.reservationExceptions,
-    H = schema.haccpDaySettings;
-  const [exceptions, [haccp]] = await Promise.all([
-    dbx
-      .select({ day: X.day })
-      .from(X)
-      .where(
-        and(
-          eq(X.organizationId, organizationId),
-          eq(X.establishmentId, establishmentId),
-          eq(X.closed, true),
-          isNull(X.serviceId),
-          gte(X.day, from),
-          lte(X.day, to),
-        ),
-      ),
-    dbx
-      .select({ closures: H.closures })
-      .from(H)
-      .where(and(eq(H.organizationId, organizationId), eq(H.establishmentId, establishmentId))),
-  ]);
-  const days = new Set(exceptions.map((x) => String(x.day)));
-  for (const c of Array.isArray(haccp?.closures) ? haccp.closures : [])
-    for (let d = c.from < from ? from : c.from; d <= c.to && d <= to; d = addDaysIso(d, 1)) days.add(d);
-  return [...days].sort();
-}
 
 async function loadFacts(
   organizationId: string,
@@ -1117,6 +1089,30 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
   return n;
 }
 
+/** Prête sans que personne l'ait relue : le calendrier ou les photos ont-ils changé depuis (C04-211, C04-216) ? Le texte est en chinois, l'erreur ne se voit pas. */
+async function changedSince(
+  p: {
+    org: string;
+    est: string;
+    source: string;
+    sourceKey: string | null;
+    approvedBy: string | null;
+    mediaIds: string[];
+  },
+  now: Date,
+  dbx: DB,
+): Promise<string | null> {
+  if (p.source === "manuel" || p.approvedBy) return null;
+  if (await photoRemoved(p.org, p.mediaIds, dbx)) return PHOTO_REMOVED;
+  const today = parisDay(now);
+  const closed = await closedDays(p.org, p.est, today, addDaysIso(today, 30), dbx);
+  if (p.source === "fermeture")
+    return p.sourceKey && p.sourceKey >= today && !closed.includes(p.sourceKey)
+      ? "La fermeture annoncée n'est plus dans le calendrier."
+      : null;
+  return closed.includes(today) ? "Le restaurant est fermé aujourd'hui." : null;
+}
+
 /** Sonneries dues : « C'est l'heure de publier » et « Regardez les commentaires ». Chacune ne sonne qu'une fois. */
 export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Promise<number> {
   const cols = {
@@ -1128,6 +1124,10 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
     step: P.commentsStep,
     at: P.scheduledAt,
     publishedAt: P.publishedAt,
+    source: P.source,
+    sourceKey: P.sourceKey,
+    approvedBy: P.approvedBy,
+    mediaIds: P.mediaIds,
     name: E.name,
     remindPublish: F.remindPublish,
     remindComments: F.remindComments,
@@ -1154,13 +1154,33 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
   let sent = 0;
   for (const p of toPublish) {
     try {
+      const why = await changedSince(p, now, dbx);
       await dbx.transaction(async (tx) => {
         const [mine] = await tx
           .update(P)
-          .set({ remindAt: null })
+          .set({ remindAt: null, ...(why ? { status: "a_valider", updatedAt: now } : {}) })
           .where(and(eq(P.id, p.id), eq(P.status, "prete"), lte(P.remindAt, now)))
           .returning({ id: P.id });
-        if (!mine || p.remindPublish === false) return;
+        if (!mine) return;
+        if (why) {
+          await writeAudit(tx, {
+            organizationId: p.org,
+            userId: null,
+            action: "xiaohongshu.post_held",
+            entityType: "xiaohongshu_post",
+            entityId: p.id,
+            after: { status: "a_valider", reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
+          });
+          await notify(tx, p.org, await managers(p.org, p.est, tx), {
+            kind: "xiaohongshu_a_valider",
+            title: "Ne publiez pas encore sur Xiaohongshu",
+            body: `${p.name} : ${p.label}. ${why}`,
+            href: `/xiaohongshu?e=${p.est}`,
+          });
+          sent++;
+          return;
+        }
+        if (p.remindPublish === false) return;
         await notify(tx, p.org, await managers(p.org, p.est, tx), {
           kind: "xiaohongshu_publier",
           title: "C'est l'heure de publier",

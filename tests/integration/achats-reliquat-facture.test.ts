@@ -4,14 +4,9 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import {
-  cancelOrder,
-  createOrder,
-  receiveOrder,
-  receptionGaps,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { cancelOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { receptionGaps } from "@/lib/services/purchasing/orders-controle";
 import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
 import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { todayParis } from "@/lib/web/scope";

@@ -8,6 +8,7 @@ import { listen, voiceOf, type Voice } from "./voice";
 import { nearWord, searchKey } from "@/lib/search/pages";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { ACHATS_GUIDES } from "./guides-achats";
+import { TRADE_WORDS } from "./trade-words";
 import { COMPTE_GUIDES, SALARIE_GUIDES } from "./guides-compte";
 import { GESTION_GUIDES } from "./guides-gestion";
 import { HACCP_GUIDES } from "./guides-haccp";
@@ -49,6 +50,39 @@ export const guidesFor = (a: HelpAccess, guides: readonly HelpGuide[] = HELP_GUI
       a.open(g.href) &&
       (g.area !== "salarie" || guides === SALARIE_GUIDES || !a.can("team.view")),
   );
+
+const TEAM_WORDS = new Set([
+  ...searchKey(TRADE_WORDS.salarié!).split(" "),
+  ...searchKey("salarié salariés équipe personne gens collègue collègues lui leur leurs eux elle il tout tous").split(
+    " ",
+  ),
+]);
+
+/** Ce qu'un salarié a en propre. « mon planning », « mon chiffre d'affaires » sont ceux du restaurant : pas ici. */
+const OWN_THINGS =
+  /\b(bulletins? de (salaire|paie|paye)|(mon|mes) bulletins?|(fiche|feuille)s? de (paie|paye)|mon salaire|ma paie|ma paye|(mon|un) acompte|conges?|vacances?|(mes|combien d) heures?( sup)?|mon contrat|mon arret|malade|navigo|titre de transport|je pointe|mon pointage|mes disponibilites?)\b/;
+/** Le même mot, mais pour l'équipe ou pour le restaurant. */
+const NOT_OWN =
+  /\b(donner|verser|envoyer (les?|un)|distribuer|modele|creer|ouverture|ouvrir|fermeture|google|client|clients)\b/;
+
+/**
+ * Tour 45 : un responsable est aussi salarié. « Il me faut mon bulletin de novembre » répondait « Distribuer les
+ * bulletins ». Sa question parle de lui (« je », « mon ») et de personne d'autre : on propose en plus le geste de Mon espace.
+ */
+export function ownGuide(raw: string, own: readonly HelpGuide[]): HelpGuide | null {
+  const key = searchKey(raw);
+  if (!OWN_THINGS.test(key) || NOT_OWN.test(key)) return null;
+  const words = key.split(" ");
+  const plain = words.map((w) => w.replace(/s$/, ""));
+  if (!words.some((w) => /^(je|j|me|m|mon|ma|mes|moi)$/.test(w))) return null;
+  // « il me faut », « il me reste » : ce « il » n'est personne.
+  const someone = words.some(
+    (w, i) =>
+      (TEAM_WORDS.has(w) || TEAM_WORDS.has(plain[i]!)) &&
+      !(w === "il" && /^(me|m|faut|reste|y)$/.test(words[i + 1] ?? "")),
+  );
+  return someone ? null : (searchHelp(raw, own, 1, []).guides[0] ?? null);
+}
 
 /** Chemin seul : sans paramètres, sans ancre, sans barre finale. */
 export const cleanPath = (path: string) => path.split(/[?#]/)[0]!.replace(/(.)\/+$/, "$1");
@@ -102,9 +136,8 @@ const keyed = (o: Record<string, string>) =>
 
 /** Ce que les gens tapent → le mot des guides. Un mot trouvé tel quel dans un guide compte toujours. */
 const ALIASES = keyed({
+  ...TRADE_WORDS,
   collègue: "associé associée manager directeur directrice gérant gérante responsable patron",
-  salarié:
-    "employé employée serveur serveuse cheffe cuisto extra runner cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier apprenti apprentie stagiaire",
   pointage: "badger badgé badgeage pointé",
   panne: "bruit chauffe fuit grince éteint disjoncte bouché bouchée courant électricité dégivre givre",
   perte: "renversé jeté pourri moisi",
@@ -112,14 +145,10 @@ const ALIASES = keyed({
   groupe: "touriste autocar banquet séminaire mariage baptême anniversaire",
   refroidissement: "refroidir refroidis",
   facture: "ticket",
-  marchandise:
-    "tomate salade fromage beurre lait œuf farine huître soda bouteille cagette poisson viande légume fruit boisson vin bière pain café épicerie",
   départ: "virer viré licencier licencié démissionner démissionne partir parti part",
   absence: "malade absent absente grippe grippé rhume gastro fièvre covid angine",
   loyer: "crédit leasing",
   restaurant: "resto",
-  fournisseur:
-    "grossiste metro transgourmet pomona sysco brake promocash boucher poissonnier boulanger primeur maraîcher brasseur producteur fromager caviste",
   son: "bip sonnerie",
   relier: "connecter brancher raccorder",
   étiquette: "étiqueter",
@@ -169,6 +198,8 @@ type Indexed = {
   phrases: string[];
   groups: string[][];
   /** Chaque façon de le dire, en familles de mots. */ ways: string[][];
+  /** Les mots de `ways` et les familles des mots longs, pour écarter d'un coup un guide sans rapport. */ wayWords: Set<string>;
+  stems: Set<string>;
   /** Mots des phrases de tous les jours : ils comptent moins que les mots choisis pour le guide. */
   said: string[];
 };
@@ -239,15 +270,22 @@ const explained = (text: string) => {
   return more.length ? `${text} ${[...new Set(more)].join(" ")}` : text;
 };
 const guideIndex = (g: HelpGuide) => indexed(g.title, g.words, g.steps.join(" "), phrasesOf(g.slug));
-const indexed = (title: string, words: readonly string[], body = "", said: readonly string[] = []): Indexed => ({
-  ways: [title, ...words, ...said].map((x) => family(usefulWords(searchKey(x)))).filter((w) => w.length),
-  title: searchKey(title).split(" "),
-  said: said.map(searchKey).join(" ").split(" "),
-  words: words.map(searchKey).join(" ").split(" "),
-  body: searchKey(body).split(" "),
-  phrases: [...words, ...said].map(searchKey).filter((x) => x.includes(" ")),
-  groups: words.map((x) => usefulWords(searchKey(x))).filter((g) => g.length > 1),
-});
+const indexed = (title: string, words: readonly string[], body = "", said: readonly string[] = []): Indexed => {
+  const ways = [title, ...words, ...said].map((x) => family(usefulWords(searchKey(x)))).filter((w) => w.length);
+  const titleWords = searchKey(title).split(" ");
+  const ownWords = words.map(searchKey).join(" ").split(" ");
+  return {
+    ways,
+    wayWords: new Set(ways.flat()),
+    title: titleWords,
+    said: said.map(searchKey).join(" ").split(" "),
+    words: ownWords,
+    stems: new Set([...titleWords, ...ownWords].filter((w) => w.length >= 5).map(cut)),
+    body: searchKey(body).split(" "),
+    phrases: [...words, ...said].map(searchKey).filter((x) => x.includes(" ")),
+    groups: words.map((x) => usefulWords(searchKey(x))).filter((g) => g.length > 1),
+  };
+};
 
 /** Préparés une seule fois : sans cela, chaque lettre tapée relisait les mots de tous les guides (tour 15). */
 const INDEX = new WeakMap<object, Indexed>();
@@ -276,8 +314,7 @@ function wordScore(x: string, d: Indexed, typing = true, known = false): number 
   if (start(d.words)) return 7;
   if (near(d.title)) return 6;
   if (near(d.words)) return 5;
-  if (!whole && x.length >= 5 && [d.title, d.words].some((l) => l.some((y) => y.length >= 5 && stem(y) === stem(x))))
-    return 5;
+  if (!whole && x.length >= 5 && d.stems.has(stem(x))) return 5;
   if (d.said.includes(x)) return 6;
   return d.body.includes(x) ? 2 : 0;
 }
@@ -296,10 +333,36 @@ const NOTHING: HelpHits = { guides: [], terms: [], missing: null, unknown: [] };
 type Answer = {
   words: readonly string[];
   /** Mots qui montrent qu'on parle d'autre chose. */ unless?: readonly string[];
+  /** Une tournure plutôt que des mots : reçoit la question nettoyée. */ when?: (asked: string) => boolean;
+  /** Le geste le plus proche qu'ALTAIR sait faire, montré sous la réponse. */ guide?: string;
   text: string;
 };
+
+const FOODS = new Set(searchKey(`${TRADE_WORDS.marchandise} ${TRADE_WORDS.plat}`).split(" "));
+/** « la recette du jour » est l'argent encaissé, « la recette de ma sauce » est celle du restaurant. */
+const MONEY_OR_MINE =
+  / (jour|journee|midi|soir|matin|semaine|mois|annee|service|hier|veille|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|caisse|restaurant|carte|plat|mon|ma|mes|notre|nos) /;
+
+/** « recette de la blanquette », « comment faire une mayonnaise » : la question est pour un livre de cuisine. */
+function asksRecipe(asked: string): boolean {
+  if (MONEY_OR_MINE.test(asked)) return false;
+  if (/^ (donne moi |je cherche |quelle est |c est quoi )?(la |une )?recette (de|du|d|pour) /.test(asked)) return true;
+  const how = / comment (?:faire|cuisiner|preparer|cuire|reussir) (?:un |une |de |du |la |le |l |d )*(\S+)( .*)?$/.exec(
+    asked,
+  );
+  return !!how && FOODS.has(how[1]!);
+}
 const NOT_IN_ALTAIR: readonly Answer[] = [
-  { words: ["pourboire"], text: "ALTAIR ne gère pas les pourboires. Voyez avec votre comptable comment les déclarer." },
+  {
+    words: [],
+    when: asksRecipe,
+    text: "ALTAIR ne donne pas de recettes de cuisine. Il garde les vôtres dans vos fiches techniques, et calcule le coût de chaque plat.",
+    guide: "creer-une-fiche-technique",
+  },
+  {
+    words: ["pourboire"],
+    text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
+  },
   {
     words: ["sms", "texto"],
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
@@ -382,6 +445,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["accident", "blessé", "me suis coupé", "me suis brûlé"],
+    unless: ["à prévenir", "contact"],
     text: "Prévenez votre responsable tout de suite, même pour une petite blessure. En cas d'urgence, appelez le 15 ou le 112.",
   },
   {
@@ -431,12 +495,19 @@ export const salarieHelp = (teamOpen: boolean): { guides: readonly HelpGuide[]; 
         ],
       };
 /** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
-export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR);
+export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR)?.text ?? null;
+/** Clé d'un mot des réponses, calculée une fois : elle était refaite pour toutes les réponses à chaque question. */
+const ANSWER_KEYS = new Map<string, string>();
+const answerKey = (w: string) => {
+  const k = ANSWER_KEYS.get(w) ?? searchKey(w);
+  ANSWER_KEYS.set(w, k);
+  return k;
+};
 const missingFor = (asked: string, answers: readonly Answer[]) =>
   answers.find((m) => {
-    const said = (w: string) => asked.includes(` ${searchKey(w)} `);
-    return m.words.some(said) && !m.unless?.some(said);
-  })?.text ?? null;
+    const said = (w: string) => asked.includes(` ${answerKey(w)} `);
+    return (m.words.some(said) || !!m.when?.(asked)) && !m.unless?.some(said);
+  });
 
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(
@@ -460,7 +531,8 @@ export function searchHelp(
   const asked = ` ${all.join(" ")} `;
   const missing = missingFor(asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
-  if (missing) return { guides: [], terms: [], missing, unknown: [] };
+  if (missing)
+    return { guides: guides.filter((g) => g.slug === missing.guide), terms: [], missing: missing.text, unknown: [] };
   const rank = <T extends object>(
     items: readonly T[],
     of: (x: T) => Indexed,
@@ -479,9 +551,7 @@ export function searchHelp(
     });
     // La question ressemble-t-elle à une phrase connue d'un guide ? Un mot présent partout compte peu.
     const heard = family(useful);
-    const rare = new Map(
-      heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.ways.some((p) => p.includes(w))).length)]),
-    );
+    const rare = new Map(heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.wayWords.has(w)).length)]));
     const near = (way: readonly string[]) => {
       const both = way.filter((w) => rare.has(w));
       if (!both.length) return 0;
@@ -497,7 +567,7 @@ export function searchHelp(
           points += s[i]! * weight;
           if (s[i]! >= 5) found += weight;
         }
-        const like = Math.max(0, ...docs[i]!.ways.map(near));
+        const like = heard.some((w) => docs[i]!.wayWords.has(w)) ? Math.max(0, ...docs[i]!.ways.map(near)) : 0;
         points += like * 4;
         const share = like >= 0.5 ? 1 : found / total;
         for (const v of verbs) points += wordScore(v, docs[i]!) * 0.15;
@@ -574,10 +644,20 @@ export function searchHelp(
   return {
     guides: found.slice(0, limit),
     terms,
-    missing,
+    missing: null,
     unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
   };
 }
+
+/** Résultat dit en une phrase, sous la recherche : le lecteur d'écran l'annonce, la page se lit d'un coup d'œil. */
+export const foundText = (hits: HelpHits): string =>
+  hits.missing
+    ? "Une réponse trouvée."
+    : hits.guides.length
+      ? `${hits.guides.length} guide${hits.guides.length > 1 ? "s trouvés, le plus proche en premier." : " trouvé."}`
+      : hits.terms.length
+        ? "Aucun guide, mais ce mot est expliqué."
+        : "Aucun guide trouvé.";
 
 /** Groupe « Aide » de la recherche générale (Ctrl K et /recherche) : quelques guides, après les pages et les fiches. */
 export function helpGroup(q: string, guides: readonly HelpGuide[], limit = 3): SearchGroup | null {
@@ -591,4 +671,4 @@ export function helpGroup(q: string, guides: readonly HelpGuide[], limit = 3): S
 }
 
 /** Libellés de l'écran cités dans une étape : « Enregistrer » → Enregistrer. */
-export const quotedLabels = (text: string): string[] => [...text.matchAll(/«\s*([^»]+?)\s*»/g)].map((m) => m[1]!);
+export const quotedLabels = (text: string): string[] => [...text.matchAll(/«([^»]+)»/g)].map((m) => m[1]!.trim());

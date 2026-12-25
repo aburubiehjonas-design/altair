@@ -15,7 +15,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
-import { receptionControlUnchecked } from "@/lib/services/purchasing/orders";
+import { receptionControlUnchecked } from "@/lib/services/purchasing/orders-controle";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { orderInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
 import { sniffMime } from "@/lib/services/team/employee-space";

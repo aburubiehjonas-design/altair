@@ -1,3 +1,4 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readLabDocument } from "@/lib/services/haccp/lab-sampling";
@@ -13,12 +14,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const id = (await params).id;
     const f = await readLabDocument(s.ctx, id);
     if (!f) return new Response("Document introuvable", { status: 404 });
-    const name = (f.name ?? (f.mime === "application/pdf" ? "document.pdf" : "photo.jpg")).replace(/[^\w.\- ]+/g, "_");
     const vue = await photoOuMiniature(req, `laboratoire/${id}`, f.bytes, f.mime);
+    const name = nomSur(f.name, vue.mime, vue.mime === "application/pdf" ? "document" : "photo").replace(
+      /[^\w.\- ]+/g,
+      "_",
+    );
     return new Response(new Uint8Array(vue.data), {
       headers: {
         "Content-Type": vue.mime,
-        "Cache-Control": "private, max-age=600",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": `inline; filename="${name}"`,
         "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",

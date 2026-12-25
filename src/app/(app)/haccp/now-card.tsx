@@ -39,7 +39,7 @@ const ACTION: Record<NowKind, string> = {
 };
 const TONE: Record<NowState, { card: string; chip: string; text: string; label: string }> = {
   en_retard: {
-    card: "border-danger/45 bg-danger/[0.06]",
+    card: "border-danger/45 bg-danger/6",
     chip: "bg-danger text-white",
     text: "text-danger",
     label: "En retard",
@@ -96,7 +96,7 @@ export function NowCard({
         <div
           className={cn(
             "flex flex-col items-center gap-2 rounded-3xl px-6 py-8 text-center shadow-xs sm:py-10",
-            done ? "border-2 border-green-700 bg-green-700/[0.07]" : "border border-border bg-surface",
+            done ? "border-2 border-green-700 bg-green-700/7" : "border border-border bg-surface",
           )}
           data-all-done={done ? "" : undefined}
           data-calm={done ? undefined : ""}

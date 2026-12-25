@@ -453,8 +453,8 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
     if (!number) {
       const m =
         r.match(
-          /\b(?:BL|B\.L\.|bon de livraison|livraison)\s*(?:n[°o]|num(?:[ée]ro)?)?\s*[:.#]?\s*([A-Z0-9][A-Z0-9/-]{2,24})/i,
-        ) ?? r.match(/\bn[°o]\s*(?:de\s+)?(?:bl|bon)?\s*[:.#]?\s*([A-Z0-9][A-Z0-9/-]{2,24})/i);
+          /\b(?:BL|B\.L\.|bon de livraison|livraison) ?(?:n[°o]|num(?:[ée]ro)?)? ?[:.#]? ?([A-Z0-9][A-Z0-9/-]{2,24})/i,
+        ) ?? r.match(/\bn[°o] ?(?:de )?(?:bl|bon)? ?[:.#]? ?([A-Z0-9][A-Z0-9/-]{2,24})/i);
       if (m && /\d/.test(m[1]!)) number = m[1]!;
     }
     if (!date && /\b(date|livre|livraison|le)\b/.test(n)) date = isoDate(r);

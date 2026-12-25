@@ -516,15 +516,6 @@ export const POSTING_STATE_LABEL: Record<PostingState, string> = {
   validee: "Validée par le responsable",
   non_concernee: "Non concernée",
 };
-export const POSTING_STATE_TONE: Record<PostingState, "neutral" | "warning" | "info" | "success"> = {
-  a_preparer: "neutral",
-  a_completer: "warning",
-  prete: "info",
-  installee: "info",
-  validee: "success",
-  non_concernee: "neutral",
-};
-
 /** Champs indispensables encore vides (les champs facultatifs ne bloquent pas). */
 export const missingFields = (model: PostingModel, values: Record<string, string | undefined> | null) =>
   model.fields.filter((f) => !f.optional && !values?.[f.key]?.trim());

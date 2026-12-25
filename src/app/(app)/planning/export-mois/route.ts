@@ -2,7 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { monthPlanningPdf, monthPlanningXlsx } from "@/lib/services/team/planning";
+import { monthPlanningPdf, monthPlanningXlsx } from "@/lib/services/team/planning-export-mois";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 

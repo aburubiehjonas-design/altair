@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { PlanningGrid, PlanningToast } from "./grid";
 import { loadPlanningView } from "./view-data";
-import { shiftStates } from "@/lib/services/team/planning";
+import { shiftStates } from "@/lib/services/team/planning-retablir";
 import { packShiftStates } from "@/lib/team/shift-state-pack";
 import { DAY_LABELS, addDays, shortDate } from "@/lib/team/planning";
 import { PlanningToolbar } from "./planning-toolbar";

@@ -9,6 +9,8 @@ import { PASS_KINDS, TRANSPORT_STATUSES, addMonths, monthName, type TransportSta
 import { todayParis } from "@/lib/web/scope";
 import { Ailleurs } from "@/components/ui/ailleurs";
 import { pluriel } from "@/lib/format/pluriel";
+import "@/components/ui/phone-cards.css";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, Input, Label, Select, fileInputClass, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -29,7 +31,7 @@ const TONE: Record<string, "success" | "warning" | "danger" | "info" | "neutral"
   bleu: "info",
   gris: "neutral",
 };
-const btn = "inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold";
+const btn = "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold";
 
 function validity(r: BoardRow) {
   const live = r.passes.filter((p) => p.review !== "refuse").at(-1);
@@ -70,10 +72,11 @@ export default async function RhTransportsPage({
     return `/rh/transports?${p.toString()}`;
   };
   const missing = board.totals.manquant + board.totals.expire;
-  const tile = (n: number | string, label: string, tone?: "warn" | "ko") => (
+  const tile = (n: number | string, label: string, tone?: "warn" | "ko", wide = false) => (
     <div
       className={cn(
         "min-w-28 rounded-tile border border-border px-3.5 py-2.5",
+        wide && "col-span-2",
         tone === "warn" && "border-warning/30 bg-warning/8",
         tone === "ko" && "border-danger/30 bg-danger/8",
       )}
@@ -123,7 +126,12 @@ export default async function RhTransportsPage({
         {tile(board.totals.expire_bientot, "Expire bientôt", board.totals.expire_bientot ? "warn" : undefined)}
         {board.totals.a_regulariser > 0 && tile(board.totals.a_regulariser, "À régulariser", "ko")}
         {board.payrollTotal != null &&
-          tile(euros(board.payrollTotal), `Sur la paie ${deMois(monthName(month).split(" ")[0] ?? "")}`)}
+          tile(
+            euros(board.payrollTotal),
+            `Sur la paie ${deMois(monthName(month).split(" ")[0] ?? "")}`,
+            undefined,
+            !board.totals.a_regulariser,
+          )}
       </div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Link
@@ -146,6 +154,7 @@ export default async function RhTransportsPage({
                 action={sendRequestsAction}
                 hidden={{ establishmentId: est.id, month }}
                 submit={`Relancer ${missing + board.totals.expire_bientot === 1 ? "le salarié" : `les ${missing + board.totals.expire_bientot}`}`}
+                buttonClass={`${btn} bg-accent text-white`}
                 className="space-y-0"
               />
             )}
@@ -164,7 +173,7 @@ export default async function RhTransportsPage({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-transport-table>
+            <PhoneTable className={tableClass} compact data-transport-table>
               <thead>
                 <tr>
                   <th>Salarié</th>
@@ -189,8 +198,10 @@ export default async function RhTransportsPage({
                           {r.team} · {r.contract}
                         </span>
                       </td>
-                      <td>{live?.label ?? "—"}</td>
-                      <td className="whitespace-nowrap">{validity(r)}</td>
+                      <td data-vide={live ? undefined : ""}>{live?.label ?? "—"}</td>
+                      <td className="whitespace-nowrap" data-vide={live ? undefined : ""}>
+                        {validity(r)}
+                      </td>
                       <td>
                         <Badge tone={TONE[st.tone] ?? "neutral"}>{st.label}</Badge>
                         {r.issues.map((i) => (
@@ -207,21 +218,26 @@ export default async function RhTransportsPage({
                         )}
                       </td>
                       {board.sensitive && (
-                        <td className="num whitespace-nowrap text-right">
+                        <td className="num whitespace-nowrap text-right" data-vide={live?.amount ? undefined : ""}>
                           {live?.amount
                             ? `${euros(live.amount.replace(/(\.\d\d)\d+$/, "$1"))} · ${live.rate?.replace(/\.00$/, "")} %`
                             : "—"}
                         </td>
                       )}
                       {board.sensitive && (
-                        <td className="num text-right">
+                        <td
+                          className="num whitespace-nowrap text-right"
+                          data-vide={r.payroll && r.payroll !== "0.00" ? undefined : ""}
+                        >
                           {r.payroll && r.payroll !== "0.00" ? euros(r.payroll) : "—"}
                           {r.payrollDetail?.includes("R3261-9") && (
                             <span className="block text-xs text-muted">temps partiel &lt; mi-temps (R3261-9)</span>
                           )}
                         </td>
                       )}
-                      <td className="whitespace-nowrap">{r.coveredUntil ? fr(r.coveredUntil) : "—"}</td>
+                      <td className="whitespace-nowrap" data-vide={r.coveredUntil ? undefined : ""}>
+                        {r.coveredUntil ? fr(r.coveredUntil) : "—"}
+                      </td>
                       <td className="whitespace-nowrap text-right">
                         <span className="inline-flex gap-2">
                           {canManage &&
@@ -230,6 +246,7 @@ export default async function RhTransportsPage({
                                 action={sendRequestsAction}
                                 hidden={{ establishmentId: est.id, month, employeeId: r.employeeId }}
                                 submit="Relancer"
+                                buttonClass={`${btn} bg-accent text-white`}
                                 className="space-y-0"
                               />
                             )}
@@ -250,7 +267,7 @@ export default async function RhTransportsPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
 
@@ -310,7 +327,8 @@ export default async function RhTransportsPage({
                             <Input
                               id={`a-${p.id}`}
                               name="amount"
-                              defaultValue={p.amount?.replace(/(\.\d\d)\d+$/, "$1") ?? ""}
+                              defaultValue={p.amount?.replace(/(\.\d\d)\d+$/, "$1").replace(".", ",") ?? ""}
+                              inputMode="decimal"
                               placeholder={board.sensitive ? undefined : "Inchangé"}
                               className="w-24"
                             />
@@ -332,6 +350,7 @@ export default async function RhTransportsPage({
                           action={refusePassAction}
                           hidden={{ passId: p.id }}
                           submit="Refuser"
+                          buttonClass={`${btn} border border-ko-line text-ko`}
                           className="flex flex-wrap items-end gap-2"
                         >
                           <div className="min-w-48 flex-1">

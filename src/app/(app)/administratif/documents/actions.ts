@@ -72,6 +72,7 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
 export async function editDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("documents.manage");
+  let noticeEnded = false;
   try {
     const other = await changedByOther(
       s.ctx,
@@ -79,7 +80,7 @@ export async function editDocumentAction(_p: FormState, f: FormData): Promise<Fo
       f,
     );
     if (other) return { status: "error", message: other };
-    await editDocument(s.ctx, str(f, "id"), {
+    ({ noticeEnded } = await editDocument(s.ctx, str(f, "id"), {
       title: str(f, "title"),
       party: str(f, "party"),
       reference: str(f, "reference"),
@@ -89,12 +90,17 @@ export async function editDocumentAction(_p: FormState, f: FormData): Promise<Fo
       reminderDays: str(f, "reminderDays"),
       annualCost: str(f, "annualCost"),
       notes: str(f, "notes"),
-    });
+    }));
   } catch (e) {
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Modifications enregistrées." };
+  return {
+    status: "success",
+    message: noticeEnded
+      ? "Modifications enregistrées. L'ancienne date de préavis était passée, elle est retirée : indiquez la nouvelle si votre contrat en prévoit une."
+      : "Modifications enregistrées.",
+  };
 }
 
 export async function restoreDocumentAction(_p: FormState, f: FormData): Promise<FormState> {

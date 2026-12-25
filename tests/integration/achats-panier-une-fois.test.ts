@@ -6,12 +6,8 @@ import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
-import {
-  cancelOrder,
-  receiveOrder,
-  receptionAlreadySaved,
-  type ReceptionInput,
-} from "@/lib/services/purchasing/orders";
+import { cancelOrder } from "@/lib/services/purchasing/orders";
+import { receiveOrder, receptionAlreadySaved, type ReceptionInput } from "@/lib/services/purchasing/orders-reception";
 import {
   countsAlreadyValidated,
   createInventory,

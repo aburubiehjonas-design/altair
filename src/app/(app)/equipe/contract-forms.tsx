@@ -149,7 +149,7 @@ export function EndContractForm({
           </Select>
         </div>
       </div>
-      <Button type="submit" size="sm" variant="secondary" disabled={p}>
+      <Button type="submit" size="sm" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer la fin de contrat"}
       </Button>
       <Msg s={s} />

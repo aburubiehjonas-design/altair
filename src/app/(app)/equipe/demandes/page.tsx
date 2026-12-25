@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-space";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { absenceLabel, postedAbsencesText } from "@/lib/team/planning";
+import { awayText, type AwayColleague } from "@/lib/team/absence-overlap";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { decideRequestAction } from "../space-actions";
@@ -54,7 +55,7 @@ export default async function AbsenceRequests() {
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {pending.map(({ r, firstName, lastName, team, postalCode, kept }) => {
+          {pending.map(({ r, firstName, lastName, team, postalCode, kept, away }) => {
             const unit = balances.get(r.employeeId)?.cp.unit ?? "ouvrables";
             const holidays = holidaysInRequest(r, unit, postalCode);
             return (
@@ -81,6 +82,7 @@ export default async function AbsenceRequests() {
                     demande ne prend que les autres jours.
                   </p>
                 )}
+                <AwayHint away={away} team={team} />
                 <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />
                 {canManage && (
                   <div className="mt-3 flex flex-wrap items-start gap-2">
@@ -144,6 +146,20 @@ export default async function AbsenceRequests() {
         </Card>
       )}
     </>
+  );
+}
+
+/** Qui d'autre manque dans l'équipe sur ces dates : les dates seulement, jamais le motif (C02-169). */
+function AwayHint({ away, team }: { away: AwayColleague[]; team: string }) {
+  if (!away.length) return null;
+  const posted = away.filter((a) => !a.waiting);
+  const waiting = away.filter((a) => a.waiting);
+  return (
+    <p className={`mt-2 text-xs ${posted.length ? "font-semibold text-warning" : "text-muted"}`} data-request-away>
+      {posted.length > 0 && `Déjà absent dans l'équipe ${team} : ${awayText(posted)}.`}
+      {posted.length > 0 && waiting.length > 0 && " "}
+      {waiting.length > 0 && `Autre demande en attente dans l'équipe ${team} : ${awayText(waiting)}.`}
+    </p>
   );
 }
 

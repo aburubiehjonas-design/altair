@@ -191,6 +191,7 @@ const AUDIT_NAME: Record<string, string> = {
   feedback_items: "feedback",
   integration_connections: "integration",
   marketing_campaigns: "campaign",
+  planning_absences: "accident_stop",
   retention_states: "retention_rule",
   sales_quizzes: "sales_quiz",
 };

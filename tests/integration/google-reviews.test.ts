@@ -29,15 +29,10 @@ import {
   setEstablishmentLocation,
   syncGoogleReviews,
 } from "@/lib/services/marketing/google-business";
-import {
-  cancelScheduledReply,
-  editScheduledReply,
-  getAutopublish,
-  publishDueReplies,
-  publishNow,
-  saveAutopublish,
-  scheduleAutoReplies,
-} from "@/lib/services/marketing/review-autopublish";
+import { cancelScheduledReply, editScheduledReply, publishNow } from "@/lib/services/marketing/avis-auto-actions";
+import { getAutopublish, saveAutopublish } from "@/lib/services/marketing/review-autopublish";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
+import { scheduleAutoReplies } from "@/lib/services/marketing/avis-auto-programmation";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";

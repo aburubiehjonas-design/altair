@@ -21,6 +21,7 @@ export type OpenedProduct = {
   productionName: string | null;
   usage: string;
   dlc: string;
+  lotNumber: string | null;
   takenAt: Date;
   status: OpenedStatus;
 };
@@ -61,6 +62,7 @@ export async function openedProductsWatch(
       productionName: T.productionName,
       usage: T.usage,
       dlc: T.dlc,
+      lotNumber: T.lotNumber,
       takenAt: T.takenAt,
     })
     .from(T)
@@ -84,6 +86,7 @@ export async function openedProductsWatch(
             productionName: r.productionName,
             usage: r.usage,
             dlc: r.dlc!,
+            lotNumber: r.lotNumber,
             takenAt: r.takenAt,
             status,
           },

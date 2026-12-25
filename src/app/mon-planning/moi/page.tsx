@@ -20,6 +20,7 @@ import { initials } from "@/lib/team/emargement";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
+import { OwnerForm } from "@/app/(app)/profil/compte-lignes";
 import { PasswordForm } from "@/app/(app)/profil/forms";
 import { requestCorrectionAction, updateMyContactAction } from "../espace-actions";
 import { myMissingFields } from "@/lib/services/account/onboarding";
@@ -77,7 +78,9 @@ export default async function MyProfilePage() {
       <OpenDetails className="group scroll-mt-20" id="mot-de-passe" initial={toChoose} data-password>
         <SettingsSummary icon={KeyRound} label="Mot de passe" hint="12 caractères au moins" />
         <div className={settingsOpenClass}>
-          <PasswordForm email={s.user.email} />
+          <OwnerForm assistance={!!s.assistance}>
+            <PasswordForm email={s.user.email} />
+          </OwnerForm>
         </div>
       </OpenDetails>
       <SettingsLink
