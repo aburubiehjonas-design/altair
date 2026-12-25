@@ -25,7 +25,7 @@ import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/centra
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform/platform-price-list";
 import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { OcrError, ocrBest, photoTurn, type OcrMime } from "@/lib/ocr/tesseract";
 import { pluriel } from "@/lib/format/pluriel";

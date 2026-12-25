@@ -18,7 +18,8 @@ import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import { COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { motifSaisi } from "@/lib/format/motif";
 import {
   isoDate,

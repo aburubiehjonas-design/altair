@@ -16,7 +16,8 @@ import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { organisationOuverte } from "@/lib/services/core/access";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
 
 const O = schema.purchaseOrders;

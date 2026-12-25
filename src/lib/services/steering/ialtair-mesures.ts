@@ -12,7 +12,8 @@ import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { cashPosition } from "@/lib/services/finance/cash-position";
 import { profitability } from "@/lib/services/finance/forecast";
 import { salesGrouped } from "@/lib/services/finance/sales";
-import { purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
+import { purchaseLinesOf } from "@/lib/services/purchasing/purchases-analyse";
+import { signed } from "@/lib/services/purchasing/purchases-commun";
 import {
   LIGNES_MAX,
   absent,

@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
+import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

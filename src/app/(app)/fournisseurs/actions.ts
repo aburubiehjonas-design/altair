@@ -16,12 +16,12 @@ import {
 } from "@/lib/services/purchasing/supplier-import";
 import { PriceListError } from "@/lib/imports/price-list";
 import { todayParis } from "@/lib/web/scope";
+import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import {
-  PurchaseError,
   setSupplierDeliveryDay,
   setSupplierPlanningTerms,
   setSuppliersFamily,
-} from "@/lib/services/purchasing/purchases";
+} from "@/lib/services/purchasing/purchases-fournisseurs";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import type { AddressLookupState } from "../equipe/actions";
 import {

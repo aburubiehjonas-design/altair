@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR, HOST, SUIVI_ERREURS_DEBUT_LABEL } from "@/lib/site/legal";
-import { AUDIT_IP_MONTHS, NOTICE_DAYS, durationLabel, ruleOf, type RetentionRuleKey } from "@/lib/privacy/retention";
+import {
+  AUDIT_IP_MONTHS,
+  BACKUP_KEEP_DAYS,
+  NOTICE_DAYS,
+  durationLabel,
+  ruleOf,
+  type RetentionRuleKey,
+} from "@/lib/privacy/retention";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
@@ -227,6 +234,10 @@ export default function PrivacyPage() {
           <li>
             Compte du restaurant fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données
             sensibles, masquées) est gardé pour la preuve des modifications.
+          </li>
+          <li>
+            Sauvegardes : ce qui est effacé d&apos;ALTAIR reste encore {BACKUP_KEEP_DAYS} jours au plus dans les copies
+            de sauvegarde, puis en disparaît. Elles ne servent qu&apos;à remettre le service en marche après une panne.
           </li>
         </ul>
       </section>

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { listAuditLog, rowHistory } from "@/lib/services/compliance/audit-journal";
 import { checkOneChain, lastChainCheck, runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { makeTenant, resetTestDatabase } from "./helpers";

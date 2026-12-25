@@ -13,12 +13,8 @@ import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupee
 import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
-import {
-  deliverPendingPush,
-  purgeOldDeliveries,
-  purgeOldNotifications,
-  resumePushFlush,
-} from "@/lib/services/core/notification-center";
+import { deliverPendingPush, resumePushFlush } from "@/lib/services/core/notification-envois";
+import { purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";

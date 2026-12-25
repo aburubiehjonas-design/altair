@@ -4,7 +4,7 @@ import { Client } from "pg";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { applyPriceList } from "@/lib/services/purchasing/price-import";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 beforeAll(async () => {

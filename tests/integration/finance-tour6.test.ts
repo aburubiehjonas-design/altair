@@ -22,7 +22,8 @@ import {
   listUnmappedLabels,
   setFamilyRule,
 } from "@/lib/services/finance/sales-settings";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { PeriodClosedError } from "@/lib/services/finance/period-guard";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";

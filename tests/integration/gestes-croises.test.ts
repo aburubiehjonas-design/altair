@@ -12,7 +12,8 @@ import { restoreShifts, shiftStates } from "@/lib/services/team/planning-retabli
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning-validation";
 import { shiftVu } from "@/lib/team/planning";
 import { validateEmargement } from "@/lib/services/team/emargement";
-import { createInvoice, createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import { CHAMPS_LUS, champsInchanges, champsLus } from "@/lib/web/saisie-fusion";

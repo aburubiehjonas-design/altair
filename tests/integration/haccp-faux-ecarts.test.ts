@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { openCorrectiveActionTx, runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { closeFalseReadingGaps, falseReadingGaps, FALSE_GAP_TEXT } from "@/lib/services/haccp/haccp-false-gaps";
 import { makeTenant, resetTestDatabase } from "./helpers";

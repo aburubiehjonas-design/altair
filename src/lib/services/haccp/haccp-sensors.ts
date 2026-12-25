@@ -18,7 +18,9 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
-import { dispatchNotification, membersWith, pushToHaccpTablets } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
+import { pushToHaccpTablets } from "@/lib/services/core/notification-envois";
 import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
 import { DomainError } from "@/lib/errors";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatRange, formatTemperature, freshness, isConform, parseTemperature } from "@/lib/haccp/rules";
-import { receptionLineCheck } from "@/lib/services/haccp/haccp";
+import { receptionLineCheck } from "@/lib/services/haccp/haccp-livraisons";
 
 describe("températures HACCP", () => {
   it("lit les saisies courantes", () => {

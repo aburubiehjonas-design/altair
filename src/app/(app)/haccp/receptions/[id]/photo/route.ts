@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readReceptionPhoto } from "@/lib/services/haccp/haccp";
+import { readReceptionPhoto } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { photoHeaders } from "@/lib/services/haccp/photo-proof";
 import { fileFailure } from "@/lib/http/file-failure";
 

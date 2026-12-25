@@ -16,7 +16,8 @@ import { CHANNEL_CODES, resolveEnabled } from "@/lib/notify/catalog";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 
 export const HACCP_DIGEST = "resume_haccp";
 export const HACCP_DIGEST_HOUR = 8;

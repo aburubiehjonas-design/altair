@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Audit du 23/12, tour 22 : une tablette partagée garde une saisie faite sans réseau, puis un autre compte s'y connecte. */

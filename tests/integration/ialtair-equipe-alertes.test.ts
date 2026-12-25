@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext, Permission } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createShift } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { repondre } from "@/lib/services/steering/ialtair";

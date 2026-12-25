@@ -59,12 +59,9 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { hasActiveAccount } from "@/lib/services/team/planning-notices";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import {
-  dispatchNotification,
-  forgetPushAfterPassword,
-  membersWith,
-  settleNotifications,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { absenceDecisionMail, absenceRequestMail, appInstallMail, invitationMail } from "@/lib/mail/messages";
 import { addedParts, appsForPart, partLabel } from "@/lib/team/app-install";
 import {

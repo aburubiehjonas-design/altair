@@ -3,12 +3,12 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
+import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
 import {
-  decisionLabel,
   listReceptionControls,
   receptionLinesFor,
   receptionPhotosFor,
-} from "@/lib/services/haccp/haccp";
+} from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";

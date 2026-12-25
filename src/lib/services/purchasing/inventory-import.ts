@@ -17,7 +17,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { importedStock, newProductFromCount } from "@/lib/purchasing/imported-stock";
 import { createInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases-commun";
 import { DomainError } from "@/lib/errors";
 import { souffleur } from "@/lib/web/souffleur";
 import { isCalendarDay } from "@/lib/format/date-heure";

@@ -18,7 +18,8 @@ import { hcrPosition } from "@/lib/team/hr";
 import { TeamError, employeeSchema, sealSensitive } from "@/lib/services/team/team-commun";
 import { createEmployee } from "@/lib/services/team/team";
 import { SpaceError, grantEmployeeAccess, myEmployee } from "@/lib/services/team/employee-space";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 

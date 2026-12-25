@@ -15,7 +15,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { openBookingToken } from "@/lib/services/reservations/online-booking";
 import { sousLimite } from "@/lib/services/core/auth";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import { membersWith } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { notify } from "@/lib/services/core/feedback";
 import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 import { DomainError } from "@/lib/errors";

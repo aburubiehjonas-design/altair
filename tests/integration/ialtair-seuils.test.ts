@@ -5,7 +5,8 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveServicePeriod } from "@/lib/services/finance/sales-settings";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

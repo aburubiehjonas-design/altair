@@ -2,7 +2,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { AskForm } from "@/components/ui/ask-form";
 import { amountInCurrentPack } from "@/lib/purchasing/pack-count";
 import { francoAmount } from "@/lib/purchasing/franco";
-import { orderMailboxes } from "@/lib/services/purchasing/purchases";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { feeRule } from "@/lib/services/purchasing/orders-commun";
 import { todayParis } from "@/lib/web/scope";

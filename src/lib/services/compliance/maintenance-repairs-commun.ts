@@ -7,7 +7,8 @@ import { toDecimal } from "@/lib/finance";
 import { DOCUMENT_MAX_BYTES, sniffDocumentMime, readRepairDocument } from "@/lib/maintenance/document-reader";
 import { type ReadDocument } from "@/lib/maintenance/invoice-text";
 import { MaintenanceError } from "@/lib/services/compliance/maintenance";
-import { membersWith, dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];

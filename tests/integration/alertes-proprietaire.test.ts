@@ -5,7 +5,7 @@ import { ROLE_PERMISSIONS } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { inviteMember, setMemberPermissions, updateMember } from "@/lib/services/account/members";
 import { exportOrganizationData } from "@/lib/services/account/organization-export";
-import { setPreference } from "@/lib/services/core/notification-center";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;

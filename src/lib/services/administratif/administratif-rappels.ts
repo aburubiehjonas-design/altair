@@ -22,13 +22,8 @@ import {
 import { canReadSensitivity } from "@/lib/business-docs/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import {
-  dispatchNotification,
-  membersWith,
-  reachedSomeone,
-  settleNotifications,
-  unreadReminders,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { todayParis } from "@/lib/web/scope";
 
 export const REMINDER_CATEGORY = "papiers";

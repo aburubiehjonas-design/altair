@@ -3,7 +3,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createSession, login } from "@/lib/services/core/auth";
-import { setPreference } from "@/lib/services/core/notification-center";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { PASSWORD_CHECK_MAX, changeLogin, changePassword, confirmOwnPassword } from "@/lib/services/account/account";
 import { accountOverview, deleteMyAccount, exportMyAccount, renameAccount } from "@/lib/services/account/my-account";
 import { disconnectDevices, listDevices } from "@/lib/services/account/connected-devices";

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment, updateEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { listServices } from "@/lib/services/reservations/reservations-services";
 import { quickSetupEstablishment, setStepSkipped, setupGuide } from "@/lib/services/account/setup-guide";
 import { PermissionDeniedError } from "@/lib/auth/permissions";

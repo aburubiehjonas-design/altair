@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { todayRound } from "@/lib/services/haccp/haccp";
+import { todayRound } from "@/lib/services/haccp/haccp-temperatures";
 import { listSensors } from "@/lib/services/haccp/haccp-sensors";
 import { formatRange, formatTemperature } from "@/lib/haccp/rules";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";

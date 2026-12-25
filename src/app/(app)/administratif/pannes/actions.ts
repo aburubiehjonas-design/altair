@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
-import { saveEquipment, setEquipmentArchived, type EquipmentInput } from "@/lib/services/haccp/haccp";
+import { saveEquipment, setEquipmentArchived, type EquipmentInput } from "@/lib/services/haccp/haccp-materiel";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";

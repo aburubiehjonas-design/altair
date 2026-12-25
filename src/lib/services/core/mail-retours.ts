@@ -12,7 +12,8 @@ import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { readBounce } from "@/lib/mail/retours";
 import { platformInboxBox } from "@/lib/services/core/mail";
 import { reservationNoticeHref } from "@/lib/reservations/links";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export interface FailedMail {

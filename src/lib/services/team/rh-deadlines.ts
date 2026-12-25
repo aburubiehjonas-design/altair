@@ -13,12 +13,8 @@ import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import {
-  dispatchNotification,
-  membersWith,
-  settleNotifications,
-  reachedSomeone,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { rhDeadlines, rhReminderText, type RhDeadline } from "@/lib/team/rh-deadlines";
 import { todayParis } from "@/lib/web/scope";

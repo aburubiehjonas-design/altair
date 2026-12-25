@@ -29,14 +29,10 @@ import type { Period } from "@/lib/finance";
 import { listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
-import {
-  decisionLabel,
-  receptionLinesFor,
-  listEquipment,
-  listReadings,
-  sensorReadingsByDay,
-  listReceptionControls,
-} from "@/lib/services/haccp/haccp";
+import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
+import { receptionLinesFor, listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { listReadings, sensorReadingsByDay } from "@/lib/services/haccp/haccp-temperatures";
 import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";

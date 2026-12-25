@@ -10,6 +10,10 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "notification-center.ts":
+    "trace technique : notifications créées et classées par un service qui écrit déjà son geste au journal",
+  "notification-envois.ts":
+    "trace technique des envois : chaque essai et son résultat sont gardés avec la notification",
   "social-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une légende",
   "close-invites.ts":
     "annule les liens d'invitation dans la transaction d'un service qui écrit déjà le retrait d'accès ou le mot de passe fixé",
