@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { KeptSelect } from "@/components/ui/kept-select";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { Badge, buttonClass, tableClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
 import { closeExpiryLotAction } from "./actions";
@@ -60,7 +60,7 @@ export function LotTable({
   }, [n]);
   return (
     <div className="overflow-x-auto">
-      <table className={`${tableClass} ${PHONE_CARDS}`}>
+      <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
         <thead>
           <tr>
             <th>Produit</th>
@@ -86,7 +86,7 @@ export function LotTable({
                 </Link>
               </td>
               <td data-label="Date limite" className="num">
-                <div className="min-w-0 max-md:text-right">
+                <div className="min-w-0">
                   <span className="text-xs text-muted">{r.kind}</span> {r.expires}
                 </div>
               </td>
@@ -97,7 +97,7 @@ export function LotTable({
                 {r.received}
               </td>
               <td data-label="Reste estimé" className="num text-right">
-                <div className="min-w-0 max-md:text-right">
+                <div className="min-w-0">
                   {r.remaining ?? (
                     <span
                       data-manque="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu."
@@ -110,16 +110,16 @@ export function LotTable({
                 </div>
               </td>
               <td data-label="Réception" className="text-muted">
-                <div className="min-w-0 max-md:text-right">
+                <div className="min-w-0">
                   {r.receivedOn}
                   {r.fromOrder && <span className="ml-1 text-xs">commande</span>}
                 </div>
               </td>
-              <td data-label="Lot" className="text-muted">
+              <td data-label="Lot" className={`text-muted ${vide(!r.lotNumber)}`}>
                 {r.lotNumber ?? "—"}
               </td>
               {canManage && (
-                <td>
+                <td className="case-pleine">
                   <div className="flex flex-wrap items-center gap-2">
                     <ActionForm
                       action={closeExpiryLotAction}

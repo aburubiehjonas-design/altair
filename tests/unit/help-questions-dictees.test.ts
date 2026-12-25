@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { PHRASE_SLUGS } from "@/lib/help/guide-phrases";
 import { senseOf } from "@/lib/help/sense";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, foundText, ownGuide, guidesFor, searchHelp } from "@/lib/help";
+import {
+  GLOSSARY,
+  SALARIE_ANSWERS,
+  SALARIE_GUIDES,
+  foundText,
+  ownGuide,
+  guidesFor,
+  searchHelp,
+  searchTerms,
+} from "@/lib/help";
 
 /**
  * Tour 39 de l'audit 360° (chantier 17) : questions écrites sans regarder les guides, comme on les dicte au téléphone.
@@ -684,5 +693,29 @@ describe("aide : la recherche doute (tour 48)", () => {
     expect(foundText({ guides: [], terms: [], missing: null, unknown: [], offTopic: true, maybe: [all[0]!] })).toMatch(
       /^Rien de sûr/,
     );
+  });
+});
+
+describe("aide : chercher un mot du lexique (tour 49)", () => {
+  const first = (q: string) => searchTerms(q)[0]?.slug;
+  it.each([
+    ["ebe", "ebe"],
+    ["EBE", "ebe"],
+    ["zéro", "donnee-manquante"],
+    ["treso", "tresorerie"],
+    ["mercurial", "mercuriale"],
+    ["mercruiale", "mercuriale"],
+    ["c'est quoi un avoir", "avoir"],
+    ["duerp", "duerp"],
+  ])("« %s » → %s", (q, slug) => expect(first(q)).toBe(slug));
+  it("rien pour un mot inconnu ou une case vide", () => {
+    for (const q of ["", "?", "zzzz", "licorne"]) expect(searchTerms(q), q).toEqual([]);
+  });
+  it("chaque mot se retrouve par son propre nom", () => {
+    for (const t of GLOSSARY)
+      expect(
+        searchTerms(t.term).map((x) => x.slug),
+        t.term,
+      ).toContain(t.slug);
   });
 });

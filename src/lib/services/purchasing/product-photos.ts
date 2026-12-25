@@ -1,3 +1,4 @@
+import { appelExterne } from "@/lib/http/appel-externe";
 import { cacheOubliable, oublierPartout } from "@/lib/cache/oubli-partage";
 import { isPhotoWord, photoQuery } from "@/lib/purchasing/product-images";
 import { logged } from "@/lib/fallback";
@@ -137,7 +138,7 @@ async function fetchFromWikipedia(word: string, fetcher: Fetcher): Promise<Produ
 
 export async function findProductPhoto(
   word: string,
-  fetcher: Fetcher = fetch,
+  fetcher: Fetcher = appelExterne,
   now = Date.now(),
   store: PhotoStore | null = null,
 ): Promise<ProductPhoto | null> {

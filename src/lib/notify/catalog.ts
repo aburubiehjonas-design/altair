@@ -205,7 +205,7 @@ export const CATEGORIES: readonly Category[] = [
       "page_reservation_coupee",
     ],
     modules: ["reservations-google"],
-    needs: ["reservations.manage"],
+    needs: ["reservations.manage", "reservations.settings"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {
@@ -440,8 +440,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "systeme",
     label: "Tests et messages d'ALTAIR",
     description:
-      "Notifications d'essai envoyées depuis cette page, et invitation que vous avez envoyée sans qu'elle arrive.",
-    kinds: ["test", "systeme", "invitation_non_remise"],
+      "Notifications d'essai envoyées depuis cette page, invitation que vous avez envoyée sans qu'elle arrive, et adresse e-mail à corriger.",
+    kinds: ["test", "systeme", "invitation_non_remise", "adresse_refusee"],
     channels: { in_app: { mode: "always" }, email: off, push: on, sms: off },
   },
 ];

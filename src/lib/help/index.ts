@@ -695,6 +695,34 @@ function saferFirst(asked: string, found: readonly HelpGuide[]): readonly HelpGu
   return [...found.filter((g) => !vague(g)), ...found.filter(vague)];
 }
 
+/**
+ * Recherche dans les mots expliqués (tour 49) : le mot écrit à moitié, sans accent, mal tapé ou dit autrement
+ * (« zéro » mène à « Donnée manquante »). Le nom du mot passe avant ses autres façons de le dire, puis le texte.
+ */
+export function searchTerms(raw: string): GlossaryTerm[] {
+  const all = searchKey(raw).split(" ").filter(Boolean);
+  const useful = all.filter((x) => !EMPTY.has(x));
+  const asked = useful.length ? useful : all;
+  if (!asked.length) return [];
+  const score = (x: string, t: GlossaryTerm) => {
+    const inside = (text: string, points: number) =>
+      searchKey(text)
+        .split(" ")
+        .some((w) => w === x || (x.length > 1 && w.startsWith(x)))
+        ? points
+        : 0;
+    const close = searchKey(`${t.term} ${t.words.join(" ")}`)
+      .split(" ")
+      .some((w) => x.length > 4 && nearWord(x, w));
+    return inside(t.term, 4) || inside(t.words.join(" "), 3) || (close ? 2 : 0) || inside(t.text, 1);
+  };
+  return GLOSSARY.map((t, i) => ({ t, i, points: asked.map((x) => score(x, t)) }))
+    .filter((r) => r.points.every((p) => p > 0))
+    .map((r) => ({ ...r, sum: r.points.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.sum - a.sum || a.i - b.i)
+    .map((r) => r.t);
+}
+
 /** Résultat dit en une phrase, sous la recherche : le lecteur d'écran l'annonce, la page se lit d'un coup d'œil. */
 export const foundText = (hits: HelpHits): string =>
   hits.missing

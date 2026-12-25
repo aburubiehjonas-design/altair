@@ -201,7 +201,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       extra: [
         shot("pointeuse", "d", "Pointeuse : heures prévues, pointées et écarts"),
         shot("equipe", "d", "Équipe : collaborateurs, rôles et rattachements"),
-        shot("rh", "d", "RH à faire : contrats, congés, bande d'heures"),
+        shot("rh", "d", "RH à faire : congés, planning et heures à confirmer"),
       ],
     },
     problems: [

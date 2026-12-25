@@ -4,6 +4,7 @@
  * raison sociale, SIREN, dirigeant). Seul le SIRET est envoyé ; rien d'autre ne quitte ALTAIR.
  * Structure de la réponse relevée le 30/11/2026 sur un appel réel (voir INTEGRATION_REGISTRY.md, « sirene_public »).
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { compactDigits, isValidSiret } from "./identifiers";
 import { apeInForce, parisDay } from "./naf";
 
@@ -96,7 +97,7 @@ export function parseDirectoryResponse(json: unknown, siret: string, today = par
 }
 
 const defaultFetcher: DirectoryFetcher = async (url) => {
-  const r = await fetch(url, {
+  const r = await appelExterne(url, {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(8000),
     cache: "no-store",

@@ -59,6 +59,9 @@ export const SIGNABLE_KINDS: readonly HrDocKind[] = [
   "solde_tout_compte",
   "releve_heures",
 ];
+/** Après la sortie, seuls ces papiers se signent encore : le reçu pour solde de tout compte et le dernier relevé d'heures (C02-174). */
+export const signableFor = (kind: string, exited: boolean): boolean =>
+  SIGNABLE_KINDS.includes(kind as HrDocKind) && (!exited || kind === "solde_tout_compte" || kind === "releve_heures");
 export const SIGNATURE_STATUS_LABEL: Record<string, string> = {
   en_attente: "En attente de signature",
   signe: "Signé",

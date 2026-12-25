@@ -8,6 +8,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import type { fetchBounceSources } from "@/lib/mail/imap-inbox";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { readBounce } from "@/lib/mail/retours";
 import { platformInboxBox } from "@/lib/services/core/mail";
 import { reservationNoticeHref } from "@/lib/reservations/links";
@@ -64,12 +65,58 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
  * viendrait jamais. Appelé pour un refus immédiat (deliverOutbox) comme pour un avis reçu après coup.
  */
 export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) {
+  // Notification d'une personne : elle l'a déjà dans ALTAIR, seule son adresse est à corriger.
+  if (await tellOwner(tx, mail, reason)) return;
   if (mail.kind === "invitation") await tellInviter(tx, mail, reason);
   if (mail.kind === "planning") await tellPlanner(tx, mail, reason);
   if (mail.kind.startsWith("reservation_")) await tellHost(tx, mail, reason);
   if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
   // Les relances repartent à la même adresse : une seule alerte par envoi du document.
   if (mail.kind === "signature_demande" && mail.request) await tellSender(tx, mail.org, mail.request, reason);
+}
+
+const OWN_ADDRESS_TITLE = "Vos e-mails d'ALTAIR n'arrivent pas";
+const OWN_ADDRESS_AGAIN_MS = 30 * 86_400_000;
+
+/**
+ * E-mail d'une notification : vrai, et la personne apprend une fois par mois au plus que son adresse est refusée (C16-149). Avant,
+ * seule la page de ses réglages le disait, et chaque alerte par e-mail se perdait sans qu'elle le sache.
+ */
+async function tellOwner(tx: Tx, mail: FailedMail, reason: string): Promise<boolean> {
+  const D = schema.notificationDeliveries,
+    U = schema.users;
+  const [who] = await tx
+    .select({ id: U.id, email: U.email })
+    .from(D)
+    .innerJoin(U, eq(U.id, D.userId))
+    .where(and(eq(D.organizationId, mail.org), eq(D.emailOutboxId, mail.id)))
+    .limit(1);
+  if (!who) return false;
+  const address = mail.to.trim().toLowerCase();
+  // Adresse changée depuis, ou boîte pleine : rien à corriger.
+  if (reason !== ADDRESS_REFUSED || who.email.trim().toLowerCase() !== address) return true;
+  const [told] = await tx
+    .select({ id: D.id })
+    .from(D)
+    .where(
+      and(
+        eq(D.organizationId, mail.org),
+        eq(D.userId, who.id),
+        eq(D.title, OWN_ADDRESS_TITLE),
+        gt(D.createdAt, new Date(Date.now() - OWN_ADDRESS_AGAIN_MS)),
+      ),
+    )
+    .limit(1);
+  if (!told)
+    await dispatchNotification(tx, mail.org, [who.id], {
+      category: "systeme",
+      kind: "adresse_refusee",
+      title: OWN_ADDRESS_TITLE,
+      body: `${address} : cette adresse est refusée. Corrigez-la dans votre profil pour recevoir vos e-mails.`,
+      href: "/profil",
+      email: false,
+    });
+  return true;
 }
 
 /**
@@ -107,7 +154,7 @@ async function tellPlanner(tx: Tx, mail: FailedMail, reason: string) {
 
 /** Le client n'a pas reçu la réponse du restaurant (confirmée, modifiée, annulée) : il faut l'appeler (C16-147). */
 async function tellHost(tx: Tx, mail: FailedMail, reason: string) {
-  if (mail.kind === "reservation_liste_attente") return;
+  if (mail.kind === "reservation_liste_attente") return tellWaitlist(tx, mail, reason);
   const R = schema.reservations;
   const [r] = await tx
     .select({ est: R.establishmentId, day: R.day, time: R.time, name: R.name, covers: R.covers, phone: R.phone })
@@ -127,6 +174,35 @@ async function tellHost(tx: Tx, mail: FailedMail, reason: string) {
     title: `Réservation sans e-mail reçu : ${r.name}, ${r.covers} pers.`,
     body: `${day} à ${r.time.replace(":", " h ")}. ${reason} ${r.phone ? "Appelez le client pour le prévenir." : "Aucun téléphone n'est noté : vérifiez l'adresse."}`,
     href: reservationNoticeHref(r.est, r.day),
+  });
+}
+
+/** Table libérée proposée à une personne en attente qui n'a rien reçu : la place restait promise sans que personne ne vienne (C16-148). */
+async function tellWaitlist(tx: Tx, mail: FailedMail, reason: string) {
+  const W = schema.reservationWaitlist;
+  const [w] = await tx
+    .select({ est: W.establishmentId, day: W.day, time: W.offeredTime, name: W.name, covers: W.covers, phone: W.phone })
+    .from(W)
+    .where(
+      and(
+        eq(W.organizationId, mail.org),
+        eq(W.status, "proposee"),
+        sql`${W.day} >= (now() at time zone 'Europe/Paris')::date`,
+        sameAddress(W.email, mail.to),
+      ),
+    )
+    .orderBy(desc(W.offeredAt))
+    .limit(1);
+  if (!w) return;
+  const hosts = await membersWith(tx, mail.org, "reservations.manage", w.est);
+  if (!hosts.length) return;
+  await dispatchNotification(tx, mail.org, hosts, {
+    category: "reservations",
+    kind: "reservation_non_remise",
+    establishmentId: w.est,
+    title: `Réservation proposée, e-mail non reçu : ${w.name}, ${w.covers} pers.`,
+    body: `Liste d'attente du ${w.day.split("-").reverse().join("/")}${w.time ? ` à ${w.time.replace(":", " h ")}` : ""}. ${reason} ${w.phone ? "Appelez cette personne pour lui proposer la table." : "Aucun téléphone n'est noté : proposez la table à quelqu'un d'autre."}`,
+    href: reservationNoticeHref(w.est, w.day),
   });
 }
 
