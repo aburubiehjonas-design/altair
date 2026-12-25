@@ -64,7 +64,7 @@
 - [x] Audit 360°, chantier 13, tour 31 (v0.1393) : comparaisons de grandes listes préparées une fois (C13-096 à C13-099).
 - [x] Audit 360°, chantier 13, tour 34 (v0.1406) : saisie coupée effacée à la déconnexion (C13-100).
 - [x] Audit 360°, chantier 13, tour 36 (v0.1428) : lecture bornée des PDF et classeurs reçus, frais de port (C13-103 à C13-105).
-- [x] Audit 360°, chantier 13, tour 39 (v0.1621) : mots réservés dans les textes reçus, données envoyées aux pages relues
+- [x] Audit 360°, chantier 13, tour 39 (v0.1492) : mots réservés dans les textes reçus, données envoyées aux pages relues
 - [x] Audit 360°, chantier 13, tour 25 (v0.1334) : ouverture des archives par `openZip`, CSV à 1 000 colonnes au plus, e-mail illisible isolé (C13-085 à C13-087).
 - [x] Audit 360°, chantier 13, tour 24 (v0.1322) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
 - [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).
