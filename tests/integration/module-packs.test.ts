@@ -25,6 +25,13 @@ describe("packs de modules (v0.194)", () => {
     await expect(setModulePacks(T.ctx, [])).rejects.toBeInstanceOf(ModulePacksError);
     await expect(setModulePacks(T.ctx, ["pilotage"])).rejects.toBeInstanceOf(ModulePacksError);
     expect(await setModulePacks(T.ctx, ["finance", "haccp"])).toEqual(["haccp", "finance"]);
+    // C07-095 : page ouverte avec Finance et HACCP ; une collègue ajoute RH, puis cette page retire Finance et ajoute Achats.
+    await setModulePacks(T.ctx, ["finance", "haccp", "rh"]);
+    expect(await setModulePacks(T.ctx, ["achats", "haccp"], undefined, ["finance", "haccp"])).toEqual([
+      "haccp",
+      "rh",
+      "achats",
+    ]);
     await setModulePacks(T.ctx, ["achats", "haccp"]);
     const [a] = await db
       .select()

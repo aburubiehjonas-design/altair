@@ -1,28 +1,13 @@
 "use client";
 import { useState } from "react";
-import { objectivesFromTarget, parseObjectiveInput } from "@/lib/finance/planning-objectives";
+import {
+  objectifAffiche as num,
+  objectifsAffiches,
+  objectivesFromTarget,
+  parseObjectiveInput,
+  type CaseObjectif as Key,
+} from "@/lib/finance/planning-objectives";
 import { Input, Label } from "@/components/ui/primitives";
-
-type Key =
-  | "maxCostPct"
-  | "targetWeeklySalesHt"
-  | "maxWeeklyCost"
-  | "maxWeeklyHours"
-  | "targetMonthlySalesHt"
-  | "maxMonthlyCost"
-  | "maxMonthlyHours"
-  | "minProductivityHt";
-const KEYS: readonly Key[] = [
-  "maxCostPct",
-  "targetWeeklySalesHt",
-  "maxWeeklyCost",
-  "maxWeeklyHours",
-  "targetMonthlySalesHt",
-  "maxMonthlyCost",
-  "maxMonthlyHours",
-  "minProductivityHt",
-];
-const num = (v: string | null) => (v ? v.replace(/\.00$/, "").replace(".", ",") : "");
 
 /**
  * Cases des objectifs du planning (v0.408) : le CA HT visé et la masse salariale max en % remplissent tout seuls le coût max,
@@ -37,9 +22,7 @@ export function ObjectivesFields({
   loadedRate: string | null;
   disabled: boolean;
 }) {
-  const [v, setV] = useState<Record<Key, string>>(
-    () => Object.fromEntries(KEYS.map((k) => [k, num(initial[k])])) as Record<Key, string>,
-  );
+  const [v, setV] = useState<Record<Key, string>>(() => objectifsAffiches(initial));
   const recompute = (next: Record<Key, string>, changed: Key) => {
     const pct = parseObjectiveInput(next.maxCostPct);
     const out = { ...next };

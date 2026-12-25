@@ -42,6 +42,7 @@ import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { mapLimit } from "@/lib/db/concurrency";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -589,6 +590,8 @@ export async function savePlanningObjectives(
   const data = objectivesSchema.parse(input);
   const p = schema.payrollParameters;
   return dbx.transaction(async (tx) => {
+    // Deux objectifs changés en même temps : l'un après l'autre, chacun relit la version de l'autre (C07-091).
+    await unSeulGeste(tx, `objectifs:${establishmentId}`);
     const [before] = await tx
       .select()
       .from(p)

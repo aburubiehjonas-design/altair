@@ -125,6 +125,10 @@ export default async function RotationPage({
           <ActionForm
             action={saveRotationAction}
             hidden={{ establishmentId: est }}
+            lus={{
+              overstockDays: String(r.settings.overstockDays ?? ""),
+              lookbackDays: String(r.settings.lookbackDays),
+            }}
             submit="Enregistrer les réglages"
             className="flex flex-wrap items-end gap-3 space-y-0"
           >

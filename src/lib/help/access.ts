@@ -1,12 +1,17 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { currentSession } from "@/lib/auth/session";
+import { logged } from "@/lib/fallback";
+import { equipeDansHaccp } from "@/lib/haccp/hors-pack";
 import { PACK_CODES, PACK_LABEL, pathHidden, viewFor, viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import { STORE_APPS, storeAppAllows, storeAppFromUserAgent, storeAppOwns } from "@/lib/pwa/store-apps";
 import { canSearch } from "@/lib/shell/navigation";
+import { listEstablishments } from "@/lib/services/account/structure";
 import { tabletAllowedPath } from "@/lib/services/account/tablets";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { siteUrl } from "@/lib/site/url";
 import { SALARIE_GUIDES, guidesFor, guidesForPage, searchHelp, type HelpGuide } from ".";
 
@@ -18,8 +23,27 @@ type Ready = Session & { ctx: NonNullable<Session["ctx"]>; org: NonNullable<Sess
  * stores ou la tablette sait ouvrir. Un guide proposé mène donc toujours à une page qui s'ouvre.
  */
 export async function guidesOf(s: Ready): Promise<HelpGuide[]> {
-  return guidesFor({ can: (p) => hasPermission(s.ctx, p), open: await opener(s) });
+  return guidesFor({ can: (p) => hasPermission(s.ctx, p), open: await opener(s) }).filter(await fits(s));
 }
+
+/**
+ * Contre-audit du 25/12 (CA17-11, CA17-12) : le droit ne suffit pas toujours. Un compte sans fiche salarié n'a ni congés ni
+ * bulletins à lui, et « Nouvelle campagne » n'existe qu'avec plusieurs restaurants.
+ */
+const fits = cache(async (s: Ready): Promise<(g: HelpGuide) => boolean> => {
+  // Base muette : mieux vaut un guide de trop que pas d'aide.
+  const [me, several] = await Promise.all([
+    hasPermission(s.ctx, "self.view")
+      ? myEmployee(s.ctx).then((e) => !!e, logged("aide", true))
+      : Promise.resolve(false),
+    listEstablishments(s.ctx).then((l) => l.length > 1, logged("aide", true)),
+  ]);
+  const team = !s.tablet && equipeDansHaccp(viewOf(s.org));
+  return (g) =>
+    (g.area !== "salarie" || me) &&
+    (g.when !== "plusieurs-restaurants" || several) &&
+    (g.when !== "equipe-dans-haccp" || team);
+});
 
 /**
  * Question sans réponse parce que le geste existe mais pas pour ce compte : le dire, au lieu de « Rien trouvé ». Seulement
@@ -32,7 +56,8 @@ export async function lockedGuide(s: Ready, q: string): Promise<HelpGuide | null
 /** Gestes des modules ouverts que les droits de ce compte ne permettent pas. */
 export async function lockedGuides(s: Ready): Promise<HelpGuide[]> {
   const open = await opener(s);
-  return guidesFor({ can: () => true, open }).filter((g) => !g.needs.every((p) => hasPermission(s.ctx, p)));
+  const suits = await fits(s);
+  return guidesFor({ can: () => true, open }).filter((g) => suits(g) && !g.needs.every((p) => hasPermission(s.ctx, p)));
 }
 
 /**

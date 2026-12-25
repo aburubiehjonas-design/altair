@@ -2,6 +2,7 @@
  * Questions d'IA.LTAIR qui demandent un calcul et non un total : « combien de jours au-dessus de 9 000 € », « semaine par
  * semaine », « il me manque combien pour faire 200 000 ». Sans cette lecture, le total du mois répondrait à la place.
  */
+import { relireFamille } from "./familles";
 import { addDaysIso } from "@/lib/reports/period";
 import { NOMBRE, borneEcrite, ici, montant } from "./bornes";
 import { lirePeriode, MOTS_DE_PERIODE, type PeriodeLue } from "./periode";
@@ -356,7 +357,7 @@ export function calculDemande(
 
 /** « CA desserts novembre », comme on l'écrit au téléphone : « CA des desserts ». Sans le « des », le total répondrait. */
 export const relireRaccourci = (texte: string): string =>
-  texte
+  relireFamille(texte)
     // « Si je réduis mes achats de 10 % je gagne combien » : la même question que « si mes achats baissent de 10 % ».
     .replace(
       /^(?:(?:mon |le )?(?:benefice|resultat|gain) |(?:combien )?(?:j |je |on )?(?:economis\w*|gagn\w*)(?: combien)? )?si (?:je |on |nous )(baiss\w*|redui\w*|diminu\w*|coup\w*|augment\w*) (?:(?:de )?(\d{1,2}(?:,\d+)? ?%) )?((?:les |la |le |l |mes |ma |mon |des |du |de la |d |de mes )?(?:masse salariale|charges?|depenses?|frais|achats?|marchandises?|personnel|salaires?|loyer|energie|electricite|gaz|nourriture))(?: (?:de )?(\d{1,2}(?:,\d+)? ?%))?( .*)?$/,
@@ -465,7 +466,7 @@ export const relireRaccourci = (texte: string): string =>
     )
     // « Fermé le 31 décembre ? », « on est ouvert le 1er janvier ? » : les fermetures notées, que la prévision connaît.
     .replace(
-      /^(?:est ce que |est ce qu )?(?:(?:on |je |nous |le restaurant |le resto )?(?:est |suis |sera |serai |sommes )?(?:ouverts?|fermes?)|(?:suis je|est on|sommes nous) (?:ouverts?|fermes?)) (?=(?:le \d{1,2}(?:er)? [a-z]{3,}|demain|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?)$)/,
+      /^(?:est ce que |est ce qu )?(?:(?:on |je |nous |(?:le |la |mon |ma )(?:restaurant|resto|cafe|brasserie|bistrot|bar) )?(?:est |suis |sera |serai |sommes )?(?:ouverts?|fermes?)|(?:suis je|est on|sommes nous) (?:ouverts?|fermes?)) (?=(?:le \d{1,2}(?:er)?(?: [a-z]{3,})?|demain|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?)$)/,
       "prevision fermeture ",
     )
     // « Prépare-moi le mois de janvier » : ce qui est prévu, et non le mois de janvier passé.

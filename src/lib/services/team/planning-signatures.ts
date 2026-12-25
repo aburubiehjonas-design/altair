@@ -996,6 +996,9 @@ export async function setSignatureAuto(
   if (!isCalendarDay(today))
     throw new PlanningSignatureError("Date incomplète : choisissez le jour, le mois et l'année.");
   const before = await signatureAutoSetting(ctx, establishmentId, dbx);
+  // « Enregistrer » sans rien changer un lundi avant 9 h marquait la semaine passée comme déjà envoyée : elle ne partait
+  // jamais (C07-094).
+  if (mode === before) return mode;
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.establishments)
