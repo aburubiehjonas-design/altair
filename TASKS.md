@@ -284,7 +284,7 @@
 - [x] AltairPDF, factures et confidentialité (v0.1183) : remises, frais, consignes, acomptes, avoirs ; métadonnées des notes et des images ; calques éteints.
 - [x] AltairPDF, ce qu'un document porte en plus de ses pages (v0.1211) : signets, liens, fichiers joints, champs ; feuilles Excel larges ; scan en PowerPoint ; gras et couleur des scans. Reste : essai dans Microsoft Office et sur altair.paris avec un compte.
 - [x] AltairPDF, Word des scans et des dessins (v0.1140) : OCR, logos, graphiques, encadrés, limites de Word. Reste : essai dans Microsoft Word, gras et couleur des textes scannés (K-1105).
-- [x] Audit 360°, chantier 11, lot 36 (v0.2345) : navigateur qui refuse (cookies, mémoire, appareil photo, copie, position) ; la connexion le dit, les pages s'ouvrent ; page publique du restaurant essayée hors démonstration.
+- [x] Audit 360°, chantier 11, lot 36 (v0.2123) : navigateur qui refuse (cookies, mémoire, appareil photo, copie, position) ; la connexion le dit, les pages s'ouvrent ; page publique du restaurant essayée hors démonstration.
 - [x] Audit 360°, chantier 11, lot 34 (v0.2051) : ALTAIR qui redémarre n'est plus pris pour une coupure de réseau ; 608 formulaires envoyés pendant une panne simulée, rien de bloqué ni de perdu.
 - [x] AltairPDF, à plusieurs et de travers (v0.1082) : files d'attente séparées, annulation immédiate, taches d'encre redressées une à une, comparaison par pages appariées, archive écrite au fil de l'eau.
 - [x] AltairPDF, conversions et images (v0.1017) : CSV et textes d'Excel français acceptés, refus Office expliqués, images d'un bloc modifiables (K-924).
