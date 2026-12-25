@@ -53,7 +53,6 @@ import {
 import { KeepInput } from "@/components/shell/keep-input";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
-import { TabletTabs } from "../tablette/tablet-tabs";
 import { headers, cookies } from "next/headers";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
@@ -73,6 +72,7 @@ import {
   KeptPunches,
   PullToRefresh,
   StoreAppFiles,
+  TabletTabs,
   StoreAppLinkGuard,
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
