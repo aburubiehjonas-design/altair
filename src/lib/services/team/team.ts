@@ -1748,6 +1748,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
     }
     return merged;
   };
+  const t = today();
   // Une ligne par embauche (contrat initial) et par établissement où elle s'est déroulée ; sortie = fin de la dernière
   // version (avenants compris) ou veille de la mutation.
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
@@ -1772,12 +1773,32 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
             /** Arrivé ou parti par mutation (mention au registre). */
             transfer:
               entry !== root.c.startDate ? ("arrivee" as const) : exit !== chainEnd ? ("depart" as const) : null,
-            lastPosition: last.c.position,
+            /** Emploi, qualification et durée du travail à l'entrée, puis à chaque avenant déjà en vigueur ici (C02-134). */
+            steps: jobSteps(
+              versions.map((v) => v.c),
+              entry,
+              exit !== null && exit < t ? exit : t,
+            ),
           },
         ];
       });
     })
     .sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.e.registryNumber - b.e.registryNumber);
+}
+
+/** Versions d'un contrat en vigueur entre l'entrée et `until` (la première est celle du jour d'entrée). */
+function jobSteps(versions: (typeof schema.employeeContracts.$inferSelect)[], entry: string, until: string) {
+  const sorted = [...versions].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const first = sorted.filter((v) => v.startDate <= entry).at(-1) ?? sorted[0]!;
+  return [first, ...sorted.filter((v) => v.startDate > entry && v.startDate <= until)].map((v, i) => ({
+    from: i ? v.startDate : entry,
+    kind: v.kind,
+    position: v.position,
+    level: v.level,
+    step: v.step,
+    category: v.category,
+    weeklyHours: v.weeklyHours,
+  }));
 }
 
 const addDaysIso = (d: string, n: number) =>
