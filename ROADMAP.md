@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2320.0)** : audit 360°, chantier 13 (cybersécurité), tour 50 : antivirus gratuit des fichiers reçus (ClamAV), branché sur tous les envois et éteint par défaut ; reste à l'allumer sur le serveur (`./antivirus.sh on`).
+**25/12/2026 (v0.2116.0)** : audit 360°, chantier 13 (cybersécurité), tour 50 : antivirus gratuit des fichiers reçus (ClamAV), branché sur tous les envois et éteint par défaut ; reste à l'allumer sur le serveur (`./antivirus.sh on`).
 
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
