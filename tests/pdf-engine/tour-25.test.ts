@@ -1,4 +1,4 @@
-/** Tour 25 : photo prise avec une ombre, comparaison de deux scans, dos vierges d'un scan recto verso. */
+/** Tours 25 et 27 : photo prise avec une ombre, ligne trop floue pour être lue, comparaison de deux scans, dos vierges d'un scan recto verso. */
 import { createCanvas } from "@napi-rs/canvas";
 import { PDFDocument } from "pdf-lib";
 import { expect, it } from "vitest";
@@ -95,4 +95,20 @@ it("dos vierges retirés, page presque vide gardée", async () => {
   expect((await PDFDocument.load((await readResult(owner, r.token!, 0))!.data)).getPageCount()).toBe(3);
   const none = runPdfTool(owner, "supprimer", [await scan("a.pdf", [sheet(CONTRACT)])], { blanches: "1" });
   await expect(none).rejects.toThrow("Aucune page blanche trouvée");
+});
+
+it("ligne trop floue : l'endroit à regarder est donné, jamais sur une page nette", async () => {
+  const blurred = sheet(CONTRACT);
+  const g = blurred.getContext("2d");
+  const line = createCanvas(W, 60);
+  line.getContext("2d").drawImage(blurred, 0, 225, W, 60, 0, 0, W, 60);
+  g.fillStyle = "#f4f4f4";
+  g.fillRect(0, 225, W, 60);
+  g.filter = "blur(6px)";
+  g.drawImage(line, 0, 225);
+  g.filter = "none";
+  const notes = async (s: typeof blurred) =>
+    (await runPdfTool(owner, "caviarder", [await scan("a.pdf", [s])], { termes: "Lefebvre" })).notes.join(" ");
+  expect(await notes(blurred)).toContain("n'a pas su lire (floue ou manuscrite) : page 1 en haut");
+  expect(await notes(sheet(CONTRACT))).not.toContain("pas su lire");
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { paperMap } from "@/lib/pdf-engine/ocr-light";
+import { unreadLines, whereOn } from "@/lib/pdf-engine/ocr-unread";
 import { isBlankScan } from "@/lib/pdf-engine/page-raster";
 
 const [W, H] = [320, 400];
@@ -12,6 +13,14 @@ describe("éclairage d'une page", () => {
     expect(
       paperMap(
         page((x, y) => (word(x, y) ? 30 : 240)),
+        W,
+        H,
+      ),
+    ).toBeNull());
+  it("carte à fond noir : ses lettres claires ne sont pas une ombre", () =>
+    expect(
+      paperMap(
+        page((x, y) => (y % 60 < 14 && x > 40 && x < 200 && x % 5 < 2 ? 235 : 25)),
         W,
         H,
       ),
@@ -36,4 +45,38 @@ describe("page blanche d'un scan", () => {
     ["un seul mot", (x: number, y: number) => (word(x, y) ? 60 : 245), false],
     ["page noire", () => 20, false],
   ])("%s", (_, at, expected) => expect(blank(at)).toBe(expected));
+});
+
+describe("lignes que l'OCR n'a pas lues", () => {
+  const line = (x: number, y: number) => x > 40 && x < 200 && y > 60 && y < 68;
+  const gray = page((x, y) => (line(x, y) ? 190 : 245));
+  it("une bande d'écriture sans mot lu est rendue, avec sa place", () => {
+    const found = unreadLines(gray, W, H, []);
+    expect(found).toHaveLength(1);
+    expect(whereOn(found)).toBe("en haut");
+  });
+  it("lue, elle ne compte plus ; un trait ou un pavé d'image non plus", () => {
+    expect(unreadLines(gray, W, H, [{ x0: 0.1, y0: 0.14, x1: 0.65, y1: 0.18 }])).toEqual([]);
+    expect(
+      unreadLines(
+        page((_, y) => (y === 200 ? 0 : 245)),
+        W,
+        H,
+        [],
+      ),
+    ).toEqual([]);
+    expect(
+      unreadLines(
+        page((x, y) => (x > 50 && x < 200 && y > 100 && y < 200 ? 90 : 245)),
+        W,
+        H,
+        [],
+      ),
+    ).toEqual([]);
+  });
+  it("plusieurs endroits", () => {
+    const at = (y0: number) => ({ x0: 0, x1: 1, y0, y1: y0 });
+    expect(whereOn([at(0.9), at(0.1)])).toBe("en haut et en bas");
+    expect(whereOn([at(0.1), at(0.5), at(0.9)])).toBe("partout");
+  });
 });

@@ -53,6 +53,7 @@ import {
 } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { evenLight } from "./ocr-light";
+import { unreadIn, whereOn } from "./ocr-unread";
 import { variants } from "./ocr-variants";
 import { embedPixels, rasterRgba, renderPage } from "./page-raster";
 import { normalizedWords, plainXml } from "./parse";
@@ -413,6 +414,8 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
 
 /** Confiance (sur 100) à partir de laquelle un mot lu par l'OCR n'est pas relu autrement. */
 const SURE = 80;
+/** Confiance en dessous de laquelle un « mot » n'est qu'un gribouillis : l'endroit est tenu pour non lu. */
+const GUESSED = 60;
 /** Autant de vrais mots lus avec certitude : l'image est à l'endroit, inutile de chercher son sens. */
 const UPRIGHT_WORDS = 5;
 
@@ -429,14 +432,17 @@ async function readBoxes(
   terms: string[],
   seen: Set<string>,
   thorough = false,
+  unread?: Map<number, Box[]>,
 ): Promise<Box[]> {
   const boxes: Box[] = [];
+  const all: Box[] = [];
   const known: Box[] = [];
   let sure = 0;
   const read = async (file: string, mode: "3" | "11", lang: string, back: (b: Box) => Box) => {
     const { words } = await ocrImageFile(dir, file, lang, page, mode);
     const place = ({ box }: (typeof words)[number]) =>
       back({ x0: box.x, y0: box.y, x1: box.x + box.w, y1: box.y + box.h });
+    all.push(...words.filter((w) => w.conf >= GUESSED).map(place));
     for (const w of words) {
       if (w.conf < SURE || !/[\p{L}\d]{2}/u.test(w.text)) continue;
       known.push(place(w));
@@ -463,6 +469,7 @@ async function readBoxes(
     if (turn) await read(path, "3", "fra+eng", (b) => unturn(back(b), turn));
   }
   for await (const v of variants(clear ?? image, thorough ? [] : [...known])) await read(v.path, "11", "fra", v.back);
+  unread?.set(page, await unreadIn(clear ?? image, all));
   await eraseImages(dir, basename(image, ".png"));
   return boxes;
 }
@@ -537,13 +544,15 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   if (refused) throw new PdfEngineError(refused);
   const found = await findTargets(dir, p, terms);
   const seen = new Set<string>();
+  /** Lignes que l'OCR n'a pas lues, par page : la dernière lecture compte. */
+  const dim = new Map<number, Box[]>();
   const { targets } = found;
   const toRead = found.toRead.slice(0, OCR_MAX_PAGES_PER_JOB);
   const unread = found.toRead.slice(OCR_MAX_PAGES_PER_JOB).sort((a, b) => a - b);
   if (toRead.length) await assertLang(dir, "fra+eng");
   for (const [i, n] of toRead.entries()) {
     reportStep(`Lecture des images, page ${i + 1} sur ${toRead.length}`);
-    const boxes = await readBoxes(dir, await pageImage(dir, p, n), n, terms, seen);
+    const boxes = await readBoxes(dir, await pageImage(dir, p, n), n, terms, seen, false, dim);
     if (!boxes.length) continue;
     const same = targets.find((x) => x.page === n);
     if (same) same.boxes.push(...boxes);
@@ -580,15 +589,26 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       const c = createCanvas(img.width, img.height);
       const ctx = c.getContext("2d");
       ctx.putImageData(new ImageData(rasterRgba(img), img.width, img.height), 0, 0);
-      const cover = (boxes: Box[], color: string) => {
-        ctx.fillStyle = color;
-        for (const b of boxes)
-          ctx.fillRect(
-            b.x0 * img.width - 3,
-            b.y0 * img.height - 3,
-            (b.x1 - b.x0) * img.width + 6,
-            (b.y1 - b.y0) * img.height + 6,
-          );
+      const cover = (boxes: Box[], color: (x: number, y: number, w: number, h: number) => string) => {
+        for (const b of boxes) {
+          const [x, y] = [b.x0 * img.width - 3, b.y0 * img.height - 3];
+          const [w, h] = [(b.x1 - b.x0) * img.width + 6, (b.y1 - b.y0) * img.height + 6];
+          ctx.fillStyle = color(x, y, w, h);
+          ctx.fillRect(x, y, w, h);
+        }
+      };
+      // Couleur du papier juste au-dessus et au-dessous : un cadre blanc sur une photo sombre gênerait la relecture.
+      const paper = (x: number, y: number, w: number, h: number) => {
+        const sum = [0, 0, 0];
+        let n = 0;
+        for (const at of [y - 3, y + h + 1]) {
+          const [left, line] = [Math.max(0, Math.round(x)), Math.round(at)];
+          const wide = Math.min(img.width - left, Math.round(w));
+          if (line < 0 || line >= img.height || wide < 1) continue;
+          const { data } = ctx.getImageData(left, line, wide, 1);
+          for (let i = 0; i < data.length; i += 4, n++) for (const c of [0, 1, 2]) sum[c]! += data[i + c]!;
+        }
+        return n ? `rgb(${sum.map((v) => Math.round(v / n)).join(",")})` : "#fff";
       };
       const done = [...t.boxes];
       masked += distinct(done);
@@ -596,10 +616,10 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       const thorough = inImages.found.includes(t.page);
       for (let pass = 0; thorough || toRead.includes(t.page); pass++) {
         const check = join(dir, `cav-relu-${t.page}-${pass}.png`);
-        // Cadres en blanc le temps de la relecture : ce qui est déjà masqué ne ralentit pas l'OCR.
-        cover(done, "#fff");
+        // Cadres couleur papier le temps de la relecture : ce qui est déjà masqué ne ralentit pas l'OCR.
+        cover(done, paper);
         await writeFile(check, await c.encode("png"));
-        const left = await readBoxes(dir, check, t.page, terms, seen, thorough);
+        const left = await readBoxes(dir, check, t.page, terms, seen, thorough, dim);
         if (!left.length) break;
         if (pass === 3)
           throw new PdfEngineError(
@@ -607,7 +627,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
           );
         done.push(...left);
       }
-      cover(done, "#000");
+      cover(done, () => "#000");
       const { data } = ctx.getImageData(0, 0, img.width, img.height);
       replaceByImage(doc, doc.getPage(t.page - 1), await embedPixels(doc, data, img.width, img.height));
     };
@@ -622,6 +642,15 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   const unreadNote = unread.length
     ? `${pluriel(unread.length, "page avec image non lue", "pages avec image non lues")} (${OCR_MAX_PAGES_PER_JOB} au plus par document) : ${pageList(unread)}. Divisez le document pour les vérifier.`
     : null;
+  const blurred = [...dim].filter(([, l]) => l.length).sort((a, b) => a[0] - b[0]);
+  const blurredNote = blurred.length
+    ? `Écriture que la machine n'a pas su lire (floue ou manuscrite) : ${blurred
+        .slice(0, 8)
+        .map(([n, l]) => `page ${n} ${whereOn(l)}`)
+        .join(
+          ", ",
+        )}${blurred.length > 8 ? ` et ${pluriel(blurred.length - 8, "autre page", "autres pages")}` : ""}. Regardez si un mot à masquer s'y devine.`
+    : null;
   const parts = loneParts(found.all.pages, terms).slice(0, 5);
   const lone = parts.length
     ? `${parts.map((l) => `« ${l.word} » (${pageList(l.pages)})`).join(", ")}. Pour le masquer aussi, ajoutez-le seul à la liste.`
@@ -633,6 +662,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
         "Aucun de ces mots n'a été trouvé dans le document. Vérifiez l'orthographe et séparez les mots par un point-virgule ; sur un scan flou, un mot peut échapper à la lecture.",
         ...(lone ? [`Écrit autrement dans le document : ${lone}`] : []),
         ...(unreadNote ? [unreadNote] : []),
+        ...(blurredNote ? [blurredNote] : []),
       ],
       engines: ["Poppler"],
     };
@@ -687,6 +717,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
             `Un mot à masquer était dans une image recouverte ou rognée, retirée du fichier : ${pageList(unseen)}. Vérifiez ${unseen.length > 1 ? "ces pages" : "cette page"} à l'œil.`,
           ]
         : []),
+      ...(blurredNote ? [blurredNote] : []),
       `Retirés aussi : titre, auteur et autres informations cachées${attached ? ", pièces jointes" : ""}${scrubbed ? `, ${pluriel(scrubbed, "mention")} dans les signets, notes ou champs` : ""}.`,
     ],
     engines: ["Poppler", "pdf-lib", "qpdf", ...(toRead.length ? ["Tesseract"] : [])],

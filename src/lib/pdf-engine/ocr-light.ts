@@ -11,6 +11,8 @@ import { withDpi } from "./page-raster";
 const CELL = 16;
 /** Papier de la zone la plus sombre, rapporté à la plus claire, en dessous duquel la page est dite mal éclairée. */
 const UNEVEN = 0.8;
+/** Gris d'un papier sombre (carte noire, ardoise, rouge foncé). */
+const DARK = 110;
 /** Éclaircissement le plus fort : au-delà, un bandeau noir à lettres blanches deviendrait tout blanc. */
 const MOST = 4;
 
@@ -48,21 +50,16 @@ export function paperMap(gray: Uint8Array, width: number, height: number) {
       sum[c]! += gray[k]!;
       count[c]!++;
     }
-  const map = spread(
-    spread(
-      sum.map((s, i) => s / count[i]!),
-      w,
-      h,
-      2,
-      true,
-    ),
-    w,
-    h,
-    3,
-    false,
-  );
-  const sorted = [...map].sort((a, b) => a - b);
-  const at = (share: number) => sorted[Math.floor(share * (sorted.length - 1))]!;
+  const cells = sum.map((s, i) => s / count[i]!);
+  const rank = (v: Float32Array) => {
+    const sorted = [...v].sort((a, b) => a - b);
+    return (share: number) => sorted[Math.floor(share * (sorted.length - 1))]!;
+  };
+  // Carte à fond noir : ce sont ses lettres claires qui changent, pas la lumière.
+  const plain = rank(cells);
+  if (plain(0.5) < DARK && plain(0.1) > UNEVEN * plain(0.4)) return null;
+  const map = spread(spread(cells, w, h, 2, true), w, h, 3, false);
+  const at = rank(map);
   return at(0.1) < UNEVEN * at(0.9) ? { map, w, h } : null;
 }
 
