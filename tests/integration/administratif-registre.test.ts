@@ -350,6 +350,68 @@ describe("accident et document unique", () => {
     await db.execute(sql`SET session_replication_role = DEFAULT`);
     expect(await before()).toBe(old.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }));
   });
+
+  it("un arrêt « accident du travail » fait aussi relire le document unique, rappelé à l'accueil (C06-139)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Arrêt DUERP SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Arrêt" })).id;
+    const back = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const day = (n: number) => back(n).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: e, name: "Cuisine" });
+    await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "coupure", situation: "Couteaux" });
+    const v = await publishDuerp(A.ctx, e, { note: "Création", authorName: "Direction Fictive" });
+    await db.execute(
+      sql`UPDATE duerp_risks SET updated_at = ${back(40).toISOString()}::timestamptz WHERE unit_id = ${u.id}`,
+    );
+    await db.execute(
+      sql`UPDATE duerp_units SET updated_at = ${back(40).toISOString()}::timestamptz WHERE id = ${u.id}`,
+    );
+    await db.execute(sql`SET session_replication_role = replica`);
+    await db.execute(
+      sql`UPDATE duerp_versions SET published_at = ${back(30).toISOString()}::timestamptz WHERE id = ${v.id}`,
+    );
+    await db.execute(sql`SET session_replication_role = DEFAULT`);
+    const p = await createEmployee(A.ctx, {
+      establishmentId: e,
+      team: "Cuisine",
+      firstName: "Sacha",
+      birthName: "Fictif",
+      lastName: "Fictif",
+    });
+    const stop = async (kind: "accident_travail" | "accident_trajet", from: number, to: number, status = "acceptee") =>
+      (
+        await db
+          .insert(schema.absenceRequests)
+          .values({
+            organizationId: A.ctx.organizationId,
+            employeeId: p.id,
+            kind,
+            startDate: day(from),
+            endDate: day(to),
+            status,
+            createdBy: A.ctx.userId,
+          })
+          .returning({ id: schema.absenceRequests.id })
+      )[0]!.id;
+    const todo = async () =>
+      (await safetyTodos(A.ctx, { id: e, name: "Bistrot Arrêt" }, { rh: true, multi: false, today: T })).map(
+        (t) => `${t.title} ${t.detail}`,
+      );
+    // Accident d'avant la version et sa prolongation, trajet, arrêt refusé : rien à relire.
+    await stop("accident_travail", 35, 25);
+    await stop("accident_travail", 23, 20);
+    await stop("accident_trajet", 10, 8);
+    await stop("accident_travail", 7, 6, "refusee");
+    expect(await todo()).toEqual([]);
+    expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBeNull();
+    await stop("accident_travail", 5, 2);
+    const list = await todo();
+    expect(list).toEqual([expect.stringMatching(/à relire après un accident/)]);
+    // Donnée de santé : ni le nom ni la date de l'arrêt.
+    expect(list.join()).not.toMatch(/Sacha|Fictif/);
+    expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBe(day(30));
+    await publishDuerp(A.ctx, e, { note: "Relu après accident", authorName: "Direction Fictive" });
+    expect(await todo()).toEqual([]);
+  });
 });
 
 describe("registre de sécurité, tour 4", () => {
