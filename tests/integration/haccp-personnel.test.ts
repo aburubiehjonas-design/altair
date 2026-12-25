@@ -17,6 +17,7 @@ import { listTrainings } from "@/lib/services/team/team-development";
 import { HYGIENE_RULES_VERSION } from "@/lib/haccp/personnel";
 import { HaccpError } from "@/lib/haccp/errors";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -29,15 +30,7 @@ const as = (role: AccessContext["role"], establishmentIds: string[] | null = nul
   establishmentIds,
 });
 
-function pngDataUrl() {
-  const b = Buffer.alloc(33);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-  b.writeUInt32BE(13, 8);
-  b.write("IHDR", 12, "ascii");
-  b.writeUInt32BE(200, 16);
-  b.writeUInt32BE(80, 20);
-  return `data:image/png;base64,${b.toString("base64")}`;
-}
+const pngDataUrl = () => testPngDataUrl(200, 80);
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46]);
 
 beforeAll(async () => {

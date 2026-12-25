@@ -18,7 +18,7 @@ import { JOB_SHEET_KIND, JOB_SHEET_LABEL } from "@/lib/administratif/job-sheets"
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { fileSensitivity, managerCanReadFile, signatureFileCategory } from "@/lib/team/file-rules";
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
-import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
+import { DrawnSignatureError, parseDrawnSignature, pngIntact } from "@/lib/documents/drawn-signature";
 import {
   signatureCodeMail,
   signatureDoneMail,
@@ -945,6 +945,7 @@ async function finalizeSignature(
     ip: meta.ip,
     userAgent: meta.userAgent,
     events,
+    proof,
     drawing,
   });
   const signedSha = sha256(sealed);
@@ -1064,6 +1065,10 @@ export async function signWithMySignature(ctx: AccessContext, id: string, meta: 
       ),
     );
   if (!mine) throw new SignatureError("Tracez d'abord votre signature (Mon planning › Ma signature).");
+  if (!pngIntact(new Uint8Array(mine.png)))
+    throw new SignatureError(
+      "Votre signature enregistrée est abîmée : tracez-la à nouveau (Mon planning › Ma signature).",
+    );
   const { e } = await employeeOf(r, dbx);
   return finalizeSignature(r, loc, e, `${e.firstName} ${e.lastName}`, new Uint8Array(mine.png), meta, dbx, "compte");
 }
