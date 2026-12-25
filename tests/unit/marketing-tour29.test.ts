@@ -1,0 +1,92 @@
+/** Tour 29 (Google) : phrases de la page « Anciens avis sans réponse ». */
+import { describe, expect, it } from "vitest";
+import { oldReviewsLabels } from "@/lib/reputation/rules";
+import { checkAutoReply } from "@/lib/reputation/reply-safety";
+
+describe("anciens avis : bouton et confirmation", () => {
+  it("une seule réponse, aucun avis à relire", () => {
+    expect(oldReviewsLabels(1, 0)).toEqual({
+      submit: "Publier la réponse prête",
+      confirm: "Publier sur Google 1 réponse ?",
+    });
+  });
+  it("un seul avis à relire, puis plusieurs", () => {
+    expect(oldReviewsLabels(12, 1).confirm).toBe("Publier sur Google 12 réponses ? L'avis à relire attendra.");
+    expect(oldReviewsLabels(12, 3)).toEqual({
+      submit: "Publier les 12 réponses prêtes",
+      confirm: "Publier sur Google 12 réponses ? Les 3 avis à relire attendront.",
+    });
+  });
+});
+
+describe("réponse automatique : avis 1 et 2 ★ (CA21-04)", () => {
+  const held = (text: string, rating = 1) => checkAutoReply({ rating, text }, "Merci pour votre avis.", "fr").hold;
+
+  it("retient les avis graves, même jamais prévus par une liste", () => {
+    for (const t of [
+      "Du verre dans la salade",
+      "Une vis dans ma purée",
+      "Poulet cru",
+      "Le poulet n'était pas cuit",
+      "Il m'a traitée de sale étrangère",
+      "On a refusé l'entrée à mon père en fauteuil roulant",
+      "Brûlée au second degré par la soupe",
+      "Un homme filmait dans les toilettes",
+      "Fuite de gaz",
+      "Je me suis brûlée",
+      "Mal au ventre toute la nuit",
+      "Le serveur nous a crié dessus",
+      "Le chien du patron a mangé dans mon assiette",
+      "Service nul 🤮",
+      "Le patron a passé la main sur ma cuisse",
+      "Il regardait ma fille avec insistance et la prenait en photo",
+      "Le serveur m'a poussée dehors",
+      "Mon fils a trouvé un couteau sale dans son lit",
+      "My child choked on a bone",
+      "There was glass on the table and in the baby food",
+      "サービスが悪い",
+    ])
+      expect(held(t), t).not.toEqual([]);
+  });
+
+  it("laisse partir les reproches ordinaires", () => {
+    for (const t of [
+      "Trop d'attente, 45 minutes pour un plat froid.",
+      "Service très lent et serveur désagréable, nous ne reviendrons pas.",
+      "Prix excessifs pour des portions minuscules, je suis déçue.",
+      "Beaucoup de bruit, la musique était trop forte et la salle bondée.",
+      "La crème brûlée était froide et le verre de vin hors de prix.",
+      "Entrecôte trop cuite, frites molles et trop salées.",
+      "On a oublié notre commande, personne ne s'est excusé.",
+      "Piège à touristes, cuisine fade et addition salée !",
+      "Accueil glacial, on nous a placés à côté des toilettes alors que la salle était vide.",
+      "La viande était dure comme de la semelle, impossible à couper.",
+      "C'est du grand n'importe quoi, commande erronée deux fois de suite.",
+      "Nous avions réservé, mais la table n'était pas prête.",
+      null,
+    ])
+      expect(checkAutoReply({ rating: 2, text: t }, "Merci pour votre avis.", "fr").hold, t ?? "sans texte").toEqual(
+        [],
+      );
+    expect(
+      checkAutoReply(
+        { rating: 1, text: "Food was cold and the waiter was slow, very overpriced." },
+        "Thank you for your review.",
+        "en",
+      ).hold,
+    ).toEqual([]);
+  });
+
+  it("juge un avis traduit sur sa traduction et cite les mots en cause", () => {
+    const r = { rating: 1, text: "Comida fría", translation: "Plat froid" };
+    expect(checkAutoReply(r, "Merci.", "fr").hold).toEqual([]);
+    expect(held("Le serveur portait un masque de clown")[0]).toContain("« portait », « masque », « clown »");
+  });
+
+  it("3 ★ et plus : seuls les sujets sensibles retiennent, pas un mot rare", () => {
+    expect(held("Jolie verrière et plat correct", 3)).toEqual([]);
+    for (const t of ["Une vis dans ma purée", "Poulet cru", "Entrée refusée à mon père en fauteuil roulant"])
+      expect(held(t, 3), t).not.toEqual([]);
+    expect(held("Un verre dans la main, une vue superbe", 3)).toEqual([]);
+  });
+});

@@ -360,6 +360,16 @@ describe("réponses aux avis", () => {
     expect(r.scheduled).toBe(90);
     expect(r.until.toISOString()).toBe("2026-12-02T07:01:00.000Z");
   });
+
+  it("plus de 300 anciens avis : seuls ceux de l'aperçu partent, les suivants attendent d'être relus (tour 29)", async () => {
+    for (let i = 0; i < 303; i++) add(L10, 5, `Très bon repas numéro ${i}`, later(-1440 - (i % 7)));
+    await syncGoogleReviews(A.ctx, est, T0, db, fake);
+    const p = await oldReviewsPreview(A.ctx, est);
+    expect(p).toMatchObject({ total: 303, examined: 300, ready: 300 });
+    expect(await replyToOldReviews(A.ctx, est, later(5))).toMatchObject({ scheduled: 300, remaining: 3 });
+    expect((await pubs()).map((x) => x.reviewId).sort()).toEqual(p.items.map((i) => i.reviewId).sort());
+    expect(await replyToOldReviews(A.ctx, est, later(60))).toMatchObject({ scheduled: 3, remaining: 0 });
+  });
 });
 
 describe("actualités Google", () => {
