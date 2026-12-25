@@ -414,6 +414,8 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
 
 /** Confiance (sur 100) à partir de laquelle un mot lu par l'OCR n'est pas relu autrement. */
 const SURE = 80;
+/** Gris que l'œil ne distingue pas du noir, et que l'OCR ne sait plus lire : livré en noir pur. */
+const PITCH = 22;
 /** Confiance en dessous de laquelle un « mot » n'est qu'un gribouillis : l'endroit est tenu pour non lu. */
 const GUESSED = 60;
 /** Autant de vrais mots lus avec certitude : l'image est à l'endroit, inutile de chercher son sens. */
@@ -461,15 +463,16 @@ async function readBoxes(
   await read(image, "3", "fra+eng", share(width, height));
   // Photo prise avec une ombre : un nom de la zone sombre échappait à toutes les lectures.
   const clear = await evenLight(image);
-  if (clear) await read(clear, "3", "fra+eng", share(width, height));
+  for (const c of clear) await read(c, "3", "fra+eng", share(width, height));
   if (sure < UPRIGHT_WORDS) {
-    const { path, turn } = await uprightForOcr(dir, clear ?? image);
+    const { path, turn } = await uprightForOcr(dir, clear[0] ?? image);
     const side = turn === 90 || turn === 270;
     const back = share(side ? height : width, side ? width : height);
     if (turn) await read(path, "3", "fra+eng", (b) => unturn(back(b), turn));
   }
-  for await (const v of variants(clear ?? image, thorough ? [] : [...known])) await read(v.path, "11", "fra", v.back);
-  unread?.set(page, await unreadIn(clear ?? image, all));
+  for await (const v of variants(clear.at(-1) ?? image, thorough ? [] : [...known]))
+    await read(v.path, "11", "fra", v.back);
+  unread?.set(page, await unreadIn(clear.at(-1) ?? image, all));
   await eraseImages(dir, basename(image, ".png"));
   return boxes;
 }
@@ -629,6 +632,9 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       }
       cover(done, () => "#000");
       const { data } = ctx.getImageData(0, 0, img.width, img.height);
+      // Ombre presque noire : un nom invisible à l'écran y revenait en éclaircissant la photo.
+      for (let i = 0; i < data.length; i += 4)
+        if (Math.max(data[i]!, data[i + 1]!, data[i + 2]!) < PITCH) data.fill(0, i, i + 3);
       replaceByImage(doc, doc.getPage(t.page - 1), await embedPixels(doc, data, img.width, img.height));
     };
     // Sans relecture par OCR (déjà gourmande), trois pages à la fois.

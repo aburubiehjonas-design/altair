@@ -36,6 +36,14 @@ describe("éclairage d'une page", () => {
   });
 });
 
+describe("zone foncée", () => {
+  const zone = (ink: number) => page((x, y) => (y > 200 ? 245 : x % 40 < 8 && y % 40 < 10 ? ink : 30));
+  it("un bandeau à lettres claires n'est pas une ombre à lettres foncées", () => {
+    expect(paperMap(zone(240), W, H)!.band).toBe(true);
+    expect(paperMap(zone(5), W, H)!.band).toBe(false);
+  });
+});
+
 describe("page blanche d'un scan", () => {
   const blank = (at: (x: number, y: number) => number) => isBlankScan({ width: W, height: H, per: 1, data: page(at) });
   it.each([
