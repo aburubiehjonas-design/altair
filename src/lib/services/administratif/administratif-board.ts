@@ -248,7 +248,7 @@ export function postingsVerdict(list: Postings): Verdict {
   const due = list.filter((p) => p.applies);
   if (!due.length) return v("na", "Aucune affiche concernée");
   const fill = due.filter((p) => p.missing.length).length,
-    wall = due.filter((p) => !p.missing.length && !p.record?.installedOn).length;
+    wall = due.filter((p) => !p.missing.length && !p.onWall).length;
   if (!fill && !wall) return v("pret", due.length > 1 ? `${due.length} affiches au mur` : "Affichée");
   const parts = [
     fill ? `${pluriel(fill, "affiche")} à compléter` : "",
