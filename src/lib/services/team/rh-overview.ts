@@ -398,7 +398,11 @@ export async function rhWatch(
         bankYearEnd: null,
       });
   }
-  const items = watchItems(list, today, { sensitive, yearEndBank: bankOn && hourBankYearEndAlert(today) });
+  const items = watchItems(list, today, {
+    sensitive,
+    yearEndBank: bankOn && hourBankYearEndAlert(today),
+    establishmentId,
+  });
   // Audit RH du 21/12 (RH-08) : « À faire » disait « Rien à surveiller » pendant que le planning avait des alertes légales
   // et que la fin de mois montrait des heures non confirmées. Elles sont reprises ici ; rien n'est bloqué.
   if (!opts.staffOnly) items.push(...(await (early ?? planningAndHoursItems(ctx, establishmentId, today, dbx))));
