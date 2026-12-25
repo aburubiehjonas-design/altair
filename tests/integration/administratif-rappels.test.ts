@@ -22,7 +22,7 @@ import {
   wordsInDocuments,
 } from "@/lib/services/administratif/administratif-contenu";
 import { purchaseTotals } from "@/lib/services/administratif/administratif-achats";
-import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
+import { adminDossier, printableDossier } from "@/lib/services/administratif/administratif-dossier";
 import { controlByCode } from "@/lib/administratif/catalogue";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { createEmployee } from "@/lib/services/team/team";
@@ -34,7 +34,7 @@ import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { PACKS, viewOf } from "@/lib/modules/packs";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { abimer, makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-23T10:00:00Z"),
   T = "2026-12-23";
@@ -420,6 +420,24 @@ describe("bulletins repris de RH", () => {
         ),
       );
     expect(log).toHaveLength(2);
+
+    // Un bulletin que la clé n'ouvre plus : l'archive et l'impression vont au bout et le disent (C13-153).
+    await abimer(and(eq(schema.employeeFiles.employeeId, id), eq(schema.employeeFiles.period, "2026-09"))!);
+    const encore = async () =>
+      (
+        await adminDossier(A.ctx, {
+          establishmentId: site,
+          control: controlByCode("libre")!,
+          pieces: ["paie"],
+          period,
+          author: "Direction Fictive",
+          now: NOW,
+        })
+      ).entries;
+    const relu = Object.keys(unzipSync(await collectStream(zipStream(await encore()))));
+    expect(relu.filter((n) => n.includes("2026-09") && n.endsWith(".pdf-illisible.txt"))).toHaveLength(1);
+    expect(relu.filter((n) => n.includes("2026-10") && n.endsWith(".pdf"))).toHaveLength(1);
+    expect((await printableDossier(await encore(), "Test")).length).toBeGreaterThan(500);
   });
 });
 

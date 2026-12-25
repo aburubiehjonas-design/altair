@@ -8,6 +8,7 @@
 - [x] **25/12/2026 (v0.2169)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
 - [x] **25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
 - [x] **25/12/2026 (v0.2450)** : Aide, tour 43 : huit guides ajoutés après comparaison avec les nouveautés, 150 phrases de plus, page des applications raccourcie au téléphone.
+- [x] Audit 360°, chantier 13, tour 57 (v0.2171) : exports complets refusés depuis un autre site (C13-152), archives remises malgré un fichier illisible (C13-153).
 - [x] v0.2129.0 Administration ALTAIR, suppression définitive immédiate d'un client (demande de Jonas) et tour 42 (C14-140 à 142) : pages techniques et Faire connaître refaites, journal en clair avec recherche en français, heures de l'aperçu à l'heure de Paris.
 - [x] Audit 360°, chantier 13, tour 53 : saisies effacées à la déconnexion (C13-142), date d'un arrêt pour accident (C13-143). v0.2139.0
 - [x] v0.2145.0 : audit 360° Sécurité, tour 47 (C06-157, C06-158).

@@ -34,7 +34,7 @@ import {
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { addMonths } from "@/lib/team/inspection-pack";
 import { listPayslips } from "@/lib/services/administratif/administratif-paie";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { abimer, makeTenant, resetTestDatabase } from "./helpers";
 
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const CUR = T.slice(0, 7),
@@ -208,6 +208,18 @@ describe("dossier contrôle URSSAF", () => {
     await expect(rhInspectionDossier(A.ctx, est, "police", { from: PREV, to: CUR }, { author: "x" })).rejects.toThrow(
       RhInspectionError,
     );
+  });
+
+  it("un contrat illisible (clé changée) ne coupe pas le dossier du contrôleur (C13-153)", async () => {
+    const F = schema.employeeFiles;
+    const cond = and(eq(F.employeeId, ana), eq(F.category, "contrat"))!;
+    const avant = await db.select({ id: F.id, data: F.data }).from(F).where(cond);
+    await abimer(cond);
+    const out = await rhInspectionDossier(A.ctx, est, "urssaf", { from: PREV, to: CUR }, { author: "Dirigeant" });
+    const names = Object.keys(await unzip(zipStream(out.entries)));
+    for (const a of avant) await db.update(F).set({ data: a.data }).where(eq(F.id, a.id));
+    expect(names.filter((n) => n.startsWith("03 Contrats") && n.endsWith("-illisible.txt"))).toHaveLength(1);
+    expect(names.some((n) => n.startsWith("02 DPAE/Ana EXEMPLE/"))).toBe(true);
   });
 
   it("lien contrôleur : empreinte seule, vue et dossier sans suivi interne, coupé, autre portée refusée", async () => {
