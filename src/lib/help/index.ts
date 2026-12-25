@@ -2,8 +2,9 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
-import { phrasesOf } from "./guide-phrases";
-import { senseOf } from "./sense";
+import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
+import { isWord, senseOf } from "./sense";
+import { listen, voiceOf, type Voice } from "./voice";
 import { nearWord, searchKey } from "@/lib/search/pages";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { ACHATS_GUIDES } from "./guides-achats";
@@ -84,6 +85,10 @@ const EMPTY = new Set(
   ).split(" "),
 );
 
+/** Quand, et non quoi : « il part à la fin du mois » ne parle pas de la fin de mois de la paie. Dit seul, on le garde. */
+const WHEN =
+  /(?<=\S) (?:(?:a|avant|d ici|pour|vers) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
+
 const ASKING = ["combien", "pourquoi"];
 
 const keyed = (o: Record<string, string>) =>
@@ -113,7 +118,8 @@ const ALIASES = keyed({
   absence: "malade absent absente grippe grippé rhume gastro fièvre covid angine",
   loyer: "crédit leasing",
   restaurant: "resto",
-  fournisseur: "grossiste",
+  fournisseur:
+    "grossiste metro transgourmet pomona sysco brake promocash boucher poissonnier boulanger primeur maraîcher brasseur producteur fromager caviste",
   son: "bip sonnerie",
   relier: "connecter brancher raccorder",
   étiquette: "étiqueter",
@@ -179,6 +185,49 @@ const senses = (g: HelpGuide) => {
         .filter((x) => x.length)),
     );
   return l;
+};
+/** Les phrases de tous les guides, comptées une seule fois ; puis celles hors sujet. */
+let voice: { v: Voice; at: Map<string, number> } | undefined;
+const spoken = (question: string) => {
+  voice ??= {
+    v: listen([
+      ...HELP_GUIDES.map((g) =>
+        [
+          g.title,
+          ...g.words.filter((w) => w.includes(" ")),
+          ...phrasesOf(g.slug),
+          `${g.title} ${g.words.join(" ")}`,
+        ].map(explained),
+      ),
+      ...OFF_TOPIC,
+    ]),
+    at: new Map(HELP_GUIDES.map((g, i) => [g.slug, i])),
+  };
+  const said = voiceOf(voice.v, explained(question));
+  if (!said) return null;
+  const { at } = voice;
+  return { of: (g: HelpGuide) => said[at.get(g.slug)!]!, off: Math.max(...said.slice(HELP_GUIDES.length)) };
+};
+/** En dessous, la question n'a rien à voir avec le restaurant (réglé sur 1 050 questions vraies et 110 hors sujet). */
+const OFF_LIMIT = 0.25;
+/** Avec un mot dont aucun guide ne parle (« éléphant »), on demande plus. */
+const OFF_LIMIT_UNKNOWN = 0.4;
+const OFF_SENSES = OFF_TOPIC.map((l) => l.map((x) => sayingWords(searchKey(x))));
+/** « invetnaire » : ni un mot du dictionnaire, ni un mot des guides. On prend le mot de guide le plus proche. */
+let guideWords: Set<string> | undefined;
+const spelled = (w: string) => {
+  guideWords ??= new Set(HELP_GUIDES.flatMap((g) => searchKey([g.title, ...g.words].join(" ")).split(" ")));
+  if (w.length < 5 || guideWords.has(w) || isWord(w)) return w;
+  for (const y of guideWords) if (y.length > 4 && y[0] === w[0] && nearWord(w, y)) return y;
+  return w;
+};
+/** « le boulanger a changé d'adresse mail » parle d'un fournisseur : on ajoute le mot des guides à côté du sien. */
+const explained = (text: string) => {
+  const more = searchKey(text)
+    .split(" ")
+    .map((w) => ALIASES.get(w))
+    .filter(Boolean);
+  return more.length ? `${text} ${[...new Set(more)].join(" ")}` : text;
 };
 const guideIndex = (g: HelpGuide) => indexed(g.title, g.words, g.steps.join(" "), phrasesOf(g.slug));
 const indexed = (title: string, words: readonly string[], body = "", said: readonly string[] = []): Indexed => ({
@@ -386,18 +435,13 @@ export function searchHelp(
 ): HelpHits {
   // « cmbien je dois » : ces petits mots disent la question, on les relit même mal tapés.
   const all = searchKey(raw)
+    .replace(WHEN, " ")
     .split(" ")
     .filter(Boolean)
     .map((x) => ASKING.find((w) => x !== w && x.length > 5 && nearWord(x, w)) ?? x);
   const useful = [...new Set(all.filter((x) => !EMPTY.has(x)))].slice(0, 20);
-  if (useful.join("").length < 2) {
-    // « je dois combien ? » : que des petits mots, mais une expression connue d'un guide.
-    const said = ` ${all.join(" ")} `;
-    const known = guides.filter((g) =>
-      [...g.words, ...phrasesOf(g.slug)].map(searchKey).some((p) => p.includes(" ") && said.includes(` ${p} `)),
-    );
-    return { guides: known.slice(0, limit), terms: [], missing: null, unknown: [] };
-  }
+  // « ? » ou « de » : rien à chercher. « j'ai besoin de quelqu'un samedi » n'a que des petits mots, mais se comprend.
+  if (useful.join("").length < 2 && all.length < 2) return { guides: [], terms: [], missing: null, unknown: [] };
   const solid = useful.filter((x) => !isWeak(x));
   const main = solid.length ? solid : useful;
   const verbs = solid.length ? useful.filter((x) => isWeak(x)) : [];
@@ -458,27 +502,41 @@ export function searchHelp(
     // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
     return hits.filter((r) => r.points >= hits[0]!.points * 0.5);
   };
-  // Les mots donnent un premier classement, le sens l'affine et rattrape les guides qui le disent autrement.
-  const byWords = rank(guides, guideIndex);
-  const sense = senseOf(sayingWords(all.join(" ")), guides.map(senses));
+  const terms = useful.length
+    ? rank(GLOSSARY, (t) => indexed(t.term, t.words))
+        .slice(0, 4)
+        .map((r) => r.x)
+    : [];
+  // Trois avis sont réunis : les mots, le sens, et la façon de parler.
+  const byWords = useful.length ? rank(guides, guideIndex) : [];
+  const read = all.map(spelled).join(" ");
+  const question = sayingWords(read);
+  const sense = senseOf(question, guides.map(senses));
+  const heard = spoken(read);
   // Un guide nettement devant par ses mots, ou qui contient toute la question, garde l'avantage.
   const lead = byWords[0] ? 1 - (byWords[1]?.points ?? 0) / byWords[0].points : 0;
   const place = new Map(
     byWords.map((r, i) => [r.x, 0.5 * Math.max(0, 1 - 0.12 * i) + (i ? 0 : lead) + (r.share >= 0.99 ? 0.15 : 0)]),
   );
-  const found = sense
-    ? guides
-        .map((g, i) => ({
-          g,
-          points: sense[i]! + (place.get(g) ?? 0),
-          keep: place.has(g) || sense[i]! >= (byWords.length ? 0.45 : 0.85),
-        }))
-        .filter((r) => r.keep)
-        .sort((p, q) => q.points - p.points)
-        // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
-        .filter((r, i, l) => i < 3 || r.points >= l[0]!.points * 0.55)
-        .map((r) => r.g)
-    : byWords.map((r) => r.x);
+  const voices = heard ? guides.map(heard.of) : [];
+  const loudest = Math.max(...voices);
+  // « prix du bitcoin » ressemble plus à une question sans rapport qu'à un guide : mieux vaut ne rien proposer.
+  const off =
+    (sense ? Math.max(...sense) - Math.max(...(senseOf(question, OFF_SENSES) ?? [0])) : 0) +
+    (heard ? 0.04 * Math.max(-10, Math.min(8, loudest - heard.off)) : 0) +
+    0.1 * (place.get(byWords[0]?.x as HelpGuide) ?? 0);
+  if (!heard || off < OFF_LIMIT) return { guides: [], terms, missing, unknown: [] };
+  const found = guides
+    .map((g, i) => ({
+      g,
+      points: (sense?.[i] ?? 0) + (place.get(g) ?? 0) + 0.1 * (voices[i]! - loudest),
+      keep: place.has(g) || (sense?.[i] ?? 0) >= 0.45 || loudest - voices[i]! < 1,
+    }))
+    .filter((r) => r.keep)
+    .sort((p, q) => q.points - p.points)
+    // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
+    .filter((r, i, l) => i < 3 || r.points >= l[0]!.points * 0.55)
+    .map((r) => r.g);
   // « réserver un hôtel » : les guides trouvés répondent à « réserver » seulement. La page le dit, au lieu de faire croire.
   const covers = (d: Indexed) =>
     d.phrases.some((p) => asked.includes(` ${p} `)) || d.groups.some((g) => g.every((w) => useful.includes(w)));
@@ -499,11 +557,10 @@ export function searchHelp(
             ),
         )
       : [];
+  if (lost.length && off < OFF_LIMIT_UNKNOWN) return { guides: [], terms, missing, unknown: [] };
   return {
     guides: found.slice(0, limit),
-    terms: rank(GLOSSARY, (t) => indexed(t.term, t.words))
-      .slice(0, 4)
-      .map((r) => r.x),
+    terms,
     missing,
     unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
   };
