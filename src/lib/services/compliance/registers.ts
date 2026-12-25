@@ -115,6 +115,7 @@ export async function addRegisterEntry(
   if (d.performedOn > today)
     throw new RegisterError("La date ne peut pas être dans le futur : le registre consigne ce qui a été fait.");
   if (d.kind === "epi" && !d.employeeId) throw new RegisterError("Indiquez le salarié à qui l'équipement a été remis.");
+  if (d.kind === "epi" && d.topic === "autre" && !d.title) throw new RegisterError("Écrivez le nom de cet équipement.");
   if (d.kind === "vigilance" && !d.supplierId) throw new RegisterError("Indiquez le fournisseur de l'attestation.");
   if (d.kind === "exercice_incendie" && d.participants === null)
     throw new RegisterError("Indiquez le nombre de participants à l'exercice.");
@@ -756,24 +757,43 @@ export async function vigilanceOverview(
         eq(pi.establishmentId, establishmentId),
         isNull(pi.cancelledAt),
         gte(pi.invoiceDate, since),
+        isNull(s.archivedAt),
+        isNull(s.deletedAt),
       ),
     )
     .groupBy(pi.supplierId, s.name, s.siret);
   const attests = await dbx
-    .select({ supplierId: r.supplierId, performedOn: r.performedOn, nextDueOn: r.nextDueOn, documentId: r.documentId })
+    .select({
+      id: r.id,
+      supplierId: r.supplierId,
+      establishmentId: r.establishmentId,
+      name: s.name,
+      siret: s.siret,
+      performedOn: r.performedOn,
+      nextDueOn: r.nextDueOn,
+      documentId: r.documentId,
+    })
     .from(r)
+    .innerJoin(s, eq(s.id, r.supplierId))
     .where(
       and(
         eq(r.organizationId, ctx.organizationId),
         eq(r.kind, "vigilance"),
         eq(r.topic, "urssaf"),
         isNull(r.cancelledAt),
+        isNull(s.archivedAt),
+        isNull(s.deletedAt),
       ),
     )
-    .orderBy(desc(r.performedOn));
+    .orderBy(desc(r.performedOn), desc(r.createdAt));
   const latest = new Map<string, (typeof attests)[number]>();
   for (const a of attests) if (a.supplierId && !latest.has(a.supplierId)) latest.set(a.supplierId, a);
-  const rows = totals
+  // Une attestation demandée avant la première facture restait invisible : le prestataire est suivi dès qu'elle est notée ici.
+  const billed = new Set(totals.map((t) => t.supplierId));
+  const early = [...latest.values()]
+    .filter((a) => a.establishmentId === establishmentId && !billed.has(a.supplierId!))
+    .map((a) => ({ supplierId: a.supplierId!, name: a.name, siret: a.siret, totalHt: "0", invoices: 0 }));
+  const rows = [...totals, ...early]
     .map((t) => ({
       ...t,
       totalHt: Money.of(t.totalHt).toFixed(),
