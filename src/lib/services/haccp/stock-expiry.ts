@@ -14,7 +14,7 @@ import { D } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { closeForSettledLotsTx } from "@/lib/services/haccp/haccp-corrective";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { allocateFifo } from "@/lib/services/haccp/stock-expiry-auto";
 import { DomainError } from "@/lib/errors";

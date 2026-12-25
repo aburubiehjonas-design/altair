@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { nombre } from "@/lib/format/nombre";
 import { MAX_SMS_LENGTH, SEGMENTS, segmentLabel } from "@/lib/marketing/rules";
 import { segmentTag } from "@/lib/customers/tags";
@@ -29,6 +30,8 @@ export function CampaignFields({
 }) {
   const first = c?.establishmentId ?? establishments[0]?.id ?? "";
   const [est, setEst] = useState(first);
+  // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
+  if (useChanged(first)) setEst(first);
   // Autre établissement choisi dans la liste : les nombres affichés étaient encore ceux du premier (C04-107).
   const shown = est === first ? counts : null;
   const seg = c?.segment ?? "accord";

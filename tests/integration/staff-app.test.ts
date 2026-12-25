@@ -4,16 +4,16 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createUser } from "@/lib/services/core/auth";
 import { createShift } from "@/lib/services/team/planning";
+import { ClockError } from "@/lib/services/team/clock-commun";
 import {
-  ClockError,
   getPhoneSettings,
   myPhoneClock,
   phoneClockOpen,
   punchPhone,
   punchPhoneOffline,
-  runClockAutoApply,
   setPhoneSettings,
-} from "@/lib/services/team/clock";
+} from "@/lib/services/team/clock-telephone";
+import { runClockAutoApply } from "@/lib/services/team/clock-validation";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -4,8 +4,8 @@
  * levait « DecimalError » au lieu d'un message (Contenance du produit, Flux prévu de trésorerie).
  */
 import { describe, expect, it } from "vitest";
-import { productSchema } from "@/lib/services/purchasing/products";
-import { planSchema } from "@/lib/services/finance/bank";
+import { productSchema } from "@/lib/services/purchasing/products-commun";
+import { planSchema } from "@/lib/services/finance/bank-tresorerie";
 import { saleState } from "@/app/(app)/finance/factures/clients/state";
 
 const EST = "11111111-1111-4111-8111-111111111111";

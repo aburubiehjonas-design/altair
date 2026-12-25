@@ -67,6 +67,29 @@ describe("catalogue de la base", () => {
     expect(previewShowsValue("purchase_invoices", "kind", "text")).toBe(true);
   });
 
+  it("une personne citée dans un registre ou un document est comptée comme donnée personnelle (C14-150)", () => {
+    for (const [t, c] of [
+      ["employees", "account_holder"],
+      ["accident_records", "person_name"],
+      ["accident_records", "witness"],
+      ["employee_contracts", "replaced_person"],
+      ["lab_visits", "technician_name"],
+      ["signature_requests", "signed_name"],
+      ["sales_entries", "server_name"],
+      ["reviews", "author"],
+      ["users", "username"],
+    ] as const)
+      expect(classifyColumn(t, c, "text"), `${t}.${c}`).toBe("personnel");
+    for (const [t, c] of [
+      ["trace_labels", "supplier_name"],
+      ["bank_accounts", "bank_name"],
+      ["business_documents", "file_name"],
+      ["feedback_items", "author_role"],
+      ["kitchen_labels", "product_label"],
+    ] as const)
+      expect(classifyColumn(t, c, "text"), `${t}.${c}`).toBe("normal");
+  });
+
   it("l'aperçu ne montre jamais une valeur personnelle ou secrète, coupe les textes longs", () => {
     expect(previewCell("employees", "last_name", "Durand", "text")).toBe("••••");
     expect(previewCell("employees", "iban_enc", "x", "text")).toBe("[secret]");
@@ -100,7 +123,8 @@ describe("catalogue de la base", () => {
     ];
     for (const [t, c, ty] of libres) {
       expect(previewShowsValue(t, c, ty), `${t}.${c}`).toBe(false);
-      expect(previewCell(t, c, "Claire Martin", ty)).toBe("[texte]");
+      // Masqué dans tous les cas : « •••• » depuis que ces colonnes sont reconnues comme personnelles (C14-150).
+      expect(previewCell(t, c, "Claire Martin", ty)).toMatch(/^(\[texte\]|••••)$/);
     }
     expect(previewShowsValue("reviews", "source", "text")).toBe(true);
     expect(previewShowsValue("purchase_orders", "status", "text")).toBe(true);

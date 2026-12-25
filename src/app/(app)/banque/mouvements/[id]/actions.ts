@@ -9,7 +9,7 @@ import {
   categorizeTransactionInPennylane,
   matchInvoiceToTransaction,
   unmatchInvoiceFromTransaction,
-} from "@/lib/services/finance/pennylane-write";
+} from "@/lib/services/finance/pennylane-write-banque";
 import { asForm } from "@/lib/web/action-args";
 
 /** Chaque geste : un clic, une seule écriture dans Pennylane, retour sur l'opération avec un code fixe. */

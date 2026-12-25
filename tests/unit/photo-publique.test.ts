@@ -1,7 +1,7 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 import { pngTransparent, publicPhoto } from "@/lib/images/public-photo";
-import { toJpeg } from "@/lib/services/marketing/social";
+import { toJpeg } from "@/lib/services/marketing/social-images";
 
 const GOOGLE = { maxBytes: 5 * 1024 * 1024, maxWidth: 2000, maxHeight: 2000, minSide: 250, quality: 88, png: true };
 

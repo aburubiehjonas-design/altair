@@ -1,4 +1,5 @@
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { findDuplicates } from "@/lib/pennylane/duplicates";
 import { allFor } from "@/lib/db/concurrency";
@@ -83,16 +84,18 @@ export async function validatedInventorySnapshots(
   assertPermission(ctx, "finance.view");
   if (!establishmentIds.length) return [];
   const inv = schema.inventories;
-  const all = await dbx
-    .select({ id: inv.id, establishmentId: inv.establishmentId, countDate: inv.countDate })
-    .from(inv)
-    .where(
-      and(
-        eq(inv.organizationId, ctx.organizationId),
-        inArray(inv.establishmentId, establishmentIds),
-        eq(inv.status, "validated"),
+  const all = await parAffichage(dbx, ["inventaires", ctx.organizationId, ...establishmentIds], async () =>
+    dbx
+      .select({ id: inv.id, establishmentId: inv.establishmentId, countDate: inv.countDate })
+      .from(inv)
+      .where(
+        and(
+          eq(inv.organizationId, ctx.organizationId),
+          inArray(inv.establishmentId, establishmentIds),
+          eq(inv.status, "validated"),
+        ),
       ),
-    );
+  );
   const eve = addDays(around.from, -1);
   const picked = establishmentIds.flatMap((est) => {
     const mine = all.filter((x) => x.establishmentId === est).sort((a, b) => (a.countDate < b.countDate ? -1 : 1));
@@ -133,6 +136,11 @@ export async function validatedInventorySnapshots(
 }
 
 export async function lastSalesImport(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<string | null> {
+  return parAffichage(dbx, ["dernier import", ctx.organizationId, ...establishmentIds], () =>
+    lastSalesImportUncached(ctx, establishmentIds, dbx),
+  );
+}
+async function lastSalesImportUncached(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
   const [last] = establishmentIds.length
     ? await dbx
         .select({ at: max(schema.salesImportBatches.createdAt) })
@@ -244,7 +252,13 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
     to: dedupWin.to > wide.to ? dedupWin.to : wide.to,
   };
   const A = schema.fixedAssets;
-  const { revenue: books, payroll: booksPayroll, payrollShared } = await booksRevenueInputs(ctx, establishmentIds, dbx);
+  const {
+    revenue: books,
+    payroll: booksPayroll,
+    payrollShared,
+  } = await parAffichage(dbx, ["comptable", ctx.organizationId, ...establishmentIds], () =>
+    booksRevenueInputs(ctx, establishmentIds, dbx),
+  );
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, deliveries, assets] =
     await allFor(dbx, [
       () => getOrganization(ctx, dbx),
@@ -256,32 +270,37 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
       () => lastSalesImport(ctx, establishmentIds, dbx),
       () => payrollCostInputs(ctx, establishmentIds, period, dbx),
       () => pennylaneChargeInputs(ctx, establishmentIds, fetch, dbx),
-      () => feeRulesUnchecked(ctx, establishmentIds, dbx),
+      () =>
+        parAffichage(dbx, ["commissions", ctx.organizationId, ...establishmentIds], () =>
+          feeRulesUnchecked(ctx, establishmentIds, dbx),
+        ),
       () => deliveriesWithoutInvoiceUnchecked(ctx, establishmentIds, period, dbx),
       // Immobilisations achetées (FIN-008) : leur facture sort des charges du jour, leur coût est réparti sur leur durée d'usage.
       () =>
-        establishmentIds.length
-          ? dbx
-              .select({
-                id: A.id,
-                establishmentId: A.establishmentId,
-                label: A.label,
-                acquiredOn: A.acquiredOn,
-                amountHt: A.amountHt,
-                usefulLifeMonths: A.usefulLifeMonths,
-                disposedOn: A.disposedOn,
-                purchaseInvoiceId: A.purchaseInvoiceId,
-                pennylaneRecordId: A.pennylaneRecordId,
-              })
-              .from(A)
-              .where(
-                and(
-                  eq(A.organizationId, ctx.organizationId),
-                  inArray(A.establishmentId, establishmentIds),
-                  eq(A.financing, "achat"),
-                ),
-              )
-          : [],
+        parAffichage(dbx, ["biens", ctx.organizationId, ...establishmentIds], async () =>
+          establishmentIds.length
+            ? dbx
+                .select({
+                  id: A.id,
+                  establishmentId: A.establishmentId,
+                  label: A.label,
+                  acquiredOn: A.acquiredOn,
+                  amountHt: A.amountHt,
+                  usefulLifeMonths: A.usefulLifeMonths,
+                  disposedOn: A.disposedOn,
+                  purchaseInvoiceId: A.purchaseInvoiceId,
+                  pennylaneRecordId: A.pennylaneRecordId,
+                })
+                .from(A)
+                .where(
+                  and(
+                    eq(A.organizationId, ctx.organizationId),
+                    inArray(A.establishmentId, establishmentIds),
+                    eq(A.financing, "achat"),
+                  ),
+                )
+            : [],
+        ),
     ]);
   return {
     isDemo: org?.isDemo ?? false,
@@ -605,6 +624,11 @@ function prepareInputs(inp: OperatingInputs, ests: ReadonlySet<string>) {
     assetNearTwins,
     allPurchases,
     pennyPurchases,
+    /** Factures qui peuvent couvrir une livraison ; un avoir n'en est pas une. */
+    billed: [
+      ...docs.filter((d) => !d.totalHt || !Money.of(d.totalHt).isNegative()),
+      ...inp.pennylane.invoices.map((x) => ({ ...x, supplier: x.thirdParty })),
+    ],
     billedTwice: billed.filter((x) => twice.has(x.id)),
     expenses: inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)),
     sales: inp.sales.filter((s) => ests.has(s.establishmentId)),
@@ -736,15 +760,15 @@ export function operatingResultFromInputs(
           ",",
         )} € HT d'achats de marchandises lus dans Pennylane (${pluriel(new Set(pennyCogs.map((p) => p.invoiceId.split(":")[1])).size, "facture absente")} des achats ALTAIR) inclus dans le coût des marchandises.`,
     );
-  const uninvoiced = uninvoicedWarning(
-    (inp.deliveries ?? []).filter((d) => ests.has(d.establishmentId) && d.date >= period.from && d.date <= period.to),
-    [
-      // Un avoir n'est pas la facture d'une livraison.
-      ...docs.filter((d) => !d.totalHt || !Money.of(d.totalHt).isNegative()),
-      ...inp.pennylane.invoices.map((x) => ({ ...x, supplier: x.thirdParty })),
-    ],
-    expenses,
-  );
+  const uninvoiced = amountOnly
+    ? null
+    : uninvoicedWarning(
+        (inp.deliveries ?? []).filter(
+          (d) => ests.has(d.establishmentId) && d.date >= period.from && d.date <= period.to,
+        ),
+        prepared.billed,
+        expenses,
+      );
   if (uninvoiced) extraWarnings.push(uninvoiced);
   const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...allPurchases, ...transfers] });
   // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
@@ -986,21 +1010,29 @@ export async function pennylaneChargeInputs(
             sql`${R.raw}->>'archived_at' IS NULL`,
           ),
         ),
-    () => dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
-    () => dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
+    () =>
+      parAffichage(dbx, ["rangement", ctx.organizationId], async () =>
+        dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
+      ),
+    () =>
+      parAffichage(dbx, ["étalement", ctx.organizationId], async () =>
+        dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
+      ),
     // Factures d'achat ALTAIR sur la même fenêtre (à 3 jours près de chaque bord), pour le seul rapprochement pièce à pièce.
     () => purchaseDocHeaders(ctx, establishmentIds, { from: addDays(from, -5), to: addDays(to, 5) }, dbx),
     // Décisions « même pièce / distincte » sur les quasi-jumelles (NEW-002).
     () =>
-      dbx
-        .select({
-          recordId: X.pennylaneRecordId,
-          purchaseInvoiceId: X.purchaseInvoiceId,
-          decision: X.decision,
-          coveredInvoiceIds: X.coveredInvoiceIds,
-        })
-        .from(X)
-        .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))),
+      parAffichage(dbx, ["même pièce", ctx.organizationId, ...establishmentIds], async () =>
+        dbx
+          .select({
+            recordId: X.pennylaneRecordId,
+            purchaseInvoiceId: X.purchaseInvoiceId,
+            decision: X.decision,
+            coveredInvoiceIds: X.coveredInvoiceIds,
+          })
+          .from(X)
+          .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))),
+      ),
   ]);
   for (const d of decisionRows)
     if (d.decision === "same" || d.decision === "distinct")

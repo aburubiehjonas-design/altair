@@ -13,7 +13,7 @@ import { assertPermission, hasPermission, PermissionDeniedError, type AccessCont
 import { D, Money, addDays, compatibleUnits, convertQuantity, exitUnitCost, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";

@@ -26,7 +26,9 @@ import {
 import { pageDemandee } from "@/lib/format/pagination";
 import { trouve } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
-import { listChecklistRuns, listCleaningRecords, listOilChecks } from "@/lib/services/haccp/haccp-routines";
+import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
+import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { coolingCurveText, coolingSummaryText } from "@/lib/haccp/cooling-text";

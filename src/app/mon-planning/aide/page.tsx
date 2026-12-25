@@ -40,11 +40,13 @@ export default async function MyHelpPage({
   // Tour 35 : ouverte depuis une page de Mon espace, l'aide commence par les gestes de cette page.
   const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
   const here = from && !hits ? guidesForPage(from, help.guides) : [];
-  const guides = hits ? hits.guides : help.guides.filter((g) => !here.includes(g));
+  const guides = hits ? hits.guides.slice(0, hits.sure) : help.guides.filter((g) => !here.includes(g));
+  // Tour 54 : les guides seulement voisins viennent après, sous leur propre titre.
+  const also = hits?.sure === undefined ? [] : hits.guides.slice(hits.sure);
   const maybe = hits?.maybe ?? [];
-  const list = (items: readonly HelpGuide[]) =>
+  const list = (items: readonly HelpGuide[], opens = !hits?.maybe) =>
     items.map((g, i) => (
-      <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0 && !hits?.maybe}>
+      <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0 && opens}>
         <GuideSteps guide={g} />
         {g.href !== from && (
           <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
@@ -87,6 +89,14 @@ export default async function MyHelpPage({
           <div className={box} data-my-help>
             {list(guides)}
           </div>
+          {also.length > 0 && (
+            <>
+              <h2 className="mb-2 mt-4 text-body font-bold text-fg">Peut-être aussi</h2>
+              <div className={box} data-help-also>
+                {list(also, false)}
+              </div>
+            </>
+          )}
         </section>
       )}
       {maybe.length > 0 && (

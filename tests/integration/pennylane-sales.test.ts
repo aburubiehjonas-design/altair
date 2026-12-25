@@ -8,7 +8,7 @@ import {
   createCustomerInvoiceInPennylane,
   customerInvoiceAction,
   saleTotals,
-} from "@/lib/services/finance/pennylane-write";
+} from "@/lib/services/finance/pennylane-write-ventes";
 import { listCustomerInvoices } from "@/lib/services/finance/customer-invoices";
 import { clearPennylaneLists, pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";

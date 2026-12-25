@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createReceptionControl, saveEquipment } from "@/lib/services/haccp/haccp";
-import { createCleaningPreset } from "@/lib/services/haccp/haccp-routines";
+import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { haccpPms, haccpPmsPdf, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { createHaccpShare, publicHaccpSharePms } from "@/lib/services/haccp/haccp-inspector-share";
 import { makeTenant, resetTestDatabase } from "./helpers";

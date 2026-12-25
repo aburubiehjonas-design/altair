@@ -21,12 +21,9 @@ import {
   syncGoogleReviews,
 } from "@/lib/services/marketing/google-business";
 import { accessToken } from "@/lib/services/marketing/google-connection";
-import {
-  approveGooglePost,
-  regenerateSuggestion,
-  removeFromGoogle,
-  saveGooglePostSettings,
-} from "@/lib/services/marketing/google-posts";
+import { approveGooglePost, removeFromGoogle } from "@/lib/services/marketing/google-posts";
+import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
+import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
 import { saveAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { editScheduledReply } from "@/lib/services/marketing/avis-auto-actions";

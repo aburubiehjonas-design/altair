@@ -7,7 +7,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setWeekPublished } from "@/lib/services/team/planning";
 import { validateShift, weekPerformance } from "@/lib/services/team/planning-validation";
-import { addManualEvent } from "@/lib/services/team/clock";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import { getPayrollTracking, PayrollTrackingError } from "@/lib/services/team/payroll-tracking";

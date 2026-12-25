@@ -12,7 +12,8 @@ import type { Bloc } from "@/lib/ialtair/reponse";
 import { readingsByEquipment, todayRound } from "@/lib/services/haccp/haccp";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
-import { cleaningPlan, listFryers, listOilChecks } from "@/lib/services/haccp/haccp-routines";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import {
   LIGNES_MAX,
   SITES_MAX,

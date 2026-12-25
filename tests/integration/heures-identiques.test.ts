@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { weekBoard } from "@/lib/services/team/clock";
+import { weekBoard } from "@/lib/services/team/clock-tableaux";
 import { grantEmployeeAccess, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { payrollMonth } from "@/lib/services/team/payroll";

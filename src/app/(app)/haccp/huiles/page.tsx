@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-routines";
+import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { OIL_CHECK_KINDS, OIL_POLAR_MAX, OIL_TEMP_MAX, formatTemperature, oilCheckKindLabel } from "@/lib/haccp/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
+import { purgeExpiredPunchProofs } from "@/lib/services/team/clock-preuves";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit ChatGPT PEO-04 (v0.563) : photos et signatures de pointage effacées après 31 jours, quelle que soit la voie.

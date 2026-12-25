@@ -21,7 +21,7 @@ import {
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { parisDate } from "@/lib/team/clock";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
-import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/products";
+import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { listEstablishments } from "@/lib/services/account/structure";
 
