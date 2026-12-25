@@ -114,7 +114,7 @@ export async function anonymizeAction(_p: FormState, f: FormData): Promise<FormS
   revalidatePath("/reservations", "layout");
   return {
     status: "success",
-    message: `Fiche anonymisée (${pluriel(r.reservations, "réservation effacée")} des coordonnées).`,
+    message: `Fiche anonymisée (${pluriel(r.reservations, "réservation effacée")} des coordonnées).${r.walletFailed ? " Sa carte Google Wallet n'a pas pu être désactivée chez Google : signalez-le depuis l'aide pour terminer l'effacement." : ""}`,
   };
 }
 

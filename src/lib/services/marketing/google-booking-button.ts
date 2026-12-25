@@ -171,6 +171,8 @@ export async function placeGoogleButton(
             if (!twin) throw e;
             return twin;
           });
+  // Déjà en place : « posé le… » garde sa vraie date, un nouvel appui ne la change pas (C21-128).
+  const placedAt = plan.kind === "ok" && c.placedAt && c.knownName === link.name ? c.placedAt : now;
   await dbx
     .insert(schema.bookingChannels)
     .values({
@@ -178,13 +180,13 @@ export async function placeGoogleButton(
       organizationId: ctx.organizationId,
       googleTarget: "altair",
       googleLinkName: link.name,
-      googleLinkAt: now,
+      googleLinkAt: placedAt,
       updatedBy: ctx.userId,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: schema.bookingChannels.establishmentId,
-      set: { googleLinkName: link.name, googleLinkAt: now, updatedBy: ctx.userId, updatedAt: now },
+      set: { googleLinkName: link.name, googleLinkAt: placedAt, updatedBy: ctx.userId, updatedAt: now },
       where: eq(schema.bookingChannels.organizationId, ctx.organizationId),
     });
   await writeAudit(dbx, {
