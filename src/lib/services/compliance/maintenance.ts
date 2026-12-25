@@ -632,6 +632,7 @@ export async function getIssue(ctx: AccessContext, id: string, dbx: DB = default
       servicePartner: schema.equipment.servicePartner,
       servicePhone: schema.equipment.servicePhone,
       equipmentName: schema.equipment.name,
+      equipmentKind: schema.equipment.kind,
       by: schema.users.displayName,
     })
     .from(p)

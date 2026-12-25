@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.1515)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
+
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
 **24/12/2026 (v0.1388)** : Pannes et factures (audit 360°, chantier 06, tour 25) : facture tardive jamais rattachée seule à une vieille panne, visite après réparation comptée une fois.

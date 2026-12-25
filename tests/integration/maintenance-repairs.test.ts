@@ -815,4 +815,25 @@ describe("audit 360°, chantier 06, tour 15", () => {
     expect(await listInterventions(A.ctx, est, { issueId: id })).toHaveLength(1);
     expect((await equipmentSheet(A.ctx, e, now)).cost12Ht).toMatch(/^120(\.0+)?$/);
   });
+  it("sans devis, la facture de la société passée sur cette panne est proposée (C06-132)", async () => {
+    const e = (
+      await saveEquipment(A.ctx, null, { establishmentId: est, name: "Tireuse", kind: "autre", tempTracked: false })
+    ).id;
+    const { id } = await reportIssue(A.ctx, { equipmentId: e, title: "Ne tire plus", severity: "genant" }, null);
+    const bill = await pennylaneInvoice(est, A.org.id, "Tirage Fictif", "96", "2026-12-28", "80");
+    expect((await issueRepairs(A.ctx, id)).suggestions).toEqual([]);
+    await recordIntervention(
+      A.ctx,
+      {
+        equipmentId: e,
+        issueId: id,
+        performedOn: "2026-12-09",
+        kind: "curative",
+        provider: "Tirage Fictif",
+        description: "Joint",
+      },
+      now,
+    );
+    expect((await issueRepairs(A.ctx, id)).suggestions.map((x) => x.id)).toEqual([bill]);
+  });
 });
