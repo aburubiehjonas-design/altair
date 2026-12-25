@@ -95,7 +95,7 @@ export default async function RhPresencePage({
             </Link>
           ))}
         </div>
-        <div className="ml-1 flex items-center gap-1.5">
+        <div className="flex w-full items-center justify-between gap-1.5 sm:ml-1 sm:w-auto">
           <Link
             href={href(view, shiftAnchor(view, anchor, -1))}
             scroll={false}
@@ -125,7 +125,7 @@ export default async function RhPresencePage({
           href={pdf}
           target="_blank"
           rel="noopener"
-          className={cn(pill, "ml-auto gap-2 border-border bg-surface text-fg hover:bg-surface-2")}
+          className={cn(pill, "gap-2 border-border bg-surface text-fg hover:bg-surface-2 sm:ml-auto")}
           data-presence-pdf
         >
           <FileDown className="h-4 w-4" aria-hidden />
@@ -146,7 +146,7 @@ export default async function RhPresencePage({
               ["Prévus sans pointage", String(totals.missing)],
               ["Planning signé", `${totals.signed} / ${sheet.rows.length}`],
             ].map(([k, v]) => (
-              <Card key={k} className="!p-3">
+              <Card key={k} className={cn("!p-3", k === "Planning signé" && "col-span-2 sm:col-span-1")}>
                 <p className="text-xs text-muted">{k}</p>
                 <p className="num text-lg font-semibold">{v}</p>
               </Card>
@@ -192,16 +192,16 @@ export default async function RhPresencePage({
         borne : visibles des responsables, effacées après 31 jours ; les heures pointées et la signature du planning
         (date, heure, adresse IP, empreinte des horaires) restent.{" "}
         {hasPermission(s.ctx, "clock.manage") && (
-          <>
-            <Link href={`/pointeuse/emargement?e=${est.id}`} className="text-accent hover:underline">
-              Émargement
-            </Link>{" "}
-            ·{" "}
-          </>
+          <Link href={`/pointeuse/emargement?e=${est.id}`} className="text-accent hover:underline">
+            Émargement
+          </Link>
         )}
-        <Link href={`/planning?e=${est.id}`} className="text-accent hover:underline">
-          Envoyer le planning à signer
-        </Link>
+        {hasPermission(s.ctx, "clock.manage") && hasPermission(s.ctx, "team.manage") && " · "}
+        {hasPermission(s.ctx, "team.manage") && (
+          <Link href={`/planning/signatures?e=${est.id}`} className="text-accent hover:underline">
+            Envoyer le planning à signer
+          </Link>
+        )}
       </p>
     </RhShell>
   );

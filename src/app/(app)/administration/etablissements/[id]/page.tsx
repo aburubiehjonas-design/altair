@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
+import { splitMentions } from "@/lib/team/contract-mentions";
 import { EmployerForm } from "@/app/(app)/equipe/employeur/employer-form";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { DpaeLoginCard } from "@/components/team/dpae-login-card";
@@ -70,9 +71,11 @@ export default async function EstablishmentPage({
   // Fiche en 3 onglets (audit Réglages RG-13, lot 2, 17/12/2026) : Identité, Employeur, Signature ; un bouton par onglet,
   // un point orange sur l'onglet à compléter (avant : 5 boutons Enregistrer sur une seule page de 2 873 px).
   const need = employer ? contractMentionsMissing(employer) : [];
+  // C07-100 : chaque onglet ne réclame que ce qui s'y saisit.
+  const { identite: needIdentity, employeur: needEmployer } = splitMentions(need);
   const tabs = [
     { code: "identite", label: "Identité", todo: missing.length > 0 },
-    ...(employer ? [{ code: "employeur", label: "Employeur", todo: need.length > 0 }] : []),
+    ...(employer ? [{ code: "employeur", label: "Employeur", todo: needEmployer.length > 0 }] : []),
     ...(signatory ? [{ code: "signature", label: "Signature", todo: !signatory.dataUrl }] : []),
   ];
   const tab = tabs.find((t) => t.code === asked)?.code ?? "identite";
@@ -106,7 +109,7 @@ export default async function EstablishmentPage({
         </nav>
       )}
       {tab === "identite" && (
-        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <div className="grid items-start gap-6 xl:grid-cols-[1.4fr_1fr]">
           <Card>
             <CardTitle>Coordonnées et identité</CardTitle>
             <EstablishmentEditForm
@@ -155,21 +158,20 @@ export default async function EstablishmentPage({
               </dd>
             </dl>
             {employer &&
-              (need.length ? (
+              (needEmployer.length ? (
                 <div className="mt-3" data-contract-missing>
-                  <Alert tone="warning" title={`Pour remplir les contrats, il manque : ${need.join(", ")}.`} />
-                  <Link
-                    href={href("employeur")}
-                    className="mt-2 inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white no-underline"
-                  >
+                  <Alert tone="warning" title={`Pour remplir les contrats, il manque : ${needEmployer.join(", ")}.`} />
+                  <Link href={href("employeur")} className={`${buttonClass("primary", "sm")} mt-3`}>
                     Compléter les mentions employeur
                   </Link>
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-ok" data-contract-ready>
-                  <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour remplir
-                  les contrats est renseigné.
-                </p>
+                need.length === 0 && (
+                  <p className="mt-3 text-sm text-ok" data-contract-ready>
+                    <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour
+                    remplir les contrats est renseigné.
+                  </p>
+                )
               ))}
           </Card>
         </div>
@@ -194,6 +196,14 @@ export default async function EstablishmentPage({
           >
             Mentions employeur
           </CardTitle>
+          {needIdentity.length > 0 && (
+            <p className="mb-4 text-sm text-muted" data-contract-identity>
+              Il manque aussi : {needIdentity.join(", ")}.{" "}
+              <Link href={href("identite")} className="text-accent hover:underline">
+                Compléter dans Identité
+              </Link>
+            </p>
+          )}
           <EmployerForm key={e.id} establishmentId={e.id} compact locked={locked} values={employer} />
         </Card>
       )}

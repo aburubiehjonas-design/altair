@@ -4,15 +4,11 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  cumulativeBalances,
-  deleteShiftsById,
-  getWeek,
-  moveAbsences,
-  setAbsence,
-  validateShift,
-} from "@/lib/services/team/planning";
+import { createShift, moveAbsences, setAbsence } from "@/lib/services/team/planning";
+import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
+import { deleteShiftsById } from "@/lib/services/team/planning-rapide";
+import { getWeek } from "@/lib/services/team/planning-semaine";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { ABSENCE_KINDS, FREQUENT_ABSENCE_KINDS } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

@@ -9,7 +9,15 @@ import { disconnectDevicesAction, forgetDeviceAction } from "./actions";
 
 const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...o }).format(d);
-const dateTime = (d: Date) => fmt(d, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+/** L'année seulement quand ce n'est pas celle en cours : un appareil peut dater de l'an dernier (C18-041). */
+const dateTime = (d: Date) =>
+  fmt(d, {
+    day: "numeric",
+    month: "long",
+    ...(fmt(d, { year: "numeric" }) === fmt(new Date(), { year: "numeric" }) ? {} : { year: "numeric" }),
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 const box = "divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface";
 const row = "flex min-h-16 flex-wrap items-center gap-3 px-4 py-3";
 

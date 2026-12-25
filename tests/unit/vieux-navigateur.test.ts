@@ -37,12 +37,16 @@ describe("anciens navigateurs", () => {
       if (!/\.tsx?$/.test(f)) continue;
       const src = readFileSync(`src/${f}`, "utf8");
       for (const m of src.matchAll(
-        /(?<![\w:-])(?:hover:|peer-checked:|backdrop:)?bg-(?:accent|danger|warning|success|info|demo|fg|muted|coal)\/(?:\d+|\[[\d.]+\])/g,
+        /(?<![\w:-])(?:hover:|peer-checked:|backdrop:)?bg-(?:accent|demo|fg|muted|coal)\/(?:\d+|\[[\d.]+\])/g,
       ))
         used.add(m[0]);
     }
-    expect(used.size).toBeGreaterThan(30);
+    expect(used.size).toBeGreaterThan(15);
     expect([...used].filter((c) => !css.includes(`[class~="${c}"]`))).toEqual([]);
+    // Les quatre fonds d'état sont écrits en dur dans le thème : leur teinte pâle est calculée à la construction, pour tous.
+    const theme = readFileSync("src/app/globals.css", "utf8");
+    for (const c of ["danger", "warning", "success", "info"])
+      expect(theme).toMatch(new RegExp(`--background-color-${c}: #[0-9a-f]{6};`));
   });
 });
 
@@ -57,7 +61,7 @@ describe("teintes de secours", () => {
   };
   it("sont demandées par un ancien Safari seulement", () => {
     expect(demande(true)).toEqual([]);
-    expect(demande(false)).toEqual(["/brand/teintes-anciennes.css?v=2"]);
+    expect(demande(false)).toEqual(["/brand/teintes-anciennes.css?v=3"]);
   });
 });
 

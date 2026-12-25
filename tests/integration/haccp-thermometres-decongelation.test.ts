@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
@@ -192,6 +192,24 @@ describe("vérification mensuelle des thermomètres", () => {
     expect(n).toHaveLength(1);
     expect(n[0]!.title).toMatch(/Sonde cuisine/);
     expect(n[0]!.readAt).toBeNull();
+    // Un deuxième thermomètre à vérifier trois jours après : un seul rappel non lu, qui nomme les deux (C16-141).
+    const T = schema.haccpThermometers;
+    const { id } = await addThermometer(A.ctx, { establishmentId: est, name: "Sonde bar" });
+    await db
+      .update(T)
+      .set({ createdAt: day("2026-10-01") })
+      .where(eq(T.id, id));
+    expect(await runThermometerReminders(new Date(NOW.getTime() + 3 * 86_400_000))).toBe(1);
+    const unread = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.kind, "thermometre_a_verifier"), isNull(schema.notifications.readAt)));
+    expect(unread).toHaveLength(1);
+    expect(unread[0]!.body).toMatch(/Sonde bar .*Sonde cuisine |Sonde cuisine .*Sonde bar /);
+    await db.delete(schema.notifications).where(eq(schema.notifications.id, unread[0]!.id));
+    await db.delete(T).where(eq(T.id, id));
+    await db.update(T).set({ lastReminderAt: NOW }).where(eq(T.id, sonde));
+    await db.update(schema.notifications).set({ readAt: null }).where(eq(schema.notifications.id, n[0]!.id));
   });
 
   it("conforme : à jour un mois ; hors tolérance sans action refusé", async () => {

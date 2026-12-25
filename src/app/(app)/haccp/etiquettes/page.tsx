@@ -21,7 +21,7 @@ import {
 } from "@/lib/haccp/kitchen-labels";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { Pager } from "@/components/ui/pager";
@@ -163,6 +163,7 @@ export default async function LabelsPage({
               <input type="hidden" name="e" value={est.id} />
               <input
                 name="q"
+                {...SEARCH_INPUT}
                 defaultValue={q}
                 maxLength={60}
                 aria-label="Rechercher un produit ou un lot"

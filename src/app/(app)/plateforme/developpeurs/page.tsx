@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
-import { BookOpen, ExternalLink } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
-import { loadCodeMap, repoUrl, type CodeMeasures } from "@/lib/platform/code-map";
+import { docGroups, loadCodeMap, repoUrl, type CodeMeasures } from "@/lib/platform/code-map";
 import { QUALITY_AXES, QUALITY_EVALUATIONS, QUALITY_NEXT, qualityScore } from "@/lib/platform/quality";
 import { Alert, Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr } from "../tabs";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Développeurs");
@@ -13,7 +14,6 @@ export const dynamic = "force-dynamic";
 
 const nf = new Intl.NumberFormat("fr-FR");
 const dayFr = (d: string) => new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
-const MISSING = "Donnée manquante";
 
 /** Point d'entrée d'un développeur qui découvre le projet (dans l'ordre de lecture). */
 const START: { path: string; title: string; why: string }[] = [
@@ -101,7 +101,22 @@ export default async function PlatformDevelopersPage() {
               ? `Prochaines étapes : ${QUALITY_NEXT.map((n) => `${n.lot} (visé ${n.target})`).join(", ")}.`
               : "Les 6 lots de l'audit sont faits."}
           </p>
-          <div className="overflow-x-auto">
+          {/* Au téléphone, le tableau cachait les notes à droite : une ligne par axe, sa note au bout. */}
+          <ul className="divide-y divide-border sm:hidden" data-quality-phone>
+            {QUALITY_AXES.map((a) => (
+              <li key={a.key} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 text-sm font-medium">
+                  {a.label}
+                  <span className="block text-xs font-normal text-muted">{a.measure}</span>
+                </span>
+                <span className="shrink-0 text-right text-sm font-semibold tabular-nums">
+                  {nf.format(last.scores[a.key])}/10
+                  <span className="block text-xs font-normal text-muted">audit {nf.format(first.scores[a.key])}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="overflow-x-auto max-sm:hidden">
             <table className={tableClass}>
               <caption className="sr-only">Note par axe, avant et après les corrections</caption>
               <thead>
@@ -139,37 +154,31 @@ export default async function PlatformDevelopersPage() {
         </Card>
 
         {!map && (
-          <Alert tone="warning" title="Carte du code : donnée manquante">
-            Elle est produite au build de l&apos;image de production. En local : <code>pnpm code:map</code> à la racine
-            du projet.
+          <Alert tone="warning" title="Mesures et carte du code : donnée manquante">
+            Elles sont produites au build de l&apos;image de production. En local : <code>pnpm code:map</code> à la
+            racine du projet.
           </Alert>
         )}
 
-        <Card data-measures>
-          <CardTitle
-            hint={
-              map
-                ? `Mesuré sur la version en ligne v${map.version}, le ${dateTimeFr(new Date(map.generatedAt))}.`
-                : MISSING
-            }
-          >
-            Mesures du code
-          </CardTitle>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {MEASURES.map(([k, label, better]) => (
-              <div key={k} className="rounded-xl border border-border bg-surface p-3">
-                <dt className="text-meta text-muted">{label}</dt>
-                <dd className="mt-1 text-lg font-semibold tabular-nums">
-                  {map ? nf.format(map.measures[k]) : <span className="text-sm font-normal text-muted">{MISSING}</span>}
-                </dd>
-                {better && <dd className="text-xs text-muted">plus bas = mieux</dd>}
-              </div>
-            ))}
-          </dl>
-        </Card>
-
         {map && (
           <>
+            <Card data-measures>
+              <CardTitle
+                hint={`Mesuré sur la version en ligne v${map.version}, le ${dateTimeFr(new Date(map.generatedAt))}.`}
+              >
+                Mesures du code
+              </CardTitle>
+              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+                {MEASURES.map(([k, label, better]) => (
+                  <div key={k} className="rounded-xl border border-border bg-surface p-3">
+                    <dt className="text-meta text-muted">{label}</dt>
+                    <dd className="mt-1 text-lg font-semibold tabular-nums">{nf.format(map.measures[k])}</dd>
+                    {better && <dd className="text-xs text-muted">plus bas = mieux</dd>}
+                  </div>
+                ))}
+              </dl>
+            </Card>
+
             <Card data-code-map>
               <CardTitle hint="Chaque bloc du dépôt, son rôle et sa taille (lignes).">Carte du code</CardTitle>
               <ul className="grid gap-3">
@@ -180,14 +189,17 @@ export default async function PlatformDevelopersPage() {
                       <p className="text-meta text-muted">{a.paths.join(" · ")}</p>
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <div className="h-3 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                        <div
+                          className="h-3 flex-1 basis-full sm:basis-auto overflow-hidden rounded-full bg-surface-2"
+                          aria-hidden
+                        >
                           <div
                             className="h-full rounded-full bg-accent/80"
                             style={{ width: `${Math.max(1, (a.lines / maxArea) * 100)}%` }}
                           />
                         </div>
-                        <span className="w-40 text-right text-meta tabular-nums text-muted">
+                        <span className="whitespace-nowrap sm:w-48 sm:text-right text-meta tabular-nums text-muted">
                           {nf.format(a.files)} fichiers · {nf.format(a.lines)} l.
                         </span>
                       </div>
@@ -201,37 +213,39 @@ export default async function PlatformDevelopersPage() {
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
                 <CardTitle hint="Dossiers de src/app/(app), du plus gros au plus petit.">Modules (écrans)</CardTitle>
-                <div className="max-h-112 overflow-auto">
-                  <table className={tableClass}>
-                    <caption className="sr-only">Taille de chaque module</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">URL</th>
-                        <th scope="col" className="text-right">
-                          Pages
-                        </th>
-                        <th scope="col" className="text-right">
-                          Fichiers
-                        </th>
-                        <th scope="col" className="text-right">
-                          Lignes
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {map.modules.map((m) => (
-                        <tr key={m.path}>
-                          <td>
-                            <code>{m.path}</code>
-                          </td>
-                          <td className="text-right tabular-nums">{m.pages}</td>
-                          <td className="text-right tabular-nums">{m.files}</td>
-                          <td className="text-right tabular-nums">{nf.format(m.lines)}</td>
+                <PhoneFold label={`Voir les ${map.modules.length} modules`}>
+                  <div className="max-h-112 overflow-auto">
+                    <table className={tableClass}>
+                      <caption className="sr-only">Taille de chaque module</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">URL</th>
+                          <th scope="col" className="text-right">
+                            Pages
+                          </th>
+                          <th scope="col" className="text-right">
+                            Fichiers
+                          </th>
+                          <th scope="col" className="text-right">
+                            Lignes
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {map.modules.map((m) => (
+                          <tr key={m.path}>
+                            <td>
+                              <code>{m.path}</code>
+                            </td>
+                            <td className="text-right tabular-nums">{m.pages}</td>
+                            <td className="text-right tabular-nums">{m.files}</td>
+                            <td className="text-right tabular-nums">{nf.format(m.lines)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </PhoneFold>
               </Card>
               <Card>
                 <CardTitle hint="Les plus gros fichiers de src/lib/services : premiers candidats au découpage (lot 4).">
@@ -272,39 +286,39 @@ export default async function PlatformDevelopersPage() {
               <CardTitle hint="Racine : documents de travail quotidiens. docs/ : produit, règles, exploitation, suivi.">
                 Documentation ({map.docs.length})
               </CardTitle>
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <caption className="sr-only">Documents du dépôt</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Document</th>
-                      <th scope="col">Fichier</th>
-                      <th scope="col" className="text-right">
-                        Lignes
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {map.docs.map((d) => (
-                      <tr key={d.path}>
-                        <td>{d.title}</td>
-                        <td>
-                          <a
-                            className="inline-flex items-center gap-1 text-accent hover:underline"
-                            href={repoUrl(d.path)}
-                            target="_blank"
-                            rel="noreferrer"
+              <PhoneFold label={`Voir les ${map.docs.length} documents`}>
+                <div className="grid gap-6">
+                  {docGroups(map.docs).map(([folder, docs]) => (
+                    <section key={folder}>
+                      <h3 className="text-sm font-semibold">
+                        {folder} <span className="font-normal text-muted">({docs.length})</span>
+                      </h3>
+                      <ul className="mt-1 grid gap-x-8 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                        {docs.map((d) => (
+                          <li
+                            key={d.path}
+                            className="flex items-baseline justify-between gap-3 border-t border-border py-1.5"
                           >
-                            <code>{d.path}</code>
-                            <ExternalLink className="size-3" aria-hidden />
-                          </a>
-                        </td>
-                        <td className="text-right tabular-nums">{nf.format(d.lines)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                            <a
+                              className="inline-block min-w-0 break-words text-accent hover:underline pointer-coarse:py-2"
+                              href={repoUrl(d.path)}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={d.path}
+                            >
+                              {d.title}
+                              <span className="block font-mono text-xs text-muted">{d.path.split("/").at(-1)}</span>
+                            </a>
+                            <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted">
+                              {nf.format(d.lines)} l.
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
+              </PhoneFold>
             </Card>
           </>
         )}

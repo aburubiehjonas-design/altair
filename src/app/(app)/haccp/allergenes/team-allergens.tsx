@@ -129,10 +129,10 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
                           ? "border-warning/40"
                           : "border-border"
                         : st === "contient"
-                          ? "border-danger/40 bg-danger/[0.05]"
+                          ? "border-danger/40 bg-danger/5"
                           : st === "convient"
-                            ? "border-success/40 bg-success/[0.05]"
-                            : "border-warning/40 bg-warning/[0.05]",
+                            ? "border-success/40 bg-success/5"
+                            : "border-warning/40 bg-warning/5",
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">

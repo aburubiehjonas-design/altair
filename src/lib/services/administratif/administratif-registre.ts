@@ -131,8 +131,7 @@ export async function safetyRegister(
     accidents: accidents && (await withStops(ctx, accidents, dbx)),
     // Années dont la conservation est finie : proposées à l'effacement, jamais effacées toutes seules.
     accidentsToErase: accidents ? await accidentsToErase(ctx, establishmentId, today, dbx) : 0,
-    // Rappel du délai de 48 heures : une date, jamais la personne (C06-151).
-    toDeclare: accidents && (await hasRh(ctx, dbx)) ? await declareReminder(ctx, establishmentId, today, dbx) : [],
+    toDeclare: accidents && (await hasRh(ctx, dbx)) ? await declareReminders(ctx, establishmentId, today, dbx) : [],
     duerpBefore: await duerpBeforeAccident(ctx, establishmentId, accidents, today, dbx),
   };
 }
@@ -148,7 +147,7 @@ async function hasRh(ctx: AccessContext, dbx: DB): Promise<boolean> {
  * Rappel du délai de 48 heures : jamais la personne (C06-151). La date se lit avec le droit sur les motifs d'absence : à côté du
  * planning, elle dirait pourquoi la personne notée « Absent » ce jour-là ne travaille pas (C13-143).
  */
-async function declareReminder(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+async function declareReminders(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
   const stops = await stopsToDeclare(ctx.organizationId, establishmentId, new Date(), today, dbx);
   return stops.map((s) => ({ ...s, on: seesAbsenceReason(ctx) ? s.on : null }));
 }

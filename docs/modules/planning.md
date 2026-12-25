@@ -11,7 +11,7 @@ Fiche relevée dans le code le 19/12/2026 (v0.622, audit d'architecture ARC-05).
 
 ## Services
 
-`src/lib/services/team/auto-planning.ts`, `src/lib/services/team/planning-notices.ts`, `src/lib/services/team/planning-signatures.ts`, `src/lib/services/team/planning-strip.ts`, `src/lib/services/team/planning.ts`
+`src/lib/services/team/auto-planning.ts`, `src/lib/services/team/planning-commun.ts`, `src/lib/services/team/planning-cumuls.ts`, `src/lib/services/team/planning-export-mois.ts`, `src/lib/services/team/planning-impression.ts`, `src/lib/services/team/planning-notices.ts`, `src/lib/services/team/planning-rapide.ts`, `src/lib/services/team/planning-remplacant.ts`, `src/lib/services/team/planning-retablir.ts`, `src/lib/services/team/planning-semaine.ts`, `src/lib/services/team/planning-signatures.ts`, `src/lib/services/team/planning-strip.ts`, `src/lib/services/team/planning-validation.ts`, `src/lib/services/team/planning.ts`
 
 ## Tables
 

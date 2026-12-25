@@ -3,16 +3,10 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  createDefaultServices,
-  createReservation,
-  dayAgenda,
-  getReminderSettings,
-  getReservation,
-  saveSelfCancelSettings,
-  searchReservations,
-  weekAgenda,
-} from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation, getReservation, searchReservations } from "@/lib/services/reservations/reservations";
+import { dayAgenda, weekAgenda } from "@/lib/services/reservations/reservations-agenda";
+import { getReminderSettings, saveSelfCancelSettings } from "@/lib/services/reservations/reservations-salle";
 import {
   SELF_CANCEL_REASON,
   SelfServiceError,

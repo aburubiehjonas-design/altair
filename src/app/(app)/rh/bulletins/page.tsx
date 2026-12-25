@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { deMois } from "@/lib/home/dates";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
@@ -229,8 +230,8 @@ export default async function RhPayslipsPage({
           <p className="text-sm text-muted">Aucun salarié dans les variables envoyées.</p>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
+            <div className="@container overflow-x-auto">
+              <table className={cn(tableClass, "@max-lg:table-cartes")}>
                 <thead>
                   <tr>
                     <th>Salarié</th>
@@ -259,7 +260,7 @@ export default async function RhPayslipsPage({
                           {VERDICT[r.verdict].label}
                         </span>
                       </td>
-                      <td className="text-sm">
+                      <td className="col-span-full text-sm">
                         {!r.items.length ? (
                           <span className="text-muted">
                             {r.verdict === "illisible"
@@ -301,7 +302,7 @@ export default async function RhPayslipsPage({
           <p className="text-sm text-muted">Aucun dépôt pour l&apos;instant.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-batches>
+            <PhoneTable className={tableClass} data-batches>
               <thead>
                 <tr>
                   <th>Fichier</th>
@@ -331,7 +332,7 @@ export default async function RhPayslipsPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

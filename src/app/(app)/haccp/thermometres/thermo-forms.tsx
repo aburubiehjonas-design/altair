@@ -157,7 +157,7 @@ function CheckSheet({
         </button>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
-        <ol className="space-y-1.5 rounded-2xl bg-sky-500/[0.07] p-4 text-sm">
+        <ol className="space-y-1.5 rounded-2xl bg-sky-500/7 p-4 text-sm">
           {ICE_BATH_STEPS.map((t, i) => (
             <li key={i} className="flex gap-2">
               <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sky-600 text-xs font-bold text-white">

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Camera, Check, Ellipsis, Milk, Package, Plus, Snowflake, Trash2, X } from "lucide-react";
 import { createReceptionAction } from "../actions";
-import { Alert } from "@/components/ui/primitives";
+import { Alert, CODE_INPUT, NAME_INPUT } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -476,6 +476,7 @@ function ReceptionFields({
           <div className="flex gap-2">
             <input
               id="rc-bl"
+              {...CODE_INPUT}
               className={big}
               value={deliveryNote}
               onChange={(e) => setDeliveryNote(e.target.value)}
@@ -557,6 +558,7 @@ function ReceptionFields({
             <input
               className={`mt-2 ${big}`}
               aria-label="Nom du nouveau fournisseur"
+              {...NAME_INPUT}
               value={newSupplier}
               onChange={(e) => setNewSupplier(e.target.value)}
               placeholder="Nom du fournisseur"

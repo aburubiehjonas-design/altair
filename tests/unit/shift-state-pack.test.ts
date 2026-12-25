@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { packShiftStates, unpackShiftStates } from "@/lib/team/shift-state-pack";
-import type { ShiftState } from "@/lib/services/team/planning";
+import type { ShiftState } from "@/lib/services/team/planning-retablir";
 
 const base: ShiftState = {
   id: "s1",

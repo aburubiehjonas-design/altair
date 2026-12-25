@@ -140,6 +140,9 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       await p.getByRole("link", { name: "Connecter", exact: true }).first().click();
       await p.locator("[data-cashpad-connection]").waitFor();
       await p.locator("[data-cashpad-guide]").waitFor();
+      // C07-101 : un lien vers un compte ouvre sa ligne, sans clic de plus.
+      await p.goto(BASE + "/administration/connexions#cx-google");
+      await p.locator('details[open][data-connection="google"]').waitFor();
       // Réglages › Connexions : ligne Cashpad « À relier » qui mène à Ventes › Caisse Cashpad.
       await p.goto(BASE + "/administration/connexions");
       await p.locator('[data-connection="cashpad"]').getByText("À relier").waitFor();

@@ -89,7 +89,11 @@ export function PhoneTable({
     );
   return (
     <div className="@container">
-      <table className={cn(className, stepOf(columns.length, roomy ? 1 : compact ? -1 : 0))} data-phone-cards {...rest}>
+      <table
+        className={cn(className, stepOf(columns.length, roomy ? 1 : compact ? -1 : 0))}
+        data-phone-cards={compact ? "compact" : true}
+        {...rest}
+      >
         {elements(children).map((p) => withLabels(p, columns))}
       </table>
     </div>

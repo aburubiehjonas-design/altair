@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSessions, compareWithPlan, planGaps } from "@/lib/team/clock";
+import { buildSessions, compareWithPlan, lateLabel, planGaps } from "@/lib/team/clock";
 
 const at = (iso: string) => new Date(iso);
 const shift = { startTime: "11:00", endTime: "15:00", breakMinutes: 0 };
@@ -130,5 +130,21 @@ describe("coupure et service de nuit (audit RH 23/12)", () => {
       { kind: "out", at: new Date("2026-11-29T06:00:00+01:00") },
     ]).sessions;
     expect(compareWithPlan([night], s, new Date("2026-11-29T10:00:00+01:00"), day)).toEqual([]);
+  });
+
+  it("page Pointeuse : en retard pendant le service, pas pointé après, rien avant (C02-162, C02-172)", () => {
+    const D = "2026-11-28";
+    const midi = { startTime: "11:00", endTime: "15:00", breakMinutes: 0 };
+    const soir = { startTime: "19:00", endTime: "00:30", breakMinutes: 0 };
+    const label = (shifts: (typeof midi)[], hour: string, s: ReturnType<typeof buildSessions>["sessions"] = []) =>
+      lateLabel(planGaps(shifts, s, at(`${hour}:00+01:00`), D));
+    expect(label([midi], `${D}T11:04`)).toBeNull();
+    expect(label([midi], `${D}T11:30`)).toBe("En retard");
+    expect(label([midi], `${D}T18:00`)).toBe("Pas pointé");
+    expect(label([soir], "2026-11-29T00:10")).toBe("En retard");
+    expect(label([soir], "2026-11-29T00:40")).toBe("Pas pointé");
+    expect(label([], `${D}T18:00`)).toBeNull();
+    const { sessions } = buildSessions([{ kind: "in", at: at(`${D}T11:20:00+01:00`) }]);
+    expect(label([midi], `${D}T11:30`, sessions)).toBeNull();
   });
 });
