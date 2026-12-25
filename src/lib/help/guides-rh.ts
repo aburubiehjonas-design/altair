@@ -95,7 +95,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     href: "/planning/signatures",
     open: "Envoyer à signer",
     needs: ["team.manage"],
-    words: ["signature", "signer", "heures", "preuve", "émargement"],
+    words: ["signature", "signer", "heures", "preuve", "émargement", "planning à signer"],
     pages: ["/planning", "/rh/presence"],
   },
   {
@@ -113,6 +113,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Nouveau salarié",
     needs: ["team.manage"],
     words: [
+      "faire un CDD",
       "carte vitale",
       "numéro de sécu",
       "salarié revient",
@@ -212,6 +213,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "invitation",
       "application",
       "mot de passe salarié",
+      "planning sur son téléphone",
     ],
     pages: ["/equipe/*"],
   },
@@ -246,6 +248,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Équipe",
     needs: ["team.view", "team.manage"],
     words: [
+      "arrêter un contrat",
       "abandon de poste",
       "solde de tout compte",
       "certificat de travail",
@@ -440,6 +443,9 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Émargement",
     needs: ["clock.manage"],
     words: [
+      "badge n'a pas marché",
+      "il manque des heures",
+      "manque deux heures",
       "pointage incomplet",
       "ajouter un pointage oublié",
       "valider la journée",
@@ -596,7 +602,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
       "Une action de prévention est faite ? Touchez « Terminée » dans « Actions à mener ».",
     ],
-    tip: "Le document unique est obligatoire dès le premier salarié.",
+    tip: "Le document unique est obligatoire dès le premier salarié. Votre équipe ouvre la dernière version publiée dans Mon espace, Documents.",
     href: "/rh/duerp",
     open: "Document unique",
     needs: ["compliance.view", "compliance.manage"],
@@ -877,6 +883,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "modulation",
       "heures en trop",
       "trop d'heures",
+      "heures sup de la semaine",
     ],
     pages: ["/planning/bande-heures"],
   },
@@ -924,6 +931,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "accepter les pointages",
       "accepter plusieurs pointages",
       "pointage en attente",
+      "pointeuse sans réseau",
+      "pointeuse a perdu le réseau",
     ],
   },
   {

@@ -5,6 +5,7 @@
  * pointages et contrats, charges) : aucune saisie dans cette vue, sauf les paramètres de l'impôt (repli à valider par
  * l'expert-comptable). Ce n'est ni le résultat comptable (Pennylane) ni l'impôt déclaré.
  */
+import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { z } from "zod";
@@ -49,6 +50,7 @@ import {
   type OperatingInputs,
 } from "@/lib/services/steering/reporting";
 import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
+import { souffleur } from "@/lib/web/souffleur";
 import { TtlCache } from "@/lib/cache/ttl";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -403,6 +405,7 @@ export async function getProfitBreakdown(
       if (before && dayDiff(before, p.from) <= 60) from = p.from;
     }
     const covered: Period = { from, to };
+    await auTourSuivant();
     const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail, { amountOnly: true });
     if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
     return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);
@@ -457,12 +460,21 @@ export async function getProfitBreakdown(
     );
   };
 
-  const rows: ProfitRow[] = buckets.map((b, i) => ({
-    ...b,
-    line: lineFor(cur, b.period, "current"),
-    compare:
-      prev && bucketComps[i] ? { period: bucketComps[i]!, line: lineFor(prev, bucketComps[i]!, "previous") } : null,
-  }));
+  // Une année de tranches se calcule d'un trait : entre deux, le serveur répond aux autres personnes (C12-115).
+  const souffle = souffleur();
+  const rows: ProfitRow[] = [];
+  for (const [i, b] of buckets.entries()) {
+    await souffle();
+    const line = lineFor(cur, b.period, "current");
+    await souffle();
+    rows.push({
+      ...b,
+      line,
+      compare:
+        prev && bucketComps[i] ? { period: bucketComps[i]!, line: lineFor(prev, bucketComps[i]!, "previous") } : null,
+    });
+  }
+  await souffle();
   const total: ProfitRow =
     granularity === "hour"
       ? rows[0]!

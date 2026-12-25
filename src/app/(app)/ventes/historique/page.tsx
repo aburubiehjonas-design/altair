@@ -58,7 +58,7 @@ function DetailTable({
   return (
     <Card>
       <CardTitle>{title}</CardTitle>
-      <div className="mt-3 max-h-[28rem] overflow-auto">
+      <div className="mt-3 max-h-112 overflow-auto">
         <PhoneTable className={tableClass} data-history-detail={testid}>
           <thead>
             <tr>

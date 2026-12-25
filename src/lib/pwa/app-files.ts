@@ -32,7 +32,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/marketing\/[^/]+\/sms$/,
   /^\/menus\/importer\/modele$/,
   /^\/mes-fichiers\/[^/]+$/,
-  /^\/moi\/document$/,
+  /^\/moi\/document(-unique)?$/,
   /^\/mon-planning\/agenda$/,
   /^\/planning\/(export-mois|pdf)$/,
   /^\/plateforme\/(base-de-donnees\/cube\/export|chiffres\/export|notoriete\/google-ads\/fichier)$/,

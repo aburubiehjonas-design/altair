@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { moveRecipeDosesUnchecked } from "./recipe-doses";
@@ -933,7 +934,26 @@ export async function purchasedQuantitiesUnchecked(
   sinceExcl: string,
   toIncl: string,
   dbx: DB = defaultDb,
-) {
+): Promise<PurchasedQuantities> {
+  return dbx === defaultDb
+    ? purchasedQuantitiesMemo(ctx.organizationId, [...establishmentIds].sort().join(","), sinceExcl, toIncl)
+    : readPurchasedQuantities(ctx.organizationId, establishmentIds, sinceExcl, toIncl, dbx);
+}
+
+type PurchasedQuantities = { quantity: ReadonlyMap<string, D>; first: ReadonlyMap<string, string> };
+
+/** Une seule lecture par page : hausses de prix et comparaison des fournisseurs demandent la même année d'achats. */
+const purchasedQuantitiesMemo = cache((org: string, ests: string, sinceExcl: string, toIncl: string) =>
+  readPurchasedQuantities(org, ests ? ests.split(",") : [], sinceExcl, toIncl, defaultDb),
+);
+
+async function readPurchasedQuantities(
+  organizationId: string,
+  establishmentIds: string[],
+  sinceExcl: string,
+  toIncl: string,
+  dbx: DB,
+): Promise<PurchasedQuantities> {
   const quantity = new Map<string, D>(),
     first = new Map<string, string>();
   if (!establishmentIds.length) return { quantity, first };
@@ -958,7 +978,7 @@ export async function purchasedQuantitiesUnchecked(
         .innerJoin(I, eq(I.id, IL.invoiceId))
         .where(
           and(
-            eq(I.organizationId, ctx.organizationId),
+            eq(I.organizationId, organizationId),
             inArray(I.establishmentId, establishmentIds),
             isNull(I.cancelledAt),
             lte(I.invoiceDate, toIncl),
@@ -982,7 +1002,7 @@ export async function purchasedQuantitiesUnchecked(
         .innerJoin(O, eq(O.id, OL.orderId))
         .where(
           and(
-            eq(O.organizationId, ctx.organizationId),
+            eq(O.organizationId, organizationId),
             inArray(O.establishmentId, establishmentIds),
             eq(O.status, "received"),
             lte(O.receivedDate, toIncl),

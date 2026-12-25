@@ -136,7 +136,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
                                     Voir
                                   </a>
                                 </td>
-                                <td className="max-w-[22rem] text-xs text-muted">{p.excerpt || "(aucun texte)"}</td>
+                                <td className="max-w-88 text-xs text-muted">{p.excerpt || "(aucun texte)"}</td>
                                 <td className={cn("text-xs font-semibold", TONE[p.reason as PageMatchReason])}>
                                   {MATCH_REASON_LABEL[p.reason as PageMatchReason] ?? p.reason}
                                 </td>

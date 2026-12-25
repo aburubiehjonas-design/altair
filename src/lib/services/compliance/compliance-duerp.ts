@@ -9,7 +9,7 @@
  * - Le brouillon reste modifiable ; publier fige un instantané numéroté (duerp_versions, ajout seul en base) : l'historique
  *   demandé au §15.4 est donc conservé tel qu'il a été publié.
  */
-import { and, asc, desc, eq, gt, isNotNull, isNull, lte, max, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -35,6 +35,7 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DOUBLE_GESTE_SECONDES, dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { myEmployee } from "@/lib/services/team/my-employee";
 
 const U = schema.duerpUnits,
   R = schema.duerpRisks,
@@ -173,15 +174,17 @@ export async function duerpChangedSince(
 /**
  * Dernier accident du travail depuis la version publiée : accident bénin du registre, ou arrêt « accident du travail » noté
  * dans les absences. Seuls les bénins comptaient, les plus graves jamais (C06-139). La suite d'un même arrêt (trois jours
- * au plus après la fin du précédent) n'est pas un nouvel accident. Une date seulement : ni la personne ni les détails.
+ * au plus après la fin du précédent) n'est pas un nouvel accident. Le jour même de la publication, il compte s'il a été noté
+ * après elle (C06-150). Une date seulement : ni la personne ni les détails.
  */
 async function accidentSince(
   organizationId: string,
   establishmentId: string,
-  since: string,
+  published: Date,
   today: string,
   dbx: DB,
 ): Promise<string | null> {
+  const since = todayParis(published);
   const A = schema.accidentRecords,
     L = schema.absenceRequests,
     E = schema.employees;
@@ -195,7 +198,15 @@ async function accidentSince(
             eq(A.organizationId, organizationId),
             eq(A.establishmentId, establishmentId),
             isNull(A.cancelledAt),
-            gt(A.occurredOn, since),
+            or(
+              gt(A.occurredOn, since),
+              and(
+                eq(A.occurredOn, since),
+                gt(A.createdAt, published),
+                // Accident déjà noté avant la publication, puis corrigé : ce n'est pas un nouvel accident.
+                sql`not exists (select 1 from accident_records p where p.establishment_id = ${A.establishmentId} and p.occurred_on = ${A.occurredOn} and p.cancelled_at is not null and p.created_at <= ${published.toISOString()}::timestamptz)`,
+              ),
+            ),
           ),
         ),
     () =>
@@ -209,7 +220,7 @@ async function accidentSince(
             eq(E.establishmentId, establishmentId),
             eq(L.kind, "accident_travail"),
             eq(L.status, "acceptee"),
-            gt(L.startDate, since),
+            or(gt(L.startDate, since), and(eq(L.startDate, since), gt(L.createdAt, published))),
             lte(L.startDate, today),
             sql`not exists (select 1 from absence_requests p where p.employee_id = ${L.employeeId} and p.id <> ${L.id} and p.kind = 'accident_travail' and p.status = 'acceptee' and p.start_date < ${L.startDate} and p.end_date >= ${L.startDate} - 4)`,
           ),
@@ -266,7 +277,7 @@ export async function duerpReminders(
   ]);
   const publishedOn = last ? todayParis(last.at) : null;
   const old = duerpState(publishedOn, false, today) === "a_relire";
-  const accident = publishedOn ? await accidentSince(organizationId, establishmentId, publishedOn, today, dbx) : null;
+  const accident = last ? await accidentSince(organizationId, establishmentId, last.at, today, dbx) : null;
   const touched = !work?.kept ? null : unit?.touched && unit.touched > work.touched! ? unit.touched : work.touched;
   const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
   const draft = !left ? null : !last ? ("jamais" as const) : touched > last.at && !old ? ("modifie" as const) : null;
@@ -747,6 +758,22 @@ export async function getDuerpVersion(
     versionNo === "latest" ? undefined : eq(V.versionNo, versionNo),
   );
   const [row] = await dbx.select().from(V).where(where).orderBy(desc(V.versionNo)).limit(1);
+  return row ?? null;
+}
+
+/**
+ * Dernière version publiée pour le salarié connecté : le document unique est tenu à la disposition de l'équipe (art. R4121-4),
+ * dans Mon espace. Jamais le brouillon ; rien pour une personne partie, qui le demande à la direction (C06-149).
+ */
+export async function myDuerpVersion(ctx: AccessContext, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me || me.archivedAt) return null;
+  const [row] = await dbx
+    .select()
+    .from(V)
+    .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, me.establishmentId)))
+    .orderBy(desc(V.versionNo))
+    .limit(1);
   return row ?? null;
 }
 

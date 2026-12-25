@@ -135,7 +135,7 @@ export async function sendPhotoToListing(
   if (!m) throw introuvable();
   const image = await photoImage(ctx.organizationId, m.id, dbx);
   if (!image || image.data.length < LISTING_PHOTO_MIN_BYTES)
-    throw new ListingPhotoError("Photo trop petite pour Google : 250 × 250 pixels et 10 Ko au moins.");
+    throw new ListingPhotoError("Photo trop petite ou incomplète : Google demande 250 × 250 pixels et 10 Ko au moins.");
 
   // Réservation : un double appui, ou deux personnes en même temps, n'envoient la photo qu'une fois.
   const values = {

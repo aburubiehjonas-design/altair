@@ -7,6 +7,7 @@ import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
 import { mySpacePage } from "@/components/help/open";
 import { HelpSearch } from "@/components/help/search-box";
+import { UnknownWords } from "@/components/help/unknown-words";
 import { GuideSteps } from "@/components/help/steps";
 import { buttonClass } from "@/components/ui/primitives";
 import { BackLink } from "@/components/team/my-space/back-link";
@@ -71,6 +72,7 @@ export default async function MyHelpPage({
       )}
       {guides.length > 0 && (
         <section aria-label="Guides">
+          {hits && <UnknownWords words={hits.unknown} />}
           {here.length > 0 && <h2 className="mb-2 text-body font-bold text-fg">Tous les autres guides</h2>}
           <div className={box} data-my-help>
             {list(guides)}

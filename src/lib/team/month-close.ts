@@ -123,6 +123,8 @@ export type CheckInput = {
   pendingClock: number;
   /** Arrivée pointée sans départ, journée non validée (RH-16) : ces heures ne comptent pas. */
   incompleteClock?: { name: string; days: string[] }[];
+  /** Validé « non venu » alors que l'arrivée est pointée : 0 heure comptée (C02-152). */
+  absentClocked?: { name: string; days: string[] }[];
   noShows: { name: string; count: number }[];
   withoutContract: { id: string; name: string }[];
   withoutHours: { id: string; name: string }[];
@@ -193,6 +195,21 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
           ", ",
         )}${incomplete.length > 6 ? ` et ${pluriel(incomplete.length - 6, "autre")}` : ""} : départ non pointé, heures non comptées`,
       href: `/pointeuse/emargement${e}&d=${incomplete.flatMap((x) => x.days).sort()[0]}`,
+      action: "Émargement",
+    });
+  const absentClocked = (i.absentClocked ?? []).filter((x) => x.days.length);
+  if (absentClocked.length)
+    out.push({
+      key: "absent-pointe",
+      severity: "rouge",
+      title: "Marqué absent, mais pointé",
+      detail: `${absentClocked
+        .slice(0, 6)
+        .map((x) => `${x.name} (${x.days.map(fr).join(", ")})`)
+        .join(
+          ", ",
+        )}${absentClocked.length > 6 ? ` et ${pluriel(absentClocked.length - 6, "autre")}` : ""} : aucune heure comptée. Corrigez l'absence si la personne est venue`,
+      href: `/pointeuse/emargement${e}&d=${absentClocked.flatMap((x) => x.days).sort()[0]}`,
       action: "Émargement",
     });
   if (i.withoutContract.length)
