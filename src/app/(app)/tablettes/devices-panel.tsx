@@ -40,7 +40,7 @@ export async function DevicesPanel({
     "h-10 rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs disabled:opacity-50";
   return (
     <>
-      <div className="max-w-xl">
+      <div className="lg:max-w-2xl">
         <Card>
           <CardTitle>Ajouter un appareil</CardTitle>
           <PairingForm action={addDeviceAction} hidden={{ establishmentId, mode }} submit="Créer le code d'appairage">
