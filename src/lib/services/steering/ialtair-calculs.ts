@@ -892,18 +892,32 @@ async function partJours(d: Demande, c: De<"part_jours">): Promise<Bloc> {
   });
 }
 
+/** Ces ventes en nombre de couverts, au ticket HT de la période lue ; rien si la caisse ne transmet pas les couverts. */
+function enCouverts(ca: Money, r: Awaited<ReturnType<typeof profitability>>["result"]): string | null {
+  if (absent(r.covers) || absent(r.revenueHt) || !toDecimal(r.revenueHt.value!).gt(0)) return null;
+  const n = ca.amount.times(toDecimal(r.covers.value!)).div(toDecimal(r.revenueHt.value!));
+  return n.gt(0)
+    ? n
+        .toDecimalPlaces(0, D.ROUND_UP)
+        .toString()
+        .replace(/\B(?=(\d{3})+$)/g, " ")
+    : null;
+}
+
 /** « Combien de CA pour financer un salaire de 2 500 € ? » : la dépense, divisée par ce que laissent 100 € de ventes. */
 async function financer(d: Demande, c: Omit<De<"financer">, "genre">, dont?: string): Promise<Bloc> {
   const p = moisFini(d);
-  const { breakEven } = await profitability(d.ctx, d.ids, p.period, {});
+  const { breakEven, result: r } = await profitability(d.ctx, d.ids, p.period, {});
   const taux = breakEven.contributionMarginRate;
   const m = Money.of(c.montant);
   const connu = !absent(taux) && toDecimal(taux.value!).gt(0);
   const part = connu ? toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1) : null;
+  const ca = part ? Money.of(m.amount.div(part).toFixed(2)) : null;
+  const couverts = ca && enCouverts(ca, r);
   return blocChiffres("seuil", d, p, {
     titre: `Ventes pour financer ${formatEUR(m)}`,
-    texte: part
-      ? `${dont ?? ""}Il faut environ ${formatEUR(Money.of(m.amount.div(part).toFixed(2)))} HT de ventes ${dont ? "" : "en plus "}pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
+    texte: ca
+      ? `${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
       : `Je ne peux pas le calculer : il manque les ventes ou les achats de ${p.dit}.`,
     points: part
       ? [`Sur 100 € vendus en ${p.dit}, ${valeur(taux)} restaient après les marchandises et les commissions.`]
@@ -932,15 +946,11 @@ async function pourGagner(d: Demande, c: De<"gagner">): Promise<Bloc> {
         .add(Money.of(cible.amount.div(toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1)).toFixed(2)))
         .round()
     : null;
-  const servis = absent(r.covers) || absent(r.revenueHt) ? null : toDecimal(r.covers.value!);
-  const couverts =
-    ca && servis?.gt(0) && toDecimal(r.revenueHt.value!).gt(0)
-      ? ca.amount.times(servis).div(toDecimal(r.revenueHt.value!)).toDecimalPlaces(0, D.ROUND_UP).toString()
-      : null;
+  const couverts = ca && enCouverts(ca, r);
   return blocChiffres("seuil", d, p, {
     titre: `Ventes pour gagner ${formatEUR(cible)} en un mois`,
     texte: ca
-      ? `Il faut environ ${formatEUR(ca)} HT de ventes dans le mois${couverts ? `, soit ${couverts.replace(/\B(?=(\d{3})+$)/g, " ")} couverts` : ""}, avec les charges de ${p.dit}.`
+      ? `Il faut environ ${formatEUR(ca)} HT de ventes dans le mois${couverts ? `, soit ${couverts} couverts` : ""}, avec les charges de ${p.dit}.`
       : `Je ne peux pas le calculer : il manque des ventes, des achats ou des charges en ${p.dit}.`,
     points: ca
       ? [

@@ -129,6 +129,7 @@ import {
   tauxTva,
 } from "@/lib/ialtair/savoir";
 import { temperatureConseillee } from "@/lib/ialtair/froid";
+import { usageDemande } from "@/lib/ialtair/usages";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
 import { calculNomme, relance, relire, type Relance } from "@/lib/ialtair/relance";
@@ -509,6 +510,25 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
+  {
+    mots: /^(?:qu est ce que |qu est ce qu |quoi )?(?:j ai|on a|nous avons) (?:commande|passe comme commandes?)(?: quoi| combien)?(?= |$)(?!.* (?:chez|de|du|des) )|^(?:mes |les )?commandes? (?:passees?|envoyees?)(?= |$)/,
+    titre: "Commandes passées",
+    texte:
+      "Je ne liste pas ici ce que vous avez commandé. La page Commandes le montre, commande par commande, avec la date et le fournisseur.",
+    lien: { href: "/achats/commandes", label: "Ouvrir les commandes" },
+  },
+  {
+    mots: /(?<= |^)clients? (?:\w+ ){0,3}(?:reclame|demande|veut|voudrait|souhaite) (?:une |sa |la )(?:facture|note)(?= |$)|^(?:comment )?(?:faire (?:une )?facture (?:a |pour )(?:un |une |mon )?client|facturer (?:un |une |mon )?client)(?= |$)/,
+    titre: "Facture pour un client",
+    texte:
+      "La note ou la facture d'un repas se fait sur votre caisse, qui garde les données fiscales : ALTAIR ne la crée pas. Les factures à régler par vos clients sont dans la page Factures client, lue dans Pennylane.",
+  },
+  {
+    mots: /^(?:est ce que )?(?:mes |les )?salaires? (?:vont|va|devraient)(?: t)?(?: ils| il)? (?:augmenter|baisser|monter|diminuer|changer)(?= |$)/,
+    titre: "Salaires à venir",
+    texte:
+      "Je ne prévois pas l'évolution de vos salaires : elle dépend du planning, des contrats et du SMIC. Demandez « Masse salariale du mois », ou « Masse salariale le mois prochain » une fois le planning rempli.",
+  },
   {
     mots: /(?<= |^)ecarts? (?:d |de l |des )?inventaires?(?= |$)/,
     titre: "Écart d'inventaire",
@@ -1828,7 +1848,7 @@ export async function repondre(
   const motsEcrits = sansSites(normaliser(brut), tousSites);
   // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
   const pronom =
-    /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera|a ete|etait) (?:souvent |encore |toujours )?(?:la|present|absent|en (?:conge|repos|retard))|a pointe|travaille|bosse|commence|finit|arrive|vient)/;
+    /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera|a ete|etait) (?:souvent |encore |toujours )?(?:la|present|absent|en (?:conge|repos|retard))|a pointe|travaille|bosse|vient|(?:commence|finit|arrive)(?! (?:quand|a quelle heure)$))/;
   // « Heures de Yanis », puis « son contrat finit quand ? », « combien de repos ? » : toujours de lui.
   const sien =
     /^(?:et |quand finit |quand se termine )*(?:son |sa |ses |combien de (?:jours de )?)(contrat|planning|horaires|heures|retards|absences|conges|repos|visite medicale)( (?:finit|se termine|commence) quand| cette semaine| ce mois(?: ci)?| la semaine (?:derniere|prochaine))?$/.exec(
@@ -2197,6 +2217,7 @@ export async function repondre(
           vacancesScolaires(l.texte, today) ??
           temperatureConseillee(l.texte) ??
           tauxTva(l.texte) ??
+          usageDemande(l.texte) ??
           definir(l.texte));
   if (def) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
