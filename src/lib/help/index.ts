@@ -73,7 +73,7 @@ export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
 /** Mots vides d'une question tapée comme on parle : « comment je fais pour ajouter un frigo ? ». */
 const EMPTY = new Set(
   searchKey(
-    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
+    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y jai cest jarrive qu peux peut pouvoir pourrai pourra tout toute tous toutes temps toujours encore jamais deja vient viennent ete etait la-bas alors tres bien chose quelqu'un quelque tellement vraiment juste as avez avons ont sera ca lui eux nos vos notre votre rien besoin aimerais voudrais sais arrive arrivent",
   ).split(" "),
 );
 
@@ -92,9 +92,16 @@ const keyed = (o: Record<string, string>) =>
 const ALIASES = keyed({
   collègue: "associé associée manager directeur directrice gérant gérante responsable patron",
   salarié:
-    "employé employée serveur serveuse cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier apprenti apprentie stagiaire",
+    "employé employée serveur serveuse cheffe cuisto extra runner cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier apprenti apprentie stagiaire",
   pointage: "badger badgé badgeage pointé",
-  marchandise: "poisson viande légume fruit boisson vin bière pain café épicerie",
+  panne: "bruit chauffe fuit grince éteint disjoncte bouché bouchée courant électricité dégivre givre",
+  perte: "renversé jeté pourri moisi",
+  nuisible: "moucheron mouche fourmi",
+  groupe: "banquet séminaire mariage baptême anniversaire",
+  refroidissement: "refroidir refroidis",
+  facture: "ticket",
+  marchandise:
+    "tomate salade fromage beurre lait œuf farine huître soda bouteille cagette poisson viande légume fruit boisson vin bière pain café épicerie",
   départ: "virer viré licencier licencié démissionner démissionne partir parti part",
   absence: "malade absent absente",
   loyer: "crédit leasing",
@@ -106,19 +113,22 @@ const ALIASES = keyed({
 /** Verbes passe-partout : ils départagent deux guides, mais ne suffisent pas à en choisir un. */
 const VERBS = new Set(
   searchKey(
-    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle",
+    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle demande prendre prend recevoir reçois appeler",
   ).split(" "),
 );
 
 /** Mots pris en entier : début ou voisins d'un autre (« prime » n'est pas « primeur », « météo » n'est pas « métro ») : jamais complétés. */
 const WHOLE = new Set(["prime", "meteo", "retard", "pause", "repas"]);
 
-type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[] };
+const usefulWords = (key: string) => key.split(" ").filter((x) => x && !EMPTY.has(x));
+
+type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[]; groups: string[][] };
 const indexed = (title: string, words: readonly string[], body = ""): Indexed => ({
   title: searchKey(title).split(" "),
   words: words.map(searchKey).join(" ").split(" "),
   body: searchKey(body).split(" "),
   phrases: words.map(searchKey).filter((x) => x.includes(" ")),
+  groups: words.map((x) => usefulWords(searchKey(x))).filter((g) => g.length > 1),
 });
 
 /** Préparés une seule fois : sans cela, chaque lettre tapée relisait les mots de tous les guides (tour 15). */
@@ -129,10 +139,14 @@ const once = <T extends object>(x: T, make: (x: T) => Indexed): Indexed => {
   return d;
 };
 
-/** Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes. */
-function wordScore(x: string, d: Indexed): number {
+/**
+ * Trois lettres suffisent au mot en train d'être tapé ; ailleurs, « bar » n'est pas le début de « barquette ».
+ * Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes.
+ */
+function wordScore(x: string, d: Indexed, typing = true): number {
   const whole = WHOLE.has(x);
-  const start = (list: readonly string[]) => x.length >= 3 && !whole && list.some((y) => y.startsWith(x));
+  const start = (list: readonly string[]) =>
+    x.length >= (typing ? 3 : 4) && !whole && list.some((y) => y.startsWith(x));
   // Même première lettre : « acompte » n'est pas une faute de frappe pour « compte » (C08-085).
   const near = (list: readonly string[]) => !whole && list.some((y) => y[0] === x[0] && nearWord(x, y));
   if (d.title.includes(x)) return 10;
@@ -294,7 +308,7 @@ export function searchHelp(
     const docs = items.map((x) => once(x, of));
     const scores = main.map((x) => {
       const alias = ALIASES.get(x);
-      const s = docs.map((d) => Math.max(wordScore(x, d), alias ? wordScore(alias, d) - 2 : 0));
+      const s = docs.map((d) => Math.max(wordScore(x, d, x === all.at(-1)), alias ? wordScore(alias, d) - 2 : 0));
       // « salarié » est partout, « retard » presque nulle part : le mot rare dit de quoi on parle. Un mot inconnu de
       // tous les guides pèse peu : « combien il me reste en banque » parle de la banque.
       const known = s.filter((v) => v >= 5).length;
@@ -312,8 +326,11 @@ export function searchHelp(
         const share = found / total;
         for (const v of verbs) points += wordScore(v, docs[i]!) * 0.15;
         // Expression entière (« fin de CDD », « prix de revient ») : c'est ce guide.
-        if (docs[i]!.phrases.some((p) => asked.includes(` ${p} `))) points += 6;
-        return { x, i, points, share };
+        const said = docs[i]!.phrases.some((p) => asked.includes(` ${p} `));
+        if (said) points += 6;
+        // Même expression, dite autrement : « j'ai jeté trois kilos de tomates » dit « jeté tomates ».
+        else if (docs[i]!.groups.some((g) => g.every((w) => useful.includes(w)))) points += 4;
+        return { x, i, points, share: said ? 1 : share };
       })
       // Une question longue peut contenir un mot inconnu : une bonne part du sens doit être là.
       .filter((r) => r.share >= 0.35)

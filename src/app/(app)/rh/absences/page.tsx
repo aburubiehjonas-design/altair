@@ -10,6 +10,7 @@ import { absenceLabel, fmtHours } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { frShort, monthShort, nextMonth } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
+import { Ailleurs } from "@/components/ui/ailleurs";
 import { Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
@@ -55,6 +56,13 @@ export default async function RhAbsencesPage({
       title="Absences et retards"
       description="Demandes d'absence à traiter et absences du mois, reprises du planning, et retards à l'arrivée, repris de la pointeuse."
     >
+      <Ailleurs
+        here={est.id}
+        restaurants={scope.establishments}
+        count={async (id) => (await absencesOfMonth(s.ctx, id, month)).pending.length}
+        label={(n) => `${pluriel(n, "demande")} d'absence à traiter`}
+        href={(id) => `/rh/absences?e=${id}`}
+      />
       {pending.length > 0 && (
         <Card className="mb-4" data-absence-requests>
           <CardTitle>Demandes à traiter</CardTitle>
