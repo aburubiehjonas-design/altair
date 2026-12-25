@@ -121,8 +121,8 @@ function EndForm({
   today: string;
 }) {
   return (
-    <details className="mb-1 text-xs">
-      <summary className={cn(iconBtn, "ml-auto w-fit cursor-pointer")}>Arrêter</summary>
+    <details className="text-xs">
+      <summary className={cn(iconBtn, "w-fit cursor-pointer")}>Arrêter</summary>
       <ActionForm
         action={action}
         hidden={{ id }}
@@ -450,23 +450,25 @@ export async function ContratsTab({
                   </td>
                   {editable && (
                     <td className="text-right">
-                      {periodOf(c, today) === "en_cours" && c.endDate !== today && (
-                        <EndForm
-                          id={c.id}
-                          action={endCoverageAction}
-                          startDate={c.startDate}
-                          endDate={c.endDate}
-                          today={today}
+                      <div className="flex flex-wrap items-start gap-1.5 md:justify-end">
+                        {periodOf(c, today) === "en_cours" && c.endDate !== today && (
+                          <EndForm
+                            id={c.id}
+                            action={endCoverageAction}
+                            startDate={c.startDate}
+                            endDate={c.endDate}
+                            today={today}
+                          />
+                        )}
+                        <ActionForm
+                          action={deleteCoverageAction}
+                          hidden={{ id: c.id }}
+                          submit="Supprimer"
+                          confirm="Supprimer cette ligne de mutuelle, y compris pour les mois passés ? Pour un changement de mutuelle, utilisez « Arrêter »."
+                          className="space-y-0"
+                          buttonClass={iconBtn}
                         />
-                      )}
-                      <ActionForm
-                        action={deleteCoverageAction}
-                        hidden={{ id: c.id }}
-                        submit="Supprimer"
-                        confirm="Supprimer cette ligne de mutuelle, y compris pour les mois passés ? Pour un changement de mutuelle, utilisez « Arrêter »."
-                        className="space-y-1"
-                        buttonClass={iconBtn}
-                      />
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -549,23 +551,25 @@ export async function ContratsTab({
                     </td>
                     {editable && (
                       <td className="text-right">
-                        {periodOf(t, today) === "en_cours" && t.endDate !== today && (
-                          <EndForm
-                            id={t.id}
-                            action={endTransportAction}
-                            startDate={t.startDate}
-                            endDate={t.endDate}
-                            today={today}
+                        <div className="flex flex-wrap items-start gap-1.5 md:justify-end">
+                          {periodOf(t, today) === "en_cours" && t.endDate !== today && (
+                            <EndForm
+                              id={t.id}
+                              action={endTransportAction}
+                              startDate={t.startDate}
+                              endDate={t.endDate}
+                              today={today}
+                            />
+                          )}
+                          <ActionForm
+                            action={deleteTransportAction}
+                            hidden={{ id: t.id }}
+                            submit="Supprimer"
+                            confirm="Supprimer cette indemnité, y compris des mois passés ? Pour l'arrêter sans toucher au passé, utilisez « Arrêter »."
+                            className="space-y-0"
+                            buttonClass={iconBtn}
                           />
-                        )}
-                        <ActionForm
-                          action={deleteTransportAction}
-                          hidden={{ id: t.id }}
-                          submit="Supprimer"
-                          confirm="Supprimer cette indemnité, y compris des mois passés ? Pour l'arrêter sans toucher au passé, utilisez « Arrêter »."
-                          className="space-y-1"
-                          buttonClass={iconBtn}
-                        />
+                        </div>
                       </td>
                     )}
                   </tr>
