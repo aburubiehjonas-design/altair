@@ -80,7 +80,11 @@ export function envoyerGardes(userId: string, orgId: string): Promise<Envoi> {
   if (!list.length || !navigator.onLine) return Promise.resolve(RIEN);
   const run = async (): Promise<Envoi> => {
     try {
-      const r = await demanderJson<EnvoiGarde>(ROUTE_POINTAGE, { demande: "file", userId, items: list }, FLUSH_WAIT_MS);
+      const r = await demanderJson<EnvoiGarde>(
+        ROUTE_POINTAGE,
+        { demande: "file", userId, items: list, maintenant: new Date().toISOString() },
+        FLUSH_WAIT_MS,
+      );
       const gone = new Set([...r.done, ...r.rejected.map((x) => x.id)]);
       // Notés avant de vider la file. À part du message du pointage en cours, qui s'efface ou se remplace (AP-102).
       if (r.rejected.length) {
