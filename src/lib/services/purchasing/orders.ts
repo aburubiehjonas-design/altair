@@ -375,6 +375,8 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
 /**
  * Commande groupée (v0.166) : frais de livraison de la commande unique (règle du fournisseur sur le total des bons en
  * brouillon), répartis au centime près au prorata du montant de chaque bon. Appelée dans la transaction de l'écriture.
+ * Envoi interrompu : la règle porte sur le total du groupe, et les bons déjà partis gardent leur part ; les brouillons ne
+ * se partagent que le reste, sinon la livraison unique serait comptée deux fois (C03-188).
  */
 export async function rebalanceGroupFeesUnchecked(
   tx: Tx | DB,
@@ -390,13 +392,25 @@ export async function rebalanceGroupFeesUnchecked(
   const out = new Map<string, Money>();
   if (!g) return out;
   const [sup] = await tx.select().from(schema.suppliers).where(eq(schema.suppliers.id, g.supplierId));
-  const children = await tx
-    .select({ id: schema.purchaseOrders.id, linesHt: schema.purchaseOrders.linesHt })
+  const live = await tx
+    .select({
+      id: schema.purchaseOrders.id,
+      status: schema.purchaseOrders.status,
+      linesHt: schema.purchaseOrders.linesHt,
+      feeHt: schema.purchaseOrders.deliveryFeeHt,
+    })
     .from(schema.purchaseOrders)
-    .where(and(eq(schema.purchaseOrders.groupId, groupId), eq(schema.purchaseOrders.status, "draft")))
+    .where(and(eq(schema.purchaseOrders.groupId, groupId), ne(schema.purchaseOrders.status, "cancelled")))
     .orderBy(asc(schema.purchaseOrders.createdAt));
+  const children = live.filter((c) => c.status === "draft");
+  const gone = live.filter((c) => c.status !== "draft");
   const total = Money.sum(children.map((c) => Money.of(c.linesHt)));
-  const fee = total.isZero() ? Money.zero() : deliveryFee(feeRule(sup!), total);
+  const rest = total.isZero()
+    ? Money.zero()
+    : deliveryFee(feeRule(sup!), total.add(Money.sum(gone.map((c) => Money.of(c.linesHt))))).sub(
+        Money.sum(gone.map((c) => Money.of(c.feeHt))),
+      );
+  const fee = rest.isNegative() ? Money.zero() : rest;
   const shares = total.isZero()
     ? children.map(() => Money.zero())
     : allocate(
