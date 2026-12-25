@@ -3,7 +3,7 @@
  * de vigilance des prestataires. Ces deux registres existaient en base mais n'avaient plus de page depuis le retrait des modules
  * masqués (v0.747). Les noms des salariés et des prestataires sont réservés à la gestion de la conformité.
  */
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { schema, db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { REGISTER_REMINDER_DAYS, proposedNextDue, topicKey } from "@/lib/admin/registers";
@@ -12,6 +12,7 @@ import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listRegister, vigilanceOverview } from "@/lib/services/compliance/registers";
+import { viewOf } from "@/lib/modules/packs";
 import { openPacks } from "./administratif-annuaire";
 
 const R = schema.registerEntries,
@@ -64,7 +65,9 @@ export async function supplierVigilance(
       name: r.name,
       concerned: r.concerned,
       state: r.state,
-      entryId: r.attestation?.id ?? null,
+      // L'attestation vaut pour toute l'organisation ; elle s'annule seulement là où elle a été notée (C06-147).
+      entryId: r.attestation?.establishmentId === establishmentId ? r.attestation.id : null,
+      elsewhere: !!r.attestation && r.attestation.establishmentId !== establishmentId,
       performedOn: r.attestation?.performedOn ?? null,
       dueOn: r.attestation
         ? (r.attestation.nextDueOn ?? proposedNextDue("vigilance", "urssaf", r.attestation.performedOn))
@@ -77,7 +80,8 @@ export type SupplierVigilance = NonNullable<Awaited<ReturnType<typeof supplierVi
 
 /**
  * Ce qui a été noté et arrive à échéance : équipements à remplacer et attestations à redemander. Seuls des nombres sortent
- * d'ici, aucun nom. Une attestation jamais demandée n'est pas rappelée : la page la montre.
+ * d'ici, aucun nom. Une attestation jamais demandée n'est pas rappelée : la page la montre. Comme sur la page, l'attestation la
+ * plus récente compte même si elle a été notée dans un autre établissement, et rien n'est rappelé sans les Achats (C06-148).
  */
 export async function handoversDue(
   organizationId: string,
@@ -86,8 +90,13 @@ export async function handoversDue(
   dbx: DB,
   within: number = REGISTER_REMINDER_DAYS,
 ) {
+  const O = schema.organizations;
+  const [org] = await dbx.select({ modulePacks: O.modulePacks }).from(O).where(eq(O.id, organizationId));
+  const purchases = viewOf(org ?? { modulePacks: null }).packs.includes("achats");
+  const here = eq(R.establishmentId, establishmentId);
   const rows = await dbx
     .select({
+      establishmentId: R.establishmentId,
       kind: R.kind,
       topic: R.topic,
       title: R.title,
@@ -105,17 +114,17 @@ export async function handoversDue(
     .where(
       and(
         eq(R.organizationId, organizationId),
-        eq(R.establishmentId, establishmentId),
-        inArray(R.kind, ["epi", "vigilance"]),
+        purchases ? or(eq(R.kind, "vigilance"), and(eq(R.kind, "epi"), here)) : and(eq(R.kind, "epi"), here),
         isNull(R.cancelledAt),
       ),
     )
     .orderBy(desc(R.performedOn), desc(R.createdAt));
+  const followed = new Set(rows.filter((x) => x.establishmentId === establishmentId).map((x) => x.supplierId));
   const seen = new Set<string>();
   const out = { gear: [] as string[], vigilance: [] as string[] };
   for (const x of rows) {
     const gear = x.kind === "epi";
-    if (!gear && x.topic !== "urssaf") continue;
+    if (!gear && (x.topic !== "urssaf" || !followed.has(x.supplierId))) continue;
     // Seule la dernière remise, ou la dernière attestation, compte.
     const key = gear ? `${x.employeeId}|${topicKey(x)}` : `v|${x.supplierId}`;
     if (seen.has(key)) continue;

@@ -2251,6 +2251,12 @@ export async function publishDueGooglePosts(
   return res;
 }
 
+/** Même texte, aux espaces près (doubles, insécables, retours à la ligne) : mal reconnue, l'actualité partait une seconde fois. */
+const sameText = (a: string | null | undefined, b: string) => {
+  const n = (t: string) => t.normalize("NFC").replace(/\s+/g, " ").trim();
+  return n(a ?? "") === n(b);
+};
+
 /** Publication interrompue (processus arrêté pendant l'envoi) : retrouvée chez Google (même texte, créée après la réservation) ou nouvel essai. Jamais de doublon. */
 async function reconcile(
   p: DuePost,
@@ -2266,7 +2272,7 @@ async function reconcile(
     const since = p.updatedAt.getTime() - 5 * 60_000;
     found =
       list.find(
-        (x) => x.name && x.summary?.trim() === p.summary.trim() && (!x.createTime || x.createTime.getTime() >= since),
+        (x) => x.name && sameText(x.summary, p.summary) && (!x.createTime || x.createTime.getTime() >= since),
       ) ?? null;
   } catch (e) {
     console.error("[actualités Google] rapprochement", p.id, safeError(e));

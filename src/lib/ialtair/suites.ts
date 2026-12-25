@@ -172,6 +172,22 @@ const SUITES: readonly Suite[] = [
   },
   // « Meilleure semaine de l'année », puis « la pire ? » : la même réponse donne les deux.
   { mots: ENVERS, apres: VENTES, dite: /semaine par semaine|semaine(?= |$)/, question: pareil },
+  // « Heures de Lou en décembre », puis « et en tout ? » : toute l'équipe.
+  {
+    mots: seule("(?:pour )?(?:en tout|au total|(?:pour )?(?:toute )?l equipe|tout le monde|tous)"),
+    apres: ["absences", "personnel"],
+    dite: /(?<= |^)heures?(?= |$)/,
+    question: avec("combien d heures travaillees"),
+  },
+  // « Classe les établissements », puis « par ticket moyen » : chacun encore.
+  {
+    mots: seule(
+      "(?:par |en |selon |sur )(?:le |la |les |l )?(ticket moyen|panier moyen|couverts|marge|resultat|benefice|masse salariale)",
+    ),
+    apres: [...VENTES, "couverts", "marge", "resultat", "personnel"],
+    dite: /(?<= |^)(?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/,
+    question: (a, m) => `${m[1]} par restaurant ${a.quand}`.trim(),
+  },
   // « Heures de Lou en décembre », puis « ça m'a coûté combien ? » : son salaire ne se dit pas ici (CA15-35).
   {
     mots: seule(

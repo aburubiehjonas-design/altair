@@ -120,6 +120,40 @@ describe("attestations de vigilance", () => {
     expect((await supplierVigilance(A.ctx, est, T))!.rows.map((r) => r.name)).toEqual(["Nettoyage Fictif"]);
   });
 
+  it("C06-147 : une attestation redemandée dans un autre établissement vaut aussi ici, et rien n'est rappelé sans les Achats", async () => {
+    const guard = await supplier("Gardiennage Fictif");
+    const [company] = await db
+      .select()
+      .from(schema.companies)
+      .where(eq(schema.companies.organizationId, A.ctx.organizationId));
+    const other = (await createEstablishment(A.ctx, { companyId: company!.id, name: "Annexe" })).id;
+    const due = async (id: string) => (await handoversDue(A.ctx.organizationId, id, T, db)).vigilance;
+    await attest(guard, ago(7));
+    expect(await due(est)).toHaveLength(1);
+    // L'annexe n'a jamais suivi ce prestataire : rien ne lui est rappelé.
+    expect(await due(other)).toEqual([]);
+    const packs = (modulePacks: string[]) =>
+      db.update(schema.organizations).set({ modulePacks }).where(eq(schema.organizations.id, A.ctx.organizationId));
+    const [org] = await db
+      .select({ modulePacks: schema.organizations.modulePacks })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, A.ctx.organizationId));
+    await packs(["haccp"]);
+    expect(await due(est)).toEqual([]);
+    await packs(org!.modulePacks);
+    await addRegisterEntry(
+      A.ctx,
+      { establishmentId: other, kind: "vigilance", topic: "urssaf", supplierId: guard, performedOn: T },
+      T,
+    );
+    expect(await due(est)).toEqual([]);
+    const row = async (id: string) =>
+      (await supplierVigilance(A.ctx, id, T))!.rows.find((r) => r.name === "Gardiennage Fictif");
+    // Le prestataire reste suivi ici ; sa nouvelle attestation s'annule dans l'établissement qui l'a notée.
+    expect(await row(est)).toMatchObject({ state: "a_jour", elsewhere: true, entryId: null });
+    expect(await row(other)).toMatchObject({ state: "a_jour", elsewhere: false, entryId: expect.any(String) });
+  });
+
   it("une attestation dépassée depuis plus de six mois n'est plus rappelée", async () => {
     await attest(await supplier("Ancien Prestataire Fictif"), ago(14));
     expect((await handoversDue(A.ctx.organizationId, est, T, db)).vigilance).toEqual([]);

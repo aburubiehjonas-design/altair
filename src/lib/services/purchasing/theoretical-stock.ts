@@ -26,6 +26,8 @@ import {
 import { allFor } from "@/lib/db/concurrency";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { garder } from "@/lib/web/saisie-fusion";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   COMP_LOSS_REASONS,
@@ -563,14 +565,20 @@ export async function saveRotationSettings(
   establishmentId: string,
   input: { overstockDays?: string | null; lookbackDays?: string | null },
   dbx: DB = defaultDb,
+  inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "stock.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const overstockDays = intIn(input.overstockDays, 1, 365, "Trop de stock au-delà de");
-  const lookbackDays = intIn(input.lookbackDays, 7, 365, "Consommation calculée sur") ?? DEFAULT_LOOKBACK_DAYS;
+  const saisie = {
+    overstockDays: intIn(input.overstockDays, 1, 365, "Trop de stock au-delà de"),
+    lookbackDays: intIn(input.lookbackDays, 7, 365, "Consommation calculée sur") ?? DEFAULT_LOOKBACK_DAYS,
+  };
   const R = schema.stockRotationSettings;
-  const before = await rotationSettingsUnchecked(ctx, establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    // Une personne à la fois : la case non touchée garde ce qu'une autre vient d'enregistrer (C07-089).
+    await unSeulGeste(tx, `rotation:${establishmentId}`);
+    const before = await rotationSettingsUnchecked(ctx, establishmentId, tx);
+    const { overstockDays, lookbackDays } = garder(saisie, before, inchanges);
     await tx
       .insert(R)
       .values({
@@ -593,8 +601,8 @@ export async function saveRotationSettings(
       before: { overstockDays: before.overstockDays, lookbackDays: before.lookbackDays },
       after: { overstockDays, lookbackDays },
     });
+    return { overstockDays, lookbackDays };
   });
-  return { overstockDays, lookbackDays };
 }
 
 /** Préavis par défaut de l'alerte de péremption (jours avant la date limite) : préférence modifiable, pas une règle sanitaire. */

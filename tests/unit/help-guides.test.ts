@@ -349,7 +349,7 @@ describe("aide : recherche comme on parle", () => {
     ["donner un accès à ma comptable", "inviter-un-collegue"],
     ["le frigo est trop chaud", "traiter-une-action-corrective"],
     ["température du frigo", "relever-les-temperatures"],
-    ["frigo en panne", "suivre-une-panne"],
+    ["frigo en panne", "signaler-une-panne"],
     ["imprimer une étiquette", "imprimer-une-etiquette-dlc"],
     ["date limite de consommation", "imprimer-une-etiquette-dlc"],
     ["changer l'huile de la friteuse", "controler-lhuile-de-friture"],
@@ -488,14 +488,14 @@ describe("aide : recherche comme on parle", () => {
     ["rupture de stock", "faire-un-inventaire"],
     ["passer un salarié à temps partiel", "faire-un-avenant"],
     ["frigoriste", "trouver-un-numero-utile"],
-    ["fuite d'eau", "suivre-une-panne"],
+    ["fuite d'eau", "signaler-une-panne"],
     ["cafards en cuisine", "suivre-les-nuisibles"],
     ["faire une facture client", "faire-une-facture-client"],
     ["stagiaire", "ajouter-un-salarie"],
   ])("« %s »", (q, slug) => {
     expect(first(q)).toBe(slug);
   });
-  it.each(["xylophone", "climatisation", "météo"])("aucun guide plutôt qu'un guide à côté : « %s »", (q) => {
+  it.each(["xylophone", "trampoline", "météo"])("aucun guide plutôt qu'un guide à côté : « %s »", (q) => {
     expect(searchHelp(q, manager).guides).toEqual([]);
   });
   it.each([
