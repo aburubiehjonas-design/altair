@@ -6,6 +6,8 @@
 **25/12/2026 (v0.2045)** : Achats (audit 360°, tours 31 et 32) : bons de livraison de plusieurs pages jusque dans la demande d'avoir, facture trop chère toujours signalée, demandes de prix justes après un passage au litre.
 
 **25/12/2026 (v0.2062, numéro provisoire)** : audit 360°, chantier 06, tour 41 : attestations de vigilance suivies entre établissements (C06-147, C06-148).
+**25/12/2026 (v0.2064)** : Mon compte, audit 360°, contre-audit : gestes simultanés sur un même compte (C18-023 à C18-025).
+
 **25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 
 **25/12/2026 (v0.1556)** : Achats (audit 360°, tour 30) : mercuriales reçues par e-mail toutes lues, échecs signalés, fournisseur à choisir sur place.

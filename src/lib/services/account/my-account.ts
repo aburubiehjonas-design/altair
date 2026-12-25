@@ -14,7 +14,7 @@ import { frDateTime } from "@/lib/format/date-heure";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { AccountError, loadUser, requireCurrentPassword } from "@/lib/services/account/account";
+import { AccountError, exigerInchange, loadUser, requireCurrentPassword } from "@/lib/services/account/account";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { deviceLabel } from "@/lib/services/account/login-devices";
 
@@ -200,6 +200,7 @@ export async function deleteMyAccount(
       throw new AccountError("Compte de l'équipe ALTAIR : il ne se supprime pas d'ici.");
     await requireCurrentPassword(u, input.password, dbx);
     return dbx.transaction(async (tx) => {
+      await exigerInchange(tx, u);
       const M = schema.memberships;
       const mine = await tx
         .select({ id: M.id, org: M.organizationId, role: M.role })
