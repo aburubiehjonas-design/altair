@@ -4,6 +4,7 @@
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2218)** : Marketing, tour 36 : alcool jamais publié sans relecture, plats les plus vendus qui changent, textes de fêtes qui n'inventent rien.
 **25/12/2026 (v0.2224.0)** : audit 360°, chantier 13 (cybersécurité), tour 61 : la réponse d'un service extérieur a une taille maximale.
+**25/12/2026 (v0.2211.1)** : HACCP, audit 360°, tour 37 : un dossier scellé remis à un contrôleur reste vérifiable après la suppression du restaurant (C01-265, migration 0322), réglages HACCP en pleine largeur sur tablette (C01-266).
 
 **25/12/2026 (v0.2226.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
 **25/12/2026 (v0.2230.0)** : audit 360°, chantier 21 (Google), tour 40 : avis dans une langue rare, réponse en anglais ; textes de Présence plus courts (C21-143 et C21-144).

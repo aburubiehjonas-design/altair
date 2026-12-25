@@ -301,7 +301,7 @@ export function HaccpHub({
                         data-hub-item={i.href}
                         title={i.hint}
                         className={cn(
-                          "lift group relative flex min-h-14 sm:min-h-19 items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface py-3 pl-4 pr-3 shadow-xs touch-manipulation",
+                          "lift group relative flex h-full min-h-14 sm:min-h-19 items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface py-3 pl-4 pr-3 shadow-xs touch-manipulation",
                           isLast && "border-accent/50 ring-2 ring-accent/20",
                         )}
                       >

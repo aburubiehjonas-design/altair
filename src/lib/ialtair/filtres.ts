@@ -190,6 +190,12 @@ export function chezQui(texte: string): string | null {
     );
   const nom = livre?.[1] ?? livre?.[2];
   if (nom && !/^(?:livreurs?|livraisons?|commandes?|marchandises?|prochaine?|elle|tout)$/.test(nom)) return nom;
+  // « Ma dernière facture Metro » : une enseigne connue est toujours un fournisseur, même absente de la liste.
+  const enseigne =
+    /(?<= |^)(?:factures?|commandes?|livraisons?|achats?|livreur|avoirs?|fournisseur) (?:de |d |du |chez )?(metro|transgourmet|promocash|pomona|sysco|brake|episaveurs|passionfroid|terreazur|davigel|rungis)(?= |$)/.exec(
+      texte,
+    );
+  if (enseigne) return enseigne[1]!;
   // « Payé à la boucherie » : le métier dit le fournisseur.
   const metier =
     /(?<= |^)(?:achete|depense|paye|commande|regle|pris)\w* (?:\w+ )?(?:a la|a l|au) (boucherie|boulangerie|poissonnerie|cremerie|fromagerie|brasserie|cave)(?= |$)/.exec(
