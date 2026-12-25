@@ -13,7 +13,9 @@ import { restRules } from "@/lib/services/team/rest-settings";
 import { absenceWhileEmployed, expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { payrollSpan } from "@/lib/team/payroll-span";
-import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
+import { isActiveOn } from "@/lib/team/hr";
+import { ABSENCE_KINDS, addDays, weekDates } from "@/lib/team/planning";
 import {
   absentButClocked,
   chooseDayMinutes,
@@ -100,6 +102,8 @@ export type PayrollRow = {
   absentClocked: string[];
   /** Jours comptés d'après le planning alors que le salarié est absent une partie du service : heures à vérifier (CA02-10). */
   halfAbsentDays: string[];
+  /** Lundis des semaines à deux durées de contrat (avenant en milieu de semaine) avec des heures complémentaires (C02-182). */
+  mixedWeeks: string[];
 };
 
 type ToConfirm = {
@@ -439,11 +443,20 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         incompleteDays: [],
         absentClocked: [],
         halfAbsentDays: [],
+        mixedWeeks: [],
       };
       for (const monday of mondays) {
         const sunday = addDays(monday, 6);
         const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
-        const contractMin = wc?.weeklyHours ? Math.round(Number(wc.weeklyHours) * 60) : null;
+        const lastMin = wc?.weeklyHours ? Math.round(Number(wc.weeklyHours) * 60) : null;
+        const mixed = mixedWeekMinutes(
+          weekDates(monday).map((d) => {
+            const k = own.filter((x) => isActiveOn(x, d)).at(-1);
+            return k && k.kind !== "extra" && k.weeklyHours ? Math.round(Number(k.weeklyHours) * 60) : null;
+          }),
+        );
+        const contractMin = mixed ?? lastMin;
+        const comp = row.split.complementary;
         let week = 0;
         const parts: { date: string; establishmentId: string; minutes: number }[] = [];
         for (let i = 0; i < 7; i++) {
@@ -549,6 +562,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             row.restCreditMin += r.restCreditMin;
           } else row.split = addSplits(row.split, ws);
         }
+        if (mixed !== null && row.split.complementary > comp) row.mixedWeeks.push(monday);
       }
       if (
         siblings.some((x) => !canAccessEstablishment(ctx, x)) &&

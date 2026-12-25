@@ -28,7 +28,8 @@ import {
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { isActiveOn } from "@/lib/team/hr";
-import { addDays, hourlyRateWithMethod, mondayOf } from "@/lib/team/planning";
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
+import { addDays, hourlyRateWithMethod, mondayOf, weekDates } from "@/lib/team/planning";
 import { expenseInputsForDedup } from "@/lib/services/finance/expenses";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -394,6 +395,21 @@ async function payrollCostInputsUncached(
     pays.set(k, pay);
     return pay;
   };
+  // Avenant en milieu de semaine : seuil des heures majorées selon le contrat de chaque jour, comme la paie (C02-182).
+  const mixedWeeks = new Map<string, number | null>();
+  const payOn = (emp: string, day: string): Pay => {
+    const pay = payOf(contractOn(emp, day));
+    if ((contractsByEmp.get(emp)?.length ?? 0) < 2) return pay;
+    const monday = mondayOf(day),
+      key = `${emp}|${monday}`;
+    if (!mixedWeeks.has(key))
+      mixedWeeks.set(
+        key,
+        mixedWeekMinutes(weekDates(monday).map((d) => payOf(contractOn(emp, d)).contractWeeklyMinutes)),
+      );
+    const mixed = mixedWeeks.get(key);
+    return mixed ? { ...pay, contractWeeklyMinutes: mixed } : pay;
+  };
   const published = new Map(weeks.map((x) => [`${x.establishmentId}|${x.weekStart}`, x.teams]));
   type TeamShift = DayShift & { team: string };
   const groups = new Map<
@@ -486,7 +502,7 @@ async function payrollCostInputsUncached(
     const target = inPeriod(g.day) ? days : contextDays;
     if (!inPeriod(g.day)) {
       if (!h.method || h.minutes <= 0 || (h.method === "planning" && real.has(`${g.emp}|${g.day}`))) continue;
-      const pay = payOf(contractOn(g.emp, g.day));
+      const pay = payOn(g.emp, g.day);
       contextDays.push({
         establishmentId: g.est,
         employeeId: g.emp,
@@ -507,7 +523,7 @@ async function payrollCostInputsUncached(
       continue;
     }
     // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
-    const pay = payOf(contractOn(g.emp, g.day));
+    const pay = payOn(g.emp, g.day);
     target.push({
       establishmentId: g.est,
       employeeId: g.emp,

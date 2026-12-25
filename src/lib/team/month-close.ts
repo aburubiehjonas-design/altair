@@ -125,6 +125,8 @@ export type CheckInput = {
   incompleteClock?: { name: string; days: string[] }[];
   /** Validé « non venu » alors que l'arrivée est pointée : 0 heure comptée (C02-152). */
   absentClocked?: { name: string; days: string[] }[];
+  /** Semaines à deux durées de contrat, avec des heures complémentaires (C02-182). */
+  mixedWeeks?: { name: string; days: string[] }[];
   noShows: { name: string; count: number }[];
   withoutContract: { id: string; name: string }[];
   /** Services passés ni pointés ni validés, après la fin du dernier contrat : hors du compte (C02-181). */
@@ -249,6 +251,21 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       detail: `${names(i.withoutHours)} : heures par semaine non renseignées, heures complémentaires et supplémentaires non calculées`,
       href: i.withoutHours.length === 1 ? `/equipe/${i.withoutHours[0]!.id}?onglet=contrats` : "/equipe",
       action: "Contrat",
+    });
+  const mixed = (i.mixedWeeks ?? []).filter((x) => x.days.length);
+  if (mixed.length)
+    out.push({
+      key: "avenant-semaine",
+      severity: "orange",
+      title: "Contrat changé en milieu de semaine",
+      detail: `${mixed
+        .slice(0, 6)
+        .map((x) => `${x.name} (semaine du ${x.days.map(fr).join(", ")})`)
+        .join(
+          ", ",
+        )}${mixed.length > 6 ? ` et ${pluriel(mixed.length - 6, "autre")}` : ""} : heures complémentaires comptées au prorata des deux contrats, à vérifier`,
+      href: `/pointeuse/paie${e}`,
+      action: "Paie",
     });
   if (i.idle?.length)
     out.push({
