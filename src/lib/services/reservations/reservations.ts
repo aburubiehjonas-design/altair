@@ -35,7 +35,7 @@ import {
   type ReservationStatus,
 } from "@/lib/reservations/rules";
 import { relocationTables, tableState, walkInEnd } from "@/lib/reservations/live";
-import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { maskPersonalData, writeAudit } from "@/lib/services/core/audit";
 import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -176,6 +176,13 @@ export async function saveService(
       return row!;
     }
     await refuserSansLimite(tx, saisie);
+    // Ajout renvoyé après une coupure : un service en double doublerait les places proposées en ligne (C07-081).
+    const deja = await dejaSaisi(tx, schema.reservationServices, `services-resa:${saisie.establishmentId}`, {
+      ...valuesOf(saisie),
+      organizationId: ctx.organizationId,
+      establishmentId: saisie.establishmentId,
+    });
+    if (deja) return deja;
     const [{ n }] = (await tx
       .select({ n: sql<number>`coalesce(max(${schema.reservationServices.sortOrder}), -1)::int + 1` })
       .from(schema.reservationServices)
