@@ -269,3 +269,10 @@ lignes) n'en a pas besoin.
   la personne au lieu de s'arrêter en silence (C12-101).
 - Un élément mis de côté parce qu'il échoue l'est seulement pour son propre défaut, pas pour une coupure de la base, et il revient
   dès qu'il est corrigé (C12-098).
+
+## 25. Un changement et sa ligne de journal ensemble (C12-107)
+
+- Une écriture et son `writeAudit` vont dans la même transaction (`dbx.transaction(async (tx) => { … })`), et l'alerte qui l'annonce
+  aussi. `tests/unit/journal-avec-ecriture` le vérifie ; une exception (appel extérieur au milieu, essai de mot de passe compté
+  d'avance) s'y inscrit avec sa raison.
+- Un essai qui échoue au hasard se cherche jusqu'à sa cause avant d'être relancé : l'un d'eux cachait un vrai défaut (C12-106).

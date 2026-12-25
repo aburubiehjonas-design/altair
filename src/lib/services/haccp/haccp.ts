@@ -1313,14 +1313,14 @@ async function linkReceptionLots(
       out.push(null);
       continue;
     }
-    const { dlc, quantity } = l;
+    const { itemId, dlc, quantity } = l;
     const lot = await dbx.transaction(async (tx) => {
       const [lot] = await tx
         .insert(L)
         .values({
           organizationId: ctx.organizationId,
           establishmentId,
-          itemId: l.itemId,
+          itemId,
           kind: "dlc",
           expiresOn: dlc,
           receivedOn: day,

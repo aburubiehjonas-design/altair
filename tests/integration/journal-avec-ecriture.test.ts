@@ -68,6 +68,7 @@ describe("journal en panne : le changement est annulé avec lui", () => {
 
   it("catégorie de recettes", async () => {
     const C = schema.recipeCategories;
+    await saveRecipeCategory(A.ctx, null, { name: "Première", icon: "pie" }); // pose les catégories de départ
     await journalEnPanne(() => saveRecipeCategory(A.ctx, null, { name: "Fictive", icon: "pie" }));
     expect(await db.$count(C, eq(C.name, "Fictive"))).toBe(0);
   });
