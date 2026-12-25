@@ -119,7 +119,7 @@ export function StartCoolingForm({
             className={big}
             key={methodId}
             defaultValue={m?.container ?? ""}
-            placeholder="Ex. bac GN 1/1, 5 cm"
+            placeholder="Ex. bac GN 1/1"
           />
         </div>
       </div>
