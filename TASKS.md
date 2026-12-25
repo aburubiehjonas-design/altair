@@ -4,6 +4,7 @@
 
 - [x] Audit 360°, chantier 14, tour 39 (v0.2063) : les gestes de personnes extérieures et les messages classés par ALTAIR ne comptent plus comme de l'activité d'un restaurant (C14-135, C14-136).
 - [x] Audit 360°, chantier 18, contre-audit (v0.2064) : gestes simultanés sur un même compte (C18-023 à C18-025).
+- [x] Audit 360°, chantier 06, tour 42 (v0.2074, provisoire) : document unique ouvert à l'équipe dans Mon espace (C06-149, C06-150).
 - [x] Audit 360°, chantier 14, tour 38 (v0.1559) : pages de l'Administration sans débordement en texte doublé sur téléphone (CA14-02), test du demi-centime sur les coûts (CA14-01, corrigé par C19-203), rappels automatiques exclus de l'activité (CA14-03).
 - [x] **25/12/2026 (v0.2057)** : Aide, audit 360°, tour 38 : 255 guides suivis bouton après bouton au téléphone et sur ordinateur, 14 corrigés, acompte en attente dans un autre restaurant signalé.
 - [x] Audit 360°, chantier 08, tour 37 (v0.2060) : curseur du clavier gardé après un lien, un enregistrement ou un changement de restaurant, liste des restaurants ouverte par la flèche (C08-123 à C08-125).

@@ -596,7 +596,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
       "Une action de prévention est faite ? Touchez « Terminée » dans « Actions à mener ».",
     ],
-    tip: "Le document unique est obligatoire dès le premier salarié.",
+    tip: "Le document unique est obligatoire dès le premier salarié. Votre équipe ouvre la dernière version publiée dans Mon espace, Documents.",
     href: "/rh/duerp",
     open: "Document unique",
     needs: ["compliance.view", "compliance.manage"],
